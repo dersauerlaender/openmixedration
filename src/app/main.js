@@ -2449,27 +2449,39 @@ async function saveBackup() {
   const backup = createBackup({ events: state.events, deviceId: state.deviceId, createdAt });
   const slug = (state.master.device[state.deviceId]?.name ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const name = `openmixedration-${DATA_MODE === 'demo' ? 'demo-' : ''}${slug || 'stand'}-${createdAt.slice(0, 10)}.omr.json`;
-  const file = new File([JSON.stringify(backup, null, 1)], name, { type: 'application/json' });
+  const text = JSON.stringify(backup, null, 1);
+  const file = new File([text], name, { type: 'application/json' });
+  // Chrome am Handy teilt keine .json-Dateien (NotAllowedError), aber Textdateien. Der Inhalt ist derselbe,
+  // beim Einlesen zählt nur der Inhalt.
+  const shareFile = new File([text], name.replace(/\.omr\.json$/, '.omr.txt'), { type: 'text/plain' });
+  const download = () => {
+    const url = URL.createObjectURL(file);
+    const link = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  let downloaded = false;
   try {
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'OpenMixedRation Sicherung' });
+    if (navigator.canShare?.({ files: [shareFile] })) {
+      await navigator.share({ files: [shareFile], title: 'OpenMixedRation Sicherung' });
     } else {
-      const url = URL.createObjectURL(file);
-      const link = Object.assign(document.createElement('a'), { href: url, download: name });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      download();
+      downloaded = true;
     }
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') return; // Teilen abgebrochen
-    update(() => { state.message = `Sicherung fehlgeschlagen: ${err}`; });
-    return;
+    // Teilen nicht erlaubt: stattdessen als Download speichern
+    try { download(); downloaded = true; } catch (err2) {
+      update(() => { state.message = `Sicherung fehlgeschlagen: ${err2}`; });
+      return;
+    }
   }
   state.lastBackupAt = createdAt;
   try { localStorage.setItem(BACKUP_KEY, createdAt); } catch { /* egal */ }
   store.set(BACKUP_KEY, createdAt).catch(() => {});
-  update(() => { state.message = `Sicherung mit ${backup.eventCount} ${backup.eventCount === 1 ? 'Eintrag' : 'Einträgen'} gespeichert.`; });
+  update(() => { state.message = `Sicherung mit ${backup.eventCount} ${backup.eventCount === 1 ? 'Eintrag' : 'Einträgen'} ${downloaded ? 'unter Downloads gespeichert' : 'gespeichert'}.`; });
 }
 
 /** @param {File} file */
@@ -2757,7 +2769,10 @@ const fabEl = /** @type {HTMLElement} */ (document.getElementById('fab-root'));
 for (const el of [navEl, fabEl]) {
   el.addEventListener('click', (ev) => {
     const target = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-action]'));
-    if (target) handle(target);
+    if (!target) return;
+    // Eine Aktion aus dem Menü schließt das Menü, damit Meldungen und Ergebnisse sichtbar sind
+    if (el === fabEl && target.dataset.action !== 'fab-toggle' && state.fabOpen) { state.fabOpen = false; render(); }
+    handle(target);
   });
 }
 
