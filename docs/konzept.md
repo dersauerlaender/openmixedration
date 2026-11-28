@@ -181,8 +181,11 @@ sich später ändern, die Kosten rechnen sich dann neu.
 - Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
 - Inventur gilt je Charge: Der gezählte Bestand ersetzt den berechneten, die Differenz wird als
   Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.
-- Reichweite: Entnahmen (Fütterung und Verwurf) der letzten 7 Tage, geteilt durch die Tage seit der ersten
-  Entnahme in diesem Zeitraum (höchstens 7). Daraus „reicht ca. x Tage“ und „leer am“.
+- Reichweite je Futtermittel (nicht je Silo, weil ein Silo mehrere Futtermittel enthalten kann): für alle
+  Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Verbrauch = Entnahmen der letzten 7 Tage,
+  geteilt durch die Tage seit der ersten Entnahme in diesem Zeitraum (höchstens 7). Ohne Verbrauch gilt der Plan
+  aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.
+  Daraus „reicht ca. x Tage“ und „leer am“.
 - Stornierte Einlagerungen, Fütterungen und Einträge zählen nicht. Ein Lagerort mit Bestand lässt sich nicht
   archivieren.
 - Am Ladeschritt lässt sich die Charge wählen, wenn ein Futtermittel mehrere Chargen mit Bestand hat. Standard ist

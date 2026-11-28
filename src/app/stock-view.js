@@ -26,20 +26,33 @@ const problemList = (problems) => (problems?.length ? `<div class="message"><str
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
 
-/** Reichweite als Text @param {{daysLeft:number|null, emptyOn:string|null}} r */
-function rangeText(r) {
-  if (r.daysLeft === null || r.emptyOn === null) return 'kein Verbrauch in den letzten 7 Tagen';
-  const days = r.daysLeft < 1 ? 'weniger als 1 Tag' : `ca. ${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
-  return `reicht ${days} · leer am ${formatDate(r.emptyOn)}`;
-}
-
 /** Name einer Charge @param {any} b @param {MasterData} master */
 export const batchName = (b, master) => `${master.feed[b.feedId]?.name ?? '?'} · ${formatDate(b.storedAt)}`;
 
 // ---------- Übersicht ----------
 
-/** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty */
-export function renderStockTab(stock, master, showEmpty) {
+/**
+ * Reichweite je Futtermittel aus aktiven und künftigen Rationen.
+ * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} ranges @param {MasterData} master
+ */
+function renderRanges(ranges, master) {
+  if (!ranges.length) return '';
+  const rows = ranges.map((r) => {
+    const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
+    const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht (7 Tage)`
+      : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}`
+        : 'Verbrauch unbekannt (Kategorie-Position)';
+    return `<div class="range-row">
+      <span>${esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span></span>
+      <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span></span>
+    </div>`;
+  }).join('');
+  return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
+    <p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration.</p></section>`;
+}
+
+/** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
+export function renderStockTab(stock, master, showEmpty, ranges = []) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -65,12 +78,11 @@ export function renderStockTab(stock, master, showEmpty) {
         <div class="storage-total"><strong>${formatStock(s.remainingFmKg)}</strong><span class="muted small">${formatStock(s.remainingDmKg)} TM</span></div>
       </div>
       ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
-      <p class="muted small">${esc(rangeText(s))}</p>
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${cards.join('')}
+  return `${warnings}${renderRanges(ranges, master)}${cards.join('')}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 

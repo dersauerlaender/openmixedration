@@ -63,6 +63,7 @@ import {
   stepTargets,
   masterDataConflicts,
   summarizeImport,
+  feedRanges,
 } from '../core/index.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -1666,7 +1667,11 @@ function renderTab() {
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames });
   }
-  if (state.tab === 'stock') return updateBar + renderStockTab(currentStock(), state.master, state.showEmptyBatches);
+  if (state.tab === 'stock') {
+    const stock = currentStock();
+    const ranges = feedRanges({ stock, master: state.master, today: todayLocal(), asOf: now() });
+    return updateBar + renderStockTab(stock, state.master, state.showEmptyBatches, ranges);
+  }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
     return updateBar + (empty ? renderEmptyStart() : '') + renderMasterMenu(state.master);

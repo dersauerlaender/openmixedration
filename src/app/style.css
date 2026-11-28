@@ -393,3 +393,5 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .conflict-option.on { border-color: var(--accent); background: var(--accent-soft); }
 .manual-summary { min-height: 84px; }
 .manual-totals td { white-space: nowrap; padding: 6px 4px; font-size: 15px; }
+.range-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.range-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,0 +1,89 @@
+// Reichweite je Futtermittel: für alle Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte.
+// Grundlage ist der tatsächliche Verbrauch der letzten Tage; ohne Verbrauch (z. B. künftige Ration) der Plan
+// aus der Ration (Tierzahl × Menge je Tier × Restfutter-Zuschlag, für 24 Stunden).
+
+import { activeRation, activeEntities } from './masterdata.js';
+import { feedingTargets } from './ration.js';
+import { localDate } from './stock.js';
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Geplanter Tagesverbrauch in kg FM je Futtermittel aus einer Ration. Kategorie-Positionen mit nur einem
+ * aktiven Futtermittel zählen dazu, sonst ist die Aufteilung frei und unbekannt.
+ * @param {import('./types.js').Ration} ration
+ * @param {Record<string, any>} feeds
+ * @param {number} animalCount
+ */
+export function plannedDailyUse(ration, feeds, animalCount) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  let t;
+  try {
+    t = feedingTargets(ration, feeds, { animalCount, refusalAllowance: ration.refusalAllowance, hours: 24 });
+  } catch {
+    return out;
+  }
+  for (const it of t.items) {
+    const item = ration.items.find((i) => i.id === it.itemId);
+    const feedId = item?.kind === 'feed' ? item.feedId : item?.kind === 'category' && item.feeds.length === 1 ? item.feeds[0].feedId : undefined;
+    if (feedId) out[feedId] = (out[feedId] ?? 0) + it.fmKg;
+  }
+  return out;
+}
+
+/** Alle Futtermittel einer Ration (auch aus Kategorie-Positionen) @param {import('./types.js').Ration} r */
+const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((f) => f.feedId) : []));
+
+/**
+ * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string}} input
+ * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, basis:'actual'|'plan'|'none',
+ *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[]}[]}
+ */
+export function feedRanges({ stock, master, today, asOf }) {
+  // Geplanter Verbrauch: aus aktiven Rationen; für Futtermittel, die nur in künftigen Rationen stehen, aus der
+  // am frühesten beginnenden (ab deren Start).
+  /** @type {Record<string, number>} */ const activePlan = {};
+  /** @type {Record<string, {startsOn:string, planned:number}>} */ const futurePlan = {};
+  /** @type {Record<string, Set<string>>} */ const rationNames = {};
+  const remember = (feedId, name) => (rationNames[feedId] ??= new Set()).add(name);
+  for (const g of activeEntities(master.feedGroup)) {
+    const active = activeRation(master.ration, g.id, today);
+    if (active) {
+      const plan = plannedDailyUse(active, master.feed, g.animalCount);
+      for (const f of feedsOfRation(active)) { remember(f, active.name); activePlan[f] = (activePlan[f] ?? 0) + (plan[f] ?? 0); }
+    }
+    for (const r of Object.values(master.ration)) {
+      if (r.archived || r.groupId !== g.id || r.validFrom <= today) continue;
+      const plan = plannedDailyUse(r, master.feed, g.animalCount);
+      for (const f of feedsOfRation(r)) {
+        remember(f, r.name);
+        const cur = futurePlan[f];
+        if (!cur || r.validFrom < cur.startsOn) futurePlan[f] = { startsOn: r.validFrom, planned: plan[f] ?? 0 };
+        else if (r.validFrom === cur.startsOn) cur.planned += plan[f] ?? 0;
+      }
+    }
+  }
+  /** @type {Map<string, {planned:number, startsOn?:string, rationNames:Set<string>}>} */
+  const info = new Map(Object.keys(rationNames).map((f) => [f, activePlan[f] > 0 || !(futurePlan[f]?.planned > 0)
+    ? { planned: activePlan[f] ?? 0, startsOn: undefined, rationNames: rationNames[f] }
+    : { planned: futurePlan[f].planned, startsOn: futurePlan[f].startsOn, rationNames: rationNames[f] }]));
+  const asOfMs = Date.parse(asOf);
+  const result = [...info.entries()].map(([feedId, x]) => {
+    const s = stock.feeds[feedId];
+    const remainingFmKg = s?.remainingFmKg ?? 0;
+    const actual = s?.usePerDayFmKg ?? 0;
+    const basis = actual > 0 ? 'actual' : x.planned > 0 ? 'plan' : 'none';
+    const perDayFmKg = basis === 'actual' ? actual : x.planned;
+    const startsOn = basis === 'plan' ? x.startsOn : undefined;
+    let daysLeft = null;
+    let emptyOn = null;
+    if (perDayFmKg > 0) {
+      daysLeft = remainingFmKg / perDayFmKg;
+      const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
+      emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
+    }
+    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames] };
+  });
+  return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
+}
