@@ -446,3 +446,5 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .order-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .order-btns { display: inline-flex; gap: 6px; }
 .order-btns button { width: 44px; height: 44px; padding: 0; font-size: 20px; }
+
+.empty-wagon { margin: 10px 0 4px; }

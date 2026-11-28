@@ -123,3 +123,21 @@ test('Ladereihenfolge-Fixture: unveränderte Ration ohne mitgefütterte Gruppen 
   const t = groupTargets(r, feeds, [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }], 24);
   close(t.total.totalFmKg, feedingTargets(r, feeds, { animalCount: 60, refusalAllowance: 0.06, hours: 24 }).totalFmKg);
 });
+
+test('Komplett leer: letzte offene Gruppe bekommt alles, was noch im Wagen ist', async () => {
+  const { emptyWagonReading, isLastOpenUnloadGroup } = await import('../src/core/index.js');
+  let s = startUnloading({ scaleMode: 'cumulative', startReading: 1000, loadedFmKg: 1000, groups: [{ groupId: 'k', targetFmKg: 100 }, { groupId: 'l', targetFmKg: 900 }] });
+  assert.equal(isLastOpenUnloadGroup(s, 'k'), false);
+  s = completeUnloadGroup(addUnloadReading(s, { id: 'u1', groupId: 'k', value: 905, at: at(1) }), 'k', at(2));
+  assert.equal(isLastOpenUnloadGroup(s, 'l'), true);
+  assert.equal(emptyWagonReading(s, 'l'), 0);
+  s = addUnloadReading(s, { id: 'u2', groupId: 'l', value: emptyWagonReading(s, 'l'), at: at(3) });
+  close(evaluateUnloading(s).wagonFmKg, 0);
+  // Additionswaage: Anzeige der Gruppe plus Rest im Wagen
+  let p = startUnloading({ scaleMode: 'perStep', startReading: 0, loadedFmKg: 1000, groups: [{ groupId: 'k', targetFmKg: 100 }, { groupId: 'l', targetFmKg: 900 }] });
+  p = addUnloadReading(p, { id: 'p1', groupId: 'k', value: 95, at: at(1) });
+  p = addUnloadReading(p, { id: 'p2', groupId: 'l', value: 500, at: at(2) });
+  close(emptyWagonReading(p, 'l'), 905);
+  p = addUnloadReading(p, { id: 'p3', groupId: 'l', value: emptyWagonReading(p, 'l'), at: at(3) });
+  close(evaluateUnloading(p).wagonFmKg, 0);
+});

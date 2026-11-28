@@ -197,3 +197,21 @@ export function carryOverGroups(original, replacement) {
   }
   return out;
 }
+
+/** Ist das die einzige noch offene Gruppe? @param {UnloadSession} s @param {string} groupId */
+export function isLastOpenUnloadGroup(s, groupId) {
+  const open = s.groups.filter((g) => !s.done?.[g.groupId]);
+  return open.length === 1 && open[0].groupId === groupId;
+}
+
+/**
+ * Waagenstand für „komplett leer“: alles, was noch im Wagen ist, geht an diese Gruppe.
+ * Einfache Waage: 0. Additionswaage: bisherige Anzeige der Gruppe plus Rest im Wagen.
+ * @param {UnloadSession} s @param {string} groupId
+ */
+export function emptyWagonReading(s, groupId) {
+  if (s.scaleMode === 'cumulative') return 0;
+  const wagon = evaluateUnloading(s).wagonFmKg;
+  const last = [...s.readings].reverse().find((r) => r.groupId === groupId)?.value ?? 0;
+  return last + Math.max(0, wagon);
+}

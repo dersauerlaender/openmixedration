@@ -12,7 +12,7 @@ const SCALE_STEP = 5;
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
  * @param {{names: Record<string, string>, shownId: string, input: string, editingId?: string, dismissedId?: string,
  *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>,
- *   bar: (v: any) => string}} info
+ *   bar: (v: any) => string, lastOpen?: boolean}} info
  */
 export function renderUnload(ev, info) {
   const i = Math.max(0, ev.groups.findIndex((x) => x.groupId === info.shownId));
@@ -37,6 +37,7 @@ export function renderUnload(ev, info) {
       <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatTarget(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
       <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatTarget(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
       ${info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
+      ${info.lastOpen && !g.done && ev.wagonFmKg > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">Komplett leer · ${formatTarget(ev.wagonFmKg, SCALE_STEP)}</button>` : ''}
       ${lastHtml}
       ${olderHtml}
     </section>`;

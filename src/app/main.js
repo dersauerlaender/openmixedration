@@ -79,6 +79,8 @@ import {
   addUnloadReading,
   correctUnloadReading,
   completeUnloadGroup,
+  isLastOpenUnloadGroup,
+  emptyWagonReading,
   reopenUnloadGroup,
   currentUnloadGroupId,
   orderGroups,
@@ -436,7 +438,7 @@ function renderUnloadPhase() {
   }
   document.body.classList.add('with-dock');
   const { body, dock } = renderUnload(ev, { names, shownId, input: a.ui.input, editingId: a.ui.editingUnloadId, dismissedId: a.ui.dismissedUnloadId,
-    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar });
+    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId) });
   return nav + msg + body + dock;
 }
 
@@ -1055,6 +1057,14 @@ function handle(el) {
           if (!r || a.ui.editingUnloadId === r.id) { a.ui.editingUnloadId = undefined; a.ui.input = ''; return; }
           a.ui.editingUnloadId = r.id;
           a.ui.input = String(r.value).replace('.', ',');
+        });
+      case 'empty-wagon':
+        // Letzte Gruppe: alles, was noch im Wagen ist, entladen und die Gruppe abschließen
+        return update(() => {
+          if (!shownId) return;
+          const at = now();
+          a.unload = completeUnloadGroup(addUnloadReading(u, { id: uuidv7(), groupId: shownId, value: emptyWagonReading(u, shownId), at }), shownId, at);
+          toCurrent();
         });
       case 'dismiss-unload': return update(() => { a.ui.dismissedUnloadId = lastOfShown; });
       case 'undo-unload':
