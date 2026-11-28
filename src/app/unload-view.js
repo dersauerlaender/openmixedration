@@ -12,7 +12,7 @@ const SCALE_STEP = 5;
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
  * @param {{names: Record<string, string>, shownId: string, input: string, editingId?: string, dismissedId?: string,
  *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>,
- *   bar: (v: any) => string, lastOpen?: boolean}} info
+ *   bar: (v: any) => string, lastOpen?: boolean, reserves?: {name:string, fmKg:number}[]}} info
  */
 export function renderUnload(ev, info) {
   const i = Math.max(0, ev.groups.findIndex((x) => x.groupId === info.shownId));
@@ -37,7 +37,12 @@ export function renderUnload(ev, info) {
       <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatTarget(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
       <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatTarget(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
       ${info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
-      ${info.lastOpen && !g.done && ev.wagonFmKg > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">Komplett leer · ${formatTarget(ev.wagonFmKg, SCALE_STEP)}</button>` : ''}
+      ${(() => {
+        const reserve = (info.reserves ?? []).reduce((x, r) => x + r.fmKg, 0);
+        const rest = ev.wagonFmKg - reserve;
+        const note = reserve > 0 ? `<p class="muted small">Im Wagen bleiben ${formatTarget(reserve, SCALE_STEP)} für ${esc((info.reserves ?? []).map((r) => r.name).join(', '))}.</p>` : '';
+        return note + (info.lastOpen && !g.done && rest > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">${reserve > 0 ? 'Bis auf die Reserve leer' : 'Komplett leer'} · ${formatTarget(rest, SCALE_STEP)}</button>` : '');
+      })()}
       ${lastHtml}
       ${olderHtml}
     </section>`;
@@ -85,7 +90,7 @@ function unloadOverlay(g) {
 /**
  * Abschluss nach dem Entladen: je Gruppe Soll, Ist, TM je Tier; Rest im Wagen.
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
- * @param {{groups: Record<string, {groupName:string, animalCount:number}>, dmFraction:number, hours:number, open?:boolean}} info dmFraction = TM-Anteil der Mischung
+ * @param {{groups: Record<string, {groupName:string, animalCount:number}>, dmFraction:number, hours:number, open?:boolean, reserves?: {name:string, fmKg:number}[]}} info dmFraction = TM-Anteil der Mischung
  */
 export function renderUnloadSummary(ev, info) {
   const rows = ev.groups.map((g) => {
@@ -98,6 +103,7 @@ export function renderUnloadSummary(ev, info) {
     <section class="card">
       <h2>Entladen</h2>
       <table class="summary"><thead><tr><th>Gruppe</th><th class="num">Ist FM</th><th class="num">TM/Tier</th></tr></thead><tbody>${rows}</tbody></table>
+      ${(info.reserves ?? []).map((r) => `<p class="muted">Reserve für ${esc(r.name)}: ${formatTarget(r.fmKg, SCALE_STEP)} (bleibt im Wagen)</p>`).join('')}
       <p class="${ev.wagonFmKg > 0.5 ? 'message' : 'muted'}">Im Wagen ${ev.wagonFmKg > 0.5 ? 'bleiben' : 'bleibt'} <strong>${formatKg(Math.max(0, ev.wagonFmKg))}</strong>${ev.wagonFmKg > 0.5 ? ' als Restbeladung.' : '.'}</p>
       <button class="primary big" data-action="finish">Fütterung speichern</button>
       ${info.open ? '<button class="secondary big" data-action="resume-unload">Weiter entladen</button>' : ''}
@@ -125,4 +131,17 @@ export function renderCoGroups(candidates, enabled, values, targetFm) {
           </div>` : ''}
       </div>`;
     }).join('')}</div>`;
+}
+
+/**
+ * Rest für andere Gruppen gleich mitladen (deren Ration enthält eine Restbeladung aus dieser Mischung).
+ * @param {{groupId:string, groupName:string, fmKg:number}[]} candidates @param {string[]} enabled
+ */
+export function renderReserves(candidates, enabled) {
+  if (!candidates.length) return '';
+  return `<div class="field cogroups"><span class="label">Rest mitladen für</span>
+    ${candidates.map((r) => `<div class="cogroup ${enabled.includes(r.groupId) ? 'on' : ''}">
+      <label class="check"><input type="checkbox" data-reserve="${esc(r.groupId)}" ${enabled.includes(r.groupId) ? 'checked' : ''}> ${esc(r.groupName)} <span class="hint">· ${formatTarget(r.fmKg, SCALE_STEP)} Restbeladung</span></label>
+    </div>`).join('')}
+    <p class="muted small">Wird mitgeladen und bleibt beim Entladen im Wagen, für die nächste Beladung dieser Gruppe.</p></div>`;
 }

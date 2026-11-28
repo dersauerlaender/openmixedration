@@ -5,7 +5,7 @@
 
 import { feedingTargets } from './ration.js';
 import { classify } from './loading.js';
-import { rationCoGroups } from './masterdata.js';
+import { rationCoGroups, activeRation } from './masterdata.js';
 
 const EPS = 1e-9;
 
@@ -13,12 +13,16 @@ const EPS = 1e-9;
  * Soll je Gruppe und gesamt für eine Beladung mit mehreren Gruppen.
  * @param {import('./types.js').Ration} ration
  * @param {Record<string, any>} feeds
- * @param {{groupId:string, animalCount:number, refusalAllowance:number}[]} groups erste = Hauptgruppe
+ * @param {{groupId:string, animalCount?:number, refusalAllowance?:number, reserveDmKg?:number}[]} groups erste = Hauptgruppe; mit reserveDmKg eine Reserve
  * @param {number} hours
  */
 export function groupTargets(ration, feeds, groups, hours) {
   // Mitgefütterte Gruppen fressen je Tier ihre eigene Menge: als „Kuh-Äquivalente“ gerechnet (Tierzahl × Faktor)
-  const per = groups.map((g) => ({ ...g, targets: feedingTargets(ration, feeds, { animalCount: g.animalCount * groupFeedingFactor(ration, feeds, g.groupId), refusalAllowance: g.refusalAllowance, hours }) }));
+  // Reserve (Rest für eine andere Gruppe, z. B. Trockensteher): feste Menge TM, unabhängig von Stunden und Zuschlag
+  const perAnimalDm = groups.some((g) => g.reserveDmKg !== undefined) ? mixPerAnimal(ration, feeds).totalDmKg : 1;
+  const per = groups.map((g) => ({ ...g, targets: g.reserveDmKg !== undefined
+    ? feedingTargets(ration, feeds, { animalCount: g.reserveDmKg / perAnimalDm, refusalAllowance: 0, hours: 24 })
+    : feedingTargets(ration, feeds, { animalCount: g.animalCount * groupFeedingFactor(ration, feeds, g.groupId), refusalAllowance: g.refusalAllowance, hours }) }));
   const first = per[0].targets;
   const items = first.items.map((it) => {
     const sum = (key) => per.reduce((s, g) => s + /** @type {any} */ (g.targets.items.find((x) => x.itemId === it.itemId))[key], 0);
@@ -28,7 +32,8 @@ export function groupTargets(ration, feeds, groups, hours) {
     ...first, items, factor: per.reduce((s, g) => s + g.targets.factor, 0),
     totalFmKg: per.reduce((s, g) => s + g.targets.totalFmKg, 0), totalDmKg: per.reduce((s, g) => s + g.targets.totalDmKg, 0),
   };
-  return { total, groups: per.map((g) => ({ groupId: g.groupId, animalCount: g.animalCount, refusalAllowance: g.refusalAllowance, targetFmKg: g.targets.totalFmKg, targetDmKg: g.targets.totalDmKg })) };
+  return { total, groups: per.map((g) => ({ groupId: g.groupId, animalCount: g.animalCount, refusalAllowance: g.refusalAllowance, targetFmKg: g.targets.totalFmKg, targetDmKg: g.targets.totalDmKg,
+    ...(g.reserveDmKg !== undefined ? { reserve: true } : {}) })) };
 }
 
 /** TM-Anteil der Mischung einer Ration (je Tier, ohne Zuschlag) @param {any} ration @param {Record<string, any>} feeds */
@@ -70,7 +75,7 @@ export function groupFeedingFactor(ration, feeds, groupId) {
  * @property {'cumulative'|'perStep'} scaleMode
  * @property {number} startReading Waagenstand nach dem Laden (einfache Waage)
  * @property {number} loadedFmKg
- * @property {{groupId:string, targetFmKg:number}[]} groups Soll laut Plan
+ * @property {{groupId:string, targetFmKg:number, reserve?:boolean}[]} groups Soll laut Plan; reserve = bleibt im Wagen
  * @property {{id:string, groupId:string, value:number, at:string}[]} readings
  * @property {Record<string, {doneAt:string}>} [done] abgeschlossene Gruppen
  */
@@ -83,7 +88,9 @@ export function startUnloading(input) {
 
 /** @param {UnloadSession} s @param {{id:string, groupId:string, value:number, at:string}} r */
 export function addUnloadReading(s, r) {
-  if (!s.groups.some((g) => g.groupId === r.groupId)) throw new Error('Diese Gruppe ist bei dieser Fütterung nicht dabei');
+  const g = s.groups.find((x) => x.groupId === r.groupId);
+  if (!g) throw new Error('Diese Gruppe ist bei dieser Fütterung nicht dabei');
+  if (g.reserve) throw new Error('Eine Reserve bleibt im Wagen und wird nicht entladen');
   if (!(Number.isFinite(r.value) && r.value >= 0)) throw new RangeError('Ungültiger Wert');
   return { ...s, readings: [...s.readings, { id: r.id, groupId: r.groupId, value: r.value, at: r.at }] };
 }
@@ -102,7 +109,7 @@ export function reopenUnloadGroup(s, groupId) {
 
 /** Erste noch offene Gruppe in der Entladereihenfolge @param {UnloadSession} s */
 export function currentUnloadGroupId(s) {
-  return s.groups.find((g) => !s.done?.[g.groupId])?.groupId;
+  return s.groups.find((g) => !g.reserve && !s.done?.[g.groupId])?.groupId;
 }
 
 /** @param {UnloadSession} s */
@@ -147,7 +154,7 @@ export function evaluateUnloading(s, tolerance = 0.05) {
     const open = targetFmKg - unloaded;
     const lastReading = [...s.readings].reverse().find((r) => r.groupId === g.groupId);
     return {
-      groupId: g.groupId, done: !!s.done?.[g.groupId], targetFmKg, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
+      groupId: g.groupId, done: !!s.done?.[g.groupId], ...(g.reserve ? { reserve: true } : {}), targetFmKg, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
       // Einfache Waage: Stand, bei dem das Soll der Gruppe erreicht ist; Additionswaage: Anzeige seit dem Nullstellen
       unloadUntil: s.scaleMode === 'cumulative' ? currentScale - open : (lastReading?.value ?? 0) + open,
       suggestion: ids.length ? classify(unloaded, { min: targetFmKg, max: targetFmKg }, tolerance) : undefined,
@@ -167,8 +174,8 @@ export function feedingGroupShares(p) {
   const total = (p.totals?.actualFmKg ?? 0) + (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);
   const planned = (p.groups ?? []).reduce((/** @type {number} */ x, /** @type {any} */ g) => x + (g.targetFmKg ?? 0), 0);
   if (!p.unloads?.length && (p.groups?.length ?? 0) > 1 && planned > EPS) {
-    // Mitgefüttert, aber kein Entladen erfasst: nach dem Soll der Gruppen verteilen
-    return p.groups.map((/** @type {any} */ g) => ({ groupId: g.groupId, groupName: g.groupName ?? g.groupId, animalCount: g.animalCount ?? 0, hours: p.hours ?? 24, share: g.targetFmKg / planned, fmKg: (total * g.targetFmKg) / planned }));
+    // Mitgefüttert, aber kein Entladen erfasst: nach dem Soll der Gruppen verteilen; eine Reserve bleibt im Wagen
+    return p.groups.filter((/** @type {any} */ g) => !g.reserve).map((/** @type {any} */ g) => ({ groupId: g.groupId, groupName: g.groupName ?? g.groupId, animalCount: g.animalCount ?? 0, hours: p.hours ?? 24, share: g.targetFmKg / planned, fmKg: (total * g.targetFmKg) / planned }));
   }
   if (!p.unloads?.length || !(total > EPS)) {
     return [{ groupId: p.groupId ?? '?', groupName: p.groupName ?? p.rationName ?? '?', animalCount: p.animalCount ?? 0, hours: p.hours ?? 24, share: 1, fmKg: total }];
@@ -201,7 +208,7 @@ export function carryOverGroups(original, replacement) {
 
 /** Ist das die einzige noch offene Gruppe? @param {UnloadSession} s @param {string} groupId */
 export function isLastOpenUnloadGroup(s, groupId) {
-  const open = s.groups.filter((g) => !s.done?.[g.groupId]);
+  const open = s.groups.filter((g) => !g.reserve && !s.done?.[g.groupId]);
   return open.length === 1 && open[0].groupId === groupId;
 }
 
@@ -211,8 +218,40 @@ export function isLastOpenUnloadGroup(s, groupId) {
  * @param {UnloadSession} s @param {string} groupId
  */
 export function emptyWagonReading(s, groupId) {
-  if (s.scaleMode === 'cumulative') return 0;
-  const wagon = evaluateUnloading(s).wagonFmKg;
+  // Die Reserve (Soll, auf die geladene Menge umgerechnet) bleibt im Wagen
+  const ev = evaluateUnloading(s);
+  const reserve = ev.groups.filter((g) => g.reserve).reduce((x, g) => x + g.targetFmKg, 0);
+  if (s.scaleMode === 'cumulative') return reserve;
+  const wagon = ev.wagonFmKg - reserve;
   const last = [...s.readings].reverse().find((r) => r.groupId === groupId)?.value ?? 0;
   return last + Math.max(0, wagon);
+}
+
+/**
+ * Gruppen, deren heute gültige Ration den Rest dieser Gruppe als Restbeladung enthält (z. B. Trockensteher).
+ * @param {Record<string, any>} rations @param {Record<string, {id:string, name:string, archived?:boolean}>} groups
+ * @param {string} groupId Herkunftsgruppe @param {string} today
+ */
+export function restConsumers(rations, groups, groupId, today) {
+  const feedId = `@rest:${groupId}`;
+  /** @type {{groupId:string, rationId:string, itemId:string}[]} */
+  const out = [];
+  for (const g of Object.values(groups)) {
+    if (g.archived || g.id === groupId) continue;
+    const r = activeRation(rations, g.id, today);
+    const item = r?.items.find((/** @type {any} */ i) => i.kind === 'feed' && i.feedId === feedId);
+    if (r && item && r.groupId === g.id) out.push({ groupId: g.id, rationId: r.id, itemId: item.id });
+  }
+  return out;
+}
+
+/**
+ * Geplante Menge einer Restbeladungs-Position für eine Fütterung der verbrauchenden Gruppe.
+ * @param {any} ration Ration der verbrauchenden Gruppe @param {Record<string, any>} feeds mit dem Futtermittel „Rest …“
+ * @param {string} itemId @param {{animalCount:number, refusalAllowance?:number, hours?:number}} setup
+ */
+export function reserveTarget(ration, feeds, itemId, setup) {
+  const t = feedingTargets(ration, feeds, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance ?? ration.refusalAllowance ?? 0, hours: setup.hours ?? ration.defaultIntervalHours ?? 24 });
+  const it = t.items.find((x) => x.itemId === itemId);
+  return { fmKg: it?.fmKg ?? 0, dmKg: it?.dmKg ?? 0 };
 }

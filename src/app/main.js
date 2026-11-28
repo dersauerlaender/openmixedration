@@ -94,6 +94,8 @@ import {
   unloadAmounts,
   feedingGroupShares,
   carryOverGroups,
+  restConsumers,
+  reserveTarget,
   wagonContents,
   restLots,
   restFeeds,
@@ -102,7 +104,7 @@ import {
   carriedOverEntry,
   validateWagonAction,
 } from '../core/index.js';
-import { renderUnload, renderUnloadSummary, renderCoGroups } from './unload-view.js';
+import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderJournal, renderJournalList } from './journal-view.js';
@@ -150,6 +152,7 @@ let feeds = {};
  * @property {number} startReading
  * @property {string} [groupId]
  * @property {string[]} [coGroups] eingeschaltete mitgefütterte Gruppen
+ * @property {string[]} [reserves] Gruppen, für die ein Rest mitgeladen wird (Restbeladung)
  */
 
 /**
@@ -405,7 +408,7 @@ async function saveWagonAction() {
 
 /** Entladereihenfolge auf dem Startbildschirm: eingeklappt eine Zeile, aufgeklappt mit Pfeilen @param {{groupId:string, groupName:string}[]} sg */
 function unloadOrderHtml(sg) {
-  const ordered = inUnloadOrder(sg);
+  const ordered = inUnloadOrder(sg).filter((g) => !g.reserve);
   const open = /** @type {any} */ (state).unloadOrderOpen;
   const summary = ordered.map((g) => esc(g.groupName)).join(' → ');
   if (!open) return `<button class="link unload-order" data-action="toggle-unload-order">Entladen: ${summary} <span aria-hidden="true">▾</span></button>`;
@@ -418,7 +421,7 @@ function unloadOrderHtml(sg) {
 
 /** Neue Entladereihenfolge bei der Hauptgruppe speichern @param {string} groupId @param {-1|1} dir */
 function moveUnloadGroup(groupId, dir) {
-  const sg = setupGroups();
+  const sg = setupGroups().filter((g) => !(/** @type {any} */ (g).reserve));
   const order = moveInOrder(inUnloadOrder(sg).map((g) => g.groupId), groupId, dir);
   const main = state.master.feedGroup[sg[0].groupId];
   if (!main) return;
@@ -455,7 +458,25 @@ function setupGroups() {
   const s = state.setup;
   const main = { groupId: s.groupId ?? '', groupName: state.master.feedGroup[s.groupId ?? '']?.name ?? '', animalCount: s.animalCount, refusalAllowance: s.refusalAllowance };
   const ids = coGroupCandidates().map((g) => g.id).filter((id) => (s.coGroups ?? []).includes(id));
-  return [main, ...ids.map((id) => ({ groupId: id, groupName: state.master.feedGroup[id]?.name ?? '', ...coGroupValues(id) }))];
+  const reserves = reserveCandidates().filter((r) => (s.reserves ?? []).includes(r.groupId))
+    .map((r) => ({ groupId: r.groupId, groupName: r.groupName, reserveDmKg: r.dmKg, reserve: true }));
+  return [main, ...ids.map((id) => ({ groupId: id, groupName: state.master.feedGroup[id]?.name ?? '', ...coGroupValues(id) })), ...reserves];
+}
+
+/**
+ * Gruppen, die den Rest dieser Mischung als Restbeladung bekommen (z. B. Trockensteher), mit ihrer geplanten Menge
+ * für die nächste Fütterung (Tierzahl aus den Stammdaten).
+ */
+function reserveCandidates() {
+  const main = state.setup.groupId;
+  if (!main) return [];
+  const all = allFeeds();
+  return restConsumers(state.master.ration, state.master.feedGroup, main, todayLocal()).map((c) => {
+    const g = state.master.feedGroup[c.groupId];
+    let t = { fmKg: 0, dmKg: 0 };
+    try { t = reserveTarget(state.master.ration[c.rationId], all, c.itemId, { animalCount: g?.animalCount ?? 0 }); } catch { /* ohne TS-Gehalt keine Menge */ }
+    return { groupId: c.groupId, groupName: g?.name ?? '', fmKg: t.fmKg, dmKg: t.dmKg };
+  }).filter((r) => r.dmKg > 0);
 }
 
 /**
@@ -470,7 +491,7 @@ function mainGroupShare(groups, hours) {
 
 /** Geänderte Tierzahlen beim Start in die Stammdaten der Gruppen übernehmen @param {{groupId:string, animalCount:number}[]} groups */
 function updateAnimalCounts(groups) {
-  const changes = groups.filter((g) => { const m = state.master.feedGroup[g.groupId]; return m && m.animalCount !== g.animalCount; });
+  const changes = groups.filter((g) => { const m = state.master.feedGroup[g.groupId]; return m && !(/** @type {any} */ (g).reserve) && Number.isFinite(g.animalCount) && m.animalCount !== g.animalCount; });
   if (!changes.length) return;
   (async () => {
     for (const g of changes) { const before = state.master.feedGroup[g.groupId]; await saveMasterData('feedGroup', before, { ...before, animalCount: g.animalCount }); }
@@ -506,7 +527,7 @@ function beginUnloading(a) {
     const gt = groupTargets(ration, feeds, groups, a.setup.hours);
     const carried = (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0);
     a.unload = startUnloading({ scaleMode: a.setup.scaleMode, startReading: a.setup.scaleMode === 'cumulative' ? scaleAfterLoading(a) : 0, loadedFmKg: sum.total.actualFmKg + carried,
-      groups: inUnloadOrder(gt.groups).map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg })) });
+      groups: [...inUnloadOrder(gt.groups.filter((g) => !g.reserve)), ...gt.groups.filter((g) => g.reserve)].map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg, ...(g.reserve ? { reserve: true } : {}) })) });
     a.groups = groups;
   }
   a.phase = 'unload';
@@ -518,7 +539,10 @@ function beginUnloading(a) {
 function renderUnloadPhase() {
   const a = /** @type {Active} */ (state.active);
   const u = /** @type {import('../core/unloading.js').UnloadSession} */ (a.unload);
-  const ev = evaluateUnloading(u);
+  const evAll = evaluateUnloading(u);
+  // Reserven (Rest für andere Gruppen) werden nicht entladen: keine Chips, nur der Hinweis
+  const ev = { ...evAll, groups: evAll.groups.filter((g) => !g.reserve) };
+  const reserves = evAll.groups.filter((g) => g.reserve);
   const info = Object.fromEntries((a.groups ?? []).map((g) => [g.groupId, { groupName: g.groupName || state.master.feedGroup[g.groupId]?.name || '?', animalCount: g.animalCount }]));
   const names = Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.groupName]));
   const current = currentUnloadGroupId(u);
@@ -532,11 +556,11 @@ function renderUnloadPhase() {
     document.body.classList.remove('with-dock');
     const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
     const dmFraction = sum.total.actualFmKg > 0 ? sum.total.actualDmKg / sum.total.actualFmKg : 0;
-    return nav + msg + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current });
+    return nav + msg + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
   }
   document.body.classList.add('with-dock');
   const { body, dock } = renderUnload(ev, { names, shownId, input: a.ui.input, editingId: a.ui.editingUnloadId, dismissedId: a.ui.dismissedUnloadId,
-    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId) });
+    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId) });
   return nav + msg + body + dock;
 }
 
@@ -610,7 +634,8 @@ function renderSetup() {
   const t = targetsFor(s, sg);
   const perGroup = sg.length > 1 ? groupTargets(ration, feeds, sg, s.hours) : undefined;
   const coHtml = renderCoGroups(coGroupCandidates(), s.coGroups ?? [], Object.fromEntries(coGroupCandidates().map((g) => [g.id, coGroupValues(g.id)])),
-    Object.fromEntries((perGroup?.groups ?? []).map((g) => [g.groupId, g.targetFmKg])));
+    Object.fromEntries((perGroup?.groups ?? []).map((g) => [g.groupId, g.targetFmKg])))
+    + renderReserves(reserveCandidates(), s.reserves ?? []);
   const next = new Date(Date.now() + s.hours * 3600_000);
   const last = lastFeedingOf(s.groupId ?? '');
   // Ist der letzten Fütterung je Position (gleiche Position oder gleiches Futtermittel)
@@ -634,7 +659,7 @@ function renderSetup() {
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
       ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
       ${coHtml}
-      ${sg.length > 1 ? unloadOrderHtml(sg) : ''}
+      ${sg.filter((g) => !(/** @type {any} */ (g).reserve)).length > 1 ? unloadOrderHtml(sg) : ''}
       <div class="field">
         <span class="label">Fütterung für</span>
         <div class="segmented hours">
@@ -1935,6 +1960,18 @@ app.addEventListener('input', (ev) => {
   const animals = g.referenceAnimalCount;
   const hint = document.getElementById(`cg-hint-${id}`);
   if (hint && g.inputFmKg !== undefined && animals > 0) hint.textContent = `≈ ${formatKg(g.inputFmKg / animals)} FM je Tier und Tag`;
+});
+
+// Reserve (Rest für eine andere Gruppe) am Start ein- und ausschalten
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const id = el.dataset.reserve;
+  if (id === undefined) return;
+  update(() => {
+    const set = new Set(state.setup.reserves ?? []);
+    if (el.checked) set.add(id); else set.delete(id);
+    state.setup.reserves = [...set];
+  });
 });
 
 // Mitgefütterte Gruppen am Start ein- und ausschalten

@@ -181,3 +181,73 @@ test('Restbeladung zählt nicht doppelt im Lagerbestand und nicht in der Reichwe
   const fr = { ...feeds, [restFeedId('g-lakt')]: { id: restFeedId('g-lakt'), name: 'Rest', dmFraction: 0.4, stockTracked: false } };
   assert.deepEqual(plannedDailyUse(r, fr, 10), {});
 });
+
+// ---------- Reserve: Rest für eine andere Gruppe gleich mitladen ----------
+
+/** Trockensteher: 200 kg FM Rest Laktierende für 8 Tiere + 40 kg Stroh */
+function dryRation() {
+  return {
+    id: 'r-tro', groupId: 'g-tro', name: 'Trockensteher', validFrom: '2026-01-01', refusalAllowance: 0, defaultIntervalHours: 24,
+    items: [
+      { kind: 'feed', id: 'i-rest', feedId: '@rest:g-lakt', amount: { value: 200, basis: 'fm', per: 'group', referenceAnimalCount: 8 } },
+      { kind: 'feed', id: 'i-stroh', feedId: 'gras5', amount: { value: 40, basis: 'fm', per: 'group', referenceAnimalCount: 8 } },
+    ],
+    sequence: { free: false, timing: false, steps: [{ kind: 'load', id: 't1', itemId: 'i-rest', quantity: { type: 'fixed' } }, { kind: 'load', id: 't2', itemId: 'i-stroh', quantity: { type: 'fixed' } }] },
+  };
+}
+
+test('Reserve: Gruppen, deren Ration den Rest dieser Gruppe braucht, mit geplanter Menge', async () => {
+  const { restConsumers, reserveTarget } = await import('../src/core/index.js');
+  const rations = { 'r-lakt': lactatingRation(), 'r-tro': dryRation() };
+  const groups = { 'g-lakt': { id: 'g-lakt', name: 'L', animalCount: 60 }, 'g-tro': { id: 'g-tro', name: 'Trockensteher', animalCount: 10 } };
+  const c = restConsumers(rations, groups, 'g-lakt', '2026-11-28');
+  assert.deepEqual(c.map((x) => [x.groupId, x.rationId, x.itemId]), [['g-tro', 'r-tro', 'i-rest']]);
+  const restFeed = { id: '@rest:g-lakt', name: 'Rest L', dmFraction: 0.3 };
+  // 10 statt 8 Tiere: 250 kg FM; in TM über den TS-Gehalt des Rests
+  const t = reserveTarget(dryRation(), { ...feeds, '@rest:g-lakt': restFeed }, 'i-rest', { animalCount: 10 });
+  close(t.fmKg, 250);
+  close(t.dmKg, 75);
+});
+
+test('Reserve im Soll: geladen wird mehr, beim Entladen bleibt sie im Wagen', async () => {
+  const { startUnloading, addUnloadReading, evaluateUnloading, currentUnloadGroupId, isLastOpenUnloadGroup, emptyWagonReading, groupTargets } = await import('../src/core/index.js');
+  const r = lactatingRation();
+  const plain = groupTargets(r, feeds, [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }], 24);
+  const mixDm = plain.total.totalDmKg / plain.total.totalFmKg;
+  const t = groupTargets(r, feeds, [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }, { groupId: 'g-tro', reserveDmKg: 250 * mixDm }], 24);
+  close(t.groups[1].targetFmKg, 250);
+  close(t.total.totalFmKg, plain.total.totalFmKg + 250);
+  assert.equal(t.groups[1].reserve, true);
+  let s = startUnloading({ scaleMode: 'cumulative', startReading: 1250, loadedFmKg: 1250, groups: [{ groupId: 'g-lakt', targetFmKg: 1000 }, { groupId: 'g-tro', targetFmKg: 250, reserve: true }] });
+  assert.equal(currentUnloadGroupId(s), 'g-lakt');
+  assert.equal(isLastOpenUnloadGroup(s, 'g-lakt'), true);
+  // Komplett leer lässt die Reserve im Wagen
+  assert.equal(emptyWagonReading(s, 'g-lakt'), 250);
+  s = addUnloadReading(s, { id: 'u', groupId: 'g-lakt', value: 250, at: at(1) });
+  const e = evaluateUnloading(s);
+  close(e.wagonFmKg, 250);
+  assert.equal(e.groups.find((g) => g.groupId === 'g-tro').reserve, true);
+  assert.throws(() => addUnloadReading(s, { id: 'x', groupId: 'g-tro', value: 0, at: at(2) }), /Reserve/);
+});
+
+test('Auswertung: eine Reserve zählt nicht als Anteil einer Gruppe', () => {
+  const p = { groupId: 'g-lakt', hours: 24, totals: { actualFmKg: 1250 }, groups: [{ groupId: 'g-lakt', animalCount: 60, targetFmKg: 1000 }, { groupId: 'g-tro', targetFmKg: 250, reserve: true }] };
+  const s = feedingGroupShares(p);
+  assert.deepEqual(s.map((x) => x.groupId), ['g-lakt']);
+  close(s[0].fmKg, 1000);
+});
+
+test('Gespeichert ohne Entladen: die Reserve bleibt als Rest im Wagen', async () => {
+  const { startLoading, completeStep, startTimer, stopTimer, buildFeedingCompletedPayload, groupTargets } = await import('../src/core/index.js');
+  const ration = lactatingRation();
+  let s = startLoading({ scaleMode: 'cumulative' });
+  for (const st of ['s1', 's2', 's3', 's4', 's5', 's6']) s = completeStep(s, ration, st, at(1));
+  s = stopTimer(startTimer(s, ration, 's7', at(1)), ration, 's7', at(1));
+  const plain = groupTargets(ration, feeds, [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }], 24).total;
+  const groups = [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }, { groupId: 'g-tro', groupName: 'Trockensteher', reserveDmKg: 250 * plain.totalDmKg / plain.totalFmKg, reserve: true }];
+  const p = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: 'L', setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative' }, session: s, startedAt: at(0), completedAt: at(2), groups });
+  // nichts geladen (alle Schritte leer): Reserve anteilig 0
+  close(p.wagonRemainderFmKg, 0);
+  assert.equal(p.groups[1].reserve, true);
+  close(p.groups[1].targetFmKg, 250);
+});

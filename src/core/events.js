@@ -76,6 +76,16 @@ export function validateEvent(e) {
 }
 
 /**
+ * Ohne erfasstes Entladen bleibt eine Reserve (Rest für eine andere Gruppe) anteilig zur geladenen Menge im Wagen.
+ * @param {any} perGroup @param {{actualFmKg:number, targetFmKg:number}} total
+ */
+function reserveWithoutUnloading(perGroup, total) {
+  const reserve = (perGroup?.groups ?? []).filter((/** @type {any} */ g) => g.reserve).reduce((/** @type {number} */ s, /** @type {any} */ g) => s + g.targetFmKg, 0);
+  if (!(reserve > 0)) return undefined;
+  return total.targetFmKg > 0 ? reserve * (total.actualFmKg / total.targetFmKg) : 0;
+}
+
+/**
  * Inhalt eines Ereignisses „Fütterung abgeschlossen“: eine vollständige Momentaufnahme mit Soll, Ist,
  * allen Waagenständen und den damals gültigen TS-Gehalten. Spätere Änderungen an Ration oder Futtermitteln
  * ändern eine gespeicherte Fütterung nicht.
@@ -161,7 +171,7 @@ export function buildFeedingCompletedPayload(input) {
     carriedOver: input.carriedOver?.length ? input.carriedOver : undefined,
     wagonRemainderFmKg: input.unloading
       ? summary.total.actualFmKg + (input.carriedOver ?? []).reduce((s, c) => s + c.fmKg, 0) - unloads.reduce((s, u) => s + u.fmKg, 0)
-      : undefined,
+      : reserveWithoutUnloading(perGroup, summary.total),
     totals: summary.total,
   }));
 }
