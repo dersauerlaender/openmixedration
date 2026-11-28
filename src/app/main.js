@@ -61,8 +61,11 @@ import {
   buildManualFeedingPayload,
   validateManualFeeding,
   stepTargets,
+  masterDataConflicts,
+  summarizeImport,
 } from '../core/index.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
+import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -126,6 +129,7 @@ let feeds = {};
  *   | {kind:'rations'}
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
  *   | {kind:'settings'}
+ *   | {kind:'conflicts'}
  *   | {kind:'categories'}
  *   | {kind:'category', id?:string, draft:any, problems:string[]}
  *   | {kind:'storages'}
@@ -665,6 +669,9 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'save-device-name': return saveDeviceName();
+    case 'conflict-confirm': return resolveConflict(el.dataset.key ?? '');
+    case 'conflict-choose': return resolveConflict(el.dataset.key ?? '', el.dataset.event);
     case 'new-category': return update(() => openView({ kind: 'category', draft: {}, problems: [] }));
     case 'edit-category': return update(() => { const c = state.master.feedCategory[el.dataset.id ?? '']; openView({ kind: 'category', id: c.id, draft: { ...c }, problems: [] }); });
     case 'save-category': return saveCategory();
@@ -1129,6 +1136,58 @@ async function archiveStorage(archived) {
   await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
 
+// ---------- Abgleich ----------
+
+async function saveDeviceName() {
+  const name = /** @type {HTMLInputElement|null} */ (document.getElementById('device-name'))?.value.trim() ?? '';
+  if (!name) return update(() => { state.message = 'Bitte einen Namen für dieses Gerät eingeben.'; });
+  const before = state.master.device[state.deviceId];
+  const changed = await saveMasterData('device', before, { ...(before ?? {}), id: state.deviceId, name });
+  await reloadEvents();
+  update(() => { state.message = changed ? `Gerätename „${name}“ gespeichert.` : 'Keine Änderung.'; });
+}
+
+/**
+ * Konflikt bestätigen; mit eventId den Wert dieser Änderung übernehmen.
+ * @param {string} key @param {string} [chosenEventId]
+ */
+async function resolveConflict(key, chosenEventId) {
+  const c = masterDataConflicts(state.events).find((x) => x.key === key);
+  if (!c) return;
+  try {
+    if (chosenEventId) {
+      const chosen = c.changes.find((x) => x.eventId === chosenEventId);
+      const before = /** @type {any} */ (state.master)[c.entity][c.entityId];
+      const after = { ...before };
+      if (chosen?.to === undefined) delete after[c.field];
+      else after[c.field] = chosen.to;
+      await saveMasterData(/** @type {any} */ (c.entity), before, after);
+    }
+    await recordEvent(EVENT_TYPES.conflictResolved, { eventIds: c.changes.map((x) => x.eventId) });
+    const left = masterDataConflicts(state.events).length;
+    state.message = left ? `Erledigt. Noch ${left} offen.` : 'Alle Konflikte erledigt.';
+    if (!left) goBack();
+    else render();
+  } catch (err) {
+    update(() => { state.message = `Konnte nicht gespeichert werden: ${err}`; });
+  }
+}
+
+/** Dateien aus dem Teilen-Menü (Android) einlesen, die der Service Worker im Posteingang abgelegt hat */
+async function processShareInbox() {
+  if (!('caches' in window) || !new URLSearchParams(location.search).has('share')) return;
+  history.replaceState(null, '', location.pathname);
+  const inbox = await caches.open('omr-share-inbox');
+  for (const req of await inbox.keys()) {
+    const res = await inbox.match(req);
+    if (res) {
+      const name = decodeURIComponent(res.headers.get('X-Filename') ?? 'geteilt.omr.json');
+      await loadBackup(new File([await res.blob()], name));
+    }
+    await inbox.delete(req);
+  }
+}
+
 // ---------- Kategorien ----------
 
 async function saveCategory() {
@@ -1245,11 +1304,24 @@ app.addEventListener('change', (ev) => {
   update(() => { a.session = chooseBatch(a.session, ration, /** @type {string} */ (el.dataset.batchFeed), el.value); });
 });
 
+// Vorschau und Summen schon beim Tippen aktualisieren (kurz verzögert), nicht erst beim Verlassen des Felds:
+// Sonst ändert sich die Höhe genau in dem Moment, in dem man auf „Speichern“ tippt, und der Tipp geht ins Leere.
+/** @type {ReturnType<typeof setTimeout>|undefined} */
+let liveTimer;
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
   const v = /** @type {any} */ (state.view);
   if (!v?.draft || !el.dataset.bind) return;
   setPath(v.draft, el.dataset.bind, boundValue(el));
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => {
+    if (state.view !== v) return;
+    if (v.kind === 'manual') refreshManual(v.draft);
+    if (v.kind === 'ration') {
+      const preview = document.getElementById('ration-preview');
+      if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
+    }
+  }, 150);
 });
 
 app.addEventListener('change', (ev) => {
@@ -1459,7 +1531,8 @@ async function voidFeeding(feedingId) {
 async function saveBackup() {
   const createdAt = now();
   const backup = createBackup({ events: state.events, deviceId: state.deviceId, createdAt });
-  const name = `openmixedration-sicherung-${createdAt.slice(0, 10)}.omr.json`;
+  const slug = (state.master.device[state.deviceId]?.name ?? '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const name = `openmixedration-${DATA_MODE === 'demo' ? 'demo-' : ''}${slug || 'stand'}-${createdAt.slice(0, 10)}.omr.json`;
   const file = new File([JSON.stringify(backup, null, 1)], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) {
@@ -1487,12 +1560,23 @@ async function saveBackup() {
 async function loadBackup(file) {
   try {
     const { events } = parseBackup(await file.text());
+    const conflictsBefore = new Set(masterDataConflicts(state.events).map((c) => c.key));
     const result = mergeEvents(state.events, events);
     for (const e of result.added) await store.addEvent(e);
     await reloadEvents();
-    const parts = [`${result.added.length} neu übernommen`, `${result.duplicates} schon vorhanden`];
-    if (result.conflicts.length) parts.push(`${result.conflicts.length} abweichend und nicht übernommen`);
-    update(() => { state.message = `Sicherung eingelesen: ${parts.join(', ')}.`; });
+    const s = summarizeImport(result.added);
+    const kinds = [
+      s.byKind.feeding ? `${s.byKind.feeding} zu Fütterungen` : '', s.byKind.stock ? `${s.byKind.stock} zum Lager` : '',
+      s.byKind.masterData ? `${s.byKind.masterData} Stammdaten` : '', s.byKind.other ? `${s.byKind.other} sonstige` : '',
+    ].filter(Boolean);
+    const from = Object.keys(s.byDevice).filter((d) => d !== state.deviceId).map((d) => deviceName(state.master, d));
+    let text = s.total
+      ? `Stand empfangen: ${s.total} neu (${kinds.join(', ')})${from.length ? ` von ${from.join(', ')}` : ''}. ${result.duplicates} schon vorhanden.`
+      : `Stand empfangen: nichts Neues, ${result.duplicates} Einträge schon vorhanden.`;
+    if (result.conflicts.length) text += ` ${result.conflicts.length} abweichende Einträge mit gleicher ID nicht übernommen.`;
+    const newConflicts = masterDataConflicts(state.events).filter((c) => !conflictsBefore.has(c.key)).length;
+    if (newConflicts) text += ` ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen.`;
+    update(() => { state.message = text; });
   } catch (err) {
     update(() => { state.message = err instanceof Error ? err.message : String(err); });
   }
@@ -1506,11 +1590,11 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -1519,7 +1603,7 @@ function renderView() {
   const history = feedingHistory(state.events);
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
-    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId] }) : '<p class="muted">Nicht gefunden.</p>';
+    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId) }) : '<p class="muted">Nicht gefunden.</p>';
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
@@ -1559,8 +1643,10 @@ function renderView() {
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
-    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE });
+    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText });
+    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard });
   }
+  if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
 }
 
@@ -1590,7 +1676,11 @@ function renderTab() {
     ? `<div class="message reminder"><span>${status.days === null ? 'Es gibt noch keine Datensicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`}</span>
         <button class="secondary" data-action="backup-save">Jetzt sichern</button></div>`
     : '';
-  return updateBar + reminder + renderSetup() + renderHistory(history, { limit: 3 });
+  const conflicts = masterDataConflicts(state.events).length;
+  const conflictBar = conflicts
+    ? `<div class="message reminder"><span>Nach dem Abgleich: ${conflicts} ${conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>`
+    : '';
+  return updateBar + conflictBar + reminder + renderSetup() + renderHistory(history, { limit: 3 });
 }
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */
@@ -1806,6 +1896,7 @@ async function init() {
     }
   }
   render();
+  await processShareInbox().catch((err) => update(() => { state.message = `Geteilte Datei konnte nicht gelesen werden: ${err}`; }));
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   navigator.storage?.persisted?.().then((p) => {
     storageText = p ? 'Der Browser hält die Daten dauerhaft vor.' : 'Der Browser hat dauerhaften Speicher noch nicht bestätigt. Installieren hilft, und regelmäßig sichern.';

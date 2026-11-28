@@ -234,6 +234,17 @@ wird, später unter eigener Domain.
 - **Datensicherung:** vollständige Sicherung als Datei mit Erinnerung; sie ist auch der Weg für den Umzug auf
   eine neue Adresse, weil die Daten an der Adresse der App hängen.
 
+**Abgleich per Datei** (Stand 28.11.2026): Die Sync-Datei ist die vollständige Sicherung (alle Ereignisse,
+versioniert). „Stand senden“ teilt sie, z. B. per WhatsApp; „Stand empfangen“ führt sie zusammen. Auf Android
+kann die installierte App die Datei direkt aus dem Teilen-Menü empfangen (Web Share Target, Posteingang
+`omr-share-inbox`). Jedes Gerät hat einen Namen (Stammdaten `device`, wird mit abgeglichen); die Meldung nach dem
+Empfangen nennt, was von welchem Gerät neu ist.
+
+**Konflikte bei Stammdaten:** Ändern zwei Geräte dasselbe Feld vom selben Ausgangswert aus auf verschiedene Werte,
+ist das ein Konflikt. Es gilt die zuletzt erfasste Änderung; die App meldet den Konflikt, bis jemand ihn bestätigt
+oder den anderen Wert wählt (Ereignis `masterdata.conflictResolved`, wird mit abgeglichen). Nacheinander
+gemachte Änderungen und Änderungen verschiedener Felder sind kein Konflikt.
+
 **Sync-Ziele** (alle mit demselben versionierten, optional verschlüsselten Format; niemand wird gebunden):
 
 | Sync-Ziel | Für wen | Stufe |

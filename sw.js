@@ -8,7 +8,10 @@
 //
 // Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-0.11.0';
+const VERSION = 'omr-shell-0.12.0';
+
+// Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
+const INBOX = 'omr-share-inbox';
 
 const SHELL = [
   './',
@@ -45,6 +48,8 @@ const SHELL = [
   'src/app/settings.js',
   'src/core/manual.js',
   'src/app/manual-view.js',
+  'src/core/sync.js',
+  'src/app/sync-view.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -55,15 +60,32 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k.startsWith('omr-') && k !== VERSION).map((k) => caches.delete(k))),
+      Promise.all(keys.filter((k) => k.startsWith('omr-') && k !== VERSION && k !== INBOX).map((k) => caches.delete(k))),
     ),
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  const scope = new URL('./', self.location).pathname;
+  // Geteilte Dateien entgegennehmen, im Posteingang ablegen und die App öffnen; die App liest sie dann ein
+  if (request.method === 'POST' && url.pathname === `${scope}share-target`) {
+    event.respondWith((async () => {
+      const form = await request.formData();
+      const inbox = await caches.open(INBOX);
+      let i = 0;
+      for (const f of form.getAll('files')) {
+        if (!(f instanceof File)) continue;
+        await inbox.put(new Request(`${scope}share-inbox/${Date.now()}-${i++}`), new Response(f, {
+          headers: { 'X-Filename': encodeURIComponent(f.name), 'Content-Type': f.type || 'application/octet-stream' },
+        }));
+      }
+      return Response.redirect(`${scope}?share=1`, 303);
+    })());
+    return;
+  }
+  if (request.method !== 'GET') return;
   // Nur Dateien dieser App bedienen, nichts von anderen Apps unter derselben Adresse.
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL('./', self.location).pathname)) return;
   // Die Versionsdatei für die Updatesuche immer frisch vom Server

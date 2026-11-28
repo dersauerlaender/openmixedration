@@ -1,0 +1,94 @@
+// Abgleich zwischen Geräten: Gerätename, Stand senden und empfangen, Konflikte bei Stammdaten. Nur Darstellung.
+
+import { esc } from './home.js';
+import { formatPercent } from './format.js';
+
+/** @typedef {import('../core/masterdata.js').MasterData} MasterData */
+/** @typedef {import('../core/sync.js').FieldConflict} FieldConflict */
+
+/** Name eines Geräts für die Anzeige @param {MasterData} master @param {string} deviceId @param {string} [ownId] */
+export function deviceName(master, deviceId, ownId) {
+  const name = master.device?.[deviceId]?.name;
+  const base = name || `Gerät ${deviceId.slice(-4)}`;
+  return deviceId === ownId ? `${base} (dieses Gerät)` : base;
+}
+
+const dateTime = (iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
+/**
+ * Karte in den Einstellungen.
+ * @param {{master: MasterData, deviceId: string, backup: {days:number|null, remind:boolean}, eventCount: number, conflicts: number, storageText?: string}} info
+ */
+export function renderSyncCard(info) {
+  const own = info.master.device?.[info.deviceId]?.name ?? '';
+  const others = Object.values(info.master.device ?? {}).filter((d) => d.id !== info.deviceId);
+  const age = info.backup.days === null ? 'Noch nichts gesendet oder gesichert.' : info.backup.days === 0 ? 'Zuletzt gesendet oder gesichert: heute.' : `Zuletzt gesendet oder gesichert: vor ${info.backup.days} ${info.backup.days === 1 ? 'Tag' : 'Tagen'}.`;
+  return `
+    <section class="card">
+      <h2>Dieses Gerät</h2>
+      <div class="form inline">
+        <label class="input"><span class="label">Name</span><input id="device-name" type="text" value="${esc(own)}" placeholder="z. B. Handy Christian, Stall-PC"></label>
+        <button class="secondary" data-action="save-device-name">Speichern</button>
+      </div>
+      ${others.length ? `<p class="muted small">Bekannte andere Geräte: ${others.map((d) => esc(d.name)).join(', ')}</p>` : ''}
+    </section>
+    <section class="card">
+      <h2>Abgleich und Sicherung</h2>
+      ${info.conflicts ? `<div class="message reminder"><span>${info.conflicts} ${info.conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten nach dem Abgleich.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>` : ''}
+      <p class="${info.backup.remind ? 'warn-text' : 'muted'}">${age} ${info.eventCount} ${info.eventCount === 1 ? 'Eintrag' : 'Einträge'} auf diesem Gerät.</p>
+      <div class="row">
+        <button class="primary" data-action="backup-save">Stand senden</button>
+        <button class="secondary" data-action="backup-load">Stand empfangen</button>
+      </div>
+      <details class="small">
+        <summary>So gleichen zwei Geräte ab</summary>
+        <ol>
+          <li>Auf Gerät A „Stand senden“ und die Datei z. B. per WhatsApp an Gerät B schicken.</li>
+          <li>Auf Gerät B: in WhatsApp die Datei teilen → „OpenMixedRation“ (Android, installierte App), oder „Stand empfangen“ und die Datei auswählen.</li>
+          <li>Danach dasselbe von B nach A. Dann haben beide alles.</li>
+        </ol>
+        <p>Beim Empfangen wird zusammengeführt, nichts überschrieben und nichts doppelt angelegt. Haben beide Geräte dieselben Stammdaten unterschiedlich geändert, zeigt die App den Konflikt zum Bestätigen.</p>
+      </details>
+      <p class="muted small">Die Datei ist zugleich die vollständige Sicherung: am besten auch auf dem PC oder in einer eigenen Cloud ablegen. Sie ist auch der Weg auf ein neues Gerät.</p>
+      ${info.storageText ? `<p class="muted small">${esc(info.storageText)}</p>` : ''}
+    </section>`;
+}
+
+const FIELD_LABELS = {
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', categoryId: 'Kategorie', animalCount: 'Tierzahl',
+  refusalAllowance: 'Restfutter-Zuschlag', defaultIntervalHours: 'Stunden', validFrom: 'Gültig ab', items: 'Positionen',
+  sequence: 'Beladereihenfolge', groupId: 'Gruppe', archived: 'Archiviert', kind: 'Art', capacityFmKg: 'Kapazität',
+  weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie',
+};
+const ENTITY_LABELS = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät' };
+
+/** Wert eines Felds lesbar @param {string} field @param {any} value */
+function fieldValue(field, value) {
+  if (value === undefined || value === null) return '–';
+  if (field === 'dmFraction' || field === 'refusalAllowance') return formatPercent(value);
+  if (typeof value === 'boolean') return value ? 'ja' : 'nein';
+  if (typeof value === 'object') return 'geändert';
+  return String(value);
+}
+
+/** @param {FieldConflict[]} conflicts @param {MasterData} master @param {string} ownId */
+export function renderConflicts(conflicts, master, ownId) {
+  if (!conflicts.length) return '<section class="card"><h2>Konflikte</h2><p class="muted">Keine offenen Konflikte.</p></section>';
+  const cards = conflicts.map((c) => {
+    const obj = /** @type {any} */ (master)[c.entity]?.[c.entityId];
+    const rows = c.changes.map((x) => {
+      const isCurrent = JSON.stringify(x.to) === JSON.stringify(c.current);
+      return `<div class="conflict-option ${isCurrent ? 'on' : ''}">
+        <span><strong>${esc(fieldValue(c.field, x.to))}</strong><br><span class="muted small">${esc(deviceName(master, x.deviceId, ownId))} · ${esc(dateTime(x.recordedAt))}</span></span>
+        ${isCurrent ? '<span class="muted small">gilt jetzt</span>' : `<button class="secondary" data-action="conflict-choose" data-key="${esc(c.key)}" data-event="${esc(x.eventId)}">Diesen Wert nehmen</button>`}
+      </div>`;
+    }).join('');
+    return `<section class="card">
+      <h2>${esc(ENTITY_LABELS[/** @type {keyof typeof ENTITY_LABELS} */ (c.entity)] ?? c.entity)}: ${esc(obj?.name ?? c.entityId)}</h2>
+      <p class="muted">${esc(FIELD_LABELS[/** @type {keyof typeof FIELD_LABELS} */ (c.field)] ?? c.field)} wurde auf mehreren Geräten gleichzeitig geändert. Vorher: ${esc(fieldValue(c.field, c.from))}</p>
+      ${rows}
+      <button class="primary big" data-action="conflict-confirm" data-key="${esc(c.key)}">So lassen (${esc(fieldValue(c.field, c.current))})</button>
+    </section>`;
+  });
+  return cards.join('') + '<p class="muted small">Ohne Entscheidung gilt die zuletzt erfasste Änderung. Die Entscheidung wird beim nächsten Abgleich an die anderen Geräte weitergegeben.</p>';
+}

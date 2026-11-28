@@ -71,7 +71,7 @@ export function renderManualForm(draft, info) {
       ${r ? `<p class="muted">Ration: ${esc(r.name)}</p>
         <h3>Ist je Ladeschritt (kg FM)</h3>
         <div class="manual-steps">${steps}</div>
-        <p class="manual-summary" id="manual-summary">${info.summary}</p>`
+        <div class="manual-summary" id="manual-summary">${info.summary}</div>`
         : '<p class="message">Für diese Gruppe gab es an diesem Tag keine gültige Ration.</p>'}
       ${correction ? `<label class="input"><span class="label">Grund der Korrektur</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. Pressschnitzel falsch eingetippt"></label>
         <p class="muted small">Das Original bleibt erhalten und lässt sich in der Fütterung anzeigen. Lager und Auswertung rechnen mit der Korrektur.</p>`
@@ -82,6 +82,10 @@ export function renderManualForm(draft, info) {
 
 /** Zusammenfassung unter den Schritten @param {{totalFmKg:number, totalDmKg:number}} targets @param {any} totals aus dem Kern */
 export function manualSummary(targets, totals) {
-  return `Soll ${formatTarget(targets.totalFmKg, 5)} FM · Ist <strong>${formatKg(totals.actualFmKg)}</strong> ${devBadge(totals.deviationFm)}<br>
-    Soll ${formatTarget(targets.totalDmKg, 5)} TM · Ist <strong>${formatKg(totals.actualDmKg)}</strong> ${devBadge(totals.deviationDm)}`;
+  // Feste Tabelle mit gleicher Höhe: Die Summe ändert sich beim Verlassen eines Felds, dabei darf der Knopf
+  // darunter nicht springen, sonst geht der Tipp auf „Nachtragen“ ins Leere.
+  return `<table class="manual-totals"><tbody>
+    <tr><td>FM</td><td class="num">Soll ${formatTarget(targets.totalFmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualFmKg)}</strong></td><td class="num">${devBadge(totals.deviationFm)}</td></tr>
+    <tr><td>TM</td><td class="num">Soll ${formatTarget(targets.totalDmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualDmKg)}</strong></td><td class="num">${devBadge(totals.deviationDm)}</td></tr>
+  </tbody></table>`;
 }

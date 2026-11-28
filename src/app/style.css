@@ -385,3 +385,11 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .item-row.category > .ref { grid-column: 1 / 4; grid-row: 3; }
 .item-row.category .cat-feeds { grid-row: 4; }
 .item-row.category > .cat-note { grid-column: 1 / 4; grid-row: 5; }
+
+/* Abgleich */
+.form.inline { display: flex; align-items: flex-end; gap: 8px; }
+.form.inline .input { flex: 1; }
+.conflict-option { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; }
+.conflict-option.on { border-color: var(--accent); background: var(--accent-soft); }
+.manual-summary { min-height: 84px; }
+.manual-totals td { white-space: nowrap; padding: 6px 4px; font-size: 15px; }

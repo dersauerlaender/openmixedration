@@ -8,7 +8,7 @@ import { stableStringify } from './backup.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
-export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage']);
+export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage', 'device']);
 
 /** @typedef {typeof MASTER_DATA_ENTITIES[number]} MasterDataEntity */
 
@@ -33,6 +33,7 @@ export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory
  * @property {Record<string, import('./types.js').FeedGroup & {archived?:boolean}>} feedGroup
  * @property {Record<string, import('./types.js').Ration & {archived?:boolean}>} ration
  * @property {Record<string, import('./types.js').Storage & {archived?:boolean}>} storage
+ * @property {Record<string, {id:string, name:string}>} device Gerätenamen (ID = deviceId)
  */
 
 /**

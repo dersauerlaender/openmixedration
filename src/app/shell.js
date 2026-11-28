@@ -105,7 +105,7 @@ export async function checkForUpdate() {
  */
 export async function applyUpdate(assets) {
   for (const u of assets) await fetch(u, { cache: 'reload' }).catch(() => {});
-  for (const k of await caches.keys()) if (k.startsWith('omr-')) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith('omr-') && k !== 'omr-share-inbox') await caches.delete(k);
   const reg = await navigator.serviceWorker?.getRegistration('./');
   if (reg && new URL(reg.scope).pathname === new URL('./', location.href).pathname) await reg.unregister();
   location.replace(`${location.pathname}?v=${Date.now()}`);
@@ -115,10 +115,9 @@ export async function applyUpdate(assets) {
 
 /**
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
- *   updateText?: string, storageText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo'}} info
+ *   updateText?: string, storageText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string}} info
  */
 export function renderSettings(info) {
-  const { backup } = info;
   const seg = (action, value, label, current) => `<button data-action="${action}" data-value="${value}" class="${current === value ? 'on' : ''}">${label}</button>`;
   const display = `
     <section class="card">
@@ -131,20 +130,10 @@ export function renderSettings(info) {
       <p class="muted small">Der Demo-Modus hat eine eigene Datenbank mit Beispieldaten: Laktierende, drei Lagerorte, 21 Tage Fütterungen bis gestern, Verwurf und Inventur. Zum Ausprobieren, ohne die echten Daten zu berühren. Die Kopfleiste ist im Demo-Modus braun und zeigt „DEMO“.</p>
       ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : ''}
     </section>`;
-  const age = backup.days === null ? 'Noch keine Sicherung gespeichert.' : backup.days === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung: vor ${backup.days} ${backup.days === 1 ? 'Tag' : 'Tagen'}.`;
   const inst = installState();
   const installed = inst.state === 'standalone' || inst.state === 'elsewhere';
   return `${display}
-    <section class="card">
-      <h2>Datensicherung</h2>
-      <p class="${backup.remind ? 'warn-text' : 'muted'}">${age} ${info.eventCount} ${info.eventCount === 1 ? 'Eintrag' : 'Einträge'} auf diesem Gerät.</p>
-      <div class="row">
-        <button class="primary" data-action="backup-save">Sicherung speichern</button>
-        <button class="secondary" data-action="backup-load">Sicherung einlesen</button>
-      </div>
-      <p class="muted small">Die Daten liegen nur auf diesem Gerät. Die Sicherungsdatei am besten auf dem PC oder in einer eigenen Cloud ablegen. Beim Einlesen wird zusammengeführt, nichts überschrieben. Die Sicherung ist auch der Weg auf ein neues Gerät.</p>
-      ${info.storageText ? `<p class="muted small">${esc(info.storageText)}</p>` : ''}
-    </section>
+    ${info.syncCard ?? ''}
     <section class="card">
       <h2>App</h2>
       <button class="${installed ? 'secondary' : 'primary'} big" data-action="install" ${installed ? 'disabled' : ''}>${installed ? '✓ App ist installiert' : '📲 Als App installieren'}</button>

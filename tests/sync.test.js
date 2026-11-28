@@ -1,0 +1,80 @@
+// Abgleich mehrerer Geräte: Konflikte bei Stammdaten, Zusammenfassung eines Imports
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEvent, EVENT_TYPES, masterDataChange, masterDataConflicts, projectMasterData, summarizeImport } from '../src/core/index.js';
+
+let n = 0;
+const id = () => `0193a000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+const t = (min) => `2026-11-28T10:${String(min).padStart(2, '0')}:00.000Z`;
+const change = (entity, before, after, min, deviceId) =>
+  makeEvent({ id: id(), type: EVENT_TYPES.masterDataChanged, deviceId, occurredAt: t(min), recordedAt: t(min), payload: masterDataChange({ entity, before, after }) });
+
+const gras = { id: 'gras', name: 'Gras 2. Schnitt', dmFraction: 0.285 };
+
+test('Gleichzeitige Änderung desselben Felds auf zwei Geräten ist ein Konflikt, die spätere gilt', () => {
+  const base = change('feed', undefined, gras, 0, 'handy');
+  const onHandy = change('feed', gras, { ...gras, dmFraction: 0.3 }, 5, 'handy');
+  const onPc = change('feed', gras, { ...gras, dmFraction: 0.31 }, 7, 'pc'); // kannte die Handy-Änderung nicht
+  const events = [base, onHandy, onPc];
+  const conflicts = masterDataConflicts(events);
+  assert.equal(conflicts.length, 1);
+  const c = conflicts[0];
+  assert.equal(c.entity, 'feed');
+  assert.equal(c.entityId, 'gras');
+  assert.equal(c.field, 'dmFraction');
+  assert.equal(c.current, 0.31);
+  assert.deepEqual(c.changes.map((x) => [x.deviceId, x.to]), [['handy', 0.3], ['pc', 0.31]]);
+  assert.equal(projectMasterData(events).feed.gras.dmFraction, 0.31);
+});
+
+test('Nacheinander geänderte Felder sind kein Konflikt, auch nicht über Geräte hinweg', () => {
+  const base = change('feed', undefined, gras, 0, 'handy');
+  const a = change('feed', gras, { ...gras, dmFraction: 0.3 }, 5, 'handy');
+  const b = change('feed', { ...gras, dmFraction: 0.3 }, { ...gras, dmFraction: 0.31 }, 7, 'pc'); // hat a gesehen
+  assert.deepEqual(masterDataConflicts([base, a, b]), []);
+  // Verschiedene Felder gleichzeitig: kein Konflikt
+  const c = change('feed', gras, { ...gras, name: 'Gras 2. Schnitt 26' }, 5, 'handy');
+  const d = change('feed', gras, { ...gras, dmFraction: 0.29 }, 6, 'pc');
+  assert.deepEqual(masterDataConflicts([base, c, d]), []);
+  // Gleicher neuer Wert auf beiden Geräten: kein Konflikt
+  const e = change('feed', gras, { ...gras, dmFraction: 0.3 }, 5, 'handy');
+  const f = change('feed', gras, { ...gras, dmFraction: 0.3 }, 6, 'pc');
+  assert.deepEqual(masterDataConflicts([base, e, f]), []);
+});
+
+test('Ein bestätigter Konflikt wird nicht mehr gemeldet; eine neue Wahl gilt danach', () => {
+  const base = change('feed', undefined, gras, 0, 'handy');
+  const onHandy = change('feed', gras, { ...gras, dmFraction: 0.3 }, 5, 'handy');
+  const onPc = change('feed', gras, { ...gras, dmFraction: 0.31 }, 7, 'pc');
+  const [c] = masterDataConflicts([base, onHandy, onPc]);
+  // Auf dem Handy: doch 30 % (neue Änderung) und Konflikt bestätigen
+  const choose = change('feed', { ...gras, dmFraction: 0.31 }, { ...gras, dmFraction: 0.3 }, 9, 'handy');
+  const resolved = makeEvent({ id: id(), type: EVENT_TYPES.conflictResolved, deviceId: 'handy', occurredAt: t(9), recordedAt: t(9), payload: { eventIds: c.changes.map((x) => x.eventId) } });
+  const events = [base, onHandy, onPc, choose, resolved];
+  assert.deepEqual(masterDataConflicts(events), []);
+  assert.equal(projectMasterData(events).feed.gras.dmFraction, 0.3);
+});
+
+test('Drei Geräte: alle gleichzeitigen Änderungen landen in einem Konflikt', () => {
+  const base = change('feedGroup', undefined, { id: 'g', name: 'Laktierende', animalCount: 60 }, 0, 'a');
+  const x = change('feedGroup', { id: 'g', name: 'Laktierende', animalCount: 60 }, { id: 'g', name: 'Laktierende', animalCount: 61 }, 2, 'a');
+  const y = change('feedGroup', { id: 'g', name: 'Laktierende', animalCount: 60 }, { id: 'g', name: 'Laktierende', animalCount: 59 }, 3, 'b');
+  const z = change('feedGroup', { id: 'g', name: 'Laktierende', animalCount: 60 }, { id: 'g', name: 'Laktierende', animalCount: 62 }, 4, 'c');
+  const conflicts = masterDataConflicts([base, x, y, z]);
+  assert.equal(conflicts.length, 1);
+  assert.deepEqual(conflicts[0].changes.map((c) => c.to), [61, 59, 62]);
+  assert.equal(conflicts[0].current, 62);
+});
+
+test('summarizeImport zählt neue Einträge nach Art und Gerät', () => {
+  const ev = (type, deviceId, payload = {}) => makeEvent({ id: id(), type, deviceId, occurredAt: t(1), recordedAt: t(1), payload });
+  const added = [
+    ev(EVENT_TYPES.feedingCompleted, 'pc'), ev(EVENT_TYPES.feedingCompleted, 'pc'), ev(EVENT_TYPES.feedingCompleted, 'handy2'),
+    ev(EVENT_TYPES.batchStored, 'pc'), ev(EVENT_TYPES.masterDataChanged, 'pc', masterDataChange({ entity: 'feed', after: gras })),
+    ev(EVENT_TYPES.discardRecorded, 'pc'),
+  ];
+  const s = summarizeImport(added);
+  assert.equal(s.total, 6);
+  assert.deepEqual(s.byKind, { feeding: 3, stock: 2, masterData: 1, other: 0 });
+  assert.deepEqual(s.byDevice, { pc: 5, handy2: 1 });
+});
