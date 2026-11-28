@@ -78,7 +78,7 @@ export function renderReport(r, ui) {
         <h2>${perAnimal ? 'TM je Tier und Tag' : 'Verfüttert je Tag (FM)'}</h2>
         <p class="chart-caption small">${caption}</p>
         <div class="bars" role="img" aria-label="Verfütterte Frischmasse je Tag">
-          ${r.days.map((d) => `<button class="bar ${d.date === ui.selectedDay ? 'on' : ''}" data-action="report-day" data-value="${d.date}" title="${esc(weekday(d.date))}: ${esc(fmt(val(d)))}" aria-label="${esc(weekday(d.date))}: ${esc(fmt(val(d)))}"><span style="height:${((val(d) / max) * 100).toFixed(1)}%"></span></button>`).join('')}
+          ${r.days.map((d) => `<button class="day-bar ${d.date === ui.selectedDay ? 'on' : ''}" data-action="report-day" data-value="${d.date}" title="${esc(weekday(d.date))}: ${esc(fmt(val(d)))}" aria-label="${esc(weekday(d.date))}: ${esc(fmt(val(d)))}"><span style="height:${((val(d) / max) * 100).toFixed(1)}%"></span></button>`).join('')}
         </div>
         <div class="bar-axis small muted"><span>${formatDate(r.from)}</span><span>max. ${fmt(max)}</span><span>${formatDate(r.to)}</span></div>
         <details class="small"><summary>Als Tabelle</summary>

@@ -341,9 +341,9 @@ html { scroll-padding-top: 64px; }
 :root { --bar: #2f8f46; }
 :root[data-theme="dark"] { --bar: #43a35a; }
 .bars { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding-top: 4px; border-bottom: 1px solid var(--line); }
-.bar { flex: 1; height: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; display: flex; align-items: flex-end; }
-.bar span { display: block; width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; min-height: 1px; }
-.bar.on span { background: var(--ink); }
+.day-bar { flex: 1; height: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; display: flex; align-items: flex-end; }
+.day-bar span { display: block; width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; min-height: 1px; }
+.day-bar.on span { background: var(--ink); }
 .bar-axis { display: flex; justify-content: space-between; margin-top: 4px; }
 .chart-caption { min-height: 1.5em; margin: 0 0 6px; }
 .chip-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 10px; padding: 0 16px; }
