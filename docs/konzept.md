@@ -215,6 +215,12 @@ wird, später unter eigener Domain.
   ganze Fütterung dieses Futtermittels (offene Ziele werden neu gerechnet, geladenes FM mit dem neuen Wert in TM
   umgerechnet), wird mit altem und neuem Wert in der Fütterung festgehalten und gilt auch für künftige Fütterungen.
   Bei einer FM-Vorgabe ändert sich das FM-Ziel dadurch nicht, nur die TM.
+- **Demo-Modus:** eigene Datenbank `omr-demo` und eigene localStorage-Schlüssel (`omr-demo-…`), umschaltbar in den
+  Einstellungen. Beispieldaten mit Datum relativ zu heute (21 Tage Fütterungen bis gestern, Lager, Verwurf,
+  Inventur), zurücksetzbar. Die echten Daten werden dabei nie berührt; die Kopfleiste ist im Demo-Modus braun
+  und zeigt „DEMO“.
+- **Darstellung:** hell, dunkel oder wie das System, je Gerät. Die App ist nicht zoombar (Bedienung mit
+  Handschuhen und groben Fingern im Stall); Eingabefelder haben mindestens 16 px, damit iOS nicht hineinzoomt.
 - **Datensicherung:** vollständige Sicherung als Datei mit Erinnerung; sie ist auch der Weg für den Umzug auf
   eine neue Adresse, weil die Daten an der Adresse der App hängen.
 

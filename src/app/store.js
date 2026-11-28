@@ -4,8 +4,10 @@
 // Versionen (Migrationen nur hinzufügen, nie bestehende ändern):
 //   1: Objektspeicher "kv"
 //   2: Objektspeicher "events" (Schlüssel: id)
+// Im Demo-Modus heißt die Datenbank "omr-demo" (siehe settings.js), mit demselben Aufbau.
 
-const DB_NAME = 'omr-main';
+import { DB_NAME } from './settings.js';
+
 const DB_VERSION = 2;
 
 /** @type {Promise<IDBDatabase>|undefined} */
@@ -71,4 +73,18 @@ export async function addEvent(event) {
 /** @returns {Promise<import('../core/events.js').OmrEvent[]>} */
 export function allEvents() {
   return run('events', 'readonly', (s) => s.getAll());
+}
+
+/** Diese Datenbank vollständig löschen (nur für den Demo-Modus gedacht) */
+export async function deleteThisDatabase() {
+  if (DB_NAME !== 'omr-demo') throw new Error('Nur die Demo-Daten lassen sich zurücksetzen');
+  const d = await dbPromise;
+  d?.close();
+  dbPromise = undefined;
+  await new Promise((resolve, reject) => {
+    const req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = () => resolve(undefined);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => resolve(undefined);
+  });
 }

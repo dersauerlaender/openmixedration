@@ -62,17 +62,19 @@ import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS }
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
-import { demoFeeds, demoRation } from './demo-data.js';
+import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
+import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { keepScreenOn } from './wakelock.js';
 
-const ACTIVE_KEY = 'omr-activeLoading';
-const SETUP_KEY = 'omr-lastSetup';
+// Schlüssel in localStorage sind im Demo-Modus getrennt (omr-demo-…), siehe settings.js
+const ACTIVE_KEY = localKey('activeLoading');
+const SETUP_KEY = localKey('lastSetup');
 const DEVICE_KEY = 'omr-deviceId';
-const BACKUP_KEY = 'omr-lastBackupAt';
+const BACKUP_KEY = localKey('lastBackupAt');
 const SCALE_STEP = 5;
 const QUICK_HOURS = [24, 36, 48];
 
@@ -654,6 +656,18 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'theme': return update(() => setThemePref(/** @type {any} */ (el.dataset.value)));
+    case 'data-mode': {
+      const mode = /** @type {'real'|'demo'} */ (el.dataset.value);
+      if (mode === DATA_MODE) return;
+      if (state.active) return update(() => { state.message = 'Bitte zuerst die laufende Beladung beenden oder abbrechen.'; });
+      setDataMode(mode);
+      location.replace(location.pathname);
+      return;
+    }
+    case 'demo-reset':
+      if (!confirm('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.')) return;
+      return resetDemo();
     case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
     case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
@@ -1326,7 +1340,7 @@ function renderView() {
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
-    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText });
+    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE });
   }
   return '';
 }
@@ -1488,6 +1502,7 @@ function render() {
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '')}</span>`
     : `<span>${loading ? 'Beladung' : esc(tabInfo?.title ?? '')}</span>`;
+  if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? '' : loading
     ? `${activeEntities(state.master.storage).length ? '<button class="topbar-icon" data-action="new-discard" aria-label="Verwurf erfassen" title="Verwurf erfassen">🗑</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
     : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
@@ -1517,7 +1532,23 @@ function migrateSetup(setup) {
   return rest;
 }
 
+async function resetDemo() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('omr-demo-')) localStorage.removeItem(k); } catch { /* egal */ }
+  await store.deleteThisDatabase();
+  location.replace(location.pathname);
+}
+
+/** Demo-Datenbank beim ersten Öffnen füllen */
+async function seedDemoDatabase() {
+  for (const e of buildDemoEvents({ today: todayLocal(), newId: uuidv7, deviceId: state.deviceId })) await store.addEvent(e);
+  await reloadEvents();
+  state.lastBackupAt = now(); // keine Sicherungserinnerung im Demo-Modus
+  try { localStorage.setItem(BACKUP_KEY, state.lastBackupAt); } catch { /* egal */ }
+}
+
 async function init() {
+  applyTheme();
+  document.body.classList.toggle('demo-mode', DATA_MODE === 'demo');
   /** @type {{rev:number, active:Active|null}[]} */
   const candidates = [];
   try {
@@ -1527,6 +1558,7 @@ async function init() {
       await store.set(DEVICE_KEY, state.deviceId);
     }
     await reloadEvents();
+    if (DATA_MODE === 'demo' && !state.events.length) await seedDemoDatabase();
     state.lastBackupAt = readLocalString(BACKUP_KEY) ?? (await store.get(BACKUP_KEY));
   } catch (err) {
     state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
@@ -1568,3 +1600,6 @@ if ('serviceWorker' in navigator) {
 }
 
 init();
+
+// iOS ignoriert user-scalable=no; Zwei-Finger-Zoom dort unterbinden
+document.addEventListener('gesturestart', (ev) => ev.preventDefault());

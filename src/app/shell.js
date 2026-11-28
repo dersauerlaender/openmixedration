@@ -115,14 +115,26 @@ export async function applyUpdate(assets) {
 
 /**
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
- *   updateText?: string, storageText?: string}} info
+ *   updateText?: string, storageText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo'}} info
  */
 export function renderSettings(info) {
   const { backup } = info;
+  const seg = (action, value, label, current) => `<button data-action="${action}" data-value="${value}" class="${current === value ? 'on' : ''}">${label}</button>`;
+  const display = `
+    <section class="card">
+      <h2>Darstellung</h2>
+      <div class="segmented">${seg('theme', 'system', 'wie System', info.theme)}${seg('theme', 'light', 'Hell', info.theme)}${seg('theme', 'dark', 'Dunkel', info.theme)}</div>
+    </section>
+    <section class="card">
+      <h2>Daten</h2>
+      <div class="segmented">${seg('data-mode', 'real', 'Echte Daten', info.dataMode)}${seg('data-mode', 'demo', 'Demo', info.dataMode)}</div>
+      <p class="muted small">Der Demo-Modus hat eine eigene Datenbank mit Beispieldaten: Laktierende, drei Lagerorte, 21 Tage Fütterungen bis gestern, Verwurf und Inventur. Zum Ausprobieren, ohne die echten Daten zu berühren. Die Kopfleiste ist im Demo-Modus braun und zeigt „DEMO“.</p>
+      ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : ''}
+    </section>`;
   const age = backup.days === null ? 'Noch keine Sicherung gespeichert.' : backup.days === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung: vor ${backup.days} ${backup.days === 1 ? 'Tag' : 'Tagen'}.`;
   const inst = installState();
   const installed = inst.state === 'standalone' || inst.state === 'elsewhere';
-  return `
+  return `${display}
     <section class="card">
       <h2>Datensicherung</h2>
       <p class="${backup.remind ? 'warn-text' : 'muted'}">${age} ${info.eventCount} ${info.eventCount === 1 ? 'Eintrag' : 'Einträge'} auf diesem Gerät.</p>
