@@ -16,3 +16,4 @@ export * from './dm.js';
 export * from './journal.js';
 export * from './unloading.js';
 export * from './wagon.js';
+export * from './bales.js';

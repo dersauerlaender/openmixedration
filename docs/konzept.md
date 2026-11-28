@@ -141,6 +141,23 @@ vom Lager abgebucht und zählt nicht in die Reichweite (der Rest ist bei seiner 
 Auswertung zählt sie mit ihrer Zusammensetzung für die Gruppe, die sie bekommt, und nicht mehr bei der
 Herkunftsfütterung. Inventur für Zwischenlager-Posten folgt bei Bedarf.
 
+**Rest mitladen (Reserve):** Enthält die heute gültige Ration einer anderen Gruppe die Restbeladung dieser Mischung
+(z. B. Trockensteher mit „Rest Laktierende“), steht diese Gruppe auf dem Startbildschirm unter „Rest mitladen für“
+mit der geplanten Menge (aus ihrer Ration und Tierzahl, in TM festgehalten). Eingeschaltet erhöht sie das Ladesoll,
+wird beim Entladen nicht entladen („Bis auf die Reserve leer“) und bleibt als Rest im Wagen; ohne Entladen bleibt
+sie anteilig zur geladenen Menge im Wagen. Sie zählt nicht als Anteil einer Gruppe.
+
+**Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
+- Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppe, Tierzahl,
+  „reicht für“ Stunden (Vorschlag: Zeit seit der letzten Fütterung der Gruppe, mindestens 12 h, sonst 24 h),
+  Datum, je Charge verfütterte und verworfene Ballen. Gespeichert als normale Fütterung ohne Soll
+  (`baleFeeding`, Menge = Anzahl × Ballengewicht, von der Charge abgebucht), Verwurf mit Anzahl.
+- Nach einer gewogenen Beladung mit Ballen fragt die App je Charge, wie viele ganze Ballen verfüttert und verworfen
+  wurden, mit Hinweis auf Verwurf aus dieser Fütterung (`bales.counted` mit der gewogenen Menge).
+- Ballengewicht je Charge: aus gezählten gewogenen Beladungen, sonst eingelagerte Menge / Anzahl. Übrige Ballen =
+  eingelagert − verfüttert − verworfen; nicht gezählte Beladungen zeigt die Charge zusätzlich als Schätzung nach
+  Bestand.
+
 **Futterreste:** optional zurückwiegen; sie können als Futtermittel „Futterreste Gruppe X“ mit Ausweichfuttermittel
 und Austauschfaktor in einer anderen Ration stehen.
 

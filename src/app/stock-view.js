@@ -86,7 +86,7 @@ function renderRanges(ranges, master) {
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = []) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -104,7 +104,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = []) {
     const batches = s.batchIds.map((id) => stock.batches[id]).filter((b) => showEmpty || !b.empty);
     const fill = st.capacityFmKg ? Math.max(0, Math.min(1, s.remainingFmKg / st.capacityFmKg)) : null;
     const rows = batches.map((b) => `<button class="list-row batch ${b.empty ? 'faded' : ''}" data-action="open-batch" data-id="${esc(b.id)}">
-        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${b.count} Stück` : ''}${b.pricePerT !== undefined ? ` · ${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' (vorläufig)' : ''}` : ''}</span></span>
+        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${bales[b.id] ? `${bales[b.id].remainingCount} von ${b.count} Ballen übrig` : `${b.count} Stück`}` : ''}${b.pricePerT !== undefined ? ` · ${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' (vorläufig)' : ''}` : ''}</span></span>
         <span class="num">${formatStock(b.remainingFmKg)}</span></button>`).join('');
     return `<section class="card storage">
       <div class="storage-head">
@@ -185,6 +185,9 @@ export function renderBatchDetail(b, master, ui) {
       <table class="summary">
         <tbody>
           ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : ''))}
+          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen)`) : ''}
+          ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row('nach Bestand', `≈ ${Math.round(b.remainingFmKg / ui.bales.kgPerBale)} Ballen (nicht gezählte Beladungen)`) : ''}
+          ${ui.bales ? row('Ballengewicht', `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? `(gewogen, ${ui.bales.weighedBales} Ballen)` : '(aus der Einlagerung)'}`) : ''}
           ${row('Gefüttert', formatStock(b.fedFmKg))}
           ${row('Verwurf', formatStock(b.discardedFmKg))}
           ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}`) : ''}

@@ -95,6 +95,11 @@ import {
   feedingGroupShares,
   carryOverGroups,
   restConsumers,
+  baleBatchStats,
+  buildBaleFeedingPayload,
+  validateBaleFeeding,
+  defaultBaleHours,
+  baleBatchesOfFeeding,
   reserveTarget,
   wagonContents,
   restLots,
@@ -106,6 +111,7 @@ import {
 } from '../core/index.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
+import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderJournal, renderJournalList } from './journal-view.js';
 import { PRESETS } from './report-view.js';
@@ -193,6 +199,8 @@ let feeds = {};
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
  *   | {kind:'discard', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
+ *   | {kind:'bales', draft:any, problems:string[]}
+ *   | {kind:'bale-count', draft:any, problems:string[]}
  *   | {kind:'wagon', draft:{mode:'unload'|'discard'|'store', sourceFeedingId:string, fromStorageId?:string, fmKg?:number, groupId?:string, storageId?:string, reason?:string}, problems:string[]}} View
  */
 
@@ -369,6 +377,89 @@ async function createTemporaryStorage() {
     update(() => { const v = state.view; if (v?.kind === 'wagon') v.draft.storageId = id; });
   } catch (err) {
     update(() => { state.message = `Zwischenlager konnte nicht angelegt werden: ${err}`; });
+  }
+}
+
+/** Ballen werden in Lagern der Art „Ballenlager“ gezählt (Stückzahl anderswo, z. B. Säcke, bleibt nur Stückzahl) @param {string} storageId */
+const isBaleStorage = (storageId) => state.master.storage[storageId]?.kind === 'bales';
+
+/** Ballen-Statistik nur für Ballenlager */
+function baleStats() {
+  return Object.fromEntries(Object.entries(baleBatchStats(state.events)).filter(([, s]) => isBaleStorage(s.storageId)));
+}
+
+/** Offene Ballen-Chargen mit Anzahl und Gewicht */
+function baleBatchInfos() {
+  const stats = baleBatchStats(state.events);
+  const stock = currentStock();
+  return Object.values(stats).filter((s) => isBaleStorage(s.storageId) && s.remainingCount > 0 && stock.batches[s.batchId] && !stock.batches[s.batchId].empty)
+    .map((s) => ({ ...s, name: batchName(stock.batches[s.batchId], state.master), storageName: state.master.storage[s.storageId]?.name ?? '' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+/** Tierzahl und Stunden-Vorschlag für eine Gruppe @param {string} groupId */
+function baleGroupDefaults(groupId) {
+  return { groupId, animalCount: state.master.feedGroup[groupId]?.animalCount, hours: defaultBaleHours(state.events, groupId, now()) };
+}
+
+function newBaleDraft() {
+  const groups = activeEntities(state.master.feedGroup);
+  // Bevorzugt eine Gruppe, die schon einmal Ballen bekommen hat
+  const lastBale = feedingHistory(state.events).find((h) => !h.voided && h.payload.baleFeeding)?.payload.groupId;
+  const groupId = groups.find((g) => g.id === lastBale)?.id ?? groups[0]?.id ?? '';
+  return { ...baleGroupDefaults(groupId), date: todayLocal(), time: hhmm(), counts: {}, discards: {} };
+}
+
+async function saveBaleFeeding() {
+  const v = state.view;
+  if (v?.kind !== 'bales') return;
+  const d = v.draft;
+  const infos = baleBatchInfos();
+  const feedOf = (/** @type {string} */ id) => currentStock().batches[id]?.feedId ?? '';
+  const lines = infos.filter((b) => (d.counts[b.batchId] ?? 0) > 0).map((b) => {
+    const feed = state.master.feed[feedOf(b.batchId)];
+    const dm = currentStock().batches[b.batchId]?.dmFraction ?? feed?.dmFraction ?? 0;
+    return { batchId: b.batchId, feedId: feedOf(b.batchId), name: feed?.name ?? '', dmFraction: dm, count: d.counts[b.batchId], kgPerBale: b.kgPerBale };
+  });
+  const input = { groupId: d.groupId, animalCount: Number(d.animalCount), hours: Number(d.hours), lines };
+  const problems = validateBaleFeeding(input);
+  for (const b of infos) if ((d.counts[b.batchId] ?? 0) + (d.discards[b.batchId] ?? 0) > b.remainingCount) problems.push(`${b.name}: Es sind nur noch ${b.remainingCount} Ballen übrig.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
+  const discarded = infos.filter((b) => (d.discards[b.batchId] ?? 0) > 0);
+  if (!lines.length && discarded.length) problems.splice(problems.indexOf('Bitte die Anzahl der Ballen eingeben.'), 1);
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  try {
+    const completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
+    const at = now();
+    const feedingId = uuidv7();
+    if (lines.length) {
+      const payload = buildBaleFeedingPayload({ ...input, groupName: state.master.feedGroup[d.groupId]?.name, completedAt, newId: uuidv7 });
+      await store.addEvent(makeEvent({ id: feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at, payload }));
+    }
+    for (const b of discarded) {
+      const n = d.discards[b.batchId];
+      await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.discardRecorded, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at,
+        payload: { batchId: b.batchId, feedId: feedOf(b.batchId), fmKg: n * b.kgPerBale, count: n, reason: 'Ballen verworfen', ...(lines.length ? { feedingId } : {}) } }));
+    }
+    await reloadEvents();
+    const fed = lines.reduce((x, l) => x + l.count, 0);
+    update(() => { state.message = `${fed} Ballen bei ${state.master.feedGroup[d.groupId]?.name ?? ''} verbucht${discarded.length ? ', Verwurf eingetragen' : ''}.`; goBack(); });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
+}
+
+async function saveBaleCount() {
+  const v = state.view;
+  if (v?.kind !== 'bale-count') return;
+  try {
+    for (const l of v.draft.lines) {
+      if (!(l.fed > 0 || l.disc > 0)) continue;
+      await recordEvent(EVENT_TYPES.balesCounted, { feedingId: v.draft.feedingId, batchId: l.batchId, fedCount: l.fed, discardedCount: l.disc, fmKg: l.fmKg });
+    }
+    update(() => { state.message = 'Ballen gezählt.'; goBack(); });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
   }
 }
 
@@ -1062,6 +1153,17 @@ function handle(el) {
     case 'edit-category': return update(() => { const c = state.master.feedCategory[el.dataset.id ?? '']; openView({ kind: 'category', id: c.id, draft: { ...c }, problems: [] }); });
     case 'save-category': return saveCategory();
     case 'archive-category': return archiveCategory(Number(el.dataset.value) === 1);
+    case 'new-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
+    case 'bale-group': return update(() => { const v = state.view; if (v?.kind === 'bales') Object.assign(v.draft, baleGroupDefaults(el.dataset.id ?? '')); });
+    case 'bale-inc': case 'bale-dec': return update(() => {
+      const v = state.view;
+      const id = el.dataset.batch ?? '';
+      const d = action === 'bale-inc' ? 1 : -1;
+      if (v?.kind === 'bales') { const m = el.dataset.kind === 'disc' ? v.draft.discards : v.draft.counts; m[id] = Math.max(0, (m[id] ?? 0) + d); }
+      if (v?.kind === 'bale-count') { const l = v.draft.lines.find((/** @type {any} */ x) => x.batchId === id); if (l) { const k = el.dataset.kind === 'disc' ? 'disc' : 'fed'; l[k] = Math.max(0, l[k] + d); } }
+    });
+    case 'bale-save': return saveBaleFeeding();
+    case 'bale-count-save': return saveBaleCount();
     case 'new-manual': return update(() => openView({ kind: 'manual', draft: newManualDraft(), problems: [] }));
     case 'correct-feeding': return update(() => { const d = correctionDraft(el.dataset.id ?? ''); if (d) openView({ kind: 'manual', draft: d, problems: [] }); });
     case 'save-manual': return saveManual();
@@ -2207,7 +2309,16 @@ async function finishFeeding() {
     // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.
     await store.addEvent(event);
     await reloadEvents();
-    update(() => { state.active = null; state.message = 'Fütterung gespeichert.'; keepScreenOn(false); });
+    update(() => {
+      state.active = null; state.message = 'Fütterung gespeichert.'; keepScreenOn(false);
+      // Ballen in der Mischung: nachfragen, wie viele ganze Ballen es waren
+      const lines = baleBatchesOfFeeding(payload, baleStats(), currentStock());
+      if (lines.length) {
+        const discards = state.events.filter((e) => e.type === EVENT_TYPES.discardRecorded && e.payload.feedingId === event.id);
+        openView({ kind: 'bale-count', draft: { feedingId: event.id, lines: lines.map((l) => ({ ...l, fed: 0, disc: 0,
+          discardedKg: discards.filter((d) => d.payload.batchId === l.batchId).reduce((x, d) => x + d.payload.fmKg, 0) })) }, problems: [] });
+      }
+    });
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
   }
@@ -2289,7 +2400,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2314,6 +2425,13 @@ function renderView() {
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
     return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+  }
+  if (v?.kind === 'bales') return renderBaleFeedingForm(v.draft, { groups: activeEntities(state.master.feedGroup), batches: baleBatchInfos(), problems: v.problems });
+  if (v?.kind === 'bale-count') {
+    const stats = baleStats();
+    const stock = currentStock();
+    const batches = Object.fromEntries(v.draft.lines.map((/** @type {any} */ l) => { const s = stats[l.batchId]; return [l.batchId, { ...s, name: stock.batches[l.batchId] ? batchName(stock.batches[l.batchId], state.master) : '', storageName: '' }]; }));
+    return renderBaleCountForm(v.draft, { batches, problems: v.problems });
   }
   if (v?.kind === 'wagon-start') {
     const rests = wagonContents(state.events);
@@ -2358,7 +2476,7 @@ function renderView() {
   if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
   if (v?.kind === 'batch') {
     const b = currentStock().batches[v.id];
-    return b ? renderBatchDetail(b, state.master, v) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
+    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id] }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
@@ -2390,7 +2508,7 @@ function renderTab() {
   if (state.tab === 'stock') {
     const stock = currentStock();
     const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now() });
-    return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges);
+    return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats());
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
@@ -2420,9 +2538,10 @@ function fabActions() {
     ? [{ icon: '📦', label: 'Charge einlagern', action: 'new-batch' }, { icon: '🗑', label: 'Verwurf erfassen', action: 'new-discard' }]
     : [];
   const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
-  if (state.tab === 'stock') return [...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
+  const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Ballen verbuchen', action: 'new-bales' }] : [];
+  if (state.tab === 'stock') return [...bales, ...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
   const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
-  if (state.tab === 'feed') return [...manual, ...dm, ...stockActions];
+  if (state.tab === 'feed') return [...bales, ...manual, ...dm, ...stockActions];
   if (state.tab === 'history') return [...manual, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;

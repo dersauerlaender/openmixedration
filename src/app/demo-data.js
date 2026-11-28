@@ -132,6 +132,13 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'af', storageId: 'halle', fmKg: 8000, pricePerT: 385, priceProvisional: true, count: 8 });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'fhk', storageId: 'halle', fmKg: 250, pricePerT: 2400 });
 
+  // Jungvieh bekommt Ballen vor dem Gitter, ohne gewogene Mischration
+  md('feedGroup', { id: 'demo-jv', name: 'Jungvieh', animalCount: 25 });
+  md('feed', { id: 'g4-24', name: '4. Schnitt 2024', dmFraction: 0.45, stockTracked: true, categoryId: 'gs' });
+  md('feed', { id: 'g5-24', name: '5. Schnitt 2024', dmFraction: 0.5, stockTracked: true, categoryId: 'gs' });
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g4-24', storageId: 'ballen', fmKg: 20000, count: 40, note: 'Rundballen' });
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g5-24', storageId: 'ballen', fmKg: 9000, count: 20, note: 'Rundballen' });
+
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const jitter = (x, pct) => x * (1 + (rnd() * 2 - 1) * pct);
