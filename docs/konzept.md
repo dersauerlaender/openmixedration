@@ -319,6 +319,17 @@ Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
   bis 5 % gelb, bis 7 % orange, darüber rot. Sie gelten auch in Historie, Detail und Zusammenfassung.
 - Verluste: Verwurf nach Grund und Futtermittel, Inventurdifferenzen (gezählt minus berechnet) im Zeitraum.
 
+**Ordnerabgleich (automatisch):** In Chrome und Edge am PC (File System Access API) wählt man einen gemeinsamen
+Ordner: Netzlaufwerk, USB-Stick oder einen Ordner, den Nextcloud, Syncthing oder OneDrive abgleicht. Jedes Gerät
+schreibt nur seine eigene Datei `openmixedration-sync-<deviceId>.omr.json` mit dem vollständigen Stand (gleiches
+Format wie die Sicherung, mit Formatversion) und liest die Dateien der anderen. Zusammengeführt wird wie beim
+Empfangen: nichts überschrieben, nichts doppelt; neuere Formatversionen und beschädigte Dateien werden mit Meldung
+übersprungen; abweichende Einträge mit gleicher ID nicht übernommen; Stammdaten-Konflikte wie gehabt zum Prüfen.
+Die eigene Datei wird erst geschrieben, wenn neue Einträge sicher gespeichert sind. Abgleich beim Start, kurz nach
+jeder Änderung, alle zwei Minuten und beim Zurückkehren in die App. Der Ordner-Zugriff wird gemerkt; nach einem
+Neustart fragt der Browser je nach Einstellung einmal nach („Zugriff erlauben“). Die Datei im Ordner zählt als
+Sicherung. Im Demo-Modus aus. Handys ohne Ordnerzugriff gleichen weiter per Datei ab.
+
 ## Technische Architektur
 
 Die App ist eine installierbare Web-App (PWA), die komplett offline läuft und über GitHub Pages ausgeliefert

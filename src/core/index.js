@@ -17,3 +17,4 @@ export * from './journal.js';
 export * from './unloading.js';
 export * from './wagon.js';
 export * from './bales.js';
+export * from './foldersync.js';

@@ -17,7 +17,7 @@ const dateTime = (iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', mon
 
 /**
  * Karte in den Einstellungen.
- * @param {{master: MasterData, deviceId: string, backup: {days:number|null, remind:boolean}, eventCount: number, conflicts: number, storageText?: string}} info
+ * @param {{master: MasterData, deviceId: string, backup: {days:number|null, remind:boolean}, eventCount: number, conflicts: number, storageText?: string, folder?: any}} info
  */
 export function renderSyncCard(info) {
   const own = info.master.device?.[info.deviceId]?.name ?? '';
@@ -51,7 +51,43 @@ export function renderSyncCard(info) {
       </details>
       <p class="muted small">Die Datei ist zugleich die vollständige Sicherung: am besten auch auf dem PC oder in einer eigenen Cloud ablegen. Sie ist auch der Weg auf ein neues Gerät.</p>
       ${info.storageText ? `<p class="muted small">${esc(info.storageText)}</p>` : ''}
+    </section>
+    ${renderFolderCard(info.folder)}`;
+}
+
+const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
+/**
+ * Automatischer Abgleich über einen gemeinsamen Ordner.
+ * @param {{supported:boolean, demo?:boolean, connected:boolean, name?:string, permission:string|null, running:boolean, lastAt?:string, lastText?:string, error?:string}|undefined} f
+ */
+function renderFolderCard(f) {
+  if (!f) return '';
+  const head = '<h2>Ordnerabgleich (automatisch)</h2>';
+  if (f.demo) return `<section class="card">${head}<p class="muted">Im Demo-Modus aus, damit keine Beispieldaten in einen gemeinsamen Ordner geraten.</p></section>`;
+  if (!f.supported) {
+    return `<section class="card">${head}<p class="muted">Dieser Browser kann keine Ordner abgleichen. Das geht mit Chrome oder Edge am PC, z. B. am Stall-PC. Hier weiter mit „Stand senden“ und „Stand empfangen“.</p></section>`;
+  }
+  if (!f.connected) {
+    return `<section class="card">${head}
+      <p class="muted">Wähle einen Ordner, den auch die anderen Geräte sehen: ein Netzlaufwerk, einen USB-Stick oder einen Ordner, den Nextcloud, Syncthing oder OneDrive abgleicht. Die App schreibt dort eine Datei für dieses Gerät und liest die Dateien der anderen.</p>
+      <button class="primary" data-action="folder-choose">Ordner wählen</button>
     </section>`;
+  }
+  const status = f.running ? 'Gleicht gerade ab …'
+    : f.error ? `Fehler: ${f.error}`
+    : f.lastAt ? `Zuletzt ${when(f.lastAt)}: ${f.lastText ?? ''}` : 'Noch nicht abgeglichen.';
+  return `<section class="card">${head}
+    <p>Ordner: <strong>${esc(f.name ?? '')}</strong></p>
+    ${f.permission !== 'granted' ? '<div class="message reminder"><span>Der Browser braucht nach dem Neustart einmal die Erlaubnis für den Ordner.</span><button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>' : ''}
+    <p class="${f.error ? 'warn-text' : 'muted'} small">${esc(status)}</p>
+    <div class="row">
+      <button class="secondary" data-action="folder-sync" ${f.running ? 'disabled' : ''}>Jetzt abgleichen</button>
+      <button class="secondary" data-action="folder-choose">Anderer Ordner</button>
+      <button class="secondary" data-action="folder-disconnect">Beenden</button>
+    </div>
+    <p class="muted small">Läuft beim Start, kurz nach jeder Änderung und alle zwei Minuten, solange die App offen ist. Die Datei dieses Geräts enthält immer den vollständigen Stand und zählt als Sicherung.</p>
+  </section>`;
 }
 
 const FIELD_LABELS = {

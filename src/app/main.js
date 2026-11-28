@@ -112,6 +112,7 @@ import {
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
 import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
+import { folderSyncSupported, pickFolder, folderPermission, syncWithFolder } from './folder-sync.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderJournal, renderJournalList } from './journal-view.js';
 import { PRESETS } from './report-view.js';
@@ -247,6 +248,108 @@ const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Be
 async function reloadEvents() {
   state.events = await store.allEvents();
   state.master = projectMasterData(state.events);
+  scheduleFolderSync();
+}
+
+// ---------- Ordnerabgleich ----------
+// Gemeinsamer Ordner (z. B. Netzlaufwerk am Stall-PC, Nextcloud, Syncthing): automatisch beim Start, kurz nach jeder
+// Änderung und alle zwei Minuten, solange die App offen ist. Der Ordner-Zugriff wird in IndexedDB gemerkt.
+const FOLDER_KEY = localKey('syncFolder');
+const FOLDER_STATUS_KEY = localKey('syncFolderStatus');
+/** @type {{handle:any, permission:'granted'|'prompt'|'denied'|null, running:boolean, lastAt?:string, lastText?:string, error?:string}} */
+const folder = { handle: null, permission: null, running: false };
+let folderTimer = /** @type {any} */ (null);
+let folderAgain = false;
+
+function scheduleFolderSync(delay = 3000) {
+  if (!folder.handle || folder.permission !== 'granted') return;
+  clearTimeout(folderTimer);
+  folderTimer = setTimeout(() => runFolderSync(false), delay);
+}
+
+/** @param {boolean} manual */
+async function runFolderSync(manual) {
+  if (!folder.handle) return;
+  if (folder.running) { folderAgain = true; return; }
+  folder.running = true;
+  try {
+    folder.permission = await folderPermission(folder.handle, manual);
+    if (folder.permission !== 'granted') { if (manual) state.message = 'Ohne Zugriff auf den Ordner kein Abgleich.'; return; }
+    const conflictsBefore = masterDataConflicts(state.events).length;
+    const run = await syncWithFolder(folder.handle, { deviceId: state.deviceId, events: state.events, now: now() });
+    for (const e of run.plan.toAdd) await store.addEvent(e);
+    if (run.plan.toAdd.length) { state.events = await store.allEvents(); state.master = projectMasterData(state.events); }
+    // Eigene Datei erst nach dem Speichern schreiben, damit sie nie mehr enthält als dieses Gerät sicher hat
+    await run.write();
+    const at = now();
+    folder.lastAt = at;
+    folder.error = undefined;
+    const errors = run.plan.files.filter((f) => f.error);
+    const fromOthers = run.plan.files.filter((f) => f.deviceId && f.deviceId !== state.deviceId).length;
+    const newConflicts = masterDataConflicts(state.events).length - conflictsBefore;
+    folder.lastText = `${run.plan.toAdd.length ? `${run.plan.toAdd.length} neu übernommen` : 'nichts Neues'} · ${fromOthers} ${fromOthers === 1 ? 'anderes Gerät' : 'andere Geräte'} im Ordner`
+      + `${errors.length ? ` · ${errors.length} ${errors.length === 1 ? 'Datei' : 'Dateien'} übersprungen: ${errors.map((f) => f.error).join(' ')}` : ''}`
+      + `${run.plan.conflicts ? ` · ${run.plan.conflicts} abweichende Einträge nicht übernommen` : ''}`
+      + `${newConflicts > 0 ? ` · ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen` : ''}`;
+    // Die Datei im Ordner ist zugleich eine vollständige Sicherung
+    state.lastBackupAt = at;
+    try { localStorage.setItem(BACKUP_KEY, at); } catch { /* egal */ }
+    store.set(BACKUP_KEY, at).catch(() => {});
+    store.set(FOLDER_STATUS_KEY, { lastAt: folder.lastAt, lastText: folder.lastText }).catch(() => {});
+    if (manual) state.message = `Ordnerabgleich: ${folder.lastText}.`;
+  } catch (err) {
+    folder.error = err instanceof Error ? err.message : String(err);
+    if (manual) state.message = `Ordnerabgleich fehlgeschlagen: ${folder.error}`;
+  } finally {
+    folder.running = false;
+    render();
+    if (folderAgain) { folderAgain = false; scheduleFolderSync(1000); }
+  }
+}
+
+async function chooseSyncFolder() {
+  try {
+    const handle = await pickFolder();
+    folder.handle = handle;
+    folder.permission = await folderPermission(handle, true);
+    // Merken für den nächsten Start (falls der Browser das nicht kann, gilt der Ordner nur bis zum Schließen)
+    await store.set(FOLDER_KEY, handle).catch(() => {});
+    await runFolderSync(true);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return;
+    update(() => { state.message = `Ordner konnte nicht gewählt werden: ${err}`; });
+  }
+}
+
+async function disconnectSyncFolder() {
+  if (!confirm('Ordnerabgleich beenden? Die Dateien im Ordner bleiben liegen, die Daten auf diesem Gerät auch.')) return;
+  folder.handle = null; folder.permission = null; folder.lastAt = undefined; folder.lastText = undefined;
+  await store.set(FOLDER_KEY, undefined);
+  await store.set(FOLDER_STATUS_KEY, undefined);
+  update(() => { state.message = 'Ordnerabgleich beendet.'; });
+}
+
+async function initFolderSync() {
+  // Demo-Daten nie in einen gemeinsamen Ordner schreiben
+  if (!folderSyncSupported() || DATA_MODE === 'demo') return;
+  try {
+    folder.handle = (await store.get(FOLDER_KEY)) ?? null;
+    Object.assign(folder, (await store.get(FOLDER_STATUS_KEY)) ?? {});
+    if (!folder.handle) return;
+    folder.permission = await folderPermission(folder.handle, false);
+    if (folder.permission === 'granted') await runFolderSync(false);
+    else render();
+  } catch (err) {
+    folder.error = String(err);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') scheduleFolderSync(0); }, 120_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleFolderSync(500); });
+}
+
+/** Stand für die Einstellungen */
+function folderInfo() {
+  return { supported: folderSyncSupported(), demo: DATA_MODE === 'demo', connected: !!folder.handle, name: folder.handle?.name, permission: folder.permission, running: folder.running,
+    lastAt: folder.lastAt, lastText: folder.lastText, error: folder.error };
 }
 
 /** @param {string} groupId */
@@ -1211,6 +1314,9 @@ function handle(el) {
     case 'save-group': return saveGroup();
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
     case 'seed-demo': return seedDemo();
+    case 'folder-choose': return chooseSyncFolder();
+    case 'folder-sync': return runFolderSync(true);
+    case 'folder-disconnect': return disconnectSyncFolder();
     case 'toggle-bar-label': toggleBarLabel(); return render();
     case 'wagon-unload': case 'wagon-discard': case 'wagon-store': {
       const from = el.dataset.storage || undefined;
@@ -2404,7 +2510,7 @@ const VIEW_TITLES = { bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'R
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -2480,7 +2586,7 @@ function renderView() {
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
-    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText });
+    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo() });
     return renderSettings({ backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, loading: !!state.active });
   }
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
@@ -2761,6 +2867,7 @@ async function init() {
     storageText = p ? 'Der Browser hält die Daten dauerhaft vor.' : 'Der Browser hat dauerhaften Speicher noch nicht bestätigt. Installieren hilft, und regelmäßig sichern.';
   }).catch(() => {});
   initInstall(() => render());
+  initFolderSync();
   setTimeout(() => runUpdateCheck(false), 3000);
   window.addEventListener('online', () => runUpdateCheck(false));
 }

@@ -1,5 +1,5 @@
 {
- "version": "0.23.0",
+ "version": "0.24.0",
  "assets": [
   "./",
   "index.html",
@@ -48,6 +48,8 @@
   "src/core/wagon.js",
   "src/app/wagon-view.js",
   "src/core/bales.js",
-  "src/app/bale-view.js"
+  "src/app/bale-view.js",
+  "src/core/foldersync.js",
+  "src/app/folder-sync.js"
  ]
 }
