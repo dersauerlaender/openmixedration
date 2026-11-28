@@ -163,6 +163,11 @@ Lagerbestände werden nie gespeichert, sondern aus Einlagerungen, Fütterungen, 
 
 **TS-Messung:** per Fritteuse oder Mikrowelle aus Nass- und Trockengewicht, mit Erinnerung je Futtermittel.
 Jede Fütterung speichert den damals gültigen TS-Wert; eine neue Messung kann nachvollziehbar rückwirkend gelten.
+Festgelegt (Stand 28.11.2026): Verfahren Mikrowelle, Fritteuse, Trockenschrank (TS = (trocken − Schale) ÷
+(nass − Schale)) oder Laborwert. Jede Messung hat „gilt ab“; die neueste wird zum TS-Gehalt des Futtermittels
+(Stammdaten-Änderung). „Rückwirkend“ heißt: Auswertungen rechnen die TM von Fütterungen ab diesem Zeitpunkt mit
+der Messung, die Fütterungen selbst bleiben unverändert. Erinnerung je Futtermittel mit eigenem Abstand in Tagen,
+nur für Futtermittel aus aktiven Rationen; ohne eingestellten Abstand keine Erinnerung.
 
 **Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
 Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme nach FIFO, manuelle Wahl möglich.

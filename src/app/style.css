@@ -395,3 +395,9 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .manual-totals td { white-space: nowrap; padding: 6px 4px; font-size: 15px; }
 .range-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .range-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* TS-Messung */
+.dm-result { padding: 12px; border-radius: 10px; background: var(--bg); font-size: 18px; min-height: 52px; }
+.dm-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.three .with-unit input { max-width: none; width: 100%; }
+.segmented.pairs button { flex: 1 1 calc(50% - 8px); }

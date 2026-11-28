@@ -52,6 +52,7 @@ export function renderReport(r, ui) {
       ${groups.map((g) => `<div class="group-line"><span>${esc(g.name)}</span>
           <span class="num"><strong>${kgPerAnimal(g.dmPerAnimalDay)} TM</strong> · ${kgPerAnimal(g.fmPerAnimalDay)} FM<br><span class="muted small">je Tier und Tag vorgelegt</span></span></div>`).join('')}
       <p class="muted small">Vorgelegt heißt: inklusive Restfutter-Zuschlag, Futterreste sind nicht abgezogen. Tiertage = Tierzahl × Stunden ÷ 24.</p>
+      ${r.dmAdjusted ? '<p class="message small">TM teils mit rückwirkend gültigen TS-Messungen gerechnet. Die gespeicherten Fütterungen und ihre Abweichungen bleiben unverändert.</p>' : ''}
     </section>`;
 
   // Tagesdiagramm (eine Reihe, daher ohne Legende; der Titel benennt sie)

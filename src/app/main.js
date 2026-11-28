@@ -64,7 +64,12 @@ import {
   masterDataConflicts,
   summarizeImport,
   feedRanges,
+  dmFromWeights,
+  validateDmMeasurement,
+  dmHistory,
+  dmReminders,
 } from '../core/index.js';
+import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -131,6 +136,7 @@ let feeds = {};
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
  *   | {kind:'settings'}
  *   | {kind:'conflicts'}
+ *   | {kind:'dm', draft:any, problems:string[]}
  *   | {kind:'categories'}
  *   | {kind:'category', id?:string, draft:any, problems:string[]}
  *   | {kind:'storages'}
@@ -670,6 +676,9 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'new-dm': return update(() => openView({ kind: 'dm', draft: newDmDraft(el.dataset.feed), problems: [] }));
+    case 'dm-method': return update(() => { const v = state.view; if (v?.kind === 'dm') v.draft.method = el.dataset.value; });
+    case 'save-dm': return saveDm();
     case 'save-device-name': return saveDeviceName();
     case 'conflict-confirm': return resolveConflict(el.dataset.key ?? '');
     case 'conflict-choose': return resolveConflict(el.dataset.key ?? '', el.dataset.event);
@@ -1137,6 +1146,61 @@ async function archiveStorage(archived) {
   await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
 
+// ---------- TS-Messung ----------
+
+/** Futtermittel aus den heute gültigen Rationen (für die Auswahl zuerst) */
+function feedsInActiveRations() {
+  const ids = [];
+  for (const g of activeEntities(state.master.feedGroup)) {
+    for (const i of rationOfGroup(g.id)?.items ?? []) {
+      for (const f of i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((x) => x.feedId) : []) if (!ids.includes(f)) ids.push(f);
+    }
+  }
+  return ids;
+}
+
+/** @param {string} [feedId] */
+function newDmDraft(feedId) {
+  return { feedId: feedId ?? '', method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
+}
+
+/** TS-Gehalt aus dem Entwurf (rechnet der Kern), null wenn unvollständig @param {any} d */
+function draftDm(d) {
+  if (d.method === 'lab') return Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : null;
+  if (!Number.isFinite(d.wetG) || !Number.isFinite(d.dryG)) return null;
+  return dmFromWeights({ wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : 0 });
+}
+
+async function saveDm() {
+  const v = state.view;
+  if (v?.kind !== 'dm') return;
+  const d = v.draft;
+  const validFrom = /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '') ? new Date(`${d.date}T${d.time}:00`).toISOString() : '';
+  const lab = d.method === 'lab';
+  const m = {
+    feedId: d.feedId, method: d.method, validFrom, retroactive: d.retroactive || undefined, note: d.note?.trim() || undefined,
+    ...(lab ? { dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : NaN }
+      : { wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : undefined }),
+  };
+  const problems = validateDmMeasurement(m, { feeds: state.master.feed, now: now() });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  const dmFraction = /** @type {number} */ (draftDm(d));
+  try {
+    await recordEvent(EVENT_TYPES.dmMeasured, { ...m, dmFraction }, validFrom);
+    // Neueste Messung wird zum aktuellen TS-Gehalt des Futtermittels
+    const newest = dmHistory(state.events, d.feedId)[0];
+    const feed = state.master.feed[d.feedId];
+    if (newest?.payload.validFrom === validFrom && feed.dmFraction !== dmFraction) {
+      await saveMasterData('feed', feed, { ...feed, dmFraction });
+      await reloadEvents();
+    }
+    state.message = `TS-Messung gespeichert: ${feed.name} ${formatPercent(dmFraction)}.`;
+    goBack();
+  } catch (err) {
+    update(() => { v.problems = [String(err)]; });
+  }
+}
+
 // ---------- Abgleich ----------
 
 async function saveDeviceName() {
@@ -1318,6 +1382,10 @@ app.addEventListener('input', (ev) => {
   liveTimer = setTimeout(() => {
     if (state.view !== v) return;
     if (v.kind === 'manual') refreshManual(v.draft);
+    if (v.kind === 'dm') {
+      const box = document.getElementById('dm-result');
+      if (box) box.innerHTML = dmResultText(draftDm(v.draft), state.master.feed[v.draft.feedId]?.dmFraction);
+    }
     if (v.kind === 'ration') {
       const preview = document.getElementById('ration-preview');
       if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
@@ -1430,7 +1498,9 @@ async function saveFeed() {
   const percent = parseInput(String(data.get('dmPercent') ?? ''));
   let dmFraction = NaN;
   try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined };
+  const intervalText = String(data.get('dmIntervalDays') ?? '').trim();
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined,
+    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined };
   const problems = validateFeed(after, state.master.feed);
   // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
   if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });
@@ -1591,11 +1661,11 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -1615,7 +1685,11 @@ function renderView() {
   if (v?.kind === 'feeds') return renderFeedList(state.master, !!v.showArchived);
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
-    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory });
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+  }
+  if (v?.kind === 'dm') {
+    const current = state.master.feed[v.draft.feedId]?.dmFraction;
+    return renderDmForm(v.draft, { master: state.master, problems: v.problems, result: dmResultText(draftDm(v.draft), current), current, feedOrder: feedsInActiveRations() });
   }
   if (v?.kind === 'categories') return renderCategoryList(state.master);
   if (v?.kind === 'category') {
@@ -1685,7 +1759,12 @@ function renderTab() {
   const conflictBar = conflicts
     ? `<div class="message reminder"><span>Nach dem Abgleich: ${conflicts} ${conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>`
     : '';
-  return updateBar + conflictBar + reminder + renderSetup() + renderHistory(history, { limit: 3 });
+  const dmDue = dmReminders({ events: state.events, master: state.master, today: todayLocal() });
+  const dmBar = dmDue.length
+    ? `<div class="message reminder"><span>TS messen: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.days === null ? 'noch nie' : `vor ${d.days} Tagen`})`).join(', ')}</span>
+        <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">Messen</button></div>`
+    : '';
+  return updateBar + conflictBar + reminder + dmBar + renderSetup() + renderHistory(history, { limit: 3 });
 }
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */
@@ -1696,7 +1775,8 @@ function fabActions() {
     : [];
   const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
   if (state.tab === 'stock') return [...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
-  if (state.tab === 'feed') return [...manual, ...stockActions];
+  const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
+  if (state.tab === 'feed') return [...manual, ...dm, ...stockActions];
   if (state.tab === 'history') return [...manual, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;

@@ -201,3 +201,10 @@ test('feedsInCategory: Futtermittel der Kategorie und ihrer Unterkategorien', as
   assert.equal(categoryPath('gras', cats), 'Grundfutter › Grassilage');
   assert.equal(categoryPath('weg', cats), '');
 });
+
+test('validateFeed: Abstand der TS-Messung als ganze Tage', () => {
+  const ok = { id: 'f1', name: 'Gras', dmFraction: 0.3 };
+  assert.deepEqual(validateFeed({ ...ok, dmIntervalDays: 7 }, {}), []);
+  assert.match(validateFeed({ ...ok, dmIntervalDays: 0 }, {}).join(), /Tage/);
+  assert.match(validateFeed({ ...ok, dmIntervalDays: 2.5 }, {}).join(), /Tage/);
+});

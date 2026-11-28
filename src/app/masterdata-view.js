@@ -67,7 +67,7 @@ export function renderFeedList(master, showArchived) {
 
 /**
  * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
- * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>}} info
+ * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string}} info
  */
 export function renderFeedForm(feed, info) {
   return `
@@ -84,9 +84,12 @@ export function renderFeedForm(feed, info) {
             .map((c) => ({ c, path: categoryPath(c.id, info.categories ?? {}) })).sort((a, b) => a.path.localeCompare(b.path, 'de'))
             .map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === feed.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
         <label class="check"><input name="stockTracked" type="checkbox" ${feed.stockTracked === false ? '' : 'checked'}> Lagerführung (Bestand aus Chargen)</label>
+        <label class="input"><span class="label">An TS-Messung erinnern (optional)</span>
+          <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
       </form>
       ${info.isNew ? '' : '<p class="muted small">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       <button class="primary big" data-action="save-feed">Speichern</button>
+      ${info.dmHistory ?? ''}
       ${info.isNew ? '' : feed.archived
         ? '<button class="secondary big" data-action="archive-feed" data-value="0">Wiederherstellen</button>'
         : info.usedIn.length

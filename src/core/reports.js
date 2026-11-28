@@ -3,6 +3,7 @@
 
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { effectiveFeedings } from './events.js';
+import { dmForFeeding } from './dm.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -46,6 +47,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
   const feedings = effectiveFeedings(events).filter((f) => inPeriod(f) && (!groupId || f.payload.groupId === groupId));
+  // Rückwirkend gültige TS-Messungen
+  const measurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
+  let dmAdjusted = false;
 
   /** @type {Record<string, {name:string, fmKg:number, dmKg:number, dmShare:number}>} */
   const byFeed = {};
@@ -65,7 +69,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     let fmKg = 0;
     let dmKg = 0;
     for (const [feedId, fm] of Object.entries(feedingConsumption(p))) {
-      const dm = fm * (p.feeds?.[feedId]?.dmFraction ?? 0);
+      const ts = dmForFeeding(measurements, feedId, e.occurredAt, p.feeds?.[feedId]?.dmFraction);
+      if (ts.adjusted) dmAdjusted = true;
+      const dm = fm * (ts.dmFraction ?? 0);
       const f = (byFeed[feedId] ??= { name: p.feeds?.[feedId]?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0 });
       f.fmKg += fm;
       f.dmKg += dm;
@@ -118,6 +124,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   return {
     from, to, groupId,
     feedingCount: feedings.length,
+    dmAdjusted,
     totals,
     byFeed,
     byGroup,

@@ -137,6 +137,8 @@ export function validateFeed(feed, feeds) {
   if (!(Number.isFinite(feed.dmFraction) && feed.dmFraction > 0 && feed.dmFraction <= 1)) {
     problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
   }
+  const interval = /** @type {any} */ (feed).dmIntervalDays;
+  if (interval !== undefined && !(Number.isInteger(interval) && interval >= 1 && interval <= 365)) problems.push('Die Erinnerung zur TS-Messung braucht ganze Tage zwischen 1 und 365.');
   return problems;
 }
 

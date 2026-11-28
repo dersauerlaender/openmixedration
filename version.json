@@ -1,5 +1,5 @@
 {
- "version": "0.13.0",
+ "version": "0.14.0",
  "assets": [
   "./",
   "index.html",
@@ -37,6 +37,8 @@
   "src/app/manual-view.js",
   "src/core/sync.js",
   "src/app/sync-view.js",
-  "src/core/ranges.js"
+  "src/core/ranges.js",
+  "src/core/dm.js",
+  "src/app/dm-view.js"
  ]
 }
