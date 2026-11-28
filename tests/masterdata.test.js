@@ -1,0 +1,145 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  makeEvent,
+  EVENT_TYPES,
+  diffFields,
+  masterDataChange,
+  projectMasterData,
+  validateFeed,
+  validateFeedGroup,
+  activeEntities,
+} from '../src/core/index.js';
+
+let n = 0;
+const nextId = () => `0190a000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+/** Zeitpunkte in aufsteigender Reihenfolge */
+const t = (minute) => `2026-11-28T10:${String(minute).padStart(2, '0')}:00.000Z`;
+
+/** Hilfsfunktion: Änderung als fertiges Ereignis */
+function change(entity, before, after, minute, deviceId = 'dev-a') {
+  const payload = masterDataChange({ entity, before, after });
+  assert.ok(payload, 'Änderung erwartet');
+  return makeEvent({ id: nextId(), type: EVENT_TYPES.masterDataChanged, deviceId, occurredAt: t(minute), recordedAt: t(minute), payload });
+}
+
+test('diffFields liefert nur geänderte Felder mit altem und neuem Wert', () => {
+  assert.deepEqual(diffFields(undefined, { id: 'f1', name: 'Gras', dmFraction: 0.3 }), [
+    { field: 'dmFraction', from: undefined, to: 0.3 },
+    { field: 'name', from: undefined, to: 'Gras' },
+  ]);
+  assert.deepEqual(diffFields({ id: 'f1', name: 'Gras', dmFraction: 0.3 }, { id: 'f1', name: 'Gras', dmFraction: 0.32 }), [
+    { field: 'dmFraction', from: 0.3, to: 0.32 },
+  ]);
+  // Verschachtelte Werte werden als Ganzes verglichen, Schlüsselreihenfolge ist egal
+  assert.deepEqual(diffFields({ id: 'r', items: [{ a: 1, b: 2 }] }, { id: 'r', items: [{ b: 2, a: 1 }] }), []);
+  // Entfernte Felder werden als Änderung auf undefined geführt
+  assert.deepEqual(diffFields({ id: 'f1', name: 'Gras', categoryId: 'k' }, { id: 'f1', name: 'Gras' }), [
+    { field: 'categoryId', from: 'k', to: undefined },
+  ]);
+});
+
+test('masterDataChange: keine Änderung ergibt null, die ID darf sich nicht ändern', () => {
+  const feed = { id: 'f1', name: 'Gras', dmFraction: 0.3 };
+  assert.equal(masterDataChange({ entity: 'feed', before: feed, after: { ...feed } }), null);
+  assert.throws(() => masterDataChange({ entity: 'feed', before: feed, after: { ...feed, id: 'f2' } }), /ID/);
+  assert.throws(() => masterDataChange({ entity: 'kuh', after: feed }), /Stammdaten-Art/);
+  assert.throws(() => masterDataChange({ entity: 'feed', after: { name: 'ohne ID' } }), /ID/);
+});
+
+test('Das Ereignis übersteht JSON (Sicherung) ohne Verlust, auch mit entfernten Feldern', () => {
+  const e = change('feed', { id: 'f1', name: 'Gras', categoryId: 'k' }, { id: 'f1', name: 'Gras' }, 1);
+  const back = JSON.parse(JSON.stringify(e));
+  const data = projectMasterData([change('feed', undefined, { id: 'f1', name: 'Gras', categoryId: 'k' }, 0), back]);
+  assert.deepEqual(data.feed.f1, { id: 'f1', name: 'Gras' });
+});
+
+test('projectMasterData baut den aktuellen Stand aus Ereignissen', () => {
+  const v1 = { id: 'f1', name: 'Gras 2. Schnitt', dmFraction: 0.3 };
+  const v2 = { ...v1, dmFraction: 0.285 };
+  const group = { id: 'g1', name: 'Laktierende', animalCount: 60 };
+  const events = [change('feed', undefined, v1, 1), change('feedGroup', undefined, group, 2), change('feed', v1, v2, 3)];
+  const data = projectMasterData(events);
+  assert.deepEqual(data.feed.f1, v2);
+  assert.deepEqual(data.feedGroup.g1, group);
+  assert.deepEqual(data.ration, {});
+  assert.deepEqual(data.feedCategory, {});
+});
+
+test('projectMasterData: Reihenfolge der Ereignisse im Speicher spielt keine Rolle, maßgeblich ist recordedAt', () => {
+  const v1 = { id: 'f1', name: 'Gras', dmFraction: 0.3 };
+  const a = change('feed', undefined, v1, 1);
+  const b = change('feed', v1, { ...v1, dmFraction: 0.35 }, 5, 'dev-a');
+  const c = change('feed', v1, { ...v1, dmFraction: 0.32 }, 4, 'dev-b');
+  for (const order of [[a, b, c], [c, b, a], [b, a, c]]) {
+    assert.equal(projectMasterData(order).feed.f1.dmFraction, 0.35);
+  }
+});
+
+test('projectMasterData: Änderungen verschiedener Felder auf zwei Geräten bleiben beide erhalten', () => {
+  const v1 = { id: 'f1', name: 'Gras', dmFraction: 0.3 };
+  const base = change('feed', undefined, v1, 1);
+  const onA = change('feed', v1, { ...v1, name: 'Gras 2. Schnitt' }, 2, 'dev-a');
+  const onB = change('feed', v1, { ...v1, dmFraction: 0.285 }, 3, 'dev-b');
+  assert.deepEqual(projectMasterData([base, onA, onB]).feed.f1, { id: 'f1', name: 'Gras 2. Schnitt', dmFraction: 0.285 });
+});
+
+test('projectMasterData ignoriert andere Ereignistypen und gibt neue Objekte zurück', () => {
+  const v1 = { id: 'f1', name: 'Gras', dmFraction: 0.3 };
+  const events = [change('feed', undefined, v1, 1), { id: 'x', type: 'feeding.completed', payload: {}, recordedAt: t(2) }];
+  const data = projectMasterData(/** @type {any} */ (events));
+  data.feed.f1.name = 'verändert';
+  assert.equal(projectMasterData(/** @type {any} */ (events)).feed.f1.name, 'Gras');
+});
+
+test('activeEntities blendet archivierte aus und sortiert nach Name', () => {
+  const list = activeEntities({
+    a: { id: 'a', name: 'Pressschnitzel' },
+    b: { id: 'b', name: 'Ausgleichsfutter' },
+    c: { id: 'c', name: 'Altes Heu', archived: true },
+  });
+  assert.deepEqual(list.map((x) => x.id), ['b', 'a']);
+  assert.deepEqual(activeEntities({ c: { id: 'c', name: 'Altes Heu', archived: true } }, { includeArchived: true }).map((x) => x.id), ['c']);
+});
+
+test('validateFeed prüft Name, TS-Gehalt und doppelte Namen', () => {
+  const others = { f2: { id: 'f2', name: 'Pressschnitzel', dmFraction: 0.22 } };
+  assert.deepEqual(validateFeed({ id: 'f1', name: 'Gras', dmFraction: 0.285 }, others), []);
+  assert.match(validateFeed({ id: 'f1', name: '  ', dmFraction: 0.3 }, others).join(), /Name/);
+  assert.match(validateFeed({ id: 'f1', name: 'Gras', dmFraction: 0 }, others).join(), /TS-Gehalt/);
+  assert.match(validateFeed({ id: 'f1', name: 'Gras', dmFraction: 1.2 }, others).join(), /TS-Gehalt/);
+  assert.match(validateFeed({ id: 'f1', name: 'Gras', dmFraction: NaN }, others).join(), /TS-Gehalt/);
+  assert.match(validateFeed({ id: 'f1', name: ' pressschnitzel ', dmFraction: 0.22 }, others).join(), /gibt es schon/);
+  // dasselbe Futtermittel darf seinen Namen behalten, archivierte zählen nicht
+  assert.deepEqual(validateFeed({ id: 'f2', name: 'Pressschnitzel', dmFraction: 0.23 }, others), []);
+  assert.deepEqual(validateFeed({ id: 'f1', name: 'Pressschnitzel', dmFraction: 0.22 }, { f2: { ...others.f2, archived: true } }), []);
+});
+
+test('validateFeedGroup prüft Name und Tierzahl', () => {
+  assert.deepEqual(validateFeedGroup({ id: 'g1', name: 'Laktierende', animalCount: 60 }, {}), []);
+  assert.match(validateFeedGroup({ id: 'g1', name: '', animalCount: 60 }, {}).join(), /Name/);
+  assert.match(validateFeedGroup({ id: 'g1', name: 'Trocken', animalCount: 0 }, {}).join(), /Tierzahl/);
+  assert.match(validateFeedGroup({ id: 'g1', name: 'Trocken', animalCount: 2.5 }, {}).join(), /Tierzahl/);
+  assert.match(validateFeedGroup({ id: 'g1', name: 'Trocken', animalCount: 8 }, { g2: { id: 'g2', name: 'trocken', animalCount: 9 } }).join(), /gibt es schon/);
+});
+
+test('activeRation: gültige Ration einer Gruppe zum Datum', async () => {
+  const { activeRation } = await import('../src/core/index.js');
+  const r = (id, groupId, validFrom, extra = {}) => ({ id, groupId, name: id, validFrom, refusalAllowance: 0.06, items: [], sequence: { free: false, timing: false, steps: [] }, ...extra });
+  const rations = {
+    alt: r('alt', 'g1', '2026-08-01'),
+    neu: r('neu', 'g1', '2026-11-01'),
+    zukunft: r('zukunft', 'g1', '2026-12-01'),
+    andere: r('andere', 'g2', '2026-01-01'),
+    archiviert: r('archiviert', 'g1', '2026-11-15', { archived: true }),
+  };
+  assert.equal(activeRation(rations, 'g1', '2026-11-28')?.id, 'neu');
+  assert.equal(activeRation(rations, 'g1', '2026-12-01')?.id, 'zukunft');
+  assert.equal(activeRation(rations, 'g1', '2026-10-31')?.id, 'alt');
+  assert.equal(activeRation(rations, 'g1', '2026-07-31'), undefined);
+  assert.equal(activeRation(rations, 'g3', '2026-11-28'), undefined);
+  // Ein Enddatum gilt einschließlich
+  const ended = { e: r('e', 'g4', '2026-11-01', { validTo: '2026-11-27' }) };
+  assert.equal(activeRation(ended, 'g4', '2026-11-27')?.id, 'e');
+  assert.equal(activeRation(ended, 'g4', '2026-11-28'), undefined);
+});

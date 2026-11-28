@@ -10,10 +10,11 @@ import { fmToDm } from './units.js';
 export const EVENT_TYPES = /** @type {const} */ ({
   feedingCompleted: 'feeding.completed',
   feedingVoided: 'feeding.voided',
+  masterDataChanged: 'masterdata.changed',
 });
 
 /** Aktuelle Schemaversion je Ereignistyp */
-export const SCHEMA_VERSIONS = { 'feeding.completed': 1, 'feeding.voided': 1 };
+export const SCHEMA_VERSIONS = { 'feeding.completed': 1, 'feeding.voided': 1, 'masterdata.changed': 1 };
 
 /**
  * @typedef {Object} OmrEvent

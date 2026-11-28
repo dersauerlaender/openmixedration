@@ -1,0 +1,165 @@
+// Stammdaten (Futtermittel, Kategorien, Gruppen, Rationen) als Ereignisse.
+// Jede Änderung ist ein Ereignis „Stammdaten-Änderung“ mit Objekt, Feld, altem und neuem Wert.
+// Der aktuelle Stand wird immer daraus berechnet: je Feld gilt die zuletzt erfasste Änderung (recordedAt, dann ID).
+// So bleiben Änderungen verschiedener Felder auf zwei Geräten beide erhalten. Die Bestätigung widersprüchlicher
+// Änderungen beim Abgleich kommt mit dem Sync (Stufe 2).
+
+import { stableStringify } from './backup.js';
+
+/** @typedef {import('./events.js').OmrEvent} OmrEvent */
+
+export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration']);
+
+/** @typedef {typeof MASTER_DATA_ENTITIES[number]} MasterDataEntity */
+
+/**
+ * @typedef {Object} FieldChange
+ * @property {string} field
+ * @property {any} [from] fehlt, wenn das Feld vorher nicht gesetzt war
+ * @property {any} [to] fehlt, wenn das Feld entfernt wurde
+ */
+
+/**
+ * @typedef {Object} MasterDataPayload
+ * @property {MasterDataEntity} entity
+ * @property {string} entityId
+ * @property {FieldChange[]} changes
+ */
+
+/**
+ * @typedef {Object} MasterData
+ * @property {Record<string, import('./types.js').Feed & {archived?:boolean}>} feed
+ * @property {Record<string, import('./types.js').FeedCategory & {archived?:boolean}>} feedCategory
+ * @property {Record<string, import('./types.js').FeedGroup & {archived?:boolean}>} feedGroup
+ * @property {Record<string, import('./types.js').Ration & {archived?:boolean}>} ration
+ */
+
+/**
+ * Geänderte Felder zweier Stände eines Objekts (oberste Ebene; verschachtelte Werte werden als Ganzes verglichen).
+ * Die ID ist kein Feld. Ergebnis nach Feldname sortiert.
+ * @param {Record<string, any>|undefined} before
+ * @param {Record<string, any>} after
+ * @returns {FieldChange[]}
+ */
+export function diffFields(before, after) {
+  const old = before ?? {};
+  const fields = [...new Set([...Object.keys(old), ...Object.keys(after)])].filter((f) => f !== 'id').sort();
+  /** @type {FieldChange[]} */
+  const changes = [];
+  for (const field of fields) {
+    const from = old[field];
+    const to = after[field];
+    if (from === undefined && to === undefined) continue;
+    if (from !== undefined && to !== undefined && stableStringify(from) === stableStringify(to)) continue;
+    changes.push({ field, from, to });
+  }
+  return changes;
+}
+
+/**
+ * Inhalt eines Ereignisses „Stammdaten-Änderung“. null, wenn sich nichts geändert hat.
+ * @param {{entity: string, before?: Record<string, any>, after: Record<string, any>}} input
+ * @returns {MasterDataPayload|null}
+ */
+export function masterDataChange({ entity, before, after }) {
+  if (!MASTER_DATA_ENTITIES.includes(/** @type {any} */ (entity))) throw new Error(`Unbekannte Stammdaten-Art: ${entity}`);
+  if (typeof after?.id !== 'string' || !after.id) throw new Error('Stammdaten brauchen eine ID');
+  if (before && before.id !== after.id) throw new Error('Die ID eines Stammdatums darf sich nicht ändern');
+  const changes = diffFields(before, after);
+  if (!changes.length) return null;
+  // Als reines JSON, damit Speicher und Sicherungsdatei denselben Inhalt haben (undefined fällt weg)
+  return JSON.parse(JSON.stringify({ entity, entityId: after.id, changes }));
+}
+
+/** @param {OmrEvent} a @param {OmrEvent} b */
+const byRecorded = (a, b) => (a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * Aktueller Stand aller Stammdaten aus den Ereignissen.
+ * @param {OmrEvent[]} events
+ * @returns {MasterData}
+ */
+export function projectMasterData(events) {
+  /** @type {any} */
+  const data = Object.fromEntries(MASTER_DATA_ENTITIES.map((e) => [e, {}]));
+  const relevant = events.filter((e) => e.type === 'masterdata.changed').sort(byRecorded);
+  for (const event of relevant) {
+    const { entity, entityId, changes } = /** @type {MasterDataPayload} */ (event.payload);
+    if (!data[entity]) continue; // unbekannte Art aus einer neueren Version: nicht anfassen
+    const obj = data[entity][entityId] ?? { id: entityId };
+    for (const c of changes) {
+      if (c.to === undefined) delete obj[c.field];
+      else obj[c.field] = structuredClone(c.to);
+    }
+    data[entity][entityId] = obj;
+  }
+  return data;
+}
+
+/**
+ * Nicht archivierte Objekte, nach Name sortiert.
+ * @template {{id:string, name:string, archived?:boolean}} T
+ * @param {Record<string, T>} byId
+ * @param {{includeArchived?: boolean}} [options]
+ * @returns {T[]}
+ */
+export function activeEntities(byId, { includeArchived = false } = {}) {
+  return Object.values(byId)
+    .filter((x) => includeArchived || !x.archived)
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+/** @param {string} name */
+const normName = (name) => name.trim().toLocaleLowerCase('de');
+
+/**
+ * @param {{id:string, name:string}} obj
+ * @param {Record<string, {id:string, name:string, archived?:boolean}>} others
+ * @param {string} what
+ * @returns {string[]}
+ */
+function checkName(obj, others, what) {
+  if (typeof obj.name !== 'string' || !obj.name.trim()) return ['Bitte einen Namen eingeben.'];
+  const clash = Object.values(others).find((o) => o.id !== obj.id && !o.archived && normName(o.name) === normName(obj.name));
+  return clash ? [`${what} „${clash.name}“ gibt es schon.`] : [];
+}
+
+/**
+ * Prüft ein Futtermittel vor dem Speichern. Leere Liste = in Ordnung.
+ * @param {import('./types.js').Feed} feed
+ * @param {Record<string, import('./types.js').Feed & {archived?:boolean}>} feeds alle Futtermittel
+ * @returns {string[]}
+ */
+export function validateFeed(feed, feeds) {
+  const problems = checkName(feed, feeds, 'Ein Futtermittel');
+  if (!(Number.isFinite(feed.dmFraction) && feed.dmFraction > 0 && feed.dmFraction <= 1)) {
+    problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
+  }
+  return problems;
+}
+
+/**
+ * Prüft eine Futtergruppe vor dem Speichern. Leere Liste = in Ordnung.
+ * @param {import('./types.js').FeedGroup} group
+ * @param {Record<string, import('./types.js').FeedGroup & {archived?:boolean}>} groups alle Gruppen
+ * @returns {string[]}
+ */
+export function validateFeedGroup(group, groups) {
+  const problems = checkName(group, groups, 'Eine Gruppe');
+  if (!(Number.isInteger(group.animalCount) && group.animalCount >= 1)) problems.push('Die Tierzahl muss eine ganze Zahl ab 1 sein.');
+  return problems;
+}
+
+/**
+ * Die an einem Tag gültige Ration einer Gruppe: die mit dem spätesten Startdatum bis zu diesem Tag,
+ * sofern ihr Enddatum (einschließlich) nicht vorbei ist. Archivierte zählen nicht.
+ * @param {Record<string, import('./types.js').Ration & {archived?:boolean}>} rations
+ * @param {string} groupId
+ * @param {string} date ISO-Datum (YYYY-MM-DD) in Ortszeit des Betriebs
+ * @returns {import('./types.js').Ration|undefined}
+ */
+export function activeRation(rations, groupId, date) {
+  return Object.values(rations)
+    .filter((r) => !r.archived && r.groupId === groupId && r.validFrom <= date && (!r.validTo || r.validTo >= date))
+    .sort((a, b) => (a.validFrom < b.validFrom ? 1 : a.validFrom > b.validFrom ? -1 : a.id < b.id ? 1 : -1))[0];
+}
