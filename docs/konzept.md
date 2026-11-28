@@ -57,7 +57,14 @@ Anlage, CSV-Import (Mustertabelle) oder später aus einer Community-Datenbank.
 
 ## Fütterungsablauf
 
-Aus Ration, Tierzahl, Restfutter-Zuschlag und Fütterungen pro Tag entsteht das Soll in kg FM.
+Aus Ration, Tierzahl, Restfutter-Zuschlag und den Stunden bis zur nächsten Fütterung entsteht das Soll in kg FM.
+
+**Fütterung für x Stunden:** Die Ration gilt pro Tier und Tag. Gefragt wird „Fütterung für wie viele Stunden?“
+mit Schnellauswahl 24, 36 und 48 Stunden und freier Eingabe; die App zeigt den Zeitpunkt der nächsten Fütterung.
+Die Menge wird linear zu 24 Stunden angepasst. So lässt sich z. B. am Samstag für 25 und am Sonntag für 23 Stunden
+füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration werden der Standardabstand und die
+üblichen Fütterungszeiten hinterlegt. Später: automatische Anpassung bei der Zeitumstellung (der Tag hat dann
+23 oder 25 Stunden).
 
 1. Gruppe wählen. Tierzahl, Restfutter-% und weitere Angaben werden aus der letzten Fütterung vorgeschlagen.
 2. Optional weitere Gruppen hinzufügen, die mitgefüttert werden (gleiche Ration oder Ration als Baustein).
@@ -191,7 +198,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 | Futtergruppe | Stammdaten | Name, Tierzahl |
 | Futtermittel | Stammdaten | Name, Kategorie, TS-Gehalt, Lagerführung, Standardpreis |
 | Futtermittelkategorie | Stammdaten | Name, übergeordnete Kategorie |
-| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Fütterungen pro Tag, Positionen, Beladereihenfolge |
+| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge |
 | Rationsposition | Stammdaten | Futtermittel, Kategorie mit aktiven Futtermitteln und Min/Max, oder Ration als Baustein; Menge mit Bezug |
 | Beladeschritt | Stammdaten | Position, Art (Laden, Anweisung, Zeit), Menge (fest, Bereich, Rest), Text, Zeitziele |
 | Silo | Stammdaten | Name, Art, Kapazität, wetteroffen |

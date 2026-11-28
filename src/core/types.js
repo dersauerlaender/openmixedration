@@ -121,7 +121,8 @@
  * @property {string} validFrom ISO-Datum
  * @property {string} [validTo] ISO-Datum
  * @property {number} refusalAllowance Restfutter-Zuschlag als Anteil, z. B. 0.06
- * @property {number} feedingsPerDay
+ * @property {number} [defaultIntervalHours] Standardabstand bis zur nächsten Fütterung in Stunden (Standard 24)
+ * @property {string[]} [feedingTimes] übliche Fütterungszeiten, z. B. ['06:00'] (für spätere Vorschläge)
  * @property {RationItem[]} items
  * @property {LoadingSequence} sequence
  */

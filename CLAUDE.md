@@ -93,7 +93,7 @@ docs/             Konzept und Entscheidungen
 
 ## Referenz-Testfall (Laktierende, Fütterung 09.10.26)
 
-60 Tiere, 6 % Restfutter-Zuschlag, eine Fütterung pro Tag. Ration in kg FM für die Gruppe:
+60 Tiere, 6 % Restfutter-Zuschlag, Fütterung für 24 Stunden. Ration in kg FM für die Gruppe:
 
 | Futtermittel | kg FM Gruppe | Soll (× 1,06) | Ist 09.10.26 |
 | --- | --- | --- | --- |

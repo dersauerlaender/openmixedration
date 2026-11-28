@@ -17,6 +17,7 @@ export function formatKg(kg) {
  * @param {number} [scaleStep] z. B. 5 kg
  */
 export function formatTarget(kg, scaleStep = 5) {
+  if (Math.abs(kg) < 0.005) return '0 kg';
   if (Math.abs(kg) < 10) return formatKg(kg);
   const rounded = Math.round(kg / scaleStep) * scaleStep;
   return `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(rounded)} kg`;

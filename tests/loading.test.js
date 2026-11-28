@@ -298,3 +298,17 @@ test('„Laden bis“ je Futtermittel bei einer Kategorie-Position', () => {
   close(r1.loadUntil.byFeed.ballen, 900);
   close(r1.loadUntil.byFeed.ecken, 800 + 40 / 0.28);
 });
+
+test('Rest bis zum Soll je Schritt, beim Bereich bis Unter- und Obergrenze', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: id(), value: 450, at: at() });
+  let s1 = step(evaluateLoading(session, ration, feeds, targets), 's1');
+  close(s1.remaining.toMinFmKg, 50);
+  close(s1.remaining.toMaxFmKg, 250);
+  session = completeStep(session, ration, 's1', at());
+  session = addReading(session, ration, { id: id(), kind: 'direct', value: 3.55, at: at() });
+  session = completeStep(session, ration, 's2', at());
+  session = addReading(session, ration, { id: id(), value: 1453.55, at: at() });
+  const s3 = step(evaluateLoading(session, ration, feeds, targets), 's3');
+  close(s3.remaining.fmKg, 2358 * 1.06 - 450 - 1000);
+});

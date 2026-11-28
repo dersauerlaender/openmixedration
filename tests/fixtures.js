@@ -27,7 +27,7 @@ export function heiferRation() {
     name: 'Rinder',
     validFrom: '2026-11-01',
     refusalAllowance: 0,
-    feedingsPerDay: 1,
+    defaultIntervalHours: 24,
     items: [
       {
         kind: 'category',
@@ -65,7 +65,7 @@ export function lactatingRation() {
     name: '2. Schnitt 26 Frischhaltekonzentrat',
     validFrom: '2026-08-13',
     refusalAllowance: 0.06,
-    feedingsPerDay: 1,
+    defaultIntervalHours: 24,
     items: [
       { kind: 'feed', id: 'i-fhk', feedId: 'fhk', amount: fmGroup60(3.3) },
       { kind: 'feed', id: 'i-gras', feedId: 'gras2', amount: fmGroup60(2358) },

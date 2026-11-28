@@ -103,23 +103,26 @@ export function rationPerAnimal(ration, feedsById) {
 }
 
 /**
- * Soll einer Fütterung: Tierzahl × Ration × (1 + Restfutter-Zuschlag), geteilt durch Fütterungen pro Tag.
+ * Soll einer Fütterung: Tierzahl × Ration × (1 + Restfutter-Zuschlag) × Stunden bis zur nächsten Fütterung / 24.
+ * Die Ration gilt pro Tier und Tag; 24 Stunden ist der Standard, andere Abstände werden linear angepasst
+ * (z. B. Samstag 25 Stunden, Sonntag 23 Stunden).
  * @param {Ration} ration
  * @param {Record<string, Feed>} feedsById
- * @param {{animalCount:number, refusalAllowance?:number, feedingsPerDay?:number}} options
+ * @param {{animalCount:number, refusalAllowance?:number, hours?:number}} options
  */
 export function feedingTargets(ration, feedsById, options) {
   const animalCount = options.animalCount;
   const refusalAllowance = options.refusalAllowance ?? ration.refusalAllowance ?? 0;
-  const feedingsPerDay = options.feedingsPerDay ?? ration.feedingsPerDay ?? 1;
+  const hours = options.hours ?? ration.defaultIntervalHours ?? 24;
   if (!(animalCount >= 0)) throw new RangeError('Tierzahl muss 0 oder größer sein');
-  if (!(feedingsPerDay > 0)) throw new RangeError('Fütterungen pro Tag müssen größer 0 sein');
+  if (!(hours > 0) || !Number.isFinite(hours)) throw new RangeError('Stunden bis zur nächsten Fütterung müssen größer 0 sein');
   if (!(refusalAllowance > -1)) throw new RangeError('Ungültiger Restfutter-Zuschlag');
 
-  const factor = (animalCount * (1 + refusalAllowance)) / feedingsPerDay;
+  const factor = (animalCount * (1 + refusalAllowance) * hours) / 24;
   const items = rationPerAnimal(ration, feedsById).map((r) => ({ ...r, dmKg: r.dmKg * factor, fmKg: r.fmKg * factor }));
   return {
     factor,
+    hours,
     items,
     totalDmKg: items.reduce((s, r) => s + r.dmKg, 0),
     totalFmKg: items.reduce((s, r) => s + r.fmKg, 0),

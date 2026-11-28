@@ -52,10 +52,31 @@ test('Ration pro Gruppe für 60 Tiere ergibt bei 50 Tieren 5/6 der Menge', () =>
   close(r60.totalFmKg, 3419.3, 1e-6);
 });
 
-test('Zwei Fütterungen pro Tag halbieren das Soll je Fütterung', () => {
-  const one = feedingTargets(lactatingRation(), feeds, { animalCount: 60 });
-  const two = feedingTargets(lactatingRation(), feeds, { animalCount: 60, feedingsPerDay: 2 });
-  close(two.totalFmKg, one.totalFmKg / 2, 1e-9);
+test('Fütterung für x Stunden: Menge linear zu 24 Stunden', () => {
+  const day = feedingTargets(lactatingRation(), feeds, { animalCount: 60 });
+  const explicit24 = feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: 24 });
+  close(explicit24.totalFmKg, day.totalFmKg, 1e-9);
+  // Samstag für 25 Stunden, Sonntag für 23: zusammen genau zwei Tagesrationen
+  const sat = feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: 25 });
+  const sun = feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: 23 });
+  close(sat.totalFmKg, (day.totalFmKg * 25) / 24, 1e-9);
+  close(sat.totalFmKg + sun.totalFmKg, 2 * day.totalFmKg, 1e-9);
+  // 36 und 48 Stunden
+  close(feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: 36 }).totalFmKg, day.totalFmKg * 1.5, 1e-9);
+  close(feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: 48 }).totalFmKg, day.totalFmKg * 2, 1e-9);
+});
+
+test('Ohne Angabe gilt der Standardabstand der Ration', () => {
+  const ration = { ...lactatingRation(), defaultIntervalHours: 12 };
+  const half = feedingTargets(ration, feeds, { animalCount: 60 });
+  const day = feedingTargets(lactatingRation(), feeds, { animalCount: 60 });
+  close(half.totalFmKg, day.totalFmKg / 2, 1e-9);
+  assert.equal(half.hours, 12);
+});
+
+test('Ungültige Stundenzahl wird abgelehnt', () => {
+  assert.throws(() => feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: 0 }));
+  assert.throws(() => feedingTargets(lactatingRation(), feeds, { animalCount: 60, hours: -5 }));
 });
 
 test('Frischhaltekonzentrat je 1000 kg FM Mischung', () => {

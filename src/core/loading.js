@@ -412,6 +412,12 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       canReassign = classify(before, bounds, session.tolerance) !== 'continue';
     }
 
+    // Rest bis zum Soll in kg FM (bei einem Bereich bis zur Unter- und Obergrenze)
+    /** @type {{fmKg?:number, toMinFmKg?:number, toMaxFmKg?:number}} */
+    const remaining = target.type === 'range'
+      ? { toMinFmKg: Math.max(0, (target.minFmKg ?? 0) - actualFmKg), toMaxFmKg: Math.max(0, (target.maxFmKg ?? 0) - actualFmKg) }
+      : { fmKg: Math.max(0, (target.fmKg ?? 0) - actualFmKg) };
+
     // „Laden bis“: Waagenanzeige, bei der das Soll erreicht ist (nur für den aktuellen Schritt sinnvoll)
     const base = scaleBase(session, step.id);
     /** @type {{fmKg?:number, minFmKg?:number, maxFmKg?:number, byFeed?:Record<string, number>}} */
@@ -431,6 +437,7 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       target,
       scaleBase: base,
       loadUntil,
+      remaining,
       fineScale,
       actualFmKg,
       actualDmKg,

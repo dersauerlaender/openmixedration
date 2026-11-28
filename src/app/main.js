@@ -1,6 +1,10 @@
 // Einstieg der Oberfläche: Start einer Beladung und Erfassung je Schaufel.
 // Rechnet nichts selbst, sondern ruft den Rechenkern auf. Der Zustand einer laufenden Beladung liegt in
-// IndexedDB und übersteht Neuladen und Neustart.
+// localStorage und IndexedDB und übersteht Neuladen und Neustart.
+//
+// Aufbau des Ladebildschirms: oben Schritt, Ziel und Balken; unten fest verankert das Dock mit Waagenanzeige,
+// zwei festen Knöpfen und dem Ziffernblock. Vorschläge erscheinen als Überlagerung genau über dem Ziffernblock,
+// damit nichts springt.
 
 import {
   feedingTargets,
@@ -25,6 +29,7 @@ import { keepScreenOn } from './wakelock.js';
 const ACTIVE_KEY = 'omr-activeLoading';
 const SETUP_KEY = 'omr-lastSetup';
 const SCALE_STEP = 5;
+const QUICK_HOURS = [24, 36, 48];
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
 const ration = demoRation;
@@ -34,7 +39,7 @@ const feeds = demoFeeds;
  * @typedef {Object} Setup
  * @property {number} animalCount
  * @property {number} refusalAllowance
- * @property {number} feedingsPerDay
+ * @property {number} hours Stunden bis zur nächsten Fütterung
  * @property {'cumulative'|'perStep'} scaleMode
  * @property {number} startReading
  */
@@ -42,20 +47,24 @@ const feeds = demoFeeds;
 /**
  * @typedef {Object} Active
  * @property {Setup} setup
+ * @property {string} startedAt
  * @property {import('../core/loading.js').LoadingSession} session
- * @property {{input:string, viewStepId?:string, editingReadingId?:string, selectedFeedId?:string}} ui
+ * @property {{input:string, viewStepId?:string, editingReadingId?:string, selectedFeedId?:string, dismissedReadingId?:string}} ui
  */
 
 /** @type {{active: Active|null, setup: Setup, message: string}} */
 const state = {
   active: null,
-  setup: { animalCount: 60, refusalAllowance: 0.06, feedingsPerDay: 1, scaleMode: 'cumulative', startReading: 0 },
+  setup: { animalCount: 60, refusalAllowance: 0.06, hours: ration.defaultIntervalHours ?? 24, scaleMode: 'cumulative', startReading: 0 },
   message: '',
 };
 
-/** @param {string} text */
+/** @param {unknown} text */
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 const now = () => new Date().toISOString();
+const hoursText = (h) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(h)} h`;
+const clockText = (date) =>
+  new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(date);
 
 /** @param {string} itemId @param {string} [feedId] */
 function itemLabel(itemId, feedId) {
@@ -68,16 +77,12 @@ function itemLabel(itemId, feedId) {
 
 /** @param {Setup} setup */
 function targetsFor(setup) {
-  return feedingTargets(ration, feeds, {
-    animalCount: setup.animalCount,
-    refusalAllowance: setup.refusalAllowance,
-    feedingsPerDay: setup.feedingsPerDay,
-  });
+  return feedingTargets(ration, feeds, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
 }
 
-// Die laufende Beladung wird doppelt gesichert: sofort und synchron im localStorage, damit auch die letzte
-// Eingabe erhalten bleibt, wenn die App direkt danach beendet wird, und zusätzlich in IndexedDB.
-// Beim Start gilt der Stand mit der höheren Revision.
+// ---------- Speichern ----------
+// Doppelt gesichert: sofort und synchron in localStorage, damit auch die letzte Eingabe erhalten bleibt, wenn die
+// App direkt danach beendet wird, und zusätzlich in IndexedDB. Beim Start gilt der Stand mit der höheren Revision.
 let revision = 0;
 
 function persist() {
@@ -109,7 +114,6 @@ function readLocal(key) {
 function update(fn) {
   try {
     fn();
-    state.message = state.message || '';
   } catch (err) {
     state.message = err instanceof Error ? err.message : String(err);
   }
@@ -122,13 +126,26 @@ function update(fn) {
 function renderSetup() {
   const s = state.setup;
   const t = targetsFor(s);
+  const next = new Date(Date.now() + s.hours * 3600_000);
+  const rows = t.items
+    .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, SCALE_STEP)}</td><td class="num">${formatTarget(it.dmKg, SCALE_STEP)}</td></tr>`)
+    .join('');
   return `
     <section class="card">
       <h2>Neue Beladung</h2>
       <p class="muted">${esc(ration.name)}</p>
       ${stepper('Tierzahl', String(s.animalCount), 'animals')}
       ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal')}
-      ${stepper('Fütterungen pro Tag', String(s.feedingsPerDay), 'fpd')}
+      <div class="field">
+        <span class="label">Fütterung für</span>
+        <div class="segmented hours">
+          ${QUICK_HOURS.map((h) => `<button data-action="hours" data-value="${h}" class="${s.hours === h ? 'on' : ''}">${h} h</button>`).join('')}
+          <label class="hours-free ${QUICK_HOURS.includes(s.hours) ? '' : 'on'}">
+            <input data-input="hours" type="text" inputmode="decimal" value="${QUICK_HOURS.includes(s.hours) ? '' : esc(String(s.hours).replace('.', ','))}" placeholder="frei" aria-label="Stunden frei eingeben"> h
+          </label>
+        </div>
+        <p class="muted">Nächste Fütterung: <strong>${esc(clockText(next))} Uhr</strong></p>
+      </div>
       <div class="field">
         <span class="label">Waage</span>
         <div class="segmented">
@@ -136,7 +153,12 @@ function renderSetup() {
           <button data-action="mode" data-value="perStep" class="${s.scaleMode === 'perStep' ? 'on' : ''}">Startet je Futtermittel bei 0</button>
         </div>
       </div>
-      <p class="sum">Soll gesamt: <strong>${formatTarget(t.totalFmKg, SCALE_STEP)}</strong> FM · ${formatTarget(t.totalDmKg, SCALE_STEP)} TM</p>
+      <table class="targets">
+        <thead><tr><th>Zielgewichte</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
+        <tbody>${rows}
+          <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, SCALE_STEP)}</td><td class="num">${formatTarget(t.totalDmKg, SCALE_STEP)}</td></tr>
+        </tbody>
+      </table>
       <button class="primary big" data-action="start">Beladung starten</button>
     </section>
     <p class="muted small">Test-Version mit einer Beispielration. Stammdaten und Speichern in der Historie folgen.</p>`;
@@ -155,46 +177,76 @@ function stepper(label, value, key) {
 
 // ---------- Beladung ----------
 
-function renderLoading() {
-  const a = /** @type {Active} */ (state.active);
+/** @param {Active} a */
+function evaluate(a) {
   const targets = targetsFor(a.setup);
   const e = evaluateLoading(a.session, ration, feeds, targets);
   const summary = a.ui.viewStepId === 'Σ' || (a.ui.viewStepId === undefined && e.currentStepId === undefined);
   const shownId = summary ? undefined : a.ui.viewStepId ?? e.currentStepId;
+  const shown = shownId === undefined ? undefined : /** @type {any} */ (e.steps.find((s) => s.stepId === shownId));
+  return { targets, e, summary, shown };
+}
+
+function renderLoading() {
+  const a = /** @type {Active} */ (state.active);
+  const { targets, e, summary, shown } = evaluate(a);
+  document.body.classList.toggle('with-dock', !!shown);
 
   const chips = e.steps
     .map((s, i) => {
-      const cls = [s.stepId === shownId ? 'current' : '', s.done ? 'done' : ''].join(' ');
-      const name = s.kind === 'load' ? itemLabel(s.itemId) : s.kind === 'instruction' ? 'Anweisung' : s.label;
-      const sub = s.kind === 'load' ? (s.readingIds.length ? formatTarget(s.actualFmKg, SCALE_STEP) : planText(s)) : '';
-      return `<button class="chip ${cls}" data-action="view-step" data-step="${s.stepId}">
-        <span class="chip-n">${s.done ? '✓' : i + 1}</span><span class="chip-name">${esc(name)}</span><span class="chip-sub">${esc(sub)}</span></button>`;
+      const cls = [s.stepId === shown?.stepId ? 'current' : '', s.done ? 'done' : ''].join(' ');
+      return `<button class="chip ${cls}" data-action="view-step" data-step="${s.stepId}" aria-label="Schritt ${i + 1}">${s.done ? '✓' : i + 1}</button>`;
     })
     .join('');
-  const summaryChip = `<button class="chip ${summary ? 'current' : ''}" data-action="view-step" data-step="Σ">
-    <span class="chip-n">Σ</span><span class="chip-name">Übersicht</span><span class="chip-sub">${formatTarget(e.totalFmKg, SCALE_STEP)}</span></button>`;
+  const summaryChip = `<button class="chip ${summary ? 'current' : ''}" data-action="view-step" data-step="Σ" aria-label="Übersicht">Σ</button>`;
 
-  const shown = summary ? undefined : e.steps.find((s) => s.stepId === shownId);
-  let body;
+  let body = '';
+  let dock = '';
   if (!shown) body = renderSummary(e, targets);
-  else if (shown.kind === 'instruction') body = renderInstruction(shown);
-  else if (shown.kind === 'timer') body = renderTimer(shown);
-  else body = renderLoadStep(e, shown, a);
+  else if (shown.kind === 'instruction') ({ body, dock } = renderInstruction(shown));
+  else if (shown.kind === 'timer') ({ body, dock } = renderTimer(shown));
+  else ({ body, dock } = renderLoadStep(e, shown, a));
 
   return `
     <div class="loadbar">
-      <span>${esc(ration.name)} · ${a.setup.animalCount} Tiere</span>
+      <span>${esc(ration.name)} · ${a.setup.animalCount} Tiere · ${hoursText(a.setup.hours)}</span>
       <button class="link" data-action="cancel">Abbrechen</button>
     </div>
     <nav class="chips">${chips}${summaryChip}</nav>
     ${state.message ? `<p class="message">${esc(state.message)}</p>` : ''}
-    ${body}`;
+    ${body}
+    ${dock}`;
 }
 
-/** @param {any} s */
-function planText(s) {
-  if (s.target.type === 'range') return formatKgRange(s.target.minFmKg, s.target.maxFmKg);
-  return formatTarget(s.target.fmKg ?? 0, SCALE_STEP);
+/** Name des nächsten Schritts nach dem gezeigten */
+function nextStepText(e, stepId) {
+  const i = e.steps.findIndex((s) => s.stepId === stepId);
+  const next = e.steps[i + 1];
+  if (!next) return 'Danach: Übersicht';
+  return `Danach: ${next.kind === 'load' ? itemLabel(next.itemId) : next.kind === 'instruction' ? 'Anweisung' : next.label}`;
+}
+
+/**
+ * Balken Ist / Rest / Soll. Bei Kategorie-Positionen in TM.
+ * @param {{ist:number, soll:number, rest:number, min?:number, max?:number, unit:'FM'|'TM'}} v
+ */
+function bar(v) {
+  const top = Math.max(v.max ?? v.soll, v.ist) * 1.08 || 1;
+  const pct = (x) => `${Math.min(100, (x / top) * 100).toFixed(2)}%`;
+  const over = v.ist > (v.max ?? v.soll);
+  const band = v.min !== undefined && v.max !== undefined ? `<span class="bar-band" style="left:${pct(v.min)};width:calc(${pct(v.max)} - ${pct(v.min)})"></span>` : '';
+  const sollLabel = v.min !== undefined && v.max !== undefined ? formatKgRange(v.min, v.max) : formatTarget(v.soll, SCALE_STEP);
+  return `
+    <div class="bar" role="img" aria-label="Ist ${formatKg(v.ist)}, Soll ${sollLabel}">
+      ${band}
+      <span class="bar-fill ${over ? 'over' : ''}" style="width:${pct(v.ist)}"></span>
+      <span class="bar-mark" style="left:${pct(v.max ?? v.soll)}"></span>
+    </div>
+    <div class="bar-labels">
+      <span><span class="label">Ist ${v.unit}</span>${formatTarget(v.ist, SCALE_STEP)}</span>
+      <span class="mid"><span class="label">Rest</span>${formatTarget(v.rest, SCALE_STEP)}</span>
+      <span class="end"><span class="label">Soll</span>${sollLabel}</span>
+    </div>`;
 }
 
 /**
@@ -209,129 +261,139 @@ function renderLoadStep(e, s, a) {
   const selectedFeedId = isCategory ? a.ui.selectedFeedId ?? lastFeed ?? item.feeds[0].feedId : undefined;
   const cumulative = a.setup.scaleMode === 'cumulative';
   const fine = s.fineScale;
+  const index = e.steps.findIndex((x) => x.stepId === s.stepId) + 1;
 
   // Ziel
+  let goalLabel = cumulative ? 'Laden bis' : 'Waage bis';
   let goal;
-  let goalLabel;
-  let remainingText = '';
+  let barHtml;
   if (fine) {
     goalLabel = 'Feinwaage';
     goal = formatKg(s.target.fmKg ?? 0);
-    remainingText = 'Separat abwiegen und die Menge eintippen.';
+    barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM' });
   } else if (isCategory) {
-    const until = s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)];
-    goalLabel = cumulative ? 'Laden bis' : 'Waage bis';
-    goal = formatTarget(until, SCALE_STEP);
-    remainingText = `Noch ${formatKg(s.category.remainingDmKg)} TM, als ${esc(feeds[/** @type {string} */ (selectedFeedId)].name)} ${formatTarget(s.category.remainingFmByFeed[/** @type {string} */ (selectedFeedId)], SCALE_STEP)}`;
+    goal = formatTarget(s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)], SCALE_STEP);
+    barHtml = bar({ ist: s.actualDmKg, soll: s.category.targetDmKg, rest: s.category.remainingDmKg, unit: 'TM' });
   } else if (s.target.type === 'range') {
-    goalLabel = cumulative ? 'Laden bis höchstens' : 'Waage bis höchstens';
+    goalLabel += ' höchstens';
     goal = formatTarget(s.loadUntil.maxFmKg, SCALE_STEP);
-    const minReached = s.actualFmKg >= (s.target.minFmKg ?? 0);
-    remainingText = `Bereich ${formatKgRange(s.target.minFmKg, s.target.maxFmKg)}${minReached ? '' : ` · mindestens bis ${formatTarget(s.loadUntil.minFmKg, SCALE_STEP)}`}`;
+    barHtml = bar({ ist: s.actualFmKg, soll: s.target.maxFmKg, rest: s.remaining.toMinFmKg > 0 ? s.remaining.toMinFmKg : s.remaining.toMaxFmKg, min: s.target.minFmKg, max: s.target.maxFmKg, unit: 'FM' });
   } else {
-    goalLabel = cumulative ? 'Laden bis' : 'Waage bis';
     goal = formatTarget(s.loadUntil.fmKg, SCALE_STEP);
-    const rest = Math.max(0, (s.target.fmKg ?? 0) - s.actualFmKg);
-    remainingText = `${s.target.type === 'remainder' ? 'Rest bis Gesamtziel' : 'Soll'} ${formatTarget(s.target.fmKg ?? 0, SCALE_STEP)}${s.readingIds.length && rest >= SCALE_STEP ? ` · noch ${formatTarget(rest, SCALE_STEP)}` : ''}`;
+    barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM' });
   }
 
   const feedPicker = isCategory
     ? `<div class="segmented feeds">${item.feeds
-        .map((f) => `<button data-action="select-feed" data-feed="${f.feedId}" class="${f.feedId === selectedFeedId ? 'on' : ''}">${esc(feeds[f.feedId].name)}</button>`)
+        .map((f) => `<button data-action="select-feed" data-feed="${f.feedId}" class="${f.feedId === selectedFeedId ? 'on' : ''}">${esc(feeds[f.feedId].name)}<small>${formatTarget(s.category.remainingFmByFeed[f.feedId], SCALE_STEP)}</small></button>`)
         .join('')}</div>`
     : '';
 
+  // Schaufeln: die letzte groß, ältere klein und scrollbar
   const byId = Object.fromEntries(a.session.readings.map((r) => [r.id, r]));
   const deltas = readingAmounts(a.session);
-  const readingsList = s.readingIds.length
-    ? `<ol class="readings">${s.readingIds
-        .map((rid, i) => {
-          const r = byId[rid];
-          const editing = a.ui.editingReadingId === rid;
-          const feedNote = isCategory ? ` · ${esc(feeds[r.feedId].name)}` : '';
-          const amount = deltas.get(rid) ?? 0;
-          const main = r.kind === 'direct' ? `Feinwaage ${formatKg(r.value)}` : `Schaufel ${i + 1}: ${amount >= 0 ? '+' : ''}${formatKg(amount)}`;
-          const sub = r.kind === 'direct' ? 'direkt eingegeben' : `Waage ${formatKg(r.value)}`;
-          return `<li class="${editing ? 'editing' : ''}"><button class="reading" data-action="edit-reading" data-reading="${rid}">
-            <span class="r-main">${main}${feedNote}</span><span class="edit">${editing ? 'wird korrigiert' : 'ändern'}</span>
-            <span class="r-sub">${sub}</span></button></li>`;
-        })
-        .join('')}</ol>`
+  const line = (rid, i) => {
+    const r = byId[rid];
+    const amount = deltas.get(rid) ?? 0;
+    const feedNote = isCategory ? ` · ${esc(feeds[r.feedId].name)}` : '';
+    const main = r.kind === 'direct' ? `Feinwaage ${formatKg(r.value)}` : `${i + 1}. Schaufel ${amount >= 0 ? '+' : ''}${formatKg(amount)}`;
+    const sub = r.kind === 'direct' ? 'direkt eingegeben' : `Waage ${formatKg(r.value)}`;
+    const editing = a.ui.editingReadingId === rid;
+    return `<button class="reading ${editing ? 'editing' : ''}" data-action="edit-reading" data-reading="${rid}">
+      <span class="r-main">${main}${feedNote}</span><span class="r-sub">${sub}</span><span class="edit">${editing ? 'wird korrigiert' : 'ändern'}</span></button>`;
+  };
+  const ids = s.readingIds;
+  const lastHtml = ids.length ? `<div class="last">${line(ids.at(-1), ids.length - 1)}</div>` : '<div class="last empty muted">Noch keine Schaufel</div>';
+  const olderHtml = ids.length > 1
+    ? `<div class="older">${ids.slice(0, -1).map((rid, i) => line(rid, i)).reverse().join('')}</div>`
     : '';
 
-  const warning = e.warnings.find((w) => s.readingIds.includes(w.readingId))
-    ? '<p class="message">Die Waage zeigt weniger als vorher. Bitte die Eingabe prüfen.</p>'
-    : '';
+  const warning = e.warnings.find((w) => ids.includes(w.readingId)) ? '<p class="message">Die Waage zeigt weniger als vorher. Bitte die Eingabe prüfen.</p>' : '';
 
-  const input = a.ui.input;
-  const inputLabel = a.ui.editingReadingId ? 'Korrektur' : fine ? 'Menge (Feinwaage)' : 'Waage zeigt';
-
-  return `
+  const body = `
     <section class="step">
+      <div class="step-head">
+        <span class="step-no">Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}</span>
+        <span class="step-next">${esc(nextStepText(e, s.stepId))}</span>
+      </div>
       <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
       ${feedPicker}
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
-      <p class="muted">${remainingText}</p>
-      ${s.readingIds.length ? `<p class="ist">Geladen: <strong>${formatKg(s.actualFmKg)}</strong>${s.deviation !== null && s.readingIds.length ? ` (${formatPercent(s.deviation, true)})` : ''}</p>` : ''}
+      ${barHtml}
       ${warning}
       ${categoryNotes(s)}
-      ${suggestionBox(s)}
-      ${readingsList}
-      ${s.done
-        ? '<button class="secondary" data-action="reopen-step">Schritt wieder öffnen</button>'
-        : `
-      <div class="display"><span class="label">${inputLabel}</span><span class="display-value">${input ? esc(input) : '&nbsp;'}</span><span class="unit">kg</span></div>
-      <div class="keypad">
-        ${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map((k) => `<button data-action="key" data-key="${k}">${k}</button>`).join('')}
-        <button class="ok" data-action="ok" ${input ? '' : 'disabled'}>OK</button>
-      </div>
-      <div class="row">
-        ${s.readingIds.length ? '<button class="secondary" data-action="undo">Letzte Eingabe löschen</button>' : ''}
-        ${['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(s.suggestion) && s.readingIds.length ? '' : '<button class="secondary" data-action="complete-step">Schritt abschließen</button>'}
-      </div>`}
+      ${lastHtml}
+      ${olderHtml}
     </section>`;
+
+  // Dock
+  const input = a.ui.input;
+  const base = s.scaleBase;
+  const displayLabel = a.ui.editingReadingId ? 'Korrektur' : fine ? 'Menge Feinwaage' : 'Waage';
+  const displayValue = input
+    ? `<span class="display-value">${esc(input)}</span>`
+    : `<span class="display-value placeholder">${fine ? '0' : esc(formatKg(base).replace(' kg', ''))}</span>`;
+  const lastId = ids.at(-1);
+  const overlayOpen = !s.done && lastId && lastId !== a.ui.dismissedReadingId && !a.ui.editingReadingId
+    && ['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(s.suggestion);
+
+  const dock = s.done
+    ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-step">Schritt wieder öffnen</button>
+        <button class="secondary big" data-action="view-step" data-step="__current">Zum aktuellen Schritt</button></div></div>`
+    : `<div class="dock">
+      <div class="display"><span class="label">${displayLabel}</span>${displayValue}<span class="unit">kg</span></div>
+      <div class="dock-body">
+        <div class="dockrow">
+          <button class="secondary" data-action="undo" ${ids.length ? '' : 'disabled'}>↶ Letzte löschen</button>
+          <button class="secondary" data-action="complete-step">Schritt abschließen</button>
+        </div>
+        <div class="keypad">
+          ${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map((k) => `<button data-action="key" data-key="${k}">${k}</button>`).join('')}
+          <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
+          <button class="ok" data-action="ok" ${input ? '' : 'disabled'}>OK</button>
+        </div>
+        ${overlayOpen ? overlay(s) : ''}
+      </div>
+    </div>`;
+  return { body, dock };
 }
 
 /** @param {any} s */
 function categoryNotes(s) {
   if (!s.category?.notes.length) return '';
   const text = { maxExceeded: 'Höchstmenge überschritten', maxReached: 'Höchstmenge erreicht', minMissing: 'Mindestmenge fehlt noch' };
-  return `<ul class="notes">${s.category.notes
-    .map((n) => `<li>${esc(feeds[n.feedId].name)}: ${text[n.code]} (${formatKg(n.limitDmKg)} TM)</li>`)
-    .join('')}</ul>`;
+  return `<ul class="notes">${s.category.notes.map((n) => `<li>${esc(feeds[n.feedId].name)}: ${text[n.code]} (${formatKg(n.limitDmKg)} TM)</li>`).join('')}</ul>`;
 }
 
-/** @param {any} s */
-function suggestionBox(s) {
-  if (!s.readingIds.length || s.done) return '';
-  switch (s.suggestion) {
-    case 'continue':
-      return '';
-    case 'completeOrTopUp':
-      return `<div class="suggest near"><p>Fast am Ziel. Abschließen oder nachladen?</p>
-        <button class="primary" data-action="complete-step">Schritt abschließen</button></div>`;
-    case 'nextOrCorrect':
-      return `<div class="suggest good"><p>Ziel erreicht.</p>
-        <button class="primary" data-action="complete-step">Weiter</button>
-        <button class="secondary" data-action="edit-last">Korrigieren</button></div>`;
-    case 'overload':
-      return `<div class="suggest over"><p>Mehr als 5 % über Soll${s.deviation !== null ? ` (${formatPercent(s.deviation, true)})` : ''}.</p>
-        ${s.canReassign ? '<button class="primary" data-action="reassign">Letzte Schaufel dem nächsten Schritt zuordnen</button>' : ''}
-        <button class="secondary" data-action="edit-last">Korrigieren</button>
-        <button class="secondary" data-action="complete-step">Übernehmen und weiter</button></div>`;
-    default:
-      return '';
+/** Vorschlag als Überlagerung genau über dem Ziffernblock @param {any} s */
+function overlay(s) {
+  const dev = s.deviation !== null ? ` (${formatPercent(s.deviation, true)})` : '';
+  let title = '';
+  let buttons = '';
+  if (s.suggestion === 'completeOrTopUp') {
+    title = `Fast am Ziel${dev}`;
+    buttons = `<button class="primary" data-action="complete-step">Schritt abschließen</button>
+      <button class="secondary" data-action="dismiss">Nachladen</button>`;
+  } else if (s.suggestion === 'nextOrCorrect') {
+    title = `Ziel erreicht${dev}`;
+    buttons = `<button class="primary" data-action="complete-step">Weiter</button>
+      <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>`;
+  } else {
+    title = `Mehr als 5 % über Soll${dev}`;
+    buttons = `${s.canReassign ? '<button class="primary" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>' : ''}
+      <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>
+      <button class="secondary" data-action="complete-step">Übernehmen und weiter</button>`;
   }
+  return `<div class="overlay ${s.suggestion}"><p>${title}</p>${buttons}</div>`;
 }
 
 /** @param {any} s */
 function renderInstruction(s) {
-  return `
-    <section class="step">
-      <p class="label">Anweisung</p>
-      <h2 class="instruction">${esc(s.text)}</h2>
-      ${s.done ? '<p class="muted">Bestätigt.</p>' : '<button class="primary big" data-action="confirm-instruction">Erledigt</button>'}
-    </section>`;
+  return {
+    body: `<section class="step"><span class="step-no">Anweisung</span><h2 class="instruction">${esc(s.text)}</h2>
+      ${s.done ? '<p class="muted">Bestätigt.</p>' : ''}</section>`,
+    dock: s.done ? '' : `<div class="dock"><div class="dock-actions"><button class="primary huge" data-action="confirm-instruction">Erledigt</button></div></div>`,
+  };
 }
 
 /** @param {any} s */
@@ -341,15 +403,16 @@ function renderTimer(s) {
   const elapsed = st.startedAt ? ((st.stoppedAt ? Date.parse(st.stoppedAt) : Date.now()) - Date.parse(st.startedAt)) / 1000 : 0;
   const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const timingText = { ok: 'Zeit eingehalten.', tooShort: 'Kürzer als die Mindestzeit.', tooLong: 'Länger als die Höchstzeit.' };
-  return `
+  const body = `
     <section class="step">
       <h2 class="feed">${esc(s.label)}</h2>
       ${s.targetSeconds ? `<p class="muted">Ziel ${mmss(s.targetSeconds)} min</p>` : ''}
-      <div class="goal"><span class="label">Zeit</span><span class="goal-value" id="timer">${mmss(elapsed)}</span></div>
-      ${!st.startedAt ? '<button class="primary big" data-action="timer-start">Start</button>' : ''}
-      ${running ? '<button class="primary big" data-action="timer-stop">Fertig</button>' : ''}
+      <div class="goal"><span class="label">Zeit</span><span class="goal-value">${mmss(elapsed)}</span></div>
       ${s.done ? `<p class="muted">${timingText[s.timing] ?? ''}</p>` : ''}
     </section>`;
+  const action = !st.startedAt ? '<button class="primary huge" data-action="timer-start">Start</button>'
+    : running ? '<button class="primary huge" data-action="timer-stop">Fertig</button>' : '';
+  return { body, dock: action ? `<div class="dock"><div class="dock-actions">${action}</div></div>` : '' };
 }
 
 /** @param {any} e @param {any} targets */
@@ -380,7 +443,7 @@ function renderSummary(e, targets) {
       </table>
       <p class="muted">Abweichung vom Soll in FM und TM. Ist TM gesamt ${formatKg(e.totalDmKg)} von ${formatKg(targets.totalDmKg)}.</p>
       ${open
-        ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
+        ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
         : '<button class="primary big" data-action="finish">Beladung beenden</button><p class="muted small">Speichern in der Fütterungshistorie folgt im nächsten Schritt.</p>'}
     </section>`;
 }
@@ -391,7 +454,6 @@ function renderSummary(e, targets) {
 function handle(el) {
   const action = el.dataset.action;
   const s = state.setup;
-  const a = state.active;
   state.message = '';
 
   switch (action) {
@@ -399,21 +461,19 @@ function handle(el) {
     case 'animals-inc': return update(() => { s.animalCount += 1; });
     case 'refusal-dec': return update(() => { s.refusalAllowance = Math.max(-0.5, Math.round((s.refusalAllowance - 0.01) * 100) / 100); });
     case 'refusal-inc': return update(() => { s.refusalAllowance = Math.round((s.refusalAllowance + 0.01) * 100) / 100; });
-    case 'fpd-dec': return update(() => { s.feedingsPerDay = Math.max(1, s.feedingsPerDay - 1); });
-    case 'fpd-inc': return update(() => { s.feedingsPerDay += 1; });
+    case 'hours': return update(() => { s.hours = Number(el.dataset.value); });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start':
       return update(() => {
-        state.active = { setup: { ...s }, session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
+        state.active = { setup: { ...s }, startedAt: now(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
         keepScreenOn(true);
       });
   }
-  if (!a) return;
 
-  const targets = targetsFor(a.setup);
-  const e = evaluateLoading(a.session, ration, feeds, targets);
-  const shownId = a.ui.viewStepId === 'Σ' ? undefined : a.ui.viewStepId ?? e.currentStepId;
-  const shown = shownId === undefined ? undefined : e.steps.find((x) => x.stepId === shownId);
+  const a = state.active;
+  if (!a) return;
+  const { e, shown } = evaluate(a);
+  const lastId = shown?.readingIds?.at(-1);
 
   switch (action) {
     case 'key':
@@ -430,6 +490,7 @@ function handle(el) {
         if (a.ui.editingReadingId) {
           a.session = correctReading(a.session, a.ui.editingReadingId, value);
           a.ui.editingReadingId = undefined;
+          a.ui.dismissedReadingId = undefined;
         } else {
           if (!shown || shown.kind !== 'load') throw new Error('Kein Ladeschritt ausgewählt');
           const item = ration.items.find((i) => i.id === shown.itemId);
@@ -448,42 +509,33 @@ function handle(el) {
         a.ui.input = '';
       });
     case 'select-feed': return update(() => { a.ui.selectedFeedId = el.dataset.feed; });
+    case 'dismiss': return update(() => { a.ui.dismissedReadingId = lastId; });
     case 'complete-step':
       return update(() => {
-        if (!shown) return;
-        a.session = completeStep(a.session, ration, shown.stepId, now());
+        if (shown) a.session = completeStep(a.session, ration, shown.stepId, now());
         a.ui = { input: '' };
       });
     case 'reopen-step':
       return update(() => {
-        if (!shown) return;
-        a.session = reopenStep(a.session, shown.stepId);
-        a.ui = { input: '' };
+        if (shown) a.session = reopenStep(a.session, shown.stepId);
+        a.ui = { input: '', dismissedReadingId: lastId };
       });
     case 'reassign':
       return update(() => {
-        const last = shown?.readingIds?.at(-1);
-        if (!last) return;
-        a.session = reassignToNextStep(a.session, ration, last, now());
+        if (lastId) a.session = reassignToNextStep(a.session, ration, lastId, now());
         a.ui = { input: '' };
       });
     case 'edit-last':
-      return update(() => {
-        const last = shown?.readingIds?.at(-1);
-        const r = a.session.readings.find((x) => x.id === last);
-        if (!r) return;
-        a.ui.editingReadingId = r.id;
-        a.ui.input = String(r.value).replace('.', ',');
-      });
     case 'edit-reading':
       return update(() => {
-        const r = a.session.readings.find((x) => x.id === el.dataset.reading);
+        const rid = action === 'edit-last' ? lastId : el.dataset.reading;
+        const r = a.session.readings.find((x) => x.id === rid);
         if (!r) return;
         if (a.ui.editingReadingId === r.id) { a.ui.editingReadingId = undefined; a.ui.input = ''; return; }
         a.ui.editingReadingId = r.id;
         a.ui.input = String(r.value).replace('.', ',');
       });
-    case 'undo': return update(() => { a.session = undoLastReading(a.session); a.ui.editingReadingId = undefined; });
+    case 'undo': return update(() => { a.session = undoLastReading(a.session); a.ui.editingReadingId = undefined; a.ui.input = ''; });
     case 'confirm-instruction': return update(() => { if (shown) a.session = completeStep(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
     case 'timer-start': return update(() => { if (shown) a.session = startTimer(a.session, ration, shown.stepId, now()); });
     case 'timer-stop': return update(() => { if (shown) a.session = stopTimer(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
@@ -491,7 +543,7 @@ function handle(el) {
       if (!confirm('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.')) return;
       return update(() => { state.active = null; keepScreenOn(false); });
     case 'finish':
-      return update(() => { state.active = null; keepScreenOn(false); state.message = ''; });
+      return update(() => { state.active = null; keepScreenOn(false); });
   }
 }
 
@@ -500,19 +552,41 @@ app.addEventListener('click', (ev) => {
   if (el && !el.hasAttribute('disabled')) handle(el);
 });
 
+// Freie Stundeneingabe: erst beim Verlassen des Felds oder mit Enter übernehmen, damit die Tastatur offen bleibt
+app.addEventListener('change', (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  if (input.dataset.input !== 'hours') return;
+  const h = parseInput(input.value);
+  if (!(h > 0 && h <= 240)) {
+    state.message = 'Bitte eine Stundenzahl zwischen 0 und 240 eingeben';
+    render();
+    return;
+  }
+  update(() => { state.setup.hours = h; });
+});
+
 // ---------- Zeichnen ----------
 
 /** @type {ReturnType<typeof setInterval>|undefined} */
 let ticker;
 
 function render() {
-  app.innerHTML = state.active ? renderLoading() : renderSetup();
+  if (!state.active) document.body.classList.remove('with-dock');
+  app.innerHTML = state.active ? renderLoading() : (state.message ? `<p class="message">${esc(state.message)}</p>` : '') + renderSetup();
   document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 
   // Laufende Zeitschritte jede Sekunde aktualisieren
   const running = state.active && Object.values(state.active.session.steps).some((x) => x.startedAt && !x.stoppedAt);
   if (running && !ticker) ticker = setInterval(() => render(), 1000);
   if (!running && ticker) { clearInterval(ticker); ticker = undefined; }
+}
+
+/** Ältere gespeicherte Stände an das aktuelle Format anpassen @param {any} setup */
+function migrateSetup(setup) {
+  if (!setup) return setup;
+  const { feedingsPerDay, ...rest } = setup;
+  if (rest.hours === undefined) rest.hours = feedingsPerDay ? 24 / feedingsPerDay : 24;
+  return rest;
 }
 
 async function init() {
@@ -529,11 +603,15 @@ async function init() {
     state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
   }
   const newest = candidates.sort((x, y) => y.rev - x.rev)[0];
-  if (setup) state.setup = { ...state.setup, ...setup };
+  if (setup) state.setup = { ...state.setup, ...migrateSetup(setup) };
   if (newest) {
     revision = newest.rev;
     state.active = newest.active;
-    if (state.active) keepScreenOn(true);
+    if (state.active) {
+      state.active.setup = migrateSetup(state.active.setup);
+      state.active.startedAt ??= now();
+      keepScreenOn(true);
+    }
   }
   render();
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

@@ -18,7 +18,7 @@ export const demoRation = {
   name: 'Laktierende (Beispiel)',
   validFrom: '2026-08-13',
   refusalAllowance: 0.06,
-  feedingsPerDay: 1,
+  defaultIntervalHours: 24,
   items: [
     { kind: 'feed', id: 'i-fhk', feedId: 'fhk', amount: fmGroup60(3.3) },
     { kind: 'feed', id: 'i-gras', feedId: 'gras2', amount: fmGroup60(2358) },
