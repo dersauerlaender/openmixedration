@@ -2,6 +2,7 @@
 // Mischgenauigkeit und Verluste. Alles aus Ereignissen; die Fütterungen tragen ihren TS-Gehalt selbst.
 
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
+import { effectiveFeedings } from './events.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -43,7 +44,8 @@ const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : nu
 export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   const voided = voidedIds(events);
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
-  const feedings = events.filter((e) => e.type === 'feeding.completed' && !voided.has(e.id) && inPeriod(e) && (!groupId || e.payload.groupId === groupId));
+  // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
+  const feedings = effectiveFeedings(events).filter((f) => inPeriod(f) && (!groupId || f.payload.groupId === groupId));
 
   /** @type {Record<string, {name:string, fmKg:number, dmKg:number, dmShare:number}>} */
   const byFeed = {};

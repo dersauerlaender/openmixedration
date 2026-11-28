@@ -363,3 +363,15 @@ input, select, textarea { font-size: max(16px, 1em); }
 body.demo-mode .topbar { background: #7a5200; color: #fff; }
 body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .demo-badge { flex: none; margin-left: 8px; padding: 2px 8px; border-radius: 6px; background: #ffd27a; color: #3a2600; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
+
+/* Nachtragen */
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.three input { width: 100%; }
+.manual-steps { display: grid; gap: 6px; margin-bottom: 8px; }
+.manual-step { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.manual-step input { width: 110px; text-align: right; font-size: 18px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; }
+.manual-summary { font-variant-numeric: tabular-nums; }
+.card input[type=time] { font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-height: 46px; width: 100%; }
+.manual-step .with-unit { white-space: nowrap; }
+.manual-step input { width: 96px; }
+.manual-name { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }

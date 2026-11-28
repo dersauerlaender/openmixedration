@@ -55,8 +55,11 @@ export function formatKgRange(minKg, maxKg) {
  * @param {boolean} [signed]
  */
 export function formatPercent(fraction, signed = false) {
-  const value = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(fraction * 100);
-  return `${signed && fraction > 0 ? '+' : ''}${value} %`;
+  // Erst runden, dann das Vorzeichen bestimmen: −0,04 % wird zu „0 %“, nicht „−0 %“
+  const rounded = Math.round(fraction * 1000) / 10;
+  if (rounded === 0) return '0 %';
+  const value = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(rounded);
+  return `${signed && rounded > 0 ? '+' : ''}${value} %`;
 }
 
 /**

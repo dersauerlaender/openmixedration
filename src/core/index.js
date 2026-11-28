@@ -9,3 +9,4 @@ export * from './masterdata.js';
 export * from './rationedit.js';
 export * from './stock.js';
 export * from './reports.js';
+export * from './manual.js';

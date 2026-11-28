@@ -56,7 +56,11 @@ import {
   fifoBatch,
   feedingReport,
   periodPreset,
+  buildManualFeedingPayload,
+  validateManualFeeding,
+  stepTargets,
 } from '../core/index.js';
+import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
 import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -111,7 +115,8 @@ let feeds = {};
 
 /**
  * @typedef {null
- *   | {kind:'feeding', id:string}
+ *   | {kind:'feeding', id:string, showOriginal?:boolean}
+ *   | {kind:'manual', draft:any, problems:string[]}
  *   | {kind:'feeds', showArchived?:boolean}
  *   | {kind:'feed', id?:string, draft:any, problems:string[]}
  *   | {kind:'groups'}
@@ -656,6 +661,10 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'new-manual': return update(() => openView({ kind: 'manual', draft: newManualDraft(), problems: [] }));
+    case 'correct-feeding': return update(() => { const d = correctionDraft(el.dataset.id ?? ''); if (d) openView({ kind: 'manual', draft: d, problems: [] }); });
+    case 'save-manual': return saveManual();
+    case 'toggle-original': return update(() => { const v = state.view; if (v?.kind === 'feeding') v.showOriginal = !v.showOriginal; });
     case 'theme': return update(() => setThemePref(/** @type {any} */ (el.dataset.value)));
     case 'data-mode': {
       const mode = /** @type {'real'|'demo'} */ (el.dataset.value);
@@ -831,6 +840,108 @@ function handle(el) {
       return update(() => { state.active = null; keepScreenOn(false); });
     case 'finish':
       return finishFeeding();
+  }
+}
+
+// ---------- Nachtragen und Korrigieren ----------
+
+const hhmm = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date());
+
+function newManualDraft() {
+  const groupId = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id ?? '';
+  const r = rationOfGroup(groupId);
+  return {
+    groupId, date: todayLocal(), time: hhmm(), animalCount: state.master.feedGroup[groupId]?.animalCount ?? state.setup.animalCount,
+    refusalPercent: (r?.refusalAllowance ?? state.setup.refusalAllowance) * 100, hours: r?.defaultIntervalHours ?? 24, amounts: {},
+  };
+}
+
+/** Entwurf für eine Korrektur aus der gültigen Fassung einer Fütterung @param {string} feedingId */
+function correctionDraft(feedingId) {
+  const entry = feedingHistory(state.events).find((h) => h.event.id === feedingId);
+  if (!entry) return undefined;
+  const p = entry.payload;
+  const local = new Date(entry.occurredAt);
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(local);
+  const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(local);
+  /** @type {Record<string, number>} */
+  const amounts = {};
+  for (const s of p.steps) if (s.kind === 'load') amounts[s.stepId] = s.actualFmKg;
+  return {
+    correctionOf: feedingId, rationId: p.rationId, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
+    date, time, animalCount: p.animalCount, refusalPercent: p.refusalAllowance * 100, hours: p.hours, amounts, reason: '',
+  };
+}
+
+/** Ration, Futtermittel, Einstellungen und Zeitpunkt eines Entwurfs @param {any} d */
+function manualContext(d) {
+  const ration = d.correctionOf ? state.master.ration[d.rationId] : rationOfDate(d.groupId, d.date);
+  // Bei Korrekturen gilt der TS-Gehalt der ursprünglichen Fütterung
+  const feeds = d.feedsSnapshot
+    ? Object.fromEntries(Object.entries(state.master.feed).map(([id, f]) => [id, d.feedsSnapshot[id] ? { ...f, dmFraction: d.feedsSnapshot[id].dmFraction } : f]))
+    : state.master.feed;
+  const setup = { animalCount: d.animalCount, refusalAllowance: Number.isFinite(d.refusalPercent) ? d.refusalPercent / 100 : NaN, hours: d.hours };
+  let completedAt = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '')) completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
+  return { ration, feeds, setup, completedAt };
+}
+
+/** @param {string} groupId @param {string} date */
+const rationOfDate = (groupId, date) => activeRation(state.master.ration, groupId, date);
+
+/** Soll je Schritt und Summe zum Entwurf (rechnet der Kern) @param {any} d */
+function manualPreview(d) {
+  const { ration, feeds, setup } = manualContext(d);
+  /** @type {Record<string, any>} */
+  const byStep = {};
+  if (!ration) return { stepTargets: byStep, summary: '' };
+  try {
+    const targets = feedingTargets(ration, feeds, setup);
+    const actual = Object.fromEntries(Object.entries(d.amounts).filter(([, v]) => Number.isFinite(v)));
+    for (const t of stepTargets(ration, targets, actual)) byStep[t.stepId] = t;
+    let n = 0;
+    const p = buildManualFeedingPayload({ ration, feedsById: feeds, setup, amounts: actual, completedAt: new Date().toISOString(), newId: () => `vorschau-${++n}` });
+    return { stepTargets: byStep, summary: `${manualSummary(targets, p.totals.actualFmKg)} ${devBadge(p.totals.deviationFm)}` };
+  } catch {
+    return { stepTargets: byStep, summary: 'Soll erscheint, sobald Tierzahl, Restfutter und Stunden stimmen.' };
+  }
+}
+
+/** Soll-Texte und Summe aktualisieren, ohne neu zu zeichnen (Tastatur bleibt offen) @param {any} d */
+function refreshManual(d) {
+  const preview = manualPreview(d);
+  for (const [stepId, t] of Object.entries(preview.stepTargets)) {
+    const el = document.getElementById(`t-${stepId}`);
+    if (el) el.textContent = stepTargetText(t);
+  }
+  const sum = document.getElementById('manual-summary');
+  if (sum) sum.innerHTML = preview.summary;
+}
+
+async function saveManual() {
+  const v = state.view;
+  if (v?.kind !== 'manual') return;
+  const d = v.draft;
+  const { ration, feeds, setup, completedAt } = manualContext(d);
+  if (!ration) return;
+  // Leere Felder zählen als „nicht eingetragen“ (0 kg)
+  const amounts = Object.fromEntries(Object.entries(d.amounts).filter(([, x]) => Number.isFinite(x)));
+  const problems = validateManualFeeding({ ration, amounts, completedAt, now: now(), setup, correction: !!d.correctionOf, reason: d.reason ?? '' });
+  if (!Number.isFinite(setup.refusalAllowance) || setup.refusalAllowance < 0) problems.push('Bitte den Restfutter-Zuschlag in % angeben.');
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  try {
+    const groupName = d.groupName ?? state.master.feedGroup[d.groupId]?.name;
+    const payload = buildManualFeedingPayload({ ration, feedsById: feeds, groupName, setup, amounts, completedAt, newId: uuidv7 });
+    if (d.correctionOf) {
+      await recordEvent(EVENT_TYPES.feedingCorrected, { feedingId: d.correctionOf, reason: d.reason.trim(), replacement: payload }, completedAt);
+      state.message = 'Korrektur gespeichert. Das Original bleibt sichtbar.';
+    } else {
+      await recordEvent(EVENT_TYPES.feedingCompleted, payload, completedAt);
+      state.message = 'Fütterung nachgetragen.';
+    }
+    goBack();
+  } catch (err) {
+    update(() => { v.problems = [err instanceof Error ? err.message : String(err)]; });
   }
 }
 
@@ -1083,6 +1194,7 @@ app.addEventListener('change', (ev) => {
       v.draft.priceProvisional = v.draft.pricePerT !== undefined;
     }
     if (el.dataset.rerender !== undefined) return update(() => {});
+    if (v.kind === 'manual') return refreshManual(v.draft);
     if (v.kind !== 'ration') return;
     const preview = document.getElementById('ration-preview');
     if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
@@ -1297,11 +1409,11 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -1310,7 +1422,12 @@ function renderView() {
   const history = feedingHistory(state.events);
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
-    return entry ? renderFeedingDetail(entry.event, entry.voided) : '<p class="muted">Nicht gefunden.</p>';
+    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId] }) : '<p class="muted">Nicht gefunden.</p>';
+  }
+  if (v?.kind === 'manual') {
+    const ctx = manualContext(v.draft);
+    const preview = manualPreview(v.draft);
+    return renderManualForm(v.draft, { master: state.master, ration: ctx.ration, feeds: ctx.feeds, problems: v.problems, stepTargets: preview.stepTargets, summary: preview.summary });
   }
   if (v?.kind === 'feeds') return renderFeedList(state.master, !!v.showArchived);
   if (v?.kind === 'feed') {
@@ -1380,9 +1497,10 @@ function fabActions() {
   const stockActions = hasStorage
     ? [{ icon: '📦', label: 'Charge einlagern', action: 'new-batch' }, { icon: '🗑', label: 'Verwurf erfassen', action: 'new-discard' }]
     : [];
+  const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
   if (state.tab === 'stock') return [...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
-  if (state.tab === 'feed') return stockActions;
-  if (state.tab === 'history') return [{ icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
+  if (state.tab === 'feed') return [...manual, ...stockActions];
+  if (state.tab === 'history') return [...manual, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
     return [

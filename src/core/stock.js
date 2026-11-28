@@ -3,6 +3,8 @@
 // (älteste Charge des Futtermittels zuerst), Verwurf mindert den Bestand ohne als gefüttert zu zählen,
 // Inventur setzt den gezählten Bestand. Stornierte Einträge zählen nicht.
 
+import { effectiveFeedings } from './events.js';
+
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {import('./types.js').Feed} Feed */
 
@@ -75,9 +77,13 @@ export function voidedIds(events) {
 export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const voided = voidedIds(events);
   const tracked = (feedId) => feeds[feedId]?.stockTracked !== false;
+  // Fütterungen in ihrer gültigen (ggf. korrigierten) Fassung
+  const effective = new Map(effectiveFeedings(events).map((f) => [f.id, f]));
   const relevant = events
-    .filter((e) => !voided.has(e.id) && e.occurredAt <= asOf)
     .filter((e) => ['batch.stored', 'batch.priceChanged', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
+    .filter((e) => !voided.has(e.id))
+    .map((e) => { const f = e.type === 'feeding.completed' ? effective.get(e.id) : undefined; return f ? { ...e, occurredAt: f.occurredAt, payload: f.payload } : e; })
+    .filter((e) => e.occurredAt <= asOf)
     .sort(chronological);
 
   /** @type {Record<string, BatchStock>} */

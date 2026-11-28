@@ -16,12 +16,13 @@ export const EVENT_TYPES = /** @type {const} */ ({
   discardRecorded: 'discard.recorded',
   inventoryCounted: 'inventory.counted',
   entryVoided: 'entry.voided',
+  feedingCorrected: 'feeding.corrected',
 });
 
 /** Aktuelle Schemaversion je Ereignistyp */
 export const SCHEMA_VERSIONS = {
   'feeding.completed': 1, 'feeding.voided': 1, 'masterdata.changed': 1,
-  'batch.stored': 1, 'batch.priceChanged': 1, 'discard.recorded': 1, 'inventory.counted': 1, 'entry.voided': 1,
+  'batch.stored': 1, 'batch.priceChanged': 1, 'discard.recorded': 1, 'inventory.counted': 1, 'entry.voided': 1, 'feeding.corrected': 1,
 };
 
 /**
@@ -144,10 +145,37 @@ export function buildFeedingCompletedPayload(input) {
  * @param {OmrEvent[]} events
  */
 export function feedingHistory(events) {
+  return resolveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : a.occurredAt > b.occurredAt ? -1 : 0));
+}
+
+/**
+ * Fütterungen mit ihrer gültigen Fassung: Gibt es Korrekturen, gilt die zuletzt erfasste (recordedAt, dann ID).
+ * Das Original bleibt erhalten. Stornierte Fütterungen tragen `voided`.
+ * @param {OmrEvent[]} events
+ * @returns {{id:string, event:OmrEvent, original:OmrEvent, payload:any, occurredAt:string, corrections:OmrEvent[], voided?:OmrEvent}[]}
+ */
+export function resolveFeedings(events) {
   const voided = new Map();
-  for (const e of events) if (e.type === EVENT_TYPES.feedingVoided) voided.set(e.payload.feedingId, e);
+  /** @type {Map<string, OmrEvent[]>} */
+  const corrections = new Map();
+  for (const e of events) {
+    if (e.type === EVENT_TYPES.feedingVoided) voided.set(e.payload.feedingId, e);
+    if (e.type === EVENT_TYPES.feedingCorrected) corrections.set(e.payload.feedingId, [...(corrections.get(e.payload.feedingId) ?? []), e]);
+  }
+  const byRecorded = (a, b) => (a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : 1);
   return events
     .filter((e) => e.type === EVENT_TYPES.feedingCompleted)
-    .map((e) => ({ event: e, voided: voided.get(e.id) }))
-    .sort((a, b) => (a.event.occurredAt < b.event.occurredAt ? 1 : a.event.occurredAt > b.event.occurredAt ? -1 : 0));
+    .map((e) => {
+      const list = (corrections.get(e.id) ?? []).sort(byRecorded);
+      const last = list.at(-1);
+      return { id: e.id, event: e, original: e, payload: last ? last.payload.replacement : e.payload, occurredAt: last ? last.occurredAt : e.occurredAt, corrections: list, voided: voided.get(e.id) };
+    });
+}
+
+/**
+ * Gültige, nicht stornierte Fütterungen (für Lager und Auswertungen).
+ * @param {OmrEvent[]} events
+ */
+export function effectiveFeedings(events) {
+  return resolveFeedings(events).filter((f) => !f.voided);
 }

@@ -17,12 +17,12 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
   if (!history.length) {
     return `<section class="card"><h2>${title}</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
   }
-  const rows = history.slice(0, limit).map(({ event, voided }) => {
-    const p = event.payload;
+  const rows = history.slice(0, limit).map(({ event, voided, payload: p, occurredAt, corrections }) => {
+    const marks = [event.payload.manual ? 'nachgetragen' : '', corrections.length ? 'korrigiert' : '', voided ? 'storniert' : ''].filter(Boolean);
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
-      <span class="h-main">${esc(dateTime(event.occurredAt))} · ${esc(p.rationName)}</span>
+      <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${p.animalCount} Tiere · ${p.hours} h${voided ? ' · storniert' : ''}</span>
+      <span class="h-sub">${p.animalCount} Tiere · ${p.hours} h${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
       <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
@@ -31,11 +31,15 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
 }
 
 /**
- * @param {import('../core/events.js').OmrEvent} event
- * @param {import('../core/events.js').OmrEvent|undefined} voided
+ * @param {ReturnType<typeof import('../core/events.js').feedingHistory>[number]} entry
+ * @param {{showOriginal?: boolean, canCorrect?: boolean}} [ui]
  */
-export function renderFeedingDetail(event, voided) {
-  const p = event.payload;
+export function renderFeedingDetail(entry, ui = {}) {
+  const { event, voided, corrections } = entry;
+  const showOriginal = !!ui.showOriginal && corrections.length > 0;
+  const p = showOriginal ? event.payload : entry.payload;
+  const occurredAt = showOriginal ? event.occurredAt : entry.occurredAt;
+  const last = corrections.at(-1);
   const name = (i) => p.feeds[i.feedId]?.name ?? i.itemId;
   const rows = p.items
     .map((i) => `<tr><td>${esc(name(i))}<br><span class="muted small">Soll ${formatKg(i.targetFmKg)}</span></td>
@@ -43,12 +47,15 @@ export function renderFeedingDetail(event, voided) {
       <td class="num">${signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
     .join('');
   const t = p.totals;
-  const shovels = p.steps.reduce((n, s) => n + (s.readings?.length ?? 0), 0);
+  // Art der Erfassung richtet sich nach dem Original (eine Korrektur ist immer Ist je Schritt)
+  const shovels = event.payload.steps.reduce((n, s) => n + (s.readings?.length ?? 0), 0);
   return `
     <section class="card">
       <h2>${esc(p.rationName)}</h2>
-      <p class="muted">${esc(dateTime(event.occurredAt))} · ${p.animalCount} Tiere · ${p.hours} h · ${Math.round(p.refusalAllowance * 100)} % Restfutter · ${shovels} Eingaben</p>
+      <p class="muted">${esc(dateTime(occurredAt))} · ${p.animalCount} Tiere · ${p.hours} h · ${formatPercent(p.refusalAllowance)} Restfutter · ${event.payload.manual ? 'nachgetragen' : `${shovels} Eingaben`}</p>
       ${voided ? `<p class="message">Storniert am ${esc(dateTime(voided.occurredAt))}${voided.payload.reason ? `: ${esc(voided.payload.reason)}` : ''}</p>` : ''}
+      ${last ? `<div class="message ${showOriginal ? '' : 'ok'}">${showOriginal ? '<strong>Original</strong>, so wie es ursprünglich gespeichert wurde.' : `Korrigiert am ${esc(dateTime(last.recordedAt))}${last.payload.reason ? `: ${esc(last.payload.reason)}` : ''}${corrections.length > 1 ? ` (${corrections.length} Korrekturen)` : ''}`}
+        <button class="link" data-action="toggle-original">${showOriginal ? 'Gültige Fassung zeigen' : 'Original anzeigen'}</button></div>` : ''}
       <table class="summary">
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -59,6 +66,7 @@ export function renderFeedingDetail(event, voided) {
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
-      ${voided ? '' : `<button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}
+      ${voided ? '' : `${ui.canCorrect ? `<button class="secondary big" data-action="correct-feeding" data-id="${esc(event.id)}">Korrigieren</button>` : ''}
+        <button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}
     </section>`;
 }
