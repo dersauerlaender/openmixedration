@@ -1,0 +1,68 @@
+// Rest im Wagen: Hinweis auf der Startseite, Frage beim Start einer neuen Beladung, Entladen und Verwerfen.
+// Nur Darstellung; gerechnet wird im Kern.
+
+import { esc } from './home.js';
+import { formatKg } from './format.js';
+
+const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '');
+
+/** @typedef {ReturnType<typeof import('../core/wagon.js').wagonContents>[number]} WagonRest */
+
+/** Kurzbeschreibung eines Rests @param {WagonRest} w */
+const restText = (w) => `${esc(w.rationName ?? 'Mischung')} vom ${esc(when(w.occurredAt))}`;
+
+/** Hinweis auf der Startseite @param {WagonRest[]} rests */
+export function renderWagonCard(rests) {
+  if (!rests.length) return '';
+  return `<section class="card wagon-card">
+    <h2>Im Wagen</h2>
+    ${rests.map((w) => `<div class="wagon-rest">
+      <p><strong>${formatKg(w.fmKg)}</strong> Rest ${restText(w)}</p>
+      <div class="row">
+        <button class="secondary" data-action="wagon-unload" data-source="${esc(w.sourceFeedingId)}">Bei Gruppe entladen</button>
+        <button class="secondary" data-action="wagon-discard" data-source="${esc(w.sourceFeedingId)}">Verwerfen</button>
+      </div></div>`).join('')}
+    <p class="muted small">Beim Start einer neuen Beladung kannst du den Rest auch in die neue Mischung übernehmen.</p>
+  </section>`;
+}
+
+/** Frage beim Start, wenn noch ein Rest im Wagen ist @param {WagonRest[]} rests */
+export function renderWagonStartQuestion(rests) {
+  const total = rests.reduce((s, w) => s + w.fmKg, 0);
+  return `<section class="card">
+    <h2>Noch ${formatKg(total)} im Wagen</h2>
+    ${rests.map((w) => `<p>Rest ${restText(w)}: ${formatKg(w.fmKg)}</p>`).join('')}
+    <p class="muted">Was passiert damit, bevor die neue Beladung beginnt?</p>
+    <div class="form">
+      <button class="primary big" data-action="wagon-start-carry">In die neue Mischung übernehmen</button>
+      <p class="muted small">Der Rest zählt mit seiner Zusammensetzung zur neuen Fütterung. Bei der einfachen Waage beginnt die Beladung bei ${formatKg(total)}. Die Ladeziele bleiben gleich.</p>
+      <button class="secondary big" data-action="wagon-unload" data-source="${esc(rests[0].sourceFeedingId)}">Erst bei einer Gruppe entladen</button>
+      <button class="secondary big" data-action="wagon-start-discard">Verwerfen und starten</button>
+    </div>
+  </section>`;
+}
+
+/**
+ * Rest entladen oder verwerfen.
+ * @param {{mode:'unload'|'discard', sourceFeedingId:string, fmKg?:number, groupId?:string, reason?:string}} draft
+ * @param {{rest: WagonRest|undefined, groups: {id:string, name:string, animalCount:number}[], problems:string[]}} info
+ */
+export function renderWagonForm(draft, info) {
+  const w = info.rest;
+  if (!w) return '<section class="card"><p class="muted">Dieser Rest ist nicht mehr im Wagen.</p></section>';
+  const unload = draft.mode === 'unload';
+  return `<section class="card">
+    <h2>${unload ? 'Rest entladen' : 'Rest verwerfen'}</h2>
+    <p class="muted">${formatKg(w.fmKg)} Rest ${restText(w)}</p>
+    ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+    <div class="form">
+      ${unload ? `<div class="field"><span class="label">Gruppe</span><div class="segmented groups">${info.groups.map((g) => `<button data-action="wagon-group" data-id="${esc(g.id)}" class="${g.id === draft.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div></div>` : ''}
+      <label class="input"><span class="label">Menge in kg FM</span>
+        <input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}"></label>
+      ${unload ? '' : `<label class="input"><span class="label">Grund (optional)</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. verdorben, Wagen gereinigt"></label>`}
+      <button class="primary big" data-action="wagon-save">${unload ? 'Entladen speichern' : 'Verwerfen speichern'}</button>
+    </div>
+    <p class="muted small">${unload ? 'Zählt in der Auswertung für die gewählte Gruppe, mit der Zusammensetzung der Mischung.' : 'Zählt in der Auswertung als Verlust.'}</p>
+  </section>`;
+}

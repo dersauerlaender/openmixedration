@@ -93,9 +93,13 @@ import {
   unloadAmounts,
   feedingGroupShares,
   carryOverGroups,
+  wagonContents,
+  carriedOverEntry,
+  validateWagonAction,
 } from '../core/index.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
+import { renderWagonCard, renderWagonStartQuestion, renderWagonForm } from './wagon-view.js';
 import { renderJournal, renderJournalList } from './journal-view.js';
 import { PRESETS } from './report-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
@@ -154,6 +158,7 @@ let feeds = {};
  * @property {{groupId:string, groupName:string, animalCount:number, refusalAllowance:number}[]} [groups] Hauptgruppe und mitgefütterte Gruppen
  * @property {'load'|'unload'|'unloadDone'} [phase]
  * @property {import('../core/unloading.js').UnloadSession} [unload]
+ * @property {ReturnType<typeof carriedOverEntry>[]} [carriedOver] aus dem Wagen übernommener Rest
  * @property {import('../core/loading.js').LoadingSession} session
  * @property {{input:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
  */
@@ -178,7 +183,9 @@ let feeds = {};
  *   | {kind:'storage', id?:string, draft:any, problems:string[]}
  *   | {kind:'batch-new', draft:any, problems:string[]}
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
- *   | {kind:'discard', draft:any, problems:string[]}} View
+ *   | {kind:'discard', draft:any, problems:string[]}
+ *   | {kind:'wagon-start'}
+ *   | {kind:'wagon', draft:{mode:'unload'|'discard', sourceFeedingId:string, fmKg?:number, groupId?:string, reason?:string}, problems:string[]}} View
  */
 
 /**
@@ -306,6 +313,59 @@ function targetsFor(setup, groups) {
   return feedingTargets(ration, feeds, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
 }
 
+/**
+ * Neue Beladung beginnen. Ein übernommener Rest liegt schon im Wagen: Bei der einfachen Waage beginnt die Beladung
+ * bei seinem Gewicht.
+ * @param {ReturnType<typeof carriedOverEntry>[]} carriedOver
+ */
+function startNewLoading(carriedOver) {
+  const s = state.setup;
+  if (!ration) throw new Error('Keine gültige Ration');
+  window.scrollTo(0, 0);
+  const groups = setupGroups();
+  const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
+  const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
+  state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
+    session: startLoading({ scaleMode: s.scaleMode, startReading }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}) };
+  keepScreenOn(true);
+  updateAnimalCounts(groups);
+}
+
+/** Alle Reste verwerfen, dann die Beladung beginnen */
+async function discardAllAndStart() {
+  try {
+    for (const w of wagonContents(state.events)) await recordEvent(EVENT_TYPES.wagonDiscarded, { sourceFeedingId: w.sourceFeedingId, fmKg: w.fmKg, reason: 'Rest im Wagen' });
+    update(() => { startNewLoading([]); goBack(); });
+  } catch (err) {
+    update(() => { state.message = `Verwerfen fehlgeschlagen: ${err}`; });
+  }
+}
+
+/** Rest entladen oder verwerfen speichern */
+async function saveWagonAction() {
+  const v = state.view;
+  if (v?.kind !== 'wagon') return;
+  const d = v.draft;
+  const rest = wagonContents(state.events).find((w) => w.sourceFeedingId === d.sourceFeedingId);
+  if (!rest) return update(() => { v.problems = ['Dieser Rest ist nicht mehr im Wagen.']; });
+  const fmKg = Number(d.fmKg);
+  const problems = validateWagonAction(rest, d.mode === 'unload' ? { fmKg, groupId: d.groupId ?? '' } : { fmKg });
+  if (problems.length) return update(() => { v.problems = problems; });
+  // „Alles“ eingegeben (gerundet angezeigt): genau den Rest buchen
+  const amount = Math.abs(fmKg - rest.fmKg) < 0.5 ? rest.fmKg : fmKg;
+  try {
+    if (d.mode === 'unload') {
+      const g = state.master.feedGroup[d.groupId ?? ''];
+      await recordEvent(EVENT_TYPES.wagonUnloaded, { sourceFeedingId: rest.sourceFeedingId, groupId: d.groupId, groupName: g?.name, animalCount: g?.animalCount ?? 0, fmKg: amount });
+    } else {
+      await recordEvent(EVENT_TYPES.wagonDiscarded, { sourceFeedingId: rest.sourceFeedingId, fmKg: amount, reason: d.reason?.trim() || undefined });
+    }
+    update(() => { state.message = d.mode === 'unload' ? `${formatKg(amount)} Rest bei ${state.master.feedGroup[d.groupId ?? '']?.name ?? ''} entladen.` : `${formatKg(amount)} Rest verworfen.`; goBack(); });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
+}
+
 /** Entladereihenfolge auf dem Startbildschirm: eingeklappt eine Zeile, aufgeklappt mit Pfeilen @param {{groupId:string, groupName:string}[]} sg */
 function unloadOrderHtml(sg) {
   const ordered = inUnloadOrder(sg);
@@ -407,7 +467,8 @@ function beginUnloading(a) {
     const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
     const groups = a.groups?.length ? a.groups : [{ groupId: a.setup.groupId ?? '', groupName: a.groupName ?? '', animalCount: a.setup.animalCount, refusalAllowance: a.setup.refusalAllowance }];
     const gt = groupTargets(ration, feeds, groups, a.setup.hours);
-    a.unload = startUnloading({ scaleMode: a.setup.scaleMode, startReading: a.setup.scaleMode === 'cumulative' ? scaleAfterLoading(a) : 0, loadedFmKg: sum.total.actualFmKg,
+    const carried = (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0);
+    a.unload = startUnloading({ scaleMode: a.setup.scaleMode, startReading: a.setup.scaleMode === 'cumulative' ? scaleAfterLoading(a) : 0, loadedFmKg: sum.total.actualFmKg + carried,
       groups: inUnloadOrder(gt.groups).map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg })) });
     a.groups = groups;
   }
@@ -855,6 +916,7 @@ function renderSummary(e, targets) {
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${act?.carriedOver?.length ? `<p class="muted small">Dazu ${act.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}, nicht in den Zahlen oben.</p>` : ''}
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
         <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${multi ? ` · ${esc(act?.groups?.[0]?.groupName ?? '')}, wenn nach Soll entladen` : ''}</span></div>
       <div class="totals">
@@ -961,6 +1023,13 @@ function handle(el) {
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
     case 'seed-demo': return seedDemo();
     case 'toggle-bar-label': toggleBarLabel(); return render();
+    case 'wagon-unload': case 'wagon-discard': {
+      const rest = wagonContents(state.events).find((w) => w.sourceFeedingId === el.dataset.source);
+      if (!rest) return;
+      return update(() => openView({ kind: 'wagon', draft: { mode: action === 'wagon-unload' ? 'unload' : 'discard', sourceFeedingId: rest.sourceFeedingId, fmKg: Math.round(rest.fmKg * 10) / 10 }, problems: [] }));
+    }
+    case 'wagon-group': return update(() => { const v = state.view; if (v?.kind === 'wagon') v.draft.groupId = el.dataset.id; });
+    case 'wagon-save': return saveWagonAction();
     case 'toggle-unload-order': return update(() => { /** @type {any} */ (state).unloadOrderOpen = !(/** @type {any} */ (state).unloadOrderOpen); });
     case 'unload-move': return moveUnloadGroup(el.dataset.group ?? '', /** @type {-1|1} */ (Number(el.dataset.dir)));
     case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? ''));
@@ -1010,14 +1079,13 @@ function handle(el) {
     });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start':
-      return update(() => {
-        if (!ration) throw new Error('Keine gültige Ration');
-        window.scrollTo(0, 0);
-        const groups = setupGroups();
-        state.active = { setup: { ...s }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
-        keepScreenOn(true);
-        updateAnimalCounts(groups);
-      });
+      // Noch ein Rest im Wagen: erst fragen, was damit passiert
+      if (wagonContents(state.events).length && state.view?.kind !== 'wagon-start') return update(() => openView({ kind: 'wagon-start' }));
+      return update(() => { startNewLoading([]); if (state.view) goBack(); });
+    case 'wagon-start-carry':
+      return update(() => { startNewLoading(wagonContents(state.events).map((w) => carriedOverEntry(w))); goBack(); });
+    case 'wagon-start-discard':
+      return discardAllAndStart();
   }
 
   const a = state.active;
@@ -2024,7 +2092,8 @@ async function finishFeeding() {
     a.feedingId ??= uuidv7();
     const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: a.groupName, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt,
       ...(a.groups && a.groups.length > 1 ? { groups: a.groups } : {}),
-      ...(a.phase !== 'load' && a.unload?.readings.length ? { unloading: a.unload, groups: a.groups } : {}) });
+      ...(a.phase !== 'load' && a.unload?.readings.length ? { unloading: a.unload, groups: a.groups } : {}),
+      ...(a.carriedOver?.length ? { carriedOver: a.carriedOver } : {}) });
     const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: completedAt, payload });
     // Erst sicher speichern, dann die laufende Beladung beenden. Wird die App dazwischen beendet,
     // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.
@@ -2112,7 +2181,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2137,6 +2206,14 @@ function renderView() {
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
     return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+  }
+  if (v?.kind === 'wagon-start') {
+    const rests = wagonContents(state.events);
+    return rests.length ? renderWagonStartQuestion(rests)
+      : '<section class="card"><h2>Der Wagen ist leer</h2><button class="primary big" data-action="start">Beladung starten</button></section>';
+  }
+  if (v?.kind === 'wagon') {
+    return renderWagonForm(v.draft, { rest: wagonContents(state.events).find((w) => w.sourceFeedingId === v.draft.sourceFeedingId), groups: activeEntities(state.master.feedGroup), problems: v.problems });
   }
   if (v?.kind === 'withdrawal') {
     const st = state.master.storage[v.storageId];
@@ -2223,7 +2300,7 @@ function renderTab() {
     ? `<div class="message reminder"><span>TS messen: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.days === null ? 'noch nie' : `vor ${d.days} Tagen`})`).join(', ')}</span>
         <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">Messen</button></div>`
     : '';
-  return updateBar + conflictBar + reminder + dmBar + renderSetup() + renderHistory(history, { limit: 3 });
+  return updateBar + conflictBar + reminder + dmBar + renderWagonCard(wagonContents(state.events)) + renderSetup() + renderHistory(history, { limit: 3 });
 }
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */

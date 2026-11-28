@@ -448,3 +448,6 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .order-btns button { width: 44px; height: 44px; padding: 0; font-size: 20px; }
 
 .empty-wagon { margin: 10px 0 4px; }
+
+.wagon-rest + .wagon-rest { border-top: 1px solid var(--line); padding-top: 8px; }
+.wagon-rest p { margin: 4px 0 8px; }

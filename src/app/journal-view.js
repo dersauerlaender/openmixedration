@@ -53,6 +53,10 @@ export function describe(x, master, byId) {
       return { title: 'Fütterung korrigiert', detail: `${p.replacement?.rationName ?? ''} · ${p.reason ?? ''}`, action: 'open-feeding', actionId: p.feedingId };
     case 'feeding.voided':
       return { title: 'Fütterung storniert', detail: p.reason ?? '', action: 'open-feeding', actionId: p.feedingId };
+    case 'wagon.unloaded':
+      return { title: 'Rest entladen', detail: `${formatKg(p.fmKg)} FM bei ${p.groupName ?? ''}`, action: 'open-feeding', actionId: p.sourceFeedingId };
+    case 'wagon.discarded':
+      return { title: 'Rest verworfen', detail: `${formatKg(p.fmKg)} FM${p.reason ? ` · ${p.reason}` : ''}`, action: 'open-feeding', actionId: p.sourceFeedingId };
     case 'batch.stored':
       return { title: 'Eingelagert', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} in ${store(p.storageId)}${p.pricePerT !== undefined ? ` · ${formatEuroPerT(p.pricePerT)}` : ''}`, action: 'open-batch', actionId: e.id };
     case 'batch.priceChanged':

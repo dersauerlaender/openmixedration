@@ -2,7 +2,7 @@
 // Mischgenauigkeit und Verluste. Alles aus Ereignissen; die Fütterungen tragen ihren TS-Gehalt selbst.
 
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
-import { effectiveFeedings } from './events.js';
+import { feedingsWithWagon } from './wagon.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
 
@@ -57,7 +57,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
   // Mit Gruppenfilter zählt jede Fütterung, an der die Gruppe beteiligt war, mit ihrem Anteil
-  const feedings = effectiveFeedings(events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
+  // Später entladene oder verworfene Reste und in andere Mischungen übernommene Reste eingerechnet
+  const feedings = feedingsWithWagon(events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
   // Rückwirkend gültige TS-Messungen
   const measurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
   let dmAdjusted = false;
@@ -80,9 +81,16 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     const day = localDate(Date.parse(e.occurredAt));
     // Anteile der Gruppen (Entladen); mit Gruppenfilter nur der Anteil dieser Gruppe
     const shares = feedingGroupShares(p);
-    const factor = groupId ? /** @type {any} */ (shares.find((g) => g.groupId === groupId)).share : 1;
+    // Basis: geladene Menge plus übernommener Rest. Ohne Filter zählt, was nicht verworfen oder weitergegeben wurde.
+    const carried = (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);
+    const basis = (p.totals?.actualFmKg ?? 0) + carried;
+    const factor = groupId
+      ? /** @type {any} */ (shares.find((g) => g.groupId === groupId)).share
+      : basis > EPS ? Math.max(0, basis - (e.awayFmKg ?? 0)) / basis : 1;
     let fmKg = 0;
     let dmKg = 0;
+    let basisFm = 0;
+    let basisDm = 0;
     // Mischsilo-Positionen auf die Futtermittel im Silo aufteilen
     /** @type {[string, number, {name?:string, dmFraction?:number}|undefined][]} */
     const parts = [];
@@ -91,11 +99,14 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       if (mix?.length) for (const c of mix) parts.push([c.feedId, fm * c.share, c]);
       else parts.push([feedId, fm, p.feeds?.[feedId]]);
     }
+    for (const c of p.carriedOver ?? []) for (const k of c.components ?? []) parts.push([k.feedId, c.fmKg * k.share, k]);
     for (const [feedId, fm, snap] of parts) {
       const ts = dmForFeeding(measurements, feedId, e.occurredAt, snap?.dmFraction);
       if (ts.adjusted) dmAdjusted = true;
       const dm = fm * (ts.dmFraction ?? 0) * factor;
       const fmPart = fm * factor;
+      basisFm += fm;
+      basisDm += fm * (ts.dmFraction ?? 0);
       const f = (byFeed[feedId] ??= { name: snap?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0, dmPerAnimalDay: null });
       f.fmKg += fmPart;
       f.dmKg += dm;
@@ -111,11 +122,10 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; byDay[day].animalDays += animalDays; }
     // Ohne Filter: Anteil dieser Gruppe an der Fütterung; mit Filter ist fmKg/dmKg schon der Anteil
     for (const sh of involved) {
-      const part = groupId ? 1 : sh.share;
       const g = (byGroup[sh.groupId] ??= { name: sh.groupName, feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null });
       g.feedingCount += 1;
-      g.fmKg += fmKg * part;
-      g.dmKg += dmKg * part;
+      g.fmKg += basisFm * sh.share;
+      g.dmKg += basisDm * sh.share;
       g.animalDays += sh.animalCount * (sh.hours / 24);
     }
 
@@ -144,6 +154,13 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     losses.discardFmKg += e.payload.fmKg;
     lossOf(e.payload.feedId).discardFmKg += e.payload.fmKg;
     const reason = e.payload.reason || 'ohne Grund';
+    losses.byReason[reason] = (losses.byReason[reason] ?? 0) + e.payload.fmKg;
+  }
+  // Verworfener Rest im Wagen
+  for (const e of events) {
+    if (e.type !== 'wagon.discarded' || voided.has(e.id) || !inPeriod(e)) continue;
+    losses.discardFmKg += e.payload.fmKg;
+    const reason = e.payload.reason || 'Rest im Wagen';
     losses.byReason[reason] = (losses.byReason[reason] ?? 0) + e.payload.fmKg;
   }
   const end = new Date(`${to}T23:59:59.999+01:00`).toISOString();

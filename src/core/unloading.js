@@ -163,7 +163,8 @@ export function evaluateUnloading(s, tolerance = 0.05) {
  * @returns {{groupId:string, groupName:string, animalCount:number, hours:number, share:number, fmKg:number}[]}
  */
 export function feedingGroupShares(p) {
-  const total = p.totals?.actualFmKg ?? 0;
+  // Übernommener Rest aus dem Wagen gehört mit zur Mischung dieser Fütterung
+  const total = (p.totals?.actualFmKg ?? 0) + (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);
   const planned = (p.groups ?? []).reduce((/** @type {number} */ x, /** @type {any} */ g) => x + (g.targetFmKg ?? 0), 0);
   if (!p.unloads?.length && (p.groups?.length ?? 0) > 1 && planned > EPS) {
     // Mitgefüttert, aber kein Entladen erfasst: nach dem Soll der Gruppen verteilen

@@ -119,9 +119,20 @@ Soll der Gruppen. Eine Korrektur behält Gruppen und Entladungen; der Rest im Wa
 **Zeitstrahl:** Wie unter einem Video: links der Rest (antippen wechselt zu Ist und zurück, gemerkt), in der Mitte
 der Balken, rechts das Soll. Über dem Soll steht links „Über Soll +x kg“, ab mehr als 5 % als Warnung.
 
-**Rest im Wagen (nächster Schritt):** später bei einer beliebigen Gruppe entladen, verwerfen oder in ein Zwischenlager
-geben, das in künftigen Mischungen als „Restbeladung“ eingesetzt werden kann (z. B. Trockensteherration = Hauptration
-mit Stroh verdünnt). Der Wagenstand wird aus Ereignissen berechnet.
+**Rest im Wagen:** Was nach dem Entladen im Wagen bleibt, wird aus den Fütterungen und den späteren Aktionen
+berechnet, nie als Zahl gespeichert. Der Rest ist bei seiner Fütterung schon vom Lager abgebucht und hat deren
+Zusammensetzung (Anteile in FM, TS-Gehalte). Die Startseite zeigt ihn mit „Bei Gruppe entladen“ (Ereignis
+`wagon.unloaded`, beliebige Gruppe) und „Verwerfen“ (`wagon.discarded`, zählt als Verlust). Beim Ende der Beladung
+mit der letzten Gruppe gibt es „Komplett leer“. Startet eine neue Beladung mit Rest im Wagen, fragt die App:
+in die neue Mischung übernehmen, erst entladen oder verwerfen. Übernommen steht der Rest in der neuen Fütterung
+(`carriedOver`), zählt mit seiner Zusammensetzung zu ihr und wird bei der vorigen Fütterung abgezogen; bei der
+einfachen Waage beginnt die Beladung bei seinem Gewicht; die Ladeziele bleiben gleich. Später entladene Reste zählen
+in der Auswertung für die Gruppe, die sie bekommen hat.
+
+**Restbeladung und Zwischenlager (nächster Schritt):** Rationsposition „Restbeladung“ mit Menge und Herkunft
+(z. B. Trockensteher = Rest der Laktierenden + Stroh); beim Laden ein eigener Schritt aus dem Wagen oder aus einem
+Lager vom Typ Zwischenlager. Ein Rest kann als Charge ins Zwischenlager (Datum, Herkunft, Menge, Zusammensetzung),
+mit Inventur und Verwurf wie bei anderen Lagern.
 
 **Futterreste:** optional zurückwiegen; sie können als Futtermittel „Futterreste Gruppe X“ mit Ausweichfuttermittel
 und Austauschfaktor in einer anderen Ration stehen.

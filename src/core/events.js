@@ -20,12 +20,15 @@ export const EVENT_TYPES = /** @type {const} */ ({
   feedingCorrected: 'feeding.corrected',
   conflictResolved: 'masterdata.conflictResolved',
   dmMeasured: 'dm.measured',
+  wagonUnloaded: 'wagon.unloaded',
+  wagonDiscarded: 'wagon.discarded',
 });
 
 /** Aktuelle Schemaversion je Ereignistyp */
 export const SCHEMA_VERSIONS = {
   'feeding.completed': 1, 'feeding.voided': 1, 'masterdata.changed': 1,
   'batch.stored': 1, 'batch.priceChanged': 1, 'discard.recorded': 1, 'inventory.counted': 1, 'entry.voided': 1, 'feeding.corrected': 1, 'masterdata.conflictResolved': 1, 'dm.measured': 1,
+  'wagon.unloaded': 1, 'wagon.discarded': 1,
 };
 
 /**
@@ -153,7 +156,11 @@ export function buildFeedingCompletedPayload(input) {
     // Mitgefütterte Gruppen und Entladen (ohne Entladen geht alles an die Hauptgruppe)
     groups: input.groups?.length ? input.groups.map((g, i) => ({ ...g, targetFmKg: perGroup?.groups[i].targetFmKg ?? summary.total.targetFmKg })) : undefined,
     unloads: unloads.length ? unloads : undefined,
-    wagonRemainderFmKg: input.unloading ? summary.total.actualFmKg - unloads.reduce((s, u) => s + u.fmKg, 0) : undefined,
+    // Aus dem Wagen übernommener Rest der vorigen Mischung (schon bei seiner Fütterung vom Lager abgebucht)
+    carriedOver: input.carriedOver?.length ? input.carriedOver : undefined,
+    wagonRemainderFmKg: input.unloading
+      ? summary.total.actualFmKg + (input.carriedOver ?? []).reduce((s, c) => s + c.fmKg, 0) - unloads.reduce((s, u) => s + u.fmKg, 0)
+      : undefined,
     totals: summary.total,
   }));
 }

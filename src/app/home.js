@@ -7,7 +7,8 @@ import { perAnimalDay, feedingGroupShares } from '../core/index.js';
 const mainShare = (p) => { const s = feedingGroupShares(p); return (s.find((g) => g.groupId === p.groupId) ?? s[0])?.share ?? 1; };
 
 /** kg TM je Tier und Tag einer Fütterung (Hauptgruppe) @param {any} p */
-const dmPerAnimal = (p) => { const x = p.totals ? perAnimalDay(p.totals.actualDmKg * mainShare(p), p) : null; return x === null ? '' : `${formatKg(x)} TM/Tier`; };
+const carriedDm = (p) => (p.carriedOver ?? []).reduce((s, c) => s + c.fmKg * (c.dmFraction ?? 0), 0);
+const dmPerAnimal = (p) => { const x = p.totals ? perAnimalDay((p.totals.actualDmKg + carriedDm(p)) * mainShare(p), p) : null; return x === null ? '' : `${formatKg(x)} TM/Tier`; };
 
 /** @param {unknown} text */
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -84,6 +85,7 @@ export function renderFeedingDetail(entry, ui = {}) {
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
+      ${p.carriedOver?.length ? `<p class="muted small">Dazu ${p.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}.</p>` : ''}
       ${groupsHtml}
       ${voided ? '' : `${ui.canCorrect ? `<button class="secondary big" data-action="correct-feeding" data-id="${esc(event.id)}">Korrigieren</button>` : ''}
         <button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}
