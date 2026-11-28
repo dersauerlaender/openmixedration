@@ -175,7 +175,12 @@ sich später ändern, die Kosten rechnen sich dann neu.
   Entnahme in diesem Zeitraum (höchstens 7). Daraus „reicht ca. x Tage“ und „leer am“.
 - Stornierte Einlagerungen, Fütterungen und Einträge zählen nicht. Ein Lagerort mit Bestand lässt sich nicht
   archivieren.
-- Später: Charge bei der Fütterung manuell wählen, Verwurf direkt aus der laufenden Beladung, Kosten je Fütterung.
+- Am Ladeschritt lässt sich die Charge wählen, wenn ein Futtermittel mehrere Chargen mit Bestand hat. Standard ist
+  „automatisch“ (FIFO). Die gewählte Charge wird zuerst abgebucht, ein Rest nach FIFO; die Wahl wird mit der
+  Fütterung gespeichert.
+- Verwurf ist während der Beladung über 🗑 in der Kopfleiste buchbar, mit der Charge des aktuellen Schritts als
+  Vorschlag. Er wird sofort gebucht und mit der laufenden Fütterung verknüpft; die Beladung bleibt offen.
+- Später: Kosten je Fütterung.
 
 **Auswertungen:** verfütterte Mengen in FM und TM je Futtermittel, Gruppe und Zeitraum; TM-Aufnahme je Tier;
 Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;

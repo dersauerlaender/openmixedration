@@ -128,7 +128,17 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         if (!tracked(feedId) || fmKg <= EPS) continue;
         infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg });
-        const rest = take(feedId, fmKg, 'fedFmKg', e.occurredAt);
+        // Von Hand gewählte Charge zuerst, der Rest nach FIFO
+        let open = fmKg;
+        const chosen = batches[p.batches?.[feedId]];
+        if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) {
+          const amount = Math.min(open, chosen.remainingFmKg);
+          chosen.fedFmKg += amount;
+          chosen.remainingFmKg -= amount;
+          open -= amount;
+          (withdrawals[chosen.storageId] ??= []).push({ at: e.occurredAt, fmKg: amount });
+        }
+        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt) : 0;
         if (rest) {
           infoOf(feedId).unbookedFmKg += rest;
           infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
@@ -256,4 +266,26 @@ export function validateDiscard(discard, stock) {
   else if (b && discard.fmKg > b.remainingFmKg + EPS) problems.push('Das ist mehr als der Bestand der Charge. Bitte zuerst eine Inventur machen oder die Menge prüfen.');
   if (!discard.reason?.trim()) problems.push('Bitte einen Grund wählen.');
   return problems;
+}
+
+/**
+ * Charge, von der bei einer Fütterung automatisch (FIFO) abgebucht würde.
+ * @param {ReturnType<typeof computeStock>} stock
+ * @param {string} feedId
+ * @returns {BatchStock|undefined}
+ */
+export function fifoBatch(stock, feedId) {
+  return openBatches(stock, feedId)[0];
+}
+
+/**
+ * Chargen eines Futtermittels mit Bestand in FIFO-Reihenfolge.
+ * @param {ReturnType<typeof computeStock>} stock
+ * @param {string} feedId
+ * @returns {BatchStock[]}
+ */
+export function openBatches(stock, feedId) {
+  return Object.values(stock.batches)
+    .filter((b) => b.feedId === feedId && !b.empty)
+    .sort((a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
 }

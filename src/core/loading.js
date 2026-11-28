@@ -44,6 +44,7 @@ export const FINE_SCALE_LIMIT_KG = 10;
  * @property {ScaleReading[]} readings in zeitlicher Reihenfolge
  * @property {Record<string, StepState>} steps
  * @property {{feedId:string, dmFraction:number, at:string}[]} [dmChanges] während der Beladung geänderte TS-Gehalte
+ * @property {Record<string, string>} [batchChoice] von Hand gewählte Charge je Futtermittel (sonst FIFO)
  */
 
 /**
@@ -92,6 +93,21 @@ export function changeDmFraction(session, ration, feedId, dmFraction, at) {
   if (!feedsInOpenSteps(session, ration).includes(feedId)) throw new Error('Das Futtermittel ist schon abgeschlossen; erst den Schritt wieder öffnen');
   assertDmFraction(dmFraction);
   return { ...session, dmChanges: [...(session.dmChanges ?? []), { feedId, dmFraction, at }] };
+}
+
+/**
+ * Charge für ein Futtermittel wählen. Leere ID = wieder automatisch nach FIFO.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} feedId
+ * @param {string} batchId
+ * @returns {LoadingSession}
+ */
+export function chooseBatch(session, ration, feedId, batchId) {
+  const inRation = ration.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId)));
+  if (!inRation) throw new Error('Das Futtermittel ist nicht in dieser Ration');
+  const { [feedId]: _old, ...rest } = session.batchChoice ?? {};
+  return { ...session, batchChoice: batchId ? { ...rest, [feedId]: batchId } : rest };
 }
 
 /**

@@ -314,3 +314,7 @@ details.small summary { cursor: pointer; margin: 6px 0; }
 .inline-form { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .link.danger { color: #b3261e; margin-top: 12px; }
 .card select, .card input[type=date] { font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-height: 46px; width: 100%; }
+.batch-line { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+.batch-line select { flex: 1; min-height: 40px; padding: 6px 8px; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-width: 0; }
+/* Feste Kopfleiste beim Scrollen zu fokussierten Feldern berücksichtigen */
+html { scroll-padding-top: 64px; }

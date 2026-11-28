@@ -134,6 +134,7 @@ export function buildFeedingCompletedPayload(input) {
     items: summary.items.map((i) => ({ ...i, feedId: /** @type {any} */ (ration.items.find((x) => x.id === i.itemId))?.feedId })),
     steps,
     dmChanges: dmChanges.length ? dmChanges : undefined,
+    batches: session.batchChoice && Object.keys(session.batchChoice).length ? session.batchChoice : undefined,
     totals: summary.total,
   }));
 }

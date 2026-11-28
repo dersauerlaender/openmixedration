@@ -51,14 +51,17 @@ import {
   validateBatch,
   validateDiscard,
   validateStorage,
+  chooseBatch,
+  openBatches,
+  fifoBatch,
 } from '../core/index.js';
-import { renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
+import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation } from './demo-data.js';
-import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput } from './format.js';
+import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock } from './format.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { keepScreenOn } from './wakelock.js';
@@ -331,10 +334,15 @@ function evaluate(a) {
   return { targets, e, summary, shown };
 }
 
+let lastShownStep = '';
+
 function renderLoading() {
   const a = /** @type {Active} */ (state.active);
   const { targets, e, summary, shown } = evaluate(a);
   document.body.classList.toggle('with-dock', !!shown);
+  // Neuer Schritt: oben anfangen, damit Chips und Ziel nicht unter der Kopfleiste liegen
+  const shownKey = shown?.stepId ?? 'Σ';
+  if (shownKey !== lastShownStep) { lastShownStep = shownKey; window.scrollTo(0, 0); }
 
   const chips = e.steps
     .map((s, i) => {
@@ -469,6 +477,7 @@ function renderLoadStep(e, s, a) {
         <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
         ${dmButton}
       </div>
+      ${dmFeedId && !s.done ? batchLine(dmFeedId, a) : ''}
       ${feedPicker}
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
       ${barHtml}
@@ -509,6 +518,25 @@ function renderLoadStep(e, s, a) {
       </div>
     </div>`;
   return { body, dock };
+}
+
+/**
+ * Charge, von der dieses Futtermittel abgebucht wird. Mit mehreren Chargen als Auswahl, Standard FIFO.
+ * @param {string} feedId @param {Active} a
+ */
+function batchLine(feedId, a) {
+  if (feeds[feedId]?.stockTracked === false) return '';
+  const stock = currentStock();
+  const open = openBatches(stock, feedId);
+  if (!open.length) return '';
+  const label = (b) => `${state.master.storage[b.storageId]?.name ?? '?'} · ${formatDate(b.storedAt)}`;
+  if (open.length === 1) return `<p class="batch-line muted small">📦 ${esc(label(open[0]))}</p>`;
+  const chosen = a.session.batchChoice?.[feedId] ?? '';
+  return `<label class="batch-line"><span aria-hidden="true">📦</span>
+    <select data-batch-feed="${esc(feedId)}" aria-label="Charge">
+      <option value="">automatisch: ${esc(label(open[0]))}</option>
+      ${open.map((b) => `<option value="${esc(b.id)}" ${b.id === chosen ? 'selected' : ''}>${esc(label(b))} (${formatStock(b.remainingFmKg)})</option>`).join('')}
+    </select></label>`;
 }
 
 /** @param {any} s */
@@ -632,7 +660,7 @@ function handle(el) {
     case 'batch-empty': return confirm('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.') ? recordInventory(0) : undefined;
     case 'save-price': return savePrice();
     case 'void-batch': return voidBatch();
-    case 'new-discard': return update(() => openView({ kind: 'discard', draft: { batchId: el.dataset.batch ?? '', reason: '' }, problems: [] }));
+    case 'new-discard': return update(() => openView({ kind: 'discard', draft: { batchId: el.dataset.batch ?? currentLoadingBatch() ?? '', reason: '' }, problems: [] }));
     case 'discard-kg': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.fmKg = Number(el.dataset.value); });
     case 'discard-reason': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.reason = el.dataset.value; });
     case 'save-discard': return saveDiscard();
@@ -682,6 +710,7 @@ function handle(el) {
     case 'start':
       return update(() => {
         if (!ration) throw new Error('Keine gültige Ration');
+        window.scrollTo(0, 0);
         state.active = { setup: { ...s }, ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
         keepScreenOn(true);
       });
@@ -728,6 +757,7 @@ function handle(el) {
       return update(() => {
         const target = el.dataset.step;
         a.ui.viewStepId = target === '__current' || target === e.currentStepId ? undefined : target;
+        window.scrollTo(0, 0);
         a.ui.editingReadingId = undefined;
         a.ui.editingDmFeedId = undefined;
         a.ui.input = '';
@@ -782,9 +812,27 @@ function handle(el) {
 
 // ---------- Lager ----------
 
+/** Charge des aktuellen Ladeschritts (gewählt oder FIFO), als Vorschlag für einen Verwurf während der Beladung */
+function currentLoadingBatch() {
+  const a = state.active;
+  if (!a) return undefined;
+  const { shown } = evaluate(a);
+  const item = shown ? ration.items.find((i) => i.id === shown.itemId) : undefined;
+  const feedId = item?.kind === 'feed' ? item.feedId : item?.kind === 'category' ? a.ui.selectedFeedId ?? item.feeds[0]?.feedId : undefined;
+  if (!feedId) return undefined;
+  return a.session.batchChoice?.[feedId] ?? fifoBatch(currentStock(), feedId)?.id;
+}
+
+/** Bestand zwischenspeichern, solange sich die Ereignisse nicht ändern (Beladung zeichnet bei jeder Eingabe neu) */
+let stockCache = { events: /** @type {any} */ (null), minute: '', stock: /** @type {any} */ (null) };
+
 /** Bestand jetzt (aus allen Ereignissen) */
 function currentStock() {
-  return computeStock(state.events, { feeds: state.master.feed, storages: state.master.storage, asOf: now() });
+  const t = now();
+  if (stockCache.events !== state.events || stockCache.minute !== t.slice(0, 16)) {
+    stockCache = { events: state.events, minute: t.slice(0, 16), stock: computeStock(state.events, { feeds: state.master.feed, storages: state.master.storage, asOf: t }) };
+  }
+  return stockCache.stock;
 }
 
 /** Ereignis speichern und neu laden @param {string} type @param {any} payload @param {string} [occurredAt] */
@@ -970,6 +1018,14 @@ function setPath(obj, path, value) {
 }
 
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
+// Chargenwahl am Ladeschritt
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  const a = state.active;
+  if (!a || el.dataset.batchFeed === undefined) return;
+  update(() => { a.session = chooseBatch(a.session, ration, /** @type {string} */ (el.dataset.batchFeed), el.value); });
+});
+
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
   const v = /** @type {any} */ (state.view);
@@ -1386,7 +1442,9 @@ for (const el of [navEl, fabEl]) {
 function render() {
   if (!state.active) document.body.classList.remove('with-dock');
   const loading = !!state.active;
-  const sub = !loading && !!state.view;
+  // Während der Beladung ist nur der Verwurf als Unterseite möglich; die Beladung bleibt offen
+  const sub = !!state.view && (!loading || state.view.kind === 'discard');
+  if (sub) document.body.classList.remove('with-dock');
   document.body.classList.toggle('loading', loading);
   document.body.classList.toggle('subpage', sub);
   syncContext();
@@ -1396,17 +1454,20 @@ function render() {
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '')}</span>`
     : `<span>${loading ? 'Beladung' : esc(tabInfo?.title ?? '')}</span>`;
-  topbarActions.innerHTML = loading
-    ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>'
-    : sub ? '' : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
+ topbarActions.innerHTML = sub ? '' : loading
+    ? `${activeEntities(state.master.storage).length ? '<button class="topbar-icon" data-action="new-discard" aria-label="Verwurf erfassen" title="Verwurf erfassen">🗑</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
+    : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
 
   // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen
   navEl.hidden = loading || sub;
   navEl.innerHTML = loading || sub ? '' : renderNav(state.tab);
   fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
 
-  app.innerHTML = loading ? renderLoading() : messageHtml() + (sub ? renderView() : renderTab());
-  document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  app.innerHTML = sub ? messageHtml() + renderView() : loading ? renderLoading() : messageHtml() + renderTab();
+  // Aktuellen Schritt in der Chipleiste mittig zeigen, nur waagerecht (die Seite selbst nicht verschieben)
+  const chip = /** @type {HTMLElement|null} */ (document.querySelector('.chip.current'));
+  const bar = chip?.parentElement;
+  if (chip && bar) bar.scrollLeft = chip.offsetLeft - bar.offsetLeft - (bar.clientWidth - chip.clientWidth) / 2;
 
   // Laufende Zeitschritte jede Sekunde aktualisieren
   const running = state.active && Object.values(state.active.session.steps).some((x) => x.startedAt && !x.stoppedAt);
