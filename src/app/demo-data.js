@@ -95,10 +95,14 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('storage', { id: 'fs2', name: 'Fahrsilo 2', kind: 'bunker', capacityFmKg: 400000, weatherExposed: true });
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });
   md('storage', { id: 'ballen', name: 'Ballenlager', kind: 'bales' });
+  md('storage', { id: 'fs3', name: 'Fahrsilo 3', kind: 'bunker', capacityFmKg: 500000, weatherExposed: true, mixed: true });
   md('feedCategory', { id: 'grund', name: 'Grundfutter' });
   md('feedCategory', { id: 'gs', name: 'Grassilage', parentId: 'grund' });
   for (const f of Object.values(heiferFeeds)) md('feed', { ...f, stockTracked: true });
   md('feed', { ...demoFeeds.gras2, stockTracked: true, categoryId: 'gs' });
+  md('feedCategory', { id: 'ms', name: 'Maissilage', parentId: 'grund' });
+  md('feed', { id: 'gras1', name: 'Gras 1. Schnitt', dmFraction: 0.33, stockTracked: true, categoryId: 'gs' });
+  md('feed', { id: 'mais', name: 'Maissilage 26', dmFraction: 0.34, stockTracked: true, categoryId: 'ms' });
   md('feedGroup', { id: 'demo-rinder', name: 'Rinder', animalCount: 30 });
   md('ration', { ...heiferRation, validFrom: start });
 
@@ -143,6 +147,9 @@ export function buildDemoEvents({ today, newId, deviceId }) {
     const payload = buildFeedingCompletedPayload({ ration: { ...demoRation, name: 'Laktierende 2. Schnitt' }, feedsById: demoFeeds, groupName: 'Laktierende', setup, session: s, startedAt: at(day), completedAt });
     ev(EVENT_TYPES.feedingCompleted, completedAt, payload);
   }
+  // Fahrsilo 3: Gras 1. Schnitt mit Mais obendrauf (Mischsilo, 2 : 1), noch in keiner Ration
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-190), 12), { feedId: 'gras1', storageId: 'fs3', fmKg: 220000, dmFraction: 0.33 });
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'mais', storageId: 'fs3', fmKg: 110000, dmFraction: 0.34, pricePerT: 45 });
   // Rinder: Grassilage frei aus Fahrsilo und Ballen, danach Stroh; als Ist je Schritt erfasst
   ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'ballen1', storageId: 'ballen', fmKg: 24000, count: 40, pricePerT: 55, priceProvisional: true });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'stroh', storageId: 'halle', fmKg: 6000, count: 20, pricePerT: 120 });

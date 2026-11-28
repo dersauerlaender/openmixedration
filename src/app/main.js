@@ -68,6 +68,7 @@ import {
   validateDmMeasurement,
   dmHistory,
   dmReminders,
+  storageMixFeeds,
 } from '../core/index.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
@@ -212,7 +213,7 @@ function syncContext() {
     feeds = sessionFeeds(a.session, a.feeds ?? demoFeeds);
     return;
   }
-  feeds = state.master.feed;
+  feeds = allFeeds();
   const groups = activeEntities(state.master.feedGroup);
   if (!groups.some((g) => g.id === state.setup.groupId)) {
     const first = groups.find((g) => rationOfGroup(g.id)) ?? groups[0];
@@ -555,6 +556,9 @@ function renderLoadStep(e, s, a) {
  */
 function batchLine(feedId, a) {
   if (feeds[feedId]?.stockTracked === false) return '';
+  // Mischsilo: Zusammensetzung zeigen (Abbuchung nach diesen Anteilen)
+  const mix = /** @type {any} */ (feeds[feedId])?.components;
+  if (mix?.length) return `<p class="batch-line muted small">📦 ${esc(mix.map((c) => `${formatPercent(c.share)} ${c.name}`).join(' + '))}</p>`;
   const stock = currentStock();
   const open = openBatches(stock, feedId);
   if (!open.length) return '';
@@ -915,9 +919,14 @@ function correctionDraft(feedingId) {
 function manualContext(d) {
   const ration = d.correctionOf ? state.master.ration[d.rationId] : rationOfDate(d.groupId, d.date);
   // Bei Korrekturen gilt der TS-Gehalt der ursprünglichen Fütterung
+  // Bei Mischsilos zusätzlich deren gespeicherte Anteile, auch wenn das Silo inzwischen leer ist
+  const base = allFeeds();
   const feeds = d.feedsSnapshot
-    ? Object.fromEntries(Object.entries(state.master.feed).map(([id, f]) => [id, d.feedsSnapshot[id] ? { ...f, dmFraction: d.feedsSnapshot[id].dmFraction } : f]))
-    : state.master.feed;
+    ? {
+        ...base,
+        ...Object.fromEntries(Object.entries(d.feedsSnapshot).map(([id, snap]) => [id, { ...(base[id] ?? { id, name: snap.name }), dmFraction: snap.dmFraction, ...(snap.components ? { components: snap.components } : {}) }])),
+      }
+    : base;
   const setup = { animalCount: d.animalCount, refusalAllowance: Number.isFinite(d.refusalPercent) ? d.refusalPercent / 100 : NaN, hours: d.hours };
   let completedAt = '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '')) completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
@@ -1028,6 +1037,14 @@ function currentLoadingBatch() {
 /** Bestand zwischenspeichern, solange sich die Ereignisse nicht ändern (Beladung zeichnet bei jeder Eingabe neu) */
 let stockCache = { events: /** @type {any} */ (null), minute: '', stock: /** @type {any} */ (null) };
 
+/** Futtermittel einschließlich der Silos als Mischung (für Rationen) */
+function allFeeds() {
+  return { ...state.master.feed, ...storageMixFeeds(currentStock(), state.master) };
+}
+
+/** Stammdaten für den Rations-Editor: Futtermittel einschließlich Silos */
+const masterForRations = () => ({ ...state.master, feed: allFeeds() });
+
 /** Bestand jetzt (aus allen Ereignissen) */
 function currentStock() {
   const t = now();
@@ -1132,7 +1149,7 @@ async function saveStorage() {
   const before = v.id ? state.master.storage[v.id] : undefined;
   const d = v.draft;
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
-    capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined };
+    capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined, mixed: d.mixed || undefined };
   const problems = validateStorage(after, state.master.storage);
   if (problems.length) return update(() => { v.problems = problems; });
   await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
@@ -1307,7 +1324,7 @@ async function saveRation() {
   const v = state.view;
   if (v?.kind !== 'ration') return;
   const draft = { ...v.draft, name: (v.draft.name ?? '').trim() };
-  const problems = validateRation(draft, state.master.feed, state.master.feedGroup);
+  const problems = validateRation(draft, allFeeds(), state.master.feedGroup);
   if (problems.length) {
     update(() => { v.problems = problems; });
     window.scrollTo(0, 0);
@@ -1388,7 +1405,7 @@ app.addEventListener('input', (ev) => {
     }
     if (v.kind === 'ration') {
       const preview = document.getElementById('ration-preview');
-      if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
+      if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
     }
   }, 150);
 });
@@ -1412,7 +1429,7 @@ app.addEventListener('change', (ev) => {
     if (v.kind === 'manual') return refreshManual(v.draft);
     if (v.kind !== 'ration') return;
     const preview = document.getElementById('ration-preview');
-    if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
+    if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
     return;
   }
   if (el.dataset.unit !== undefined) {
@@ -1444,7 +1461,7 @@ app.addEventListener('change', (ev) => {
     if (Number.isFinite(value) && value > 0) entry[kind] = { ...item.target, value };
     else delete entry[kind];
     const preview = document.getElementById('ration-preview');
-    if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
+    if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
     return;
   }
   if (el.dataset.qty !== undefined) {
@@ -1704,7 +1721,7 @@ function renderView() {
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
-    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master, status });
+    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status });
   }
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {
@@ -1743,7 +1760,7 @@ function renderTab() {
   }
   if (state.tab === 'stock') {
     const stock = currentStock();
-    const ranges = feedRanges({ stock, master: state.master, today: todayLocal(), asOf: now() });
+    const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now() });
     return updateBar + renderStockTab(stock, state.master, state.showEmptyBatches, ranges);
   }
   if (state.tab === 'master') {

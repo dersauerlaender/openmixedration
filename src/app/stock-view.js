@@ -202,7 +202,7 @@ export function renderDiscardForm(draft, info) {
 export function renderStorageList(master, stock) {
   const list = activeEntities(master.storage);
   const row = (s) => `<button class="list-row" data-action="edit-storage" data-id="${esc(s.id)}">
-      <span>${esc(s.name)}<br><span class="muted small">${esc(kindLabel(s.kind))}${s.capacityFmKg ? ` · ${formatStock(s.capacityFmKg)}` : ''}</span></span>
+      <span>${esc(s.name)}<br><span class="muted small">${esc(kindLabel(s.kind))}${s.capacityFmKg ? ` · ${formatStock(s.capacityFmKg)}` : ''}${/** @type {any} */ (s).mixed ? ' · Mischlager' : ''}</span></span>
       <span class="num">${formatStock(stock.storages[s.id]?.remainingFmKg ?? 0)}</span></button>`;
   return `<section class="card">
       <h2>Lagerorte</h2>
@@ -224,6 +224,8 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Kapazität (optional)</span>
           <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
         <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
+        <label class="check"><input data-bind="mixed" data-type="check" type="checkbox" ${draft.mixed ? 'checked' : ''}> Mischlager: Futtermittel werden gemeinsam entnommen</label>
+        <p class="muted small">Für Silos mit mehreren Futtermitteln übereinander, z. B. 1. und 3. Schnitt oder Gras mit Mais obendrauf. Das Silo steht dann in der Ration als eigene Position; abgebucht wird im Verhältnis der eingelagerten Mengen.</p>
       </div>
       <button class="primary big" data-action="save-storage">Speichern</button>
       ${info.isNew ? '' : info.hasStock ? '<p class="muted small">Hat noch Bestand und kann deshalb nicht archiviert werden.</p>' : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}

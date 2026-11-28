@@ -172,6 +172,13 @@ nur für Futtermittel aus aktiven Rationen; ohne eingestellten Abstand keine Eri
 **Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
 Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
 
+**Mischlager** (Stand 28.11.2026): Ein Lagerort kann als Mischlager markiert werden, wenn mehrere Futtermittel
+übereinander lagern und gemeinsam entnommen werden (z. B. 1. und 3. Schnitt, Gras mit Mais obendrauf). Er steht
+dann in Rationen als eigene Position zur Wahl („Fahrsilo 3 (Gras 1. Schnitt + Maissilage)“). Anteile = Verhältnis
+der eingelagerten Mengen der Chargen mit Bestand; TS-Gehalt = Mittel der TS-Gehalte nach Anteil. Anteile und
+TS-Gehalte werden mit jeder Fütterung gespeichert; Lager (zuerst aus diesem Lagerort), Auswertungen und
+Reichweite teilen danach auf die einzelnen Futtermittel auf.
+
 **Preise:** Beim Anlegen wird der Preis der Vorgängercharge vorgeschlagen und als vorläufig markiert; er lässt
 sich später ändern, die Kosten rechnen sich dann neu.
 

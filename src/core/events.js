@@ -101,7 +101,12 @@ export function buildFeedingCompletedPayload(input) {
 
   /** @type {Record<string, {name:string, dmFraction:number}>} */
   const feeds = {};
-  const useFeed = (id) => { if (id && feedsById[id]) feeds[id] = { name: feedsById[id].name, dmFraction: feedsById[id].dmFraction }; };
+  const useFeed = (id) => {
+    if (!id || !feedsById[id]) return;
+    const f = /** @type {any} */ (feedsById[id]);
+    // Mischsilo: Anteile und TS-Gehalte der Futtermittel im Silo mitspeichern
+    feeds[id] = { name: f.name, dmFraction: f.dmFraction, ...(f.components ? { components: f.components } : {}) };
+  };
   for (const item of ration.items) {
     if (item.kind === 'feed') useFeed(item.feedId);
     if (item.kind === 'category') item.feeds.forEach((f) => useFeed(f.feedId));

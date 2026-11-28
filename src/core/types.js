@@ -23,6 +23,8 @@
  * @property {string} [kind] z. B. 'bunker' (Fahrsilo), 'bales' (Ballenlager), 'tower' (Hochsilo), 'hall', 'tank', 'other'
  * @property {number} [capacityFmKg]
  * @property {boolean} [weatherExposed] wetteroffen
+ * @property {boolean} [mixed] Mischlager: Futtermittel werden gemeinsam im Verhältnis der eingelagerten Mengen
+ *   entnommen (z. B. Gras mit Mais obendrauf); kann dann als Position in einer Ration stehen
  */
 
 /**

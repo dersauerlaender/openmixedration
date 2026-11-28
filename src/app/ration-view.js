@@ -79,7 +79,8 @@ export function renderRationForm(draft, info) {
     return `<div class="item-row">
         <select data-bind="items.${i}.feedId" data-rerender aria-label="Futtermittel">
           <option value="">Futtermittel wählen …</option>
-          ${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === item.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+          <optgroup label="Futtermittel">${feeds.filter((f) => !f.storageId).map((f) => `<option value="${esc(f.id)}" ${f.id === item.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>
+          ${feeds.some((f) => f.storageId) ? `<optgroup label="Silos (Mischung nach eingelagerter Menge)">${feeds.filter((f) => f.storageId).map((f) => `<option value="${esc(f.id)}" ${f.id === item.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>` : ''}
         </select>
         <button class="icon" data-action="ration-remove-item" data-index="${i}" aria-label="Position entfernen">✕</button>
         <input data-bind="items.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(item.amount.value)}" placeholder="Menge" aria-label="Menge">

@@ -135,6 +135,24 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     } else if (e.type === 'feeding.completed') {
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         if (!tracked(feedId) || fmKg <= EPS) continue;
+        // Mischsilo: nach den mit der Fütterung gespeicherten Anteilen auf die Futtermittel des Silos verteilen,
+        // zuerst aus diesem Silo, ein Rest nach FIFO aus anderen Lagerorten
+        const mix = p.feeds?.[feedId]?.components;
+        const storageId = storageOfFeedId(feedId);
+        if (storageId && mix?.length) {
+          for (const c of mix) {
+            const kg = fmKg * c.share;
+            if (kg <= EPS || !tracked(c.feedId)) continue;
+            infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg });
+            const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId), 'fedFmKg', e.occurredAt);
+            if (rest) {
+              infoOf(c.feedId).unbookedFmKg += rest;
+              infoOf(c.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
+              warnings.push({ code: 'noStock', feedId: c.feedId, fmKg: rest, at: e.occurredAt });
+            }
+          }
+          continue;
+        }
         infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg });
         // Von Hand gewählte Charge zuerst, der Rest nach FIFO
         let open = fmKg;
@@ -297,4 +315,53 @@ export function openBatches(stock, feedId) {
   return Object.values(stock.batches)
     .filter((b) => b.feedId === feedId && !b.empty)
     .sort((a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
+}
+
+// ---------- Mischsilo ----------
+// Ein Silo kann als Position in einer Ration stehen, z. B. Gras mit Mais obendrauf. Es verhält sich wie ein
+// Futtermittel mit der ID „@storage:<Lagerort>“. Die Anteile ergeben sich aus den eingelagerten Mengen der Chargen
+// mit Bestand, der TS-Gehalt aus deren TS-Gehalten. Beides wird mit jeder Fütterung gespeichert.
+
+const STORAGE_PREFIX = '@storage:';
+
+/** Futtermittel-ID eines Silos als Position @param {string} storageId */
+export const storageFeedId = (storageId) => `${STORAGE_PREFIX}${storageId}`;
+
+/** Lagerort zu einer Silo-Futtermittel-ID, sonst undefined @param {string} feedId */
+export const storageOfFeedId = (feedId) => (feedId.startsWith(STORAGE_PREFIX) ? feedId.slice(STORAGE_PREFIX.length) : undefined);
+
+/**
+ * Silos mit Bestand als „Futtermittel“ für Rationen.
+ * @param {ReturnType<typeof computeStock>} stock
+ * @param {{feed: Record<string, Feed & {archived?:boolean}>, storage: Record<string, {id:string, name:string, archived?:boolean, mixed?:boolean}>}} master
+ * @returns {Record<string, Feed & {storageId:string, components:{feedId:string, name:string, share:number, dmFraction:number}[]}>}
+ */
+export function storageMixFeeds(stock, master) {
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const st of Object.values(master.storage)) {
+    // Nur ausdrücklich als Mischlager markierte Lagerorte (z. B. Gras mit Mais obendrauf)
+    if (st.archived || !(/** @type {any} */ (st).mixed)) continue;
+    const open = Object.values(stock.batches).filter((b) => b.storageId === st.id && !b.empty);
+    if (!open.length) continue;
+    /** @type {Map<string, {stored:number, remaining:number, dmWeighted:number}>} */
+    const byFeed = new Map();
+    for (const b of open) {
+      const x = byFeed.get(b.feedId) ?? { stored: 0, remaining: 0, dmWeighted: 0 };
+      x.stored += b.storedFmKg;
+      x.remaining += b.remainingFmKg;
+      x.dmWeighted += b.remainingFmKg * (b.dmFraction ?? master.feed[b.feedId]?.dmFraction ?? 0);
+      byFeed.set(b.feedId, x);
+    }
+    const total = [...byFeed.values()].reduce((s, x) => s + x.stored, 0);
+    const components = [...byFeed.entries()]
+      .map(([feedId, x]) => ({ feedId, name: master.feed[feedId]?.name ?? feedId, share: x.stored / total, dmFraction: x.remaining > EPS ? x.dmWeighted / x.remaining : master.feed[feedId]?.dmFraction ?? 0 }))
+      .sort((a, b) => b.share - a.share || a.name.localeCompare(b.name, 'de'));
+    const id = storageFeedId(st.id);
+    out[id] = {
+      id, name: `${st.name} (${components.map((c) => c.name).join(' + ')})`, storageId: st.id, stockTracked: true,
+      dmFraction: components.reduce((s, c) => s + c.share * c.dmFraction, 0), components,
+    };
+  }
+  return out;
 }

@@ -68,11 +68,19 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     const day = localDate(Date.parse(e.occurredAt));
     let fmKg = 0;
     let dmKg = 0;
+    // Mischsilo-Positionen auf die Futtermittel im Silo aufteilen
+    /** @type {[string, number, {name?:string, dmFraction?:number}|undefined][]} */
+    const parts = [];
     for (const [feedId, fm] of Object.entries(feedingConsumption(p))) {
-      const ts = dmForFeeding(measurements, feedId, e.occurredAt, p.feeds?.[feedId]?.dmFraction);
+      const mix = p.feeds?.[feedId]?.components;
+      if (mix?.length) for (const c of mix) parts.push([c.feedId, fm * c.share, c]);
+      else parts.push([feedId, fm, p.feeds?.[feedId]]);
+    }
+    for (const [feedId, fm, snap] of parts) {
+      const ts = dmForFeeding(measurements, feedId, e.occurredAt, snap?.dmFraction);
       if (ts.adjusted) dmAdjusted = true;
       const dm = fm * (ts.dmFraction ?? 0);
-      const f = (byFeed[feedId] ??= { name: p.feeds?.[feedId]?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0 });
+      const f = (byFeed[feedId] ??= { name: snap?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0 });
       f.fmKg += fm;
       f.dmKg += dm;
       fmKg += fm;

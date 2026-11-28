@@ -36,11 +36,26 @@ export function plannedDailyUse(ration, feeds, animalCount) {
 const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((f) => f.feedId) : []));
 
 /**
- * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string}} input
+ * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,
+ *   feeds?: Record<string, any>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
  * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, basis:'actual'|'plan'|'none',
  *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[]}[]}
  */
-export function feedRanges({ stock, master, today, asOf }) {
+export function feedRanges({ stock, master, today, asOf, feeds = master.feed }) {
+  // Mischsilo-Positionen auf die Futtermittel im Silo verteilen
+  /** @param {Record<string, number>} plan */
+  const expand = (plan) => {
+    /** @type {Record<string, number>} */
+    const out = {};
+    for (const [f, kg] of Object.entries(plan)) {
+      const mix = feeds[f]?.components;
+      if (mix?.length) for (const c of mix) out[c.feedId] = (out[c.feedId] ?? 0) + kg * c.share;
+      else out[f] = (out[f] ?? 0) + kg;
+    }
+    return out;
+  };
+  /** @param {import('./types.js').Ration} r */
+  const realFeeds = (r) => feedsOfRation(r).flatMap((f) => feeds[f]?.components?.map((c) => c.feedId) ?? [f]);
   // Geplanter Verbrauch: aus aktiven Rationen; für Futtermittel, die nur in künftigen Rationen stehen, aus der
   // am frühesten beginnenden (ab deren Start).
   /** @type {Record<string, number>} */ const activePlan = {};
@@ -50,13 +65,13 @@ export function feedRanges({ stock, master, today, asOf }) {
   for (const g of activeEntities(master.feedGroup)) {
     const active = activeRation(master.ration, g.id, today);
     if (active) {
-      const plan = plannedDailyUse(active, master.feed, g.animalCount);
-      for (const f of feedsOfRation(active)) { remember(f, active.name); activePlan[f] = (activePlan[f] ?? 0) + (plan[f] ?? 0); }
+      const plan = expand(plannedDailyUse(active, feeds, g.animalCount));
+      for (const f of new Set(realFeeds(active))) { remember(f, active.name); activePlan[f] = (activePlan[f] ?? 0) + (plan[f] ?? 0); }
     }
     for (const r of Object.values(master.ration)) {
       if (r.archived || r.groupId !== g.id || r.validFrom <= today) continue;
-      const plan = plannedDailyUse(r, master.feed, g.animalCount);
-      for (const f of feedsOfRation(r)) {
+      const plan = expand(plannedDailyUse(r, feeds, g.animalCount));
+      for (const f of [...new Set(realFeeds(r))]) {
         remember(f, r.name);
         const cur = futurePlan[f];
         if (!cur || r.validFrom < cur.startsOn) futurePlan[f] = { startsOn: r.validFrom, planned: plan[f] ?? 0 };
