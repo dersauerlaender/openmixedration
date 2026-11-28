@@ -328,7 +328,11 @@ Empfangen: nichts überschrieben, nichts doppelt; neuere Formatversionen und bes
 Die eigene Datei wird erst geschrieben, wenn neue Einträge sicher gespeichert sind. Abgleich beim Start, kurz nach
 jeder Änderung, alle zwei Minuten und beim Zurückkehren in die App. Der Ordner-Zugriff wird gemerkt; nach einem
 Neustart fragt der Browser je nach Einstellung einmal nach („Zugriff erlauben“). Die Datei im Ordner zählt als
-Sicherung. Im Demo-Modus aus. Handys ohne Ordnerzugriff gleichen weiter per Datei ab.
+Sicherung. Im Demo-Modus aus. Handys ohne Ordnerzugriff gleichen weiter per Datei ab. Chrome am Android-Handy
+kann Ordner öffnen (z. B. einen Syncthing- oder FolderSync-Ordner), merkt sich die Erlaubnis aber nicht über ein
+Neuladen hinaus; die App fragt deshalb beim ersten Tipp nach (Chrome zeigt dann „Dateien bearbeiten?“). Für Handys
+ist langfristig ein eigener Sync-Server vorgesehen (Hof-Server oder EU-Cloud, mit https), als weiteres
+gleichwertiges Ziel neben dem Ordner.
 
 ## Technische Architektur
 
