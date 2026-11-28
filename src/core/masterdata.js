@@ -203,3 +203,47 @@ export function validateStorage(storage, storages) {
   }
   return problems;
 }
+
+/**
+ * Prüft eine Futtermittelkategorie. Leere Liste = in Ordnung.
+ * @param {import('./types.js').FeedCategory} category
+ * @param {Record<string, import('./types.js').FeedCategory & {archived?:boolean}>} categories alle Kategorien
+ * @returns {string[]}
+ */
+export function validateFeedCategory(category, categories) {
+  const problems = checkName(category, categories, 'Eine Kategorie');
+  if (category.parentId) {
+    if (!categories[category.parentId] && category.parentId !== category.id) problems.push('Die übergeordnete Kategorie gibt es nicht.');
+    // Schleife: von der übergeordneten Kategorie nach oben laufen und dabei nicht wieder bei sich selbst landen
+    const seen = new Set([category.id]);
+    let next = category.parentId;
+    while (next) {
+      if (seen.has(next)) { problems.push('Die Kategorie kann nicht unter sich selbst hängen (Schleife).'); break; }
+      seen.add(next);
+      next = categories[next]?.parentId;
+    }
+  }
+  return problems;
+}
+
+/**
+ * Nicht archivierte Futtermittel einer Kategorie und aller Unterkategorien, nach Name.
+ * @param {string} categoryId
+ * @param {Record<string, import('./types.js').Feed & {archived?:boolean}>} feeds
+ * @param {Record<string, import('./types.js').FeedCategory>} categories
+ */
+export function feedsInCategory(categoryId, feeds, categories) {
+  if (!categories[categoryId]) return [];
+  const within = (id) => {
+    for (let c = id, i = 0; c && i < 50; c = categories[c]?.parentId, i++) if (c === categoryId) return true;
+    return false;
+  };
+  return activeEntities(feeds).filter((f) => f.categoryId && within(f.categoryId));
+}
+
+/** Pfad einer Kategorie, z. B. „Grundfutter › Grassilage“ @param {string} categoryId @param {Record<string, import('./types.js').FeedCategory>} categories */
+export function categoryPath(categoryId, categories) {
+  const names = [];
+  for (let c = categoryId, i = 0; c && categories[c] && i < 50; c = categories[c].parentId, i++) names.unshift(categories[c].name);
+  return names.join(' › ');
+}

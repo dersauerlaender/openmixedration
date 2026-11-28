@@ -1,7 +1,7 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { activeEntities, feedingTargets, rationStatus } from '../core/index.js';
+import { activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath } from '../core/index.js';
 import { esc } from './home.js';
 import { formatTarget, formatPercent } from './format.js';
 
@@ -71,8 +71,9 @@ export function renderRationForm(draft, info) {
   const group = master.feedGroup[draft.groupId];
 
   const items = draft.items.map((item, i) => {
+    if (item.kind === 'category') return renderCategoryItem(item, i, master, group);
     if (item.kind !== 'feed') {
-      return `<div class="item-row static"><span>${item.kind === 'category' ? 'Kategorie-Position' : 'Ration als Baustein'}</span><span class="muted small">Bearbeitung folgt</span></div>`;
+      return `<div class="item-row static"><span>Ration als Baustein</span><span class="muted small">Bearbeitung folgt</span></div>`;
     }
     const refNote = item.amount.per === 'group' ? `<span class="muted small ref">bezogen auf ${item.amount.referenceAnimalCount ?? '?'} Tiere</span>` : '';
     return `<div class="item-row">
@@ -94,7 +95,9 @@ export function renderRationForm(draft, info) {
   const itemLabel = (itemId) => {
     const item = draft.items.find((x) => x.id === itemId);
     if (!item) return '?';
-    return item.kind === 'feed' ? master.feed[item.feedId]?.name ?? 'Futtermittel wählen' : 'Kategorie-Position';
+    if (item.kind === 'feed') return master.feed[item.feedId]?.name ?? 'Futtermittel wählen';
+    if (item.kind === 'category') return `${master.feedCategory[item.categoryId]?.name ?? 'Kategorie wählen'} (frei)`;
+    return 'Baustein';
   };
 
   const last = draft.sequence.steps.length - 1;
@@ -156,7 +159,10 @@ export function renderRationForm(draft, info) {
 
       <h3>Futtermittel</h3>
       <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
-      ${feeds.length ? '<button class="secondary" data-action="ration-add-item">+ Futtermittel</button>' : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}
+      ${feeds.length ? `<div class="row"><button class="secondary" data-action="ration-add-item">+ Futtermittel</button>
+        ${activeEntities(master.feedCategory).length ? '<button class="secondary" data-action="ration-add-category">+ Kategorie</button>' : ''}</div>
+        ${activeEntities(master.feedCategory).length ? '' : '<p class="muted small">Für Kategorie-Positionen (z. B. Grassilage frei aus mehreren Silos) zuerst unter Stammdaten Kategorien anlegen und den Futtermitteln zuordnen.</p>'}`
+        : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}
 
       <h3>Beladereihenfolge</h3>
       <ol class="sequence">${steps.join('')}</ol>
@@ -192,10 +198,48 @@ export function renderRationPreview(draft, master) {
     return '<p class="muted">Sobald alle Mengen eingetragen sind, stehen hier die Zielgewichte.</p>';
   }
   if (!Number.isFinite(t.totalFmKg)) return '<p class="muted">Sobald alle Mengen eingetragen sind, stehen hier die Zielgewichte.</p>';
-  const name = (it) => (it.feedId ? master.feed[it.feedId]?.name : 'Kategorie') ?? '?';
+  const name = (it) => (it.feedId ? master.feed[it.feedId]?.name : `${master.feedCategory[it.categoryId]?.name ?? 'Kategorie'} (frei)`) ?? '?';
   return `<table class="targets">
       <thead><tr><th>Futtermittel</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
       <tbody>${t.items.map((it) => `<tr><td>${esc(name(it))}</td><td class="num">${formatTarget(it.fmKg, 5)}</td><td class="num">${formatTarget(it.dmKg, 5)}</td></tr>`).join('')}
         <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, 5)}</td><td class="num">${formatTarget(t.totalDmKg, 5)}</td></tr>
       </tbody></table>`;
+}
+
+/**
+ * Kategorie-Position: Kategorie, Ziel (ohne „je 1000 kg Mischung“), aktive Futtermittel mit optionalen Grenzen.
+ * Grenzen haben denselben Bezug wie das Ziel.
+ * @param {any} item @param {number} i @param {MasterData} master @param {any} group
+ */
+function renderCategoryItem(item, i, master, group) {
+  const cats = activeEntities(master.feedCategory).map((c) => ({ c, path: categoryPath(c.id, master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
+  const candidates = item.categoryId ? feedsInCategory(item.categoryId, master.feed, master.feedCategory) : [];
+  // Aktive Futtermittel, die (inzwischen) nicht mehr in der Kategorie sind, bleiben sichtbar
+  const extra = item.feeds.filter((f) => !candidates.some((c) => c.id === f.feedId)).map((f) => master.feed[f.feedId]).filter(Boolean);
+  const unit = AMOUNT_UNITS.find((u) => u.key === unitKey(item.target))?.label ?? '';
+  const limitInput = (feedId, kind, spec) => `<input data-limit="${i}:${esc(feedId)}:${kind}" type="text" inputmode="decimal" value="${num(spec?.value)}" placeholder="${kind === 'min' ? 'min.' : 'max.'}" aria-label="${kind === 'min' ? 'Mindestmenge' : 'Höchstmenge'}">`;
+  const feedRows = [...candidates, ...extra].map((f) => {
+    const active = item.feeds.find((x) => x.feedId === f.id);
+    return `<div class="cat-feed ${active ? 'on' : ''}">
+      <label class="check"><input type="checkbox" data-cat-feed="${i}:${esc(f.id)}" ${active ? 'checked' : ''}> ${esc(f.name)}</label>
+      ${active ? `<span class="limits">${limitInput(f.id, 'min', active.min)}<span>–</span>${limitInput(f.id, 'max', active.max)}</span>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="item-row category">
+      <select data-bind="items.${i}.categoryId" data-rerender data-cat-select="${i}" aria-label="Kategorie">
+        <option value="">Kategorie wählen …</option>
+        ${cats.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === item.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}
+      </select>
+      <button class="icon" data-action="ration-remove-item" data-index="${i}" aria-label="Position entfernen">✕</button>
+      <input data-bind="items.${i}.target.value" data-type="number" type="text" inputmode="decimal" value="${num(item.target.value)}" placeholder="Ziel" aria-label="Ziel">
+      <select data-unit="${i}" aria-label="Bezug">
+        ${AMOUNT_UNITS.filter((u) => u.per !== 'mix1000').map((u) => `<option value="${u.key}" ${u.key === unitKey(item.target) ? 'selected' : ''}>${u.label}</option>`).join('')}
+      </select>
+      ${item.target.per === 'group' ? `<span class="muted small ref">bezogen auf ${item.target.referenceAnimalCount ?? group?.animalCount ?? '?'} Tiere</span>` : ''}
+      <div class="cat-feeds">
+        <span class="label">Aktive Futtermittel · Mindest- und Höchstmenge optional, in ${esc(unit)}</span>
+        ${feedRows || '<p class="muted small">In dieser Kategorie gibt es noch keine Futtermittel. Ordne sie unter Stammdaten › Futtermittel zu.</p>'}
+      </div>
+      <span class="muted small cat-note">Geladen wird frei in beliebiger Mischung; bewertet wird in TM.</span>
+    </div>`;
 }

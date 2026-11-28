@@ -375,3 +375,13 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .manual-step .with-unit { white-space: nowrap; }
 .manual-step input { width: 96px; }
 .manual-name { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+
+/* Kategorie-Positionen */
+.item-row.category .cat-feeds { grid-column: 1 / 4; display: grid; gap: 4px; margin-top: 4px; }
+.cat-feed { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cat-feed .check { min-height: 40px; }
+.cat-feed .limits { display: flex; align-items: center; gap: 4px; }
+.cat-feed .limits input { width: 76px; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; }
+.item-row.category > .ref { grid-column: 1 / 4; grid-row: 3; }
+.item-row.category .cat-feeds { grid-row: 4; }
+.item-row.category > .cat-note { grid-column: 1 / 4; grid-row: 5; }

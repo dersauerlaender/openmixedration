@@ -8,7 +8,7 @@
 //
 // Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-0.10.0';
+const VERSION = 'omr-shell-0.11.0';
 
 const SHELL = [
   './',

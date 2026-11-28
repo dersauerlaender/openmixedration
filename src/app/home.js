@@ -40,11 +40,11 @@ export function renderFeedingDetail(entry, ui = {}) {
   const p = showOriginal ? event.payload : entry.payload;
   const occurredAt = showOriginal ? event.occurredAt : entry.occurredAt;
   const last = corrections.at(-1);
-  const name = (i) => p.feeds[i.feedId]?.name ?? i.itemId;
+  const name = (i) => p.feeds[i.feedId]?.name ?? (i.basis === 'dm' ? 'Kategorie (frei, in TM bewertet)' : i.itemId);
   const rows = p.items
-    .map((i) => `<tr><td>${esc(name(i))}<br><span class="muted small">Soll ${formatKg(i.targetFmKg)}</span></td>
+    .map((i) => `<tr><td>${esc(name(i))}<br><span class="muted small">Soll ${i.basis === 'dm' ? `${formatKg(i.targetDmKg)} TM` : formatKg(i.targetFmKg)}</span></td>
       <td class="num">${formatKg(i.actualFmKg)}</td>
-      <td class="num">${signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
+      <td class="num">${i.basis === 'dm' ? `${signedKg(i.deviationDmKg)} TM` : signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
     .join('');
   const t = p.totals;
   // Art der Erfassung richtet sich nach dem Original (eine Korrektur ist immer Ist je Schritt)

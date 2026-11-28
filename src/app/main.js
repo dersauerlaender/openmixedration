@@ -51,6 +51,8 @@ import {
   validateBatch,
   validateDiscard,
   validateStorage,
+  validateFeedCategory,
+  feedsInCategory,
   chooseBatch,
   openBatches,
   fifoBatch,
@@ -65,7 +67,7 @@ import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDi
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
-import { renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
+import { renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
@@ -124,6 +126,8 @@ let feeds = {};
  *   | {kind:'rations'}
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
  *   | {kind:'settings'}
+ *   | {kind:'categories'}
+ *   | {kind:'category', id?:string, draft:any, problems:string[]}
  *   | {kind:'storages'}
  *   | {kind:'storage', id?:string, draft:any, problems:string[]}
  *   | {kind:'batch-new', draft:any, problems:string[]}
@@ -213,7 +217,7 @@ function itemLabel(itemId, feedId) {
   if (!item) return itemId;
   if (item.kind === 'feed') return feeds[item.feedId].name;
   if (feedId) return feeds[feedId]?.name ?? feedId;
-  return 'Kategorie';
+  return `${state.master.feedCategory[item.categoryId]?.name ?? 'Kategorie'} (frei)`;
 }
 
 /** @param {Setup} setup */
@@ -616,9 +620,9 @@ function renderSummary(e, targets) {
   const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
   const pct = (x) => (x === null ? '–' : formatPercent(x, true));
   const rows = sum.items
-    .map((i) => `<tr><td>${esc(itemLabel(i.itemId))}<br><span class="muted small">Soll ${formatKg(i.targetFmKg)}</span></td>
+    .map((i) => `<tr><td>${esc(itemLabel(i.itemId))}<br><span class="muted small">Soll ${i.basis === 'dm' ? `${formatKg(i.targetDmKg)} TM` : formatKg(i.targetFmKg)}</span></td>
         <td class="num">${formatKg(i.actualFmKg)}</td>
-        <td class="num">${signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
+        <td class="num">${i.basis === 'dm' ? `${signedKg(i.deviationDmKg)} TM` : signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
     .join('');
   const t = sum.total;
   const open = e.currentStepId !== undefined;
@@ -661,6 +665,10 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'new-category': return update(() => openView({ kind: 'category', draft: {}, problems: [] }));
+    case 'edit-category': return update(() => { const c = state.master.feedCategory[el.dataset.id ?? '']; openView({ kind: 'category', id: c.id, draft: { ...c }, problems: [] }); });
+    case 'save-category': return saveCategory();
+    case 'archive-category': return archiveCategory(Number(el.dataset.value) === 1);
     case 'new-manual': return update(() => openView({ kind: 'manual', draft: newManualDraft(), problems: [] }));
     case 'correct-feeding': return update(() => { const d = correctionDraft(el.dataset.id ?? ''); if (d) openView({ kind: 'manual', draft: d, problems: [] }); });
     case 'save-manual': return saveManual();
@@ -718,6 +726,11 @@ function handle(el) {
       const group = state.master.feedGroup[d.groupId];
       const amount = prev ? { basis: prev.basis, per: prev.per } : { basis: 'fm', per: 'group' };
       d.items.push(/** @type {any} */ ({ kind: 'feed', id: uuidv7(), feedId: '', amount: { ...amount, value: NaN, ...(amount.per === 'group' ? { referenceAnimalCount: group?.animalCount } : {}) } }));
+      return syncSequence(d, uuidv7);
+    });
+    case 'ration-add-category': return editDraft((d) => {
+      const group = state.master.feedGroup[d.groupId];
+      d.items.push(/** @type {any} */ ({ kind: 'category', id: uuidv7(), categoryId: '', target: { value: NaN, basis: 'dm', per: 'group', referenceAnimalCount: group?.animalCount }, feeds: [] }));
       return syncSequence(d, uuidv7);
     });
     case 'ration-remove-item': return editDraft((d) => { d.items.splice(Number(el.dataset.index), 1); return syncSequence(d, uuidv7); });
@@ -866,7 +879,15 @@ function correctionDraft(feedingId) {
   const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(local);
   /** @type {Record<string, number>} */
   const amounts = {};
-  for (const s of p.steps) if (s.kind === 'load') amounts[s.stepId] = s.actualFmKg;
+  for (const s of p.steps) {
+    if (s.kind !== 'load') continue;
+    // Kategorie-Schritte: je Futtermittel aufsummieren
+    if (s.readings?.some((r) => r.feedId && r.feedId !== p.items.find((i) => i.itemId === s.itemId)?.feedId)) {
+      const byFeed = {};
+      for (const r of s.readings) byFeed[r.feedId] = (byFeed[r.feedId] ?? 0) + r.fmKg;
+      amounts[s.stepId] = byFeed;
+    } else amounts[s.stepId] = s.actualFmKg;
+  }
   return {
     correctionOf: feedingId, rationId: p.rationId, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
     date, time, animalCount: p.animalCount, refusalPercent: p.refusalAllowance * 100, hours: p.hours, amounts, reason: '',
@@ -889,6 +910,28 @@ function manualContext(d) {
 /** @param {string} groupId @param {string} date */
 const rationOfDate = (groupId, date) => activeRation(state.master.ration, groupId, date);
 
+/** Kategorie-Schritte erfassen je Futtermittel: dort ist die Menge ein Objekt {feedId: kg} @param {any} d @param {any} ration */
+function ensureCategoryAmounts(d, ration) {
+  for (const s of ration?.sequence.steps ?? []) {
+    const item = ration.items.find((i) => i.id === s.itemId);
+    if (s.kind === 'load' && item?.kind === 'category' && (typeof d.amounts[s.id] !== 'object' || d.amounts[s.id] === null)) d.amounts[s.id] = {};
+  }
+}
+
+/** Nur eingetragene Mengen; leere Felder fallen weg @param {Record<string, any>} amounts */
+function cleanAmounts(amounts) {
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const [stepId, x] of Object.entries(amounts)) {
+    if (typeof x === 'number' && Number.isFinite(x)) out[stepId] = x;
+    else if (x && typeof x === 'object') {
+      const inner = Object.fromEntries(Object.entries(x).filter(([, kg]) => Number.isFinite(kg)));
+      if (Object.keys(inner).length) out[stepId] = inner;
+    }
+  }
+  return out;
+}
+
 /** Soll je Schritt und Summe zum Entwurf (rechnet der Kern) @param {any} d */
 function manualPreview(d) {
   const { ration, feeds, setup } = manualContext(d);
@@ -897,11 +940,18 @@ function manualPreview(d) {
   if (!ration) return { stepTargets: byStep, summary: '' };
   try {
     const targets = feedingTargets(ration, feeds, setup);
-    const actual = Object.fromEntries(Object.entries(d.amounts).filter(([, v]) => Number.isFinite(v)));
-    for (const t of stepTargets(ration, targets, actual)) byStep[t.stepId] = t;
+    const actual = cleanAmounts(d.amounts);
+    // Für das Soll der Rest-Schritte zählt die Summe je Schritt
+    const byStepTotal = Object.fromEntries(Object.entries(actual).map(([k, x]) => [k, typeof x === 'number' ? x : Object.values(x).reduce((a, b) => a + b, 0)]));
+    for (const t of stepTargets(ration, targets, byStepTotal)) byStep[t.stepId] = t;
+    // Kategorie-Positionen werden in TM bewertet: Soll in TM zeigen
+    for (const s of ration.sequence.steps) {
+      const item = s.kind === 'load' ? ration.items.find((i) => i.id === s.itemId) : undefined;
+      if (item?.kind === 'category') byStep[s.id] = { type: 'category', dmKg: targets.items.find((x) => x.itemId === item.id)?.dmKg ?? 0 };
+    }
     let n = 0;
     const p = buildManualFeedingPayload({ ration, feedsById: feeds, setup, amounts: actual, completedAt: new Date().toISOString(), newId: () => `vorschau-${++n}` });
-    return { stepTargets: byStep, summary: `${manualSummary(targets, p.totals.actualFmKg)} ${devBadge(p.totals.deviationFm)}` };
+    return { stepTargets: byStep, summary: manualSummary(targets, p.totals) };
   } catch {
     return { stepTargets: byStep, summary: 'Soll erscheint, sobald Tierzahl, Restfutter und Stunden stimmen.' };
   }
@@ -925,7 +975,7 @@ async function saveManual() {
   const { ration, feeds, setup, completedAt } = manualContext(d);
   if (!ration) return;
   // Leere Felder zählen als „nicht eingetragen“ (0 kg)
-  const amounts = Object.fromEntries(Object.entries(d.amounts).filter(([, x]) => Number.isFinite(x)));
+  const amounts = cleanAmounts(d.amounts);
   const problems = validateManualFeeding({ ration, amounts, completedAt, now: now(), setup, correction: !!d.correctionOf, reason: d.reason ?? '' });
   if (!Number.isFinite(setup.refusalAllowance) || setup.refusalAllowance < 0) problems.push('Bitte den Restfutter-Zuschlag in % angeben.');
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
@@ -1079,6 +1129,26 @@ async function archiveStorage(archived) {
   await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
 
+// ---------- Kategorien ----------
+
+async function saveCategory() {
+  const v = state.view;
+  if (v?.kind !== 'category') return;
+  const before = v.id ? state.master.feedCategory[v.id] : undefined;
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (v.draft.name ?? '').trim(), parentId: v.draft.parentId || undefined };
+  const problems = validateFeedCategory(after, state.master.feedCategory);
+  if (problems.length) return update(() => { v.problems = problems; });
+  await commitMasterData('feedCategory', before, after, { kind: 'categories' }, `„${after.name}“ gespeichert.`);
+}
+
+/** @param {boolean} archived */
+async function archiveCategory(archived) {
+  const v = state.view;
+  if (v?.kind !== 'category' || !v.id) return;
+  const before = state.master.feedCategory[v.id];
+  await commitMasterData('feedCategory', before, { ...before, archived: archived || undefined }, { kind: 'categories' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
 // ---------- Rationen ----------
 
 /** @param {string} groupId */
@@ -1193,6 +1263,10 @@ app.addEventListener('change', (ev) => {
       v.draft.pricePerT = suggestBatchPrice(state.events, v.draft.feedId);
       v.draft.priceProvisional = v.draft.pricePerT !== undefined;
     }
+    if (el.dataset.catSelect !== undefined) {
+      const item = /** @type {any} */ (v.draft.items[Number(el.dataset.catSelect)]);
+      item.feeds = feedsInCategory(item.categoryId, state.master.feed, state.master.feedCategory).map((f) => ({ feedId: f.id }));
+    }
     if (el.dataset.rerender !== undefined) return update(() => {});
     if (v.kind === 'manual') return refreshManual(v.draft);
     if (v.kind !== 'ration') return;
@@ -1204,10 +1278,33 @@ app.addEventListener('change', (ev) => {
     const item = /** @type {any} */ (v.draft.items[Number(el.dataset.unit)]);
     const unit = AMOUNT_UNITS.find((u) => u.key === el.value);
     if (!item || !unit) return;
-    item.amount = { ...item.amount, basis: unit.basis, per: unit.per };
-    if (unit.per === 'group') item.amount.referenceAnimalCount ??= state.master.feedGroup[v.draft.groupId]?.animalCount;
-    else delete item.amount.referenceAnimalCount;
+    const key = item.kind === 'category' ? 'target' : 'amount';
+    const spec = { ...item[key], basis: unit.basis, per: unit.per };
+    if (unit.per === 'group') spec.referenceAnimalCount ??= state.master.feedGroup[v.draft.groupId]?.animalCount;
+    else delete spec.referenceAnimalCount;
+    item[key] = spec;
+    // Grenzen einer Kategorie-Position folgen dem Bezug des Ziels
+    if (item.kind === 'category') for (const f of item.feeds) for (const k of ['min', 'max']) if (f[k]) f[k] = { ...spec, value: f[k].value };
     return update(() => {});
+  }
+  if (el.dataset.catFeed !== undefined) {
+    const [index, feedId] = el.dataset.catFeed.split(':');
+    const item = /** @type {any} */ (v.draft.items[Number(index)]);
+    if (/** @type {HTMLInputElement} */ (el).checked) { if (!item.feeds.some((f) => f.feedId === feedId)) item.feeds.push({ feedId }); }
+    else item.feeds = item.feeds.filter((f) => f.feedId !== feedId);
+    return update(() => {});
+  }
+  if (el.dataset.limit !== undefined) {
+    const [index, feedId, kind] = el.dataset.limit.split(':');
+    const item = /** @type {any} */ (v.draft.items[Number(index)]);
+    const entry = item.feeds.find((f) => f.feedId === feedId);
+    if (!entry) return;
+    const value = parseInput(el.value);
+    if (Number.isFinite(value) && value > 0) entry[kind] = { ...item.target, value };
+    else delete entry[kind];
+    const preview = document.getElementById('ration-preview');
+    if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
+    return;
   }
   if (el.dataset.qty !== undefined) {
     const step = /** @type {any} */ (v.draft.sequence.steps[Number(el.dataset.qty)]);
@@ -1260,7 +1357,7 @@ async function saveFeed() {
   const percent = parseInput(String(data.get('dmPercent') ?? ''));
   let dmFraction = NaN;
   try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on' };
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined };
   const problems = validateFeed(after, state.master.feed);
   // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
   if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });
@@ -1409,7 +1506,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1426,13 +1523,18 @@ function renderView() {
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
+    ensureCategoryAmounts(v.draft, ctx.ration);
     const preview = manualPreview(v.draft);
     return renderManualForm(v.draft, { master: state.master, ration: ctx.ration, feeds: ctx.feeds, problems: v.problems, stepTargets: preview.stepTargets, summary: preview.summary });
   }
   if (v?.kind === 'feeds') return renderFeedList(state.master, !!v.showArchived);
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
-    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn });
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory });
+  }
+  if (v?.kind === 'categories') return renderCategoryList(state.master);
+  if (v?.kind === 'category') {
+    return renderCategoryForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master });
   }
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));

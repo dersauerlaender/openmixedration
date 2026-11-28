@@ -143,7 +143,12 @@ Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehl
   „weiter“.
 - „Schaufel dem nächsten Schritt zuordnen“ wird nur angeboten, wenn der Schritt vor der letzten Schaufel schon im
   Zielbereich war. Ist eine einzelne Schaufel zu groß, bleiben Korrigieren oder Übernehmen.
-- Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM.
+- Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM. Das gilt auch für die Abweichung je
+  Position in Zusammenfassung, Historie und Nachtragen; das FM-Ziel einer Kategorie beruht nur auf dem mittleren
+  TS-Gehalt der aktiven Futtermittel und ist deshalb nur ein Richtwert.
+- Kategorien sind hierarchisch (z. B. Grundfutter › Grassilage) und dürfen keine Schleife bilden. Wählt man in der
+  Ration eine Kategorie, werden ihre Futtermittel samt Unterkategorien als aktiv vorgeschlagen. Mindest- und
+  Höchstmengen haben denselben Bezug wie das Ziel.
 - Ein Rest-Schritt rechnet mit dem Ist der vorherigen Schritte; ist dort noch nichts geladen, mit deren Plan
   (feste Menge oder Mitte des Bereichs).
 - Feinwaage-Mengen (unter 10 kg) werden direkt eingegeben. Die Mischwagenwaage wiegt sie mit, zeigt sie aber nur

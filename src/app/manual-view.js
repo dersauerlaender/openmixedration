@@ -2,7 +2,7 @@
 
 import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
-import { formatKg, formatKgRange, formatTarget } from './format.js';
+import { formatKg, formatKgRange, formatTarget, devBadge } from './format.js';
 
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
@@ -12,6 +12,7 @@ const problemList = (problems) => (problems?.length ? `<div class="message"><str
 /** Soll eines Schritts als Text @param {any} t Eintrag aus stepTargets */
 export function stepTargetText(t) {
   if (!t) return '';
+  if (t.type === 'category') return `Soll ${formatTarget(t.dmKg, 5)} TM`;
   if (t.type === 'range') return `Soll ${formatKgRange(t.minFmKg, t.maxFmKg)}`;
   if (t.type === 'remainder') return `Rest ${formatTarget(t.fmKg ?? 0, 5)}`;
   return `Soll ${formatTarget(t.fmKg ?? 0, 5)}`;
@@ -31,12 +32,25 @@ export function renderManualForm(draft, info) {
     if (!item) return '?';
     return item.kind === 'feed' ? info.feeds[item.feedId]?.name ?? '?' : `${info.feeds[/** @type {any} */ (item).feeds?.[0]?.feedId]?.name ?? 'Kategorie'} (Kategorie)`;
   };
-  const steps = r ? r.sequence.steps.map((s, i) => (s.kind !== 'load' ? '' : `
+  const steps = r ? r.sequence.steps.map((s, i) => {
+    if (s.kind !== 'load') return '';
+    const item = /** @type {any} */ (r.items.find((x) => x.id === s.itemId));
+    if (item?.kind === 'category') {
+      return `<div class="manual-step category">
+        <span class="seq-no">${i + 1}</span>
+        <span class="manual-name">${esc(info.master.feedCategory[item.categoryId]?.name ?? 'Kategorie')} (frei)<br><span class="muted small" id="t-${esc(s.id)}">${esc(stepTargetText(info.stepTargets[s.id]))}</span></span>
+        <span></span>
+        ${item.feeds.map((f) => `<span></span><span class="manual-name small">${esc(info.feeds[f.feedId]?.name ?? '?')}</span>
+          <span class="with-unit"><input data-bind="amounts.${esc(s.id)}.${esc(f.feedId)}" data-type="number" type="text" inputmode="decimal" value="${num(draft.amounts[s.id]?.[f.feedId])}" placeholder="0" aria-label="Ist kg FM ${esc(info.feeds[f.feedId]?.name ?? '')}"> kg</span>`).join('')}
+      </div>`;
+    }
+    return `
       <div class="manual-step">
         <span class="seq-no">${i + 1}</span>
         <span class="manual-name">${esc(label(s.itemId))}<br><span class="muted small" id="t-${esc(s.id)}">${esc(stepTargetText(info.stepTargets[s.id]))}</span></span>
         <span class="with-unit"><input data-bind="amounts.${esc(s.id)}" data-type="number" type="text" inputmode="decimal" value="${num(draft.amounts[s.id])}" placeholder="0" aria-label="Ist kg FM"> kg</span>
-      </div>`)).join('') : '';
+      </div>`;
+  }).join('') : '';
   return `
     <section class="card">
       <h2>${correction ? 'Fütterung korrigieren' : 'Fütterung nachtragen'}</h2>
@@ -66,7 +80,8 @@ export function renderManualForm(draft, info) {
     </section>`;
 }
 
-/** Zusammenfassung unter den Schritten @param {{totalFmKg:number}} targets @param {number} actualFmKg */
-export function manualSummary(targets, actualFmKg) {
-  return `Soll gesamt ${formatTarget(targets.totalFmKg, 5)} · Ist <strong>${formatKg(actualFmKg)}</strong>`;
+/** Zusammenfassung unter den Schritten @param {{totalFmKg:number, totalDmKg:number}} targets @param {any} totals aus dem Kern */
+export function manualSummary(targets, totals) {
+  return `Soll ${formatTarget(targets.totalFmKg, 5)} FM · Ist <strong>${formatKg(totals.actualFmKg)}</strong> ${devBadge(totals.deviationFm)}<br>
+    Soll ${formatTarget(targets.totalDmKg, 5)} TM · Ist <strong>${formatKg(totals.actualDmKg)}</strong> ${devBadge(totals.deviationDm)}`;
 }

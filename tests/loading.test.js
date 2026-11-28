@@ -366,3 +366,20 @@ test('Übersicht: Abweichung je Futtermittel in kg und %, gesamt in FM und TM', 
   close(sum.total.deviationDm, dmActual / dmTarget - 1);
   assert.notEqual(sum.total.deviationDm.toFixed(4), sum.total.deviationFm.toFixed(4));
 });
+
+test('Zusammenfassung: Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM', async () => {
+  const { summarizeLoading } = await import('../src/core/index.js');
+  const ration = heiferRation();
+  const targets = feedingTargets(ration, feeds, { animalCount: 30 });
+  let session = startLoading({ scaleMode: 'perStep' });
+  // 300 kg TM Ziel: 900 kg Hauptsilo (TS 28 %) = 252 kg TM, dazu 120 kg Ballen (TS 40 %) = 48 kg TM → genau 300 kg TM
+  session = addReading(session, ration, { id: 'q1', value: 900, at: '2026-11-28T06:00:01.000Z', feedId: 'ecken' });
+  session = addReading(session, ration, { id: 'q2', value: 1020, at: '2026-11-28T06:00:02.000Z', feedId: 'ballen' });
+  session = completeStep(session, ration, 'r1', '2026-11-28T06:00:03.000Z');
+  const sum = summarizeLoading(evaluateLoading(session, ration, feeds, targets), targets);
+  const cat = sum.items.find((i) => i.itemId === 'i-grassilage');
+  close(cat.actualDmKg, 300);
+  close(cat.deviation, 0);
+  assert.equal(cat.basis, 'dm');
+  assert.equal(sum.items.find((i) => i.itemId === 'i-stroh').basis, 'fm');
+});

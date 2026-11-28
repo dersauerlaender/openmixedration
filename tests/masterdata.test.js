@@ -168,3 +168,36 @@ test('rationStatus: aktiv, künftig, abgelöst, archiviert', async () => {
   assert.equal(status('dez'), 'future');
   assert.equal(status('weg'), 'archived');
 });
+
+test('validateFeedCategory: Name, übergeordnete Kategorie und keine Schleifen', async () => {
+  const { validateFeedCategory } = await import('../src/core/index.js');
+  const cats = {
+    grund: { id: 'grund', name: 'Grundfutter' },
+    gras: { id: 'gras', name: 'Grassilage', parentId: 'grund' },
+    kraft: { id: 'kraft', name: 'Kraftfutter' },
+  };
+  assert.deepEqual(validateFeedCategory({ id: 'mais', name: 'Maissilage', parentId: 'grund' }, cats), []);
+  assert.match(validateFeedCategory({ id: 'x', name: ' ' }, cats).join(), /Namen/);
+  assert.match(validateFeedCategory({ id: 'x', name: 'grassilage' }, cats).join(), /gibt es schon/);
+  assert.match(validateFeedCategory({ id: 'x', name: 'X', parentId: 'weg' }, cats).join(), /übergeordnete/);
+  // Grundfutter unter Grassilage hängen wäre eine Schleife
+  assert.match(validateFeedCategory({ ...cats.grund, parentId: 'gras' }, cats).join(), /Schleife/);
+  assert.match(validateFeedCategory({ ...cats.kraft, parentId: 'kraft' }, cats).join(), /Schleife/);
+});
+
+test('feedsInCategory: Futtermittel der Kategorie und ihrer Unterkategorien', async () => {
+  const { feedsInCategory, categoryPath } = await import('../src/core/index.js');
+  const cats = { grund: { id: 'grund', name: 'Grundfutter' }, gras: { id: 'gras', name: 'Grassilage', parentId: 'grund' }, mais: { id: 'mais', name: 'Maissilage', parentId: 'grund' } };
+  const f = {
+    a: { id: 'a', name: '3. Schnitt', dmFraction: 0.38, categoryId: 'gras' },
+    b: { id: 'b', name: 'Ballensilage', dmFraction: 0.4, categoryId: 'gras' },
+    c: { id: 'c', name: 'Mais 25', dmFraction: 0.33, categoryId: 'mais' },
+    d: { id: 'd', name: 'Stroh', dmFraction: 0.86 },
+    e: { id: 'e', name: 'Altes Gras', dmFraction: 0.3, categoryId: 'gras', archived: true },
+  };
+  assert.deepEqual(feedsInCategory('gras', f, cats).map((x) => x.id), ['a', 'b']);
+  assert.deepEqual(feedsInCategory('grund', f, cats).map((x) => x.id), ['a', 'b', 'c']);
+  assert.deepEqual(feedsInCategory('weg', f, cats), []);
+  assert.equal(categoryPath('gras', cats), 'Grundfutter › Grassilage');
+  assert.equal(categoryPath('weg', cats), '');
+});

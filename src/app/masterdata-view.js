@@ -1,6 +1,6 @@
 // Stammdaten-Ansichten: Futtermittel und Futtergruppen. Nur Darstellung; Prüfen und Speichern im Kern bzw. in main.js.
 
-import { activeEntities } from '../core/index.js';
+import { activeEntities, categoryPath } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent } from './format.js';
 
@@ -19,7 +19,8 @@ export function renderMasterMenu(master) {
   return `
     <section class="card">
       <div class="list">
-        ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Lagerführung')}
+        ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Kategorie, Lagerführung')}
+        ${row('categories', 'Kategorien', activeEntities(master.feedCategory).length, 'z. B. Grundfutter › Grassilage')}
         ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
         ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
         ${row('storages', 'Lagerorte', activeEntities(master.storage).length, 'Silos, Ballenlager, Behälter')}
@@ -49,7 +50,7 @@ export function renderFeedList(master, showArchived) {
   const active = all.filter((f) => !f.archived);
   const archived = all.filter((f) => f.archived);
   const row = (f) => `<button class="list-row" data-action="edit-feed" data-id="${esc(f.id)}">
-      <span>${esc(f.name)}${f.stockTracked === false ? ' <span class="muted small">ohne Lager</span>' : ''}</span>
+      <span>${esc(f.name)}${f.stockTracked === false ? ' <span class="muted small">ohne Lager</span>' : ''}${f.categoryId && master.feedCategory[f.categoryId] ? `<br><span class="muted small">${esc(categoryPath(f.categoryId, master.feedCategory))}</span>` : ''}</span>
       <span class="num">TS ${formatPercent(f.dmFraction)}</span></button>`;
   return `
     <section class="card">
@@ -65,8 +66,8 @@ export function renderFeedList(master, showArchived) {
 }
 
 /**
- * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, archived?:boolean}} feed Entwurf
- * @param {{isNew:boolean, problems:string[], usedIn:string[]}} info
+ * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
+ * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>}} info
  */
 export function renderFeedForm(feed, info) {
   return `
@@ -78,6 +79,10 @@ export function renderFeedForm(feed, info) {
           <input name="name" type="text" value="${esc(feed.name ?? '')}" autocomplete="off" required></label>
         <label class="input"><span class="label">TS-Gehalt</span>
           <span class="with-unit"><input name="dmPercent" type="text" inputmode="decimal" value="${inputNumber(feed.dmFraction === undefined ? undefined : feed.dmFraction * 100)}" placeholder="z. B. 32,5"> %</span></label>
+        <label class="input"><span class="label">Kategorie (optional)</span>
+          <select name="categoryId"><option value="">keine</option>${activeEntities(info.categories ?? {})
+            .map((c) => ({ c, path: categoryPath(c.id, info.categories ?? {}) })).sort((a, b) => a.path.localeCompare(b.path, 'de'))
+            .map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === feed.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
         <label class="check"><input name="stockTracked" type="checkbox" ${feed.stockTracked === false ? '' : 'checked'}> Lagerführung (Bestand aus Chargen)</label>
       </form>
       ${info.isNew ? '' : '<p class="muted small">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
@@ -124,5 +129,41 @@ export function renderGroupForm(group, info) {
       <p class="muted small">Die Tierzahl wird beim Start einer Beladung vorgeschlagen und lässt sich dort anpassen.</p>
       <button class="primary big" data-action="save-group">Speichern</button>
       ${info.isNew ? '' : `<button class="secondary big" data-action="archive-group" data-value="${group.archived ? 0 : 1}">${group.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+    </section>`;
+}
+
+// ---------- Kategorien ----------
+
+/** @param {MasterData} master */
+export function renderCategoryList(master) {
+  const cats = activeEntities(master.feedCategory);
+  const depth = (c) => { let d = 0; for (let p = c.parentId; p && master.feedCategory[p] && d < 10; p = master.feedCategory[p].parentId) d++; return d; };
+  const sorted = cats.map((c) => ({ c, path: categoryPath(c.id, master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
+  const count = (id) => activeEntities(master.feed).filter((f) => f.categoryId === id).length;
+  return `
+    <section class="card">
+      <h2>Kategorien</h2>
+      <div class="list">${sorted.length ? sorted.map(({ c }) => `<button class="list-row" data-action="edit-category" data-id="${esc(c.id)}" style="padding-left:${depth(c) * 18}px">
+        <span>${depth(c) ? '└ ' : ''}${esc(c.name)}</span><span class="num muted small">${count(c.id)} Futtermittel</span></button>`).join('') : '<p class="muted">Noch keine Kategorien.</p>'}</div>
+      <button class="primary big" data-action="new-category">Neue Kategorie</button>
+      <p class="muted small">Kategorien fassen Futtermittel zusammen, z. B. Grundfutter › Grassilage mit „3. Schnitt“ und „Ballensilage“. In einer Ration kann dann eine Kategorie-Position stehen: ein TM-Ziel, das frei aus mehreren Futtermitteln geladen wird.</p>
+    </section>`;
+}
+
+/** @param {any} draft @param {{isNew:boolean, problems:string[], master: MasterData}} info */
+export function renderCategoryForm(draft, info) {
+  const others = activeEntities(info.master.feedCategory).filter((c) => c.id !== draft.id)
+    .map((c) => ({ c, path: categoryPath(c.id, info.master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
+  return `
+    <section class="card">
+      <h2>${info.isNew ? 'Neue Kategorie' : esc(draft.name ?? '')}</h2>
+      ${problemList(info.problems)}
+      <div class="form">
+        <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Grassilage"></label>
+        <label class="input"><span class="label">Gehört zu (optional)</span>
+          <select data-bind="parentId"><option value="">keiner (oberste Ebene)</option>${others.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === draft.parentId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
+      </div>
+      <button class="primary big" data-action="save-category">Speichern</button>
+      ${info.isNew ? '' : `<button class="secondary big" data-action="archive-category" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
     </section>`;
 }

@@ -538,14 +538,18 @@ export function summarizeLoading(evaluation, targets) {
     const steps = evaluation.steps.filter((s) => s.kind === 'load' && /** @type {any} */ (s).itemId === t.itemId);
     const actualFmKg = steps.reduce((sum, s) => sum + /** @type {any} */ (s).actualFmKg, 0);
     const actualDmKg = steps.reduce((sum, s) => sum + /** @type {any} */ (s).actualDmKg, 0);
+    // Kategorie-Positionen werden in TM bewertet (ihr FM-Ziel beruht nur auf einem mittleren TS-Gehalt)
+    const basis = t.kind === 'category' ? 'dm' : 'fm';
     return {
       itemId: t.itemId,
+      basis,
       targetFmKg: t.fmKg,
       actualFmKg,
       deviationFmKg: actualFmKg - t.fmKg,
-      deviation: rel(actualFmKg, t.fmKg),
+      deviation: basis === 'dm' ? rel(actualDmKg, t.dmKg) : rel(actualFmKg, t.fmKg),
       targetDmKg: t.dmKg,
       actualDmKg,
+      deviationDmKg: actualDmKg - t.dmKg,
     };
   });
   return {

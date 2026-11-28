@@ -46,8 +46,28 @@ export const demoRation = {
 
 import {
   makeEvent, EVENT_TYPES, masterDataChange, feedingTargets, startLoading, addReading, completeStep, startTimer, stopTimer,
-  buildFeedingCompletedPayload, periodPreset,
+  buildFeedingCompletedPayload, periodPreset, buildManualFeedingPayload, projectMasterData, computeStock,
 } from '../core/index.js';
+
+/** Weitere Futtermittel der Rinder-Demo */
+const heiferFeeds = {
+  ballen1: { id: 'ballen1', name: 'Ballensilage 1. Schnitt', dmFraction: 0.4, categoryId: 'gs' },
+  stroh: { id: 'stroh', name: 'Stroh', dmFraction: 0.86 },
+};
+
+/** Rinder: Grassilage 300 kg TM für 30 Tiere frei aus Fahrsilo und Ballen (Ballen höchstens 150 kg TM), dann 25 kg FM Stroh */
+const heiferRation = {
+  id: 'demo-rinder-r', groupId: 'demo-rinder', name: 'Rinder Grassilage frei', validFrom: '2026-01-01', refusalAllowance: 0, defaultIntervalHours: 24,
+  items: [
+    { kind: 'category', id: 'i-gs', categoryId: 'gs', target: { value: 300, basis: 'dm', per: 'group', referenceAnimalCount: 30 },
+      feeds: [{ feedId: 'gras2' }, { feedId: 'ballen1', max: { value: 150, basis: 'dm', per: 'group', referenceAnimalCount: 30 } }] },
+    { kind: 'feed', id: 'i-stroh', feedId: 'stroh', amount: { value: 25, basis: 'fm', per: 'group', referenceAnimalCount: 30 } },
+  ],
+  sequence: { free: true, timing: false, steps: [
+    { kind: 'load', id: 'r1', itemId: 'i-gs', quantity: { type: 'fixed' } },
+    { kind: 'load', id: 'r2', itemId: 'i-stroh', quantity: { type: 'fixed' } },
+  ] },
+};
 
 const DEMO_DAYS = 21;
 
@@ -74,6 +94,13 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('storage', { id: 'fs1', name: 'Fahrsilo 1', kind: 'bunker', capacityFmKg: 600000, weatherExposed: true });
   md('storage', { id: 'fs2', name: 'Fahrsilo 2', kind: 'bunker', capacityFmKg: 400000, weatherExposed: true });
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });
+  md('storage', { id: 'ballen', name: 'Ballenlager', kind: 'bales' });
+  md('feedCategory', { id: 'grund', name: 'Grundfutter' });
+  md('feedCategory', { id: 'gs', name: 'Grassilage', parentId: 'grund' });
+  for (const f of Object.values(heiferFeeds)) md('feed', { ...f, stockTracked: true });
+  md('feed', { ...demoFeeds.gras2, stockTracked: true, categoryId: 'gs' });
+  md('feedGroup', { id: 'demo-rinder', name: 'Rinder', animalCount: 30 });
+  md('ration', { ...heiferRation, validFrom: start });
 
   const gras1 = ev(EVENT_TYPES.batchStored, at(dayOffset(-170), 12), { feedId: 'gras2', storageId: 'fs1', fmKg: 45000, note: 'Restmenge Altsilo' });
   const gras2 = ev(EVENT_TYPES.batchStored, at(dayOffset(-140), 12), { feedId: 'gras2', storageId: 'fs2', fmKg: 380000, dmFraction: 0.285 });
@@ -116,8 +143,29 @@ export function buildDemoEvents({ today, newId, deviceId }) {
     const payload = buildFeedingCompletedPayload({ ration: { ...demoRation, name: 'Laktierende 2. Schnitt' }, feedsById: demoFeeds, groupName: 'Laktierende', setup, session: s, startedAt: at(day), completedAt });
     ev(EVENT_TYPES.feedingCompleted, completedAt, payload);
   }
+  // Rinder: Grassilage frei aus Fahrsilo und Ballen, danach Stroh; als Ist je Schritt erfasst
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'ballen1', storageId: 'ballen', fmKg: 24000, count: 40, pricePerT: 55, priceProvisional: true });
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'stroh', storageId: 'halle', fmKg: 6000, count: 20, pricePerT: 120 });
+  const allFeeds = { ...demoFeeds, ...heiferFeeds };
+  for (let n = -DEMO_DAYS; n <= -1; n++) {
+    const day = dayOffset(n);
+    const fromBales = Math.round(jitter(n % 3 === 0 ? 300 : 120, 0.1));
+    const gras = Math.round(jitter(300 * 1.0 / 0.285 - (fromBales * 0.4) / 0.285, 0.03));
+    const payload = buildManualFeedingPayload({
+      ration: heiferRation, feedsById: allFeeds, groupName: 'Rinder', completedAt: at(day, 7, 40), newId,
+      setup: { animalCount: 30, refusalAllowance: 0, hours: 24 },
+      amounts: { r1: { gras2: gras, ballen1: fromBales }, r2: Math.round(jitter(25, 0.08)) },
+    });
+    // Am Mischwagen erfasst, nicht nachgetragen
+    delete payload.manual;
+    ev(EVENT_TYPES.feedingCompleted, at(day, 7, 40), payload);
+  }
   ev(EVENT_TYPES.discardRecorded, at(dayOffset(-12), 7, 15), { batchId: gras1.id, feedId: 'gras2', storageId: 'fs1', fmKg: 50, reason: 'Schimmel' });
   ev(EVENT_TYPES.discardRecorded, at(dayOffset(-4), 7, 15), { batchId: gras2.id, feedId: 'gras2', storageId: 'fs2', fmKg: 25, reason: 'Nacherwärmung' });
-  ev(EVENT_TYPES.inventoryCounted, at(dayOffset(-2), 12), { batchId: gras2.id, fmKg: 368000 });
+  // Inventur: gut 1 % weniger als berechnet
+  const atInventory = at(dayOffset(-2), 12);
+  const mdNow = projectMasterData(events);
+  const before = computeStock(events, { feeds: mdNow.feed, storages: mdNow.storage, asOf: atInventory }).batches[gras2.id].remainingFmKg;
+  ev(EVENT_TYPES.inventoryCounted, atInventory, { batchId: gras2.id, fmKg: Math.round((before * 0.988) / 100) * 100 });
   return events;
 }
