@@ -36,6 +36,9 @@ import {
   validateFeedGroup,
   rationsUsingFeed,
   percentToFraction,
+  changeDmFraction,
+  sessionFeeds,
+  feedsInOpenSteps,
 } from '../core/index.js';
 import { renderHistory, renderFeedingDetail, renderBackupCard } from './home.js';
 import { renderMasterDataCard, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
@@ -80,7 +83,7 @@ let feeds = {};
  * @property {Record<string, import('../core/types.js').Feed>} [feeds] Stand der Futtermittel beim Start
  * @property {string} [groupName]
  * @property {import('../core/loading.js').LoadingSession} session
- * @property {{input:string, viewStepId?:string, editingReadingId?:string, selectedFeedId?:string, dismissedReadingId?:string}} ui
+ * @property {{input:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string}} ui
  */
 
 /**
@@ -144,7 +147,7 @@ function syncContext() {
   if (a) {
     // Ältere laufende Beladungen ohne gesicherten Stand liefen mit den Beispieldaten
     ration = a.ration ?? demoRation;
-    feeds = a.feeds ?? demoFeeds;
+    feeds = sessionFeeds(a.session, a.feeds ?? demoFeeds);
     return;
   }
   feeds = state.master.feed;
@@ -414,6 +417,15 @@ function renderLoadStep(e, s, a) {
     ? `<div class="older">${ids.slice(0, -1).map((rid, i) => line(rid, i)).reverse().join('')}</div>`
     : '';
 
+  // TS-Gehalt des (gewählten) Futtermittels, änderbar solange es offene Schritte hat
+  const dmFeedId = isCategory ? selectedFeedId : item?.kind === 'feed' ? item.feedId : undefined;
+  const dmEditable = !!dmFeedId && feedsInOpenSteps(a.session, ration).includes(dmFeedId);
+  const dmButton = dmFeedId
+    ? dmEditable
+      ? `<button class="ts-btn ${a.ui.editingDmFeedId ? 'on' : ''}" data-action="edit-dm" data-feed="${esc(dmFeedId)}">TS ${formatPercent(feeds[dmFeedId].dmFraction)}</button>`
+      : `<span class="ts-btn static">TS ${formatPercent(feeds[dmFeedId].dmFraction)}</span>`
+    : '';
+
   const warning = e.warnings.find((w) => ids.includes(w.readingId)) ? '<p class="message">Die Waage zeigt weniger als vorher. Bitte die Eingabe prüfen.</p>' : '';
 
   const body = `
@@ -422,7 +434,10 @@ function renderLoadStep(e, s, a) {
         <span class="step-no">Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}</span>
         <span class="step-next">${esc(nextStepText(e, s.stepId))}</span>
       </div>
-      <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
+      <div class="feed-row">
+        <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
+        ${dmButton}
+      </div>
       ${feedPicker}
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
       ${barHtml}
@@ -435,19 +450,20 @@ function renderLoadStep(e, s, a) {
   // Dock
   const input = a.ui.input;
   const base = s.scaleBase;
-  const displayLabel = a.ui.editingReadingId ? 'Korrektur' : fine ? 'Menge Feinwaage' : 'Waage';
+  const editingDm = !!a.ui.editingDmFeedId;
+  const displayLabel = editingDm ? 'Neuer TS-Gehalt' : a.ui.editingReadingId ? 'Korrektur' : fine ? 'Menge Feinwaage' : 'Waage';
   const displayValue = input
     ? `<span class="display-value">${esc(input)}</span>`
     : `<span class="display-value placeholder">${fine ? '0' : esc(formatKg(base).replace(' kg', ''))}</span>`;
   const lastId = ids.at(-1);
-  const overlayOpen = !s.done && lastId && lastId !== a.ui.dismissedReadingId && !a.ui.editingReadingId
+  const overlayOpen = !s.done && lastId && lastId !== a.ui.dismissedReadingId && !a.ui.editingReadingId && !editingDm
     && ['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(s.suggestion);
 
   const dock = s.done
     ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-step">Schritt wieder öffnen</button>
         <button class="secondary big" data-action="view-step" data-step="__current">Zum aktuellen Schritt</button></div></div>`
     : `<div class="dock">
-      <div class="display"><span class="label">${displayLabel}</span>${displayValue}<span class="unit">kg</span></div>
+      <div class="display ${editingDm ? 'editing-dm' : ''}"><span class="label">${displayLabel}</span>${displayValue}<span class="unit">${editingDm ? '%' : 'kg'}</span></div>
       <div class="dock-body">
         <div class="dockrow">
           <button class="secondary" data-action="undo" ${ids.length ? '' : 'disabled'}>↶ Letzte löschen</button>
@@ -610,7 +626,13 @@ function handle(el) {
       return update(() => {
         const value = parseInput(a.ui.input);
         if (!Number.isFinite(value)) throw new Error('Bitte eine Zahl eingeben');
-        if (a.ui.editingReadingId) {
+        if (a.ui.editingDmFeedId) {
+          const feedId = a.ui.editingDmFeedId;
+          const dmFraction = percentToFraction(value);
+          a.session = changeDmFraction(a.session, ration, feedId, dmFraction, now());
+          a.ui.editingDmFeedId = undefined;
+          keepDmInMasterData(feedId, dmFraction);
+        } else if (a.ui.editingReadingId) {
           a.session = correctReading(a.session, a.ui.editingReadingId, value);
           a.ui.editingReadingId = undefined;
           a.ui.dismissedReadingId = undefined;
@@ -629,9 +651,10 @@ function handle(el) {
         const target = el.dataset.step;
         a.ui.viewStepId = target === '__current' || target === e.currentStepId ? undefined : target;
         a.ui.editingReadingId = undefined;
+        a.ui.editingDmFeedId = undefined;
         a.ui.input = '';
       });
-    case 'select-feed': return update(() => { a.ui.selectedFeedId = el.dataset.feed; });
+    case 'select-feed': return update(() => { a.ui.selectedFeedId = el.dataset.feed; a.ui.editingDmFeedId = undefined; if (!a.ui.editingReadingId) a.ui.input = ''; });
     case 'dismiss': return update(() => { a.ui.dismissedReadingId = lastId; });
     case 'complete-step':
       return update(() => {
@@ -656,7 +679,16 @@ function handle(el) {
         if (!r) return;
         if (a.ui.editingReadingId === r.id) { a.ui.editingReadingId = undefined; a.ui.input = ''; return; }
         a.ui.editingReadingId = r.id;
+        a.ui.editingDmFeedId = undefined;
         a.ui.input = String(r.value).replace('.', ',');
+      });
+    case 'edit-dm':
+      return update(() => {
+        if (a.ui.editingDmFeedId) { a.ui.editingDmFeedId = undefined; a.ui.input = ''; return; }
+        const feedId = el.dataset.feed ?? '';
+        a.ui.editingReadingId = undefined;
+        a.ui.editingDmFeedId = feedId;
+        a.ui.input = String(Math.round(feeds[feedId].dmFraction * 1000) / 10).replace('.', ',');
       });
     case 'undo': return update(() => { a.session = undoLastReading(a.session); a.ui.editingReadingId = undefined; a.ui.input = ''; });
     case 'confirm-instruction': return update(() => { if (shown) a.session = completeStep(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
@@ -671,6 +703,18 @@ function handle(el) {
 }
 
 // ---------- Stammdaten ----------
+
+/**
+ * Ein in der Beladung geänderter TS-Gehalt gilt auch für künftige Fütterungen: als Stammdaten-Änderung speichern.
+ * @param {string} feedId @param {number} dmFraction
+ */
+function keepDmInMasterData(feedId, dmFraction) {
+  const before = state.master.feed[feedId];
+  if (!before) return; // z. B. ältere Beladung mit Beispieldaten
+  saveMasterData('feed', before, { ...before, dmFraction })
+    .then(reloadEvents)
+    .catch((err) => update(() => { state.message = `TS-Gehalt konnte nicht dauerhaft gespeichert werden: ${err}`; }));
+}
 
 /**
  * Stammdaten-Änderung als Ereignis speichern. Gibt false zurück, wenn sich nichts geändert hat.

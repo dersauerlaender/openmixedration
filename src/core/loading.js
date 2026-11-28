@@ -9,7 +9,7 @@
 // Feinwaage-Eingaben (kind 'direct') sind direkt eingegebene Mengen, z. B. 3,55 kg Frischhaltekonzentrat.
 // Bei cumulative wird angenommen, dass die Mischwagenwaage sie mitwiegt; sie erhöhen den Bezugsstand.
 
-import { fmToDm, dmToFm } from './units.js';
+import { fmToDm, dmToFm, assertDmFraction } from './units.js';
 import { stepTargets } from './sequence.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
@@ -43,6 +43,7 @@ export const FINE_SCALE_LIMIT_KG = 10;
  * @property {number} tolerance z. B. 0.05
  * @property {ScaleReading[]} readings in zeitlicher Reihenfolge
  * @property {Record<string, StepState>} steps
+ * @property {{feedId:string, dmFraction:number, at:string}[]} [dmChanges] während der Beladung geänderte TS-Gehalte
  */
 
 /**
@@ -55,6 +56,55 @@ export function startLoading(options) {
   if (!(tolerance >= 0 && tolerance < 1)) throw new RangeError('Ungültige Toleranz');
   if (options.scaleMode !== 'cumulative' && options.scaleMode !== 'perStep') throw new RangeError('Unbekannter Waagenmodus');
   return { scaleMode: options.scaleMode, startReading: options.startReading ?? 0, tolerance, readings: [], steps: {} };
+}
+
+/**
+ * Futtermittel, die in noch nicht abgeschlossenen Ladeschritten vorkommen (direkt oder in einer Kategorie-Position).
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @returns {string[]}
+ */
+export function feedsInOpenSteps(session, ration) {
+  const ids = new Set();
+  for (const step of ration.sequence.steps) {
+    if (step.kind !== 'load' || session.steps[step.id]?.completedAt) continue;
+    const item = ration.items.find((i) => i.id === step.itemId);
+    if (item?.kind === 'feed') ids.add(item.feedId);
+    if (item?.kind === 'category') item.feeds.forEach((f) => ids.add(f.feedId));
+  }
+  return [...ids];
+}
+
+/**
+ * TS-Gehalt eines Futtermittels während der Beladung ändern. Er gilt für die ganze Fütterung dieses Futtermittels:
+ * Ziele offener Schritte werden neu gerechnet, bereits geladenes FM wird mit dem neuen Wert in TM umgerechnet.
+ * Erlaubt nur, solange das Futtermittel noch einen offenen Ladeschritt hat.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} feedId
+ * @param {number} dmFraction
+ * @param {string} at
+ * @returns {LoadingSession}
+ */
+export function changeDmFraction(session, ration, feedId, dmFraction, at) {
+  const inRation = ration.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId)));
+  if (!inRation) throw new Error('Das Futtermittel ist nicht in dieser Ration');
+  if (!feedsInOpenSteps(session, ration).includes(feedId)) throw new Error('Das Futtermittel ist schon abgeschlossen; erst den Schritt wieder öffnen');
+  assertDmFraction(dmFraction);
+  return { ...session, dmChanges: [...(session.dmChanges ?? []), { feedId, dmFraction, at }] };
+}
+
+/**
+ * Futtermittel mit den in der Beladung geänderten TS-Gehalten. Die übergebenen Objekte bleiben unverändert.
+ * @param {LoadingSession} session
+ * @param {Record<string, Feed>} feedsById
+ * @returns {Record<string, Feed>}
+ */
+export function sessionFeeds(session, feedsById) {
+  if (!session.dmChanges?.length) return feedsById;
+  const result = { ...feedsById };
+  for (const c of session.dmChanges) if (result[c.feedId]) result[c.feedId] = { ...result[c.feedId], dmFraction: c.dmFraction };
+  return result;
 }
 
 /**

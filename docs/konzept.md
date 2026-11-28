@@ -176,8 +176,11 @@ wird, später unter eigener Domain.
   Der aktuelle Stand der Stammdaten wird daraus je Feld berechnet: Es gilt die zuletzt erfasste Änderung, so dass
   Änderungen verschiedener Felder auf zwei Geräten beide erhalten bleiben. Stammdaten werden archiviert statt
   gelöscht; ein Futtermittel, das in einer aktiven Ration steckt, lässt sich nicht archivieren. Eine laufende
-  Beladung arbeitet mit dem Stand von Ration und Futtermitteln beim Start; Änderungen wirken ab der nächsten
-  Fütterung.
+  Beladung arbeitet mit dem Stand von Ration und Futtermitteln beim Start. Ausnahme TS-Gehalt: Er lässt sich am
+  Ladeschritt ändern, solange das Futtermittel noch einen offenen Schritt hat. Der neue Wert gilt dann für die
+  ganze Fütterung dieses Futtermittels (offene Ziele werden neu gerechnet, geladenes FM mit dem neuen Wert in TM
+  umgerechnet), wird mit altem und neuem Wert in der Fütterung festgehalten und gilt auch für künftige Fütterungen.
+  Bei einer FM-Vorgabe ändert sich das FM-Ziel dadurch nicht, nur die TM.
 - **Datensicherung:** vollständige Sicherung als Datei mit Erinnerung; sie ist auch der Weg für den Umzug auf
   eine neue Adresse, weil die Daten an der Adresse der App hängen.
 

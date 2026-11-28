@@ -1,7 +1,7 @@
 // Ereignisse: unveränderliche Bewegungsdaten. Alles Weitere (Historie, Lager, Statistik) wird daraus berechnet.
 
 import { feedingTargets } from './ration.js';
-import { evaluateLoading, readingAmounts, summarizeLoading } from './loading.js';
+import { evaluateLoading, readingAmounts, summarizeLoading, sessionFeeds } from './loading.js';
 import { fmToDm } from './units.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
@@ -70,7 +70,18 @@ export function validateEvent(e) {
  * }} input
  */
 export function buildFeedingCompletedPayload(input) {
-  const { ration, feedsById, setup, session } = input;
+  const { ration, setup, session } = input;
+  // Während der Beladung geänderte TS-Gehalte gelten für die ganze Fütterung
+  const feedsById = sessionFeeds(session, input.feedsById);
+  /** @type {{feedId:string, from:number, to:number, at:string}[]} */
+  const dmChanges = [];
+  /** @type {Record<string, number>} */
+  const current = {};
+  for (const c of session.dmChanges ?? []) {
+    const from = current[c.feedId] ?? input.feedsById[c.feedId]?.dmFraction;
+    dmChanges.push({ feedId: c.feedId, from, to: c.dmFraction, at: c.at });
+    current[c.feedId] = c.dmFraction;
+  }
   const targets = feedingTargets(ration, feedsById, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
   const evaluation = evaluateLoading(session, ration, feedsById, targets);
   if (evaluation.currentStepId !== undefined) throw new Error('Die Beladung hat noch offene Schritte');
@@ -114,6 +125,7 @@ export function buildFeedingCompletedPayload(input) {
     feeds,
     items: summary.items.map((i) => ({ ...i, feedId: /** @type {any} */ (ration.items.find((x) => x.id === i.itemId))?.feedId })),
     steps,
+    dmChanges: dmChanges.length ? dmChanges : undefined,
     totals: summary.total,
   }));
 }

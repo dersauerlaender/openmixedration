@@ -232,3 +232,9 @@ body.loading .badge { display: none; }
 .form .check input { width: 22px; height: 22px; }
 .segmented.groups { flex-wrap: wrap; margin-bottom: 4px; }
 .card > .big + .big { margin-top: 10px; }
+
+.feed-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ts-btn { flex: none; min-height: 34px; padding: 4px 12px; border-radius: 17px; font-size: 15px; font-variant-numeric: tabular-nums; background: var(--surface); border: 1px solid var(--line); }
+.ts-btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.ts-btn.static { display: inline-flex; align-items: center; color: var(--muted); border-style: dashed; }
+.display.editing-dm { border-color: var(--accent); }
