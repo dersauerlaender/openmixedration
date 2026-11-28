@@ -1,0 +1,189 @@
+// Lager: Bestände aus Ereignissen (Einlagerung, Fütterung nach FIFO, Verwurf, Inventur, Storno)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEvent, EVENT_TYPES, computeStock, feedingConsumption, suggestBatchPrice, validateStorage, validateBatch } from '../src/core/index.js';
+
+const close = (actual, expected, eps = 1e-6) =>
+  assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+
+const feeds = {
+  gras: { id: 'gras', name: 'Gras 2. Schnitt', dmFraction: 0.3 },
+  ps: { id: 'ps', name: 'Pressschnitzel', dmFraction: 0.22 },
+  min: { id: 'min', name: 'Mineralfutter', dmFraction: 0.95, stockTracked: false },
+};
+const storages = { fs1: { id: 'fs1', name: 'Fahrsilo 1' }, fs2: { id: 'fs2', name: 'Fahrsilo 2' } };
+
+let n = 0;
+const id = () => `0190b000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+/** Tag im November 2026, 06:00 UTC */
+const day = (d, h = 6) => `2026-11-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00.000Z`;
+const ev = (type, occurredAt, payload, eventId = id()) =>
+  makeEvent({ id: eventId, type, deviceId: 'dev', occurredAt, recordedAt: occurredAt, payload });
+
+const stored = (batchId, d, feedId, storageId, fmKg, extra = {}) => ev(EVENT_TYPES.batchStored, day(d), { feedId, storageId, fmKg, ...extra }, batchId);
+/** Minimale Fütterung: kg FM je Futtermittel */
+function feeding(d, byFeed, eventId = id()) {
+  const items = Object.keys(byFeed).map((feedId) => ({ itemId: `i-${feedId}`, feedId }));
+  const steps = Object.entries(byFeed).map(([feedId, fmKg]) => ({ stepId: `s-${feedId}`, kind: 'load', itemId: `i-${feedId}`, readings: [{ id: id(), fmKg }] }));
+  return ev(EVENT_TYPES.feedingCompleted, day(d, 7), { items, steps, totals: {} }, eventId);
+}
+
+test('feedingConsumption summiert je Futtermittel, auch aus Kategorie-Positionen und geteilten Schritten', () => {
+  const payload = {
+    items: [{ itemId: 'i-gras', feedId: 'gras' }, { itemId: 'i-kat' }],
+    steps: [
+      { kind: 'load', itemId: 'i-gras', readings: [{ fmKg: 320 }, { fmKg: 320 }] },
+      { kind: 'instruction' },
+      { kind: 'load', itemId: 'i-gras', readings: [{ fmKg: 1871 }] },
+      { kind: 'load', itemId: 'i-kat', readings: [{ fmKg: 400, feedId: 'ecken' }, { fmKg: 300, feedId: 'ballen' }, { fmKg: 100, feedId: 'ecken' }] },
+    ],
+  };
+  assert.deepEqual(feedingConsumption(payload), { gras: 2511, ecken: 500, ballen: 300 });
+});
+
+test('Bestand einer Charge: Einlagerung minus Fütterung, in FM und TM', () => {
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 500000), feeding(2, { gras: 2500 }), feeding(3, { gras: 2511 })], { feeds, storages, asOf: day(3, 12) });
+  const b = s.batches.b1;
+  close(b.storedFmKg, 500000);
+  close(b.fedFmKg, 5011);
+  close(b.remainingFmKg, 500000 - 5011);
+  close(b.remainingDmKg, (500000 - 5011) * 0.3);
+  close(s.storages.fs1.remainingFmKg, 500000 - 5011);
+  close(s.feeds.gras.remainingFmKg, 500000 - 5011);
+});
+
+test('FIFO: erst die älteste Charge leeren, dann die nächste', () => {
+  const events = [stored('alt', 1, 'gras', 'fs1', 3000), stored('neu', 2, 'gras', 'fs2', 10000), feeding(3, { gras: 2000 }), feeding(4, { gras: 2000 })];
+  const s = computeStock(events, { feeds, storages, asOf: day(5) });
+  close(s.batches.alt.remainingFmKg, 0);
+  assert.equal(s.batches.alt.empty, true);
+  close(s.batches.neu.remainingFmKg, 9000);
+  close(s.batches.neu.fedFmKg, 1000);
+  // Die Ereignisreihenfolge im Speicher spielt keine Rolle, nur der Zeitpunkt
+  const shuffled = computeStock([...events].reverse(), { feeds, storages, asOf: day(5) });
+  close(shuffled.batches.neu.remainingFmKg, 9000);
+});
+
+test('Eine nachträglich mit älterem Datum eingelagerte Charge wird zuerst verbraucht', () => {
+  const events = [stored('b2', 5, 'gras', 'fs2', 10000), feeding(6, { gras: 1000 }), stored('b1', 1, 'gras', 'fs1', 3000)];
+  const s = computeStock(events, { feeds, storages, asOf: day(7) });
+  close(s.batches.b1.remainingFmKg, 2000);
+  close(s.batches.b2.remainingFmKg, 10000);
+});
+
+test('Verbrauch ohne Bestand wird als „ohne Charge“ geführt, nicht als negativer Bestand', () => {
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 1000), feeding(2, { gras: 1500, ps: 800 })], { feeds, storages, asOf: day(3) });
+  close(s.batches.b1.remainingFmKg, 0);
+  close(s.feeds.gras.unbookedFmKg, 500);
+  close(s.feeds.ps.unbookedFmKg, 800);
+  assert.ok(s.warnings.some((w) => w.feedId === 'gras' && w.code === 'noStock'));
+});
+
+test('Futtermittel ohne Lagerführung werden nicht gebucht', () => {
+  const s = computeStock([feeding(2, { min: 5 })], { feeds, storages, asOf: day(3) });
+  assert.equal(s.feeds.min, undefined);
+  assert.equal(s.warnings.length, 0);
+});
+
+test('Stornierte Fütterungen und stornierte Chargen zählen nicht', () => {
+  const f = feeding(2, { gras: 1000 });
+  const events = [
+    stored('b1', 1, 'gras', 'fs1', 5000),
+    stored('falsch', 1, 'gras', 'fs1', 99999),
+    f,
+    ev(EVENT_TYPES.feedingVoided, day(2, 9), { feedingId: f.id }),
+    ev(EVENT_TYPES.entryVoided, day(2, 9), { eventId: 'falsch', reason: 'doppelt erfasst' }),
+  ];
+  const s = computeStock(events, { feeds, storages, asOf: day(3) });
+  close(s.batches.b1.remainingFmKg, 5000);
+  assert.equal(s.batches.falsch, undefined);
+  close(s.storages.fs1.remainingFmKg, 5000);
+});
+
+test('Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert', () => {
+  const events = [stored('b1', 1, 'gras', 'fs1', 5000), ev(EVENT_TYPES.discardRecorded, day(2), { batchId: 'b1', feedId: 'gras', fmKg: 50, reason: 'Schimmel Anschnitt' }), feeding(3, { gras: 1000 })];
+  const s = computeStock(events, { feeds, storages, asOf: day(4) });
+  close(s.batches.b1.discardedFmKg, 50);
+  close(s.batches.b1.fedFmKg, 1000);
+  close(s.batches.b1.remainingFmKg, 3950);
+});
+
+test('Verwurf ohne Charge geht nach FIFO auf das Futtermittel im gewählten Silo', () => {
+  const events = [stored('a', 1, 'gras', 'fs1', 100), stored('b', 2, 'gras', 'fs2', 1000), stored('c', 3, 'gras', 'fs2', 1000),
+    ev(EVENT_TYPES.discardRecorded, day(4), { feedId: 'gras', storageId: 'fs2', fmKg: 25, reason: 'Nacherwärmung' })];
+  const s = computeStock(events, { feeds, storages, asOf: day(5) });
+  close(s.batches.a.remainingFmKg, 100);
+  close(s.batches.b.discardedFmKg, 25);
+  close(s.batches.c.remainingFmKg, 1000);
+});
+
+test('Inventur setzt den gezählten Bestand und hält die Differenz fest', () => {
+  const events = [stored('b1', 1, 'gras', 'fs1', 5000), feeding(2, { gras: 1000 }), ev(EVENT_TYPES.inventoryCounted, day(3), { batchId: 'b1', fmKg: 3700 }), feeding(4, { gras: 1000 })];
+  const s = computeStock(events, { feeds, storages, asOf: day(5) });
+  close(s.batches.b1.inventoryDiffFmKg, -300);
+  close(s.batches.b1.remainingFmKg, 2700);
+  // Silo leer melden = Inventur mit 0
+  const empty = computeStock([...events, ev(EVENT_TYPES.inventoryCounted, day(5), { batchId: 'b1', fmKg: 0 })], { feeds, storages, asOf: day(6) });
+  assert.equal(empty.batches.b1.empty, true);
+  close(empty.batches.b1.inventoryDiffFmKg, -3000);
+});
+
+test('Ereignisse nach dem Stichtag zählen nicht', () => {
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 5000), feeding(10, { gras: 1000 })], { feeds, storages, asOf: day(5) });
+  close(s.batches.b1.remainingFmKg, 5000);
+});
+
+test('Reichweite aus dem Verbrauch der letzten 7 Tage', () => {
+  const events = [stored('b1', 1, 'gras', 'fs1', 30000)];
+  for (let d = 2; d <= 8; d++) events.push(feeding(d, { gras: 2500 }));
+  const s = computeStock(events, { feeds, storages, asOf: day(8, 12) });
+  close(s.storages.fs1.usePerDayFmKg, 2500);
+  close(s.storages.fs1.remainingFmKg, 30000 - 7 * 2500);
+  close(s.storages.fs1.daysLeft, (30000 - 7 * 2500) / 2500);
+  assert.equal(s.storages.fs1.emptyOn, '2026-11-13');
+  close(s.feeds.gras.usePerDayFmKg, 2500);
+  // ohne Verbrauch keine Reichweite
+  const idle = computeStock([stored('b1', 1, 'gras', 'fs1', 30000)], { feeds, storages, asOf: day(8) });
+  assert.equal(idle.storages.fs1.daysLeft, null);
+  assert.equal(idle.storages.fs1.emptyOn, null);
+});
+
+test('Preis: Vorgängercharge desselben Futtermittels wird vorgeschlagen, Preisänderung gilt', () => {
+  const events = [
+    stored('b1', 1, 'ps', 'fs2', 20000, { pricePerT: 38, priceProvisional: false }),
+    stored('b2', 10, 'ps', 'fs2', 20000, { pricePerT: 40, priceProvisional: true }),
+    stored('g', 12, 'gras', 'fs1', 1000),
+  ];
+  assert.equal(suggestBatchPrice(events, 'ps'), 40);
+  assert.equal(suggestBatchPrice(events, 'gras'), undefined);
+  assert.equal(suggestBatchPrice(events, 'af'), undefined);
+  const changed = [...events, ev(EVENT_TYPES.batchPriceChanged, day(15), { batchId: 'b2', pricePerT: 41.5, provisional: false })];
+  const s = computeStock(changed, { feeds, storages, asOf: day(16) });
+  assert.equal(s.batches.b2.pricePerT, 41.5);
+  assert.equal(s.batches.b2.priceProvisional, false);
+  assert.equal(suggestBatchPrice(changed, 'ps'), 41.5);
+});
+
+test('TM einer Charge: eigener TS-Gehalt der Charge vor dem des Futtermittels', () => {
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 1000, { dmFraction: 0.35 }), stored('b2', 2, 'gras', 'fs1', 1000)], { feeds, storages, asOf: day(3) });
+  close(s.batches.b1.remainingDmKg, 350);
+  close(s.batches.b2.remainingDmKg, 300);
+  close(s.storages.fs1.remainingDmKg, 650);
+});
+
+test('validateStorage und validateBatch', () => {
+  assert.deepEqual(validateStorage({ id: 's', name: 'Fahrsilo 3', kind: 'bunker' }, storages), []);
+  assert.deepEqual(validateStorage({ id: 'fs1', name: 'Fahrsilo 1', kind: 'bunker' }, storages), []); // eigener Name
+  assert.match(validateStorage({ id: 's', name: ' ', kind: 'bunker' }, storages).join(), /Namen/);
+  assert.match(validateStorage({ id: 's', name: 'fahrsilo 1', kind: 'bunker' }, storages).join(), /gibt es schon/);
+  assert.match(validateStorage({ id: 's', name: 'X', kind: 'bunker', capacityFmKg: -1 }, storages).join(), /Kapazität/);
+  const ok = { feedId: 'gras', storageId: 'fs1', fmKg: 1000, date: '2026-11-01' };
+  assert.deepEqual(validateBatch(ok, { feeds, storages, today: '2026-11-28' }), []);
+  assert.match(validateBatch({ ...ok, feedId: '' }, { feeds, storages, today: '2026-11-28' }).join(), /Futtermittel/);
+  assert.match(validateBatch({ ...ok, storageId: 'weg' }, { feeds, storages, today: '2026-11-28' }).join(), /Lagerort/);
+  assert.match(validateBatch({ ...ok, fmKg: 0 }, { feeds, storages, today: '2026-11-28' }).join(), /Menge/);
+  assert.match(validateBatch({ ...ok, date: '2026-12-01' }, { feeds, storages, today: '2026-11-28' }).join(), /Zukunft/);
+  assert.match(validateBatch({ ...ok, dmFraction: 1.4 }, { feeds, storages, today: '2026-11-28' }).join(), /TS-Gehalt/);
+  assert.match(validateBatch({ ...ok, pricePerT: -5 }, { feeds, storages, today: '2026-11-28' }).join(), /Preis/);
+  assert.match(validateBatch({ ...ok, count: 2.5 }, { feeds, storages, today: '2026-11-28' }).join(), /Stückzahl/);
+});

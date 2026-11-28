@@ -17,6 +17,15 @@
  */
 
 /**
+ * @typedef {Object} Storage Silo / Lagerort
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [kind] z. B. 'bunker' (Fahrsilo), 'bales' (Ballenlager), 'tower' (Hochsilo), 'hall', 'tank', 'other'
+ * @property {number} [capacityFmKg]
+ * @property {boolean} [weatherExposed] wetteroffen
+ */
+
+/**
  * @typedef {Object} FeedGroup Futtergruppe
  * @property {string} id
  * @property {string} name

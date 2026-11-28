@@ -11,10 +11,18 @@ export const EVENT_TYPES = /** @type {const} */ ({
   feedingCompleted: 'feeding.completed',
   feedingVoided: 'feeding.voided',
   masterDataChanged: 'masterdata.changed',
+  batchStored: 'batch.stored',
+  batchPriceChanged: 'batch.priceChanged',
+  discardRecorded: 'discard.recorded',
+  inventoryCounted: 'inventory.counted',
+  entryVoided: 'entry.voided',
 });
 
 /** Aktuelle Schemaversion je Ereignistyp */
-export const SCHEMA_VERSIONS = { 'feeding.completed': 1, 'feeding.voided': 1, 'masterdata.changed': 1 };
+export const SCHEMA_VERSIONS = {
+  'feeding.completed': 1, 'feeding.voided': 1, 'masterdata.changed': 1,
+  'batch.stored': 1, 'batch.priceChanged': 1, 'discard.recorded': 1, 'inventory.counted': 1, 'entry.voided': 1,
+};
 
 /**
  * @typedef {Object} OmrEvent

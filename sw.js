@@ -8,7 +8,7 @@
 //
 // Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-0.5.0';
+const VERSION = 'omr-shell-0.6.0';
 
 const SHELL = [
   './',
@@ -38,6 +38,7 @@ const SHELL = [
   'src/core/rationedit.js',
   'src/app/version.js',
   'src/app/shell.js',
+  'src/core/stock.js',
 ];
 
 self.addEventListener('install', (event) => {

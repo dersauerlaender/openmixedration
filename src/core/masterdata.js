@@ -8,7 +8,7 @@ import { stableStringify } from './backup.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
-export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration']);
+export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage']);
 
 /** @typedef {typeof MASTER_DATA_ENTITIES[number]} MasterDataEntity */
 
@@ -32,6 +32,7 @@ export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory
  * @property {Record<string, import('./types.js').FeedCategory & {archived?:boolean}>} feedCategory
  * @property {Record<string, import('./types.js').FeedGroup & {archived?:boolean}>} feedGroup
  * @property {Record<string, import('./types.js').Ration & {archived?:boolean}>} ration
+ * @property {Record<string, import('./types.js').Storage & {archived?:boolean}>} storage
  */
 
 /**
@@ -187,4 +188,18 @@ export function rationStatus(rations, ration, date) {
   if (ration.archived) return 'archived';
   if (ration.validFrom > date) return 'future';
   return activeRation(rations, ration.groupId, date)?.id === ration.id ? 'active' : 'past';
+}
+
+/**
+ * Prüft einen Lagerort vor dem Speichern. Leere Liste = in Ordnung.
+ * @param {import('./types.js').Storage} storage
+ * @param {Record<string, import('./types.js').Storage & {archived?:boolean}>} storages alle Lagerorte
+ * @returns {string[]}
+ */
+export function validateStorage(storage, storages) {
+  const problems = checkName(storage, storages, 'Einen Lagerort');
+  if (storage.capacityFmKg !== undefined && !(Number.isFinite(storage.capacityFmKg) && storage.capacityFmKg > 0)) {
+    problems.push('Die Kapazität muss größer als 0 sein oder leer bleiben.');
+  }
+  return problems;
 }

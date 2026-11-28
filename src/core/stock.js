@@ -1,0 +1,232 @@
+// Lager: Bestände je Charge, Lagerort und Futtermittel, immer aus Ereignissen berechnet.
+// Einlagerung legt eine Charge an (ID der Charge = ID des Ereignisses). Fütterungen entnehmen nach FIFO
+// (älteste Charge des Futtermittels zuerst), Verwurf mindert den Bestand ohne als gefüttert zu zählen,
+// Inventur setzt den gezählten Bestand. Stornierte Einträge zählen nicht.
+
+/** @typedef {import('./events.js').OmrEvent} OmrEvent */
+/** @typedef {import('./types.js').Feed} Feed */
+
+const EPS = 1e-6;
+const DAY_MS = 86_400_000;
+
+/**
+ * @typedef {Object} BatchStock
+ * @property {string} id
+ * @property {string} feedId
+ * @property {string} storageId
+ * @property {string} storedAt
+ * @property {number} storedFmKg
+ * @property {number} [count] Stückzahl, z. B. Ballen
+ * @property {number} [dmFraction] TS-Gehalt der Charge, sonst der des Futtermittels
+ * @property {number} [pricePerT] € je t FM
+ * @property {boolean} [priceProvisional]
+ * @property {string} [note]
+ * @property {number} fedFmKg
+ * @property {number} discardedFmKg
+ * @property {number} inventoryDiffFmKg gezählt minus berechnet, aufsummiert
+ * @property {number} remainingFmKg
+ * @property {number} remainingDmKg
+ * @property {boolean} empty
+ */
+
+/**
+ * Verbrauch einer Fütterung in kg FM je Futtermittel (aus allen Waageneingaben).
+ * @param {any} payload Inhalt eines Ereignisses feeding.completed
+ * @returns {Record<string, number>}
+ */
+export function feedingConsumption(payload) {
+  /** @type {Record<string, string>} */
+  const feedOfItem = Object.fromEntries((payload.items ?? []).filter((i) => i.feedId).map((i) => [i.itemId, i.feedId]));
+  /** @type {Record<string, number>} */
+  const result = {};
+  for (const step of payload.steps ?? []) {
+    if (step.kind !== 'load') continue;
+    for (const r of step.readings ?? []) {
+      const feedId = r.feedId ?? feedOfItem[step.itemId];
+      if (!feedId) continue;
+      result[feedId] = (result[feedId] ?? 0) + (r.fmKg ?? 0);
+    }
+  }
+  return result;
+}
+
+/** @param {OmrEvent} a @param {OmrEvent} b */
+const chronological = (a, b) =>
+  a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
+/** Datum (YYYY-MM-DD) in Europe/Berlin @param {number} ms */
+const localDate = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date(ms));
+
+/** IDs stornierter Ereignisse @param {OmrEvent[]} events */
+export function voidedIds(events) {
+  const ids = new Set();
+  for (const e of events) {
+    if (e.type === 'entry.voided') ids.add(e.payload.eventId);
+    if (e.type === 'feeding.voided') ids.add(e.payload.feedingId);
+  }
+  return ids;
+}
+
+/**
+ * Lagerbestände zum Stichtag.
+ * @param {OmrEvent[]} events
+ * @param {{feeds: Record<string, Feed & {archived?:boolean}>, storages: Record<string, {id:string, name:string}>, asOf: string, rangeDays?: number}} options
+ */
+export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
+  const voided = voidedIds(events);
+  const tracked = (feedId) => feeds[feedId]?.stockTracked !== false;
+  const relevant = events
+    .filter((e) => !voided.has(e.id) && e.occurredAt <= asOf)
+    .filter((e) => ['batch.stored', 'batch.priceChanged', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
+    .sort(chronological);
+
+  /** @type {Record<string, BatchStock>} */
+  const batches = {};
+  /** @type {Record<string, {unbookedFmKg:number, consumedFmKg:{at:string, fmKg:number}[]}>} */
+  const feedInfo = {};
+  /** Entnahmen je Lagerort mit Zeitpunkt (für die Reichweite) @type {Record<string, {at:string, fmKg:number}[]>} */
+  const withdrawals = {};
+  /** @type {{code:'noStock'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
+  const warnings = [];
+  const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, consumedFmKg: [] });
+
+  /** Offene Chargen eines Futtermittels in FIFO-Reihenfolge @param {string} feedId @param {string} [storageId] */
+  const fifo = (feedId, storageId) =>
+    Object.values(batches)
+      .filter((b) => b.feedId === feedId && (!storageId || b.storageId === storageId) && b.remainingFmKg > EPS)
+      .sort((a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
+
+  /**
+   * Menge nach FIFO entnehmen. Gibt den Rest zurück, für den kein Bestand da war.
+   * @param {string} feedId @param {number} fmKg @param {'fedFmKg'|'discardedFmKg'} field @param {string} at @param {string} [storageId]
+   */
+  const take = (feedId, fmKg, field, at, storageId) => {
+    let rest = fmKg;
+    for (const b of fifo(feedId, storageId)) {
+      if (rest <= EPS) break;
+      const amount = Math.min(rest, b.remainingFmKg);
+      b[field] += amount;
+      b.remainingFmKg -= amount;
+      rest -= amount;
+      (withdrawals[b.storageId] ??= []).push({ at, fmKg: amount });
+    }
+    return rest > EPS ? rest : 0;
+  };
+
+  for (const e of relevant) {
+    const p = e.payload;
+    if (e.type === 'batch.stored') {
+      batches[e.id] = {
+        id: e.id, feedId: p.feedId, storageId: p.storageId, storedAt: e.occurredAt, storedFmKg: p.fmKg,
+        count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, priceProvisional: p.priceProvisional, note: p.note,
+        fedFmKg: 0, discardedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: 0, empty: false,
+      };
+    } else if (e.type === 'batch.priceChanged') {
+      const b = batches[p.batchId];
+      if (b) { b.pricePerT = p.pricePerT; b.priceProvisional = p.provisional; }
+    } else if (e.type === 'feeding.completed') {
+      for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
+        if (!tracked(feedId) || fmKg <= EPS) continue;
+        infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg });
+        const rest = take(feedId, fmKg, 'fedFmKg', e.occurredAt);
+        if (rest) {
+          infoOf(feedId).unbookedFmKg += rest;
+          warnings.push({ code: 'noStock', feedId, fmKg: rest, at: e.occurredAt });
+        }
+      }
+    } else if (e.type === 'discard.recorded') {
+      const b = p.batchId ? batches[p.batchId] : undefined;
+      if (b) {
+        b.discardedFmKg += p.fmKg;
+        b.remainingFmKg = Math.max(0, b.remainingFmKg - p.fmKg);
+        (withdrawals[b.storageId] ??= []).push({ at: e.occurredAt, fmKg: p.fmKg });
+      } else {
+        const rest = take(p.feedId, p.fmKg, 'discardedFmKg', e.occurredAt, p.storageId);
+        if (rest) warnings.push({ code: 'noBatchForDiscard', feedId: p.feedId, fmKg: rest, at: e.occurredAt });
+      }
+    } else if (e.type === 'inventory.counted') {
+      const b = batches[p.batchId];
+      if (b) {
+        b.inventoryDiffFmKg += p.fmKg - b.remainingFmKg;
+        b.remainingFmKg = p.fmKg;
+      }
+    }
+  }
+
+  // Reichweite: Entnahmen der letzten rangeDays Tage bis zum Stichtag
+  const asOfMs = Date.parse(asOf);
+  const from = asOfMs - rangeDays * DAY_MS;
+  const perDay = (list) => list.filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0) / rangeDays;
+  const range = (remaining, use) => {
+    if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
+    const daysLeft = remaining / use;
+    return { daysLeft, emptyOn: localDate(asOfMs + daysLeft * DAY_MS) };
+  };
+
+  const dmOf = (b) => b.remainingFmKg * (b.dmFraction ?? feeds[b.feedId]?.dmFraction ?? 0);
+  for (const b of Object.values(batches)) {
+    b.remainingDmKg = dmOf(b);
+    b.empty = b.remainingFmKg <= EPS;
+  }
+
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, batchIds:string[], usePerDayFmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
+  const byStorage = {};
+  for (const storageId of new Set([...Object.keys(storages), ...Object.values(batches).map((b) => b.storageId)])) {
+    const list = Object.values(batches).filter((b) => b.storageId === storageId);
+    const remainingFmKg = list.reduce((s, b) => s + b.remainingFmKg, 0);
+    const use = perDay(withdrawals[storageId] ?? []);
+    byStorage[storageId] = {
+      remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
+      batchIds: list.sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1)).map((b) => b.id),
+      usePerDayFmKg: use, ...range(remainingFmKg, use),
+    };
+  }
+
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, usePerDayFmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
+  const byFeed = {};
+  for (const feedId of new Set([...Object.values(batches).map((b) => b.feedId), ...Object.keys(feedInfo)])) {
+    const list = Object.values(batches).filter((b) => b.feedId === feedId);
+    const remainingFmKg = list.reduce((s, b) => s + b.remainingFmKg, 0);
+    const use = perDay(feedInfo[feedId]?.consumedFmKg ?? []);
+    byFeed[feedId] = {
+      remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
+      unbookedFmKg: feedInfo[feedId]?.unbookedFmKg ?? 0, usePerDayFmKg: use, ...range(remainingFmKg, use),
+    };
+  }
+
+  return { batches, storages: byStorage, feeds: byFeed, warnings };
+}
+
+/**
+ * Preisvorschlag für eine neue Charge: der aktuelle Preis der zuletzt eingelagerten Charge desselben Futtermittels.
+ * @param {OmrEvent[]} events
+ * @param {string} feedId
+ * @returns {number|undefined}
+ */
+export function suggestBatchPrice(events, feedId) {
+  const voided = voidedIds(events);
+  const valid = events.filter((e) => !voided.has(e.id));
+  const last = valid.filter((e) => e.type === 'batch.stored' && e.payload.feedId === feedId && e.payload.pricePerT !== undefined).sort(chronological).at(-1);
+  if (!last) return undefined;
+  const change = valid.filter((e) => e.type === 'batch.priceChanged' && e.payload.batchId === last.id).sort(chronological).at(-1);
+  return change ? change.payload.pricePerT : last.payload.pricePerT;
+}
+
+/**
+ * Prüft eine neue Charge vor dem Speichern. Leere Liste = in Ordnung.
+ * @param {{feedId:string, storageId:string, fmKg:number, date:string, count?:number, dmFraction?:number, pricePerT?:number}} batch
+ * @param {{feeds: Record<string, Feed>, storages: Record<string, {id:string}>, today: string}} context
+ * @returns {string[]}
+ */
+export function validateBatch(batch, { feeds, storages, today }) {
+  const problems = [];
+  if (!feeds[batch.feedId]) problems.push('Bitte ein Futtermittel auswählen.');
+  if (!storages[batch.storageId]) problems.push('Bitte einen Lagerort auswählen.');
+  if (!(Number.isFinite(batch.fmKg) && batch.fmKg > 0)) problems.push('Die Menge muss größer als 0 sein.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(batch.date ?? '')) problems.push('Bitte ein Datum eingeben.');
+  else if (batch.date > today) problems.push('Das Datum darf nicht in der Zukunft liegen.');
+  if (batch.count !== undefined && !(Number.isInteger(batch.count) && batch.count >= 1)) problems.push('Die Stückzahl muss eine ganze Zahl ab 1 sein.');
+  if (batch.dmFraction !== undefined && !(Number.isFinite(batch.dmFraction) && batch.dmFraction > 0 && batch.dmFraction <= 1)) problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
+  if (batch.pricePerT !== undefined && !(Number.isFinite(batch.pricePerT) && batch.pricePerT >= 0)) problems.push('Der Preis darf nicht negativ sein.');
+  return problems;
+}
