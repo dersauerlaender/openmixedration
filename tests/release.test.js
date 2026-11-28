@@ -28,3 +28,12 @@ test('Alle Dateien der App sind im Offline-Cache', () => {
     }
   }
 });
+
+test('Die Auslieferung kopiert alle Dateien des Offline-Caches', () => {
+  const workflow = read('.github/workflows/pages.yml');
+  const copied = workflow.match(/cp -r ([^\n]+) _site\//)?.[1].split(/\s+/) ?? [];
+  for (const f of [...shell.filter((x) => x !== './'), 'version.json']) {
+    const top = f.split('/')[0];
+    assert.ok(copied.includes(top), `wird nicht ausgeliefert: ${f}`);
+  }
+});
