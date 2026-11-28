@@ -1,0 +1,210 @@
+# OpenMixedRation – Konzept
+
+Stand 28.11.2026. Abgeleitet aus dem Konzeptdokument, das im Austausch mit Christian Osebold entstanden ist.
+Bei Änderungen am Konzept wird diese Datei mit angepasst.
+
+## Ziel und Abgrenzung
+
+Die App dokumentiert, was tatsächlich gefüttert wurde: über eine dynamische Ladeliste am Mischwagen, offline auf
+dem Smartphone. Sie ist ein offenes Gegenstück zu kommerziellen Lösungen wie Fodjan und wird als
+Open-Source-Projekt auf GitHub entwickelt. Gerechnet wird konsequent auf Basis der Trockenmasse.
+
+**Im Fokus der ersten Stufen:**
+
+- Futtergruppen, Rationen mit Gültigkeitszeitraum, Beladereihenfolge mit Soll/Ist
+- TS-Messung und TM-Aufnahme
+- Lager mit Silos und Chargen, Verbrauch und Reichweite
+- Abgleich mehrerer Geräte ohne Server
+
+**Bewusst später:** Nährstoffbewertung, echte Rationsberechnung, Fütterungsberater, Herdenmanagement-Anbindung,
+Wetterdaten, Rollen und Rechte, Waagenanbindung.
+
+## Fachliches Modell
+
+Jede Futtergruppe hat zu jedem Zeitpunkt genau eine aktive Ration. Alte Rationen bleiben mit ihrem
+Fütterungszeitraum erhalten.
+
+**Futtergruppe:** Name, aktuelle Tierzahl. Später Tierkategorie und Leistungsstufe.
+
+**Ration:** gehört zu einer Gruppe, hat Startdatum (auch in der Zukunft) und Enddatum. Wird eine neue Ration mit
+Start angelegt, endet die bisherige automatisch am Vortag. Später: Übergangsphase über N Tage, in der die
+Ladeliste anteilig aus Ration A und B gemischt wird.
+
+**Kategorie-Position:** Eine Rationsposition kann statt eines Futtermittels eine Futtermittelkategorie mit
+Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgelegten aktiven Futtermitteln
+(„Futterreste Milchvieh“, „3. Schnitt“, „5. Schnitt“). Das Mischungsverhältnis ist frei. Je Futtermittel sind
+Mindest- und Höchstmengen möglich. Beim Speichern gilt: Summe der Mindestmengen ≤ Ziel ≤ Summe der Höchstmengen.
+Kategorien sind hierarchisch, z. B. Grundfutter › Grassilage.
+
+**Neue Ration aus bestehender:** Eine Ration lässt sich samt Beladereihenfolge kopieren. „Futtermittel
+austauschen“ ersetzt ein Futtermittel in Ration und Beladereihenfolge auf einmal.
+
+**Bestandteile einer Ration:**
+
+| Bestandteil | Pflicht | Inhalt | Erste Stufe |
+| --- | --- | --- | --- |
+| Mischration | ja | Futtermittel/Kategorien mit Menge und Beladereihenfolge, auch eine andere Ration als Baustein | voll |
+| Kraftfutterstation | nein, nur PMR | kraftfutterartige Futtermittel | Durchschnitt kg/Kuh/Tag |
+| Weide | nein | Weidezeit, Aufwuchsqualität in Stufen, geschätzte Aufnahme | einfache Schätzung |
+
+**Bezugsgrößen:** Standard ist kg TM pro Tier und Tag. Eingabe auch in FM, pro Gruppe oder je 1000 kg FM
+Mischung. Intern wird pro Tier gespeichert; „pro Gruppe“ wird über die Referenz-Tierzahl umgerechnet, damit
+jede Ration mit der aktuellen Tierzahl skaliert. Alle Mengen, auch Mindest- und Höchstmengen, können in FM
+eingegeben werden; gerechnet wird intern in TM.
+
+**Futtermittel:** TS-Gehalt, Kategorie, Lagerführung ja/nein, Standardpreis, später Inhaltsstoffe. Aus eigener
+Anlage, CSV-Import (Mustertabelle) oder später aus einer Community-Datenbank.
+
+## Fütterungsablauf
+
+Aus Ration, Tierzahl, Restfutter-Zuschlag und Fütterungen pro Tag entsteht das Soll in kg FM.
+
+1. Gruppe wählen. Tierzahl, Restfutter-% und weitere Angaben werden aus der letzten Fütterung vorgeschlagen.
+2. Optional weitere Gruppen hinzufügen, die mitgefüttert werden (gleiche Ration oder Ration als Baustein).
+3. Beladereihenfolge Schritt für Schritt abarbeiten; nach jeder Schaufel wird der Waagenstand eingetippt.
+4. Frei vor- und zurückblättern, eingegebene Werte bleiben stehen.
+5. Zusammenfassung mit Soll/Ist je Futtermittel und gesamt, in FM und TM, von dort zurück zur Korrektur.
+6. Abschließen oder Abbrechen. Erst dann endet die Fütterung; der Zustand übersteht App-Wechsel und Neustart.
+
+**Waagenmodi:**
+
+- **Einfache Waage** (`cumulative`): Eingabe = Anzeige der Waage, Ziel = „Laden bis“. Die Waage zeigt immer das
+  Gewicht im Wagen; nach einer Teilentladung die Restmenge. Ist der Wagen vor dem Laden nicht leer, startet
+  „Laden bis“ bei der aktuellen Anzeige.
+- **Additionswaage, programmierbar** (`perStep`): Die Waage startet je Futtermittel bei 0; Eingabe = Menge des
+  Futtermittels.
+
+**Rundung und Kleinstmengen:** Zielgewichte werden auf den Anzeigeschritt der Waage gerundet (Standard 5 kg).
+Intern bleibt das genaue Soll. Mengen unter 10 kg werden genau angegeben und als Feinwaage-Position markiert,
+z. B. Frischhaltekonzentrat mit 1 kg je 1000 kg FM Mischung.
+
+**Kombinierte Fütterung (später):** z. B. Milchkühe und Trockensteher mit gemeinsamer Basismischung, Entladeschritt
+„bei Milchkühen entladen bis X kg“, danach Stroh für die Trockensteher. Ist-Mengen werden anteilig verbucht.
+
+**Futterreste:** optional zurückwiegen; sie können als Futtermittel „Futterreste Gruppe X“ mit Ausweichfuttermittel
+und Austauschfaktor in einer anderen Ration stehen.
+
+**Freie Beladung:** ergibt sich aus einer Kategorie-Position mit der Reihenfolge „frei“, z. B. Rinder:
+Grassilage ca. 1000 kg FM aus Hauptsilo und Ballensilage im Wechsel, danach fest 25 kg Stroh.
+
+**Verwurf während der Fütterung:** jederzeit buchbar mit Charge, geschätzter Menge in kg (Schnellwahl 10, 25,
+50, 100 kg) und Grund. Die Fütterung bleibt offen. Verwurf mindert das Lager, zählt aber nicht als gefüttert.
+
+**Nachträglich buchen:** Fütterungen für vergangene Tage nachtragen; abgeschlossene Fütterungen über
+Korrektur-Ereignisse ändern, das Original bleibt sichtbar. Fütterungen in der Zukunft sind nicht möglich.
+
+## Beladereihenfolge und Erfassung je Schaufel
+
+Jede Ration hat eine feste Beladereihenfolge. „Frei“ muss ausdrücklich eingestellt werden und gilt nur innerhalb
+einer Kategorie-Position.
+
+| Schritt | Inhalt | Beispiel |
+| --- | --- | --- |
+| Ladeschritt | Futtermittel oder Kategorie; Menge fest, als Bereich oder als Rest bis zum Gesamtziel | Grassilage 500–700 kg FM |
+| Anweisung | Text, muss vor dem Weiterladen bestätigt werden | Mischschnecke an, Zapfwelle 520 U/min |
+| Zeitschritt | Dauer mit Timer, optional Mindest- und Höchstzeit | Nachmischen 10 min |
+
+Ein Futtermittel kann auf mehrere Ladeschritte verteilt werden; der letzte Teil rechnet mit dem Ist der
+vorherigen. Die Zeitmessung lässt sich je Beladereihenfolge einschalten.
+
+Beispielablauf Laktierende: Grassilage 500–700 kg (geladen 640 kg), Frischhaltekonzentrat, Grassilage Rest
+(2499,5 − 640 = 1859,5 kg), Pressschnitzel, Ausgleichsfutter, Anweisung Mischschnecke, Nachmischen 10 min.
+
+**Erfassung je Schaufel:** Nach jeder Schaufel wird der aktuelle Waagenstand eingetippt. Das aktuelle
+Futtermittel ist in einer Leiste vorausgewählt. Die Differenz zur letzten Eingabe gehört zu diesem
+Futtermittel. Jede Eingabe hat einen Zeitstempel und lässt sich korrigieren oder rückgängig machen.
+
+**Vorschläge nach jeder Eingabe** (Toleranz 5 %, einstellbar; bei einem Bereich gilt der Bereich als Soll):
+
+| Stand des Schritts | Vorschlag |
+| --- | --- |
+| mehr als 5 % unter Soll | weiterladen |
+| bis 5 % unter Soll | Schritt abschließen oder nachladen |
+| bis 5 % über Soll | sofort weiter zum nächsten Schritt oder Eingabe korrigieren |
+| mehr als 5 % über Soll | Schaufel dem nächsten Schritt zuordnen, Eingabe korrigieren oder Überladung übernehmen |
+
+Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehlende Mindestmengen.
+
+## TS-Messung, Lager und Auswertungen
+
+Lagerbestände werden nie gespeichert, sondern aus Einlagerungen, Fütterungen, Verwurf und Inventur berechnet.
+
+**TS-Messung:** per Fritteuse oder Mikrowelle aus Nass- und Trockengewicht, mit Erinnerung je Futtermittel.
+Jede Fütterung speichert den damals gültigen TS-Wert; eine neue Messung kann nachvollziehbar rückwirkend gelten.
+
+**Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
+Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
+
+**Preise:** Beim Anlegen wird der Preis der Vorgängercharge vorgeschlagen und als vorläufig markiert; er lässt
+sich später ändern, die Kosten rechnen sich dann neu.
+
+**Auswertungen:** verfütterte Mengen in FM und TM je Futtermittel, Gruppe und Zeitraum; TM-Aufnahme je Tier;
+Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;
+Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
+
+## Technische Architektur
+
+Die App ist eine installierbare Web-App (PWA), die komplett offline läuft und über GitHub Pages ausgeliefert
+wird, später unter eigener Domain.
+
+- **Rechenkern** in `src/core`: reine Funktionen, ohne Abhängigkeiten, mit automatischen Tests.
+- **Daten** im Browserspeicher (IndexedDB) mit dauerhaftem Speicher und Namen mit Präfix `omr-`.
+- **Ereignismodell:** Bewegungsdaten sind unveränderliche Ereignisse; Zusammenführen heißt, fehlende Ereignisse
+  übernehmen. Stammdaten-Änderungen werden ebenfalls als Ereignisse geführt und beim Abgleich bestätigt.
+- **Datensicherung:** vollständige Sicherung als Datei mit Erinnerung; sie ist auch der Weg für den Umzug auf
+  eine neue Adresse, weil die Daten an der Adresse der App hängen.
+
+**Sync-Ziele** (alle mit demselben versionierten, optional verschlüsselten Format; niemand wird gebunden):
+
+| Sync-Ziel | Für wen | Stufe |
+| --- | --- | --- |
+| Sync-Datei teilen (WhatsApp, Mail) | alle | 2 |
+| Ordner auf dem PC, automatisch (Desktop-Chrome) | Stall-PC | 2 |
+| eigene Cloud per WebDAV (Nextcloud, NAS) | Selbstverwalter | 2 |
+| Hof-Server im eigenen Netz, liefert die App selbst aus | Bastler | 4 |
+| EU-Cloud als bezahlter Dienst, Ende-zu-Ende-verschlüsselt | normale Nutzer | später |
+
+**Technische Risiken:** Gelöschte Browserdaten (Gegenmittel: dauerhafter Speicher, Sicherungserinnerung). Eine
+https-Seite darf keinen http-Server im Hofnetz ansprechen; der Hof-Server liefert die App deshalb selbst aus und
+braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freigabe.
+
+## Datenmodell
+
+| Objekt | Art | Wichtige Felder |
+| --- | --- | --- |
+| Betrieb | Stammdaten | Betriebs-ID, Name, Geräte, Waagenmodus, Waagenschritt |
+| Futtergruppe | Stammdaten | Name, Tierzahl |
+| Futtermittel | Stammdaten | Name, Kategorie, TS-Gehalt, Lagerführung, Standardpreis |
+| Futtermittelkategorie | Stammdaten | Name, übergeordnete Kategorie |
+| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Fütterungen pro Tag, Positionen, Beladereihenfolge |
+| Rationsposition | Stammdaten | Futtermittel, Kategorie mit aktiven Futtermitteln und Min/Max, oder Ration als Baustein; Menge mit Bezug |
+| Beladeschritt | Stammdaten | Position, Art (Laden, Anweisung, Zeit), Menge (fest, Bereich, Rest), Text, Zeitziele |
+| Silo | Stammdaten | Name, Art, Kapazität, wetteroffen |
+| Charge eingelagert | Ereignis | Futtermittel, Silo, Menge FM, Stückzahl, TS-Gehalt, Preis €/t, Datum |
+| Fütterung abgeschlossen | Ereignis | Gruppen, Tierzahl, Zuschlag, Schritte mit Soll/Ist/TS, Waagenstände mit Zeitstempel, Chargen |
+| Rückwiegung | Ereignis | Gruppe, Datum, Restmenge |
+| TS-Messung | Ereignis | Futtermittel oder Charge, Nass- und Trockengewicht, gültig ab |
+| Inventur | Ereignis | Silo oder Charge, gezählte Menge |
+| Verwurf | Ereignis | Charge oder Silo, geschätzte Menge, Grund, optional laufende Fütterung |
+| Preisänderung | Ereignis | Charge, neuer Preis, vorläufig/endgültig |
+| Storno, Korrektur | Ereignis | Verweis auf das Ereignis, Grund |
+| Stammdaten-Änderung | Ereignis | Objekt, Feld, alter und neuer Wert, Gerät |
+
+## Ausbaustufen
+
+1. **Grundgerüst:** Repository, Rechenkern mit Tests, lauffähige Web-App auf GitHub Pages.
+2. **Stufe 1 – Fütterung und Lager:** Gruppen, Futtermittel, Rationen mit allen Bezügen, Kategorie-Positionen,
+   Beladereihenfolge, Erfassung je Schaufel in beiden Waagenmodi, Ration kopieren, Historie mit Storno, freie
+   Fütterung, Nachbuchung, Silos, Chargen mit Preis, FIFO, Verwurf, Auswertungen in FM und TM, Reichweite,
+   Sicherung als Datei mit Erinnerung.
+3. **Stufe 2 – Mehrere Geräte und TS:** Abgleich per Sync-Datei, Ordner, WebDAV; TS-Messung mit Erinnerung.
+4. **Stufe 3 – Erweiterte Fütterung:** kombinierte Fütterung, Ration als Baustein, Futterreste mit Austausch,
+   Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang.
+5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel.
+6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
+   Community-Datenbank, Rationskosten, eigene Domain, EU-Cloud, Waagenanbindung.
+
+## Open Source
+
+Lizenz AGPL-3.0. Beiträge anderer später über eine Beitragsvereinbarung, damit zusätzliche Lizenzmodelle möglich
+bleiben. Keine Daten aus geschützten Futterwerttabellen.
