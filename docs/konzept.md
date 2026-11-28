@@ -134,8 +134,10 @@ Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehl
 - Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM.
 - Ein Rest-Schritt rechnet mit dem Ist der vorherigen Schritte; ist dort noch nichts geladen, mit deren Plan
   (feste Menge oder Mitte des Bereichs).
-- Feinwaage-Mengen (unter 10 kg) werden direkt eingegeben. Bei der einfachen Waage wird angenommen, dass die
-  Mischwagenwaage sie mitwiegt; der nächste Waagenstand wird um diese Menge bereinigt.
+- Feinwaage-Mengen (unter 10 kg) werden direkt eingegeben. Die Mischwagenwaage wiegt sie mit, zeigt sie aber nur
+  in ihren Schritten an (z. B. 5 kg). Bei der einfachen Waage wird der nächste Waagenstand deshalb um die genau
+  eingegebene Menge bereinigt; die Rundung der Waage (bei 5-kg-Schritten höchstens ±2,5 kg) steckt ohnehin in
+  jeder Schaufel.
 - Ein sinkender Waagenstand bei der einfachen Waage wird als Warnung gemeldet.
 
 ## TS-Messung, Lager und Auswertungen
