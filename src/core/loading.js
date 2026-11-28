@@ -235,6 +235,23 @@ export function readingAmounts(session) {
 }
 
 /**
+ * Erwartete Anzeige der Waage jetzt, als Bezug für „Laden bis“.
+ * - cumulative: letzter Waagenstand plus seither direkt eingegebene Mengen (Startstand, wenn noch nichts geladen)
+ * - perStep: letzter Waagenstand im angegebenen Schritt, sonst 0
+ * @param {LoadingSession} session
+ * @param {string} [stepId]
+ */
+export function scaleBase(session, stepId) {
+  if (session.scaleMode === 'cumulative') {
+    let base = session.startReading;
+    for (const r of session.readings) base = r.kind === 'direct' ? base + r.value : r.value;
+    return base;
+  }
+  const last = [...session.readings].reverse().find((r) => r.stepId === stepId && r.kind === 'scale');
+  return last ? last.value : 0;
+}
+
+/**
  * Lage eines Ist-Werts zum Soll und der passende Vorschlag (siehe Konzept, Vorschläge nach jeder Eingabe).
  * Bei einem Bereich gilt der Bereich als Soll.
  * - 'continue':        mehr als Toleranz unter Soll → weiterladen
@@ -395,11 +412,25 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       canReassign = classify(before, bounds, session.tolerance) !== 'continue';
     }
 
+    // „Laden bis“: Waagenanzeige, bei der das Soll erreicht ist (nur für den aktuellen Schritt sinnvoll)
+    const base = scaleBase(session, step.id);
+    /** @type {{fmKg?:number, minFmKg?:number, maxFmKg?:number, byFeed?:Record<string, number>}} */
+    let loadUntil;
+    if (category) {
+      loadUntil = { byFeed: Object.fromEntries(Object.entries(category.remainingFmByFeed).map(([f, kg]) => [f, base + kg])) };
+    } else if (target.type === 'range') {
+      loadUntil = { minFmKg: base + Math.max(0, (target.minFmKg ?? 0) - actualFmKg), maxFmKg: base + Math.max(0, (target.maxFmKg ?? 0) - actualFmKg) };
+    } else {
+      loadUntil = { fmKg: base + Math.max(0, (target.fmKg ?? 0) - actualFmKg) };
+    }
+
     return {
       stepId: step.id,
       kind: step.kind,
       itemId: step.itemId,
       target,
+      scaleBase: base,
+      loadUntil,
       fineScale,
       actualFmKg,
       actualDmKg,

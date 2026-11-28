@@ -259,3 +259,42 @@ test('Beladungszustand ist reine Daten und übersteht JSON (Neustart der App)', 
   const restored = JSON.parse(JSON.stringify(session));
   assert.deepEqual(evaluateLoading(restored, ration, feeds, targets), evaluateLoading(session, ration, feeds, targets));
 });
+
+test('„Laden bis“ bei der einfachen Waage berücksichtigt Feinwaage und bisheriges Ist', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: id(), value: 640, at: at() });
+  session = completeStep(session, ration, 's1', at());
+  session = addReading(session, ration, { id: id(), kind: 'direct', value: 3.55, at: at() });
+  session = completeStep(session, ration, 's2', at());
+  let s3 = step(evaluateLoading(session, ration, feeds, targets), 's3');
+  close(s3.scaleBase, 643.55);
+  close(s3.loadUntil.fmKg, 643.55 + 2358 * 1.06 - 640);
+  // Nach einer ersten Schaufel bleibt das Ziel auf der Waage gleich
+  session = addReading(session, ration, { id: id(), value: 1500, at: at() });
+  s3 = step(evaluateLoading(session, ration, feeds, targets), 's3');
+  close(s3.loadUntil.fmKg, 643.55 + 2358 * 1.06 - 640);
+});
+
+test('„Laden bis“ bei der Additionswaage beginnt je Schritt bei 0', () => {
+  let { ration, targets, session } = setup('perStep');
+  let s1 = step(evaluateLoading(session, ration, feeds, targets), 's1');
+  close(s1.loadUntil.minFmKg, 500);
+  close(s1.loadUntil.maxFmKg, 700);
+  session = completeStep(addReading(session, ration, { id: id(), value: 640, at: at() }), ration, 's1', at());
+  session = completeStep(addReading(session, ration, { id: id(), kind: 'direct', value: 3.55, at: at() }), ration, 's2', at());
+  const s3 = step(evaluateLoading(session, ration, feeds, targets), 's3');
+  close(s3.scaleBase, 0);
+  close(s3.loadUntil.fmKg, 2358 * 1.06 - 640);
+});
+
+test('„Laden bis“ je Futtermittel bei einer Kategorie-Position', () => {
+  const ration = heiferRation();
+  const targets = feedingTargets(ration, feeds, { animalCount: 30 });
+  let session = startLoading({ scaleMode: 'cumulative' });
+  session = addReading(session, ration, { id: 'q1', value: 400, at: at(), feedId: 'ecken' });
+  session = addReading(session, ration, { id: 'q2', value: 700, at: at(), feedId: 'ballen' });
+  session = addReading(session, ration, { id: 'q3', value: 800, at: at(), feedId: 'ecken' });
+  const r1 = step(evaluateLoading(session, ration, feeds, targets), 'r1');
+  close(r1.loadUntil.byFeed.ballen, 900);
+  close(r1.loadUntil.byFeed.ecken, 800 + 40 / 0.28);
+});
