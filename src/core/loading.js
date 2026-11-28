@@ -418,16 +418,19 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       ? { toMinFmKg: Math.max(0, (target.minFmKg ?? 0) - actualFmKg), toMaxFmKg: Math.max(0, (target.maxFmKg ?? 0) - actualFmKg) }
       : { fmKg: Math.max(0, (target.fmKg ?? 0) - actualFmKg) };
 
-    // „Laden bis“: Waagenanzeige, bei der das Soll erreicht ist (nur für den aktuellen Schritt sinnvoll)
+    // „Laden bis“: Waagenanzeige, bei der das Soll erreicht ist (nur für den aktuellen Schritt sinnvoll).
+    // Bewusst nicht auf den aktuellen Waagenstand begrenzt: Nach einer Überladung oder während einer
+    // Korrektur bleibt das eigentliche Ziel stehen, auch wenn es unter dem aktuellen Stand liegt.
     const base = scaleBase(session, step.id);
     /** @type {{fmKg?:number, minFmKg?:number, maxFmKg?:number, byFeed?:Record<string, number>}} */
     let loadUntil;
     if (category) {
-      loadUntil = { byFeed: Object.fromEntries(Object.entries(category.remainingFmByFeed).map(([f, kg]) => [f, base + kg])) };
+      const openDmKg = category.targetDmKg - actualDmKg;
+      loadUntil = { byFeed: Object.fromEntries(item.feeds.map((f) => [f.feedId, base + dmToFm(openDmKg, feedsById[f.feedId].dmFraction)])) };
     } else if (target.type === 'range') {
-      loadUntil = { minFmKg: base + Math.max(0, (target.minFmKg ?? 0) - actualFmKg), maxFmKg: base + Math.max(0, (target.maxFmKg ?? 0) - actualFmKg) };
+      loadUntil = { minFmKg: base + (target.minFmKg ?? 0) - actualFmKg, maxFmKg: base + (target.maxFmKg ?? 0) - actualFmKg };
     } else {
-      loadUntil = { fmKg: base + Math.max(0, (target.fmKg ?? 0) - actualFmKg) };
+      loadUntil = { fmKg: base + (target.fmKg ?? 0) - actualFmKg };
     }
 
     return {

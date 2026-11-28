@@ -5,7 +5,7 @@
 // Ein neuer Service Worker übernimmt nicht sofort (kein skipWaiting), sondern erst, wenn die App
 // geschlossen und neu geöffnet wurde. So greift ein Update nie mitten in einer Fütterung.
 
-const VERSION = 'omr-shell-v6';
+const VERSION = 'omr-shell-v7';
 
 const SHELL = [
   './',

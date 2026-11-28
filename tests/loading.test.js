@@ -276,6 +276,41 @@ test('„Laden bis“ bei der einfachen Waage berücksichtigt Feinwaage und bish
   close(s3.loadUntil.fmKg, 643.55 + 2358 * 1.06 - 640);
 });
 
+test('„Laden bis“ bleibt bei Überladung und während einer Korrektur das eigentliche Ziel', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: id(), value: 640, at: at() });
+  session = completeStep(session, ration, 's1', at());
+  session = addReading(session, ration, { id: id(), kind: 'direct', value: 3.55, at: at() });
+  session = completeStep(session, ration, 's2', at());
+  const goal = 643.55 + 2358 * 1.06 - 640;
+  // Vertippt: deutlich über dem Ziel
+  session = addReading(session, ration, { id: 'tippfehler', value: 4000, at: at() });
+  const s3 = step(evaluateLoading(session, ration, feeds, targets), 's3');
+  assert.equal(s3.suggestion, 'overload');
+  close(s3.loadUntil.fmKg, goal);
+  close(s3.remaining.fmKg, 0);
+});
+
+test('„Laden bis“ bleibt bei Überladung im Bereich und je Futtermittel das Ziel', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: id(), value: 900, at: at() });
+  const s1 = step(evaluateLoading(session, ration, feeds, targets), 's1');
+  close(s1.loadUntil.minFmKg, 500);
+  close(s1.loadUntil.maxFmKg, 700);
+
+  const heifers = heiferRation();
+  const ht = feedingTargets(heifers, feeds, { animalCount: 30 });
+  let hs = startLoading({ scaleMode: 'cumulative' });
+  hs = addReading(hs, heifers, { id: 'q1', value: 400, at: at(), feedId: 'ecken' });
+  hs = addReading(hs, heifers, { id: 'q2', value: 700, at: at(), feedId: 'ballen' });
+  hs = addReading(hs, heifers, { id: 'q3', value: 800, at: at(), feedId: 'ecken' });
+  const before = step(evaluateLoading(hs, heifers, feeds, ht), 'r1').loadUntil.byFeed.ecken;
+  hs = addReading(hs, heifers, { id: 'q4', value: 3000, at: at(), feedId: 'ecken' });
+  const r1 = step(evaluateLoading(hs, heifers, feeds, ht), 'r1');
+  close(r1.loadUntil.byFeed.ecken, before);
+  close(r1.category.remainingDmKg, 0);
+});
+
 test('„Laden bis“ bei der Additionswaage beginnt je Schritt bei 0', () => {
   let { ration, targets, session } = setup('perStep');
   let s1 = step(evaluateLoading(session, ration, feeds, targets), 's1');
