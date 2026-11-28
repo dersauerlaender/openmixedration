@@ -13,11 +13,11 @@ const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
 /**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>} history
  */
-export function renderHistory(history) {
+export function renderHistory(history, { limit = 500, title = 'Letzte Fütterungen' } = {}) {
   if (!history.length) {
-    return `<section class="card"><h2>Letzte Fütterungen</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
+    return `<section class="card"><h2>${title}</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
   }
-  const rows = history.slice(0, 20).map(({ event, voided }) => {
+  const rows = history.slice(0, limit).map(({ event, voided }) => {
     const p = event.payload;
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(event.occurredAt))} · ${esc(p.rationName)}</span>
@@ -26,7 +26,8 @@ export function renderHistory(history) {
       <span class="h-dev">FM ${pct(p.totals.deviationFm)} · TM ${pct(p.totals.deviationDm)}</span>
     </button>`;
   });
-  return `<section class="card"><h2>Letzte Fütterungen</h2><div class="history">${rows.join('')}</div></section>`;
+  const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';
+  return `<section class="card"><h2>${title}</h2><div class="history">${rows.join('')}</div>${more}</section>`;
 }
 
 /**
@@ -45,7 +46,6 @@ export function renderFeedingDetail(event, voided) {
   const shovels = p.steps.reduce((n, s) => n + (s.readings?.length ?? 0), 0);
   return `
     <section class="card">
-      <button class="link back" data-action="close-view">← Zurück</button>
       <h2>${esc(p.rationName)}</h2>
       <p class="muted">${esc(dateTime(event.occurredAt))} · ${p.animalCount} Tiere · ${p.hours} h · ${Math.round(p.refusalAllowance * 100)} % Restfutter · ${shovels} Eingaben</p>
       ${voided ? `<p class="message">Storniert am ${esc(dateTime(voided.occurredAt))}${voided.payload.reason ? `: ${esc(voided.payload.reason)}` : ''}</p>` : ''}
@@ -60,24 +60,5 @@ export function renderFeedingDetail(event, voided) {
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
       ${voided ? '' : `<button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}
-    </section>`;
-}
-
-/**
- * @param {{days:number|null, remind:boolean}} status
- * @param {number} eventCount
- */
-export function renderBackupCard(status, eventCount) {
-  const age = status.days === null ? 'Noch keine Sicherung gespeichert.' : status.days === 0 ? 'Letzte Sicherung: heute.' : `Letzte Sicherung: vor ${status.days} ${status.days === 1 ? 'Tag' : 'Tagen'}.`;
-  return `
-    <section class="card">
-      <h2>Datensicherung</h2>
-      <p class="${status.remind ? 'warn-text' : 'muted'}">${age} ${eventCount} ${eventCount === 1 ? 'Eintrag' : 'Einträge'} auf diesem Gerät.</p>
-      <div class="row">
-        <button class="primary" data-action="backup-save">Sicherung speichern</button>
-        <button class="secondary" data-action="backup-load">Sicherung einlesen</button>
-      </div>
-      <p class="muted small">Die Daten liegen nur auf diesem Gerät. Die Sicherungsdatei am besten auf dem PC oder in einer eigenen Cloud ablegen. Beim Einlesen wird zusammengeführt, nichts überschrieben.</p>
-      <input type="file" id="backup-file" accept=".json,application/json" hidden>
     </section>`;
 }

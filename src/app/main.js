@@ -48,8 +48,9 @@ import {
   rationStatus,
 } from '../core/index.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
-import { renderHistory, renderFeedingDetail, renderBackupCard } from './home.js';
-import { renderMasterDataCard, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
+import { renderHistory, renderFeedingDetail } from './home.js';
+import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
+import { renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation } from './demo-data.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -102,7 +103,8 @@ let feeds = {};
  *   | {kind:'groups'}
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}
- *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}} View
+ *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
+ *   | {kind:'settings'}} View
  */
 
 /**
@@ -110,6 +112,12 @@ let feeds = {};
  *   master: import('../core/masterdata.js').MasterData, deviceId: string, lastBackupAt?: string, view: View}}
  */
 const state = {
+  /** @type {import('./shell.js').TabKey} */
+  tab: 'feed',
+  fabOpen: false,
+  /** @type {null | {version:string, assets:string[], newer:boolean}} */
+  update: null,
+  updateText: '',
   active: null,
   master: projectMasterData([]),
   setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative', startReading: 0 },
@@ -589,19 +597,29 @@ function handle(el) {
   syncContext();
 
   switch (action) {
-    case 'open-view': return update(() => { state.view = /** @type {any} */ ({ kind: el.dataset.view }); window.scrollTo(0, 0); });
+    case 'tab': return update(() => switchTab(/** @type {any} */ (el.dataset.tab)));
+    case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
+    case 'fab-close': return update(() => { state.fabOpen = false; });
+    case 'open-settings': return update(() => openView({ kind: 'settings' }));
+    case 'install': return promptInstall().then((text) => update(() => { state.message = text; }));
+    case 'check-update': return runUpdateCheck(true);
+    case 'apply-update':
+      if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
+      return applyUpdate(state.update?.assets ?? []);
+    case 'back': return goBack();
+    case 'open-view': return update(() => openView(/** @type {any} */ ({ kind: el.dataset.view })));
     case 'show-archived': return update(() => { state.view = { kind: 'feeds', showArchived: true }; });
-    case 'new-feed': return update(() => { state.view = { kind: 'feed', draft: { stockTracked: true }, problems: [] }; });
-    case 'edit-feed': return update(() => { const f = state.master.feed[el.dataset.id ?? '']; state.view = { kind: 'feed', id: f.id, draft: { ...f }, problems: [] }; });
+    case 'new-feed': return update(() => openView({ kind: 'feed', draft: { stockTracked: true }, problems: [] }));
+    case 'edit-feed': return update(() => { const f = state.master.feed[el.dataset.id ?? '']; openView({ kind: 'feed', id: f.id, draft: { ...f }, problems: [] }); });
     case 'save-feed': return saveFeed();
     case 'archive-feed': return archive('feed', Number(el.dataset.value) === 1);
-    case 'new-group': return update(() => { state.view = { kind: 'group', draft: {}, problems: [] }; });
-    case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; state.view = { kind: 'group', id: g.id, draft: { ...g }, problems: [] }; });
+    case 'new-group': return update(() => openView({ kind: 'group', draft: {}, problems: [] }));
+    case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
     case 'seed-demo': return seedDemo();
-    case 'new-ration': return update(() => { newRationDraft(el.dataset.group ?? ''); window.scrollTo(0, 0); });
-    case 'edit-ration': return update(() => { state.view = { kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }; window.scrollTo(0, 0); });
+    case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? ''));
+    case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
     case 'save-ration': return saveRation();
     case 'copy-ration': return update(() => copyRationDraft());
     case 'archive-ration': return archiveRation(Number(el.dataset.value) === 1);
@@ -621,8 +639,8 @@ function handle(el) {
       return d;
     });
     case 'select-group': return update(() => { applyGroupDefaults(el.dataset.id ?? ''); });
-    case 'open-feeding': return update(() => { state.view = { kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }; window.scrollTo(0, 0); });
-    case 'close-view': return update(() => { state.view = null; });
+    case 'open-feeding': return update(() => openView({ kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }));
+    case 'close-view': return goBack();
     case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
     case 'backup-save': return saveBackup();
     case 'backup-load': return document.getElementById('backup-file')?.click();
@@ -744,7 +762,7 @@ function newRationDraft(groupId) {
     refusalAllowance: current?.refusalAllowance ?? 0, defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
   };
-  state.view = { kind: 'ration', draft, problems: [] };
+  openView({ kind: 'ration', draft, problems: [] });
 }
 
 function copyRationDraft() {
@@ -915,13 +933,14 @@ async function archive(entity, archived) {
 
 /**
  * @param {import('../core/masterdata.js').MasterDataEntity} entity
- * @param {any} before @param {any} after @param {View} nextView @param {string} okText
+ * @param {any} before @param {any} after @param {View} nextView (nur Dokumentation: zurück geht es über den Ansichtsstapel) @param {string} okText
  */
 async function commitMasterData(entity, before, after, nextView, okText) {
   try {
     const changed = await saveMasterData(entity, before, after);
     await reloadEvents();
-    update(() => { state.view = nextView; state.message = changed ? okText : 'Keine Änderung.'; });
+    state.message = changed ? okText : 'Keine Änderung.';
+    goBack();
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
   }
@@ -1024,43 +1043,130 @@ async function loadBackup(file) {
   }
 }
 
-app.addEventListener('change', (ev) => {
+document.getElementById('backup-file')?.addEventListener('change', (ev) => {
   const input = /** @type {HTMLInputElement} */ (ev.target);
   if (input.id !== 'backup-file' || !input.files?.[0]) return;
   loadBackup(input.files[0]);
   input.value = '';
 });
 
-function renderHome() {
-  const history = feedingHistory(state.events);
-  const status = backupStatus({ lastBackupAt: state.lastBackupAt, now: now(), eventCount: state.events.length });
-  const reminder = status.remind
-    ? `<p class="message">${status.days === null ? 'Es gibt noch keine Sicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`} Bitte unten eine Sicherung speichern.</p>`
-    : '';
-  const message = state.message ? `<p class="message ${/^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen)|(gespeichert|archiviert|wiederhergestellt)\.$/.test(state.message) ? 'ok' : ''}">${esc(state.message)}</p>` : '';
+/** Titel der aktuellen Ansicht für die obere Leiste */
+const VIEW_TITLES = { feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+
+function messageHtml() {
+  if (!state.message) return '';
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste)|(gespeichert|archiviert|wiederhergestellt)\.$/.test(state.message);
+  return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
+}
+
+function renderView() {
   const v = state.view;
+  const history = feedingHistory(state.events);
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
-    if (entry) return message + renderFeedingDetail(entry.event, entry.voided);
+    return entry ? renderFeedingDetail(entry.event, entry.voided) : '<p class="muted">Nicht gefunden.</p>';
   }
-  if (v?.kind === 'feeds') return message + renderFeedList(state.master, !!v.showArchived);
+  if (v?.kind === 'feeds') return renderFeedList(state.master, !!v.showArchived);
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
-    return message + renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn });
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn });
   }
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
-    return message + renderGroupList(state.master, names);
+    return renderGroupList(state.master, names);
   }
-  if (v?.kind === 'group') return message + renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
-  if (v?.kind === 'rations') return message + renderRationList(state.master, todayLocal());
+  if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
+  if (v?.kind === 'rations') return renderRationList(state.master, todayLocal());
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
-    return message + renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master, status });
+    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master, status });
   }
-  const hasData = activeEntities(state.master.feedGroup).length > 0 || activeEntities(state.master.feed).length > 0;
-  return message + reminder + renderSetup() + renderHistory(history) + (hasData ? renderMasterDataCard(state.master) : '') + renderBackupCard(status, state.events.length);
+  if (v?.kind === 'settings') {
+    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText });
+  }
+  return '';
+}
+
+const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: now(), eventCount: state.events.length });
+
+function renderTab() {
+  const history = feedingHistory(state.events);
+  const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
+  if (state.tab === 'history') return updateBar + renderHistory(history, { title: 'Fütterungen' });
+  if (state.tab === 'master') {
+    const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
+    return updateBar + (empty ? renderEmptyStart() : '') + renderMasterMenu(state.master);
+  }
+  const status = backupInfo();
+  const reminder = status.remind
+    ? `<div class="message reminder"><span>${status.days === null ? 'Es gibt noch keine Datensicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`}</span>
+        <button class="secondary" data-action="backup-save">Jetzt sichern</button></div>`
+    : '';
+  return updateBar + reminder + renderSetup() + renderHistory(history, { limit: 3 });
+}
+
+/** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */
+function fabActions() {
+  if (state.tab === 'history') return [{ icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
+  if (state.tab === 'master') {
+    const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
+    return [
+      { icon: '🌾', label: 'Futtermittel anlegen', action: 'new-feed' },
+      { icon: '🐄', label: 'Gruppe anlegen', action: 'new-group' },
+      ...(group ? [{ icon: '📝', label: 'Ration anlegen', action: 'new-ration', data: { group } }] : []),
+    ];
+  }
+  return [];
+}
+
+// ---------- Ansichten und Zurück ----------
+// Unterseiten liegen auf einem Stapel. Jede geöffnete Unterseite bekommt einen Eintrag im Browserverlauf,
+// damit die Zurück-Taste von Android sie schließt, statt die App zu verlassen.
+
+/** @type {View[]} */
+const viewStack = [];
+
+/** @param {View} v */
+function openView(v) {
+  if (state.view) viewStack.push(state.view);
+  state.view = v;
+  state.fabOpen = false;
+  history.pushState({ omr: viewStack.length + 1 }, '');
+  window.scrollTo(0, 0);
+}
+
+function goBack() {
+  if (state.view) history.back();
+}
+
+window.addEventListener('popstate', () => {
+  if (state.fabOpen) state.fabOpen = false;
+  else if (state.view) state.view = viewStack.pop() ?? null;
+  render();
+  window.scrollTo(0, 0);
+});
+
+/** @param {import('./shell.js').TabKey} tab */
+function switchTab(tab) {
+  state.tab = tab;
+  state.fabOpen = false;
+  window.scrollTo(0, 0);
+}
+
+let storageText = '';
+
+/** Updatesuche; manuell immer mit Rückmeldung @param {boolean} manual */
+async function runUpdateCheck(manual) {
+  try {
+    state.update = await checkForUpdate();
+    state.updateText = state.update.newer ? `Version ${state.update.version} ist verfügbar. Oben auf „Aktualisieren“ tippen.` : `Du hast die neueste Version (${state.update.version}).`;
+  } catch (err) {
+    if (!manual) return;
+    state.updateText = `Updatesuche fehlgeschlagen: ${err instanceof Error ? err.message : err}`;
+  }
+  if (manual && state.update?.newer) state.message = state.updateText;
+  render();
 }
 
 app.addEventListener('click', (ev) => {
@@ -1087,17 +1193,48 @@ app.addEventListener('change', (ev) => {
 let ticker;
 
 const topbarActions = /** @type {HTMLElement} */ (document.getElementById('topbar-actions'));
+document.getElementById('title')?.addEventListener('click', (ev) => {
+  const el = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-action]'));
+  if (el) handle(el);
+});
 topbarActions.addEventListener('click', (ev) => {
   const el = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-action]'));
   if (el) handle(el);
 });
 
+const titleEl = /** @type {HTMLElement} */ (document.getElementById('title'));
+const navEl = /** @type {HTMLElement} */ (document.getElementById('navbar'));
+const fabEl = /** @type {HTMLElement} */ (document.getElementById('fab-root'));
+for (const el of [navEl, fabEl]) {
+  el.addEventListener('click', (ev) => {
+    const target = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-action]'));
+    if (target) handle(target);
+  });
+}
+
 function render() {
   if (!state.active) document.body.classList.remove('with-dock');
-  document.body.classList.toggle('loading', !!state.active);
-  topbarActions.innerHTML = state.active ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>' : '';
+  const loading = !!state.active;
+  const sub = !loading && !!state.view;
+  document.body.classList.toggle('loading', loading);
+  document.body.classList.toggle('subpage', sub);
   syncContext();
-  app.innerHTML = state.active ? renderLoading() : renderHome();
+
+  // Obere Leiste: Zurück auf Unterseiten, Abbrechen während der Beladung, sonst Einstellungen
+  const tabInfo = TABS.find((t) => t.key === state.tab);
+  titleEl.innerHTML = sub
+    ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '')}</span>`
+    : `<span>${loading ? 'Beladung' : esc(tabInfo?.title ?? '')}</span>`;
+  topbarActions.innerHTML = loading
+    ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>'
+    : sub ? '' : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
+
+  // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen
+  navEl.hidden = loading || sub;
+  navEl.innerHTML = loading || sub ? '' : renderNav(state.tab, ['feed', 'history', 'master']);
+  fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
+
+  app.innerHTML = loading ? renderLoading() : messageHtml() + (sub ? renderView() : renderTab());
   document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 
   // Laufende Zeitschritte jede Sekunde aktualisieren
@@ -1152,6 +1289,12 @@ async function init() {
   }
   render();
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  navigator.storage?.persisted?.().then((p) => {
+    storageText = p ? 'Der Browser hält die Daten dauerhaft vor.' : 'Der Browser hat dauerhaften Speicher noch nicht bestätigt. Installieren hilft, und regelmäßig sichern.';
+  }).catch(() => {});
+  initInstall(() => render());
+  setTimeout(() => runUpdateCheck(false), 3000);
+  window.addEventListener('online', () => runUpdateCheck(false));
 }
 
 if ('serviceWorker' in navigator) {

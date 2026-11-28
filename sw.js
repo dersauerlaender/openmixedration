@@ -3,9 +3,12 @@
 // Deshalb tragen alle Caches das Präfix "omr-", und beim Aufräumen werden nur eigene Caches gelöscht.
 //
 // Ein neuer Service Worker übernimmt nicht sofort (kein skipWaiting), sondern erst, wenn die App
-// geschlossen und neu geöffnet wurde. So greift ein Update nie mitten in einer Fütterung.
+// geschlossen und neu geöffnet wurde, oder über „Aktualisieren“ in den Einstellungen, das nur ohne laufende
+// Fütterung geht. So greift ein Update nie mitten in einer Fütterung.
+//
+// Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-v10';
+const VERSION = 'omr-shell-0.5.0';
 
 const SHELL = [
   './',
@@ -33,10 +36,13 @@ const SHELL = [
   'src/core/backup.js',
   'src/core/masterdata.js',
   'src/core/rationedit.js',
+  'src/app/version.js',
+  'src/app/shell.js',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)));
+  // cache: 'reload' umgeht den HTTP-Cache von GitHub Pages, sonst landen alte Dateien im neuen Cache
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
@@ -53,6 +59,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // Nur Dateien dieser App bedienen, nichts von anderen Apps unter derselben Adresse.
   if (url.origin !== self.location.origin || !url.pathname.startsWith(new URL('./', self.location).pathname)) return;
+  // Die Versionsdatei für die Updatesuche immer frisch vom Server
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
 
   event.respondWith(
     caches.match(request, { ignoreSearch: true }).then((cached) => {

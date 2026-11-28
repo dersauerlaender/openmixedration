@@ -52,7 +52,6 @@ export function renderRationList(master, today) {
   });
   return `
     <section class="card">
-      <button class="link back" data-action="close-view">← Zurück</button>
       <h2>Rationen</h2>
       ${groups.length ? sections.join('') : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
       <p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab.</p>
@@ -135,7 +134,6 @@ export function renderRationForm(draft, info) {
 
   return `
     <section class="card ration-form">
-      <button class="link back" data-action="open-view" data-view="rations">← Rationen</button>
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${problemList(info.problems)}

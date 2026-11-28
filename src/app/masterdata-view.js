@@ -12,18 +12,16 @@ const inputNumber = (x, digits = 1) => (x === undefined || !Number.isFinite(x) ?
 /** @param {string[]} problems */
 const problemList = (problems) => (problems?.length ? `<div class="message">${problems.map(esc).join('<br>')}</div>` : '');
 
-/** @param {MasterData} master */
-export function renderMasterDataCard(master) {
-  const feeds = activeEntities(master.feed).length;
-  const groups = activeEntities(master.feedGroup).length;
-  const rations = activeEntities(master.ration).length;
+/** Übersicht im Bereich Stammdaten @param {MasterData} master */
+export function renderMasterMenu(master) {
+  const row = (view, label, n, hint) => `<button class="list-row" data-action="open-view" data-view="${view}">
+      <span>${label}<br><span class="muted small">${hint}</span></span><span class="num">${n} ›</span></button>`;
   return `
     <section class="card">
-      <h2>Stammdaten</h2>
-      <div class="row">
-        <button class="secondary" data-action="open-view" data-view="feeds">Futtermittel · ${feeds}</button>
-        <button class="secondary" data-action="open-view" data-view="groups">Gruppen · ${groups}</button>
-        <button class="secondary" data-action="open-view" data-view="rations">Rationen · ${rations}</button>
+      <div class="list">
+        ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Lagerführung')}
+        ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
+        ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
       </div>
     </section>`;
 }
@@ -54,7 +52,6 @@ export function renderFeedList(master, showArchived) {
       <span class="num">TS ${formatPercent(f.dmFraction)}</span></button>`;
   return `
     <section class="card">
-      <button class="link back" data-action="close-view">← Zurück</button>
       <h2>Futtermittel</h2>
       <div class="list">${active.length ? active.map(row).join('') : '<p class="muted">Noch keine Futtermittel.</p>'}</div>
       <button class="primary big" data-action="new-feed">Neues Futtermittel</button>
@@ -73,7 +70,6 @@ export function renderFeedList(master, showArchived) {
 export function renderFeedForm(feed, info) {
   return `
     <section class="card">
-      <button class="link back" data-action="open-view" data-view="feeds">← Futtermittel</button>
       <h2>${info.isNew ? 'Neues Futtermittel' : esc(feed.name ?? '')}</h2>
       ${problemList(info.problems)}
       <form id="md-form" class="form" onsubmit="return false">
@@ -103,7 +99,6 @@ export function renderGroupList(master, rationNames) {
       <span class="num">${g.animalCount} Tiere</span></button>`;
   return `
     <section class="card">
-      <button class="link back" data-action="close-view">← Zurück</button>
       <h2>Gruppen</h2>
       <div class="list">${groups.length ? groups.map(row).join('') : '<p class="muted">Noch keine Gruppen.</p>'}</div>
       <button class="primary big" data-action="new-group">Neue Gruppe</button>
@@ -117,7 +112,6 @@ export function renderGroupList(master, rationNames) {
 export function renderGroupForm(group, info) {
   return `
     <section class="card">
-      <button class="link back" data-action="open-view" data-view="groups">← Gruppen</button>
       <h2>${info.isNew ? 'Neue Gruppe' : esc(group.name ?? '')}</h2>
       ${problemList(info.problems)}
       <form id="md-form" class="form" onsubmit="return false">

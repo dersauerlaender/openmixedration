@@ -13,13 +13,15 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>OpenMixedRation</h1>
-    <span class="badge">in Entwicklung</span>
+    <h1 id="title">OpenMixedRation</h1>
     <div id="topbar-actions" class="topbar-actions"></div>
   </header>
   <main id="app">
     <p class="muted">Lädt …</p>
   </main>
+  <nav id="navbar" class="navbar" aria-label="Hauptbereiche"></nav>
+  <div id="fab-root"></div>
+  <input type="file" id="backup-file" accept=".json,application/json" hidden>
   <noscript>Diese App braucht JavaScript.</noscript>
   <script type="module" src="src/app/main.js"></script>
 </body>

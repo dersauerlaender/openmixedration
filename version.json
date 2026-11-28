@@ -1,0 +1,32 @@
+{
+ "version": "0.5.0",
+ "assets": [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "icons/icon.svg",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "src/app/style.css",
+  "src/app/main.js",
+  "src/app/format.js",
+  "src/app/demo-data.js",
+  "src/app/ids.js",
+  "src/app/store.js",
+  "src/app/wakelock.js",
+  "src/app/home.js",
+  "src/app/masterdata-view.js",
+  "src/app/ration-view.js",
+  "src/core/index.js",
+  "src/core/units.js",
+  "src/core/ration.js",
+  "src/core/sequence.js",
+  "src/core/loading.js",
+  "src/core/events.js",
+  "src/core/backup.js",
+  "src/core/masterdata.js",
+  "src/core/rationedit.js",
+  "src/app/version.js",
+  "src/app/shell.js"
+ ]
+}
