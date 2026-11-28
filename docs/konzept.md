@@ -160,6 +160,23 @@ Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme n
 **Preise:** Beim Anlegen wird der Preis der Vorgängercharge vorgeschlagen und als vorläufig markiert; er lässt
 sich später ändern, die Kosten rechnen sich dann neu.
 
+**Festgelegte Details des Lagers** (Stand 28.11.2026):
+
+- Die ID einer Charge ist die ID ihres Ereignisses „Charge eingelagert“. Das Datum der Einlagerung bestimmt die
+  FIFO-Reihenfolge, auch wenn die Charge später erfasst wird.
+- Fütterungen buchen je Futtermittel von der ältesten Charge mit Bestand ab, über alle Lagerorte. Futtermittel
+  ohne Lagerführung werden nicht gebucht.
+- Ist kein Bestand da, wird der Verbrauch als „ohne Charge“ geführt statt als negativer Bestand. Die App weist
+  auf solche Mengen der letzten 7 Tage hin.
+- Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
+- Inventur gilt je Charge: Der gezählte Bestand ersetzt den berechneten, die Differenz wird als
+  Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.
+- Reichweite: Entnahmen (Fütterung und Verwurf) der letzten 7 Tage, geteilt durch die Tage seit der ersten
+  Entnahme in diesem Zeitraum (höchstens 7). Daraus „reicht ca. x Tage“ und „leer am“.
+- Stornierte Einlagerungen, Fütterungen und Einträge zählen nicht. Ein Lagerort mit Bestand lässt sich nicht
+  archivieren.
+- Später: Charge bei der Fütterung manuell wählen, Verwurf direkt aus der laufenden Beladung, Kosten je Fütterung.
+
 **Auswertungen:** verfütterte Mengen in FM und TM je Futtermittel, Gruppe und Zeitraum; TM-Aufnahme je Tier;
 Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;
 Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).

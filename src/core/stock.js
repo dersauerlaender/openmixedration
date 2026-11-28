@@ -82,13 +82,13 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
 
   /** @type {Record<string, BatchStock>} */
   const batches = {};
-  /** @type {Record<string, {unbookedFmKg:number, consumedFmKg:{at:string, fmKg:number}[]}>} */
+  /** @type {Record<string, {unbookedFmKg:number, unbooked:{at:string, fmKg:number}[], consumedFmKg:{at:string, fmKg:number}[]}>} */
   const feedInfo = {};
   /** Entnahmen je Lagerort mit Zeitpunkt (für die Reichweite) @type {Record<string, {at:string, fmKg:number}[]>} */
   const withdrawals = {};
   /** @type {{code:'noStock'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
   const warnings = [];
-  const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, consumedFmKg: [] });
+  const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [] });
 
   /** Offene Chargen eines Futtermittels in FIFO-Reihenfolge @param {string} feedId @param {string} [storageId] */
   const fifo = (feedId, storageId) =>
@@ -131,6 +131,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         const rest = take(feedId, fmKg, 'fedFmKg', e.occurredAt);
         if (rest) {
           infoOf(feedId).unbookedFmKg += rest;
+          infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
           warnings.push({ code: 'noStock', feedId, fmKg: rest, at: e.occurredAt });
         }
       }
@@ -156,7 +157,15 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   // Reichweite: Entnahmen der letzten rangeDays Tage bis zum Stichtag
   const asOfMs = Date.parse(asOf);
   const from = asOfMs - rangeDays * DAY_MS;
-  const perDay = (list) => list.filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0) / rangeDays;
+  // Geteilt wird durch die Tage seit der ersten Entnahme im Zeitraum (mindestens 1, höchstens rangeDays),
+  // damit die Reichweite auch in den ersten Tagen der Lagerführung stimmt.
+  const perDay = (list) => {
+    const inWindow = list.filter((w) => Date.parse(w.at) > from);
+    if (!inWindow.length) return 0;
+    const first = Math.min(...inWindow.map((w) => Date.parse(w.at)));
+    const days = Math.min(rangeDays, Math.max(1, Math.ceil((asOfMs - first) / DAY_MS)));
+    return inWindow.reduce((s, w) => s + w.fmKg, 0) / days;
+  };
   const range = (remaining, use) => {
     if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
     const daysLeft = remaining / use;
@@ -182,7 +191,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     };
   }
 
-  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, usePerDayFmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, usePerDayFmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
   const byFeed = {};
   for (const feedId of new Set([...Object.values(batches).map((b) => b.feedId), ...Object.keys(feedInfo)])) {
     const list = Object.values(batches).filter((b) => b.feedId === feedId);
@@ -190,7 +199,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     const use = perDay(feedInfo[feedId]?.consumedFmKg ?? []);
     byFeed[feedId] = {
       remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
-      unbookedFmKg: feedInfo[feedId]?.unbookedFmKg ?? 0, usePerDayFmKg: use, ...range(remainingFmKg, use),
+      unbookedFmKg: feedInfo[feedId]?.unbookedFmKg ?? 0,
+      recentUnbookedFmKg: (feedInfo[feedId]?.unbooked ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
+      usePerDayFmKg: use, ...range(remainingFmKg, use),
     };
   }
 
@@ -228,5 +239,21 @@ export function validateBatch(batch, { feeds, storages, today }) {
   if (batch.count !== undefined && !(Number.isInteger(batch.count) && batch.count >= 1)) problems.push('Die Stückzahl muss eine ganze Zahl ab 1 sein.');
   if (batch.dmFraction !== undefined && !(Number.isFinite(batch.dmFraction) && batch.dmFraction > 0 && batch.dmFraction <= 1)) problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
   if (batch.pricePerT !== undefined && !(Number.isFinite(batch.pricePerT) && batch.pricePerT >= 0)) problems.push('Der Preis darf nicht negativ sein.');
+  return problems;
+}
+
+/**
+ * Prüft einen Verwurf vor dem Buchen. Leere Liste = in Ordnung.
+ * @param {{batchId:string, fmKg:number, reason:string}} discard
+ * @param {ReturnType<typeof computeStock>} stock aktueller Bestand
+ * @returns {string[]}
+ */
+export function validateDiscard(discard, stock) {
+  const problems = [];
+  const b = stock.batches[discard.batchId];
+  if (!b) problems.push('Bitte eine Charge auswählen.');
+  if (!(Number.isFinite(discard.fmKg) && discard.fmKg > 0)) problems.push('Die Menge muss größer als 0 sein.');
+  else if (b && discard.fmKg > b.remainingFmKg + EPS) problems.push('Das ist mehr als der Bestand der Charge. Bitte zuerst eine Inventur machen oder die Menge prüfen.');
+  if (!discard.reason?.trim()) problems.push('Bitte einen Grund wählen.');
   return problems;
 }

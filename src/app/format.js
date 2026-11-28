@@ -56,3 +56,21 @@ export function formatPercent(fraction, signed = false) {
   const value = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(fraction * 100);
   return `${signed && fraction > 0 ? '+' : ''}${value} %`;
 }
+
+/**
+ * Lagermengen: ab 10 t in t mit einer Nachkommastelle, darunter ganze kg.
+ * @param {number} kg
+ */
+export function formatStock(kg) {
+  if (Math.abs(kg) >= 10000) return `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(kg / 1000)} t`;
+  return `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(kg)} kg`;
+}
+
+/** Datum TT.MM.JJ aus ISO-Zeitpunkt oder ISO-Datum, in Europe/Berlin @param {string} iso */
+export function formatDate(iso) {
+  const d = iso.length === 10 ? new Date(`${iso}T12:00:00Z`) : new Date(iso);
+  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Berlin' }).format(d);
+}
+
+/** Euro je t @param {number} x */
+export const formatEuroPerT = (x) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x)} €/t`;

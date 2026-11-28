@@ -46,7 +46,13 @@ import {
   removeStep,
   copyRation,
   rationStatus,
+  computeStock,
+  suggestBatchPrice,
+  validateBatch,
+  validateDiscard,
+  validateStorage,
 } from '../core/index.js';
+import { renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
@@ -104,7 +110,12 @@ let feeds = {};
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
- *   | {kind:'settings'}} View
+ *   | {kind:'settings'}
+ *   | {kind:'storages'}
+ *   | {kind:'storage', id?:string, draft:any, problems:string[]}
+ *   | {kind:'batch-new', draft:any, problems:string[]}
+ *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
+ *   | {kind:'discard', draft:any, problems:string[]}} View
  */
 
 /**
@@ -115,6 +126,7 @@ const state = {
   /** @type {import('./shell.js').TabKey} */
   tab: 'feed',
   fabOpen: false,
+  showEmptyBatches: false,
   /** @type {null | {version:string, assets:string[], newer:boolean}} */
   update: null,
   updateText: '',
@@ -607,6 +619,23 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'toggle-empty': return update(() => { state.showEmptyBatches = !state.showEmptyBatches; });
+    case 'new-storage': return update(() => openView({ kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
+    case 'edit-storage': return update(() => { const st = state.master.storage[el.dataset.id ?? '']; openView({ kind: 'storage', id: st.id, draft: { ...st }, problems: [] }); });
+    case 'save-storage': return saveStorage();
+    case 'archive-storage': return archiveStorage(Number(el.dataset.value) === 1);
+    case 'new-batch': return update(() => openView({ kind: 'batch-new', draft: newBatchDraft(el.dataset.feed), problems: [] }));
+    case 'save-batch': return saveBatch();
+    case 'open-batch': return update(() => openView({ kind: 'batch', id: el.dataset.id ?? '', problems: [] }));
+    case 'batch-mode': return update(() => { const v = state.view; if (v?.kind === 'batch') { v.mode = /** @type {any} */ (el.dataset.mode); v.problems = []; } });
+    case 'save-inventory': return saveInventory();
+    case 'batch-empty': return confirm('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.') ? recordInventory(0) : undefined;
+    case 'save-price': return savePrice();
+    case 'void-batch': return voidBatch();
+    case 'new-discard': return update(() => openView({ kind: 'discard', draft: { batchId: el.dataset.batch ?? '', reason: '' }, problems: [] }));
+    case 'discard-kg': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.fmKg = Number(el.dataset.value); });
+    case 'discard-reason': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.reason = el.dataset.value; });
+    case 'save-discard': return saveDiscard();
     case 'open-view': return update(() => openView(/** @type {any} */ ({ kind: el.dataset.view })));
     case 'show-archived': return update(() => { state.view = { kind: 'feeds', showArchived: true }; });
     case 'new-feed': return update(() => openView({ kind: 'feed', draft: { stockTracked: true }, problems: [] }));
@@ -751,6 +780,122 @@ function handle(el) {
   }
 }
 
+// ---------- Lager ----------
+
+/** Bestand jetzt (aus allen Ereignissen) */
+function currentStock() {
+  return computeStock(state.events, { feeds: state.master.feed, storages: state.master.storage, asOf: now() });
+}
+
+/** Ereignis speichern und neu laden @param {string} type @param {any} payload @param {string} [occurredAt] */
+async function recordEvent(type, payload, occurredAt) {
+  const at = now();
+  await store.addEvent(makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt: occurredAt ?? at, recordedAt: at, payload: JSON.parse(JSON.stringify(payload)) }));
+  await reloadEvents();
+}
+
+/** Zeitpunkt zu einem Datum: heute = jetzt, sonst 12 Uhr @param {string} date */
+const occurredOn = (date) => (date === todayLocal() ? now() : new Date(`${date}T12:00:00`).toISOString());
+
+/** @param {string} [feedId] */
+function newBatchDraft(feedId) {
+  const storages = activeEntities(state.master.storage);
+  const pricePerT = feedId ? suggestBatchPrice(state.events, feedId) : undefined;
+  return { feedId: feedId ?? '', storageId: storages.length === 1 ? storages[0].id : '', date: todayLocal(), pricePerT, priceProvisional: pricePerT !== undefined };
+}
+
+async function saveBatch() {
+  const v = state.view;
+  if (v?.kind !== 'batch-new') return;
+  const d = v.draft;
+  const opt = (x) => (Number.isFinite(x) ? x : undefined);
+  const batch = {
+    feedId: d.feedId, storageId: d.storageId, fmKg: d.fmKg, date: d.date,
+    count: opt(d.count), dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : undefined,
+    pricePerT: opt(d.pricePerT), priceProvisional: Number.isFinite(d.pricePerT) ? !!d.priceProvisional : undefined, note: d.note?.trim() || undefined,
+  };
+  const problems = validateBatch(batch, { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  const { date, ...payload } = batch;
+  try {
+    await recordEvent(EVENT_TYPES.batchStored, payload, occurredOn(date));
+    state.message = `${state.master.feed[batch.feedId].name} eingelagert.`;
+    goBack();
+  } catch (err) {
+    update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
+  }
+}
+
+/** @param {number} fmKg */
+async function recordInventory(fmKg) {
+  const v = state.view;
+  if (v?.kind !== 'batch') return;
+  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg });
+  update(() => { v.mode = undefined; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
+}
+
+async function saveInventory() {
+  const v = state.view;
+  if (v?.kind !== 'batch') return;
+  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('inv-kg'))?.value ?? '');
+  if (!(kg >= 0)) return update(() => { v.problems = ['Bitte den gezählten Bestand in kg eingeben.']; });
+  await recordInventory(kg);
+}
+
+async function savePrice() {
+  const v = state.view;
+  if (v?.kind !== 'batch') return;
+  const price = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('price-eur'))?.value ?? '');
+  if (!(price >= 0)) return update(() => { v.problems = ['Bitte einen Preis in €/t eingeben.']; });
+  const provisional = /** @type {HTMLInputElement} */ (document.getElementById('price-prov'))?.checked ?? false;
+  await recordEvent(EVENT_TYPES.batchPriceChanged, { batchId: v.id, pricePerT: price, provisional });
+  update(() => { v.mode = undefined; state.message = 'Preis gespeichert.'; });
+}
+
+async function voidBatch() {
+  const v = state.view;
+  if (v?.kind !== 'batch') return;
+  const reason = prompt('Einlagerung stornieren? Grund (optional):', '');
+  if (reason === null) return;
+  await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.id, reason: reason.trim() || undefined });
+  state.message = 'Einlagerung storniert.';
+  goBack();
+}
+
+async function saveDiscard() {
+  const v = state.view;
+  if (v?.kind !== 'discard') return;
+  const d = v.draft;
+  const stock = currentStock();
+  const discard = { batchId: d.batchId, fmKg: d.fmKg, reason: d.reason ?? '' };
+  const problems = validateDiscard(discard, stock);
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  const b = stock.batches[d.batchId];
+  await recordEvent(EVENT_TYPES.discardRecorded, { ...discard, feedId: b.feedId, storageId: b.storageId, note: d.note?.trim() || undefined, feedingId: state.active?.feedingId });
+  state.message = `Verwurf von ${d.fmKg} kg gebucht.`;
+  goBack();
+}
+
+async function saveStorage() {
+  const v = state.view;
+  if (v?.kind !== 'storage') return;
+  const before = v.id ? state.master.storage[v.id] : undefined;
+  const d = v.draft;
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
+    capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined };
+  const problems = validateStorage(after, state.master.storage);
+  if (problems.length) return update(() => { v.problems = problems; });
+  await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
+}
+
+/** @param {boolean} archived */
+async function archiveStorage(archived) {
+  const v = state.view;
+  if (v?.kind !== 'storage' || !v.id) return;
+  const before = state.master.storage[v.id];
+  await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
 // ---------- Rationen ----------
 
 /** @param {string} groupId */
@@ -809,6 +954,7 @@ async function archiveRation(archived) {
 function boundValue(el) {
   const type = el.dataset.type;
   if (!type) return el.value;
+  if (type === 'check') return /** @type {HTMLInputElement} */ (el).checked;
   const n = parseInput(el.value);
   if (type === 'percent') return n / 100;
   if (type === 'minutes') return Number.isFinite(n) ? Math.round(n * 60) : undefined;
@@ -826,18 +972,24 @@ function setPath(obj, path, value) {
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
-  const v = state.view;
-  if (v?.kind !== 'ration' || !el.dataset.bind) return;
+  const v = /** @type {any} */ (state.view);
+  if (!v?.draft || !el.dataset.bind) return;
   setPath(v.draft, el.dataset.bind, boundValue(el));
 });
 
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLSelectElement} */ (ev.target);
-  const v = state.view;
-  if (v?.kind !== 'ration') return;
+  const v = /** @type {any} */ (state.view);
+  if (!v?.draft) return;
   if (el.dataset.bind) {
     setPath(v.draft, el.dataset.bind, boundValue(el));
+    // Neue Charge: beim Wechsel des Futtermittels den Preis der letzten Charge vorschlagen
+    if (v.kind === 'batch-new' && el.dataset.bind === 'feedId' && !Number.isFinite(v.draft.pricePerT)) {
+      v.draft.pricePerT = suggestBatchPrice(state.events, v.draft.feedId);
+      v.draft.priceProvisional = v.draft.pricePerT !== undefined;
+    }
     if (el.dataset.rerender !== undefined) return update(() => {});
+    if (v.kind !== 'ration') return;
     const preview = document.getElementById('ration-preview');
     if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
     return;
@@ -1051,11 +1203,11 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste)|(gespeichert|archiviert|wiederhergestellt)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -1082,6 +1234,17 @@ function renderView() {
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
     return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master, status });
   }
+  if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
+  if (v?.kind === 'storage') {
+    const hasStock = !!v.id && (currentStock().storages[v.id]?.remainingFmKg ?? 0) > 0.5;
+    return renderStorageForm(v.draft, { isNew: !v.id, problems: v.problems, hasStock });
+  }
+  if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
+  if (v?.kind === 'batch') {
+    const b = currentStock().batches[v.id];
+    return b ? renderBatchDetail(b, state.master, v) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
+  }
+  if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
     return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText });
   }
@@ -1094,6 +1257,7 @@ function renderTab() {
   const history = feedingHistory(state.events);
   const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
   if (state.tab === 'history') return updateBar + renderHistory(history, { title: 'Fütterungen' });
+  if (state.tab === 'stock') return updateBar + renderStockTab(currentStock(), state.master, state.showEmptyBatches);
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
     return updateBar + (empty ? renderEmptyStart() : '') + renderMasterMenu(state.master);
@@ -1108,12 +1272,19 @@ function renderTab() {
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */
 function fabActions() {
+  const hasStorage = activeEntities(state.master.storage).length > 0;
+  const stockActions = hasStorage
+    ? [{ icon: '📦', label: 'Charge einlagern', action: 'new-batch' }, { icon: '🗑', label: 'Verwurf erfassen', action: 'new-discard' }]
+    : [];
+  if (state.tab === 'stock') return [...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
+  if (state.tab === 'feed') return stockActions;
   if (state.tab === 'history') return [{ icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
     return [
       { icon: '🌾', label: 'Futtermittel anlegen', action: 'new-feed' },
       { icon: '🐄', label: 'Gruppe anlegen', action: 'new-group' },
+      { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' },
       ...(group ? [{ icon: '📝', label: 'Ration anlegen', action: 'new-ration', data: { group } }] : []),
     ];
   }
@@ -1231,7 +1402,7 @@ function render() {
 
   // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen
   navEl.hidden = loading || sub;
-  navEl.innerHTML = loading || sub ? '' : renderNav(state.tab, ['feed', 'history', 'master']);
+  navEl.innerHTML = loading || sub ? '' : renderNav(state.tab);
   fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
 
   app.innerHTML = loading ? renderLoading() : messageHtml() + (sub ? renderView() : renderTab());

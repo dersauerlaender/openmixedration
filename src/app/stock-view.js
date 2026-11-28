@@ -1,0 +1,219 @@
+// Lager: Übersicht je Lagerort, Charge einlagern, Chargen-Details, Verwurf, Lagerorte. Nur Darstellung;
+// Bestände rechnet der Kern (computeStock).
+
+import { activeEntities } from '../core/index.js';
+import { esc } from './home.js';
+import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
+
+/** @typedef {import('../core/masterdata.js').MasterData} MasterData */
+/** @typedef {ReturnType<typeof import('../core/stock.js').computeStock>} Stock */
+
+export const STORAGE_KINDS = /** @type {const} */ ([
+  { key: 'bunker', label: 'Fahrsilo' },
+  { key: 'bales', label: 'Ballenlager' },
+  { key: 'tower', label: 'Hochsilo' },
+  { key: 'hall', label: 'Halle / Flachlager' },
+  { key: 'tank', label: 'Tank / Behälter' },
+  { key: 'other', label: 'Sonstiges' },
+]);
+const kindLabel = (k) => STORAGE_KINDS.find((x) => x.key === k)?.label ?? '';
+
+export const DISCARD_REASONS = ['Schimmel', 'Nacherwärmung', 'Anschnitt / Abdeckung', 'Verschmutzt', 'Sonstiges'];
+export const DISCARD_QUICK = [10, 25, 50, 100];
+
+/** @param {string[]} problems */
+const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
+/** @param {number|undefined} x */
+const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
+
+/** Reichweite als Text @param {{daysLeft:number|null, emptyOn:string|null}} r */
+function rangeText(r) {
+  if (r.daysLeft === null || r.emptyOn === null) return 'kein Verbrauch in den letzten 7 Tagen';
+  const days = r.daysLeft < 1 ? 'weniger als 1 Tag' : `ca. ${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
+  return `reicht ${days} · leer am ${formatDate(r.emptyOn)}`;
+}
+
+/** Name einer Charge @param {any} b @param {MasterData} master */
+export const batchName = (b, master) => `${master.feed[b.feedId]?.name ?? '?'} · ${formatDate(b.storedAt)}`;
+
+// ---------- Übersicht ----------
+
+/** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty */
+export function renderStockTab(stock, master, showEmpty) {
+  const storages = activeEntities(master.storage);
+  if (!storages.length) {
+    return `<section class="card"><h2>Noch keine Lagerorte</h2>
+      <p>Lege zuerst Silos und Lagerorte an, z. B. „Fahrsilo 1“ oder „Ballenlager“. Danach lassen sich Chargen einlagern, und jede Fütterung bucht automatisch nach FIFO ab.</p>
+      <button class="primary big" data-action="new-storage">Lagerort anlegen</button></section>`;
+  }
+  const warnings = Object.entries(stock.feeds)
+    .filter(([, f]) => f.recentUnbookedFmKg > 0.5)
+    .map(([feedId, f]) => `<div class="message reminder"><span>${esc(master.feed[feedId]?.name ?? feedId)}: ${formatStock(f.recentUnbookedFmKg)} in den letzten 7 Tagen gefüttert, ohne Charge im Lager.</span>
+      <button class="secondary" data-action="new-batch" data-feed="${esc(feedId)}">Einlagern</button></div>`)
+    .join('');
+
+  const cards = storages.map((st) => {
+    const s = stock.storages[st.id] ?? { remainingFmKg: 0, remainingDmKg: 0, batchIds: [], daysLeft: null, emptyOn: null };
+    const batches = s.batchIds.map((id) => stock.batches[id]).filter((b) => showEmpty || !b.empty);
+    const fill = st.capacityFmKg ? Math.max(0, Math.min(1, s.remainingFmKg / st.capacityFmKg)) : null;
+    const rows = batches.map((b) => `<button class="list-row batch ${b.empty ? 'faded' : ''}" data-action="open-batch" data-id="${esc(b.id)}">
+        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${b.count} Stück` : ''}${b.pricePerT !== undefined ? ` · ${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' (vorläufig)' : ''}` : ''}</span></span>
+        <span class="num">${formatStock(b.remainingFmKg)}</span></button>`).join('');
+    return `<section class="card storage">
+      <div class="storage-head">
+        <div><h2>${esc(st.name)}</h2><span class="muted small">${esc(kindLabel(st.kind))}${st.weatherExposed ? ' · wetteroffen' : ''}</span></div>
+        <div class="storage-total"><strong>${formatStock(s.remainingFmKg)}</strong><span class="muted small">${formatStock(s.remainingDmKg)} TM</span></div>
+      </div>
+      ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
+      <p class="muted small">${esc(rangeText(s))}</p>
+      <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
+    </section>`;
+  });
+  const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
+  return `${warnings}${cards.join('')}
+    ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
+}
+
+// ---------- Charge einlagern ----------
+
+/**
+ * @param {any} draft {feedId, storageId, date, fmKg, count, dmPercent, pricePerT, priceProvisional, note}
+ * @param {{master: MasterData, problems: string[], suggestedPrice?: number}} info
+ */
+export function renderBatchForm(draft, info) {
+  const feeds = activeEntities(info.master.feed).filter((f) => f.stockTracked !== false);
+  const storages = activeEntities(info.master.storage);
+  const feed = info.master.feed[draft.feedId];
+  return `
+    <section class="card">
+      <h2>Charge einlagern</h2>
+      ${problemList(info.problems)}
+      <div class="form">
+        <label class="input"><span class="label">Futtermittel</span>
+          <select data-bind="feedId" data-rerender><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
+        <label class="input"><span class="label">Lagerort</span>
+          <select data-bind="storageId"><option value="">wählen …</option>${storages.map((s) => `<option value="${esc(s.id)}" ${s.id === draft.storageId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+        <div class="two">
+          <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date ?? '')}"></label>
+          <label class="input"><span class="label">Stückzahl (optional)</span><input data-bind="count" data-type="number" type="text" inputmode="numeric" value="${num(draft.count)}" placeholder="z. B. Ballen"></label>
+        </div>
+        <label class="input"><span class="label">Menge</span>
+          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="z. B. 450.000"> kg FM</span></label>
+        <div class="two">
+          <label class="input"><span class="label">TS-Gehalt (optional)</span>
+            <span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.dmPercent)}" placeholder="${feed ? num(feed.dmFraction * 100) : ''}"> %</span></label>
+          <label class="input"><span class="label">Preis (optional)</span>
+            <span class="with-unit"><input data-bind="pricePerT" data-type="number" type="text" inputmode="decimal" value="${num(draft.pricePerT)}"> €/t</span></label>
+        </div>
+        <label class="check"><input data-bind="priceProvisional" data-type="check" type="checkbox" ${draft.priceProvisional ? 'checked' : ''}> Preis vorläufig</label>
+        ${info.suggestedPrice !== undefined ? `<p class="muted small">Vorschlag aus der letzten Charge: ${formatEuroPerT(info.suggestedPrice)}</p>` : ''}
+        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Fläche, Lieferant"></label>
+      </div>
+      <p class="muted small">Ohne TS-Gehalt rechnet die Charge mit dem TS-Gehalt des Futtermittels. Fütterungen buchen automatisch von der ältesten Charge ab.</p>
+      <button class="primary big" data-action="save-batch">Einlagern</button>
+    </section>`;
+}
+
+// ---------- Charge ----------
+
+/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price', problems?: string[]}} ui */
+export function renderBatchDetail(b, master, ui) {
+  const st = master.storage[b.storageId];
+  const row = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
+  const inventory = ui.mode === 'inventory'
+    ? `<div class="form inline-form"><label class="input"><span class="label">Gezählter Bestand</span>
+        <span class="with-unit"><input id="inv-kg" type="text" inputmode="decimal" placeholder="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
+        <div class="row"><button class="primary" data-action="save-inventory">Bestand übernehmen</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
+    : '';
+  const price = ui.mode === 'price'
+    ? `<div class="form inline-form"><label class="input"><span class="label">Neuer Preis</span>
+        <span class="with-unit"><input id="price-eur" type="text" inputmode="decimal" value="${num(b.pricePerT)}"> €/t</span></label>
+        <label class="check"><input id="price-prov" type="checkbox" ${b.priceProvisional ? 'checked' : ''}> vorläufig</label>
+        <div class="row"><button class="primary" data-action="save-price">Preis speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
+    : '';
+  return `
+    <section class="card">
+      <h2>${esc(batchName(b, master))}</h2>
+      <p class="muted">${esc(st?.name ?? '')}${b.note ? ` · ${esc(b.note)}` : ''}</p>
+      ${problemList(ui.problems ?? [])}
+      <table class="summary">
+        <tbody>
+          ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : ''))}
+          ${row('Gefüttert', formatStock(b.fedFmKg))}
+          ${row('Verwurf', formatStock(b.discardedFmKg))}
+          ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}`) : ''}
+          <tr class="total"><td>Bestand</td><td class="num">${formatStock(b.remainingFmKg)}</td></tr>
+          ${row('Bestand TM', formatStock(b.remainingDmKg))}
+          ${row('TS-Gehalt', b.dmFraction !== undefined ? formatPercent(b.dmFraction) : `${formatPercent(master.feed[b.feedId]?.dmFraction ?? 0)} (Futtermittel)`)}
+          ${row('Preis', b.pricePerT !== undefined ? `${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
+        </tbody>
+      </table>
+      ${inventory}${price}
+      ${ui.mode ? '' : `<div class="row">
+        <button class="secondary" data-action="batch-mode" data-mode="inventory">Inventur</button>
+        <button class="secondary" data-action="new-discard" data-batch="${esc(b.id)}">Verwurf</button>
+        <button class="secondary" data-action="batch-mode" data-mode="price">Preis ändern</button>
+      </div>
+      ${b.empty ? '' : '<button class="secondary big" data-action="batch-empty">Als leer melden</button>'}
+      <button class="link danger" data-action="void-batch">Einlagerung stornieren</button>`}
+    </section>`;
+}
+
+// ---------- Verwurf ----------
+
+/** @param {any} draft {batchId, fmKg, reason, note} @param {{stock: Stock, master: MasterData, problems: string[]}} info */
+export function renderDiscardForm(draft, info) {
+  const open = Object.values(info.stock.batches).filter((b) => !b.empty || b.id === draft.batchId)
+    .sort((a, b) => (info.master.storage[a.storageId]?.name ?? '').localeCompare(info.master.storage[b.storageId]?.name ?? '', 'de') || (a.storedAt < b.storedAt ? -1 : 1));
+  return `
+    <section class="card">
+      <h2>Verwurf erfassen</h2>
+      ${problemList(info.problems)}
+      <div class="form">
+        <label class="input"><span class="label">Charge</span>
+          <select data-bind="batchId"><option value="">wählen …</option>${open.map((b) => `<option value="${esc(b.id)}" ${b.id === draft.batchId ? 'selected' : ''}>${esc(info.master.storage[b.storageId]?.name ?? '')}: ${esc(batchName(b, info.master))} (${formatStock(b.remainingFmKg)})</option>`).join('')}</select></label>
+        <div class="input"><span class="label">Geschätzte Menge</span>
+          <div class="segmented">${DISCARD_QUICK.map((kg) => `<button data-action="discard-kg" data-value="${kg}" class="${draft.fmKg === kg ? 'on' : ''}">${kg} kg</button>`).join('')}</div>
+          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${DISCARD_QUICK.includes(draft.fmKg) ? '' : num(draft.fmKg)}" placeholder="andere Menge"> kg FM</span></div>
+        <div class="input"><span class="label">Grund</span>
+          <div class="segmented wrap">${DISCARD_REASONS.map((r) => `<button data-action="discard-reason" data-value="${esc(r)}" class="${draft.reason === r ? 'on' : ''}">${esc(r)}</button>`).join('')}</div></div>
+        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}"></label>
+      </div>
+      <p class="muted small">Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert.</p>
+      <button class="primary big" data-action="save-discard">Verwurf buchen</button>
+    </section>`;
+}
+
+// ---------- Lagerorte ----------
+
+/** @param {MasterData} master @param {Stock} stock */
+export function renderStorageList(master, stock) {
+  const list = activeEntities(master.storage);
+  const row = (s) => `<button class="list-row" data-action="edit-storage" data-id="${esc(s.id)}">
+      <span>${esc(s.name)}<br><span class="muted small">${esc(kindLabel(s.kind))}${s.capacityFmKg ? ` · ${formatStock(s.capacityFmKg)}` : ''}</span></span>
+      <span class="num">${formatStock(stock.storages[s.id]?.remainingFmKg ?? 0)}</span></button>`;
+  return `<section class="card">
+      <h2>Lagerorte</h2>
+      <div class="list">${list.length ? list.map(row).join('') : '<p class="muted">Noch keine Lagerorte.</p>'}</div>
+      <button class="primary big" data-action="new-storage">Neuer Lagerort</button>
+    </section>`;
+}
+
+/** @param {any} draft @param {{isNew:boolean, problems:string[], hasStock:boolean}} info */
+export function renderStorageForm(draft, info) {
+  return `
+    <section class="card">
+      <h2>${info.isNew ? 'Neuer Lagerort' : esc(draft.name ?? '')}</h2>
+      ${problemList(info.problems)}
+      <div class="form">
+        <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Fahrsilo 1"></label>
+        <label class="input"><span class="label">Art</span>
+          <select data-bind="kind">${STORAGE_KINDS.map((k) => `<option value="${k.key}" ${k.key === (draft.kind ?? 'bunker') ? 'selected' : ''}>${k.label}</option>`).join('')}</select></label>
+        <label class="input"><span class="label">Kapazität (optional)</span>
+          <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
+        <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
+      </div>
+      <button class="primary big" data-action="save-storage">Speichern</button>
+      ${info.isNew ? '' : info.hasStock ? '<p class="muted small">Hat noch Bestand und kann deshalb nicht archiviert werden.</p>' : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+    </section>`;
+}

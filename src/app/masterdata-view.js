@@ -22,6 +22,7 @@ export function renderMasterMenu(master) {
         ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Lagerführung')}
         ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
         ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
+        ${row('storages', 'Lagerorte', activeEntities(master.storage).length, 'Silos, Ballenlager, Behälter')}
       </div>
     </section>`;
 }

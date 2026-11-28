@@ -300,3 +300,17 @@ body:not(.loading):not(.subpage) main { padding-bottom: calc(var(--nav-h) + 96px
 .message.reminder { display: flex; align-items: center; gap: 10px; }
 .message.reminder span { flex: 1; }
 details.small summary { cursor: pointer; margin: 6px 0; }
+
+/* Lager */
+.storage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.storage-head h2 { margin: 0; }
+.storage-total { display: grid; text-align: right; font-variant-numeric: tabular-nums; }
+.storage-total strong { font-size: 22px; }
+.fill { height: 10px; border-radius: 5px; background: var(--track); margin: 10px 0 2px; overflow: hidden; }
+.fill > div { height: 100%; background: var(--accent); }
+.list-row.batch .num { font-weight: 700; }
+.segmented.wrap { flex-wrap: wrap; }
+.segmented.wrap button { flex: 1 1 auto; }
+.inline-form { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.link.danger { color: #b3261e; margin-top: 12px; }
+.card select, .card input[type=date] { font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-height: 46px; width: 100%; }

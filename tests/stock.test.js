@@ -77,6 +77,11 @@ test('Verbrauch ohne Bestand wird als „ohne Charge“ geführt, nicht als nega
   close(s.feeds.gras.unbookedFmKg, 500);
   close(s.feeds.ps.unbookedFmKg, 800);
   assert.ok(s.warnings.some((w) => w.feedId === 'gras' && w.code === 'noStock'));
+  close(s.feeds.gras.recentUnbookedFmKg, 500);
+  // Ältere Fütterungen ohne Charge (z. B. vor Beginn der Lagerführung) zählen nicht mehr als „aktuell“
+  const later = computeStock([stored('b1', 1, 'gras', 'fs1', 1000), feeding(2, { gras: 1500 })], { feeds, storages, asOf: day(20) });
+  close(later.feeds.gras.unbookedFmKg, 500);
+  close(later.feeds.gras.recentUnbookedFmKg, 0);
 });
 
 test('Futtermittel ohne Lagerführung werden nicht gebucht', () => {
@@ -186,4 +191,22 @@ test('validateStorage und validateBatch', () => {
   assert.match(validateBatch({ ...ok, dmFraction: 1.4 }, { feeds, storages, today: '2026-11-28' }).join(), /TS-Gehalt/);
   assert.match(validateBatch({ ...ok, pricePerT: -5 }, { feeds, storages, today: '2026-11-28' }).join(), /Preis/);
   assert.match(validateBatch({ ...ok, count: 2.5 }, { feeds, storages, today: '2026-11-28' }).join(), /Stückzahl/);
+});
+
+test('validateDiscard: Charge, Menge und Grund', async () => {
+  const { validateDiscard } = await import('../src/core/index.js');
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 1000)], { feeds, storages, asOf: day(2) });
+  assert.deepEqual(validateDiscard({ batchId: 'b1', fmKg: 25, reason: 'Schimmel' }, s), []);
+  assert.match(validateDiscard({ batchId: '', fmKg: 25, reason: 'Schimmel' }, s).join(), /Charge/);
+  assert.match(validateDiscard({ batchId: 'b1', fmKg: 0, reason: 'Schimmel' }, s).join(), /Menge/);
+  assert.match(validateDiscard({ batchId: 'b1', fmKg: 25, reason: ' ' }, s).join(), /Grund/);
+  assert.match(validateDiscard({ batchId: 'b1', fmKg: 1500, reason: 'Schimmel' }, s).join(), /mehr als der Bestand/);
+});
+
+test('Reichweite in den ersten Tagen: geteilt durch die Tage seit der ersten Entnahme, nicht durch 7', () => {
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 30000), feeding(5, { gras: 2500 })], { feeds, storages, asOf: day(5, 12) });
+  close(s.storages.fs1.usePerDayFmKg, 2500);
+  close(s.storages.fs1.daysLeft, 27500 / 2500);
+  const three = computeStock([stored('b1', 1, 'gras', 'fs1', 30000), feeding(3, { gras: 2500 }), feeding(4, { gras: 2500 }), feeding(5, { gras: 2500 })], { feeds, storages, asOf: day(5, 12) });
+  close(three.storages.fs1.usePerDayFmKg, 2500);
 });

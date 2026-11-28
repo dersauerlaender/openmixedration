@@ -39,6 +39,7 @@ const SHELL = [
   'src/app/version.js',
   'src/app/shell.js',
   'src/core/stock.js',
+  'src/app/stock-view.js',
 ];
 
 self.addEventListener('install', (event) => {
