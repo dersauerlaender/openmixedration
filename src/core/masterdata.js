@@ -163,3 +163,15 @@ export function activeRation(rations, groupId, date) {
     .filter((r) => !r.archived && r.groupId === groupId && r.validFrom <= date && (!r.validTo || r.validTo >= date))
     .sort((a, b) => (a.validFrom < b.validFrom ? 1 : a.validFrom > b.validFrom ? -1 : a.id < b.id ? 1 : -1))[0];
 }
+
+/**
+ * Nicht archivierte Rationen, die ein Futtermittel nutzen (als Position oder als aktives Futtermittel einer
+ * Kategorie-Position). Solche Futtermittel dürfen nicht archiviert werden.
+ * @param {Record<string, import('./types.js').Ration & {archived?:boolean}>} rations
+ * @param {string} feedId
+ */
+export function rationsUsingFeed(rations, feedId) {
+  return activeEntities(rations).filter((r) =>
+    r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId))),
+  );
+}

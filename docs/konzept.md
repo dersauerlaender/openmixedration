@@ -173,6 +173,11 @@ wird, später unter eigener Domain.
 - **Daten** im Browserspeicher (IndexedDB) mit dauerhaftem Speicher und Namen mit Präfix `omr-`.
 - **Ereignismodell:** Bewegungsdaten sind unveränderliche Ereignisse; Zusammenführen heißt, fehlende Ereignisse
   übernehmen. Stammdaten-Änderungen werden ebenfalls als Ereignisse geführt und beim Abgleich bestätigt.
+  Der aktuelle Stand der Stammdaten wird daraus je Feld berechnet: Es gilt die zuletzt erfasste Änderung, so dass
+  Änderungen verschiedener Felder auf zwei Geräten beide erhalten bleiben. Stammdaten werden archiviert statt
+  gelöscht; ein Futtermittel, das in einer aktiven Ration steckt, lässt sich nicht archivieren. Eine laufende
+  Beladung arbeitet mit dem Stand von Ration und Futtermitteln beim Start; Änderungen wirken ab der nächsten
+  Fütterung.
 - **Datensicherung:** vollständige Sicherung als Datei mit Erinnerung; sie ist auch der Weg für den Umzug auf
   eine neue Adresse, weil die Daten an der Adresse der App hängen.
 

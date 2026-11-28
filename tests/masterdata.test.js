@@ -143,3 +143,17 @@ test('activeRation: gültige Ration einer Gruppe zum Datum', async () => {
   assert.equal(activeRation(ended, 'g4', '2026-11-27')?.id, 'e');
   assert.equal(activeRation(ended, 'g4', '2026-11-28'), undefined);
 });
+
+test('rationsUsingFeed findet aktive Rationen, die ein Futtermittel direkt oder in einer Kategorie nutzen', async () => {
+  const { rationsUsingFeed } = await import('../src/core/index.js');
+  const base = { refusalAllowance: 0, validFrom: '2026-01-01', sequence: { free: false, timing: false, steps: [] } };
+  const amount = { value: 1, basis: 'dm', per: 'animal' };
+  const rations = {
+    a: { ...base, id: 'a', groupId: 'g', name: 'Laktierende', items: [{ kind: 'feed', id: 'i1', feedId: 'gras' }] },
+    b: { ...base, id: 'b', groupId: 'g', name: 'Rinder', items: [{ kind: 'category', id: 'i1', categoryId: 'k', target: amount, feeds: [{ feedId: 'ballen' }, { feedId: 'gras' }] }] },
+    c: { ...base, id: 'c', groupId: 'g', name: 'Alt', archived: true, items: [{ kind: 'feed', id: 'i1', feedId: 'gras' }] },
+  };
+  assert.deepEqual(rationsUsingFeed(/** @type {any} */ (rations), 'gras').map((r) => r.id), ['a', 'b']);
+  assert.deepEqual(rationsUsingFeed(/** @type {any} */ (rations), 'ballen').map((r) => r.id), ['b']);
+  assert.deepEqual(rationsUsingFeed(/** @type {any} */ (rations), 'stroh'), []);
+});

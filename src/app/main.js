@@ -28,8 +28,17 @@ import {
   parseBackup,
   mergeEvents,
   backupStatus,
+  projectMasterData,
+  activeRation,
+  activeEntities,
+  masterDataChange,
+  validateFeed,
+  validateFeedGroup,
+  rationsUsingFeed,
+  percentToFraction,
 } from '../core/index.js';
 import { renderHistory, renderFeedingDetail, renderBackupCard } from './home.js';
+import { renderMasterDataCard, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation } from './demo-data.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -44,8 +53,13 @@ const SCALE_STEP = 5;
 const QUICK_HOURS = [24, 36, 48];
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
-const ration = demoRation;
-const feeds = demoFeeds;
+
+// Ration und Futtermittel, mit denen gerade gearbeitet wird: während einer Beladung der beim Start gesicherte
+// Stand (Stammdaten-Änderungen wirken erst bei der nächsten Fütterung), sonst die gültige Ration der Gruppe.
+/** @type {import('../core/types.js').Ration} */
+let ration;
+/** @type {Record<string, import('../core/types.js').Feed>} */
+let feeds = {};
 
 /**
  * @typedef {Object} Setup
@@ -54,6 +68,7 @@ const feeds = demoFeeds;
  * @property {number} hours Stunden bis zur nächsten Fütterung
  * @property {'cumulative'|'perStep'} scaleMode
  * @property {number} startReading
+ * @property {string} [groupId]
  */
 
 /**
@@ -61,17 +76,30 @@ const feeds = demoFeeds;
  * @property {Setup} setup
  * @property {string} startedAt
  * @property {string} feedingId ID des späteren Ereignisses; macht das Speichern wiederholbar ohne Duplikat
+ * @property {import('../core/types.js').Ration} [ration] Stand der Ration beim Start
+ * @property {Record<string, import('../core/types.js').Feed>} [feeds] Stand der Futtermittel beim Start
+ * @property {string} [groupName]
  * @property {import('../core/loading.js').LoadingSession} session
  * @property {{input:string, viewStepId?:string, editingReadingId?:string, selectedFeedId?:string, dismissedReadingId?:string}} ui
  */
 
 /**
+ * @typedef {null
+ *   | {kind:'feeding', id:string}
+ *   | {kind:'feeds', showArchived?:boolean}
+ *   | {kind:'feed', id?:string, draft:any, problems:string[]}
+ *   | {kind:'groups'}
+ *   | {kind:'group', id?:string, draft:any, problems:string[]}} View
+ */
+
+/**
  * @type {{active: Active|null, setup: Setup, message: string, events: import('../core/events.js').OmrEvent[],
- *   deviceId: string, lastBackupAt?: string, view: null | {kind:'feeding', id:string}}}
+ *   master: import('../core/masterdata.js').MasterData, deviceId: string, lastBackupAt?: string, view: View}}
  */
 const state = {
   active: null,
-  setup: { animalCount: 60, refusalAllowance: 0.06, hours: ration.defaultIntervalHours ?? 24, scaleMode: 'cumulative', startReading: 0 },
+  master: projectMasterData([]),
+  setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative', startReading: 0 },
   message: '',
   events: [],
   deviceId: '',
@@ -84,6 +112,50 @@ const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const now = () => new Date().toISOString();
 const clockText = (date) =>
   new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(date);
+
+/** Heutiges Datum in Europe/Berlin als YYYY-MM-DD */
+const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+
+/** Ereignisse neu laden und Stammdaten daraus berechnen */
+async function reloadEvents() {
+  state.events = await store.allEvents();
+  state.master = projectMasterData(state.events);
+}
+
+/** @param {string} groupId */
+const rationOfGroup = (groupId) => activeRation(state.master.ration, groupId, todayLocal());
+
+/** Vorgaben aus Gruppe und Ration in die Starteinstellungen übernehmen @param {string} groupId */
+function applyGroupDefaults(groupId) {
+  const s = state.setup;
+  const group = state.master.feedGroup[groupId];
+  const r = rationOfGroup(groupId);
+  s.groupId = groupId;
+  if (group) s.animalCount = group.animalCount;
+  if (r) {
+    s.refusalAllowance = r.refusalAllowance;
+    s.hours = r.defaultIntervalHours ?? 24;
+  }
+}
+
+/** Arbeitsstand (ration, feeds) festlegen; vor jedem Zeichnen und jeder Aktion */
+function syncContext() {
+  const a = state.active;
+  if (a) {
+    // Ältere laufende Beladungen ohne gesicherten Stand liefen mit den Beispieldaten
+    ration = a.ration ?? demoRation;
+    feeds = a.feeds ?? demoFeeds;
+    return;
+  }
+  feeds = state.master.feed;
+  const groups = activeEntities(state.master.feedGroup);
+  if (!groups.some((g) => g.id === state.setup.groupId)) {
+    const first = groups.find((g) => rationOfGroup(g.id)) ?? groups[0];
+    if (first) applyGroupDefaults(first.id);
+    else state.setup.groupId = undefined;
+  }
+  ration = /** @type {any} */ (state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined);
+}
 
 /** @param {string} itemId @param {string} [feedId] */
 function itemLabel(itemId, feedId) {
@@ -153,6 +225,15 @@ function update(fn) {
 
 function renderSetup() {
   const s = state.setup;
+  const groups = activeEntities(state.master.feedGroup);
+  if (!groups.length) return renderEmptyStart();
+  const groupPicker = groups.length > 1
+    ? `<div class="segmented groups">${groups.map((g) => `<button data-action="select-group" data-id="${esc(g.id)}" class="${g.id === s.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div>`
+    : `<p class="muted">${esc(groups[0].name)}</p>`;
+  if (!ration) {
+    return `<section class="card"><h2>Neue Beladung</h2>${groupPicker}
+      <p class="message">Für diese Gruppe gibt es heute keine gültige Ration. Rationen anlegen kommt im nächsten Schritt.</p></section>`;
+  }
   const t = targetsFor(s);
   const next = new Date(Date.now() + s.hours * 3600_000);
   const rows = t.items
@@ -161,7 +242,8 @@ function renderSetup() {
   return `
     <section class="card">
       <h2>Neue Beladung</h2>
-      <p class="muted">${esc(ration.name)}</p>
+      ${groupPicker}
+      <p class="muted">Ration: ${esc(ration.name)}</p>
       ${stepper('Tierzahl', String(s.animalCount), 'animals')}
       ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal')}
       <div class="field">
@@ -189,7 +271,7 @@ function renderSetup() {
       </table>
       <button class="primary big" data-action="start">Beladung starten</button>
     </section>
-    <p class="muted small">Test-Version mit einer Beispielration. Die Pflege eigener Rationen und Futtermittel folgt.</p>`;
+    `;
 }
 
 /** @param {string} label @param {string} value @param {string} key */
@@ -477,8 +559,21 @@ function handle(el) {
   const action = el.dataset.action;
   const s = state.setup;
   state.message = '';
+  syncContext();
 
   switch (action) {
+    case 'open-view': return update(() => { state.view = /** @type {any} */ ({ kind: el.dataset.view }); window.scrollTo(0, 0); });
+    case 'show-archived': return update(() => { state.view = { kind: 'feeds', showArchived: true }; });
+    case 'new-feed': return update(() => { state.view = { kind: 'feed', draft: { stockTracked: true }, problems: [] }; });
+    case 'edit-feed': return update(() => { const f = state.master.feed[el.dataset.id ?? '']; state.view = { kind: 'feed', id: f.id, draft: { ...f }, problems: [] }; });
+    case 'save-feed': return saveFeed();
+    case 'archive-feed': return archive('feed', Number(el.dataset.value) === 1);
+    case 'new-group': return update(() => { state.view = { kind: 'group', draft: {}, problems: [] }; });
+    case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; state.view = { kind: 'group', id: g.id, draft: { ...g }, problems: [] }; });
+    case 'save-group': return saveGroup();
+    case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
+    case 'seed-demo': return seedDemo();
+    case 'select-group': return update(() => { applyGroupDefaults(el.dataset.id ?? ''); });
     case 'open-feeding': return update(() => { state.view = { kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }; window.scrollTo(0, 0); });
     case 'close-view': return update(() => { state.view = null; });
     case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
@@ -492,7 +587,8 @@ function handle(el) {
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start':
       return update(() => {
-        state.active = { setup: { ...s }, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
+        if (!ration) throw new Error('Keine gültige Ration');
+        state.active = { setup: { ...s }, ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
         keepScreenOn(true);
       });
   }
@@ -574,6 +670,100 @@ function handle(el) {
   }
 }
 
+// ---------- Stammdaten ----------
+
+/**
+ * Stammdaten-Änderung als Ereignis speichern. Gibt false zurück, wenn sich nichts geändert hat.
+ * @param {import('../core/masterdata.js').MasterDataEntity} entity
+ * @param {any} before
+ * @param {any} after
+ */
+async function saveMasterData(entity, before, after) {
+  const payload = masterDataChange({ entity, before, after });
+  if (!payload) return false;
+  const at = now();
+  await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.masterDataChanged, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload }));
+  return true;
+}
+
+/** Werte des offenen Formulars */
+function formValues() {
+  const form = /** @type {HTMLFormElement|null} */ (document.getElementById('md-form'));
+  return form ? new FormData(form) : new FormData();
+}
+
+async function saveFeed() {
+  const v = state.view;
+  if (v?.kind !== 'feed') return;
+  const data = formValues();
+  const before = v.id ? state.master.feed[v.id] : undefined;
+  const percent = parseInput(String(data.get('dmPercent') ?? ''));
+  let dmFraction = NaN;
+  try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on' };
+  const problems = validateFeed(after, state.master.feed);
+  // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
+  if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });
+  await commitMasterData('feed', before, after, { kind: 'feeds' }, `„${after.name}“ gespeichert.`);
+}
+
+async function saveGroup() {
+  const v = state.view;
+  if (v?.kind !== 'group') return;
+  const data = formValues();
+  const before = v.id ? state.master.feedGroup[v.id] : undefined;
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')) };
+  const problems = validateFeedGroup(after, state.master.feedGroup);
+  if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
+  await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
+  if (state.setup.groupId === after.id) update(() => { state.setup.animalCount = after.animalCount; });
+}
+
+/** @param {'feed'|'feedGroup'} entity @param {boolean} archived */
+async function archive(entity, archived) {
+  const v = state.view;
+  if (!v || !('id' in v) || !v.id) return;
+  const before = state.master[entity][v.id];
+  if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id).length) return;
+  const after = { ...before, archived: archived || undefined };
+  await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
+/**
+ * @param {import('../core/masterdata.js').MasterDataEntity} entity
+ * @param {any} before @param {any} after @param {View} nextView @param {string} okText
+ */
+async function commitMasterData(entity, before, after, nextView, okText) {
+  try {
+    const changed = await saveMasterData(entity, before, after);
+    await reloadEvents();
+    update(() => { state.view = nextView; state.message = changed ? okText : 'Keine Änderung.'; });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+  }
+}
+
+/** Beispieldaten als normale Stammdaten anlegen (neue IDs, damit sie sich nicht mit echten Daten überschneiden) */
+async function seedDemo() {
+  try {
+    /** @type {Record<string, string>} */
+    const feedIds = {};
+    for (const f of Object.values(demoFeeds)) {
+      feedIds[f.id] = uuidv7();
+      await saveMasterData('feed', undefined, { ...f, id: feedIds[f.id], stockTracked: true });
+    }
+    const groupId = uuidv7();
+    await saveMasterData('feedGroup', undefined, { id: groupId, name: 'Laktierende', animalCount: 60 });
+    const r = structuredClone(demoRation);
+    r.items = r.items.map((i) => (i.kind === 'feed' ? { ...i, feedId: feedIds[i.feedId] } : i));
+    await saveMasterData('ration', undefined, { ...r, id: uuidv7(), groupId, name: 'Laktierende (Beispiel)' });
+    await reloadEvents();
+    update(() => { applyGroupDefaults(groupId); state.message = 'Beispieldaten übernommen. Die TS-Gehalte sind teils angenommen und lassen sich unter Futtermittel anpassen.'; });
+  } catch (err) {
+    update(() => { state.message = `Beispieldaten konnten nicht angelegt werden: ${err}`; });
+  }
+}
+
 // ---------- Speichern, Storno, Sicherung ----------
 
 async function finishFeeding() {
@@ -582,12 +772,12 @@ async function finishFeeding() {
   try {
     const completedAt = now();
     a.feedingId ??= uuidv7();
-    const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt });
+    const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: a.groupName, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt });
     const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: completedAt, payload });
     // Erst sicher speichern, dann die laufende Beladung beenden. Wird die App dazwischen beendet,
     // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.
     await store.addEvent(event);
-    state.events = await store.allEvents();
+    await reloadEvents();
     update(() => { state.active = null; state.message = 'Fütterung gespeichert.'; keepScreenOn(false); });
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
@@ -601,7 +791,7 @@ async function voidFeeding(feedingId) {
   try {
     const at = now();
     await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.feedingVoided, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload: { feedingId, reason: reason.trim() || undefined } }));
-    state.events = await store.allEvents();
+    await reloadEvents();
     update(() => { state.message = 'Fütterung storniert. Sie bleibt in der Historie sichtbar.'; });
   } catch (err) {
     update(() => { state.message = `Stornieren fehlgeschlagen: ${err}`; });
@@ -641,7 +831,7 @@ async function loadBackup(file) {
     const { events } = parseBackup(await file.text());
     const result = mergeEvents(state.events, events);
     for (const e of result.added) await store.addEvent(e);
-    state.events = await store.allEvents();
+    await reloadEvents();
     const parts = [`${result.added.length} neu übernommen`, `${result.duplicates} schon vorhanden`];
     if (result.conflicts.length) parts.push(`${result.conflicts.length} abweichend und nicht übernommen`);
     update(() => { state.message = `Sicherung eingelesen: ${parts.join(', ')}.`; });
@@ -663,13 +853,24 @@ function renderHome() {
   const reminder = status.remind
     ? `<p class="message">${status.days === null ? 'Es gibt noch keine Sicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`} Bitte unten eine Sicherung speichern.</p>`
     : '';
-  const message = state.message ? `<p class="message ${/^(Fütterung gespeichert|Fütterung storniert|Sicherung)/.test(state.message) ? 'ok' : ''}">${esc(state.message)}</p>` : '';
-  if (state.view?.kind === 'feeding') {
-    const id = state.view.id;
-    const entry = history.find((h) => h.event.id === id);
+  const message = state.message ? `<p class="message ${/^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen)|(gespeichert|archiviert|wiederhergestellt)\.$/.test(state.message) ? 'ok' : ''}">${esc(state.message)}</p>` : '';
+  const v = state.view;
+  if (v?.kind === 'feeding') {
+    const entry = history.find((h) => h.event.id === v.id);
     if (entry) return message + renderFeedingDetail(entry.event, entry.voided);
   }
-  return message + reminder + renderSetup() + renderHistory(history) + renderBackupCard(status, state.events.length);
+  if (v?.kind === 'feeds') return message + renderFeedList(state.master, !!v.showArchived);
+  if (v?.kind === 'feed') {
+    const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
+    return message + renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn });
+  }
+  if (v?.kind === 'groups') {
+    const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
+    return message + renderGroupList(state.master, names);
+  }
+  if (v?.kind === 'group') return message + renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
+  const hasData = activeEntities(state.master.feedGroup).length > 0 || activeEntities(state.master.feed).length > 0;
+  return message + reminder + renderSetup() + renderHistory(history) + (hasData ? renderMasterDataCard(state.master) : '') + renderBackupCard(status, state.events.length);
 }
 
 app.addEventListener('click', (ev) => {
@@ -705,6 +906,7 @@ function render() {
   if (!state.active) document.body.classList.remove('with-dock');
   document.body.classList.toggle('loading', !!state.active);
   topbarActions.innerHTML = state.active ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>' : '';
+  syncContext();
   app.innerHTML = state.active ? renderLoading() : renderHome();
   document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 
@@ -731,7 +933,7 @@ async function init() {
       state.deviceId = uuidv7();
       await store.set(DEVICE_KEY, state.deviceId);
     }
-    state.events = await store.allEvents();
+    await reloadEvents();
     state.lastBackupAt = readLocalString(BACKUP_KEY) ?? (await store.get(BACKUP_KEY));
   } catch (err) {
     state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
