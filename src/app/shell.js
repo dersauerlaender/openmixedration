@@ -115,7 +115,7 @@ export async function applyUpdate(assets) {
 
 /**
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
- *   updateText?: string, storageText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string}} info
+ *   updateText?: string, storageText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, loading?: boolean}} info
  */
 export function renderSettings(info) {
   const seg = (action, value, label, current) => `<button data-action="${action}" data-value="${value}" class="${current === value ? 'on' : ''}">${label}</button>`;
@@ -148,7 +148,7 @@ export function renderSettings(info) {
         <p class="warn-text">Browser und installierte App haben getrennte Daten. Am besten zuerst installieren und dann in der App arbeiten, oder vorher eine Sicherung speichern und in der App einlesen.</p>
       </details>
       <button class="secondary big" data-action="check-update">Nach Updates suchen</button>
-      ${info.updateText ? `<p class="muted small">${esc(info.updateText)}</p>` : ''}
+      ${info.update?.newer ? renderUpdateBar(info.update, !!info.loading) : info.updateText ? `<p class="muted small">${esc(info.updateText)}</p>` : ''}
     </section>
     <section class="card">
       <h2>Über OpenMixedRation</h2>

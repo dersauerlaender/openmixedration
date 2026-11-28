@@ -25,6 +25,15 @@ export function deviationSeverity(deviation) {
   return 'bad';
 }
 
+/**
+ * Menge je Tier und Tag einer Fütterung: Menge ÷ (Tierzahl × Stunden ÷ 24). null ohne Tiere.
+ * @param {number} kg @param {{animalCount:number, hours?:number}} setup
+ */
+export function perAnimalDay(kg, { animalCount, hours = 24 }) {
+  const animalDays = animalCount * (hours / 24);
+  return animalDays > 0 ? kg / animalDays : null;
+}
+
 /** Alle Tage von from bis to (YYYY-MM-DD, einschließlich) @param {string} from @param {string} to */
 function daysBetween(from, to) {
   const out = [];
@@ -51,12 +60,13 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   const measurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
   let dmAdjusted = false;
 
-  /** @type {Record<string, {name:string, fmKg:number, dmKg:number, dmShare:number}>} */
+  /** @type {Record<string, {name:string, fmKg:number, dmKg:number, dmShare:number, dmPerAnimalDay:number|null}>} */
   const byFeed = {};
   /** @type {Record<string, {name:string, feedingCount:number, fmKg:number, dmKg:number, animalDays:number, fmPerAnimalDay:number|null, dmPerAnimalDay:number|null}>} */
   const byGroup = {};
-  /** @type {Record<string, {fmKg:number, dmKg:number}>} */
-  const byDay = Object.fromEntries(daysBetween(from, to).map((d) => [d, { fmKg: 0, dmKg: 0 }]));
+  /** @type {Record<string, {fmKg:number, dmKg:number, animalDays:number}>} */
+  const byDay = Object.fromEntries(daysBetween(from, to).map((d) => [d, { fmKg: 0, dmKg: 0, animalDays: 0 }]));
+  let totalAnimalDays = 0;
   const totals = { fmKg: 0, dmKg: 0 };
   /** @type {number[]} */ const devFm = [];
   /** @type {number[]} */ const devDm = [];
@@ -80,7 +90,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       const ts = dmForFeeding(measurements, feedId, e.occurredAt, snap?.dmFraction);
       if (ts.adjusted) dmAdjusted = true;
       const dm = fm * (ts.dmFraction ?? 0);
-      const f = (byFeed[feedId] ??= { name: snap?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0 });
+      const f = (byFeed[feedId] ??= { name: snap?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0, dmPerAnimalDay: null });
       f.fmKg += fm;
       f.dmKg += dm;
       fmKg += fm;
@@ -88,7 +98,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     }
     totals.fmKg += fmKg;
     totals.dmKg += dmKg;
-    if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; }
+    const animalDays = (p.animalCount ?? 0) * ((p.hours ?? 24) / 24);
+    totalAnimalDays += animalDays;
+    if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; byDay[day].animalDays += animalDays; }
 
     const g = (byGroup[p.groupId ?? '?'] ??= { name: p.groupName ?? p.rationName ?? '?', feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null });
     g.feedingCount += 1;
@@ -104,7 +116,10 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       if (item.feedId && Number.isFinite(item.deviation)) (devByFeed[item.feedId] ??= []).push(Math.abs(item.deviation));
     }
   }
-  for (const f of Object.values(byFeed)) f.dmShare = totals.dmKg > EPS ? f.dmKg / totals.dmKg : 0;
+  for (const f of Object.values(byFeed)) {
+    f.dmShare = totals.dmKg > EPS ? f.dmKg / totals.dmKg : 0;
+    f.dmPerAnimalDay = totalAnimalDays > EPS ? f.dmKg / totalAnimalDays : null;
+  }
   for (const g of Object.values(byGroup)) {
     g.fmPerAnimalDay = g.animalDays > EPS ? g.fmKg / g.animalDays : null;
     g.dmPerAnimalDay = g.animalDays > EPS ? g.dmKg / g.animalDays : null;
@@ -136,7 +151,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     totals,
     byFeed,
     byGroup,
-    days: Object.entries(byDay).map(([date, v]) => ({ date, ...v })),
+    days: Object.entries(byDay).map(([date, v]) => ({ date, ...v, dmPerAnimalDay: v.animalDays > EPS ? v.dmKg / v.animalDays : null })),
+    animalDays: totalAnimalDays,
     accuracy: {
       meanAbsDeviationFm: mean(devFm),
       meanAbsDeviationDm: mean(devDm),

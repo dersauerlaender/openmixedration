@@ -42,15 +42,19 @@ export function renderReport(r, ui) {
 
   // Überblick
   const groups = Object.values(r.byGroup).sort((a, b) => b.dmKg - a.dmKg);
+  // Hauptwert: TM je Tier und Tag, je Gruppe
   const overview = `
     <section class="card">
+      ${groups.map((g) => `<div class="hero">
+          <span class="label">${esc(g.name)} · TM je Tier und Tag</span>
+          <strong>${kgPerAnimal(g.dmPerAnimalDay)}</strong>
+          <span class="muted small">${kgPerAnimal(g.fmPerAnimalDay)} FM je Tier und Tag · ${g.feedingCount} Fütterungen</span>
+        </div>`).join('')}
       <div class="tiles">
         <div class="tile"><span class="label">Fütterungen</span><strong>${r.feedingCount}</strong></div>
         <div class="tile"><span class="label">verfüttert FM</span><strong>${formatStock(r.totals.fmKg)}</strong></div>
         <div class="tile"><span class="label">verfüttert TM</span><strong>${formatStock(r.totals.dmKg)}</strong></div>
       </div>
-      ${groups.map((g) => `<div class="group-line"><span>${esc(g.name)}</span>
-          <span class="num"><strong>${kgPerAnimal(g.dmPerAnimalDay)} TM</strong> · ${kgPerAnimal(g.fmPerAnimalDay)} FM<br><span class="muted small">je Tier und Tag vorgelegt</span></span></div>`).join('')}
       <p class="muted small">Vorgelegt heißt: inklusive Restfutter-Zuschlag, Futterreste sind nicht abgezogen. Tiertage = Tierzahl × Stunden ÷ 24.</p>
       ${r.dmAdjusted ? '<p class="message small">TM teils mit rückwirkend gültigen TS-Messungen gerechnet. Die gespeicherten Fütterungen und ihre Abweichungen bleiben unverändert.</p>' : ''}
     </section>`;
@@ -58,24 +62,28 @@ export function renderReport(r, ui) {
   // Tagesdiagramm (eine Reihe, daher ohne Legende; der Titel benennt sie)
   let chart = '';
   if (r.days.length <= MAX_BAR_DAYS) {
-    const max = Math.max(...r.days.map((d) => d.fmKg), 1);
+    // Eine Gruppe: TM je Tier und Tag (der wichtigste Wert); mehrere Gruppen: FM je Tag
+    const perAnimal = groups.length === 1;
+    const val = (d) => (perAnimal ? d.dmPerAnimalDay ?? 0 : d.fmKg);
+    const fmt = (x) => (perAnimal ? kgPerAnimal(x) : formatStock(x));
+    const max = Math.max(...r.days.map(val), perAnimal ? 0.1 : 1);
     const sel = r.days.find((d) => d.date === ui.selectedDay);
     const fed = r.days.filter((d) => d.fmKg > 0);
-    const avg = fed.length ? fed.reduce((s, d) => s + d.fmKg, 0) / fed.length : 0;
+    const avg = fed.length ? fed.reduce((s, d) => s + val(d), 0) / fed.length : 0;
     const caption = sel
-      ? `<strong>${esc(weekday(sel.date))}</strong>: ${formatStock(sel.fmKg)} FM · ${formatStock(sel.dmKg)} TM`
-      : `Ø ${formatStock(avg)} FM an Tagen mit Fütterung · Balken antippen für den Tag`;
+      ? `<strong>${esc(weekday(sel.date))}</strong>: ${perAnimal ? `${kgPerAnimal(sel.dmPerAnimalDay)} TM je Tier · ` : ''}${formatStock(sel.fmKg)} FM · ${formatStock(sel.dmKg)} TM`
+      : `Ø ${fmt(avg)} an Tagen mit Fütterung · Balken antippen für den Tag`;
     chart = `
       <section class="card">
-        <h2>Verfüttert je Tag (FM)</h2>
+        <h2>${perAnimal ? 'TM je Tier und Tag' : 'Verfüttert je Tag (FM)'}</h2>
         <p class="chart-caption small">${caption}</p>
         <div class="bars" role="img" aria-label="Verfütterte Frischmasse je Tag">
-          ${r.days.map((d) => `<button class="bar ${d.date === ui.selectedDay ? 'on' : ''}" data-action="report-day" data-value="${d.date}" title="${esc(weekday(d.date))}: ${esc(formatStock(d.fmKg))} FM" aria-label="${esc(weekday(d.date))}: ${esc(formatStock(d.fmKg))} FM"><span style="height:${((d.fmKg / max) * 100).toFixed(1)}%"></span></button>`).join('')}
+          ${r.days.map((d) => `<button class="bar ${d.date === ui.selectedDay ? 'on' : ''}" data-action="report-day" data-value="${d.date}" title="${esc(weekday(d.date))}: ${esc(fmt(val(d)))}" aria-label="${esc(weekday(d.date))}: ${esc(fmt(val(d)))}"><span style="height:${((val(d) / max) * 100).toFixed(1)}%"></span></button>`).join('')}
         </div>
-        <div class="bar-axis small muted"><span>${formatDate(r.from)}</span><span>max. ${formatStock(max)}</span><span>${formatDate(r.to)}</span></div>
+        <div class="bar-axis small muted"><span>${formatDate(r.from)}</span><span>max. ${fmt(max)}</span><span>${formatDate(r.to)}</span></div>
         <details class="small"><summary>Als Tabelle</summary>
-          <table class="summary"><thead><tr><th>Tag</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
-          <tbody>${r.days.map((d) => `<tr><td>${esc(weekday(d.date))}</td><td class="num">${formatStock(d.fmKg)}</td><td class="num">${formatStock(d.dmKg)}</td></tr>`).join('')}</tbody></table>
+          <table class="summary"><thead><tr><th>Tag</th><th class="num">TM je Tier</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
+          <tbody>${r.days.map((d) => `<tr><td>${esc(weekday(d.date))}</td><td class="num">${kgPerAnimal(d.dmPerAnimalDay)}</td><td class="num">${formatStock(d.fmKg)}</td><td class="num">${formatStock(d.dmKg)}</td></tr>`).join('')}</tbody></table>
         </details>
       </section>`;
   }
@@ -86,9 +94,9 @@ export function renderReport(r, ui) {
     <section class="card">
       <h2>Je Futtermittel</h2>
       <table class="summary compact">
-        <thead><tr><th>Futtermittel</th><th class="num">FM</th><th class="num">TM</th><th class="num">Anteil</th></tr></thead>
-        <tbody>${feeds.map(([, f]) => `<tr><td>${esc(f.name)}</td><td class="num">${formatStock(f.fmKg)}</td><td class="num">${formatStock(f.dmKg)}</td><td class="num">${formatPercent(f.dmShare)}</td></tr>`).join('')}
-          <tr class="total"><td>Gesamt</td><td class="num">${formatStock(r.totals.fmKg)}</td><td class="num">${formatStock(r.totals.dmKg)}</td><td></td></tr>
+        <thead><tr><th>Futtermittel</th><th class="num">TM je Tier</th><th class="num">FM gesamt</th><th class="num">Anteil TM</th></tr></thead>
+        <tbody>${feeds.map(([, f]) => `<tr><td>${esc(f.name)}</td><td class="num">${kgPerAnimal(f.dmPerAnimalDay)}</td><td class="num">${formatStock(f.fmKg)}</td><td class="num">${formatPercent(f.dmShare)}</td></tr>`).join('')}
+          <tr class="total"><td>Gesamt</td><td class="num">${kgPerAnimal(r.animalDays > 0 ? r.totals.dmKg / r.animalDays : null)}</td><td class="num">${formatStock(r.totals.fmKg)}</td><td></td></tr>
         </tbody>
       </table>
     </section>`;

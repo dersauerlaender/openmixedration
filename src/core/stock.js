@@ -99,17 +99,29 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [] });
 
   const byAge = (a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1);
-  /** Bei „nacheinander“ (FIFO für das Lager) ist nur die älteste Charge mit Bestand im Lager entnehmbar @param {BatchStock} b */
-  const available = (b) => {
-    if (withdrawalMode(storages[b.storageId]) !== 'sequential') return true;
-    const oldest = Object.values(batches).filter((x) => x.storageId === b.storageId && x.remainingFmKg > EPS).sort(byAge)[0];
-    return oldest?.id === b.id;
+  /** Chargen mit Bestand eines Lagers in seiner Entnahme-Reihenfolge (FIFO oder LIFO) @param {string} storageId */
+  const storageSeq = (storageId) => {
+    const list = Object.values(batches).filter((x) => x.storageId === storageId && x.remainingFmKg > EPS).sort(byAge);
+    return batchOrder(storages[storageId]) === 'lifo' ? list.reverse() : list;
   };
-  /** Entnehmbare Chargen eines Futtermittels in FIFO-Reihenfolge @param {string} feedId @param {string} [storageId] */
-  const fifo = (feedId, storageId) =>
-    Object.values(batches)
-      .filter((b) => b.feedId === feedId && (!storageId || b.storageId === storageId) && b.remainingFmKg > EPS && available(b))
-      .sort(byAge);
+  /** Bei „nacheinander“ ist nur die erste Charge des Lagers (nach seiner Reihenfolge) entnehmbar @param {BatchStock} b */
+  const available = (b) => withdrawalMode(storages[b.storageId]) !== 'sequential' || storageSeq(b.storageId)[0]?.id === b.id;
+  /**
+   * Entnehmbare Chargen eines Futtermittels in Entnahme-Reihenfolge: je Lager nach dessen Reihenfolge, über die Lager
+   * hinweg zuerst das Lager, dessen nächste Charge am ältesten ist (bei reinem FIFO = älteste Charge zuerst).
+   * @param {string} feedId @param {string} [storageId]
+   */
+  const fifo = (feedId, storageId) => {
+    const ids = storageId ? [storageId] : [...new Set(Object.values(batches).filter((b) => b.feedId === feedId).map((b) => b.storageId))];
+    const queues = ids.map((s) => storageSeq(s).filter((b) => b.feedId === feedId && available(b))).filter((q) => q.length);
+    /** @type {BatchStock[]} */
+    const out = [];
+    while (queues.some((q) => q.length)) {
+      const next = queues.filter((q) => q.length).sort((a, b) => byAge(a[0], b[0]))[0];
+      out.push(/** @type {BatchStock} */ (next.shift()));
+    }
+    return out;
+  };
   /** Gibt es Bestand, der nur wegen „nacheinander“ gesperrt ist? @param {string} feedId */
   const blocked = (feedId) => Object.values(batches).some((b) => b.feedId === feedId && b.remainingFmKg > EPS && !available(b));
 
@@ -251,7 +263,11 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     };
   }
 
-  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog };
+  // Reihenfolge, in der die nächste Fütterung je Futtermittel abbuchen würde (für die Vorauswahl der Charge)
+  /** @type {Record<string, string[]>} */
+  const nextOrder = {};
+  for (const feedId of new Set(Object.values(batches).map((b) => b.feedId))) nextOrder[feedId] = fifo(feedId).map((b) => b.id);
+  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog, nextOrder };
 }
 
 /**
@@ -321,9 +337,12 @@ export function fifoBatch(stock, feedId) {
  * @returns {BatchStock[]}
  */
 export function openBatches(stock, feedId) {
+  // Zuerst in der Reihenfolge, in der abgebucht würde (FIFO/LIFO je Lager), dann gesperrte (z. B. „nacheinander“)
+  const order = stock.nextOrder?.[feedId] ?? [];
+  const rank = (b) => { const i = order.indexOf(b.id); return i < 0 ? Infinity : i; };
   return Object.values(stock.batches)
     .filter((b) => b.feedId === feedId && !b.empty)
-    .sort((a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
+    .sort((a, b) => rank(a) - rank(b) || (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
 }
 
 // ---------- Mischsilo ----------
@@ -394,4 +413,14 @@ export function withdrawalMode(storage) {
  */
 export function needsWithdrawalChoice(stock, storageId, feedId) {
   return Object.values(stock.batches).some((b) => b.storageId === storageId && !b.empty && b.feedId !== feedId);
+}
+
+/**
+ * Reihenfolge der Chargen in einem Lager: „fifo“ = älteste zuerst (Standard), „lifo“ = neueste zuerst
+ * (z. B. Rest vom Vorjahr, auf den frisch siliert wurde).
+ * @param {any} storage
+ * @returns {'fifo'|'lifo'}
+ */
+export function batchOrder(storage) {
+  return storage?.order === 'lifo' ? 'lifo' : 'fifo';
 }

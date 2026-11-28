@@ -22,8 +22,8 @@ const kindLabel = (k) => STORAGE_KINDS.find((x) => x.key === k)?.label ?? '';
 export const WITHDRAWAL_MODES = /** @type {const} */ ([
   { key: 'together', label: 'Zusammen', sub: 'Mischlager',
     text: 'Die Futtermittel liegen übereinander und werden gemeinsam angeschnitten, z. B. Mais auf Gras siliert oder 1. und 3. Schnitt in Schichten. Das Lager kann in der Ration als eigene Position stehen; abgebucht wird im Verhältnis der eingelagerten Mengen. Einzeln füttern geht weiterhin.' },
-  { key: 'sequential', label: 'Nacheinander', sub: 'FIFO für das Lager',
-    text: 'Erst wird aufgebraucht, was zuerst eingelagert wurde, dann das Nächste, z. B. vorn 1. Schnitt, dahinter 3. Schnitt. Solange Älteres im Lager ist, wird vom Neueren nichts abgebucht.' },
+  { key: 'sequential', label: 'Nacheinander', sub: 'eine Charge nach der anderen',
+    text: 'Erst wird eine Charge aufgebraucht, dann die nächste – in der Reihenfolge des Lagers (älteste oder neueste zuerst), z. B. vorn 1. Schnitt, dahinter 3. Schnitt. Solange die erste Charge Bestand hat, wird von den anderen nichts abgebucht.' },
   { key: 'separate', label: 'Einzeln', sub: 'unabhängig',
     text: 'Die Futtermittel werden unabhängig voneinander entnommen, z. B. Halle mit Säcken oder ein Ballenlager. Jedes nach seiner eigenen Reihenfolge (älteste Charge zuerst).' },
 ]);
@@ -257,6 +257,13 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Kapazität (optional)</span>
           <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
         <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
+        <div class="input"><span class="label">Reihenfolge der Chargen</span>
+          <div class="choice-list">
+            <label class="choice ${draft.order !== 'lifo' ? 'on' : ''}"><input type="radio" name="order" value="fifo" data-bind="order" data-rerender ${draft.order !== 'lifo' ? 'checked' : ''}>
+              <span><strong>Älteste zuerst</strong> <span class="muted small">· FIFO, Standard</span><br><span class="small">Was zuerst eingelagert wurde, wird zuerst verfüttert.</span></span></label>
+            <label class="choice ${draft.order === 'lifo' ? 'on' : ''}"><input type="radio" name="order" value="lifo" data-bind="order" data-rerender ${draft.order === 'lifo' ? 'checked' : ''}>
+              <span><strong>Neueste zuerst</strong> <span class="muted small">· LIFO</span><br><span class="small">Was zuletzt eingelagert wurde, wird zuerst verfüttert, z. B. wenn frisch auf einen Rest vom Vorjahr siliert wurde. Der alte Rest bleibt dann liegen, bis er gezielt gewählt oder das Neue aufgebraucht ist.</span></span></label>
+          </div></div>
         <div class="input"><span class="label">Entnahme, wenn mehrere Futtermittel im Lager sind</span>
           ${withdrawalChoice(draft.withdrawal ?? (draft.mixed ? 'together' : 'separate'))}</div>
       </div>

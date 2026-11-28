@@ -1,6 +1,10 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { formatKg, formatPercent, devBadge } from './format.js';
+import { perAnimalDay } from '../core/index.js';
+
+/** kg TM je Tier und Tag einer Fütterung @param {any} p */
+const dmPerAnimal = (p) => { const x = p.totals ? perAnimalDay(p.totals.actualDmKg, p) : null; return x === null ? '' : `${formatKg(x)} TM/Tier`; };
 
 /** @param {unknown} text */
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -22,7 +26,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${p.animalCount} Tiere · ${p.hours} h${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
+      <span class="h-sub">${p.animalCount} Tiere · ${p.hours} h · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
       <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
@@ -60,6 +64,8 @@ export function renderFeedingDetail(entry, ui = {}) {
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${esc(dmPerAnimal(p).replace(' TM/Tier', '') || '–')}</strong>
+        <span class="muted small">Soll ${esc(formatKg(perAnimalDay(t.targetDmKg, p) ?? 0))} · vorgelegt, mit Restfutter-Zuschlag</span></div>
       <div class="totals">
         <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>

@@ -67,6 +67,10 @@ füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration wer
 23 oder 25 Stunden).
 
 1. Gruppe wählen. Tierzahl, Restfutter-% und weitere Angaben werden aus der letzten Fütterung vorgeschlagen.
+   Festgelegt: Werte, die man auf dem Startbildschirm ändert, bleiben je Gruppe gespeichert, auch ohne Fütterung;
+   ohne gespeicherte Werte gelten die der letzten Fütterung, sonst Gruppe und Ration. Klein daneben stehen die
+   Werte der letzten Fütterung, auch je Futtermittel in der Ladetabelle. Die Ladetabelle zeigt FM zum Laden und
+   TM je Tier und Tag.
 2. Optional weitere Gruppen hinzufügen, die mitgefüttert werden (gleiche Ration oder Ration als Baustein).
 3. Beladereihenfolge Schritt für Schritt abarbeiten; nach jeder Schaufel wird der Waagenstand eingetippt.
 4. Frei vor- und zurückblättern, eingegebene Werte bleiben stehen.
@@ -182,6 +186,18 @@ anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unt
   Charge“).
 - **Einzeln** (Standard): Futtermittel werden unabhängig entnommen, jedes nach eigener FIFO-Reihenfolge.
 
+**Reihenfolge der Chargen je Lager:** älteste zuerst (FIFO, Standard) oder neueste zuerst (LIFO), z. B. wenn frisch
+auf einen Rest vom Vorjahr siliert wurde und der Rest liegen bleibt. „Nacheinander“ folgt dieser Reihenfolge. Über
+mehrere Lager hinweg wird zuerst aus dem Lager gebucht, dessen nächste Charge am ältesten ist.
+
+**Geplant – Ballen zählen:** Nach einer abgeschlossenen Beladung mit Ballenware fragt die App je Ballencharge, wie
+viele ganze Ballen verfüttert und wie viele verworfen wurden (mit Hinweis auf bereits gebuchten Verwurf dieser
+Fütterung). Daraus je Charge (nicht je Lager): aktuelles Ballengewicht und Restballen, als Abgleich zur Restmenge.
+
+**Geplant – Silomaße und Füllhöhen:** Fahrsilos optional mit Länge und Breite. Füllhöhen entlang der Längsachse
+ergeben grob das Volumen; mit eingelagerten Mengen und Verbrauch daraus Lagerdichte, Plausibilität der Restmenge
+und Vorschub (cm/Tag). Später eventuell als Darstellung, z. B. auf einem Luftbild.
+
 **Mischlager:** Ein Lager mit Entnahme „zusammen“ steht in Rationen als eigene Position
 („Fahrsilo 3 (Gras 1. Schnitt + Maissilage)“). Anteile = Verhältnis
 der eingelagerten Mengen der Chargen mit Bestand; TS-Gehalt = Mittel der TS-Gehalte nach Anteil. Anteile und
@@ -225,6 +241,8 @@ Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
 
 **Festgelegte Details der Auswertung** (Stand 28.11.2026):
 
+- Hauptwert ist die TM je Tier und Tag (vorgelegt) je Gruppe; sie steht oben, im Tagesdiagramm (wenn eine Gruppe
+  ausgewertet wird), je Futtermittel, in der Historie, im Fütterungsdetail und in der Zusammenfassung.
 - Zeitraum nach Kalendertagen in Europe/Berlin, Schnellwahl 7 Tage, 30 Tage, Monat, Vormonat, Jahr, oder frei;
   optional eine Gruppe. Stornierte Fütterungen zählen nicht.
 - Mengen in FM aus den Waageneingaben, TM mit dem TS-Gehalt, der in der Fütterung gespeichert ist.

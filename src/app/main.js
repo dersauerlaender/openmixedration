@@ -64,6 +64,7 @@ import {
   masterDataConflicts,
   summarizeImport,
   feedRanges,
+  perAnimalDay,
   dmFromWeights,
   validateDmMeasurement,
   dmHistory,
@@ -97,6 +98,7 @@ const ACTIVE_KEY = localKey('activeLoading');
 const SETUP_KEY = localKey('lastSetup');
 const DEVICE_KEY = 'omr-deviceId';
 const BACKUP_KEY = localKey('lastBackupAt');
+const SETUP_BY_GROUP_KEY = localKey('setupByGroup');
 const SCALE_STEP = 5;
 const QUICK_HOURS = [24, 36, 48];
 
@@ -163,6 +165,8 @@ const state = {
   tab: 'feed',
   fabOpen: false,
   showEmptyBatches: false,
+  /** Starteinstellungen je Gruppe, auch ohne gestartete Fütterung gemerkt @type {Record<string, {animalCount:number, refusalAllowance:number, hours:number, scaleMode:string}>} */
+  setupByGroup: {},
   /** @type {'list'|'report'|'journal'} */
   historyMode: 'list',
   /** @type {{categories:string[], preset?:string, from:string, to:string, deviceId:string, q:string, limit:number}} */
@@ -203,14 +207,38 @@ const rationOfGroup = (groupId) => activeRation(state.master.ration, groupId, to
 /** Vorgaben aus Gruppe und Ration in die Starteinstellungen übernehmen @param {string} groupId */
 function applyGroupDefaults(groupId) {
   const s = state.setup;
+  rememberGroupSetup();
   const group = state.master.feedGroup[groupId];
   const r = rationOfGroup(groupId);
   s.groupId = groupId;
+  // Vorrang: zuletzt hier eingestellt, sonst letzte Fütterung der Gruppe, sonst Gruppe und Ration
+  const saved = state.setupByGroup[groupId];
+  const last = lastFeedingOf(groupId);
+  if (saved) {
+    Object.assign(s, { animalCount: saved.animalCount, refusalAllowance: saved.refusalAllowance, hours: saved.hours, scaleMode: saved.scaleMode ?? s.scaleMode });
+    return;
+  }
+  if (last) {
+    Object.assign(s, { animalCount: last.animalCount, refusalAllowance: last.refusalAllowance, hours: last.hours, scaleMode: last.scaleMode ?? s.scaleMode });
+    return;
+  }
   if (group) s.animalCount = group.animalCount;
   if (r) {
     s.refusalAllowance = r.refusalAllowance;
     s.hours = r.defaultIntervalHours ?? 24;
   }
+}
+
+/** Aktuelle Starteinstellungen für die gewählte Gruppe merken */
+function rememberGroupSetup() {
+  const s = state.setup;
+  if (!s.groupId) return;
+  state.setupByGroup[s.groupId] = { animalCount: s.animalCount, refusalAllowance: s.refusalAllowance, hours: s.hours, scaleMode: s.scaleMode };
+}
+
+/** Gültige Fassung der letzten nicht stornierten Fütterung einer Gruppe @param {string} groupId */
+function lastFeedingOf(groupId) {
+  return feedingHistory(state.events).find((h) => !h.voided && h.payload.groupId === groupId)?.payload;
 }
 
 /** Arbeitsstand (ration, feeds) festlegen; vor jedem Zeichnen und jeder Aktion */
@@ -257,6 +285,8 @@ function persist() {
   try {
     localStorage.setItem(ACTIVE_KEY, JSON.stringify(record));
     localStorage.setItem(SETUP_KEY, JSON.stringify(state.setup));
+    rememberGroupSetup();
+    localStorage.setItem(SETUP_BY_GROUP_KEY, JSON.stringify(state.setupByGroup));
   } catch {
     // z. B. privater Modus: dann nur IndexedDB
   }
@@ -312,16 +342,25 @@ function renderSetup() {
   }
   const t = targetsFor(s);
   const next = new Date(Date.now() + s.hours * 3600_000);
+  const last = lastFeedingOf(s.groupId ?? '');
+  // Ist der letzten Fütterung je Position (gleiche Position oder gleiches Futtermittel)
+  const lastActual = (it) => {
+    const x = last?.items?.find((i) => i.itemId === it.itemId) ?? (it.feedId ? last?.items?.find((i) => i.feedId === it.feedId) : undefined);
+    return x ? `<br><span class="hint">zuletzt ${formatTarget(x.actualFmKg, SCALE_STEP)}</span>` : '';
+  };
+  const perAnimal = (kg) => { const x = perAnimalDay(kg, s); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
   const rows = t.items
-    .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, SCALE_STEP)}</td><td class="num">${formatTarget(it.dmKg, SCALE_STEP)}</td></tr>`)
+    .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, SCALE_STEP)}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
     .join('');
+  const lastDm = last?.totals ? perAnimalDay(last.totals.actualDmKg, last) : null;
   return `
     <section class="card">
       <h2>Neue Beladung</h2>
       ${groupPicker}
       <p class="muted">Ration: ${esc(ration.name)}</p>
-      ${stepper('Tierzahl', String(s.animalCount), 'animals')}
-      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal')}
+      <button class="primary big start-top" data-action="start">Beladung starten</button>
+      ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
+      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
       <div class="field">
         <span class="label">Fütterung für</span>
         <div class="segmented hours">
@@ -330,7 +369,7 @@ function renderSetup() {
             <input data-input="hours" type="text" inputmode="decimal" value="${QUICK_HOURS.includes(s.hours) ? '' : esc(String(s.hours).replace('.', ','))}" placeholder="frei" aria-label="Stunden frei eingeben"> h
           </label>
         </div>
-        <p class="muted">Nächste Fütterung: <strong>${esc(clockText(next))} Uhr</strong></p>
+        <p class="muted">Nächste Fütterung: <strong>${esc(clockText(next))} Uhr</strong>${last ? ` <span class="hint">· zuletzt ${esc(String(last.hours).replace('.', ','))} h</span>` : ''}</p>
       </div>
       <div class="field">
         <span class="label">Waage</span>
@@ -340,21 +379,22 @@ function renderSetup() {
         </div>
       </div>
       <table class="targets">
-        <thead><tr><th>Zielgewichte</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
+        <thead><tr><th>Zielgewichte</th><th class="num">FM</th><th class="num">TM/Tier</th></tr></thead>
         <tbody>${rows}
-          <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, SCALE_STEP)}</td><td class="num">${formatTarget(t.totalDmKg, SCALE_STEP)}</td></tr>
+          <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, SCALE_STEP)}${last?.totals ? `<br><span class="hint">zuletzt ${formatTarget(last.totals.actualFmKg, SCALE_STEP)}</span>` : ''}</td>
+            <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">zuletzt ${formatKg(lastDm)}</span>` : ''}</td></tr>
         </tbody>
       </table>
-      <button class="primary big" data-action="start">Beladung starten</button>
+      <p class="muted small">TM je Tier und Tag, wie vorgelegt (mit Restfutter-Zuschlag).</p>
     </section>
     `;
 }
 
 /** @param {string} label @param {string} value @param {string} key */
-function stepper(label, value, key) {
+function stepper(label, value, key, hint = '') {
   return `
     <div class="field stepper">
-      <span class="label">${label}</span>
+      <span class="label">${label}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>
       <button data-action="${key}-dec" aria-label="${label} verringern">−</button>
       <output>${esc(value)}</output>
       <button data-action="${key}-inc" aria-label="${label} erhöhen">+</button>
@@ -657,6 +697,8 @@ function renderSummary(e, targets) {
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg, state.active?.setup ?? state.setup) ?? 0)}</strong>
+        <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg, state.active?.setup ?? state.setup) ?? 0)}</span></div>
       <div class="totals">
         <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
@@ -1192,7 +1234,7 @@ async function saveStorage() {
   const d = v.draft;
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
     capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined,
-    withdrawal: d.withdrawal ?? withdrawalMode(d), mixed: undefined };
+    withdrawal: d.withdrawal ?? withdrawalMode(d), order: d.order === 'lifo' ? 'lifo' : undefined, mixed: undefined };
   const problems = validateStorage(after, state.master.storage);
   if (problems.length) return update(() => { v.problems = problems; });
   await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
@@ -1822,7 +1864,7 @@ function renderView() {
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
     const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText });
-    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard });
+    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, loading: !!state.active });
   }
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
@@ -1947,7 +1989,7 @@ async function runUpdateCheck(manual) {
     if (!manual) return;
     state.updateText = `Updatesuche fehlgeschlagen: ${err instanceof Error ? err.message : err}`;
   }
-  if (manual && state.update?.newer) state.message = state.updateText;
+
   render();
 }
 
@@ -2071,6 +2113,7 @@ async function init() {
     state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
   }
   let setup = readLocal(SETUP_KEY);
+  state.setupByGroup = readLocal(SETUP_BY_GROUP_KEY) ?? {};
   const local = readLocal(ACTIVE_KEY);
   if (local?.rev) candidates.push(local);
   try {

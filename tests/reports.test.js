@@ -138,3 +138,20 @@ test('periodPreset: Zeiträume zum Datum', async () => {
   assert.deepEqual(periodPreset('year', '2026-11-28'), { from: '2026-01-01', to: '2026-11-28' });
   assert.throws(() => periodPreset('x', '2026-11-28'), /Zeitraum/);
 });
+
+test('perAnimalDay: Menge je Tier und Tag aus Tierzahl und Stunden', async () => {
+  const { perAnimalDay } = await import('../src/core/index.js');
+  close(perAnimalDay(1115, { animalCount: 60, hours: 24 }), 1115 / 60);
+  close(perAnimalDay(1672.5, { animalCount: 60, hours: 36 }), 1115 / 60);
+  assert.equal(perAnimalDay(100, { animalCount: 0, hours: 24 }), null);
+});
+
+test('feedingReport: Tagesreihe mit Tiertagen und TM je Tier und Tag', () => {
+  const r = feedingReport([referenceFeeding('2026-10-09T05:00:00.000Z'), referenceFeeding('2026-10-10T05:00:00.000Z', { animalCount: 60, hours: 36 })], { from: '2026-10-09', to: '2026-10-11', groupId: 'g-lakt' });
+  close(r.days[0].animalDays, 60);
+  close(r.days[0].dmPerAnimalDay, DM_REF / 60);
+  close(r.days[1].animalDays, 90);
+  assert.equal(r.days[2].dmPerAnimalDay, null);
+  // je Futtermittel TM je Tier und Tag über alle Tiertage
+  close(r.byFeed.gras2.dmPerAnimalDay, (2 * 2511 * 0.285) / 150);
+});
