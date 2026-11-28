@@ -451,3 +451,9 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 
 .wagon-rest + .wagon-rest { border-top: 1px solid var(--line); padding-top: 8px; }
 .wagon-rest p { margin: 4px 0 8px; }
+
+/* Ladeanzeige beim Update */
+#update-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(2px); }
+#update-overlay .update-box { width: min(360px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 10px; }
+#update-overlay .bar-fill { transition: width 0.15s; }

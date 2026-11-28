@@ -951,7 +951,10 @@ function handle(el) {
     case 'check-update': return runUpdateCheck(true);
     case 'apply-update':
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
-      return applyUpdate(state.update?.assets ?? []);
+      return applyUpdate(state.update?.assets ?? []).catch((err) => {
+        document.getElementById('update-overlay')?.remove();
+        update(() => { state.message = `Update fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+      });
     case 'back': return goBack();
     case 'journal-cat': return update(() => {
       const k = el.dataset.value ?? '';
@@ -2371,6 +2374,7 @@ let storageText = '';
 
 /** Updatesuche; manuell immer mit Rückmeldung @param {boolean} manual */
 async function runUpdateCheck(manual) {
+  if (manual) { state.update = null; state.updateText = 'Suche nach Updates …'; render(); }
   try {
     state.update = await checkForUpdate();
     state.updateText = state.update.newer ? `Version ${state.update.version} ist verfügbar. Oben auf „Aktualisieren“ tippen.` : `Du hast die neueste Version (${state.update.version}).`;

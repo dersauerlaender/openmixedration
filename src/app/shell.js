@@ -104,11 +104,40 @@ export async function checkForUpdate() {
  * @param {string[]} assets
  */
 export async function applyUpdate(assets) {
-  for (const u of assets) await fetch(u, { cache: 'reload' }).catch(() => {});
+  const progress = updateOverlay();
+  let done = 0;
+  progress(0, assets.length);
+  for (const u of assets) {
+    await fetch(u, { cache: 'reload' }).catch(() => {});
+    progress(++done, assets.length);
+  }
+  progress(assets.length, assets.length, 'Wird neu gestartet …');
   for (const k of await caches.keys()) if (k.startsWith('omr-') && k !== 'omr-share-inbox') await caches.delete(k);
   const reg = await navigator.serviceWorker?.getRegistration('./');
   if (reg && new URL(reg.scope).pathname === new URL('./', location.href).pathname) await reg.unregister();
   location.replace(`${location.pathname}?v=${Date.now()}`);
+}
+
+/**
+ * Ladeanzeige über der ganzen App während des Updates (außerhalb des normalen Zeichnens, damit sie bis zum
+ * Neuladen stehen bleibt). Gibt eine Funktion zum Weiterzählen zurück.
+ */
+function updateOverlay() {
+  let el = document.getElementById('update-overlay');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'update-overlay';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.innerHTML = '<div class="update-box"><strong>Update wird geladen …</strong><div class="bar"><span class="bar-fill" style="width:0%"></span></div><span class="update-count muted small"></span><p class="muted small">Bitte die App nicht schließen. Deine Daten bleiben erhalten.</p></div>';
+    document.body.append(el);
+  }
+  const box = /** @type {HTMLElement} */ (el);
+  return (/** @type {number} */ done, /** @type {number} */ total, /** @type {string|undefined} */ text = undefined) => {
+    const fill = /** @type {HTMLElement} */ (box.querySelector('.bar-fill'));
+    fill.style.width = `${total ? Math.round((done / total) * 100) : 100}%`;
+    /** @type {HTMLElement} */ (box.querySelector('.update-count')).textContent = text ?? `${done} von ${total} Dateien`;
+  };
 }
 
 // ---------- Einstellungen ----------
