@@ -26,9 +26,10 @@ export function renderBaleFeedingForm(draft, info) {
       <button class="primary" data-action="new-batch">Charge einlagern</button></section>`;
   }
   const total = info.batches.reduce((s, b) => s + (draft.counts[b.batchId] ?? 0) * b.kgPerBale, 0);
-  const rows = info.batches.map((b) => `<div class="cogroup ${(draft.counts[b.batchId] ?? 0) || (draft.discards[b.batchId] ?? 0) ? 'on' : ''}">
+  const rows = info.batches.map((b) => `<div class="cogroup ${(draft.counts[b.batchId] ?? 0) ? 'on' : ''}">
       <strong>${esc(b.name)}</strong><br><span class="muted small">${esc(b.storageName)} · ${b.remainingCount} Ballen übrig · ${esc(weightText(b))}</span>
-      <div class="co-steppers">${counter('fed', b.batchId, draft.counts[b.batchId] ?? 0, 'verfüttert')}${counter('disc', b.batchId, draft.discards[b.batchId] ?? 0, 'verworfen')}</div>
+      <div class="co-steppers">${counter('fed', b.batchId, draft.counts[b.batchId] ?? 0, 'Ballen')}
+        <button class="link" data-action="new-discard" data-batch="${esc(b.batchId)}">Verwurf erfassen</button></div>
     </div>`).join('');
   return `<section class="card">
     <h2>Ballen verbuchen</h2>

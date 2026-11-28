@@ -2646,7 +2646,11 @@ function renderTab() {
     ? `<div class="message reminder"><span>TS messen: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.days === null ? 'noch nie' : `vor ${d.days} Tagen`})`).join(', ')}</span>
         <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">Messen</button></div>`
     : '';
-  return updateBar + conflictBar + reminder + dmBar + renderWagonCard(wagonContents(state.events)) + renderSetup() + renderHistory(history, { limit: 3 });
+  const folderBar = folder.handle && folder.permission && folder.permission !== 'granted'
+    ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
+        <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
+    : '';
+  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWagonCard(wagonContents(state.events)) + renderSetup() + renderHistory(history, { limit: 3 });
 }
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */
