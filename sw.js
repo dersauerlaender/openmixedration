@@ -8,7 +8,7 @@
 //
 // Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-0.7.0';
+const VERSION = 'omr-shell-0.8.0';
 
 const SHELL = [
   './',
@@ -40,6 +40,8 @@ const SHELL = [
   'src/app/shell.js',
   'src/core/stock.js',
   'src/app/stock-view.js',
+  'src/core/reports.js',
+  'src/app/report-view.js',
 ];
 
 self.addEventListener('install', (event) => {

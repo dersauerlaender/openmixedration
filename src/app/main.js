@@ -54,6 +54,8 @@ import {
   chooseBatch,
   openBatches,
   fifoBatch,
+  feedingReport,
+  periodPreset,
 } from '../core/index.js';
 import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
@@ -61,7 +63,8 @@ import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation } from './demo-data.js';
-import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock } from './format.js';
+import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
+import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { keepScreenOn } from './wakelock.js';
@@ -130,6 +133,10 @@ const state = {
   tab: 'feed',
   fabOpen: false,
   showEmptyBatches: false,
+  /** @type {'list'|'report'} */
+  historyMode: 'list',
+  /** @type {{preset?:string, from:string, to:string, groupId:string, selectedDay?:string}} */
+  report: { preset: '30d', from: '', to: '', groupId: '' },
   /** @type {null | {version:string, assets:string[], newer:boolean}} */
   update: null,
   updateText: '',
@@ -604,7 +611,7 @@ function renderSummary(e, targets) {
   const rows = sum.items
     .map((i) => `<tr><td>${esc(itemLabel(i.itemId))}<br><span class="muted small">Soll ${formatKg(i.targetFmKg)}</span></td>
         <td class="num">${formatKg(i.actualFmKg)}</td>
-        <td class="num">${signedKg(i.deviationFmKg)}<br><span class="muted small">${pct(i.deviation)}</span></td></tr>`)
+        <td class="num">${signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
     .join('');
   const t = sum.total;
   const open = e.currentStepId !== undefined;
@@ -616,9 +623,9 @@ function renderSummary(e, targets) {
         <tbody>${rows}</tbody>
       </table>
       <div class="totals">
-        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${pct(t.deviationFm)}</strong>
+        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
-        <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${pct(t.deviationDm)}</strong>
+        <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
       ${open
@@ -647,6 +654,9 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
+    case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
+    case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
     case 'toggle-empty': return update(() => { state.showEmptyBatches = !state.showEmptyBatches; });
     case 'new-storage': return update(() => openView({ kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
     case 'edit-storage': return update(() => { const st = state.master.storage[el.dataset.id ?? '']; openView({ kind: 'storage', id: st.id, draft: { ...st }, problems: [] }); });
@@ -1018,6 +1028,20 @@ function setPath(obj, path, value) {
 }
 
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
+// Zeitraum und Gruppe der Auswertung
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const key = el.dataset.report;
+  if (!key) return;
+  update(() => {
+    const rp = state.report;
+    if (key === 'groupId') rp.groupId = el.value;
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { rp[/** @type {'from'|'to'} */ (key)] = el.value; rp.preset = undefined; }
+    if (rp.from > rp.to) [rp.from, rp.to] = [rp.to, rp.from];
+    rp.selectedDay = undefined;
+  });
+});
+
 // Chargenwahl am Ladeschritt
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLSelectElement} */ (ev.target);
@@ -1312,7 +1336,17 @@ const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: n
 function renderTab() {
   const history = feedingHistory(state.events);
   const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
-  if (state.tab === 'history') return updateBar + renderHistory(history, { title: 'Fütterungen' });
+  if (state.tab === 'history') {
+    const tabs = `<div class="tabs" role="tablist">
+      <button role="tab" data-action="history-mode" data-value="list" class="${state.historyMode === 'list' ? 'on' : ''}" aria-selected="${state.historyMode === 'list'}">Fütterungen</button>
+      <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">Auswertung</button></div>`;
+    if (state.historyMode === 'list') return updateBar + tabs + renderHistory(history, { title: 'Fütterungen' });
+    const rp = state.report;
+    if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
+    const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed });
+    const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames });
+  }
   if (state.tab === 'stock') return updateBar + renderStockTab(currentStock(), state.master, state.showEmptyBatches);
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;

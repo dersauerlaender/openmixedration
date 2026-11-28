@@ -55,7 +55,7 @@ const chronological = (a, b) =>
   a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
 /** Datum (YYYY-MM-DD) in Europe/Berlin @param {number} ms */
-const localDate = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date(ms));
+export const localDate = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date(ms));
 
 /** IDs stornierter Ereignisse @param {OmrEvent[]} events */
 export function voidedIds(events) {
@@ -88,6 +88,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const withdrawals = {};
   /** @type {{code:'noStock'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
   const warnings = [];
+  /** Inventurdifferenzen mit Zeitpunkt (für Auswertungen) @type {{at:string, batchId:string, feedId:string, diffFmKg:number}[]} */
+  const inventoryLog = [];
   const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [] });
 
   /** Offene Chargen eines Futtermittels in FIFO-Reihenfolge @param {string} feedId @param {string} [storageId] */
@@ -159,6 +161,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       const b = batches[p.batchId];
       if (b) {
         b.inventoryDiffFmKg += p.fmKg - b.remainingFmKg;
+        inventoryLog.push({ at: e.occurredAt, batchId: b.id, feedId: b.feedId, diffFmKg: p.fmKg - b.remainingFmKg });
         b.remainingFmKg = p.fmKg;
       }
     }
@@ -215,7 +218,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     };
   }
 
-  return { batches, storages: byStorage, feeds: byFeed, warnings };
+  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog };
 }
 
 /**

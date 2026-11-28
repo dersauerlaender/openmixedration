@@ -1,3 +1,5 @@
+import { deviationSeverity } from '../core/reports.js';
+
 // Anzeige-Formatierung. Gerundet wird nur hier, nie im Rechenkern.
 
 const kgFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -74,3 +76,10 @@ export function formatDate(iso) {
 
 /** Euro je t @param {number} x */
 export const formatEuroPerT = (x) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x)} €/t`;
+
+/** Abweichung als Prozent mit Farbstufe; die Zahl steht immer dabei @param {number|null|undefined} dev @param {boolean} [signed] */
+export function devBadge(dev, signed = true) {
+  if (dev === null || dev === undefined || !Number.isFinite(dev)) return '<span class="sev sev-none">–</span>';
+  return `<span class="sev sev-${deviationSeverity(dev)}">${formatPercent(dev, signed)}</span>`;
+}
+

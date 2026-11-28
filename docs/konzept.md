@@ -186,6 +186,18 @@ sich später ändern, die Kosten rechnen sich dann neu.
 Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;
 Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
 
+**Festgelegte Details der Auswertung** (Stand 28.11.2026):
+
+- Zeitraum nach Kalendertagen in Europe/Berlin, Schnellwahl 7 Tage, 30 Tage, Monat, Vormonat, Jahr, oder frei;
+  optional eine Gruppe. Stornierte Fütterungen zählen nicht.
+- Mengen in FM aus den Waageneingaben, TM mit dem TS-Gehalt, der in der Fütterung gespeichert ist.
+- „Vorgelegt je Tier und Tag“ = Menge ÷ Tiertage (Tierzahl × Stunden ÷ 24), inklusive Restfutter-Zuschlag.
+  Die echte TM-Aufnahme folgt, wenn Futterreste zurückgewogen werden.
+- Mischgenauigkeit: Mittel der Beträge der Abweichungen je Fütterung (gesamt FM und TM) und je Futtermittel.
+- Farbstufen der Abweichung, immer zusammen mit dem Prozentwert: unter 1 % dunkelgrün, bis 3 % hellgrün,
+  bis 5 % gelb, bis 7 % orange, darüber rot. Sie gelten auch in Historie, Detail und Zusammenfassung.
+- Verluste: Verwurf nach Grund und Futtermittel, Inventurdifferenzen (gezählt minus berechnet) im Zeitraum.
+
 ## Technische Architektur
 
 Die App ist eine installierbare Web-App (PWA), die komplett offline läuft und über GitHub Pages ausgeliefert
@@ -253,8 +265,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 4. **Stufe 3 – Erweiterte Fütterung:** kombinierte Fütterung, Ration als Baustein, Futterreste mit Austausch,
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang.
 5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel.
-6. **Später:** farbige Abstufung der Abweichungen (z. B. dunkelgrün unter 1 %, hellgrün bis 3 %, gelb bis 5 %,
-   orange bis etwa 7 %, darüber rot), Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
+6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
    Community-Datenbank, Rationskosten, eigene Domain, EU-Cloud, Waagenanbindung.
 
 ## Open Source

@@ -1,6 +1,6 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
-import { formatKg, formatPercent } from './format.js';
+import { formatKg, formatPercent, devBadge } from './format.js';
 
 /** @param {unknown} text */
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -23,7 +23,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
       <span class="h-main">${esc(dateTime(event.occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
       <span class="h-sub">${p.animalCount} Tiere · ${p.hours} h${voided ? ' · storniert' : ''}</span>
-      <span class="h-dev">FM ${pct(p.totals.deviationFm)} · TM ${pct(p.totals.deviationDm)}</span>
+      <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';
@@ -40,7 +40,7 @@ export function renderFeedingDetail(event, voided) {
   const rows = p.items
     .map((i) => `<tr><td>${esc(name(i))}<br><span class="muted small">Soll ${formatKg(i.targetFmKg)}</span></td>
       <td class="num">${formatKg(i.actualFmKg)}</td>
-      <td class="num">${signedKg(i.deviationFmKg)}<br><span class="muted small">${pct(i.deviation)}</span></td></tr>`)
+      <td class="num">${signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
     .join('');
   const t = p.totals;
   const shovels = p.steps.reduce((n, s) => n + (s.readings?.length ?? 0), 0);
@@ -54,9 +54,9 @@ export function renderFeedingDetail(event, voided) {
         <tbody>${rows}</tbody>
       </table>
       <div class="totals">
-        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${pct(t.deviationFm)}</strong>
+        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
-        <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${pct(t.deviationDm)}</strong>
+        <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
       ${voided ? '' : `<button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}

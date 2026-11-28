@@ -1,0 +1,152 @@
+// Auswertungen über einen Zeitraum: verfütterte Mengen in FM und TM, vorgelegte TM je Tier und Tag,
+// Mischgenauigkeit und Verluste. Alles aus Ereignissen; die Fütterungen tragen ihren TS-Gehalt selbst.
+
+import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
+
+/** @typedef {import('./events.js').OmrEvent} OmrEvent */
+
+const EPS = 1e-9;
+
+/**
+ * Farbstufe einer Abweichung nach Betrag: unter 1 % sehr gut, bis 3 % gut, bis 5 % noch im Rahmen,
+ * bis 7 % auffällig, darüber schlecht.
+ * @param {number|null|undefined} deviation Anteil, z. B. 0.012
+ * @returns {'excellent'|'good'|'fair'|'poor'|'bad'|'none'}
+ */
+export function deviationSeverity(deviation) {
+  if (deviation === null || deviation === undefined || !Number.isFinite(deviation)) return 'none';
+  const a = Math.abs(deviation);
+  if (a < 0.01 - EPS) return 'excellent';
+  if (a <= 0.03 + EPS) return 'good';
+  if (a <= 0.05 + EPS) return 'fair';
+  if (a <= 0.07 + EPS) return 'poor';
+  return 'bad';
+}
+
+/** Alle Tage von from bis to (YYYY-MM-DD, einschließlich) @param {string} from @param {string} to */
+function daysBetween(from, to) {
+  const out = [];
+  for (let d = new Date(`${from}T12:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+    out.push(d.toISOString().slice(0, 10));
+    if (out.length > 3700) break; // Schutz bei vertauschten oder unsinnigen Daten
+  }
+  return out;
+}
+
+const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+
+/**
+ * Auswertung eines Zeitraums.
+ * @param {OmrEvent[]} events
+ * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>}} options from/to als Datum in Europe/Berlin
+ */
+export function feedingReport(events, { from, to, groupId, feeds = {} }) {
+  const voided = voidedIds(events);
+  const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
+  const feedings = events.filter((e) => e.type === 'feeding.completed' && !voided.has(e.id) && inPeriod(e) && (!groupId || e.payload.groupId === groupId));
+
+  /** @type {Record<string, {name:string, fmKg:number, dmKg:number, dmShare:number}>} */
+  const byFeed = {};
+  /** @type {Record<string, {name:string, feedingCount:number, fmKg:number, dmKg:number, animalDays:number, fmPerAnimalDay:number|null, dmPerAnimalDay:number|null}>} */
+  const byGroup = {};
+  /** @type {Record<string, {fmKg:number, dmKg:number}>} */
+  const byDay = Object.fromEntries(daysBetween(from, to).map((d) => [d, { fmKg: 0, dmKg: 0 }]));
+  const totals = { fmKg: 0, dmKg: 0 };
+  /** @type {number[]} */ const devFm = [];
+  /** @type {number[]} */ const devDm = [];
+  /** @type {Record<string, number[]>} */ const devByFeed = {};
+  const severityCounts = { excellent: 0, good: 0, fair: 0, poor: 0, bad: 0, none: 0 };
+
+  for (const e of feedings) {
+    const p = e.payload;
+    const day = localDate(Date.parse(e.occurredAt));
+    let fmKg = 0;
+    let dmKg = 0;
+    for (const [feedId, fm] of Object.entries(feedingConsumption(p))) {
+      const dm = fm * (p.feeds?.[feedId]?.dmFraction ?? 0);
+      const f = (byFeed[feedId] ??= { name: p.feeds?.[feedId]?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0 });
+      f.fmKg += fm;
+      f.dmKg += dm;
+      fmKg += fm;
+      dmKg += dm;
+    }
+    totals.fmKg += fmKg;
+    totals.dmKg += dmKg;
+    if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; }
+
+    const g = (byGroup[p.groupId ?? '?'] ??= { name: p.groupName ?? p.rationName ?? '?', feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null });
+    g.feedingCount += 1;
+    g.fmKg += fmKg;
+    g.dmKg += dmKg;
+    g.animalDays += (p.animalCount ?? 0) * ((p.hours ?? 24) / 24);
+
+    const t = p.totals ?? {};
+    if (Number.isFinite(t.deviationFm)) devFm.push(Math.abs(t.deviationFm));
+    if (Number.isFinite(t.deviationDm)) devDm.push(Math.abs(t.deviationDm));
+    severityCounts[deviationSeverity(t.deviationFm)] += 1;
+    for (const item of p.items ?? []) {
+      if (item.feedId && Number.isFinite(item.deviation)) (devByFeed[item.feedId] ??= []).push(Math.abs(item.deviation));
+    }
+  }
+  for (const f of Object.values(byFeed)) f.dmShare = totals.dmKg > EPS ? f.dmKg / totals.dmKg : 0;
+  for (const g of Object.values(byGroup)) {
+    g.fmPerAnimalDay = g.animalDays > EPS ? g.fmKg / g.animalDays : null;
+    g.dmPerAnimalDay = g.animalDays > EPS ? g.dmKg / g.animalDays : null;
+  }
+
+  // Verluste: Verwurf und Inventurdifferenzen im Zeitraum (ohne Gruppenbezug)
+  const losses = { discardFmKg: 0, inventoryDiffFmKg: 0, /** @type {Record<string, number>} */ byReason: {}, /** @type {Record<string, {discardFmKg:number, inventoryDiffFmKg:number}>} */ byFeed: {} };
+  const lossOf = (feedId) => (losses.byFeed[feedId] ??= { discardFmKg: 0, inventoryDiffFmKg: 0 });
+  for (const e of events) {
+    if (e.type !== 'discard.recorded' || voided.has(e.id) || !inPeriod(e)) continue;
+    losses.discardFmKg += e.payload.fmKg;
+    lossOf(e.payload.feedId).discardFmKg += e.payload.fmKg;
+    const reason = e.payload.reason || 'ohne Grund';
+    losses.byReason[reason] = (losses.byReason[reason] ?? 0) + e.payload.fmKg;
+  }
+  const end = new Date(`${to}T23:59:59.999+01:00`).toISOString();
+  const stock = computeStock(events, { feeds, storages: {}, asOf: end });
+  for (const entry of stock.inventoryLog) {
+    const d = localDate(Date.parse(entry.at));
+    if (d < from || d > to) continue;
+    losses.inventoryDiffFmKg += entry.diffFmKg;
+    lossOf(entry.feedId).inventoryDiffFmKg += entry.diffFmKg;
+  }
+
+  return {
+    from, to, groupId,
+    feedingCount: feedings.length,
+    totals,
+    byFeed,
+    byGroup,
+    days: Object.entries(byDay).map(([date, v]) => ({ date, ...v })),
+    accuracy: {
+      meanAbsDeviationFm: mean(devFm),
+      meanAbsDeviationDm: mean(devDm),
+      maxAbsDeviationFm: devFm.length ? Math.max(...devFm) : null,
+      byFeed: Object.fromEntries(Object.entries(devByFeed).map(([feedId, xs]) => [feedId, { meanAbsDeviation: /** @type {number} */ (mean(xs)), count: xs.length }])),
+      severityCounts,
+    },
+    losses,
+  };
+}
+
+/**
+ * Zeitraum zur Schnellwahl.
+ * @param {'7d'|'30d'|'month'|'lastMonth'|'year'} key
+ * @param {string} today YYYY-MM-DD
+ * @returns {{from:string, to:string}}
+ */
+export function periodPreset(key, today) {
+  const d = new Date(`${today}T12:00:00Z`);
+  const iso = (x) => x.toISOString().slice(0, 10);
+  const shift = (days) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + days); return iso(x); };
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  if (key === '7d') return { from: shift(-6), to: today };
+  if (key === '30d') return { from: shift(-29), to: today };
+  if (key === 'month') return { from: iso(new Date(Date.UTC(y, m, 1, 12))), to: today };
+  if (key === 'lastMonth') return { from: iso(new Date(Date.UTC(y, m - 1, 1, 12))), to: iso(new Date(Date.UTC(y, m, 0, 12))) };
+  if (key === 'year') return { from: `${y}-01-01`, to: today };
+  throw new Error(`Unbekannter Zeitraum: ${key}`);
+}
