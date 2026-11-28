@@ -75,9 +75,12 @@ export function allEvents() {
   return run('events', 'readonly', (s) => s.getAll());
 }
 
-/** Diese Datenbank vollständig löschen (nur für den Demo-Modus gedacht) */
-export async function deleteThisDatabase() {
-  if (DB_NAME !== 'omr-demo') throw new Error('Nur die Demo-Daten lassen sich zurücksetzen');
+/**
+ * Diese Datenbank vollständig löschen. Echte Daten nur mit ausdrücklicher Bestätigung (Einstellungen → Alle Daten löschen).
+ * @param {{allData?: boolean}} [options]
+ */
+export async function deleteThisDatabase(options = {}) {
+  if (DB_NAME !== 'omr-demo' && !options.allData) throw new Error('Nur die Demo-Daten lassen sich zurücksetzen');
   const d = await dbPromise;
   d?.close();
   dbPromise = undefined;

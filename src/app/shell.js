@@ -144,7 +144,7 @@ function updateOverlay() {
 
 /**
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
- *   updateText?: string, storageText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, loading?: boolean}} info
+ *   updateText?: string, storageText?: string, sizeText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, loading?: boolean}} info
  */
 export function renderSettings(info) {
   const seg = (action, value, label, current) => `<button data-action="${action}" data-value="${value}" class="${current === value ? 'on' : ''}">${label}</button>`;
@@ -157,7 +157,7 @@ export function renderSettings(info) {
       <h2>Daten</h2>
       <div class="segmented">${seg('data-mode', 'real', 'Echte Daten', info.dataMode)}${seg('data-mode', 'demo', 'Demo', info.dataMode)}</div>
       <p class="muted small">Der Demo-Modus hat eine eigene Datenbank mit Beispieldaten: Laktierende, drei Lagerorte, 21 Tage Fütterungen bis gestern, Verwurf und Inventur. Zum Ausprobieren, ohne die echten Daten zu berühren. Die Kopfleiste ist im Demo-Modus braun und zeigt „DEMO“.</p>
-      ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : ''}
+      ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : '<button class="secondary big danger" data-action="wipe-open">Alle Daten löschen …</button>'}
     </section>`;
   const inst = installState();
   const installed = inst.state === 'standalone' || inst.state === 'elsewhere';
@@ -176,6 +176,7 @@ export function renderSettings(info) {
         </ul>
         <p class="warn-text">Browser und installierte App haben getrennte Daten. Am besten zuerst installieren und dann in der App arbeiten, oder vorher eine Sicherung speichern und in der App einlesen.</p>
       </details>
+      ${info.sizeText ? `<p class="muted small">Speicher: ${esc(info.sizeText)}</p>` : ''}
       <button class="secondary big" data-action="check-update">Nach Updates suchen</button>
       ${info.update?.newer ? renderUpdateBar(info.update, !!info.loading) : info.updateText ? `<p class="muted small">${esc(info.updateText)}</p>` : ''}
     </section>
@@ -197,4 +198,25 @@ export function renderSettings(info) {
 export function renderUpdateBar(update, blocked) {
   return `<div class="update-bar"><span>Neue Version ${esc(update.version)} verfügbar (du hast ${APP_VERSION})</span>
     ${blocked ? '<span class="muted small">nach der Fütterung</span>' : '<button data-action="apply-update">Aktualisieren</button>'}</div>`;
+}
+
+/**
+ * Alle Daten löschen: mit Hinweis auf die Sicherung und Bestätigung durch Eintippen.
+ * @param {{confirm:string}} draft @param {{eventCount:number, backup:{days:number|null}, problems:string[], folder:boolean}} info
+ */
+export function renderWipe(draft, info) {
+  const age = info.backup.days === null ? 'Es gibt noch keine Sicherung.' : info.backup.days === 0 ? 'Die letzte Sicherung ist von heute.' : `Die letzte Sicherung ist ${info.backup.days} ${info.backup.days === 1 ? 'Tag' : 'Tage'} alt.`;
+  return `<section class="card">
+    <h2>Alle Daten löschen</h2>
+    <p>Löscht auf diesem Gerät alle ${info.eventCount} Einträge: Fütterungen, Lager, Stammdaten, Einstellungen und eine laufende Beladung. Das lässt sich nicht rückgängig machen.</p>
+    <p class="warn-text">${esc(age)} Daten auf anderen Geräten und Sicherungsdateien bleiben erhalten.${info.folder ? ' Der Ordnerabgleich wird getrennt; die Dateien im Ordner bleiben liegen.' : ''}</p>
+    <button class="secondary big" data-action="backup-save">Vorher Sicherung speichern</button>
+    ${info.problems.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
+    <div class="form">
+      <label class="input"><span class="label">Zur Bestätigung LÖSCHEN eintippen</span>
+        <input data-bind="confirm" type="text" autocomplete="off" autocapitalize="characters" value="${esc(draft.confirm ?? '')}"></label>
+      <button class="primary big danger" data-action="wipe-confirm">Endgültig löschen</button>
+    </div>
+    <p class="muted small">Demo-Daten sind getrennt und bleiben, ebenso die Darstellung (hell/dunkel).</p>
+  </section>`;
 }

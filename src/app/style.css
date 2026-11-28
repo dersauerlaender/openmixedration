@@ -462,3 +462,8 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 /* Seitlich scrollende Zeilen (z. B. Gruppen) dürfen Formulare nicht verbreitern */
 .form > *, .field, .card { min-width: 0; }
 .field .segmented.groups { max-width: 100%; }
+
+/* Ziehen am oberen Rand soll die App nicht neu laden */
+html, body { overscroll-behavior-y: none; }
+button.danger { color: var(--danger, #a3261c); border-color: currentColor; }
+button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-color: var(--danger, #a3261c); }

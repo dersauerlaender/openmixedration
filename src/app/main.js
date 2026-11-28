@@ -122,7 +122,7 @@ import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { renderWithdrawalQuestion, batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
-import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
+import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
@@ -200,6 +200,7 @@ let feeds = {};
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
  *   | {kind:'discard', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
+ *   | {kind:'wipe', draft:{confirm:string}, problems:string[]}
  *   | {kind:'bales', draft:any, problems:string[]}
  *   | {kind:'bale-count', draft:any, problems:string[]}
  *   | {kind:'wagon', draft:{mode:'unload'|'discard'|'store', sourceFeedingId:string, fromStorageId?:string, fmKg?:number, groupId?:string, storageId?:string, reason?:string}, problems:string[]}} View
@@ -1294,6 +1295,8 @@ function handle(el) {
       location.replace(location.pathname);
       return;
     }
+    case 'wipe-open': return update(() => openView({ kind: 'wipe', draft: { confirm: '' }, problems: [] }));
+    case 'wipe-confirm': return wipeAllData();
     case 'demo-reset':
       if (!confirm('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.')) return;
       return resetDemo();
@@ -2532,7 +2535,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2558,6 +2561,7 @@ function renderView() {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
     return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
   }
+  if (v?.kind === 'wipe') return renderWipe(v.draft, { eventCount: state.events.length, backup: backupInfo(), problems: v.problems, folder: !!folder.handle });
   if (v?.kind === 'bales') return renderBaleFeedingForm(v.draft, { groups: activeEntities(state.master.feedGroup), batches: baleBatchInfos(), problems: v.problems });
   if (v?.kind === 'bale-count') {
     const stats = baleStats();
@@ -2613,7 +2617,11 @@ function renderView() {
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
     const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo() });
-    return renderSettings({ backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, loading: !!state.active });
+    refreshSizes();
+    const sizeText = sizeInfo
+      ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
+      : 'Wird berechnet …';
+    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, loading: !!state.active });
   }
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
@@ -2735,7 +2743,9 @@ function switchTab(tab) {
 let storageText = '';
 
 /** Updatesuche; manuell immer mit Rückmeldung @param {boolean} manual */
+let lastUpdateCheck = 0;
 async function runUpdateCheck(manual) {
+  lastUpdateCheck = Date.now();
   if (manual) { state.update = null; state.updateText = 'Suche nach Updates …'; render(); }
   try {
     state.update = await checkForUpdate();
@@ -2839,6 +2849,48 @@ function migrateSetup(setup) {
   return rest;
 }
 
+/** Alle echten Daten dieses Geräts löschen (nach Bestätigung im Formular) */
+async function wipeAllData() {
+  const v = state.view;
+  if (v?.kind !== 'wipe') return;
+  if ((v.draft.confirm ?? '').trim().toUpperCase() !== 'LÖSCHEN') return update(() => { v.problems = ['Bitte zur Bestätigung LÖSCHEN eintippen.']; });
+  try {
+    // Ordnerabgleich trennen, sonst kämen die Daten aus dem Ordner sofort zurück
+    folder.handle = null;
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith('omr-') && !k.startsWith('omr-demo-') && k !== 'omr-theme' && k !== 'omr-dataMode') localStorage.removeItem(k);
+      }
+    } catch { /* egal */ }
+    await store.deleteThisDatabase({ allData: true });
+    location.replace(location.pathname);
+  } catch (err) {
+    update(() => { v.problems = [`Löschen fehlgeschlagen: ${err}`]; });
+  }
+}
+
+/** Belegter Speicher: App-Dateien (eigene Caches), Daten (Einträge), gesamt für die Adresse */
+let sizeInfo = /** @type {{at:number, appBytes:number|null, dataBytes:number, originBytes:number|null}|null} */ (null);
+async function refreshSizes() {
+  if (sizeInfo && Date.now() - sizeInfo.at < 30_000) return;
+  let appBytes = /** @type {number|null} */ (0);
+  try {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('omr-') || name === 'omr-share-inbox') continue;
+      const c = await caches.open(name);
+      for (const req of await c.keys()) { const r = await c.match(req); if (r) appBytes += (await r.clone().blob()).size; }
+    }
+  } catch { appBytes = null; }
+  const dataBytes = new Blob([JSON.stringify(state.events)]).size;
+  let originBytes = null;
+  try { originBytes = (await navigator.storage?.estimate?.())?.usage ?? null; } catch { /* egal */ }
+  sizeInfo = { at: Date.now(), appBytes, dataBytes, originBytes };
+  if (state.view?.kind === 'settings') render();
+}
+
+/** @param {number} b */
+const formatBytes = (b) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} kB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+
 async function resetDemo() {
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('omr-demo-')) localStorage.removeItem(k); } catch { /* egal */ }
   await store.deleteThisDatabase();
@@ -2903,6 +2955,8 @@ async function init() {
   initFolderSync();
   setTimeout(() => runUpdateCheck(false), 3000);
   window.addEventListener('online', () => runUpdateCheck(false));
+  // Bleibt die App lange offen oder im Hintergrund: beim Zurückkommen höchstens stündlich nachsehen
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastUpdateCheck > 3600_000) runUpdateCheck(false); });
 }
 
 if ('serviceWorker' in navigator) {
