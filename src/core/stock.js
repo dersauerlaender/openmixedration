@@ -155,7 +155,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       if (b) { b.pricePerT = p.pricePerT; b.priceProvisional = p.provisional; }
     } else if (e.type === 'feeding.completed') {
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
-        if (!tracked(feedId) || fmKg <= EPS) continue;
+        // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
+        if (feedId.startsWith('@rest:') || !tracked(feedId) || fmKg <= EPS) continue;
         // Mischsilo: nach den mit der Fütterung gespeicherten Anteilen auf die Futtermittel des Silos verteilen,
         // zuerst aus diesem Silo, ein Rest nach FIFO aus anderen Lagerorten
         const mix = p.feeds?.[feedId]?.components;

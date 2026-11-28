@@ -111,6 +111,20 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('feed', { id: 'mais', name: 'Maissilage 26', dmFraction: 0.34, stockTracked: true, categoryId: 'ms' });
   md('feedGroup', { id: 'demo-rinder', name: 'Rinder', animalCount: 30 });
   md('ration', { ...heiferRation, validFrom: start });
+  // Trockensteher: Rest der Laktierenden-Mischung, mit Stroh verdünnt (Restbeladung)
+  md('feedGroup', { id: 'demo-tro', name: 'Trockensteher', animalCount: 8 });
+  md('storage', { id: 'zw', name: 'Zwischenlager', kind: 'temporary' });
+  md('ration', {
+    id: 'demo-tro-r', groupId: 'demo-tro', name: 'Trockensteher (Rest + Stroh)', validFrom: start, refusalAllowance: 0, defaultIntervalHours: 24,
+    items: [
+      { kind: 'feed', id: 'i-rest', feedId: '@rest:demo-lakt', amount: { value: 200, basis: 'fm', per: 'group', referenceAnimalCount: 8 } },
+      { kind: 'feed', id: 'i-stroh-t', feedId: 'stroh', amount: { value: 40, basis: 'fm', per: 'group', referenceAnimalCount: 8 } },
+    ],
+    sequence: { free: false, timing: false, steps: [
+      { kind: 'load', id: 't1', itemId: 'i-rest', quantity: { type: 'fixed' } },
+      { kind: 'load', id: 't2', itemId: 'i-stroh-t', quantity: { type: 'fixed' } },
+    ] },
+  });
 
   const gras1 = ev(EVENT_TYPES.batchStored, at(dayOffset(-170), 12), { feedId: 'gras2', storageId: 'fs1', fmKg: 45000, note: 'Restmenge Altsilo' });
   const gras2 = ev(EVENT_TYPES.batchStored, at(dayOffset(-140), 12), { feedId: 'gras2', storageId: 'fs2', fmKg: 380000, dmFraction: 0.285 });

@@ -129,10 +129,17 @@ in die neue Mischung übernehmen, erst entladen oder verwerfen. Übernommen steh
 einfachen Waage beginnt die Beladung bei seinem Gewicht; die Ladeziele bleiben gleich. Später entladene Reste zählen
 in der Auswertung für die Gruppe, die sie bekommen hat.
 
-**Restbeladung und Zwischenlager (nächster Schritt):** Rationsposition „Restbeladung“ mit Menge und Herkunft
-(z. B. Trockensteher = Rest der Laktierenden + Stroh); beim Laden ein eigener Schritt aus dem Wagen oder aus einem
-Lager vom Typ Zwischenlager. Ein Rest kann als Charge ins Zwischenlager (Datum, Herkunft, Menge, Zusammensetzung),
-mit Inventur und Verwurf wie bei anderen Lagern.
+**Restbeladung und Zwischenlager:** Ein Rest kann aus dem Wagen ins Zwischenlager (Lager der Art „Zwischenlager“,
+Ereignis `wagon.stored`); dort bleibt er ein eigener Posten mit Herkunft, Datum, Menge und Zusammensetzung und kann
+bei einer Gruppe gefüttert oder verworfen werden. In Rationen steht ein Rest als Futtermittel „Rest <Gruppe>“
+(`@rest:<groupId>`, je Herkunftsgruppe) mit Menge in kg FM oder TM, z. B. Trockensteher = 200 kg Rest Laktierende +
+40 kg Stroh. TS-Gehalt und Zusammensetzung kommen vom ältesten verfügbaren Rest (Wagen vor Zwischenlager), sonst
+von der letzten Fütterung der Herkunftsgruppe. Beim Laden wird zuerst der Rest im Wagen genommen, dann der älteste
+im Zwischenlager; die Herkunft ist im Ladeschritt wählbar. Steht beim Start ein passender Rest im Wagen, bietet die
+Frage „Als Restbeladung verwenden“: der Rest wird im Schritt als schon geladen eingetragen. Restbeladung wird nicht
+vom Lager abgebucht und zählt nicht in die Reichweite (der Rest ist bei seiner Fütterung abgebucht); in der
+Auswertung zählt sie mit ihrer Zusammensetzung für die Gruppe, die sie bekommt, und nicht mehr bei der
+Herkunftsfütterung. Inventur für Zwischenlager-Posten folgt bei Bedarf.
 
 **Futterreste:** optional zurückwiegen; sie können als Futtermittel „Futterreste Gruppe X“ mit Ausweichfuttermittel
 und Austauschfaktor in einer anderen Ration stehen.

@@ -120,3 +120,64 @@ test('Fütterung mit übernommenem Rest: Rest im Wagen danach = geladen + übern
   close(p.carriedOver[0].fmKg, 40);
   close(p.wagonRemainderFmKg, 5);
 });
+
+// ---------- Zwischenlager und Restbeladung ----------
+
+test('Rest ins Zwischenlager: verlässt den Wagen, liegt als Posten im Lager', async () => {
+  const { restLots } = await import('../src/core/index.js');
+  const f = feedingWithRest();
+  const s = ev(EVENT_TYPES.wagonStored, { sourceFeedingId: f.id, storageId: 'zw', fmKg: 30 }, 7);
+  assert.deepEqual(wagonContents([f, s]).map((w) => Math.round(w.fmKg)), [10]);
+  const lots = restLots([f, s]);
+  const zw = lots.find((l) => l.storageId === 'zw');
+  close(zw.fmKg, 30);
+  assert.equal(zw.groupId, 'g-lakt');
+  // Verwurf im Zwischenlager
+  const d = ev(EVENT_TYPES.wagonDiscarded, { sourceFeedingId: f.id, storageId: 'zw', fmKg: 30 }, 8);
+  assert.equal(restLots([f, s, d]).some((l) => l.storageId === 'zw'), false);
+  assert.match(validateWagonAction(zw, { fmKg: 31 }).join(), /mehr als/);
+});
+
+test('Restbeladung als Futtermittel je Herkunftsgruppe, mit Zusammensetzung und TS-Gehalt des Rests', async () => {
+  const { restFeeds, restFeedId, restGroupOf } = await import('../src/core/index.js');
+  assert.equal(restGroupOf(restFeedId('g-lakt')), 'g-lakt');
+  assert.equal(restGroupOf('gras2'), undefined);
+  const f = feedingWithRest();
+  const master = { feedGroup: { 'g-lakt': { id: 'g-lakt', name: 'Laktierende' } } };
+  const rf = restFeeds([f], master)[restFeedId('g-lakt')];
+  assert.equal(rf.name, 'Rest Laktierende');
+  close(rf.dmFraction, restComposition(f.payload).dmFraction);
+  close(rf.components.reduce((s, c) => s + c.share, 0), 1);
+  close(rf.availableFmKg, 40);
+  assert.equal(rf.stockTracked, false);
+});
+
+test('Restbeladung in einer Fütterung verbraucht zuerst den Rest im Wagen, dann das Zwischenlager (älteste zuerst)', async () => {
+  const { restLots, restFeedId } = await import('../src/core/index.js');
+  const f1 = feedingWithRest(6);
+  const st = ev(EVENT_TYPES.wagonStored, { sourceFeedingId: f1.id, storageId: 'zw', fmKg: 40 }, 7);
+  const f2 = feedingWithRest(8);
+  // Trockensteher: 60 kg Restbeladung (40 aus dem Wagen von f2, 20 aus dem Zwischenlager von f1)
+  const p3 = buildManualFeedingPayload({ ration: lactatingRation(), feedsById: feeds, setup: { animalCount: 10, refusalAllowance: 0, hours: 24 }, amounts: {}, completedAt: at(10), newId: id });
+  p3.steps = [{ stepId: 'r', kind: 'load', itemId: 'ir', readings: [{ id: 'rr', kind: 'scale', value: 60, fmKg: 60, feedId: restFeedId('g-lakt') }] }];
+  const f3 = ev(EVENT_TYPES.feedingCompleted, p3, 10);
+  const lots = restLots([f1, st, f2, f3]);
+  assert.equal(lots.some((l) => l.location === 'wagon'), false);
+  close(lots.find((l) => l.storageId === 'zw').fmKg, 20);
+  // Von Hand gewählt: zuerst das Zwischenlager
+  p3.batches = { [restFeedId('g-lakt')]: 'zw' };
+  const lots2 = restLots([f1, st, f2, ev(EVENT_TYPES.feedingCompleted, p3, 10)]);
+  close(lots2.find((l) => l.location === 'wagon').fmKg, 20);
+  assert.equal(lots2.some((l) => l.storageId === 'zw'), false);
+});
+
+test('Restbeladung zählt nicht doppelt im Lagerbestand und nicht in der Reichweite', async () => {
+  const { computeStock, restFeedId, plannedDailyUse } = await import('../src/core/index.js');
+  const p = buildManualFeedingPayload({ ration: lactatingRation(), feedsById: feeds, setup: { animalCount: 10, refusalAllowance: 0, hours: 24 }, amounts: {}, completedAt: at(10), newId: id });
+  p.steps = [{ stepId: 'r', kind: 'load', itemId: 'ir', readings: [{ id: 'rr', kind: 'scale', value: 60, fmKg: 60, feedId: restFeedId('g-lakt') }] }];
+  const stock = computeStock([ev(EVENT_TYPES.feedingCompleted, p, 10)], { feeds, storages: {}, asOf: at(12) });
+  assert.equal(stock.warnings.some((w) => w.feedId === restFeedId('g-lakt')), false);
+  const r = { ...lactatingRation(), items: [{ kind: 'feed', id: 'ir', feedId: restFeedId('g-lakt'), amount: { value: 10, basis: 'fm', per: 'animal' } }] };
+  const fr = { ...feeds, [restFeedId('g-lakt')]: { id: restFeedId('g-lakt'), name: 'Rest', dmFraction: 0.4, stockTracked: false } };
+  assert.deepEqual(plannedDailyUse(r, fr, 10), {});
+});

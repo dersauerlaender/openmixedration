@@ -27,13 +27,14 @@ export function plannedDailyUse(ration, feeds, animalCount) {
   for (const it of t.items) {
     const item = ration.items.find((i) => i.id === it.itemId);
     const feedId = item?.kind === 'feed' ? item.feedId : item?.kind === 'category' && item.feeds.length === 1 ? item.feeds[0].feedId : undefined;
-    if (feedId) out[feedId] = (out[feedId] ?? 0) + it.fmKg;
+    // Restbeladung kommt aus einer anderen Mischung, nicht aus dem Lager
+    if (feedId && !feedId.startsWith('@rest:')) out[feedId] = (out[feedId] ?? 0) + it.fmKg;
   }
   return out;
 }
 
 /** Alle Futtermittel einer Ration (auch aus Kategorie-Positionen) @param {import('./types.js').Ration} r */
-const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((f) => f.feedId) : []));
+const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((f) => f.feedId) : [])).filter((id) => !id.startsWith('@rest:'));
 
 /**
  * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,

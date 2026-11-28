@@ -14,6 +14,7 @@ export const STORAGE_KINDS = /** @type {const} */ ([
   { key: 'tower', label: 'Hochsilo' },
   { key: 'hall', label: 'Halle / Flachlager' },
   { key: 'tank', label: 'Tank / Behälter' },
+  { key: 'temporary', label: 'Zwischenlager (Reste aus dem Wagen)' },
   { key: 'other', label: 'Sonstiges' },
 ]);
 const kindLabel = (k) => STORAGE_KINDS.find((x) => x.key === k)?.label ?? '';

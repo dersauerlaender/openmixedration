@@ -48,60 +48,175 @@ export function restComposition(p) {
   };
 }
 
+export const REST_PREFIX = '@rest:';
+/** Futtermittel „Restbeladung“ einer Herkunftsgruppe @param {string} groupId */
+export const restFeedId = (groupId) => `${REST_PREFIX}${groupId}`;
+/** @param {string} feedId */
+export const restGroupOf = (feedId) => (feedId.startsWith(REST_PREFIX) ? feedId.slice(REST_PREFIX.length) : undefined);
+
 /**
- * Was je Fütterung später mit ihrem Rest passiert ist.
- * @param {OmrEvent[]} events
- * @returns {Map<string, {unloads: any[], discardedFmKg: number, carriedAwayFmKg: number}>}
+ * @typedef {Object} RestLot Ein Rest an einem Ort: im Wagen oder in einem Zwischenlager
+ * @property {string} sourceFeedingId
+ * @property {'wagon'|'storage'} location
+ * @property {string} [storageId]
+ * @property {number} fmKg
+ * @property {string} occurredAt Zeitpunkt der Herkunftsfütterung
+ * @property {string} [rationId]
+ * @property {string} [rationName]
+ * @property {string} [groupId] Hauptgruppe der Herkunftsfütterung
+ * @property {string} [groupName]
+ * @property {number} hours
+ * @property {{feedId:string, name:string, share:number, dmFraction:number}[]} components
+ * @property {number} dmFraction
  */
-export function wagonActions(events) {
+
+/**
+ * Alle Reste in zeitlicher Reihenfolge durchrechnen: Entstehen beim Entladen, später entladen, verwerfen,
+ * ins Zwischenlager, in die nächste Mischung übernehmen oder als Restbeladung verbrauchen.
+ * @param {OmrEvent[]} events
+ */
+function restLedger(events) {
   const voided = voidedIds(events);
-  /** @type {Map<string, {unloads: any[], discardedFmKg: number, carriedAwayFmKg: number}>} */
-  const out = new Map();
-  const of = (/** @type {string} */ fid) => { let x = out.get(fid); if (!x) { x = { unloads: [], discardedFmKg: 0, carriedAwayFmKg: 0 }; out.set(fid, x); } return x; };
-  for (const e of events) {
-    if (voided.has(e.id)) continue;
-    if (e.type === 'wagon.unloaded') of(e.payload.sourceFeedingId).unloads.push({ id: e.id, at: e.occurredAt, groupId: e.payload.groupId, groupName: e.payload.groupName, animalCount: e.payload.animalCount, fmKg: e.payload.fmKg, later: true });
-    if (e.type === 'wagon.discarded') of(e.payload.sourceFeedingId).discardedFmKg += e.payload.fmKg;
+  /** @type {{at:string, f?: any, e?: OmrEvent}[]} */
+  const timeline = [
+    ...effectiveFeedings(events).map((f) => ({ at: f.occurredAt, f })),
+    ...events.filter((e) => e.type.startsWith('wagon.') && !voided.has(e.id)).map((e) => ({ at: e.occurredAt, e })),
+  ].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.f && !y.f ? -1 : !x.f && y.f ? 1 : 0));
+  /** @type {Map<string, RestLot>} */
+  const lots = new Map();
+  /** @type {Map<string, {unloads: any[], discardedFmKg: number, carriedAwayFmKg: number, consumedFmKg: number}>} */
+  const sources = new Map();
+  const src = (/** @type {string} */ id) => { let x = sources.get(id); if (!x) { x = { unloads: [], discardedFmKg: 0, carriedAwayFmKg: 0, consumedFmKg: 0 }; sources.set(id, x); } return x; };
+  const keyOf = (/** @type {string} */ sourceId, /** @type {string|undefined} */ storageId) => `${sourceId}|${storageId ?? 'wagon'}`;
+  /** Menge aus einem Posten nehmen; gibt die genommene Menge zurück */
+  const take = (/** @type {string} */ key, /** @type {number} */ kg) => {
+    const lot = lots.get(key);
+    if (!lot) return 0;
+    const t = Math.min(kg, lot.fmKg);
+    lot.fmKg -= t;
+    if (lot.fmKg <= MIN_REST_KG / 10) lots.delete(key);
+    return t;
+  };
+  for (const x of timeline) {
+    if (x.f) {
+      const p = x.f.payload;
+      for (const c of p.carriedOver ?? []) src(c.sourceFeedingId).carriedAwayFmKg += take(keyOf(c.sourceFeedingId), c.fmKg);
+      for (const [feedId, kg] of Object.entries(feedingConsumptionByFeed(p))) {
+        const groupId = restGroupOf(feedId);
+        if (!groupId || !(kg > EPS)) continue;
+        const chosen = p.batches?.[feedId];
+        const rank = (/** @type {RestLot} */ l) => (chosen ? ((l.storageId ?? 'wagon') === chosen ? 0 : 1) : l.location === 'wagon' ? 0 : 1);
+        const candidates = [...lots.entries()].filter(([, l]) => l.groupId === groupId)
+          .sort(([, a], [, b]) => rank(a) - rank(b) || (a.occurredAt < b.occurredAt ? -1 : 1));
+        let open = kg;
+        for (const [key, l] of candidates) {
+          if (open <= EPS) break;
+          const t = take(key, open);
+          src(l.sourceFeedingId).consumedFmKg += t;
+          open -= t;
+        }
+      }
+      if ((p.wagonRemainderFmKg ?? 0) > MIN_REST_KG) {
+        const comp = restComposition(p);
+        lots.set(keyOf(x.f.event.id), {
+          sourceFeedingId: x.f.event.id, location: 'wagon', fmKg: p.wagonRemainderFmKg, occurredAt: x.f.occurredAt, rationId: p.rationId, rationName: p.rationName,
+          groupId: p.groupId, groupName: p.groupName, hours: p.hours ?? 24, components: comp.components, dmFraction: comp.dmFraction,
+        });
+      }
+    } else if (x.e) {
+      const e = x.e;
+      const q = e.payload;
+      if (e.type === 'wagon.unloaded') {
+        take(keyOf(q.sourceFeedingId, q.storageId), q.fmKg);
+        src(q.sourceFeedingId).unloads.push({ id: e.id, at: e.occurredAt, groupId: q.groupId, groupName: q.groupName, animalCount: q.animalCount, fmKg: q.fmKg, later: true });
+      } else if (e.type === 'wagon.discarded') {
+        src(q.sourceFeedingId).discardedFmKg += take(keyOf(q.sourceFeedingId, q.storageId), q.fmKg);
+      } else if (e.type === 'wagon.stored') {
+        const from = lots.get(keyOf(q.sourceFeedingId));
+        const moved = take(keyOf(q.sourceFeedingId), q.fmKg);
+        if (from && moved > EPS) {
+          const k = keyOf(q.sourceFeedingId, q.storageId);
+          const there = lots.get(k);
+          if (there) there.fmKg += moved;
+          else lots.set(k, { ...from, location: 'storage', storageId: q.storageId, fmKg: moved });
+        }
+      }
+    }
   }
-  for (const f of effectiveFeedings(events)) {
-    for (const c of f.payload.carriedOver ?? []) of(c.sourceFeedingId).carriedAwayFmKg += c.fmKg;
+  return { lots: [...lots.values()].filter((l) => l.fmKg > MIN_REST_KG), sources };
+}
+
+/** kg FM je Futtermittel einer Fütterung (aus den Eingaben der Ladeschritte) @param {any} p */
+function feedingConsumptionByFeed(p) {
+  /** @type {Record<string, string>} */
+  const feedOfItem = Object.fromEntries((p.items ?? []).filter((/** @type {any} */ i) => i.feedId).map((/** @type {any} */ i) => [i.itemId, i.feedId]));
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const step of p.steps ?? []) {
+    if (step.kind !== 'load') continue;
+    for (const r of step.readings ?? []) {
+      const feedId = r.feedId ?? feedOfItem[step.itemId];
+      if (feedId) out[feedId] = (out[feedId] ?? 0) + (r.fmKg ?? 0);
+    }
+  }
+  return out;
+}
+
+/** Alle Reste (Wagen und Zwischenlager), älteste zuerst @param {OmrEvent[]} events @returns {RestLot[]} */
+export function restLots(events) {
+  return restLedger(events).lots.sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
+}
+
+/** Was je Fütterung später mit ihrem Rest passiert ist @param {OmrEvent[]} events */
+export function wagonActions(events) {
+  return restLedger(events).sources;
+}
+
+/** Inhalt des Wagens: offene Reste, älteste zuerst @param {OmrEvent[]} events */
+export function wagonContents(events) {
+  return restLots(events).filter((l) => l.location === 'wagon');
+}
+
+/**
+ * Futtermittel „Restbeladung“ je Herkunftsgruppe für Rationen und Beladung: mit Zusammensetzung und TS-Gehalt des
+ * ältesten verfügbaren Rests (Wagen vor Zwischenlager), sonst der letzten Fütterung dieser Gruppe.
+ * Nicht im Lagerbestand geführt: der Rest ist schon bei seiner Fütterung abgebucht.
+ * @param {OmrEvent[]} events @param {{feedGroup: Record<string, {id:string, name:string, archived?:boolean}>, ration?: Record<string, any>}} master
+ */
+export function restFeeds(events, master) {
+  const lots = restLots(events);
+  const groups = new Set([...lots.map((l) => l.groupId), ...Object.values(master.ration ?? {}).filter((r) => !r.archived).map((r) => r.groupId)].filter(Boolean));
+  const feedings = effectiveFeedings(events);
+  /** @type {Record<string, any>} */
+  const out = {};
+  for (const groupId of /** @type {Set<string>} */ (groups)) {
+    const own = lots.filter((l) => l.groupId === groupId).sort((a, b) => (a.location === 'wagon' ? 0 : 1) - (b.location === 'wagon' ? 0 : 1) || (a.occurredAt < b.occurredAt ? -1 : 1));
+    let comp = own[0] ? { components: own[0].components, dmFraction: own[0].dmFraction } : undefined;
+    if (!comp) {
+      const last = [...feedings].reverse().find((f) => f.payload.groupId === groupId && !(f.payload.steps ?? []).some((/** @type {any} */ s) => (s.readings ?? []).some((/** @type {any} */ r) => r.feedId && restGroupOf(r.feedId))));
+      if (last) comp = restComposition(last.payload);
+    }
+    if (!comp || !(comp.dmFraction > 0)) continue;
+    const id = restFeedId(groupId);
+    out[id] = {
+      id, name: `Rest ${master.feedGroup[groupId]?.name ?? groupId}`, dmFraction: comp.dmFraction, components: comp.components,
+      stockTracked: false, restGroupId: groupId, availableFmKg: own.reduce((s, l) => s + l.fmKg, 0),
+    };
   }
   return out;
 }
 
 /**
- * Inhalt des Wagens: offene Reste der Fütterungen, älteste zuerst.
- * @param {OmrEvent[]} events
- */
-export function wagonContents(events) {
-  const actions = wagonActions(events);
-  return effectiveFeedings(events)
-    .filter((f) => (f.payload.wagonRemainderFmKg ?? 0) > MIN_REST_KG)
-    .map((f) => {
-      const a = actions.get(f.event.id);
-      const used = (a?.unloads.reduce((s, u) => s + u.fmKg, 0) ?? 0) + (a?.discardedFmKg ?? 0) + (a?.carriedAwayFmKg ?? 0);
-      const comp = restComposition(f.payload);
-      return {
-        sourceFeedingId: f.event.id, occurredAt: f.occurredAt, rationId: f.payload.rationId, rationName: f.payload.rationName,
-        groupName: f.payload.groupName, hours: f.payload.hours ?? 24, fmKg: f.payload.wagonRemainderFmKg - used,
-        components: comp.components, dmFraction: comp.dmFraction,
-      };
-    })
-    .filter((w) => w.fmKg > MIN_REST_KG)
-    .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
-}
-
-/**
  * Eintrag für eine Fütterung, die den Rest in die neue Mischung übernimmt.
- * @param {ReturnType<typeof wagonContents>[number]} w @param {number} [fmKg] Standard: der ganze Rest
+ * @param {RestLot} w @param {number} [fmKg] Standard: der ganze Rest
  */
 export function carriedOverEntry(w, fmKg = w.fmKg) {
   return { sourceFeedingId: w.sourceFeedingId, rationName: w.rationName, fmKg, dmFraction: w.dmFraction, components: w.components };
 }
 
 /**
- * Prüft Entladen oder Verwerfen eines Rests. groupId nur beim Entladen.
- * @param {ReturnType<typeof wagonContents>[number]} w @param {{fmKg:number, groupId?:string}} action
+ * Prüft Entladen, Verwerfen oder Einlagern eines Rests. groupId nur beim Entladen.
+ * @param {RestLot} w @param {{fmKg:number, groupId?:string}} action
  */
 export function validateWagonAction(w, action) {
   /** @type {string[]} */ const problems = [];
@@ -134,6 +249,6 @@ export function feedingsWithWagon(events) {
       p.groups = [...(p.groups ?? []), ...a.unloads.filter((u) => !known.has(u.groupId)).filter((u, i, arr) => arr.findIndex((x) => x.groupId === u.groupId) === i)
         .map((u) => ({ groupId: u.groupId, groupName: u.groupName, animalCount: u.animalCount }))];
     }
-    return { ...f, payload: p, awayFmKg: a.discardedFmKg + a.carriedAwayFmKg };
+    return { ...f, payload: p, awayFmKg: a.discardedFmKg + a.carriedAwayFmKg + a.consumedFmKg };
   });
 }
