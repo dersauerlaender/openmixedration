@@ -125,6 +125,19 @@ Futtermittel. Jede Eingabe hat einen Zeitstempel und lässt sich korrigieren ode
 
 Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehlende Mindestmengen.
 
+**Festgelegte Details der Erfassung** (Stand 28.11.2026):
+
+- Innerhalb eines Bereichs (z. B. 500–700 kg) lautet der Vorschlag „abschließen oder nachladen“, ab der Obergrenze
+  „weiter“.
+- „Schaufel dem nächsten Schritt zuordnen“ wird nur angeboten, wenn der Schritt vor der letzten Schaufel schon im
+  Zielbereich war. Ist eine einzelne Schaufel zu groß, bleiben Korrigieren oder Übernehmen.
+- Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM.
+- Ein Rest-Schritt rechnet mit dem Ist der vorherigen Schritte; ist dort noch nichts geladen, mit deren Plan
+  (feste Menge oder Mitte des Bereichs).
+- Feinwaage-Mengen (unter 10 kg) werden direkt eingegeben. Bei der einfachen Waage wird angenommen, dass die
+  Mischwagenwaage sie mitwiegt; der nächste Waagenstand wird um diese Menge bereinigt.
+- Ein sinkender Waagenstand bei der einfachen Waage wird als Warnung gemeldet.
+
 ## TS-Messung, Lager und Auswertungen
 
 Lagerbestände werden nie gespeichert, sondern aus Einlagerungen, Fütterungen, Verwurf und Inventur berechnet.

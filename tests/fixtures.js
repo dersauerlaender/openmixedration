@@ -10,7 +10,44 @@ export const feeds = {
   reste: { id: 'reste', name: 'Futterreste Milchvieh', dmFraction: 0.35 },
   gras3: { id: 'gras3', name: '3. Schnitt', dmFraction: 0.38 },
   gras5: { id: 'gras5', name: '5. Schnitt', dmFraction: 0.42 },
+  ecken: { id: 'ecken', name: 'Grassilage Hauptsilo', dmFraction: 0.28 },
+  ballen: { id: 'ballen', name: 'Ballensilage', dmFraction: 0.4 },
+  stroh: { id: 'stroh', name: 'Stroh', dmFraction: 0.86 },
 };
+
+/**
+ * Rinderration mit freier Beladung: Grassilage 300 kg TM für 30 Tiere aus Hauptsilo und Ballensilage
+ * in beliebigem Wechsel, danach fest 25 kg FM Stroh.
+ * @returns {import('../src/core/types.js').Ration}
+ */
+export function heiferRation() {
+  return {
+    id: 'r-rinder',
+    groupId: 'g-rinder',
+    name: 'Rinder',
+    validFrom: '2026-11-01',
+    refusalAllowance: 0,
+    feedingsPerDay: 1,
+    items: [
+      {
+        kind: 'category',
+        id: 'i-grassilage',
+        categoryId: 'c-grassilage',
+        target: { value: 300, basis: 'dm', per: 'group', referenceAnimalCount: 30 },
+        feeds: [{ feedId: 'ecken' }, { feedId: 'ballen' }],
+      },
+      { kind: 'feed', id: 'i-stroh', feedId: 'stroh', amount: { value: 25, basis: 'fm', per: 'group', referenceAnimalCount: 30 } },
+    ],
+    sequence: {
+      free: true,
+      timing: false,
+      steps: [
+        { kind: 'load', id: 'r1', itemId: 'i-grassilage', quantity: { type: 'fixed' } },
+        { kind: 'load', id: 'r2', itemId: 'i-stroh', quantity: { type: 'fixed' } },
+      ],
+    },
+  };
+}
 
 /** Mengenangabe in kg FM für die Gruppe, angelegt für 60 Tiere */
 const fmGroup60 = (value) => ({ value, basis: /** @type {const} */ ('fm'), per: /** @type {const} */ ('group'), referenceAnimalCount: 60 });

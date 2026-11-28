@@ -1,0 +1,261 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  feedingTargets,
+  startLoading,
+  addReading,
+  correctReading,
+  undoLastReading,
+  completeStep,
+  reopenStep,
+  startTimer,
+  stopTimer,
+  reassignToNextStep,
+  evaluateLoading,
+  currentStepId,
+  classify,
+} from '../src/core/index.js';
+import { feeds, lactatingRation, heiferRation, heiferGrassItem } from './fixtures.js';
+
+const close = (actual, expected, eps = 1e-6) =>
+  assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+
+// Fortlaufende Zeitpunkte: jede Schaufel 75 s später
+let clock = Date.parse('2026-10-09T06:00:00Z');
+const at = (seconds = 75) => new Date((clock += seconds * 1000)).toISOString();
+let n = 0;
+const id = () => `r${++n}`;
+
+function setup(scaleMode, ration = lactatingRation(), animalCount = 60) {
+  const targets = feedingTargets(ration, feeds, { animalCount });
+  return { ration, targets, session: startLoading({ scaleMode }) };
+}
+
+const step = (evaluation, stepId) => {
+  const s = evaluation.steps.find((x) => x.stepId === stepId);
+  assert.ok(s, `Schritt ${stepId} fehlt`);
+  return /** @type {any} */ (s);
+};
+
+test('Vorschlagsregeln: jede Zeile der Tabelle (Toleranz 5 %, Soll 1000 kg)', () => {
+  const fixed = { min: 1000, max: 1000 };
+  assert.equal(classify(900, fixed, 0.05), 'continue');          // mehr als 5 % unter Soll
+  assert.equal(classify(960, fixed, 0.05), 'completeOrTopUp');   // bis 5 % unter Soll
+  assert.equal(classify(950, fixed, 0.05), 'completeOrTopUp');   // genau 5 % darunter
+  assert.equal(classify(1000, fixed, 0.05), 'nextOrCorrect');    // Soll erreicht
+  assert.equal(classify(1040, fixed, 0.05), 'nextOrCorrect');    // bis 5 % über Soll
+  assert.equal(classify(1060, fixed, 0.05), 'overload');         // mehr als 5 % über Soll
+});
+
+test('Vorschlagsregeln bei einem Bereich: der Bereich gilt als Soll', () => {
+  const range = { min: 500, max: 700 };
+  assert.equal(classify(400, range, 0.05), 'continue');
+  assert.equal(classify(480, range, 0.05), 'completeOrTopUp');
+  assert.equal(classify(640, range, 0.05), 'completeOrTopUp');
+  assert.equal(classify(700, range, 0.05), 'nextOrCorrect');
+  assert.equal(classify(730, range, 0.05), 'nextOrCorrect');
+  assert.equal(classify(740, range, 0.05), 'overload');
+});
+
+/** Lädt den Referenzfall Schaufel für Schaufel; values = Eingaben je Schritt in Reihenfolge */
+function loadReference(scaleMode) {
+  let { ration, targets, session } = setup(scaleMode);
+  const cumulative = scaleMode === 'cumulative';
+  // s1 Grassilage 500–700 kg: zwei Schaufeln
+  session = addReading(session, ration, { id: id(), value: 320, at: at() });
+  session = addReading(session, ration, { id: id(), value: 640, at: at() });
+  session = completeStep(session, ration, 's1', at(5));
+  // s2 Frischhaltekonzentrat auf der Feinwaage
+  session = addReading(session, ration, { id: id(), kind: 'direct', value: 3.55, at: at() });
+  session = completeStep(session, ration, 's2', at(5));
+  // s3 Grassilage Rest: insgesamt 1871 kg
+  session = addReading(session, ration, { id: id(), value: cumulative ? 643.55 + 900 : 900, at: at() });
+  session = addReading(session, ration, { id: id(), value: cumulative ? 643.55 + 1871 : 1871, at: at() });
+  session = completeStep(session, ration, 's3', at(5));
+  // s4 Pressschnitzel 885 kg, s5 Ausgleichsfutter 235 kg
+  session = addReading(session, ration, { id: id(), value: cumulative ? 2514.55 + 885 : 885, at: at() });
+  session = completeStep(session, ration, 's4', at(5));
+  session = addReading(session, ration, { id: id(), value: cumulative ? 3399.55 + 235 : 235, at: at() });
+  session = completeStep(session, ration, 's5', at(5));
+  return { ration, targets, session };
+}
+
+for (const scaleMode of /** @type {const} */ (['cumulative', 'perStep'])) {
+  test(`Referenz-Testfall Schaufel für Schaufel (${scaleMode})`, () => {
+    const { ration, targets, session } = loadReference(scaleMode);
+    const e = evaluateLoading(session, ration, feeds, targets);
+
+    close(step(e, 's1').actualFmKg, 640);
+    assert.equal(step(e, 's1').suggestion, 'completeOrTopUp');
+    close(step(e, 's2').actualFmKg, 3.55);
+    assert.equal(step(e, 's2').fineScale, true);
+    // Rest-Soll richtet sich nach den 640 kg aus Schritt 1
+    close(step(e, 's3').target.fmKg, 2358 * 1.06 - 640);
+    close(step(e, 's3').actualFmKg, 1871);
+    assert.equal(step(e, 's3').suggestion, 'nextOrCorrect');
+    close(step(e, 's4').actualFmKg, 885);
+    assert.equal(step(e, 's4').suggestion, 'completeOrTopUp');
+    close(step(e, 's5').actualFmKg, 235);
+    assert.equal(step(e, 's5').suggestion, 'nextOrCorrect');
+
+    // Summen wie in der alten App: Gras 2511 kg, gesamt 3634,55 kg FM
+    close(e.totalsByFeed.gras2.fmKg, 2511);
+    close(e.totalFmKg, 3634.55);
+    close(e.totalsByFeed.gras2.dmKg, 2511 * 0.285);
+    assert.equal(e.warnings.length, 0);
+    assert.equal(e.currentStepId, 's6');
+  });
+}
+
+test('Einfache Waage: Wagen ist vor dem Laden nicht leer', () => {
+  const { ration, targets } = setup('cumulative');
+  let session = startLoading({ scaleMode: 'cumulative', startReading: 120 });
+  session = addReading(session, ration, { id: id(), value: 760, at: at() });
+  close(step(evaluateLoading(session, ration, feeds, targets), 's1').actualFmKg, 640);
+});
+
+test('Sinkender Waagenstand wird als Warnung gemeldet', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: 'a', value: 640, at: at() });
+  session = addReading(session, ration, { id: 'b', value: 600, at: at() });
+  const e = evaluateLoading(session, ration, feeds, targets);
+  assert.deepEqual(e.warnings, [{ readingId: 'b', code: 'scaleDecreased' }]);
+});
+
+test('Korrektur mitten in der Beladung: Rest-Soll folgt dem korrigierten Wert', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: 'k1', value: 320, at: at() });
+  session = addReading(session, ration, { id: 'k2', value: 650, at: at() });
+  session = completeStep(session, ration, 's1', at());
+  close(step(evaluateLoading(session, ration, feeds, targets), 's3').target.fmKg, 2358 * 1.06 - 650);
+  session = correctReading(session, 'k2', 640);
+  close(step(evaluateLoading(session, ration, feeds, targets), 's3').target.fmKg, 2358 * 1.06 - 640);
+});
+
+test('Rückgängig entfernt die letzte Eingabe', () => {
+  let { ration, targets, session } = setup('cumulative');
+  session = addReading(session, ration, { id: 'u1', value: 320, at: at() });
+  session = addReading(session, ration, { id: 'u2', value: 640, at: at() });
+  session = undoLastReading(session);
+  close(step(evaluateLoading(session, ration, feeds, targets), 's1').actualFmKg, 320);
+});
+
+test('Nachladen nach dem Abschließen: Schritt wieder öffnen', () => {
+  let { ration, session } = setup('cumulative');
+  session = addReading(session, ration, { id: id(), value: 480, at: at() });
+  session = completeStep(session, ration, 's1', at());
+  assert.equal(currentStepId(session, ration), 's2');
+  session = reopenStep(session, 's1');
+  assert.equal(currentStepId(session, ration), 's1');
+});
+
+for (const scaleMode of /** @type {const} */ (['cumulative', 'perStep'])) {
+  test(`Vergessen umzuschalten: Schaufel wird dem nächsten Schritt zugeordnet (${scaleMode})`, () => {
+    const cumulative = scaleMode === 'cumulative';
+    let { ration, targets, session } = loadReference(scaleMode);
+    // Pressschnitzel und Ausgleichsfutter noch einmal neu: Schritte s4 und s5 zurücksetzen
+    session = { ...session, readings: session.readings.slice(0, -2), steps: { ...session.steps, s4: {}, s5: {} } };
+    session = addReading(session, ration, { id: 'p1', value: cumulative ? 2514.55 + 450 : 450, at: at() });
+    session = addReading(session, ration, { id: 'p2', value: cumulative ? 2514.55 + 880 : 880, at: at() });
+    // Ausgleichsfutter geladen, aber noch bei Pressschnitzel eingetippt
+    session = addReading(session, ration, { id: 'p3', value: cumulative ? 2514.55 + 1115 : 1115, at: at() });
+    let e = evaluateLoading(session, ration, feeds, targets);
+    assert.equal(step(e, 's4').suggestion, 'overload');
+    assert.equal(step(e, 's4').canReassign, true);
+
+    session = reassignToNextStep(session, ration, 'p3', at(5));
+    e = evaluateLoading(session, ration, feeds, targets);
+    close(step(e, 's4').actualFmKg, 880);
+    assert.equal(step(e, 's4').done, true);
+    close(step(e, 's5').actualFmKg, 235);
+    assert.equal(e.currentStepId, 's5');
+    close(e.totalsByFeed.af.fmKg, 235);
+  });
+}
+
+test('Überladung in einer einzigen Schaufel bietet kein Umbuchen an', () => {
+  let { ration, targets, session } = setup('perStep');
+  session = completeStep(addReading(session, ration, { id: id(), value: 640, at: at() }), ration, 's1', at());
+  session = completeStep(addReading(session, ration, { id: id(), kind: 'direct', value: 3.5, at: at() }), ration, 's2', at());
+  session = completeStep(addReading(session, ration, { id: id(), value: 1860, at: at() }), ration, 's3', at());
+  session = addReading(session, ration, { id: id(), value: 1100, at: at() });
+  const s4 = step(evaluateLoading(session, ration, feeds, targets), 's4');
+  assert.equal(s4.suggestion, 'overload');
+  assert.equal(s4.canReassign, false);
+});
+
+test('Freie Kategorie-Position: mehrfacher Wechsel zwischen Hauptsilo und Ballensilage', () => {
+  const ration = heiferRation();
+  const targets = feedingTargets(ration, feeds, { animalCount: 30 });
+  let session = startLoading({ scaleMode: 'cumulative' });
+  session = addReading(session, ration, { id: 'h1', value: 400, at: at(), feedId: 'ecken' });   // 112 kg TM
+  session = addReading(session, ration, { id: 'h2', value: 700, at: at(), feedId: 'ballen' });  // 120 kg TM
+  session = addReading(session, ration, { id: 'h3', value: 800, at: at(), feedId: 'ecken' });   // 28 kg TM
+  let e = evaluateLoading(session, ration, feeds, targets);
+  let r1 = step(e, 'r1');
+  close(r1.actualDmKg, 260);
+  close(r1.category.remainingDmKg, 40);
+  close(r1.category.remainingFmByFeed.ballen, 100);
+  close(r1.category.remainingFmByFeed.ecken, 40 / 0.28);
+  assert.equal(r1.suggestion, 'continue');
+
+  // Ohne Angabe gilt das zuletzt gewählte Futtermittel; hier ausdrücklich Ballensilage
+  session = addReading(session, ration, { id: 'h4', value: 900, at: at(), feedId: 'ballen' });  // 40 kg TM
+  e = evaluateLoading(session, ration, feeds, targets);
+  r1 = step(e, 'r1');
+  close(r1.actualDmKg, 300);
+  assert.equal(r1.suggestion, 'nextOrCorrect');
+  close(r1.byFeed.ecken.fmKg, 500);
+  close(r1.byFeed.ballen.fmKg, 400);
+
+  session = completeStep(session, ration, 'r1', at());
+  session = addReading(session, ration, { id: 'h5', value: 925, at: at() });
+  e = evaluateLoading(session, ration, feeds, targets);
+  close(step(e, 'r2').actualFmKg, 25);
+  close(e.totalFmKg, 925);
+});
+
+test('Ohne Futtermittelangabe gilt das zuletzt gewählte der Kategorie-Position', () => {
+  const ration = heiferRation();
+  let session = startLoading({ scaleMode: 'cumulative' });
+  session = addReading(session, ration, { id: 'x1', value: 300, at: at(), feedId: 'ballen' });
+  session = addReading(session, ration, { id: 'x2', value: 500, at: at() });
+  assert.equal(session.readings[1].feedId, 'ballen');
+  assert.throws(() => addReading(session, ration, { id: 'x3', value: 600, at: at(), feedId: 'stroh' }));
+});
+
+test('Kategorie-Position meldet überschrittene Höchst- und fehlende Mindestmengen', () => {
+  const ration = heiferRation();
+  ration.items[0] = heiferGrassItem(); // Grassilage 600 kg TM, Reste max. 100, 3. Schnitt min. 200
+  ration.sequence.steps[0] = { kind: 'load', id: 'r1', itemId: 'i-grassilage', quantity: { type: 'fixed' } };
+  const targets = feedingTargets(ration, feeds, { animalCount: 30 });
+  let session = startLoading({ scaleMode: 'cumulative' });
+  session = addReading(session, ration, { id: 'm1', value: 300, at: at(), feedId: 'reste' }); // 105 kg TM
+  const notes = step(evaluateLoading(session, ration, feeds, targets), 'r1').category.notes;
+  assert.deepEqual(notes.map((x) => `${x.feedId}:${x.code}`).sort(), ['gras3:minMissing', 'reste:maxExceeded']);
+});
+
+test('Anweisung muss bestätigt werden, bevor weiter geladen wird; Zeitschritt wird gemessen', () => {
+  let { ration, targets, session } = loadReference('cumulative');
+  assert.equal(currentStepId(session, ration), 's6');
+  // Ein weiterer Ladeschritt hinter der Anweisung
+  ration.sequence.steps.push({ kind: 'load', id: 's8', itemId: 'i-af', quantity: { type: 'fixed', fmKg: 10 } });
+  ration.sequence.steps[4] = { kind: 'load', id: 's5', itemId: 'i-af', quantity: { type: 'fixed', fmKg: 221.08 } };
+  assert.throws(() => addReading(session, ration, { id: id(), value: 3650, at: at(), stepId: 's8' }), /Anweisung/);
+
+  session = completeStep(session, ration, 's6', at());
+  assert.equal(currentStepId(session, ration), 's7');
+  session = startTimer(session, ration, 's7', '2026-10-09T07:00:00Z');
+  session = stopTimer(session, ration, 's7', '2026-10-09T07:09:50Z');
+  ration.sequence.steps[6] = { kind: 'timer', id: 's7', label: 'Nachmischen', targetSeconds: 600, minSeconds: 600 };
+  const s7 = step(evaluateLoading(session, ration, feeds, targets), 's7');
+  assert.equal(s7.durationSeconds, 590);
+  assert.equal(s7.timing, 'tooShort');
+  assert.equal(currentStepId(session, ration), 's8');
+});
+
+test('Beladungszustand ist reine Daten und übersteht JSON (Neustart der App)', () => {
+  const { ration, targets, session } = loadReference('cumulative');
+  const restored = JSON.parse(JSON.stringify(session));
+  assert.deepEqual(evaluateLoading(restored, ration, feeds, targets), evaluateLoading(session, ration, feeds, targets));
+});

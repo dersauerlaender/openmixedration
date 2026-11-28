@@ -1,0 +1,419 @@
+// Laufende Beladung: Erfassung je Schaufel.
+//
+// Der Beladungszustand ist reine Daten (serialisierbar, übersteht Neustart). Alle Funktionen geben einen
+// neuen Zustand zurück und ändern den alten nicht. Zeitpunkte und IDs kommen vom Aufrufer.
+//
+// Waagenmodi:
+// - cumulative: Die Waage zeigt das Gesamtgewicht im Wagen. Menge einer Schaufel = Stand − vorheriger Stand.
+// - perStep:    Die Waage startet je Schritt bei 0. Menge einer Schaufel = Stand − vorheriger Stand im Schritt.
+// Feinwaage-Eingaben (kind 'direct') sind direkt eingegebene Mengen, z. B. 3,55 kg Frischhaltekonzentrat.
+// Bei cumulative wird angenommen, dass die Mischwagenwaage sie mitwiegt; sie erhöhen den Bezugsstand.
+
+import { fmToDm, dmToFm } from './units.js';
+import { stepTargets } from './sequence.js';
+
+/** @typedef {import('./types.js').Ration} Ration */
+/** @typedef {import('./types.js').Feed} Feed */
+
+/** Mengen unter dieser Grenze werden auf der Feinwaage abgewogen und direkt eingegeben. */
+export const FINE_SCALE_LIMIT_KG = 10;
+
+/**
+ * @typedef {Object} ScaleReading
+ * @property {string} id
+ * @property {string} stepId
+ * @property {'scale'|'direct'} kind 'scale' = Waagenstand, 'direct' = direkt eingegebene Menge
+ * @property {number} value kg FM (Waagenstand oder Menge)
+ * @property {string} at ISO-Zeitpunkt
+ * @property {string} [feedId] Futtermittel bei Kategorie-Positionen
+ */
+
+/**
+ * @typedef {Object} StepState
+ * @property {string} [completedAt] Ladeschritt abgeschlossen
+ * @property {string} [confirmedAt] Anweisung bestätigt
+ * @property {string} [startedAt] Zeitschritt gestartet
+ * @property {string} [stoppedAt] Zeitschritt beendet
+ */
+
+/**
+ * @typedef {Object} LoadingSession
+ * @property {'cumulative'|'perStep'} scaleMode
+ * @property {number} startReading Waagenstand vor dem Laden (nur cumulative; Wagen nicht immer leer)
+ * @property {number} tolerance z. B. 0.05
+ * @property {ScaleReading[]} readings in zeitlicher Reihenfolge
+ * @property {Record<string, StepState>} steps
+ */
+
+/**
+ * Neue Beladung.
+ * @param {{scaleMode:'cumulative'|'perStep', startReading?:number, tolerance?:number}} options
+ * @returns {LoadingSession}
+ */
+export function startLoading(options) {
+  const tolerance = options.tolerance ?? 0.05;
+  if (!(tolerance >= 0 && tolerance < 1)) throw new RangeError('Ungültige Toleranz');
+  if (options.scaleMode !== 'cumulative' && options.scaleMode !== 'perStep') throw new RangeError('Unbekannter Waagenmodus');
+  return { scaleMode: options.scaleMode, startReading: options.startReading ?? 0, tolerance, readings: [], steps: {} };
+}
+
+/**
+ * Erster Schritt, der noch nicht erledigt ist (Ladeschritt abgeschlossen, Anweisung bestätigt, Zeitschritt beendet).
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @returns {string|undefined}
+ */
+export function currentStepId(session, ration) {
+  for (const step of ration.sequence.steps) {
+    const s = session.steps[step.id] ?? {};
+    const done = step.kind === 'load' ? s.completedAt : step.kind === 'instruction' ? s.confirmedAt : s.stoppedAt;
+    if (!done) return step.id;
+  }
+  return undefined;
+}
+
+/**
+ * @param {Ration} ration
+ * @param {string} stepId
+ */
+function findStep(ration, stepId) {
+  const step = ration.sequence.steps.find((s) => s.id === stepId);
+  if (!step) throw new Error(`Unbekannter Schritt: ${stepId}`);
+  return step;
+}
+
+/**
+ * Prüft, ob vor diesem Schritt noch eine Anweisung offen ist.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} stepId
+ */
+function openInstructionBefore(session, ration, stepId) {
+  for (const step of ration.sequence.steps) {
+    if (step.id === stepId) return undefined;
+    if (step.kind === 'instruction' && !session.steps[step.id]?.confirmedAt) return step;
+  }
+  return undefined;
+}
+
+/**
+ * Eingabe nach einer Schaufel (Waagenstand) oder einer Feinwaage-Menge.
+ * Ohne stepId gilt der aktuelle Schritt.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {{id:string, value:number, at:string, stepId?:string, kind?:'scale'|'direct', feedId?:string}} input
+ * @returns {LoadingSession}
+ */
+export function addReading(session, ration, input) {
+  const stepId = input.stepId ?? currentStepId(session, ration);
+  if (!stepId) throw new Error('Alle Schritte sind erledigt');
+  const step = findStep(ration, stepId);
+  if (step.kind !== 'load') throw new Error('Der aktuelle Schritt ist kein Ladeschritt');
+  const open = openInstructionBefore(session, ration, stepId);
+  if (open) throw new Error(`Erst die Anweisung bestätigen: ${open.kind === 'instruction' ? open.text : ''}`);
+  if (typeof input.value !== 'number' || !Number.isFinite(input.value) || input.value < 0) throw new RangeError('Ungültiger Wert');
+  if (session.readings.some((r) => r.id === input.id)) throw new Error(`Eingabe ${input.id} gibt es schon`);
+
+  const item = ration.items.find((i) => i.id === step.itemId);
+  let feedId = input.feedId;
+  if (item?.kind === 'category') {
+    const allowed = item.feeds.map((f) => f.feedId);
+    feedId ??= [...session.readings].reverse().find((r) => r.stepId === stepId)?.feedId ?? allowed[0];
+    if (!feedId || !allowed.includes(feedId)) throw new Error(`Futtermittel ${feedId} ist in dieser Position nicht aktiv`);
+  } else if (item?.kind === 'feed') {
+    feedId = item.feedId;
+  }
+
+  /** @type {ScaleReading} */
+  const reading = { id: input.id, stepId, kind: input.kind ?? 'scale', value: input.value, at: input.at, ...(feedId ? { feedId } : {}) };
+  return { ...session, readings: [...session.readings, reading] };
+}
+
+/**
+ * Eingabe korrigieren.
+ * @param {LoadingSession} session
+ * @param {string} readingId
+ * @param {number} value
+ */
+export function correctReading(session, readingId, value) {
+  if (!(value >= 0)) throw new RangeError('Ungültiger Wert');
+  if (!session.readings.some((r) => r.id === readingId)) throw new Error(`Unbekannte Eingabe: ${readingId}`);
+  return { ...session, readings: session.readings.map((r) => (r.id === readingId ? { ...r, value } : r)) };
+}
+
+/**
+ * Letzte Eingabe rückgängig machen.
+ * @param {LoadingSession} session
+ */
+export function undoLastReading(session) {
+  return { ...session, readings: session.readings.slice(0, -1) };
+}
+
+/**
+ * Schritt erledigen: Ladeschritt abschließen, Anweisung bestätigen.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} stepId
+ * @param {string} at
+ */
+export function completeStep(session, ration, stepId, at) {
+  const step = findStep(ration, stepId);
+  const prev = session.steps[stepId] ?? {};
+  /** @type {StepState} */
+  let next;
+  if (step.kind === 'load') next = { ...prev, completedAt: at };
+  else if (step.kind === 'instruction') next = { ...prev, confirmedAt: at };
+  else throw new Error('Zeitschritte werden mit startTimer und stopTimer erledigt');
+  return { ...session, steps: { ...session.steps, [stepId]: next } };
+}
+
+/**
+ * Ladeschritt wieder öffnen, z. B. zum Nachladen.
+ * @param {LoadingSession} session
+ * @param {string} stepId
+ */
+export function reopenStep(session, stepId) {
+  const { completedAt, ...rest } = session.steps[stepId] ?? {};
+  return { ...session, steps: { ...session.steps, [stepId]: rest } };
+}
+
+/**
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} stepId
+ * @param {string} at
+ */
+export function startTimer(session, ration, stepId, at) {
+  if (findStep(ration, stepId).kind !== 'timer') throw new Error('Kein Zeitschritt');
+  return { ...session, steps: { ...session.steps, [stepId]: { ...session.steps[stepId], startedAt: at } } };
+}
+
+/**
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} stepId
+ * @param {string} at
+ */
+export function stopTimer(session, ration, stepId, at) {
+  if (findStep(ration, stepId).kind !== 'timer') throw new Error('Kein Zeitschritt');
+  if (!session.steps[stepId]?.startedAt) throw new Error('Zeitschritt wurde nicht gestartet');
+  return { ...session, steps: { ...session.steps, [stepId]: { ...session.steps[stepId], stoppedAt: at } } };
+}
+
+/**
+ * Menge je Eingabe in kg FM.
+ * @param {LoadingSession} session
+ * @returns {Map<string, number>}
+ */
+export function readingAmounts(session) {
+  /** @type {Map<string, number>} */
+  const amounts = new Map();
+  if (session.scaleMode === 'cumulative') {
+    let base = session.startReading;
+    for (const r of session.readings) {
+      if (r.kind === 'direct') {
+        amounts.set(r.id, r.value);
+        base += r.value;
+      } else {
+        amounts.set(r.id, r.value - base);
+        base = r.value;
+      }
+    }
+  } else {
+    /** @type {Map<string, number>} */
+    const lastInStep = new Map();
+    for (const r of session.readings) {
+      if (r.kind === 'direct') {
+        amounts.set(r.id, r.value);
+      } else {
+        amounts.set(r.id, r.value - (lastInStep.get(r.stepId) ?? 0));
+        lastInStep.set(r.stepId, r.value);
+      }
+    }
+  }
+  return amounts;
+}
+
+/**
+ * Lage eines Ist-Werts zum Soll und der passende Vorschlag (siehe Konzept, Vorschläge nach jeder Eingabe).
+ * Bei einem Bereich gilt der Bereich als Soll.
+ * - 'continue':        mehr als Toleranz unter Soll → weiterladen
+ * - 'completeOrTopUp': bis Toleranz unter Soll oder innerhalb des Bereichs → abschließen oder nachladen
+ * - 'nextOrCorrect':   Soll erreicht, bis Toleranz darüber → weiter zum nächsten Schritt oder korrigieren
+ * - 'overload':        mehr als Toleranz über Soll
+ * @param {number} actual
+ * @param {{min:number, max:number}} target bei festem Soll min = max
+ * @param {number} tolerance
+ * @returns {'continue'|'completeOrTopUp'|'nextOrCorrect'|'overload'}
+ */
+export function classify(actual, target, tolerance) {
+  const eps = 1e-9;
+  if (target.max <= 0) return actual <= eps ? 'nextOrCorrect' : 'overload';
+  if (actual < target.min * (1 - tolerance) - eps) return 'continue';
+  if (actual < target.max - eps) return 'completeOrTopUp';
+  if (actual <= target.max * (1 + tolerance) + eps) return 'nextOrCorrect';
+  return 'overload';
+}
+
+/**
+ * Letzte Schaufel eines Schritts dem nächsten Ladeschritt zuordnen (vergessen umzuschalten).
+ * Der bisherige Schritt wird abgeschlossen. Bei perStep wird aus dem Stand die Menge der Schaufel,
+ * weil die Waage für den neuen Schritt bei 0 beginnt.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {string} readingId
+ * @param {string} at
+ */
+export function reassignToNextStep(session, ration, readingId, at) {
+  const reading = session.readings.find((r) => r.id === readingId);
+  if (!reading) throw new Error(`Unbekannte Eingabe: ${readingId}`);
+  const loadSteps = ration.sequence.steps.filter((s) => s.kind === 'load');
+  const index = loadSteps.findIndex((s) => s.id === reading.stepId);
+  const next = loadSteps[index + 1];
+  if (!next || next.kind !== 'load') throw new Error('Es gibt keinen nächsten Ladeschritt');
+  const nextItem = ration.items.find((i) => i.id === next.itemId);
+  const nextFeedId = nextItem?.kind === 'feed' ? nextItem.feedId : nextItem?.kind === 'category' ? nextItem.feeds[0]?.feedId : undefined;
+  const amount = readingAmounts(session).get(readingId) ?? 0;
+  const readings = session.readings.map((r) => {
+    if (r.id !== readingId) return r;
+    const moved = { ...r, stepId: next.id, ...(nextFeedId ? { feedId: nextFeedId } : {}) };
+    return session.scaleMode === 'perStep' && r.kind === 'scale' ? { ...moved, value: amount } : moved;
+  });
+  const steps = { ...session.steps, [reading.stepId]: { ...session.steps[reading.stepId], completedAt: at } };
+  return { ...session, readings, steps };
+}
+
+/**
+ * Wertet eine Beladung aus: Ist, Soll, Abweichung und Vorschlag je Schritt, Summen in FM und TM.
+ * @param {LoadingSession} session
+ * @param {Ration} ration
+ * @param {Record<string, Feed>} feedsById
+ * @param {ReturnType<typeof import('./ration.js').feedingTargets>} targets
+ */
+export function evaluateLoading(session, ration, feedsById, targets) {
+  const amounts = readingAmounts(session);
+  const dmOf = (feedId, fmKg) => fmToDm(fmKg, feedsById[feedId].dmFraction);
+
+  /** @type {Record<string, number>} */
+  const actualFmByStep = {};
+  for (const r of session.readings) actualFmByStep[r.stepId] = (actualFmByStep[r.stepId] ?? 0) + (amounts.get(r.id) ?? 0);
+  const planned = new Map(stepTargets(ration, targets, actualFmByStep).map((t) => [t.stepId, t]));
+  const targetByItem = new Map(targets.items.map((t) => [t.itemId, t]));
+
+  /** @type {{readingId:string, code:'scaleDecreased'}[]} */
+  const warnings = [];
+  for (const r of session.readings) if ((amounts.get(r.id) ?? 0) < -1e-9) warnings.push({ readingId: r.id, code: 'scaleDecreased' });
+
+  /** @type {Record<string, {fmKg:number, dmKg:number}>} */
+  const totalsByFeed = {};
+  const loadStepIds = ration.sequence.steps.filter((s) => s.kind === 'load').map((s) => s.id);
+
+  const steps = ration.sequence.steps.map((step) => {
+    const state = session.steps[step.id] ?? {};
+    if (step.kind === 'instruction') return { stepId: step.id, kind: step.kind, text: step.text, done: !!state.confirmedAt };
+    if (step.kind === 'timer') {
+      const durationSeconds = state.startedAt && state.stoppedAt ? (Date.parse(state.stoppedAt) - Date.parse(state.startedAt)) / 1000 : undefined;
+      /** @type {'ok'|'tooShort'|'tooLong'|undefined} */
+      let timing;
+      if (durationSeconds !== undefined) {
+        timing = step.minSeconds !== undefined && durationSeconds < step.minSeconds ? 'tooShort'
+          : step.maxSeconds !== undefined && durationSeconds > step.maxSeconds ? 'tooLong' : 'ok';
+      }
+      return { stepId: step.id, kind: step.kind, label: step.label, targetSeconds: step.targetSeconds, durationSeconds, timing, done: !!state.stoppedAt };
+    }
+
+    const readings = session.readings.filter((r) => r.stepId === step.id);
+    /** @type {Record<string, {fmKg:number, dmKg:number}>} */
+    const byFeed = {};
+    for (const r of readings) {
+      const fm = amounts.get(r.id) ?? 0;
+      const feedId = /** @type {string} */ (r.feedId);
+      byFeed[feedId] ??= { fmKg: 0, dmKg: 0 };
+      byFeed[feedId].fmKg += fm;
+      byFeed[feedId].dmKg += dmOf(feedId, fm);
+      totalsByFeed[feedId] ??= { fmKg: 0, dmKg: 0 };
+      totalsByFeed[feedId].fmKg += fm;
+      totalsByFeed[feedId].dmKg += dmOf(feedId, fm);
+    }
+    const actualFmKg = Object.values(byFeed).reduce((s, v) => s + v.fmKg, 0);
+    const actualDmKg = Object.values(byFeed).reduce((s, v) => s + v.dmKg, 0);
+    const target = /** @type {ReturnType<typeof stepTargets>[number]} */ (planned.get(step.id));
+    const item = ration.items.find((i) => i.id === step.itemId);
+    const fineScale = target.type !== 'range' && (target.fmKg ?? 0) < FINE_SCALE_LIMIT_KG;
+
+    // Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM.
+    /** @type {{min:number, max:number}} */
+    let bounds;
+    let actualForBounds;
+    /** @type {undefined | {targetDmKg:number, remainingDmKg:number, remainingFmByFeed:Record<string, number>, notes:{feedId:string, code:'maxReached'|'maxExceeded'|'minMissing', limitDmKg:number}[]}} */
+    let category;
+    if (item?.kind === 'category') {
+      const targetDmKg = /** @type {any} */ (targetByItem.get(item.id)).dmKg;
+      bounds = { min: targetDmKg, max: targetDmKg };
+      actualForBounds = actualDmKg;
+      const remainingDmKg = Math.max(0, targetDmKg - actualDmKg);
+      /** @type {Record<string, number>} */
+      const remainingFmByFeed = {};
+      /** @type {{feedId:string, code:'maxReached'|'maxExceeded'|'minMissing', limitDmKg:number}[]} */
+      const notes = [];
+      for (const limit of item.feeds) {
+        const feed = feedsById[limit.feedId];
+        remainingFmByFeed[limit.feedId] = dmToFm(remainingDmKg, feed.dmFraction);
+        const loaded = byFeed[limit.feedId]?.dmKg ?? 0;
+        const scale = (spec) => {
+          const perAnimal = spec.per === 'group' ? spec.value / spec.referenceAnimalCount : spec.value;
+          const dm = spec.basis === 'fm' ? fmToDm(perAnimal, feed.dmFraction) : perAnimal;
+          return dm * targets.factor;
+        };
+        if (limit.max) {
+          const maxDm = scale(limit.max);
+          if (loaded > maxDm * (1 + 1e-9)) notes.push({ feedId: limit.feedId, code: 'maxExceeded', limitDmKg: maxDm });
+          else if (loaded >= maxDm * (1 - session.tolerance)) notes.push({ feedId: limit.feedId, code: 'maxReached', limitDmKg: maxDm });
+        }
+        if (limit.min) {
+          const minDm = scale(limit.min);
+          if (loaded < minDm * (1 - 1e-9)) notes.push({ feedId: limit.feedId, code: 'minMissing', limitDmKg: minDm });
+        }
+      }
+      category = { targetDmKg, remainingDmKg, remainingFmByFeed, notes };
+    } else {
+      bounds = target.type === 'range' ? { min: target.minFmKg ?? 0, max: target.maxFmKg ?? 0 } : { min: target.fmKg ?? 0, max: target.fmKg ?? 0 };
+      actualForBounds = actualFmKg;
+    }
+
+    const suggestion = readings.length ? classify(actualForBounds, bounds, session.tolerance) : 'continue';
+    const reference = bounds.max > 0 ? (actualForBounds < bounds.min ? bounds.min : actualForBounds > bounds.max ? bounds.max : actualForBounds) : 0;
+    const deviation = reference > 0 ? actualForBounds / reference - 1 : null;
+
+    // Umbuchen anbieten, wenn der Schritt vor der letzten Schaufel schon im Zielbereich war.
+    let canReassign = false;
+    const last = readings.at(-1);
+    const hasNext = loadStepIds.indexOf(step.id) < loadStepIds.length - 1;
+    if (suggestion === 'overload' && last && last.kind === 'scale' && hasNext) {
+      const lastFm = amounts.get(last.id) ?? 0;
+      const before = item?.kind === 'category' ? actualForBounds - dmOf(/** @type {string} */ (last.feedId), lastFm) : actualForBounds - lastFm;
+      canReassign = classify(before, bounds, session.tolerance) !== 'continue';
+    }
+
+    return {
+      stepId: step.id,
+      kind: step.kind,
+      itemId: step.itemId,
+      target,
+      fineScale,
+      actualFmKg,
+      actualDmKg,
+      byFeed,
+      readingIds: readings.map((r) => r.id),
+      suggestion,
+      deviation,
+      canReassign,
+      category,
+      done: !!state.completedAt,
+    };
+  });
+
+  const totalFmKg = Object.values(totalsByFeed).reduce((s, v) => s + v.fmKg, 0);
+  const totalDmKg = Object.values(totalsByFeed).reduce((s, v) => s + v.dmKg, 0);
+  return { currentStepId: currentStepId(session, ration), steps, totalsByFeed, totalFmKg, totalDmKg, warnings };
+}
