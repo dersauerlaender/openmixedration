@@ -342,6 +342,20 @@ async function initFolderSync() {
   } catch (err) {
     folder.error = String(err);
   }
+  // Chrome am Handy merkt sich die Ordner-Erlaubnis nicht über ein Neuladen hinaus. Erfragen darf die App sie nur
+  // nach einem Tipp: deshalb beim ersten Tipp irgendwo in der App still nachfragen (nicht während einer Beladung
+  // und nicht bei Aktionen, die den Tipp selbst brauchen, z. B. Teilen).
+  const askOnTap = (/** @type {Event} */ ev) => {
+    if (folder.permission !== 'prompt' || !folder.handle || state.active) return;
+    const action = /** @type {HTMLElement} */ (ev.target)?.closest?.('[data-action]')?.getAttribute('data-action') ?? '';
+    if (/^(backup-|folder-|install)/.test(action)) return;
+    document.removeEventListener('click', askOnTap, true);
+    folderPermission(folder.handle, true).then((p) => {
+      folder.permission = p;
+      if (p === 'granted') runFolderSync(false); else render();
+    }).catch(() => {});
+  };
+  document.addEventListener('click', askOnTap, true);
   setInterval(() => { if (document.visibilityState === 'visible') scheduleFolderSync(0); }, 120_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleFolderSync(500); });
 }
