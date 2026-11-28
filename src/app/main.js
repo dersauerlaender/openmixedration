@@ -39,7 +39,15 @@ import {
   changeDmFraction,
   sessionFeeds,
   feedsInOpenSteps,
+  validateRation,
+  syncSequence,
+  splitStep,
+  moveStep,
+  removeStep,
+  copyRation,
+  rationStatus,
 } from '../core/index.js';
+import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail, renderBackupCard } from './home.js';
 import { renderMasterDataCard, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation } from './demo-data.js';
@@ -92,7 +100,9 @@ let feeds = {};
  *   | {kind:'feeds', showArchived?:boolean}
  *   | {kind:'feed', id?:string, draft:any, problems:string[]}
  *   | {kind:'groups'}
- *   | {kind:'group', id?:string, draft:any, problems:string[]}} View
+ *   | {kind:'group', id?:string, draft:any, problems:string[]}
+ *   | {kind:'rations'}
+ *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}} View
  */
 
 /**
@@ -235,7 +245,8 @@ function renderSetup() {
     : `<p class="muted">${esc(groups[0].name)}</p>`;
   if (!ration) {
     return `<section class="card"><h2>Neue Beladung</h2>${groupPicker}
-      <p class="message">Für diese Gruppe gibt es heute keine gültige Ration. Rationen anlegen kommt im nächsten Schritt.</p></section>`;
+      <p class="message">Für diese Gruppe gibt es heute keine gültige Ration.</p>
+      <button class="primary big" data-action="new-ration" data-group="${esc(s.groupId ?? '')}">Ration anlegen</button></section>`;
   }
   const t = targetsFor(s);
   const next = new Date(Date.now() + s.hours * 3600_000);
@@ -589,6 +600,26 @@ function handle(el) {
     case 'save-group': return saveGroup();
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
     case 'seed-demo': return seedDemo();
+    case 'new-ration': return update(() => { newRationDraft(el.dataset.group ?? ''); window.scrollTo(0, 0); });
+    case 'edit-ration': return update(() => { state.view = { kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }; window.scrollTo(0, 0); });
+    case 'save-ration': return saveRation();
+    case 'copy-ration': return update(() => copyRationDraft());
+    case 'archive-ration': return archiveRation(Number(el.dataset.value) === 1);
+    case 'ration-add-item': return editDraft((d) => {
+      const prev = /** @type {any} */ (d.items.filter((i) => i.kind === 'feed').at(-1))?.amount;
+      const group = state.master.feedGroup[d.groupId];
+      const amount = prev ? { basis: prev.basis, per: prev.per } : { basis: 'fm', per: 'group' };
+      d.items.push(/** @type {any} */ ({ kind: 'feed', id: uuidv7(), feedId: '', amount: { ...amount, value: NaN, ...(amount.per === 'group' ? { referenceAnimalCount: group?.animalCount } : {}) } }));
+      return syncSequence(d, uuidv7);
+    });
+    case 'ration-remove-item': return editDraft((d) => { d.items.splice(Number(el.dataset.index), 1); return syncSequence(d, uuidv7); });
+    case 'ration-move-step': return editDraft((d) => moveStep(d, d.sequence.steps[Number(el.dataset.index)].id, Number(el.dataset.delta)));
+    case 'ration-remove-step': return editDraft((d) => removeStep(d, d.sequence.steps[Number(el.dataset.index)].id));
+    case 'ration-split-step': return editDraft((d) => splitStep(d, d.sequence.steps[Number(el.dataset.index)].id, uuidv7()));
+    case 'ration-add-step': return editDraft((d) => {
+      d.sequence.steps.push(el.dataset.kind === 'timer' ? { kind: 'timer', id: uuidv7(), label: '', targetSeconds: undefined } : { kind: 'instruction', id: uuidv7(), text: '' });
+      return d;
+    });
     case 'select-group': return update(() => { applyGroupDefaults(el.dataset.id ?? ''); });
     case 'open-feeding': return update(() => { state.view = { kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }; window.scrollTo(0, 0); });
     case 'close-view': return update(() => { state.view = null; });
@@ -701,6 +732,115 @@ function handle(el) {
       return finishFeeding();
   }
 }
+
+// ---------- Rationen ----------
+
+/** @param {string} groupId */
+function newRationDraft(groupId) {
+  const current = rationOfGroup(groupId);
+  /** @type {import('../core/types.js').Ration} */
+  const draft = {
+    id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
+    refusalAllowance: current?.refusalAllowance ?? 0, defaultIntervalHours: current?.defaultIntervalHours ?? 24,
+    items: [], sequence: { free: false, timing: false, steps: [] },
+  };
+  state.view = { kind: 'ration', draft, problems: [] };
+}
+
+function copyRationDraft() {
+  const v = state.view;
+  if (v?.kind !== 'ration' || !v.id) return;
+  const source = state.master.ration[v.id];
+  state.view = { kind: 'ration', draft: copyRation(source, { id: uuidv7(), name: `${source.name} (Kopie)`, validFrom: todayLocal() }), problems: [] };
+  state.message = 'Kopie angelegt, noch nicht gespeichert. Bitte Name und „Gültig ab“ prüfen.';
+  window.scrollTo(0, 0);
+}
+
+/** Entwurf strukturell ändern und neu zeichnen @param {(d: import('../core/types.js').Ration) => import('../core/types.js').Ration} fn */
+function editDraft(fn) {
+  const v = state.view;
+  if (v?.kind !== 'ration') return;
+  update(() => { v.draft = fn(v.draft); });
+}
+
+async function saveRation() {
+  const v = state.view;
+  if (v?.kind !== 'ration') return;
+  const draft = { ...v.draft, name: (v.draft.name ?? '').trim() };
+  const problems = validateRation(draft, state.master.feed, state.master.feedGroup);
+  if (problems.length) {
+    update(() => { v.problems = problems; });
+    window.scrollTo(0, 0);
+    return;
+  }
+  const before = state.master.ration[draft.id];
+  await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`);
+  // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen
+  if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
+}
+
+/** @param {boolean} archived */
+async function archiveRation(archived) {
+  const v = state.view;
+  if (v?.kind !== 'ration' || !v.id) return;
+  const before = state.master.ration[v.id];
+  await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
+/** Wert eines Eingabefelds lesen @param {HTMLInputElement|HTMLSelectElement} el */
+function boundValue(el) {
+  const type = el.dataset.type;
+  if (!type) return el.value;
+  const n = parseInput(el.value);
+  if (type === 'percent') return n / 100;
+  if (type === 'minutes') return Number.isFinite(n) ? Math.round(n * 60) : undefined;
+  return n;
+}
+
+/** @param {any} obj @param {string} path @param {any} value */
+function setPath(obj, path, value) {
+  const keys = path.split('.');
+  let target = obj;
+  for (const k of keys.slice(0, -1)) target = target[k];
+  target[keys.at(-1) ?? ''] = value;
+}
+
+// Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = state.view;
+  if (v?.kind !== 'ration' || !el.dataset.bind) return;
+  setPath(v.draft, el.dataset.bind, boundValue(el));
+});
+
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  const v = state.view;
+  if (v?.kind !== 'ration') return;
+  if (el.dataset.bind) {
+    setPath(v.draft, el.dataset.bind, boundValue(el));
+    if (el.dataset.rerender !== undefined) return update(() => {});
+    const preview = document.getElementById('ration-preview');
+    if (preview) preview.innerHTML = renderRationPreview(v.draft, state.master);
+    return;
+  }
+  if (el.dataset.unit !== undefined) {
+    const item = /** @type {any} */ (v.draft.items[Number(el.dataset.unit)]);
+    const unit = AMOUNT_UNITS.find((u) => u.key === el.value);
+    if (!item || !unit) return;
+    item.amount = { ...item.amount, basis: unit.basis, per: unit.per };
+    if (unit.per === 'group') item.amount.referenceAnimalCount ??= state.master.feedGroup[v.draft.groupId]?.animalCount;
+    else delete item.amount.referenceAnimalCount;
+    return update(() => {});
+  }
+  if (el.dataset.qty !== undefined) {
+    const step = /** @type {any} */ (v.draft.sequence.steps[Number(el.dataset.qty)]);
+    const old = step.quantity;
+    step.quantity = el.value === 'range' ? { type: 'range', minFmKg: old.minFmKg ?? NaN, maxFmKg: old.maxFmKg ?? NaN }
+      : el.value === 'fixed' ? { type: 'fixed', fmKg: old.fmKg ?? NaN } : { type: 'remainder' };
+    return update(() => {});
+  }
+});
 
 // ---------- Stammdaten ----------
 
@@ -913,6 +1053,12 @@ function renderHome() {
     return message + renderGroupList(state.master, names);
   }
   if (v?.kind === 'group') return message + renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
+  if (v?.kind === 'rations') return message + renderRationList(state.master, todayLocal());
+  if (v?.kind === 'ration') {
+    const saved = v.id ? state.master.ration[v.id] : undefined;
+    const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
+    return message + renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master, status });
+  }
   const hasData = activeEntities(state.master.feedGroup).length > 0 || activeEntities(state.master.feed).length > 0;
   return message + reminder + renderSetup() + renderHistory(history) + (hasData ? renderMasterDataCard(state.master) : '') + renderBackupCard(status, state.events.length);
 }

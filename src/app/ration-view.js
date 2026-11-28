@@ -1,0 +1,203 @@
+// Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
+// (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
+
+import { activeEntities, feedingTargets, rationStatus } from '../core/index.js';
+import { esc } from './home.js';
+import { formatTarget, formatPercent } from './format.js';
+
+/** @typedef {import('../core/types.js').Ration} Ration */
+/** @typedef {import('../core/masterdata.js').MasterData} MasterData */
+
+/** Mengenbezüge in der Oberfläche */
+export const AMOUNT_UNITS = /** @type {const} */ ([
+  { key: 'fm-group', label: 'kg FM Gruppe', basis: 'fm', per: 'group' },
+  { key: 'dm-group', label: 'kg TM Gruppe', basis: 'dm', per: 'group' },
+  { key: 'fm-animal', label: 'kg FM je Tier', basis: 'fm', per: 'animal' },
+  { key: 'dm-animal', label: 'kg TM je Tier', basis: 'dm', per: 'animal' },
+  { key: 'fm-mix1000', label: 'kg FM je 1000 kg Mischung', basis: 'fm', per: 'mix1000' },
+]);
+
+/** @param {{basis:string, per:string}} amount */
+export const unitKey = (amount) => `${amount.basis}-${amount.per}`;
+
+const STATUS_TEXT = { active: 'gilt heute', future: 'ab', past: 'abgelöst', archived: 'archiviert' };
+
+const dateText = (iso) => (iso ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)) : '');
+
+/** Zahl für ein Eingabefeld @param {number|undefined} x */
+const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
+
+/** @param {string[]} problems */
+const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
+
+// ---------- Liste ----------
+
+/** @param {MasterData} master @param {string} today */
+export function renderRationList(master, today) {
+  const groups = activeEntities(master.feedGroup);
+  const rations = Object.values(master.ration);
+  const sections = groups.map((g) => {
+    const list = rations
+      .filter((r) => r.groupId === g.id && !r.archived)
+      .sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
+    const rows = list.map((r) => {
+      const status = rationStatus(master.ration, r, today);
+      const statusText = status === 'future' ? `ab ${dateText(r.validFrom)}` : `${STATUS_TEXT[status]} · seit ${dateText(r.validFrom)}`;
+      return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
+        <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}</span></span>
+        <span class="num">${r.items.length} Fm.</span></button>`;
+    });
+    return `<h3>${esc(g.name)}</h3><div class="list">${rows.join('') || '<p class="muted">Noch keine Ration.</p>'}</div>
+      <button class="secondary" data-action="new-ration" data-group="${esc(g.id)}">Neue Ration für ${esc(g.name)}</button>`;
+  });
+  return `
+    <section class="card">
+      <button class="link back" data-action="close-view">← Zurück</button>
+      <h2>Rationen</h2>
+      ${groups.length ? sections.join('') : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
+      <p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab.</p>
+    </section>`;
+}
+
+// ---------- Editor ----------
+
+/**
+ * @param {Ration} draft
+ * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string}} info
+ */
+export function renderRationForm(draft, info) {
+  const { master } = info;
+  const feeds = activeEntities(master.feed, { includeArchived: true }).filter((f) => !f.archived || draft.items.some((i) => i.kind === 'feed' && i.feedId === f.id));
+  const groups = activeEntities(master.feedGroup);
+  const group = master.feedGroup[draft.groupId];
+
+  const items = draft.items.map((item, i) => {
+    if (item.kind !== 'feed') {
+      return `<div class="item-row static"><span>${item.kind === 'category' ? 'Kategorie-Position' : 'Ration als Baustein'}</span><span class="muted small">Bearbeitung folgt</span></div>`;
+    }
+    const refNote = item.amount.per === 'group' ? `<span class="muted small ref">bezogen auf ${item.amount.referenceAnimalCount ?? '?'} Tiere</span>` : '';
+    return `<div class="item-row">
+        <select data-bind="items.${i}.feedId" data-rerender aria-label="Futtermittel">
+          <option value="">Futtermittel wählen …</option>
+          ${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === item.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+        </select>
+        <button class="icon" data-action="ration-remove-item" data-index="${i}" aria-label="Position entfernen">✕</button>
+        <input data-bind="items.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(item.amount.value)}" placeholder="Menge" aria-label="Menge">
+        <select data-unit="${i}" aria-label="Bezug">
+          ${AMOUNT_UNITS.map((u) => `<option value="${u.key}" ${u.key === unitKey(item.amount) ? 'selected' : ''}>${u.label}</option>`).join('')}
+        </select>
+        ${refNote}
+      </div>`;
+  });
+
+  const loadCount = new Map();
+  for (const s of draft.sequence.steps) if (s.kind === 'load') loadCount.set(s.itemId, (loadCount.get(s.itemId) ?? 0) + 1);
+  const itemLabel = (itemId) => {
+    const item = draft.items.find((x) => x.id === itemId);
+    if (!item) return '?';
+    return item.kind === 'feed' ? master.feed[item.feedId]?.name ?? 'Futtermittel wählen' : 'Kategorie-Position';
+  };
+
+  const last = draft.sequence.steps.length - 1;
+  const steps = draft.sequence.steps.map((step, i) => {
+    const tools = `<span class="step-tools">
+        <button class="icon" data-action="ration-move-step" data-index="${i}" data-delta="-1" ${i === 0 ? 'disabled' : ''} aria-label="nach oben">↑</button>
+        <button class="icon" data-action="ration-move-step" data-index="${i}" data-delta="1" ${i === last ? 'disabled' : ''} aria-label="nach unten">↓</button>
+        ${step.kind === 'load' && loadCount.get(step.itemId) === 1 ? '' : `<button class="icon" data-action="ration-remove-step" data-index="${i}" aria-label="Schritt entfernen">✕</button>`}
+      </span>`;
+    let body = '';
+    if (step.kind === 'load') {
+      const split = loadCount.get(step.itemId) > 1;
+      const q = step.quantity;
+      const type = q.type === 'fixed' ? (q.fmKg === undefined ? 'whole' : 'fixed') : q.type;
+      const qty = !split
+        ? '<span class="muted">ganze Menge</span>'
+        : `<select data-qty="${i}" aria-label="Menge des Schritts">
+            <option value="range" ${type === 'range' ? 'selected' : ''}>Bereich</option>
+            <option value="fixed" ${type === 'fixed' ? 'selected' : ''}>feste Menge</option>
+            <option value="remainder" ${type === 'remainder' ? 'selected' : ''}>Rest</option>
+          </select>
+          ${type === 'range' ? `<input data-bind="sequence.steps.${i}.quantity.minFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).minFmKg)}" placeholder="von" aria-label="von kg FM">
+            <span>–</span><input data-bind="sequence.steps.${i}.quantity.maxFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).maxFmKg)}" placeholder="bis" aria-label="bis kg FM"><span>kg FM</span>` : ''}
+          ${type === 'fixed' ? `<input data-bind="sequence.steps.${i}.quantity.fmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).fmKg)}" placeholder="Menge" aria-label="kg FM"><span>kg FM</span>` : ''}`;
+      body = `<div class="step-main"><strong>${esc(itemLabel(step.itemId))}</strong>
+          <button class="link small" data-action="ration-split-step" data-index="${i}">aufteilen</button></div>
+        <div class="step-qty">${qty}</div>`;
+    } else if (step.kind === 'instruction') {
+      body = `<input data-bind="sequence.steps.${i}.text" type="text" value="${esc(step.text ?? '')}" placeholder="Anweisung, z. B. Mischschnecke an" aria-label="Anweisung">`;
+    } else {
+      body = `<div class="step-qty"><input data-bind="sequence.steps.${i}.label" type="text" value="${esc(step.label ?? '')}" placeholder="z. B. Nachmischen" aria-label="Bezeichnung">
+        <input data-bind="sequence.steps.${i}.targetSeconds" data-type="minutes" type="text" inputmode="decimal" value="${num(step.targetSeconds === undefined ? undefined : step.targetSeconds / 60)}" placeholder="Min." aria-label="Dauer in Minuten" class="short"><span>Min.</span></div>`;
+    }
+    const kind = step.kind === 'load' ? '' : step.kind === 'instruction' ? 'Anweisung' : 'Zeit';
+    return `<li class="seq-step"><div class="seq-head"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${tools}</div>${body}</li>`;
+  });
+
+  return `
+    <section class="card ration-form">
+      <button class="link back" data-action="open-view" data-view="rations">← Rationen</button>
+      <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
+      ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
+      ${problemList(info.problems)}
+      <div class="form">
+        <label class="input"><span class="label">Name</span>
+          <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
+        <div class="two">
+          <label class="input"><span class="label">Gruppe</span>
+            <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+          <label class="input"><span class="label">Gültig ab</span>
+            <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
+        </div>
+        <div class="two">
+          <label class="input"><span class="label">Restfutter-Zuschlag</span>
+            <span class="with-unit"><input data-bind="refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(draft.refusalAllowance * 100)}"> %</span></label>
+          <label class="input"><span class="label">Fütterung für</span>
+            <span class="with-unit"><input data-bind="defaultIntervalHours" data-type="number" type="text" inputmode="decimal" value="${num(draft.defaultIntervalHours ?? 24)}"> h</span></label>
+        </div>
+      </div>
+
+      <h3>Futtermittel</h3>
+      <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
+      ${feeds.length ? '<button class="secondary" data-action="ration-add-item">+ Futtermittel</button>' : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}
+
+      <h3>Beladereihenfolge</h3>
+      <ol class="sequence">${steps.join('')}</ol>
+      <div class="row">
+        <button class="secondary" data-action="ration-add-step" data-kind="instruction">+ Anweisung</button>
+        <button class="secondary" data-action="ration-add-step" data-kind="timer">+ Zeit</button>
+      </div>
+      <p class="muted small">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest.</p>
+
+      <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
+      <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>
+      <div id="ration-preview">${renderRationPreview(draft, master)}</div>
+
+      <button class="primary big" data-action="save-ration">Speichern</button>
+      ${info.isNew ? '' : `<div class="row">
+        <button class="secondary" data-action="copy-ration">Als neue Ration kopieren</button>
+        <button class="secondary" data-action="archive-ration" data-value="${/** @type {any} */ (draft).archived ? 0 : 1}">${/** @type {any} */ (draft).archived ? 'Wiederherstellen' : 'Archivieren'}</button>
+      </div>`}
+    </section>`;
+}
+
+/**
+ * Zielgewichte des Entwurfs für die aktuelle Tierzahl der Gruppe (24 h bzw. Standardabstand).
+ * @param {Ration} draft @param {MasterData} master
+ */
+export function renderRationPreview(draft, master) {
+  const group = master.feedGroup[draft.groupId];
+  if (!group) return '<p class="muted">Gruppe wählen.</p>';
+  let t;
+  try {
+    t = feedingTargets(draft, master.feed, { animalCount: group.animalCount, refusalAllowance: draft.refusalAllowance, hours: draft.defaultIntervalHours ?? 24 });
+  } catch {
+    return '<p class="muted">Sobald alle Mengen eingetragen sind, stehen hier die Zielgewichte.</p>';
+  }
+  if (!Number.isFinite(t.totalFmKg)) return '<p class="muted">Sobald alle Mengen eingetragen sind, stehen hier die Zielgewichte.</p>';
+  const name = (it) => (it.feedId ? master.feed[it.feedId]?.name : 'Kategorie') ?? '?';
+  return `<table class="targets">
+      <thead><tr><th>Futtermittel</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
+      <tbody>${t.items.map((it) => `<tr><td>${esc(name(it))}</td><td class="num">${formatTarget(it.fmKg, 5)}</td><td class="num">${formatTarget(it.dmKg, 5)}</td></tr>`).join('')}
+        <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, 5)}</td><td class="num">${formatTarget(t.totalDmKg, 5)}</td></tr>
+      </tbody></table>`;
+}

@@ -28,7 +28,12 @@ export function formatTarget(kg, scaleStep = 5) {
  * @param {string} text
  */
 export function parseInput(text) {
-  const n = Number(text.replace(/\./g, '').replace(',', '.'));
+  const t = String(text).trim().replace(/\s/g, '');
+  if (!t) return NaN;
+  // Mit Komma: Punkte sind Tausenderpunkte. Ohne Komma: „2.358“ (genau drei Ziffern) ist ein Tausenderpunkt,
+  // „3.3“ ein Dezimalpunkt, weil manche Handytastaturen nur einen Punkt anbieten.
+  const normalized = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t;
+  const n = Number(normalized);
   return Number.isFinite(n) ? n : NaN;
 }
 

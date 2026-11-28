@@ -157,3 +157,14 @@ test('rationsUsingFeed findet aktive Rationen, die ein Futtermittel direkt oder 
   assert.deepEqual(rationsUsingFeed(/** @type {any} */ (rations), 'ballen').map((r) => r.id), ['b']);
   assert.deepEqual(rationsUsingFeed(/** @type {any} */ (rations), 'stroh'), []);
 });
+
+test('rationStatus: aktiv, künftig, abgelöst, archiviert', async () => {
+  const { rationStatus } = await import('../src/core/index.js');
+  const r = (id, validFrom, extra = {}) => ({ id, groupId: 'g1', name: id, validFrom, refusalAllowance: 0, items: [], sequence: { free: false, timing: false, steps: [] }, ...extra });
+  const rations = { alt: r('alt', '2026-08-01'), neu: r('neu', '2026-11-01'), dez: r('dez', '2026-12-01'), weg: r('weg', '2026-11-10', { archived: true }) };
+  const status = (id) => rationStatus(rations, rations[id], '2026-11-28');
+  assert.equal(status('alt'), 'past');
+  assert.equal(status('neu'), 'active');
+  assert.equal(status('dez'), 'future');
+  assert.equal(status('weg'), 'archived');
+});

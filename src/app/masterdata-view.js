@@ -16,12 +16,14 @@ const problemList = (problems) => (problems?.length ? `<div class="message">${pr
 export function renderMasterDataCard(master) {
   const feeds = activeEntities(master.feed).length;
   const groups = activeEntities(master.feedGroup).length;
+  const rations = activeEntities(master.ration).length;
   return `
     <section class="card">
       <h2>Stammdaten</h2>
       <div class="row">
         <button class="secondary" data-action="open-view" data-view="feeds">Futtermittel · ${feeds}</button>
         <button class="secondary" data-action="open-view" data-view="groups">Gruppen · ${groups}</button>
+        <button class="secondary" data-action="open-view" data-view="rations">Rationen · ${rations}</button>
       </div>
     </section>`;
 }
@@ -105,7 +107,6 @@ export function renderGroupList(master, rationNames) {
       <h2>Gruppen</h2>
       <div class="list">${groups.length ? groups.map(row).join('') : '<p class="muted">Noch keine Gruppen.</p>'}</div>
       <button class="primary big" data-action="new-group">Neue Gruppe</button>
-      <p class="muted small">Rationen anlegen und bearbeiten kommt im nächsten Schritt.</p>
     </section>`;
 }
 

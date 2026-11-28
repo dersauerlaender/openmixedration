@@ -175,3 +175,16 @@ export function rationsUsingFeed(rations, feedId) {
     r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId))),
   );
 }
+
+/**
+ * Status einer Ration an einem Tag: gültig, beginnt später, abgelöst bzw. beendet, oder archiviert.
+ * @param {Record<string, import('./types.js').Ration & {archived?:boolean}>} rations
+ * @param {import('./types.js').Ration & {archived?:boolean}} ration
+ * @param {string} date ISO-Datum
+ * @returns {'active'|'future'|'past'|'archived'}
+ */
+export function rationStatus(rations, ration, date) {
+  if (ration.archived) return 'archived';
+  if (ration.validFrom > date) return 'future';
+  return activeRation(rations, ration.groupId, date)?.id === ration.id ? 'active' : 'past';
+}
