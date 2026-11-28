@@ -62,7 +62,6 @@ const state = {
 /** @param {unknown} text */
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 const now = () => new Date().toISOString();
-const hoursText = (h) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(h)} h`;
 const clockText = (date) =>
   new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(date);
 
@@ -208,10 +207,6 @@ function renderLoading() {
   else ({ body, dock } = renderLoadStep(e, shown, a));
 
   return `
-    <div class="loadbar">
-      <span>${esc(ration.name)} · ${a.setup.animalCount} Tiere · ${hoursText(a.setup.hours)}</span>
-      <button class="link" data-action="cancel">Abbrechen</button>
-    </div>
     <nav class="chips">${chips}${summaryChip}</nav>
     ${state.message ? `<p class="message">${esc(state.message)}</p>` : ''}
     ${body}
@@ -570,8 +565,15 @@ app.addEventListener('change', (ev) => {
 /** @type {ReturnType<typeof setInterval>|undefined} */
 let ticker;
 
+const topbarActions = /** @type {HTMLElement} */ (document.getElementById('topbar-actions'));
+topbarActions.addEventListener('click', (ev) => {
+  const el = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-action]'));
+  if (el) handle(el);
+});
+
 function render() {
   if (!state.active) document.body.classList.remove('with-dock');
+  topbarActions.innerHTML = state.active ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>' : '';
   app.innerHTML = state.active ? renderLoading() : (state.message ? `<p class="message">${esc(state.message)}</p>` : '') + renderSetup();
   document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 
