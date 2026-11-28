@@ -1,0 +1,131 @@
+// Ereignisse: unveränderliche Bewegungsdaten. Alles Weitere (Historie, Lager, Statistik) wird daraus berechnet.
+
+import { feedingTargets } from './ration.js';
+import { evaluateLoading, readingAmounts, summarizeLoading } from './loading.js';
+import { fmToDm } from './units.js';
+
+/** @typedef {import('./types.js').Ration} Ration */
+/** @typedef {import('./types.js').Feed} Feed */
+
+export const EVENT_TYPES = /** @type {const} */ ({
+  feedingCompleted: 'feeding.completed',
+  feedingVoided: 'feeding.voided',
+});
+
+/** Aktuelle Schemaversion je Ereignistyp */
+export const SCHEMA_VERSIONS = { 'feeding.completed': 1, 'feeding.voided': 1 };
+
+/**
+ * @typedef {Object} OmrEvent
+ * @property {string} id UUIDv7
+ * @property {string} type
+ * @property {number} schemaVersion
+ * @property {string} deviceId
+ * @property {string} occurredAt ISO, wann es passiert ist
+ * @property {string} recordedAt ISO, wann es erfasst wurde
+ * @property {any} payload
+ */
+
+/**
+ * Baut ein Ereignis in der Grundform und prüft die Pflichtfelder.
+ * @param {{id:string, type:string, deviceId:string, occurredAt:string, recordedAt:string, payload:any}} input
+ * @returns {OmrEvent}
+ */
+export function makeEvent(input) {
+  const schemaVersion = SCHEMA_VERSIONS[/** @type {keyof typeof SCHEMA_VERSIONS} */ (input.type)];
+  if (!schemaVersion) throw new Error(`Unbekannter Ereignistyp: ${input.type}`);
+  const event = { id: input.id, type: input.type, schemaVersion, deviceId: input.deviceId, occurredAt: input.occurredAt, recordedAt: input.recordedAt, payload: input.payload };
+  const problem = validateEvent(event);
+  if (problem) throw new Error(problem);
+  return event;
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+
+/**
+ * Prüft die Grundform eines Ereignisses. Gibt eine Fehlermeldung zurück oder null.
+ * @param {any} e
+ * @returns {string|null}
+ */
+export function validateEvent(e) {
+  if (!e || typeof e !== 'object') return 'Ereignis ist kein Objekt';
+  for (const key of ['id', 'type', 'deviceId', 'occurredAt', 'recordedAt']) {
+    if (typeof e[key] !== 'string' || !e[key]) return `Ereignis ohne ${key}`;
+  }
+  if (!ISO.test(e.occurredAt) || !ISO.test(e.recordedAt)) return `Ereignis ${e.id}: Zeitpunkte müssen ISO-8601 in UTC sein`;
+  if (typeof e.schemaVersion !== 'number' || e.schemaVersion < 1) return `Ereignis ${e.id}: ungültige Schemaversion`;
+  if (e.payload === undefined || e.payload === null || typeof e.payload !== 'object') return `Ereignis ${e.id}: Inhalt fehlt`;
+  return null;
+}
+
+/**
+ * Inhalt eines Ereignisses „Fütterung abgeschlossen“: eine vollständige Momentaufnahme mit Soll, Ist,
+ * allen Waagenständen und den damals gültigen TS-Gehalten. Spätere Änderungen an Ration oder Futtermitteln
+ * ändern eine gespeicherte Fütterung nicht.
+ * @param {{
+ *   ration: Ration, feedsById: Record<string, Feed>, groupName?: string,
+ *   setup: {animalCount:number, refusalAllowance:number, hours:number, scaleMode:'cumulative'|'perStep', startReading?:number},
+ *   session: import('./loading.js').LoadingSession, startedAt: string, completedAt: string
+ * }} input
+ */
+export function buildFeedingCompletedPayload(input) {
+  const { ration, feedsById, setup, session } = input;
+  const targets = feedingTargets(ration, feedsById, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
+  const evaluation = evaluateLoading(session, ration, feedsById, targets);
+  if (evaluation.currentStepId !== undefined) throw new Error('Die Beladung hat noch offene Schritte');
+  const summary = summarizeLoading(evaluation, targets);
+  const amounts = readingAmounts(session);
+
+  /** @type {Record<string, {name:string, dmFraction:number}>} */
+  const feeds = {};
+  const useFeed = (id) => { if (id && feedsById[id]) feeds[id] = { name: feedsById[id].name, dmFraction: feedsById[id].dmFraction }; };
+  for (const item of ration.items) {
+    if (item.kind === 'feed') useFeed(item.feedId);
+    if (item.kind === 'category') item.feeds.forEach((f) => useFeed(f.feedId));
+  }
+
+  const steps = evaluation.steps.map((s) => {
+    const state = session.steps[s.stepId] ?? {};
+    if (s.kind !== 'load') return { stepId: s.stepId, kind: s.kind, ...state };
+    const ls = /** @type {any} */ (s);
+    const readings = session.readings
+      .filter((r) => r.stepId === s.stepId)
+      .map((r) => {
+        const fmKg = amounts.get(r.id) ?? 0;
+        return { id: r.id, at: r.at, kind: r.kind, value: r.value, feedId: r.feedId, fmKg, dmKg: r.feedId ? fmToDm(fmKg, feedsById[r.feedId].dmFraction) : 0 };
+      });
+    return { stepId: s.stepId, kind: 'load', itemId: ls.itemId, target: ls.target, actualFmKg: ls.actualFmKg, actualDmKg: ls.actualDmKg, readings, ...state };
+  });
+
+  // Als reines JSON zurückgeben (ohne undefined-Felder), damit gespeicherte und gelesene Ereignisse gleich sind
+  return JSON.parse(JSON.stringify({
+    rationId: ration.id,
+    rationName: ration.name,
+    groupId: ration.groupId,
+    groupName: input.groupName,
+    startedAt: input.startedAt,
+    completedAt: input.completedAt,
+    animalCount: setup.animalCount,
+    refusalAllowance: setup.refusalAllowance,
+    hours: setup.hours,
+    scaleMode: setup.scaleMode,
+    startReading: setup.startReading ?? 0,
+    feeds,
+    items: summary.items.map((i) => ({ ...i, feedId: /** @type {any} */ (ration.items.find((x) => x.id === i.itemId))?.feedId })),
+    steps,
+    totals: summary.total,
+  }));
+}
+
+/**
+ * Historie der Fütterungen: abgeschlossene Fütterungen ohne stornierte, neueste zuerst.
+ * @param {OmrEvent[]} events
+ */
+export function feedingHistory(events) {
+  const voided = new Map();
+  for (const e of events) if (e.type === EVENT_TYPES.feedingVoided) voided.set(e.payload.feedingId, e);
+  return events
+    .filter((e) => e.type === EVENT_TYPES.feedingCompleted)
+    .map((e) => ({ event: e, voided: voided.get(e.id) }))
+    .sort((a, b) => (a.event.occurredAt < b.event.occurredAt ? 1 : a.event.occurredAt > b.event.occurredAt ? -1 : 0));
+}

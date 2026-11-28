@@ -203,3 +203,16 @@ body.loading .badge { display: none; }
 .totals-row .num { white-space: nowrap; }
 .totals-row strong { min-width: 64px; text-align: right; white-space: nowrap; }
 .totals-row .sub { grid-column: 1 / -1; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+.message.ok { background: var(--accent-soft); border-left-color: var(--accent); }
+.warn-text { color: var(--warn); font-weight: 600; }
+.row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.row button { flex: 1 1 140px; }
+.history { display: grid; }
+.history-row { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; text-align: left; border: none; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 10px 0; font-variant-numeric: tabular-nums; }
+.history-row .h-main { font-weight: 600; }
+.history-row .h-num { font-weight: 700; text-align: right; }
+.history-row .h-sub, .history-row .h-dev { font-size: 13px; color: var(--muted); }
+.history-row .h-dev { text-align: right; }
+.history-row.voided { opacity: 0.55; text-decoration: line-through; }
+.back { margin-bottom: 6px; }

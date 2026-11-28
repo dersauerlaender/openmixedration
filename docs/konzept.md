@@ -223,7 +223,8 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 4. **Stufe 3 – Erweiterte Fütterung:** kombinierte Fütterung, Ration als Baustein, Futterreste mit Austausch,
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang.
 5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel.
-6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
+6. **Später:** farbige Abstufung der Abweichungen (z. B. dunkelgrün unter 1 %, hellgrün bis 3 %, gelb bis 5 %,
+   orange bis etwa 7 %, darüber rot), Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
    Community-Datenbank, Rationskosten, eigene Domain, EU-Cloud, Waagenanbindung.
 
 ## Open Source

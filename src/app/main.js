@@ -20,7 +20,16 @@ import {
   evaluateLoading,
   readingAmounts,
   summarizeLoading,
+  makeEvent,
+  buildFeedingCompletedPayload,
+  feedingHistory,
+  EVENT_TYPES,
+  createBackup,
+  parseBackup,
+  mergeEvents,
+  backupStatus,
 } from '../core/index.js';
+import { renderHistory, renderFeedingDetail, renderBackupCard } from './home.js';
 import { demoFeeds, demoRation } from './demo-data.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -29,6 +38,8 @@ import { keepScreenOn } from './wakelock.js';
 
 const ACTIVE_KEY = 'omr-activeLoading';
 const SETUP_KEY = 'omr-lastSetup';
+const DEVICE_KEY = 'omr-deviceId';
+const BACKUP_KEY = 'omr-lastBackupAt';
 const SCALE_STEP = 5;
 const QUICK_HOURS = [24, 36, 48];
 
@@ -49,15 +60,23 @@ const feeds = demoFeeds;
  * @typedef {Object} Active
  * @property {Setup} setup
  * @property {string} startedAt
+ * @property {string} feedingId ID des späteren Ereignisses; macht das Speichern wiederholbar ohne Duplikat
  * @property {import('../core/loading.js').LoadingSession} session
  * @property {{input:string, viewStepId?:string, editingReadingId?:string, selectedFeedId?:string, dismissedReadingId?:string}} ui
  */
 
-/** @type {{active: Active|null, setup: Setup, message: string}} */
+/**
+ * @type {{active: Active|null, setup: Setup, message: string, events: import('../core/events.js').OmrEvent[],
+ *   deviceId: string, lastBackupAt?: string, view: null | {kind:'feeding', id:string}}}
+ */
 const state = {
   active: null,
   setup: { animalCount: 60, refusalAllowance: 0.06, hours: ration.defaultIntervalHours ?? 24, scaleMode: 'cumulative', startReading: 0 },
   message: '',
+  events: [],
+  deviceId: '',
+  lastBackupAt: undefined,
+  view: null,
 };
 
 /** @param {unknown} text */
@@ -98,6 +117,15 @@ function persist() {
     state.message = `Speichern fehlgeschlagen: ${err}`;
     render();
   });
+}
+
+/** @param {string} key */
+function readLocalString(key) {
+  try {
+    return localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** @param {string} key */
@@ -161,7 +189,7 @@ function renderSetup() {
       </table>
       <button class="primary big" data-action="start">Beladung starten</button>
     </section>
-    <p class="muted small">Test-Version mit einer Beispielration. Stammdaten und Speichern in der Historie folgen.</p>`;
+    <p class="muted small">Test-Version mit einer Beispielration. Die Pflege eigener Rationen und Futtermittel folgt.</p>`;
 }
 
 /** @param {string} label @param {string} value @param {string} key */
@@ -438,7 +466,7 @@ function renderSummary(e, targets) {
       </div>
       ${open
         ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
-        : '<button class="primary big" data-action="finish">Beladung beenden</button><p class="muted small">Speichern in der Fütterungshistorie folgt im nächsten Schritt.</p>'}
+        : '<button class="primary big" data-action="finish">Fütterung speichern</button>'}
     </section>`;
 }
 
@@ -451,6 +479,11 @@ function handle(el) {
   state.message = '';
 
   switch (action) {
+    case 'open-feeding': return update(() => { state.view = { kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }; window.scrollTo(0, 0); });
+    case 'close-view': return update(() => { state.view = null; });
+    case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
+    case 'backup-save': return saveBackup();
+    case 'backup-load': return document.getElementById('backup-file')?.click();
     case 'animals-dec': return update(() => { s.animalCount = Math.max(0, s.animalCount - 1); });
     case 'animals-inc': return update(() => { s.animalCount += 1; });
     case 'refusal-dec': return update(() => { s.refusalAllowance = Math.max(-0.5, Math.round((s.refusalAllowance - 0.01) * 100) / 100); });
@@ -459,7 +492,7 @@ function handle(el) {
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start':
       return update(() => {
-        state.active = { setup: { ...s }, startedAt: now(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
+        state.active = { setup: { ...s }, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
         keepScreenOn(true);
       });
   }
@@ -537,8 +570,106 @@ function handle(el) {
       if (!confirm('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.')) return;
       return update(() => { state.active = null; keepScreenOn(false); });
     case 'finish':
-      return update(() => { state.active = null; keepScreenOn(false); });
+      return finishFeeding();
   }
+}
+
+// ---------- Speichern, Storno, Sicherung ----------
+
+async function finishFeeding() {
+  const a = state.active;
+  if (!a) return;
+  try {
+    const completedAt = now();
+    a.feedingId ??= uuidv7();
+    const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt });
+    const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: completedAt, payload });
+    // Erst sicher speichern, dann die laufende Beladung beenden. Wird die App dazwischen beendet,
+    // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.
+    await store.addEvent(event);
+    state.events = await store.allEvents();
+    update(() => { state.active = null; state.message = 'Fütterung gespeichert.'; keepScreenOn(false); });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+  }
+}
+
+/** @param {string} feedingId */
+async function voidFeeding(feedingId) {
+  const reason = prompt('Fütterung stornieren? Grund (optional):', '');
+  if (reason === null) return;
+  try {
+    const at = now();
+    await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.feedingVoided, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload: { feedingId, reason: reason.trim() || undefined } }));
+    state.events = await store.allEvents();
+    update(() => { state.message = 'Fütterung storniert. Sie bleibt in der Historie sichtbar.'; });
+  } catch (err) {
+    update(() => { state.message = `Stornieren fehlgeschlagen: ${err}`; });
+  }
+}
+
+async function saveBackup() {
+  const createdAt = now();
+  const backup = createBackup({ events: state.events, deviceId: state.deviceId, createdAt });
+  const name = `openmixedration-sicherung-${createdAt.slice(0, 10)}.omr.json`;
+  const file = new File([JSON.stringify(backup, null, 1)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'OpenMixedRation Sicherung' });
+    } else {
+      const url = URL.createObjectURL(file);
+      const link = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return; // Teilen abgebrochen
+    update(() => { state.message = `Sicherung fehlgeschlagen: ${err}`; });
+    return;
+  }
+  state.lastBackupAt = createdAt;
+  try { localStorage.setItem(BACKUP_KEY, createdAt); } catch { /* egal */ }
+  store.set(BACKUP_KEY, createdAt).catch(() => {});
+  update(() => { state.message = `Sicherung mit ${backup.eventCount} ${backup.eventCount === 1 ? 'Eintrag' : 'Einträgen'} gespeichert.`; });
+}
+
+/** @param {File} file */
+async function loadBackup(file) {
+  try {
+    const { events } = parseBackup(await file.text());
+    const result = mergeEvents(state.events, events);
+    for (const e of result.added) await store.addEvent(e);
+    state.events = await store.allEvents();
+    const parts = [`${result.added.length} neu übernommen`, `${result.duplicates} schon vorhanden`];
+    if (result.conflicts.length) parts.push(`${result.conflicts.length} abweichend und nicht übernommen`);
+    update(() => { state.message = `Sicherung eingelesen: ${parts.join(', ')}.`; });
+  } catch (err) {
+    update(() => { state.message = err instanceof Error ? err.message : String(err); });
+  }
+}
+
+app.addEventListener('change', (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  if (input.id !== 'backup-file' || !input.files?.[0]) return;
+  loadBackup(input.files[0]);
+  input.value = '';
+});
+
+function renderHome() {
+  const history = feedingHistory(state.events);
+  const status = backupStatus({ lastBackupAt: state.lastBackupAt, now: now(), eventCount: state.events.length });
+  const reminder = status.remind
+    ? `<p class="message">${status.days === null ? 'Es gibt noch keine Sicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`} Bitte unten eine Sicherung speichern.</p>`
+    : '';
+  const message = state.message ? `<p class="message ${/^(Fütterung gespeichert|Fütterung storniert|Sicherung)/.test(state.message) ? 'ok' : ''}">${esc(state.message)}</p>` : '';
+  if (state.view?.kind === 'feeding') {
+    const id = state.view.id;
+    const entry = history.find((h) => h.event.id === id);
+    if (entry) return message + renderFeedingDetail(entry.event, entry.voided);
+  }
+  return message + reminder + renderSetup() + renderHistory(history) + renderBackupCard(status, state.events.length);
 }
 
 app.addEventListener('click', (ev) => {
@@ -574,7 +705,7 @@ function render() {
   if (!state.active) document.body.classList.remove('with-dock');
   document.body.classList.toggle('loading', !!state.active);
   topbarActions.innerHTML = state.active ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>' : '';
-  app.innerHTML = state.active ? renderLoading() : (state.message ? `<p class="message">${esc(state.message)}</p>` : '') + renderSetup();
+  app.innerHTML = state.active ? renderLoading() : renderHome();
   document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 
   // Laufende Zeitschritte jede Sekunde aktualisieren
@@ -594,6 +725,17 @@ function migrateSetup(setup) {
 async function init() {
   /** @type {{rev:number, active:Active|null}[]} */
   const candidates = [];
+  try {
+    state.deviceId = (await store.get(DEVICE_KEY)) ?? '';
+    if (!state.deviceId) {
+      state.deviceId = uuidv7();
+      await store.set(DEVICE_KEY, state.deviceId);
+    }
+    state.events = await store.allEvents();
+    state.lastBackupAt = readLocalString(BACKUP_KEY) ?? (await store.get(BACKUP_KEY));
+  } catch (err) {
+    state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
+  }
   let setup = readLocal(SETUP_KEY);
   const local = readLocal(ACTIVE_KEY);
   if (local?.rev) candidates.push(local);
@@ -612,6 +754,7 @@ async function init() {
     if (state.active) {
       state.active.setup = migrateSetup(state.active.setup);
       state.active.startedAt ??= now();
+      state.active.feedingId ??= uuidv7();
       keepScreenOn(true);
     }
   }

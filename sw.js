@@ -5,7 +5,7 @@
 // Ein neuer Service Worker übernimmt nicht sofort (kein skipWaiting), sondern erst, wenn die App
 // geschlossen und neu geöffnet wurde. So greift ein Update nie mitten in einer Fütterung.
 
-const VERSION = 'omr-shell-v5';
+const VERSION = 'omr-shell-v6';
 
 const SHELL = [
   './',
@@ -21,11 +21,14 @@ const SHELL = [
   'src/app/ids.js',
   'src/app/store.js',
   'src/app/wakelock.js',
+  'src/app/home.js',
   'src/core/index.js',
   'src/core/units.js',
   'src/core/ration.js',
   'src/core/sequence.js',
   'src/core/loading.js',
+  'src/core/events.js',
+  'src/core/backup.js',
 ];
 
 self.addEventListener('install', (event) => {
