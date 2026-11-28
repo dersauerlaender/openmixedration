@@ -32,6 +32,7 @@
  * @property {string} id
  * @property {string} name
  * @property {number} animalCount
+ * @property {string[]} [unloadOrder] Standard-Entladereihenfolge, wenn Gruppen mitgefüttert werden
  */
 
 /**

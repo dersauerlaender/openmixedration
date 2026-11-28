@@ -95,7 +95,7 @@ export function buildFeedingCompletedPayload(input) {
     current[c.feedId] = c.dmFraction;
   }
   // Mit mitgefütterten Gruppen ist das Soll die Summe aller Gruppen
-  const perGroup = input.groups && input.groups.length > 1 ? groupTargets(ration, feedsById, input.groups, setup.hours) : undefined;
+  const perGroup = input.groups?.length ? groupTargets(ration, feedsById, input.groups, setup.hours) : undefined;
   const targets = perGroup
     ? perGroup.total
     : feedingTargets(ration, feedsById, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
@@ -136,7 +136,7 @@ export function buildFeedingCompletedPayload(input) {
   return JSON.parse(JSON.stringify({
     rationId: ration.id,
     rationName: ration.name,
-    groupId: ration.groupId,
+    groupId: input.groups?.[0]?.groupId ?? ration.groupId,
     groupName: input.groupName,
     startedAt: input.startedAt,
     completedAt: input.completedAt,

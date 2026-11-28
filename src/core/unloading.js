@@ -5,6 +5,7 @@
 
 import { feedingTargets } from './ration.js';
 import { classify } from './loading.js';
+import { rationCoGroups } from './masterdata.js';
 
 const EPS = 1e-9;
 
@@ -16,7 +17,8 @@ const EPS = 1e-9;
  * @param {number} hours
  */
 export function groupTargets(ration, feeds, groups, hours) {
-  const per = groups.map((g) => ({ ...g, targets: feedingTargets(ration, feeds, { animalCount: g.animalCount, refusalAllowance: g.refusalAllowance, hours }) }));
+  // Mitgefütterte Gruppen fressen je Tier ihre eigene Menge: als „Kuh-Äquivalente“ gerechnet (Tierzahl × Faktor)
+  const per = groups.map((g) => ({ ...g, targets: feedingTargets(ration, feeds, { animalCount: g.animalCount * groupFeedingFactor(ration, feeds, g.groupId), refusalAllowance: g.refusalAllowance, hours }) }));
   const first = per[0].targets;
   const items = first.items.map((it) => {
     const sum = (key) => per.reduce((s, g) => s + /** @type {any} */ (g.targets.items.find((x) => x.itemId === it.itemId))[key], 0);
@@ -29,6 +31,40 @@ export function groupTargets(ration, feeds, groups, hours) {
   return { total, groups: per.map((g) => ({ groupId: g.groupId, animalCount: g.animalCount, refusalAllowance: g.refusalAllowance, targetFmKg: g.targets.totalFmKg, targetDmKg: g.targets.totalDmKg })) };
 }
 
+/** TM-Anteil der Mischung einer Ration (je Tier, ohne Zuschlag) @param {any} ration @param {Record<string, any>} feeds */
+function mixPerAnimal(ration, feeds) {
+  const t = feedingTargets(ration, feeds, { animalCount: 1, refusalAllowance: 0, hours: 24 });
+  if (!(t.totalFmKg > EPS)) throw new Error('Die Ration hat keine Menge');
+  return t;
+}
+
+/**
+ * Eingabe „kg FM Mischung je Tag für die Gruppe“ in kg TM je Tier umrechnen (mit der aktuellen Zusammensetzung).
+ * @param {any} ration @param {Record<string, any>} feeds @param {{fmKg:number, animalCount:number}} input
+ */
+export function coGroupDmPerAnimal(ration, feeds, { fmKg, animalCount }) {
+  if (!(animalCount > 0)) throw new RangeError('Tierzahl muss größer 0 sein');
+  const t = mixPerAnimal(ration, feeds);
+  return (fmKg * (t.totalDmKg / t.totalFmKg)) / animalCount;
+}
+
+/** Umkehrung: kg FM Mischung je Tag für die Gruppe @param {any} ration @param {Record<string, any>} feeds @param {{dmKgPerAnimal:number, animalCount:number}} input */
+export function coGroupFmForGroup(ration, feeds, { dmKgPerAnimal, animalCount }) {
+  const t = mixPerAnimal(ration, feeds);
+  return (dmKgPerAnimal * animalCount) / (t.totalDmKg / t.totalFmKg);
+}
+
+/**
+ * Wie viel ein Tier dieser Gruppe im Verhältnis zu einem Tier der Hauptgruppe bekommt (TM bleibt gleich).
+ * @param {any} ration @param {Record<string, any>} feeds @param {string} groupId
+ */
+export function groupFeedingFactor(ration, feeds, groupId) {
+  if (groupId === ration.groupId) return 1;
+  const co = rationCoGroups(ration).find((g) => g.groupId === groupId);
+  if (!co?.dmKgPerAnimal) return 1;
+  return co.dmKgPerAnimal / mixPerAnimal(ration, feeds).totalDmKg;
+}
+
 /**
  * @typedef {Object} UnloadSession
  * @property {'cumulative'|'perStep'} scaleMode
@@ -36,6 +72,7 @@ export function groupTargets(ration, feeds, groups, hours) {
  * @property {number} loadedFmKg
  * @property {{groupId:string, targetFmKg:number}[]} groups Soll laut Plan
  * @property {{id:string, groupId:string, value:number, at:string}[]} readings
+ * @property {Record<string, {doneAt:string}>} [done] abgeschlossene Gruppen
  */
 
 /** @param {Omit<UnloadSession, 'readings'>} input @returns {UnloadSession} */
@@ -49,6 +86,23 @@ export function addUnloadReading(s, r) {
   if (!s.groups.some((g) => g.groupId === r.groupId)) throw new Error('Diese Gruppe ist bei dieser Fütterung nicht dabei');
   if (!(Number.isFinite(r.value) && r.value >= 0)) throw new RangeError('Ungültiger Wert');
   return { ...s, readings: [...s.readings, { id: r.id, groupId: r.groupId, value: r.value, at: r.at }] };
+}
+
+/** Gruppe abschließen @param {UnloadSession} s @param {string} groupId @param {string} at */
+export function completeUnloadGroup(s, groupId, at) {
+  return { ...s, done: { ...(s.done ?? {}), [groupId]: { doneAt: at } } };
+}
+
+/** Gruppe wieder öffnen @param {UnloadSession} s @param {string} groupId */
+export function reopenUnloadGroup(s, groupId) {
+  const done = { ...(s.done ?? {}) };
+  delete done[groupId];
+  return { ...s, done };
+}
+
+/** Erste noch offene Gruppe in der Entladereihenfolge @param {UnloadSession} s */
+export function currentUnloadGroupId(s) {
+  return s.groups.find((g) => !s.done?.[g.groupId])?.groupId;
 }
 
 /** @param {UnloadSession} s */
@@ -93,7 +147,7 @@ export function evaluateUnloading(s, tolerance = 0.05) {
     const open = targetFmKg - unloaded;
     const lastReading = [...s.readings].reverse().find((r) => r.groupId === g.groupId);
     return {
-      groupId: g.groupId, targetFmKg, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
+      groupId: g.groupId, done: !!s.done?.[g.groupId], targetFmKg, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
       // Einfache Waage: Stand, bei dem das Soll der Gruppe erreicht ist; Additionswaage: Anzeige seit dem Nullstellen
       unloadUntil: s.scaleMode === 'cumulative' ? currentScale - open : (lastReading?.value ?? 0) + open,
       suggestion: ids.length ? classify(unloaded, { min: targetFmKg, max: targetFmKg }, tolerance) : undefined,

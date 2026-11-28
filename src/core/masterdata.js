@@ -258,5 +258,49 @@ export function categoryPath(categoryId, categories) {
  * @returns {string[]}
  */
 export function rationGroupIds(ration) {
-  return ration.groupIds?.length ? ration.groupIds : ration.groupId ? [ration.groupId] : [];
+  const main = ration.groupId ? [ration.groupId] : [];
+  return [...main, ...rationCoGroups(ration).map((g) => g.groupId)];
+}
+
+/**
+ * @typedef {Object} CoGroup Mitgefütterte Gruppe einer Ration
+ * @property {string} groupId
+ * @property {number} [dmKgPerAnimal] kg TM je Tier und Tag aus dieser Mischung; ohne Angabe wie die Hauptgruppe
+ * @property {number} [referenceAnimalCount] Tierzahl, für die die Menge eingegeben wurde (nur Anzeige)
+ * @property {boolean} canFeedAlone auch allein (als eigene Beladung) fütterbar
+ */
+
+/**
+ * Mitgefütterte Gruppen einer Ration. Fassung 0.18.0 hatte nur groupIds (gleiche Menge je Tier, allein fütterbar).
+ * @param {any} ration
+ * @returns {CoGroup[]}
+ */
+export function rationCoGroups(ration) {
+  if (ration.coGroups?.length) return ration.coGroups.map((/** @type {any} */ g) => ({ ...g, canFeedAlone: g.canFeedAlone !== false }));
+  return (ration.groupIds ?? []).filter((/** @type {string} */ g) => g !== ration.groupId).map((/** @type {string} */ groupId) => ({ groupId, canFeedAlone: true }));
+}
+
+/** Darf diese Gruppe mit dieser Ration allein gefüttert werden? @param {any} ration @param {string} groupId */
+export function canFeedAlone(ration, groupId) {
+  if (groupId === ration.groupId) return true;
+  return rationCoGroups(ration).find((g) => g.groupId === groupId)?.canFeedAlone ?? false;
+}
+
+/**
+ * Gruppen in der gespeicherten Reihenfolge; nicht genannte Gruppen behalten ihre Reihenfolge und kommen ans Ende.
+ * @param {string[]} groupIds @param {string[] | undefined} saved
+ */
+export function orderGroups(groupIds, saved) {
+  const known = (saved ?? []).filter((g) => groupIds.includes(g));
+  return [...known, ...groupIds.filter((g) => !known.includes(g))];
+}
+
+/** Eine Gruppe in der Reihenfolge um eine Stelle verschieben @param {string[]} order @param {string} id @param {-1|1} dir */
+export function moveInOrder(order, id, dir) {
+  const i = order.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= order.length) return [...order];
+  const out = [...order];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
 }

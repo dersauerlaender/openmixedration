@@ -5,62 +5,86 @@ import { formatKg, formatTarget, formatPercent, devBadge } from './format.js';
 import { perAnimalDay } from '../core/index.js';
 
 const SCALE_STEP = 5;
-const SUGGESTION = {
-  continue: 'weiter entladen',
-  completeOrTopUp: 'fast erreicht – fertig oder etwas nachgeben',
-  nextOrCorrect: 'Soll erreicht – nächste Gruppe wählen',
-  overload: 'mehr als 5 % über Soll – Eingabe prüfen oder so lassen',
-};
 
 /**
- * Entladeschritt: Gruppen-Auswahl mit Restsoll, „Entladen bis“, Eingaben, Dock mit Ziffernblock.
+ * Entladeschritt, aufgebaut wie ein Ladeschritt: Kopf mit Nummer und „Danach“, Gruppe, Ziel, Zeitstrahl,
+ * letzte Eingabe groß, ältere klein; im Dock Anzeige, Aktionen und Ziffernblock, Vorschlag als Überlagerung.
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
- * @param {{groups: Record<string, {groupName:string, animalCount:number}>, selected: string, input: string, editingId?: string,
- *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>, hours:number}} info
+ * @param {{names: Record<string, string>, shownId: string, input: string, editingId?: string, dismissedId?: string,
+ *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>,
+ *   bar: (v: any) => string}} info
  */
 export function renderUnload(ev, info) {
-  const g = ev.groups.find((x) => x.groupId === info.selected) ?? ev.groups[0];
-  const name = (id) => info.groups[id]?.groupName ?? id;
-  const picker = `<div class="segmented feeds">${ev.groups.map((x) => `<button data-action="select-unload-group" data-group="${esc(x.groupId)}" class="${x.groupId === g.groupId ? 'on' : ''}">${esc(name(x.groupId))}<small>${x.unloadedFmKg > 0 && x.remainingTargetFmKg < 0.5 ? '✓' : `noch ${formatTarget(x.remainingTargetFmKg, SCALE_STEP)}`}</small></button>`).join('')}</div>`;
-  const pct = g.targetFmKg > 0 ? Math.min(100, (g.unloadedFmKg / g.targetFmKg) * 100) : 0;
-  const readings = info.readings.filter((r) => r.groupId === g.groupId).map((r, i) => `<button class="reading ${info.editingId === r.id ? 'editing' : ''}" data-action="edit-unload" data-reading="${esc(r.id)}">
-      <span class="r-main">${i + 1}. Entladen ${formatKg(info.amounts.get(r.id) ?? 0)}</span><span class="r-sub">Waage ${formatKg(r.value)}</span><span class="edit">${info.editingId === r.id ? 'wird korrigiert' : 'ändern'}</span></button>`).reverse().join('');
-  const hint = g.suggestion ? `<p class="message ${g.suggestion === 'nextOrCorrect' || g.suggestion === 'completeOrTopUp' ? 'ok' : ''}">${esc(name(g.groupId))}: ${esc(SUGGESTION[g.suggestion])} ${devBadge(g.deviation)}</p>` : '';
+  const i = Math.max(0, ev.groups.findIndex((x) => x.groupId === info.shownId));
+  const g = ev.groups[i];
+  const name = (/** @type {string} */ id) => info.names[id] ?? id;
+  const next = ev.groups.slice(i + 1).find((x) => !x.done);
+  const cumulative = info.scaleMode === 'cumulative';
+  const mine = info.readings.filter((r) => r.groupId === g.groupId);
+  const line = (/** @type {{id:string, value:number}} */ r, /** @type {number} */ n) => {
+    const editing = info.editingId === r.id;
+    return `<button class="reading ${editing ? 'editing' : ''}" data-action="edit-unload" data-reading="${esc(r.id)}">
+      <span class="r-main">${n + 1}. Entladen ${formatKg(info.amounts.get(r.id) ?? 0)}</span><span class="r-sub">Waage ${formatKg(r.value)}</span><span class="edit">${editing ? 'wird korrigiert' : 'ändern'}</span></button>`;
+  };
+  const lastHtml = mine.length ? `<div class="last">${line(mine[mine.length - 1], mine.length - 1)}</div>` : '<div class="last empty muted">Noch nichts entladen</div>';
+  const olderHtml = mine.length > 1 ? `<div class="older">${mine.slice(0, -1).map(line).reverse().join('')}</div>` : '';
   const body = `
     <section class="step">
-      <div class="step-head"><span class="step-no">Entladen</span><span class="step-next">Im Wagen: ${formatKg(ev.wagonFmKg)}</span></div>
-      <h2 class="feed">${esc(name(g.groupId))}</h2>
-      ${picker}
-      <div class="goal"><span class="label">${info.scaleMode === 'cumulative' ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatTarget(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
-      <div class="bar"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
-      <div class="bar-legend"><span>Entladen<br><strong>${formatTarget(g.unloadedFmKg, SCALE_STEP)}</strong></span><span>Rest<br><strong>${formatTarget(g.remainingTargetFmKg, SCALE_STEP)}</strong></span><span>Soll<br><strong>${formatTarget(g.targetFmKg, SCALE_STEP)}</strong></span></div>
-      ${hint}
-      ${readings || '<p class="muted">Noch nichts entladen.</p>'}
+      <div class="step-head">
+        <span class="step-no">Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}</span>
+        <span class="step-next">${next ? `Danach: ${esc(name(next.groupId))}` : 'Danach: Übersicht'}</span>
+      </div>
+      <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatTarget(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
+      <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatTarget(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
+      ${info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
+      ${lastHtml}
+      ${olderHtml}
     </section>`;
+  const lastId = mine.at(-1)?.id;
+  const overlayOpen = !g.done && lastId && lastId !== info.dismissedId && !info.editingId && ['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(g.suggestion ?? '');
   const display = info.input
     ? `<span class="display-value">${esc(info.input)}</span>`
-    : `<span class="display-value placeholder">${info.scaleMode === 'cumulative' ? esc(formatKg(ev.currentScale).replace(' kg', '')) : '0'}</span>`;
-  const dock = `<div class="dock">
+    : `<span class="display-value placeholder">${cumulative ? esc(formatKg(ev.currentScale).replace(' kg', '')) : '0'}</span>`;
+  const dock = g.done
+    ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-unload-group">Gruppe wieder öffnen</button>
+        <button class="secondary big" data-action="view-unload" data-group="__current">Zur aktuellen Gruppe</button></div></div>`
+    : `<div class="dock">
       <div class="display"><span class="label">${info.editingId ? 'Korrektur' : 'Waage'}</span>${display}<span class="unit">kg</span></div>
       <div class="dock-body">
         <div class="dockrow">
-          <button class="secondary" data-action="undo-unload" ${info.readings.length ? '' : 'disabled'}>↶ Letzte löschen</button>
-          <button class="secondary" data-action="finish-unload">Entladen fertig</button>
+          <button class="secondary" data-action="undo-unload" ${mine.length ? '' : 'disabled'}>↶ Letzte löschen</button>
+          <button class="secondary" data-action="complete-unload-group">Gruppe abschließen</button>
         </div>
         <div class="keypad">
           ${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map((k) => `<button data-action="key" data-key="${k}">${k}</button>`).join('')}
           <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
           <button class="ok" data-action="ok" ${info.input ? '' : 'disabled'}>OK</button>
         </div>
+        ${overlayOpen ? unloadOverlay(g) : ''}
       </div>
     </div>`;
   return { body, dock };
 }
 
+/** Vorschlag nach einer Eingabe, wie beim Laden @param {any} g */
+function unloadOverlay(g) {
+  const dev = g.deviation !== null ? ` (${formatPercent(g.deviation, true)})` : '';
+  if (g.suggestion === 'completeOrTopUp') {
+    return `<div class="overlay completeOrTopUp"><p>Fast am Ziel${dev}</p>
+      <button class="primary" data-action="complete-unload-group">Gruppe abschließen</button><button class="secondary" data-action="dismiss-unload">Nachgeben</button></div>`;
+  }
+  if (g.suggestion === 'nextOrCorrect') {
+    return `<div class="overlay nextOrCorrect"><p>Ziel erreicht${dev}</p>
+      <button class="primary" data-action="complete-unload-group">Weiter</button><button class="secondary" data-action="edit-last-unload">Eingabe korrigieren</button></div>`;
+  }
+  return `<div class="overlay overload"><p>Mehr als 5 % über Soll${dev}</p>
+    <button class="secondary" data-action="edit-last-unload">Eingabe korrigieren</button><button class="secondary" data-action="complete-unload-group">Übernehmen und weiter</button></div>`;
+}
+
 /**
  * Abschluss nach dem Entladen: je Gruppe Soll, Ist, TM je Tier; Rest im Wagen.
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
- * @param {{groups: Record<string, {groupName:string, animalCount:number}>, dmFraction:number, hours:number}} info dmFraction = TM-Anteil der Mischung
+ * @param {{groups: Record<string, {groupName:string, animalCount:number}>, dmFraction:number, hours:number, open?:boolean}} info dmFraction = TM-Anteil der Mischung
  */
 export function renderUnloadSummary(ev, info) {
   const rows = ev.groups.map((g) => {
@@ -75,7 +99,7 @@ export function renderUnloadSummary(ev, info) {
       <table class="summary"><thead><tr><th>Gruppe</th><th class="num">Ist FM</th><th class="num">TM/Tier</th></tr></thead><tbody>${rows}</tbody></table>
       <p class="${ev.wagonFmKg > 0.5 ? 'message' : 'muted'}">Im Wagen ${ev.wagonFmKg > 0.5 ? 'bleiben' : 'bleibt'} <strong>${formatKg(Math.max(0, ev.wagonFmKg))}</strong>${ev.wagonFmKg > 0.5 ? ' als Restbeladung.' : '.'}</p>
       <button class="primary big" data-action="finish">Fütterung speichern</button>
-      <button class="secondary big" data-action="resume-unload">Weiter entladen</button>
+      ${info.open ? '<button class="secondary big" data-action="resume-unload">Weiter entladen</button>' : ''}
     </section>`;
 }
 

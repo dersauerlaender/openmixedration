@@ -1,7 +1,8 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds } from '../core/index.js';
+import { activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget, formatPercent } from './format.js';
 
@@ -59,6 +60,35 @@ export function renderRationList(master, today) {
 }
 
 // ---------- Editor ----------
+
+/**
+ * Mitgefütterte Gruppen: Menge der Mischung in kg FM je Tag für die Gruppe; gespeichert wird kg TM je Tier.
+ * @param {Ration} draft @param {{id:string, name:string, animalCount:number}[]} groups @param {MasterData} master
+ */
+function renderCoGroupFields(draft, groups, master) {
+  const co = rationCoGroups(draft);
+  const rows = groups.filter((g) => g.id !== draft.groupId).map((g) => {
+    const c = /** @type {any} */ (co.find((x) => x.groupId === g.id));
+    if (!c) return `<div class="cogroup"><label class="check"><input type="checkbox" data-ration-group="${esc(g.id)}"> ${esc(g.name)}</label></div>`;
+    const animals = c.referenceAnimalCount ?? g.animalCount;
+    let fm = c.inputFmKg;
+    if (fm === undefined && c.dmKgPerAnimal > 0 && animals > 0) { try { fm = coGroupFmForGroup(draft, master.feed, { dmKgPerAnimal: c.dmKgPerAnimal, animalCount: animals }); } catch { fm = undefined; } }
+    const perAnimal = c.inputFmKg !== undefined && animals > 0 ? c.inputFmKg / animals : fm !== undefined && animals > 0 ? fm / animals : undefined;
+    return `<div class="cogroup on">
+      <label class="check"><input type="checkbox" data-ration-group="${esc(g.id)}" checked> ${esc(g.name)}</label>
+      <div class="two">
+        <label class="input"><span class="label">kg FM Mischung je Tag</span>
+          <input data-cg="${esc(g.id)}:inputFmKg" type="text" inputmode="decimal" value="${fm === undefined ? '' : num(Math.round(fm * 10) / 10)}"></label>
+        <label class="input"><span class="label">für Tiere</span>
+          <input data-cg="${esc(g.id)}:referenceAnimalCount" type="text" inputmode="numeric" value="${num(animals)}"></label>
+      </div>
+      <p class="muted small" id="cg-hint-${esc(g.id)}">${perAnimal === undefined ? 'Menge für die ganze Gruppe eingeben.' : `≈ ${formatKg(perAnimal)} FM je Tier und Tag`}</p>
+      <label class="check"><input type="checkbox" data-cg-alone="${esc(g.id)}" ${c.canFeedAlone ? 'checked' : ''}> auch allein füttern (eigene Beladung nur für ${esc(g.name)})</label>
+    </div>`;
+  }).join('');
+  return `<div class="field cogroups"><span class="label">Mitgefütterte Gruppen</span>${rows}
+    <p class="muted small">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter.</p></div>`;
+}
 
 /**
  * @param {Ration} draft
@@ -150,9 +180,7 @@ export function renderRationForm(draft, info) {
           <label class="input"><span class="label">Gültig ab</span>
             <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
         </div>
-        ${groups.length > 1 ? `<div class="field"><span class="label">Auch für diese Gruppen</span>
-          ${groups.filter((g) => g.id !== draft.groupId).map((g) => `<label class="check"><input type="checkbox" data-ration-group="${esc(g.id)}" ${(draft.groupIds ?? []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}
-          <p class="muted small">Diese Gruppen bekommen dieselbe Ration und können beim Start mitgefüttert werden, jede mit eigener Tierzahl und eigenem Restfutter.</p></div>` : ''}
+        ${groups.length > 1 ? renderCoGroupFields(draft, groups, master) : ''}
         <div class="two">
           <label class="input"><span class="label">Restfutter-Zuschlag</span>
             <span class="with-unit"><input data-bind="refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(draft.refusalAllowance * 100)}"> %</span></label>

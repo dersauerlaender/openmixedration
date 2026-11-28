@@ -1,5 +1,5 @@
 {
- "version": "0.18.0",
+ "version": "0.19.0",
  "assets": [
   "./",
   "index.html",
@@ -43,6 +43,7 @@
   "src/core/journal.js",
   "src/app/journal-view.js",
   "src/core/unloading.js",
-  "src/app/unload-view.js"
+  "src/app/unload-view.js",
+  "src/app/bar.js"
  ]
 }

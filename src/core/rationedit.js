@@ -2,6 +2,7 @@
 // Alle Funktionen sind rein und verändern ihre Eingaben nicht. Neue IDs werden übergeben.
 
 import { validateCategoryItem, feedingTargets } from './ration.js';
+import { rationGroupIds } from './masterdata.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
 /** @typedef {import('./types.js').Feed} Feed */
@@ -47,8 +48,12 @@ export function validateRation(ration, feedsById, groupsById) {
   /** @type {string[]} */
   const problems = [];
   if (typeof ration.name !== 'string' || !ration.name.trim()) problems.push('Bitte einen Namen eingeben.');
-  const groupIds = /** @type {any} */ (ration).groupIds?.length ? /** @type {any} */ (ration).groupIds : [ration.groupId];
+  const groupIds = rationGroupIds(ration);
   if (!groupIds.length || groupIds.some((g) => !groupsById[g])) problems.push('Bitte die Gruppe(n) auswählen.');
+  for (const g of /** @type {any} */ (ration).coGroups ?? []) {
+    if (g.groupId === ration.groupId) problems.push('Die Hauptgruppe kann nicht zusätzlich mitgefüttert werden.');
+    else if (groupsById[g.groupId] && !(g.dmKgPerAnimal > 0)) problems.push(`${groupsById[g.groupId].name}: Bitte die Menge der Mischung je Tag angeben.`);
+  }
   if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) problems.push('Bitte ein Datum für „Gültig ab“ eingeben.');
   if (!(typeof ration.refusalAllowance === 'number' && ration.refusalAllowance >= 0 && ration.refusalAllowance < 1)) {
     problems.push('Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.');

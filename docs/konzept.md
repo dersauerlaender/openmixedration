@@ -92,19 +92,32 @@ z. B. Frischhaltekonzentrat mit 1 kg je 1000 kg FM Mischung.
 **Tierzahl beim Start:** Eine beim Start geänderte Tierzahl wird auch in die Stammdaten der Gruppe übernommen
 (Stammdaten-Änderung als Ereignis), für die Hauptgruppe und jede mitgefütterte Gruppe.
 
-**Mitfüttern:** Eine Ration kann für mehrere Gruppen gelten (Ration „auch für diese Gruppen“). Beim Start lassen
-sich diese Gruppen mit auswählen, jede mit eigener Tierzahl und eigenem Restfutter-Zuschlag (gemerkt je Gruppe).
-Geladen wird die Summe aller Gruppen. Beispiel: Ration der Laktierenden, davon 120 kg an die Kälber und 200 kg an
-„Rinder jung“. TM je Tier auf dem Startbildschirm und in der Übersicht gilt für die Hauptgruppe.
+**Mitfüttern:** Eine Ration hat eine Hauptgruppe und kann mitgefütterte Gruppen haben. Für jede mitgefütterte
+Gruppe gibt man in der Ration die Menge der Mischung in kg FM je Tag für die Gruppe und die Tierzahl dazu ein
+(z. B. Kälber 120 kg für 11 Tiere, Rinder jung 200 kg für 9 Tiere). Gespeichert wird kg TM je Tier
+(`coGroups[].dmKgPerAnimal`); ändert sich der TS-Gehalt der Mischung, bleibt die TM je Tier gleich und die FM-Menge
+passt sich an. Ändert sich die Tierzahl beim Start, ändert sich das Soll anteilig. Je Gruppe ist festgelegt, ob sie
+auch allein gefüttert werden kann; Gruppen, die nur mitgefüttert werden, erscheinen nicht in der Gruppenauswahl auf
+dem Startbildschirm. Beim Start werden die mitgefütterten Gruppen ein- oder ausgeschaltet, jede mit eigener Tierzahl
+und eigenem Restfutter-Zuschlag (Standard 0 %, weil die Menge schon die vorgelegte Menge ist). Geladen wird die
+Summe aller Gruppen. TM je Tier auf dem Startbildschirm und in der Übersicht gilt für die Hauptgruppe. Rationen aus
+0.18.0 (nur `groupIds`) gelten weiter: gleiche Menge je Tier wie die Hauptgruppe, allein fütterbar.
 
-**Entladen:** Nach der Beladung folgt das Entladen, mit derselben Bedienung wie beim Laden, nur mit Gruppen statt
-Futtermitteln: Gruppe wählen (Reihenfolge frei), „Entladen bis“ ablesen, Waagenstand eintippen. Einfache Waage:
-entladen = vorheriger Stand − neuer Stand (Start ist der Stand nach dem Laden); Additionswaage: Anzeige seit dem
-Nullstellen je Gruppe. Das Soll je Gruppe ist ihr Anteil am Plan, umgerechnet auf die tatsächlich geladene Menge.
-Ohne mitgefütterte Gruppen ist Entladen freiwillig (z. B. um einen Rest im Wagen zu erfassen). Was nicht entladen
-wird, bleibt virtuell im Wagen und wird mit der Fütterung gespeichert. Auswertungen verteilen eine Fütterung auf
-die Gruppen nach den entladenen Mengen, ohne erfasstes Entladen nach dem Soll der Gruppen. Eine Korrektur behält
-Gruppen und Entladungen; der Rest im Wagen folgt aus der korrigierten Menge.
+**Entladereihenfolge:** Standard je Hauptgruppe (`unloadOrder`, Stammdaten), einstellbar auf dem Startbildschirm
+unter „Entladen: …“, sobald Gruppen mitgefüttert werden. Neue Gruppen kommen ans Ende.
+
+**Entladen:** Nach der Beladung folgt das Entladen, aufgebaut wie das Laden: Chips je Gruppe in der
+Entladereihenfolge und Σ, „Gruppe 1/3 · Danach: …“, „Entladen bis“, Zeitstrahl, letzte Eingabe groß, Ziffernblock,
+Vorschlag als Überlagerung (fast am Ziel, erreicht, mehr als 5 % drüber) und „Gruppe abschließen“; danach kommt die
+nächste offene Gruppe. Jede Gruppe kann man antippen und wieder öffnen. Einfache Waage: entladen = vorheriger Stand
+− neuer Stand (Start ist der Stand nach dem Laden); Additionswaage: Anzeige seit dem Nullstellen je Gruppe. Das Soll
+je Gruppe ist ihr Anteil am Plan, umgerechnet auf die tatsächlich geladene Menge. Ohne mitgefütterte Gruppen ist
+Entladen freiwillig. Was nicht entladen wird, bleibt virtuell im Wagen und wird mit der Fütterung gespeichert.
+Auswertungen verteilen eine Fütterung auf die Gruppen nach den entladenen Mengen, ohne erfasstes Entladen nach dem
+Soll der Gruppen. Eine Korrektur behält Gruppen und Entladungen; der Rest im Wagen folgt aus der korrigierten Menge.
+
+**Zeitstrahl:** Wie unter einem Video: links der Rest (antippen wechselt zu Ist und zurück, gemerkt), in der Mitte
+der Balken, rechts das Soll. Über dem Soll steht links „Über Soll +x kg“, ab mehr als 5 % als Warnung.
 
 **Rest im Wagen (nächster Schritt):** später bei einer beliebigen Gruppe entladen, verwerfen oder in ein Zwischenlager
 geben, das in künftigen Mischungen als „Restbeladung“ eingesetzt werden kann (z. B. Trockensteherration = Hauptration

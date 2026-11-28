@@ -46,7 +46,7 @@ export const demoRation = {
 
 import {
   makeEvent, EVENT_TYPES, masterDataChange, feedingTargets, startLoading, addReading, completeStep, startTimer, stopTimer,
-  buildFeedingCompletedPayload, periodPreset, buildManualFeedingPayload, projectMasterData, computeStock,
+  buildFeedingCompletedPayload, periodPreset, buildManualFeedingPayload, projectMasterData, computeStock, coGroupDmPerAnimal,
 } from '../core/index.js';
 
 /** Weitere Futtermittel der Rinder-Demo */
@@ -90,11 +90,13 @@ export function buildDemoEvents({ today, newId, deviceId }) {
 
   md('device', { id: deviceId, name: 'Demo-Handy' });
   for (const f of Object.values(demoFeeds)) md('feed', { ...f, stockTracked: true });
-  md('feedGroup', { id: 'demo-lakt', name: 'Laktierende', animalCount: 60 });
-  // Kälber und junge Rinder bekommen etwas von der Mischung der Laktierenden (Mitfüttern, Entladen)
-  md('feedGroup', { id: 'demo-kalb', name: 'Kälber', animalCount: 2 });
-  md('feedGroup', { id: 'demo-jung', name: 'Rinder jung', animalCount: 4 });
-  md('ration', { ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start, groupIds: ['demo-lakt', 'demo-kalb', 'demo-jung'] });
+  // Kälber und junge Rinder bekommen etwas von der Mischung der Laktierenden (Mitfüttern, Entladen):
+  // erst 120 kg bei den Kälbern, dann die Kühe, dann 200 kg bei Rinder jung
+  md('feedGroup', { id: 'demo-lakt', name: 'Laktierende', animalCount: 60, unloadOrder: ['demo-kalb', 'demo-lakt', 'demo-jung'] });
+  md('feedGroup', { id: 'demo-kalb', name: 'Kälber', animalCount: 11 });
+  md('feedGroup', { id: 'demo-jung', name: 'Rinder jung', animalCount: 9 });
+  const co = (groupId, fmKg, animalCount) => ({ groupId, dmKgPerAnimal: coGroupDmPerAnimal(demoRation, demoFeeds, { fmKg, animalCount }), referenceAnimalCount: animalCount, canFeedAlone: false });
+  md('ration', { ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start, coGroups: [co('demo-kalb', 120, 11), co('demo-jung', 200, 9)] });
   md('storage', { id: 'fs1', name: 'Fahrsilo 1', kind: 'bunker', capacityFmKg: 600000, weatherExposed: true });
   md('storage', { id: 'fs2', name: 'Fahrsilo 2', kind: 'bunker', capacityFmKg: 400000, weatherExposed: true });
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });
