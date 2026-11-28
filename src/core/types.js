@@ -1,0 +1,129 @@
+// Gemeinsame Typen des Rechenkerns (JSDoc). Diese Datei enthält keinen ausführbaren Code.
+
+/**
+ * @typedef {Object} Feed Futtermittel
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [categoryId]
+ * @property {number} dmFraction TS-Gehalt als Anteil 0–1
+ * @property {boolean} [stockTracked] Lagerführung (Standard: ja)
+ */
+
+/**
+ * @typedef {Object} FeedCategory Futtermittelkategorie, hierarchisch
+ * @property {string} id
+ * @property {string} name
+ * @property {string} [parentId]
+ */
+
+/**
+ * @typedef {Object} FeedGroup Futtergruppe
+ * @property {string} id
+ * @property {string} name
+ * @property {number} animalCount
+ */
+
+/**
+ * Mengenangabe, wie sie eingegeben wurde. Intern wird daraus kg TM pro Tier.
+ * - basis: 'dm' = kg TM, 'fm' = kg FM
+ * - per: 'animal' = pro Tier und Tag, 'group' = für die Gruppe (über referenceAnimalCount),
+ *        'mix1000' = je 1000 kg FM der übrigen Mischung (nur bei Futtermittel-Positionen)
+ * @typedef {Object} AmountSpec
+ * @property {number} value
+ * @property {'dm'|'fm'} basis
+ * @property {'animal'|'group'|'mix1000'} per
+ * @property {number} [referenceAnimalCount] Pflicht bei per = 'group'
+ */
+
+/**
+ * @typedef {Object} FeedRationItem Position mit festem Futtermittel
+ * @property {'feed'} kind
+ * @property {string} id
+ * @property {string} feedId
+ * @property {AmountSpec} amount
+ */
+
+/**
+ * @typedef {Object} CategoryFeedLimit Aktives Futtermittel einer Kategorie-Position
+ * @property {string} feedId
+ * @property {AmountSpec} [min]
+ * @property {AmountSpec} [max]
+ */
+
+/**
+ * @typedef {Object} CategoryRationItem Kategorie-Position: TM-Ziel, aktive Futtermittel, freies Verhältnis
+ * @property {'category'} kind
+ * @property {string} id
+ * @property {string} categoryId
+ * @property {AmountSpec} target Ziel; per 'mix1000' ist hier nicht erlaubt
+ * @property {CategoryFeedLimit[]} feeds
+ * @property {number} [referenceDmFraction] TS-Gehalt zur Umrechnung eines FM-Ziels;
+ *   ohne Angabe der Mittelwert der aktiven Futtermittel
+ */
+
+/**
+ * @typedef {Object} RationBlockItem Ration als Baustein (noch nicht berechnet, nur Typ)
+ * @property {'ration'} kind
+ * @property {string} id
+ * @property {string} rationId
+ * @property {number} share Anteil 0–1
+ */
+
+/** @typedef {FeedRationItem|CategoryRationItem|RationBlockItem} RationItem */
+
+/**
+ * Mengenvorgabe eines Ladeschritts, absolut für eine Fütterung in kg FM.
+ * - fixed ohne fmKg: die ganze Position
+ * - range: Bereich in kg FM
+ * - remainder: Rest der Position nach den vorherigen Schritten derselben Position
+ * @typedef {{type:'fixed', fmKg?:number} | {type:'range', minFmKg:number, maxFmKg:number} | {type:'remainder'}} StepQuantity
+ */
+
+/**
+ * @typedef {Object} LoadLoadStep
+ * @property {'load'} kind
+ * @property {string} id
+ * @property {string} itemId Rationsposition, zu der der Schritt gehört
+ * @property {StepQuantity} quantity
+ */
+
+/**
+ * @typedef {Object} InstructionLoadStep
+ * @property {'instruction'} kind
+ * @property {string} id
+ * @property {string} text
+ */
+
+/**
+ * @typedef {Object} TimerLoadStep
+ * @property {'timer'} kind
+ * @property {string} id
+ * @property {string} label
+ * @property {number} [targetSeconds]
+ * @property {number} [minSeconds]
+ * @property {number} [maxSeconds]
+ */
+
+/** @typedef {LoadLoadStep|InstructionLoadStep|TimerLoadStep} LoadStep */
+
+/**
+ * @typedef {Object} LoadingSequence Beladereihenfolge
+ * @property {boolean} free Ausdrücklich freie Reihenfolge (nur innerhalb von Kategorie-Positionen)
+ * @property {boolean} timing Zeitmessung je Schritt
+ * @property {LoadStep[]} steps
+ */
+
+/**
+ * @typedef {Object} Ration
+ * @property {string} id
+ * @property {string} groupId
+ * @property {string} name
+ * @property {string} validFrom ISO-Datum
+ * @property {string} [validTo] ISO-Datum
+ * @property {number} refusalAllowance Restfutter-Zuschlag als Anteil, z. B. 0.06
+ * @property {number} feedingsPerDay
+ * @property {RationItem[]} items
+ * @property {LoadingSequence} sequence
+ */
+
+export {};

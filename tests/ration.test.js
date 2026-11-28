@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fmToDm, dmToFm, percentToFraction, amountToDmPerAnimal, feedingTargets, rationPerAnimal, validateCategoryItem } from '../src/core/index.js';
+import { feeds, lactatingRation, heiferGrassItem } from './fixtures.js';
+
+const close = (actual, expected, eps = 1e-9) =>
+  assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+
+test('FM ↔ TM über den TS-Gehalt', () => {
+  close(fmToDm(1000, 0.285), 285);
+  close(dmToFm(285, 0.285), 1000);
+  close(percentToFraction(28.5), 0.285);
+  assert.throws(() => fmToDm(100, 0));
+  assert.throws(() => fmToDm(100, 1.2));
+  assert.throws(() => percentToFraction(-5));
+});
+
+test('Mengenangaben werden auf kg TM pro Tier umgerechnet', () => {
+  close(amountToDmPerAnimal({ value: 22, basis: 'dm', per: 'animal' }, 0.3), 22);
+  close(amountToDmPerAnimal({ value: 100, basis: 'fm', per: 'animal' }, 0.3), 30);
+  close(amountToDmPerAnimal({ value: 600, basis: 'dm', per: 'group', referenceAnimalCount: 60 }, 0.3), 10);
+  close(amountToDmPerAnimal({ value: 3000, basis: 'fm', per: 'group', referenceAnimalCount: 60 }, 0.3), 15);
+  assert.throws(() => amountToDmPerAnimal({ value: 600, basis: 'dm', per: 'group' }, 0.3));
+  assert.throws(() => amountToDmPerAnimal({ value: -1, basis: 'dm', per: 'animal' }, 0.3));
+});
+
+test('Referenz-Testfall: Soll der Fütterung vom 09.10.26 (60 Tiere, 6 % Restfutter)', () => {
+  const t = feedingTargets(lactatingRation(), feeds, { animalCount: 60 });
+  close(t.factor, 63.6);
+  const fm = Object.fromEntries(t.items.map((i) => [i.itemId, i.fmKg]));
+  close(fm['i-fhk'], 3.3 * 1.06);
+  close(fm['i-gras'], 2358 * 1.06);
+  close(fm['i-ps'], 840 * 1.06);
+  close(fm['i-af'], 218 * 1.06);
+  // Summe der Einzelwerte 3419,3 kg (die alte App zeigte gerundet 3420) × 1,06
+  close(t.totalFmKg, 3419.3 * 1.06, 1e-6);
+  // TM über den TS-Gehalt, FM unabhängig von den angenommenen TS-Werten
+  close(t.items[1].dmKg, 2358 * 1.06 * 0.285, 1e-6);
+});
+
+test('Das FM-Soll hängt nicht von den angenommenen TS-Gehalten ab', () => {
+  const other = { ...feeds, ps: { ...feeds.ps, dmFraction: 0.3 }, af: { ...feeds.af, dmFraction: 0.85 } };
+  const a = feedingTargets(lactatingRation(), feeds, { animalCount: 60 });
+  const b = feedingTargets(lactatingRation(), other, { animalCount: 60 });
+  close(a.totalFmKg, b.totalFmKg, 1e-6);
+});
+
+test('Ration pro Gruppe für 60 Tiere ergibt bei 50 Tieren 5/6 der Menge', () => {
+  const r60 = feedingTargets(lactatingRation(), feeds, { animalCount: 60, refusalAllowance: 0 });
+  const r50 = feedingTargets(lactatingRation(), feeds, { animalCount: 50, refusalAllowance: 0 });
+  close(r50.totalFmKg / r60.totalFmKg, 5 / 6);
+  close(r60.totalFmKg, 3419.3, 1e-6);
+});
+
+test('Zwei Fütterungen pro Tag halbieren das Soll je Fütterung', () => {
+  const one = feedingTargets(lactatingRation(), feeds, { animalCount: 60 });
+  const two = feedingTargets(lactatingRation(), feeds, { animalCount: 60, feedingsPerDay: 2 });
+  close(two.totalFmKg, one.totalFmKg / 2, 1e-9);
+});
+
+test('Frischhaltekonzentrat je 1000 kg FM Mischung', () => {
+  const ration = lactatingRation();
+  ration.items[0] = { kind: 'feed', id: 'i-fhk', feedId: 'fhk', amount: { value: 1, basis: 'fm', per: 'mix1000' } };
+  const perAnimal = rationPerAnimal(ration, feeds);
+  const others = (2358 + 840 + 218) / 60;
+  close(perAnimal[0].fmKg, others / 1000);
+});
+
+test('Kategorie-Position Aufzuchtrinder ist gültig', () => {
+  const r = validateCategoryItem(heiferGrassItem(), feeds);
+  assert.equal(r.valid, true, r.errors.join('; '));
+  close(r.targetDmKg, 20);
+  close(r.minDmKg, 200 / 30);
+  assert.equal(r.maxDmKg, Infinity);
+});
+
+test('Kategorie-Position mit 650 kg TM Mindestmenge ist ungültig', () => {
+  const r = validateCategoryItem(heiferGrassItem({ min3: 650 }), feeds);
+  assert.equal(r.valid, false);
+  assert.match(r.errors.join(' '), /Mindestmengen/);
+});
+
+test('Kategorie-Position, deren Höchstmengen das Ziel nicht erreichen, ist ungültig', () => {
+  const item = heiferGrassItem({ max5: 250 });
+  item.feeds[1].max = { value: 200, basis: 'dm', per: 'group', referenceAnimalCount: 30 };
+  const r = validateCategoryItem(item, feeds);
+  assert.equal(r.valid, false);
+  assert.match(r.errors.join(' '), /Höchstmengen/);
+});
+
+test('Mindest- und Höchstmengen dürfen in FM angegeben sein', () => {
+  const item = heiferGrassItem();
+  // 200 kg TM aus dem 3. Schnitt mit 38 % TS = 526,3 kg FM
+  item.feeds[1].min = { value: 200 / 0.38, basis: 'fm', per: 'group', referenceAnimalCount: 30 };
+  const r = validateCategoryItem(item, feeds);
+  close(r.minDmKg, 200 / 30, 1e-9);
+});
