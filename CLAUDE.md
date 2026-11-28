@@ -60,7 +60,8 @@ docs/             Konzept und Entscheidungen
      Meldung ab, statt sie falsch zu lesen.
    - Änderungen am gespeicherten Format nur über getestete Migrationen.
    - Ein App-Update wird erst aktiv, wenn keine Fütterung läuft. Eine laufende Fütterung übersteht Neuladen,
-     App-Wechsel und Neustart.
+     App-Wechsel und Neustart. Weil IndexedDB asynchron schreibt, wird die laufende Beladung zusätzlich nach
+     jeder Eingabe synchron in `localStorage` gesichert; beim Start gilt der Stand mit der höheren Revision.
    - Während einer Fütterung bleibt der Bildschirm an (Wake Lock), wo der Browser es kann.
    - Keine externen Dienste, kein Tracking, keine Daten an Dritte. Betriebsdaten kommen nie ins Repository.
 9. **Sprache.** Oberfläche und Dokumentation auf Deutsch. Code, Bezeichner und Commit-Nachrichten auf Englisch,
