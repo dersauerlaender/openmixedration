@@ -19,6 +19,7 @@ import {
   reassignToNextStep,
   evaluateLoading,
   readingAmounts,
+  summarizeLoading,
 } from '../core/index.js';
 import { demoFeeds, demoRation } from './demo-data.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput } from './format.js';
@@ -412,31 +413,29 @@ function renderTimer(s) {
 
 /** @param {any} e @param {any} targets */
 function renderSummary(e, targets) {
-  const rows = targets.items
-    .map((t) => {
-      const steps = e.steps.filter((s) => s.kind === 'load' && s.itemId === t.itemId);
-      const istFm = steps.reduce((sum, s) => sum + s.actualFmKg, 0);
-      const istDm = steps.reduce((sum, s) => sum + s.actualDmKg, 0);
-      const dev = t.fmKg > 0 ? istFm / t.fmKg - 1 : 0;
-      const devDm = t.dmKg > 0 ? istDm / t.dmKg - 1 : 0;
-      return `<tr><td>${esc(itemLabel(t.itemId))}<br><span class="muted small">Soll ${formatKg(t.fmKg)}</span></td><td class="num">${formatKg(istFm)}</td>
-        <td class="num">${formatPercent(dev, true)}</td><td class="num">${formatPercent(devDm, true)}</td></tr>`;
-    })
+  const sum = summarizeLoading(e, targets);
+  const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
+  const pct = (x) => (x === null ? '–' : formatPercent(x, true));
+  const rows = sum.items
+    .map((i) => `<tr><td>${esc(itemLabel(i.itemId))}<br><span class="muted small">Soll ${formatKg(i.targetFmKg)}</span></td>
+        <td class="num">${formatKg(i.actualFmKg)}</td>
+        <td class="num">${signedKg(i.deviationFmKg)}<br><span class="muted small">${pct(i.deviation)}</span></td></tr>`)
     .join('');
-  const devTotal = targets.totalFmKg > 0 ? e.totalFmKg / targets.totalFmKg - 1 : 0;
-  const devTotalDm = targets.totalDmKg > 0 ? e.totalDmKg / targets.totalDmKg - 1 : 0;
+  const t = sum.total;
   const open = e.currentStepId !== undefined;
   return `
     <section class="card">
       <h2>Übersicht</h2>
       <table class="summary">
-        <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
-        <tbody>${rows}
-          <tr class="total"><td>Gesamt<br><span class="muted small">Soll ${formatKg(targets.totalFmKg)}</span></td><td class="num">${formatKg(e.totalFmKg)}</td>
-          <td class="num">${formatPercent(devTotal, true)}</td><td class="num">${formatPercent(devTotalDm, true)}</td></tr>
-        </tbody>
+        <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
+        <tbody>${rows}</tbody>
       </table>
-      <p class="muted">Abweichung vom Soll in FM und TM. Ist TM gesamt ${formatKg(e.totalDmKg)} von ${formatKg(targets.totalDmKg)}.</p>
+      <div class="totals">
+        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${pct(t.deviationFm)}</strong>
+          <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
+        <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${pct(t.deviationDm)}</strong>
+          <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
+      </div>
       ${open
         ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
         : '<button class="primary big" data-action="finish">Beladung beenden</button><p class="muted small">Speichern in der Fütterungshistorie folgt im nächsten Schritt.</p>'}
@@ -573,6 +572,7 @@ topbarActions.addEventListener('click', (ev) => {
 
 function render() {
   if (!state.active) document.body.classList.remove('with-dock');
+  document.body.classList.toggle('loading', !!state.active);
   topbarActions.innerHTML = state.active ? '<button class="topbar-btn" data-action="cancel">Abbrechen</button>' : '';
   app.innerHTML = state.active ? renderLoading() : (state.message ? `<p class="message">${esc(state.message)}</p>` : '') + renderSetup();
   document.querySelector('.chip.current')?.scrollIntoView({ inline: 'center', block: 'nearest' });

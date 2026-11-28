@@ -14,6 +14,7 @@ import {
   evaluateLoading,
   currentStepId,
   classify,
+  summarizeLoading,
 } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation, heiferGrassItem } from './fixtures.js';
 
@@ -311,4 +312,22 @@ test('Rest bis zum Soll je Schritt, beim Bereich bis Unter- und Obergrenze', () 
   session = addReading(session, ration, { id: id(), value: 1453.55, at: at() });
   const s3 = step(evaluateLoading(session, ration, feeds, targets), 's3');
   close(s3.remaining.fmKg, 2358 * 1.06 - 450 - 1000);
+});
+
+test('Übersicht: Abweichung je Futtermittel in kg und %, gesamt in FM und TM', () => {
+  const { ration, targets, session } = loadReference('cumulative');
+  const sum = summarizeLoading(evaluateLoading(session, ration, feeds, targets), targets);
+  const gras = sum.items.find((i) => i.itemId === 'i-gras');
+  close(gras.actualFmKg, 2511);
+  close(gras.deviationFmKg, 2511 - 2358 * 1.06);
+  close(gras.deviation, 2511 / (2358 * 1.06) - 1);
+  const af = sum.items.find((i) => i.itemId === 'i-af');
+  close(af.deviationFmKg, 235 - 218 * 1.06);
+  close(sum.total.actualFmKg, 3634.55);
+  close(sum.total.deviationFmKg, 3634.55 - 3419.3 * 1.06);
+  // Gesamt in TM weicht anders ab als in FM, weil die Futtermittel verschiedene TS-Gehalte haben
+  const dmTarget = 3.3 * 1.06 * 0.9 + 2358 * 1.06 * 0.285 + 840 * 1.06 * 0.22 + 218 * 1.06 * 0.88;
+  const dmActual = 3.55 * 0.9 + 2511 * 0.285 + 885 * 0.22 + 235 * 0.88;
+  close(sum.total.deviationDm, dmActual / dmTarget - 1);
+  assert.notEqual(sum.total.deviationDm.toFixed(4), sum.total.deviationFm.toFixed(4));
 });

@@ -455,3 +455,41 @@ export function evaluateLoading(session, ration, feedsById, targets) {
   const totalDmKg = Object.values(totalsByFeed).reduce((s, v) => s + v.dmKg, 0);
   return { currentStepId: currentStepId(session, ration), steps, totalsByFeed, totalFmKg, totalDmKg, warnings };
 }
+
+/**
+ * Übersicht einer Beladung je Rationsposition und gesamt.
+ * Je Futtermittel sind die prozentualen Abweichungen in FM und TM gleich (gleicher TS-Gehalt);
+ * deshalb gibt es je Position die Abweichung in kg FM und Prozent, und nur für die Summe zusätzlich in TM.
+ * @param {ReturnType<typeof evaluateLoading>} evaluation
+ * @param {ReturnType<typeof import('./ration.js').feedingTargets>} targets
+ */
+export function summarizeLoading(evaluation, targets) {
+  const rel = (actual, target) => (target > 0 ? actual / target - 1 : null);
+  const items = targets.items.map((t) => {
+    const steps = evaluation.steps.filter((s) => s.kind === 'load' && /** @type {any} */ (s).itemId === t.itemId);
+    const actualFmKg = steps.reduce((sum, s) => sum + /** @type {any} */ (s).actualFmKg, 0);
+    const actualDmKg = steps.reduce((sum, s) => sum + /** @type {any} */ (s).actualDmKg, 0);
+    return {
+      itemId: t.itemId,
+      targetFmKg: t.fmKg,
+      actualFmKg,
+      deviationFmKg: actualFmKg - t.fmKg,
+      deviation: rel(actualFmKg, t.fmKg),
+      targetDmKg: t.dmKg,
+      actualDmKg,
+    };
+  });
+  return {
+    items,
+    total: {
+      targetFmKg: targets.totalFmKg,
+      actualFmKg: evaluation.totalFmKg,
+      deviationFmKg: evaluation.totalFmKg - targets.totalFmKg,
+      deviationFm: rel(evaluation.totalFmKg, targets.totalFmKg),
+      targetDmKg: targets.totalDmKg,
+      actualDmKg: evaluation.totalDmKg,
+      deviationDmKg: evaluation.totalDmKg - targets.totalDmKg,
+      deviationDm: rel(evaluation.totalDmKg, targets.totalDmKg),
+    },
+  };
+}
