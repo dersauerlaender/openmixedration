@@ -1,10 +1,13 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { formatKg, formatPercent, devBadge } from './format.js';
-import { perAnimalDay } from '../core/index.js';
+import { perAnimalDay, feedingGroupShares } from '../core/index.js';
 
-/** kg TM je Tier und Tag einer Fütterung @param {any} p */
-const dmPerAnimal = (p) => { const x = p.totals ? perAnimalDay(p.totals.actualDmKg, p) : null; return x === null ? '' : `${formatKg(x)} TM/Tier`; };
+/** Anteil der Hauptgruppe an der Fütterung (mitgefütterte Gruppen und Entladen) @param {any} p */
+const mainShare = (p) => { const s = feedingGroupShares(p); return (s.find((g) => g.groupId === p.groupId) ?? s[0])?.share ?? 1; };
+
+/** kg TM je Tier und Tag einer Fütterung (Hauptgruppe) @param {any} p */
+const dmPerAnimal = (p) => { const x = p.totals ? perAnimalDay(p.totals.actualDmKg * mainShare(p), p) : null; return x === null ? '' : `${formatKg(x)} TM/Tier`; };
 
 /** @param {unknown} text */
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -53,6 +56,15 @@ export function renderFeedingDetail(entry, ui = {}) {
   const t = p.totals;
   // Art der Erfassung richtet sich nach dem Original (eine Korrektur ist immer Ist je Schritt)
   const shovels = event.payload.steps.reduce((n, s) => n + (s.readings?.length ?? 0), 0);
+  const shares = feedingGroupShares(p);
+  const dmFraction = t.actualFmKg > 0 ? t.actualDmKg / t.actualFmKg : 0;
+  const groupRows = shares.length > 1 || p.unloads?.length ? shares.map((g) => {
+    const plan = (p.groups ?? []).find((x) => x.groupId === g.groupId);
+    const dm = perAnimalDay(g.fmKg * dmFraction, { animalCount: g.animalCount, hours: g.hours });
+    return `<tr><td>${esc(g.groupName)}<br><span class="muted small">${g.animalCount} Tiere${plan?.targetFmKg ? ` · Soll ${formatKg(plan.targetFmKg)}` : ''}</span></td><td class="num">${formatKg(g.fmKg)}</td><td class="num">${dm === null ? '–' : formatKg(dm)}</td></tr>`;
+  }).join('') : '';
+  const groupsHtml = groupRows ? `<h3>Gruppen</h3><table class="summary"><thead><tr><th>Gruppe</th><th class="num">FM</th><th class="num">TM/Tier</th></tr></thead><tbody>${groupRows}</tbody></table>
+    ${p.unloads?.length ? `<p class="muted small">${p.unloads.length} Entlade-Eingaben${p.wagonRemainderFmKg > 0.5 ? ` · ${formatKg(p.wagonRemainderFmKg)} blieben im Wagen` : ''}</p>` : '<p class="muted small">Ohne erfasstes Entladen nach dem Soll der Gruppen verteilt.</p>'}` : '';
   return `
     <section class="card">
       <h2>${esc(p.rationName)}</h2>
@@ -65,13 +77,14 @@ export function renderFeedingDetail(entry, ui = {}) {
         <tbody>${rows}</tbody>
       </table>
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${esc(dmPerAnimal(p).replace(' TM/Tier', '') || '–')}</strong>
-        <span class="muted small">Soll ${esc(formatKg(perAnimalDay(t.targetDmKg, p) ?? 0))} · vorgelegt, mit Restfutter-Zuschlag</span></div>
+        <span class="muted small">${shares.length > 1 ? `${esc(shares.find((g) => g.groupId === p.groupId)?.groupName ?? '')} · ` : ''}Soll ${esc(formatKg(perAnimalDay(t.targetDmKg * ((p.groups?.[0]?.targetFmKg ?? t.targetFmKg) / (t.targetFmKg || 1)), p) ?? 0))} · vorgelegt, mit Restfutter-Zuschlag</span></div>
       <div class="totals">
         <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
+      ${groupsHtml}
       ${voided ? '' : `${ui.canCorrect ? `<button class="secondary big" data-action="correct-feeding" data-id="${esc(event.id)}">Korrigieren</button>` : ''}
         <button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}
     </section>`;

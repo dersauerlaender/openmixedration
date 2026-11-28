@@ -1,0 +1,187 @@
+// Mitfüttern mehrerer Gruppen mit derselben Ration und Entladen je Gruppe
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  groupTargets, startUnloading, addUnloadReading, undoLastUnload, evaluateUnloading, feedingGroupShares,
+  activeRation, rationGroupIds, makeEvent, EVENT_TYPES, feedingReport, buildManualFeedingPayload, validateRation,
+} from '../src/core/index.js';
+import { feeds, lactatingRation } from './fixtures.js';
+
+const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+const at = (s) => `2026-11-28T06:30:${String(s).padStart(2, '0')}.000Z`;
+let n = 0;
+const id = () => `0194b000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+
+const groups = [
+  { groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 },
+  { groupId: 'g-kalb', animalCount: 2, refusalAllowance: 0 },
+  { groupId: 'g-jung', animalCount: 3, refusalAllowance: 0.1 },
+];
+
+test('Eine Ration für mehrere Gruppen: aktiv für jede ihrer Gruppen', () => {
+  const r = { ...lactatingRation(), groupIds: ['g-lakt', 'g-kalb', 'g-jung'] };
+  assert.deepEqual(rationGroupIds(r), ['g-lakt', 'g-kalb', 'g-jung']);
+  assert.deepEqual(rationGroupIds(lactatingRation()), ['g-lakt']);
+  for (const g of ['g-lakt', 'g-kalb', 'g-jung']) assert.equal(activeRation({ r }, g, '2026-11-28')?.id, 'r-lakt');
+  const gs = { 'g-lakt': { id: 'g-lakt', name: 'L' }, 'g-kalb': { id: 'g-kalb', name: 'K' } };
+  assert.match(validateRation({ ...r, groupIds: ['g-lakt', 'weg'] }, feeds, gs).join(), /Gruppe/);
+  assert.deepEqual(validateRation({ ...r, groupIds: ['g-lakt', 'g-kalb'] }, feeds, gs), []);
+});
+
+test('groupTargets: Soll je Gruppe mit eigener Tierzahl und eigenem Restfutter, Summe = Beladung', () => {
+  const t = groupTargets(lactatingRation(), feeds, groups, 24);
+  const perAnimalFm = 3419.3 / 60;
+  close(t.groups[0].targetFmKg, perAnimalFm * 60 * 1.06);
+  close(t.groups[1].targetFmKg, perAnimalFm * 2);
+  close(t.groups[2].targetFmKg, perAnimalFm * 3 * 1.1);
+  close(t.total.totalFmKg, t.groups.reduce((s, g) => s + g.targetFmKg, 0));
+  // je Futtermittel aufsummiert
+  close(t.total.items.find((i) => i.itemId === 'i-gras').fmKg, (2358 / 60) * (60 * 1.06 + 2 + 3 * 1.1));
+});
+
+/** Beladung fertig mit 3700 kg auf der Waage (einfache Waage), Soll je Gruppe aus groupTargets */
+function unloadSession() {
+  const t = groupTargets(lactatingRation(), feeds, groups, 24);
+  return startUnloading({ scaleMode: 'cumulative', startReading: 3700, loadedFmKg: 3700, groups: t.groups.map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg })) });
+}
+
+test('Entladen: Soll je Gruppe als Anteil an der tatsächlich geladenen Menge, „Entladen bis“ vom Waagenstand', () => {
+  let s = unloadSession();
+  const e0 = evaluateUnloading(s);
+  const share = (gi) => e0.groups[gi].targetFmKg / 3700;
+  close(e0.groups.reduce((x, g) => x + g.targetFmKg, 0), 3700);
+  close(e0.groups[1].unloadUntil, 3700 - e0.groups[1].targetFmKg);
+  // Kälber: Waage zeigt danach 3585
+  s = addUnloadReading(s, { id: id(), groupId: 'g-kalb', value: 3585, at: at(1) });
+  let e = evaluateUnloading(s);
+  close(e.groups[1].unloadedFmKg, 115);
+  close(e.wagonFmKg, 3585);
+  // Laktierende in zwei Teilen
+  s = addUnloadReading(s, { id: id(), groupId: 'g-lakt', value: 2000, at: at(2) });
+  s = addUnloadReading(s, { id: id(), groupId: 'g-lakt', value: 150, at: at(3) });
+  e = evaluateUnloading(s);
+  close(e.groups[0].unloadedFmKg, 3585 - 150);
+  // Rinder jung: Soll ist der Anteil, „Entladen bis“ vom aktuellen Stand
+  close(e.groups[2].unloadUntil, 150 - share(2) * 3700);
+  s = addUnloadReading(s, { id: id(), groupId: 'g-jung', value: 0, at: at(4) });
+  e = evaluateUnloading(s);
+  close(e.wagonFmKg, 0);
+  close(e.unloadedFmKg, 3700);
+  assert.equal(e.groups[2].suggestion !== undefined, true);
+  // Rückgängig
+  s = undoLastUnload(s);
+  close(evaluateUnloading(s).wagonFmKg, 150);
+  assert.throws(() => addUnloadReading(s, { id: id(), groupId: 'weg', value: 10, at: at(5) }), /Gruppe/);
+});
+
+test('Entladen mit Additionswaage: Wert = entladene Menge seit dem Nullstellen je Gruppe', () => {
+  let s = startUnloading({ scaleMode: 'perStep', startReading: 0, loadedFmKg: 1000, groups: [{ groupId: 'a', targetFmKg: 600 }, { groupId: 'b', targetFmKg: 400 }] });
+  s = addUnloadReading(s, { id: id(), groupId: 'a', value: 300, at: at(1) });
+  s = addUnloadReading(s, { id: id(), groupId: 'a', value: 590, at: at(2) });
+  s = addUnloadReading(s, { id: id(), groupId: 'b', value: 380, at: at(3) });
+  const e = evaluateUnloading(s);
+  close(e.groups[0].unloadedFmKg, 590);
+  close(e.groups[1].unloadedFmKg, 380);
+  close(e.wagonFmKg, 30); // bleibt im Wagen
+  close(e.groups[1].unloadUntil, 400); // Additionswaage: Ziel = Soll der Gruppe
+});
+
+test('feedingGroupShares: Anteile aus den Entladungen; alte Fütterungen ohne Entladen gehen ganz an die Gruppe', () => {
+  assert.deepEqual(feedingGroupShares({ groupId: 'g', groupName: 'L', animalCount: 60, hours: 24, totals: { actualFmKg: 1000 } }).map((x) => [x.groupId, x.share]), [['g', 1]]);
+  const p = {
+    groupId: 'g-lakt', hours: 24, totals: { actualFmKg: 1000 },
+    groups: [{ groupId: 'g-lakt', groupName: 'L', animalCount: 60 }, { groupId: 'g-kalb', groupName: 'K', animalCount: 2 }],
+    unloads: [{ groupId: 'g-kalb', fmKg: 100 }, { groupId: 'g-lakt', fmKg: 880 }],
+  };
+  const s = feedingGroupShares(p);
+  assert.deepEqual(s.map((x) => [x.groupId, x.share, x.animalCount]), [['g-lakt', 0.88, 60], ['g-kalb', 0.1, 2]]);
+});
+
+test('Auswertung: jede Gruppe bekommt ihre entladene Menge mit der Zusammensetzung der Mischung', () => {
+  const r = lactatingRation();
+  const p = buildManualFeedingPayload({ ration: r, feedsById: feeds, groupName: 'Laktierende', setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24 }, amounts: { s1: 640, s2: 3.55, s3: 1871, s4: 885, s5: 235 }, completedAt: at(0), newId: id });
+  // 3634,55 kg geladen: 120 kg an die Kälber, 200 kg an Rinder jung, Rest an die Laktierenden, 14,55 kg bleiben im Wagen
+  p.groups = [{ groupId: 'g-lakt', groupName: 'Laktierende', animalCount: 60, refusalAllowance: 0.06 }, { groupId: 'g-kalb', groupName: 'Kälber', animalCount: 2, refusalAllowance: 0 }, { groupId: 'g-jung', groupName: 'Rinder jung', animalCount: 3, refusalAllowance: 0.1 }];
+  p.unloads = [{ groupId: 'g-kalb', fmKg: 120 }, { groupId: 'g-lakt', fmKg: 3300 }, { groupId: 'g-jung', fmKg: 200 }];
+  const e = makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: at(0), recordedAt: at(0), payload: p });
+  const rep = feedingReport([e], { from: '2026-11-28', to: '2026-11-28' });
+  const dmTotal = p.totals.actualDmKg;
+  close(rep.byGroup['g-kalb'].dmKg, dmTotal * (120 / 3634.55));
+  close(rep.byGroup['g-kalb'].dmPerAnimalDay, (dmTotal * (120 / 3634.55)) / 2);
+  close(rep.byGroup['g-lakt'].fmPerAnimalDay, 3300 / 60);
+  close(rep.byGroup['g-jung'].animalDays, 3);
+  // Filter auf eine mitgefütterte Gruppe
+  const kalb = feedingReport([e], { from: '2026-11-28', to: '2026-11-28', groupId: 'g-kalb' });
+  assert.equal(kalb.feedingCount, 1);
+  close(kalb.totals.fmKg, 120);
+  close(kalb.byFeed.gras2.fmKg, 2511 * (120 / 3634.55));
+});
+
+test('Gespeicherte Fütterung enthält Gruppen, Entladungen mit Menge und den Rest im Wagen', async () => {
+  const { startLoading, addReading, completeStep, startTimer, stopTimer, buildFeedingCompletedPayload } = await import('../src/core/index.js');
+  const ration = { ...lactatingRation(), groupIds: ['g-lakt', 'g-kalb'] };
+  let s = startLoading({ scaleMode: 'cumulative' });
+  s = completeStep(addReading(s, ration, { id: 'a', value: 640, at: at(1) }), ration, 's1', at(2));
+  s = completeStep(addReading(s, ration, { id: 'b', kind: 'direct', value: 3.55, at: at(3) }), ration, 's2', at(4));
+  s = completeStep(addReading(s, ration, { id: 'c', value: 2514.55, at: at(5) }), ration, 's3', at(6));
+  s = completeStep(addReading(s, ration, { id: 'd', value: 3399.55, at: at(7) }), ration, 's4', at(8));
+  s = completeStep(addReading(s, ration, { id: 'e', value: 3634.55, at: at(9) }), ration, 's5', at(10));
+  s = completeStep(s, ration, 's6', at(11));
+  s = stopTimer(startTimer(s, ration, 's7', at(12)), ration, 's7', at(13));
+  let u = startUnloading({ scaleMode: 'cumulative', startReading: 3634.55, loadedFmKg: 3634.55, groups: [{ groupId: 'g-lakt', targetFmKg: 3500 }, { groupId: 'g-kalb', targetFmKg: 120 }] });
+  u = addUnloadReading(u, { id: 'u1', groupId: 'g-kalb', value: 3514.55, at: at(20) });
+  u = addUnloadReading(u, { id: 'u2', groupId: 'g-lakt', value: 30, at: at(21) });
+  const p = buildFeedingCompletedPayload({
+    ration, feedsById: feeds, groupName: 'Laktierende', session: s, startedAt: at(0), completedAt: at(22),
+    setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative', startReading: 0 },
+    groups: [{ groupId: 'g-lakt', groupName: 'Laktierende', animalCount: 60, refusalAllowance: 0.06 }, { groupId: 'g-kalb', groupName: 'Kälber', animalCount: 2, refusalAllowance: 0 }],
+    unloading: u,
+  });
+  assert.deepEqual(p.unloads.map((x) => [x.groupId, Math.round(x.fmKg * 100) / 100]), [['g-kalb', 120], ['g-lakt', 3484.55]]);
+  close(p.wagonRemainderFmKg, 30);
+  // Soll der Beladung = Summe aller Gruppen
+  const t = groupTargets(ration, feeds, [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }, { groupId: 'g-kalb', animalCount: 2, refusalAllowance: 0 }], 24);
+  close(p.totals.targetFmKg, t.total.totalFmKg);
+  assert.equal(p.groups.length, 2);
+  // Anteile daraus
+  const shares = feedingGroupShares(p);
+  close(shares.find((x) => x.groupId === 'g-kalb').share, 120 / 3634.55);
+});
+
+test('feedingGroupShares: mitgefüttert ohne Entladen wird nach dem Soll der Gruppen verteilt', () => {
+  const p = {
+    groupId: 'g-lakt', hours: 24, totals: { actualFmKg: 1100 },
+    groups: [{ groupId: 'g-lakt', groupName: 'L', animalCount: 60, targetFmKg: 900 }, { groupId: 'g-kalb', groupName: 'K', animalCount: 2, targetFmKg: 100 }],
+  };
+  const s = feedingGroupShares(p);
+  assert.deepEqual(s.map((x) => [x.groupId, x.animalCount]), [['g-lakt', 60], ['g-kalb', 2]]);
+  close(s[0].share, 0.9); close(s[1].fmKg, 110);
+});
+
+test('Gespeicherte Fütterung mit mitgefütterten Gruppen enthält das Soll je Gruppe', async () => {
+  const { startLoading, addReading, completeStep, startTimer, stopTimer, buildFeedingCompletedPayload } = await import('../src/core/index.js');
+  const ration = lactatingRation();
+  let s = startLoading({ scaleMode: 'cumulative' });
+  s = completeStep(addReading(s, ration, { id: 'a', value: 640, at: at(1) }), ration, 's1', at(2));
+  s = completeStep(addReading(s, ration, { id: 'b', kind: 'direct', value: 3.55, at: at(3) }), ration, 's2', at(4));
+  s = completeStep(addReading(s, ration, { id: 'c', value: 2514.55, at: at(5) }), ration, 's3', at(6));
+  s = completeStep(addReading(s, ration, { id: 'd', value: 3399.55, at: at(7) }), ration, 's4', at(8));
+  s = completeStep(addReading(s, ration, { id: 'e', value: 3634.55, at: at(9) }), ration, 's5', at(10));
+  s = completeStep(s, ration, 's6', at(11));
+  s = stopTimer(startTimer(s, ration, 's7', at(12)), ration, 's7', at(13));
+  const setup = { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative' };
+  const p = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: 'Laktierende', setup, session: s, startedAt: at(0), completedAt: at(14), groups });
+  const t = groupTargets(ration, feeds, groups, 24);
+  close(p.groups[1].targetFmKg, t.groups[1].targetFmKg);
+  close(p.totals.targetFmKg, t.total.totalFmKg);
+  assert.equal(p.unloads, undefined);
+});
+
+test('carryOverGroups: Korrektur behält Gruppen und Entladungen, der Rest im Wagen wird neu berechnet', async () => {
+  const { carryOverGroups } = await import('../src/core/index.js');
+  const original = { groups: [{ groupId: 'a', targetFmKg: 900 }, { groupId: 'b', targetFmKg: 100 }], unloads: [{ groupId: 'b', fmKg: 100 }, { groupId: 'a', fmKg: 880 }], wagonRemainderFmKg: 20 };
+  const r = carryOverGroups(original, { totals: { actualFmKg: 1050 } });
+  assert.deepEqual(r.groups, original.groups);
+  close(r.wagonRemainderFmKg, 70);
+  assert.deepEqual(carryOverGroups({}, { totals: { actualFmKg: 5 } }), { totals: { actualFmKg: 5 } });
+});

@@ -2,6 +2,7 @@
 
 import { feedingTargets } from './ration.js';
 import { evaluateLoading, readingAmounts, summarizeLoading, sessionFeeds } from './loading.js';
+import { unloadAmounts, groupTargets } from './unloading.js';
 import { fmToDm } from './units.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
@@ -93,10 +94,16 @@ export function buildFeedingCompletedPayload(input) {
     dmChanges.push({ feedId: c.feedId, from, to: c.dmFraction, at: c.at });
     current[c.feedId] = c.dmFraction;
   }
-  const targets = feedingTargets(ration, feedsById, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
+  // Mit mitgefütterten Gruppen ist das Soll die Summe aller Gruppen
+  const perGroup = input.groups && input.groups.length > 1 ? groupTargets(ration, feedsById, input.groups, setup.hours) : undefined;
+  const targets = perGroup
+    ? perGroup.total
+    : feedingTargets(ration, feedsById, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
   const evaluation = evaluateLoading(session, ration, feedsById, targets);
   if (evaluation.currentStepId !== undefined) throw new Error('Die Beladung hat noch offene Schritte');
   const summary = summarizeLoading(evaluation, targets);
+  const unloadAmountsById = input.unloading ? unloadAmounts(input.unloading) : new Map();
+  const unloads = (input.unloading?.readings ?? []).map((r) => ({ id: r.id, groupId: r.groupId, at: r.at, value: r.value, fmKg: unloadAmountsById.get(r.id) ?? 0 }));
   const amounts = readingAmounts(session);
 
   /** @type {Record<string, {name:string, dmFraction:number}>} */
@@ -143,6 +150,10 @@ export function buildFeedingCompletedPayload(input) {
     steps,
     dmChanges: dmChanges.length ? dmChanges : undefined,
     batches: session.batchChoice && Object.keys(session.batchChoice).length ? session.batchChoice : undefined,
+    // Mitgefütterte Gruppen und Entladen (ohne Entladen geht alles an die Hauptgruppe)
+    groups: input.groups?.length ? input.groups.map((g, i) => ({ ...g, targetFmKg: perGroup?.groups[i].targetFmKg ?? summary.total.targetFmKg })) : undefined,
+    unloads: unloads.length ? unloads : undefined,
+    wagonRemainderFmKg: input.unloading ? summary.total.actualFmKg - unloads.reduce((s, u) => s + u.fmKg, 0) : undefined,
     totals: summary.total,
   }));
 }

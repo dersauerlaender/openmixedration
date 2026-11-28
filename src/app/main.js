@@ -74,7 +74,17 @@ import {
   withdrawalMode,
   journalEntries,
   filterJournal,
+  groupTargets,
+  startUnloading,
+  addUnloadReading,
+  correctUnloadReading,
+  undoLastUnload,
+  evaluateUnloading,
+  unloadAmounts,
+  feedingGroupShares,
+  carryOverGroups,
 } from '../core/index.js';
+import { renderUnload, renderUnloadSummary, renderCoGroups } from './unload-view.js';
 import { renderJournal, renderJournalList } from './journal-view.js';
 import { PRESETS } from './report-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
@@ -119,6 +129,7 @@ let feeds = {};
  * @property {'cumulative'|'perStep'} scaleMode
  * @property {number} startReading
  * @property {string} [groupId]
+ * @property {string[]} [coGroups] eingeschaltete mitgefütterte Gruppen
  */
 
 /**
@@ -129,8 +140,11 @@ let feeds = {};
  * @property {import('../core/types.js').Ration} [ration] Stand der Ration beim Start
  * @property {Record<string, import('../core/types.js').Feed>} [feeds] Stand der Futtermittel beim Start
  * @property {string} [groupName]
+ * @property {{groupId:string, groupName:string, animalCount:number, refusalAllowance:number}[]} [groups] Hauptgruppe und mitgefütterte Gruppen
+ * @property {'load'|'unload'|'unloadDone'} [phase]
+ * @property {import('../core/unloading.js').UnloadSession} [unload]
  * @property {import('../core/loading.js').LoadingSession} session
- * @property {{input:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string}} ui
+ * @property {{input:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, unloadGroupId?:string, editingUnloadId?:string}} ui
  */
 
 /**
@@ -253,7 +267,8 @@ function syncContext() {
   feeds = allFeeds();
   const groups = activeEntities(state.master.feedGroup);
   if (!groups.some((g) => g.id === state.setup.groupId)) {
-    const first = groups.find((g) => rationOfGroup(g.id)) ?? groups[0];
+    // Bevorzugt die Hauptgruppe einer Ration, nicht eine mitgefütterte Gruppe
+    const first = groups.find((g) => rationOfGroup(g.id)?.groupId === g.id) ?? groups.find((g) => rationOfGroup(g.id)) ?? groups[0];
     if (first) applyGroupDefaults(first.id);
     else state.setup.groupId = undefined;
   }
@@ -269,9 +284,107 @@ function itemLabel(itemId, feedId) {
   return `${state.master.feedCategory[item.categoryId]?.name ?? 'Kategorie'} (frei)`;
 }
 
-/** @param {Setup} setup */
-function targetsFor(setup) {
+/**
+ * Soll der Beladung; mit mitgefütterten Gruppen die Summe aller Gruppen.
+ * @param {Setup} setup @param {{groupId:string, animalCount:number, refusalAllowance:number}[]} [groups]
+ */
+function targetsFor(setup, groups) {
+  if (groups && groups.length > 1) return groupTargets(ration, feeds, groups, setup.hours).total;
   return feedingTargets(ration, feeds, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
+}
+
+/** Gruppen, die dieselbe (heute gültige) Ration wie die gewählte Gruppe bekommen */
+function coGroupCandidates() {
+  if (!ration) return [];
+  return activeEntities(state.master.feedGroup).filter((g) => g.id !== state.setup.groupId && rationOfGroup(g.id)?.id === ration.id);
+}
+
+/** Einstellungen einer mitgefütterten Gruppe (gemerkt oder aus Gruppe und Ration) @param {string} groupId */
+function coGroupValues(groupId) {
+  const saved = state.setupByGroup[groupId];
+  return {
+    animalCount: saved?.animalCount ?? state.master.feedGroup[groupId]?.animalCount ?? 0,
+    refusalAllowance: saved?.refusalAllowance ?? ration?.refusalAllowance ?? 0,
+  };
+}
+
+/** Hauptgruppe und eingeschaltete mitgefütterte Gruppen für die nächste Beladung */
+function setupGroups() {
+  const s = state.setup;
+  const main = { groupId: s.groupId ?? '', groupName: state.master.feedGroup[s.groupId ?? '']?.name ?? '', animalCount: s.animalCount, refusalAllowance: s.refusalAllowance };
+  const ids = coGroupCandidates().map((g) => g.id).filter((id) => (s.coGroups ?? []).includes(id));
+  return [main, ...ids.map((id) => ({ groupId: id, groupName: state.master.feedGroup[id]?.name ?? '', ...coGroupValues(id) }))];
+}
+
+/**
+ * Anteil der Hauptgruppe am Soll der Beladung (1 ohne mitgefütterte Gruppen).
+ * @param {{groupId:string, animalCount:number, refusalAllowance:number}[] | undefined} groups @param {number} hours
+ */
+function mainGroupShare(groups, hours) {
+  if (!groups || groups.length < 2 || !ration) return 1;
+  const gt = groupTargets(ration, feeds, groups, hours);
+  return gt.total.totalFmKg > 0 ? gt.groups[0].targetFmKg / gt.total.totalFmKg : 1;
+}
+
+/** Geänderte Tierzahlen beim Start in die Stammdaten der Gruppen übernehmen @param {{groupId:string, animalCount:number}[]} groups */
+function updateAnimalCounts(groups) {
+  const changes = groups.filter((g) => { const m = state.master.feedGroup[g.groupId]; return m && m.animalCount !== g.animalCount; });
+  if (!changes.length) return;
+  (async () => {
+    for (const g of changes) { const before = state.master.feedGroup[g.groupId]; await saveMasterData('feedGroup', before, { ...before, animalCount: g.animalCount }); }
+    await reloadEvents();
+  })().catch((err) => update(() => { state.message = `Tierzahl konnte nicht in den Stammdaten gespeichert werden: ${err}`; }));
+}
+
+/**
+ * Waagenstand nach dem Laden (einfache Waage): letzter Waagenstand plus danach direkt zugegebene Mengen.
+ * @param {Active} a
+ */
+function scaleAfterLoading(a) {
+  const amounts = readingAmounts(a.session);
+  let scale = a.session.startReading ?? 0;
+  for (const r of a.session.readings) {
+    if (r.kind === 'direct') scale += amounts.get(r.id) ?? 0;
+    else scale = r.value;
+  }
+  return scale;
+}
+
+/** Entladen beginnen (oder fortsetzen, wenn schon begonnen) @param {Active} a */
+function beginUnloading(a) {
+  if (!a.unload) {
+    const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
+    const groups = a.groups?.length ? a.groups : [{ groupId: a.setup.groupId ?? '', groupName: a.groupName ?? '', animalCount: a.setup.animalCount, refusalAllowance: a.setup.refusalAllowance }];
+    const gt = groupTargets(ration, feeds, groups, a.setup.hours);
+    a.unload = startUnloading({ scaleMode: a.setup.scaleMode, startReading: a.setup.scaleMode === 'cumulative' ? scaleAfterLoading(a) : 0, loadedFmKg: sum.total.actualFmKg,
+      groups: gt.groups.map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg })) });
+    a.groups = groups;
+  }
+  a.phase = 'unload';
+  a.ui = { input: '', unloadGroupId: a.ui.unloadGroupId ?? a.unload.groups[0]?.groupId };
+  window.scrollTo(0, 0);
+}
+
+/** Entladen anzeigen */
+function renderUnloadPhase() {
+  const a = /** @type {Active} */ (state.active);
+  const u = /** @type {import('../core/unloading.js').UnloadSession} */ (a.unload);
+  const ev = evaluateUnloading(u);
+  const groups = Object.fromEntries((a.groups ?? []).map((g) => [g.groupId, { groupName: g.groupName || state.master.feedGroup[g.groupId]?.name || '?', animalCount: g.animalCount }]));
+  const nav = `<nav class="chips"><button class="chip" data-action="back-to-load" aria-label="Zurück zur Beladung">← Beladung</button>
+    <button class="chip ${a.phase === 'unload' ? 'current' : ''}" data-action="resume-unload">Entladen</button>
+    <button class="chip ${a.phase === 'unloadDone' ? 'current' : ''}" data-action="finish-unload" aria-label="Übersicht Entladen">Σ</button></nav>`;
+  const msg = state.message ? `<p class="message">${esc(state.message)}</p>` : '';
+  if (a.phase === 'unloadDone') {
+    document.body.classList.remove('with-dock');
+    const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
+    const dmFraction = sum.total.actualFmKg > 0 ? sum.total.actualDmKg / sum.total.actualFmKg : 0;
+    return nav + msg + renderUnloadSummary(ev, { groups, dmFraction, hours: a.setup.hours });
+  }
+  document.body.classList.add('with-dock');
+  const { body, dock } = renderUnload(ev, { groups, selected: a.ui.unloadGroupId ?? u.groups[0]?.groupId, input: a.ui.input, editingId: a.ui.editingUnloadId,
+    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), hours: a.setup.hours });
+  return nav + msg + body + dock;
 }
 
 // ---------- Speichern ----------
@@ -340,7 +453,11 @@ function renderSetup() {
       <p class="message">Für diese Gruppe gibt es heute keine gültige Ration.</p>
       <button class="primary big" data-action="new-ration" data-group="${esc(s.groupId ?? '')}">Ration anlegen</button></section>`;
   }
-  const t = targetsFor(s);
+  const sg = setupGroups();
+  const t = targetsFor(s, sg);
+  const perGroup = sg.length > 1 ? groupTargets(ration, feeds, sg, s.hours) : undefined;
+  const coHtml = renderCoGroups(coGroupCandidates(), s.coGroups ?? [], Object.fromEntries(coGroupCandidates().map((g) => [g.id, coGroupValues(g.id)])),
+    Object.fromEntries((perGroup?.groups ?? []).map((g) => [g.groupId, g.targetFmKg])));
   const next = new Date(Date.now() + s.hours * 3600_000);
   const last = lastFeedingOf(s.groupId ?? '');
   // Ist der letzten Fütterung je Position (gleiche Position oder gleiches Futtermittel)
@@ -348,7 +465,9 @@ function renderSetup() {
     const x = last?.items?.find((i) => i.itemId === it.itemId) ?? (it.feedId ? last?.items?.find((i) => i.feedId === it.feedId) : undefined);
     return x ? `<br><span class="hint">zuletzt ${formatTarget(x.actualFmKg, SCALE_STEP)}</span>` : '';
   };
-  const perAnimal = (kg) => { const x = perAnimalDay(kg, s); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
+  // TM je Tier der Hauptgruppe (bei Mitfüttern: Anteil der Hauptgruppe am Soll)
+  const mainShare = perGroup ? perGroup.groups[0].targetFmKg / perGroup.total.totalFmKg : 1;
+  const perAnimal = (kg) => { const x = perAnimalDay(kg * mainShare, s); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
   const rows = t.items
     .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, SCALE_STEP)}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
     .join('');
@@ -361,6 +480,7 @@ function renderSetup() {
       <button class="primary big start-top" data-action="start">Beladung starten</button>
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
       ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
+      ${coHtml}
       <div class="field">
         <span class="label">Fütterung für</span>
         <div class="segmented hours">
@@ -385,7 +505,7 @@ function renderSetup() {
             <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">zuletzt ${formatKg(lastDm)}</span>` : ''}</td></tr>
         </tbody>
       </table>
-      <p class="muted small">TM je Tier und Tag, wie vorgelegt (mit Restfutter-Zuschlag).</p>
+      <p class="muted small">TM je Tier und Tag${perGroup ? ` für ${esc(sg[0].groupName)}` : ''}, wie vorgelegt (mit Restfutter-Zuschlag).${perGroup ? ` FM gesamt für alle Gruppen: ${perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, SCALE_STEP)}`).join(', ')}.` : ''}</p>
     </section>
     `;
 }
@@ -405,7 +525,7 @@ function stepper(label, value, key, hint = '') {
 
 /** @param {Active} a */
 function evaluate(a) {
-  const targets = targetsFor(a.setup);
+  const targets = targetsFor(a.setup, a.groups);
   const e = evaluateLoading(a.session, ration, feeds, targets);
   const summary = a.ui.viewStepId === 'Σ' || (a.ui.viewStepId === undefined && e.currentStepId === undefined);
   const shownId = summary ? undefined : a.ui.viewStepId ?? e.currentStepId;
@@ -417,6 +537,7 @@ let lastShownStep = '';
 
 function renderLoading() {
   const a = /** @type {Active} */ (state.active);
+  if (a.phase === 'unload' || a.phase === 'unloadDone') return renderUnloadPhase();
   const { targets, e, summary, shown } = evaluate(a);
   document.body.classList.toggle('with-dock', !!shown);
   // Neuer Schritt: oben anfangen, damit Chips und Ziel nicht unter der Kopfleiste liegen
@@ -690,6 +811,9 @@ function renderSummary(e, targets) {
     .join('');
   const t = sum.total;
   const open = e.currentStepId !== undefined;
+  const act = state.active;
+  const share = mainGroupShare(act?.groups, (act?.setup ?? state.setup).hours);
+  const multi = (act?.groups?.length ?? 0) > 1;
   return `
     <section class="card">
       <h2>Übersicht</h2>
@@ -697,8 +821,8 @@ function renderSummary(e, targets) {
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg, state.active?.setup ?? state.setup) ?? 0)}</strong>
-        <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg, state.active?.setup ?? state.setup) ?? 0)}</span></div>
+      <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
+        <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${multi ? ` · ${esc(act?.groups?.[0]?.groupName ?? '')}, wenn nach Soll entladen` : ''}</span></div>
       <div class="totals">
         <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
@@ -707,7 +831,9 @@ function renderSummary(e, targets) {
       </div>
       ${open
         ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
-        : '<button class="primary big" data-action="finish">Fütterung speichern</button>'}
+        : multi
+          ? '<button class="primary big" data-action="start-unload">Weiter zum Entladen</button>'
+          : '<button class="primary big" data-action="finish">Fütterung speichern</button><button class="secondary big" data-action="start-unload">Entladen erfassen (Rest im Wagen)</button>'}
     </section>`;
 }
 
@@ -836,13 +962,24 @@ function handle(el) {
     case 'refusal-dec': return update(() => { s.refusalAllowance = Math.max(-0.5, Math.round((s.refusalAllowance - 0.01) * 100) / 100); });
     case 'refusal-inc': return update(() => { s.refusalAllowance = Math.round((s.refusalAllowance + 0.01) * 100) / 100; });
     case 'hours': return update(() => { s.hours = Number(el.dataset.value); });
+    case 'co-animals-dec': case 'co-animals-inc': case 'co-refusal-dec': case 'co-refusal-inc': return update(() => {
+      const g = el.dataset.group ?? '';
+      const v = coGroupValues(g);
+      if (action === 'co-animals-dec') v.animalCount = Math.max(0, v.animalCount - 1);
+      if (action === 'co-animals-inc') v.animalCount += 1;
+      if (action === 'co-refusal-dec') v.refusalAllowance = Math.max(-0.5, Math.round((v.refusalAllowance - 0.01) * 100) / 100);
+      if (action === 'co-refusal-inc') v.refusalAllowance = Math.round((v.refusalAllowance + 0.01) * 100) / 100;
+      state.setupByGroup[g] = { ...(state.setupByGroup[g] ?? { hours: s.hours, scaleMode: s.scaleMode }), ...v };
+    });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start':
       return update(() => {
         if (!ration) throw new Error('Keine gültige Ration');
         window.scrollTo(0, 0);
-        state.active = { setup: { ...s }, ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
+        const groups = setupGroups();
+        state.active = { setup: { ...s }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(), session: startLoading({ scaleMode: s.scaleMode, startReading: s.startReading }), ui: { input: '' } };
         keepScreenOn(true);
+        updateAnimalCounts(groups);
       });
   }
 
@@ -851,7 +988,38 @@ function handle(el) {
   const { e, shown } = evaluate(a);
   const lastId = shown?.readingIds?.at(-1);
 
+  if (a.phase === 'unload' || a.phase === 'unloadDone') {
+    const u = /** @type {import('../core/unloading.js').UnloadSession} */ (a.unload);
+    switch (action) {
+      case 'ok':
+        return update(() => {
+          const value = parseInput(a.ui.input);
+          if (!Number.isFinite(value)) throw new Error('Bitte eine Zahl eingeben');
+          if (a.ui.editingUnloadId) { a.unload = correctUnloadReading(u, a.ui.editingUnloadId, value); a.ui.editingUnloadId = undefined; }
+          else a.unload = addUnloadReading(u, { id: uuidv7(), groupId: a.ui.unloadGroupId ?? u.groups[0].groupId, value, at: now() });
+          a.ui.input = '';
+        });
+      case 'select-unload-group': return update(() => { a.ui.unloadGroupId = el.dataset.group; a.ui.editingUnloadId = undefined; a.ui.input = ''; });
+      case 'edit-unload':
+        return update(() => {
+          const r = u.readings.find((x) => x.id === el.dataset.reading);
+          if (!r || a.ui.editingUnloadId === r.id) { a.ui.editingUnloadId = undefined; a.ui.input = ''; return; }
+          a.ui.editingUnloadId = r.id;
+          a.ui.input = String(r.value).replace('.', ',');
+        });
+      case 'undo-unload': return update(() => { a.unload = undoLastUnload(u); a.ui.editingUnloadId = undefined; a.ui.input = ''; });
+      case 'finish-unload': return update(() => { a.phase = 'unloadDone'; a.ui.input = ''; a.ui.editingUnloadId = undefined; window.scrollTo(0, 0); });
+      case 'resume-unload': return update(() => beginUnloading(a));
+      case 'back-to-load': return update(() => { a.phase = 'load'; a.ui = { input: '' }; window.scrollTo(0, 0); });
+      case 'finish': return finishFeeding();
+      case 'cancel': break;
+      case 'key': break;
+      default: return;
+    }
+  }
+
   switch (action) {
+    case 'start-unload': return update(() => beginUnloading(a));
     case 'key':
       return update(() => {
         const k = el.dataset.key ?? '';
@@ -1070,8 +1238,10 @@ async function saveManual() {
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   try {
     const groupName = d.groupName ?? state.master.feedGroup[d.groupId]?.name;
-    const payload = buildManualFeedingPayload({ ration, feedsById: feeds, groupName, setup, amounts, completedAt, newId: uuidv7 });
+    let payload = buildManualFeedingPayload({ ration, feedsById: feeds, groupName, setup, amounts, completedAt, newId: uuidv7 });
     if (d.correctionOf) {
+      const orig = feedingHistory(state.events).find((h) => h.event.id === d.correctionOf);
+      if (orig) payload = carryOverGroups(orig.payload, payload);
       await recordEvent(EVENT_TYPES.feedingCorrected, { feedingId: d.correctionOf, reason: d.reason.trim(), replacement: payload }, completedAt);
       state.message = 'Korrektur gespeichert. Das Original bleibt sichtbar.';
     } else {
@@ -1408,7 +1578,8 @@ function editDraft(fn) {
 async function saveRation() {
   const v = state.view;
   if (v?.kind !== 'ration') return;
-  const draft = { ...v.draft, name: (v.draft.name ?? '').trim() };
+  const others = (v.draft.groupIds ?? []).filter((/** @type {string} */ g) => g !== v.draft.groupId);
+  const draft = { ...v.draft, name: (v.draft.name ?? '').trim(), groupIds: others.length ? [v.draft.groupId, ...others] : undefined };
   const problems = validateRation(draft, allFeeds(), state.master.feedGroup);
   if (problems.length) {
     update(() => { v.problems = problems; });
@@ -1497,6 +1668,30 @@ app.addEventListener('change', (ev) => {
     else if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { rp[/** @type {'from'|'to'} */ (key)] = el.value; rp.preset = undefined; }
     if (rp.from > rp.to) [rp.from, rp.to] = [rp.to, rp.from];
     rp.selectedDay = undefined;
+  });
+});
+
+// Weitere Gruppen einer Ration
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const id = el.dataset.rationGroup;
+  if (id === undefined) return;
+  editDraft((d) => {
+    const set = new Set((d.groupIds ?? []).filter((/** @type {string} */ g) => g !== d.groupId));
+    if (el.checked) set.add(id); else set.delete(id);
+    return { ...d, groupIds: set.size ? [d.groupId, ...set] : undefined };
+  });
+});
+
+// Mitgefütterte Gruppen am Start ein- und ausschalten
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const id = el.dataset.cogroup;
+  if (id === undefined) return;
+  update(() => {
+    const set = new Set(state.setup.coGroups ?? []);
+    if (el.checked) set.add(id); else set.delete(id);
+    state.setup.coGroups = [...set];
   });
 });
 
@@ -1712,7 +1907,9 @@ async function finishFeeding() {
   try {
     const completedAt = now();
     a.feedingId ??= uuidv7();
-    const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: a.groupName, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt });
+    const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: a.groupName, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt,
+      ...(a.groups && a.groups.length > 1 ? { groups: a.groups } : {}),
+      ...(a.phase !== 'load' && a.unload?.readings.length ? { unloading: a.unload, groups: a.groups } : {}) });
     const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: completedAt, payload });
     // Erst sicher speichern, dann die laufende Beladung beenden. Wird die App dazwischen beendet,
     // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.

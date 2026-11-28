@@ -89,8 +89,26 @@ füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration wer
 Intern bleibt das genaue Soll. Mengen unter 10 kg werden genau angegeben und als Feinwaage-Position markiert,
 z. B. Frischhaltekonzentrat mit 1 kg je 1000 kg FM Mischung.
 
-**Kombinierte Fütterung (später):** z. B. Milchkühe und Trockensteher mit gemeinsamer Basismischung, Entladeschritt
-„bei Milchkühen entladen bis X kg“, danach Stroh für die Trockensteher. Ist-Mengen werden anteilig verbucht.
+**Tierzahl beim Start:** Eine beim Start geänderte Tierzahl wird auch in die Stammdaten der Gruppe übernommen
+(Stammdaten-Änderung als Ereignis), für die Hauptgruppe und jede mitgefütterte Gruppe.
+
+**Mitfüttern:** Eine Ration kann für mehrere Gruppen gelten (Ration „auch für diese Gruppen“). Beim Start lassen
+sich diese Gruppen mit auswählen, jede mit eigener Tierzahl und eigenem Restfutter-Zuschlag (gemerkt je Gruppe).
+Geladen wird die Summe aller Gruppen. Beispiel: Ration der Laktierenden, davon 120 kg an die Kälber und 200 kg an
+„Rinder jung“. TM je Tier auf dem Startbildschirm und in der Übersicht gilt für die Hauptgruppe.
+
+**Entladen:** Nach der Beladung folgt das Entladen, mit derselben Bedienung wie beim Laden, nur mit Gruppen statt
+Futtermitteln: Gruppe wählen (Reihenfolge frei), „Entladen bis“ ablesen, Waagenstand eintippen. Einfache Waage:
+entladen = vorheriger Stand − neuer Stand (Start ist der Stand nach dem Laden); Additionswaage: Anzeige seit dem
+Nullstellen je Gruppe. Das Soll je Gruppe ist ihr Anteil am Plan, umgerechnet auf die tatsächlich geladene Menge.
+Ohne mitgefütterte Gruppen ist Entladen freiwillig (z. B. um einen Rest im Wagen zu erfassen). Was nicht entladen
+wird, bleibt virtuell im Wagen und wird mit der Fütterung gespeichert. Auswertungen verteilen eine Fütterung auf
+die Gruppen nach den entladenen Mengen, ohne erfasstes Entladen nach dem Soll der Gruppen. Eine Korrektur behält
+Gruppen und Entladungen; der Rest im Wagen folgt aus der korrigierten Menge.
+
+**Rest im Wagen (nächster Schritt):** später bei einer beliebigen Gruppe entladen, verwerfen oder in ein Zwischenlager
+geben, das in künftigen Mischungen als „Restbeladung“ eingesetzt werden kann (z. B. Trockensteherration = Hauptration
+mit Stroh verdünnt). Der Wagenstand wird aus Ereignissen berechnet.
 
 **Futterreste:** optional zurückwiegen; sie können als Futtermittel „Futterreste Gruppe X“ mit Ausweichfuttermittel
 und Austauschfaktor in einer anderen Ration stehen.

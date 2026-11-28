@@ -47,7 +47,8 @@ export function validateRation(ration, feedsById, groupsById) {
   /** @type {string[]} */
   const problems = [];
   if (typeof ration.name !== 'string' || !ration.name.trim()) problems.push('Bitte einen Namen eingeben.');
-  if (!groupsById[ration.groupId]) problems.push('Bitte eine Gruppe auswählen.');
+  const groupIds = /** @type {any} */ (ration).groupIds?.length ? /** @type {any} */ (ration).groupIds : [ration.groupId];
+  if (!groupIds.length || groupIds.some((g) => !groupsById[g])) problems.push('Bitte die Gruppe(n) auswählen.');
   if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) problems.push('Bitte ein Datum für „Gültig ab“ eingeben.');
   if (!(typeof ration.refusalAllowance === 'number' && ration.refusalAllowance >= 0 && ration.refusalAllowance < 1)) {
     problems.push('Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.');

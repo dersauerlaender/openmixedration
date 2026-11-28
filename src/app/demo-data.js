@@ -91,7 +91,10 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('device', { id: deviceId, name: 'Demo-Handy' });
   for (const f of Object.values(demoFeeds)) md('feed', { ...f, stockTracked: true });
   md('feedGroup', { id: 'demo-lakt', name: 'Laktierende', animalCount: 60 });
-  md('ration', { ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start });
+  // Kälber und junge Rinder bekommen etwas von der Mischung der Laktierenden (Mitfüttern, Entladen)
+  md('feedGroup', { id: 'demo-kalb', name: 'Kälber', animalCount: 2 });
+  md('feedGroup', { id: 'demo-jung', name: 'Rinder jung', animalCount: 4 });
+  md('ration', { ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start, groupIds: ['demo-lakt', 'demo-kalb', 'demo-jung'] });
   md('storage', { id: 'fs1', name: 'Fahrsilo 1', kind: 'bunker', capacityFmKg: 600000, weatherExposed: true });
   md('storage', { id: 'fs2', name: 'Fahrsilo 2', kind: 'bunker', capacityFmKg: 400000, weatherExposed: true });
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });

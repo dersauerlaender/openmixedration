@@ -4,6 +4,7 @@
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { effectiveFeedings } from './events.js';
 import { dmForFeeding } from './dm.js';
+import { feedingGroupShares } from './unloading.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -55,7 +56,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   const voided = voidedIds(events);
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
-  const feedings = effectiveFeedings(events).filter((f) => inPeriod(f) && (!groupId || f.payload.groupId === groupId));
+  // Mit Gruppenfilter zählt jede Fütterung, an der die Gruppe beteiligt war, mit ihrem Anteil
+  const feedings = effectiveFeedings(events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
   // Rückwirkend gültige TS-Messungen
   const measurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
   let dmAdjusted = false;
@@ -76,6 +78,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   for (const e of feedings) {
     const p = e.payload;
     const day = localDate(Date.parse(e.occurredAt));
+    // Anteile der Gruppen (Entladen); mit Gruppenfilter nur der Anteil dieser Gruppe
+    const shares = feedingGroupShares(p);
+    const factor = groupId ? /** @type {any} */ (shares.find((g) => g.groupId === groupId)).share : 1;
     let fmKg = 0;
     let dmKg = 0;
     // Mischsilo-Positionen auf die Futtermittel im Silo aufteilen
@@ -89,24 +94,30 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     for (const [feedId, fm, snap] of parts) {
       const ts = dmForFeeding(measurements, feedId, e.occurredAt, snap?.dmFraction);
       if (ts.adjusted) dmAdjusted = true;
-      const dm = fm * (ts.dmFraction ?? 0);
+      const dm = fm * (ts.dmFraction ?? 0) * factor;
+      const fmPart = fm * factor;
       const f = (byFeed[feedId] ??= { name: snap?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0, dmPerAnimalDay: null });
-      f.fmKg += fm;
+      f.fmKg += fmPart;
       f.dmKg += dm;
-      fmKg += fm;
+      fmKg += fmPart;
       dmKg += dm;
     }
     totals.fmKg += fmKg;
     totals.dmKg += dmKg;
-    const animalDays = (p.animalCount ?? 0) * ((p.hours ?? 24) / 24);
+    // Tiertage der beteiligten (bzw. der gefilterten) Gruppen; Menge je Gruppe nach ihrem Anteil
+    const involved = groupId ? shares.filter((g) => g.groupId === groupId) : shares;
+    const animalDays = involved.reduce((s, g) => s + g.animalCount * (g.hours / 24), 0);
     totalAnimalDays += animalDays;
     if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; byDay[day].animalDays += animalDays; }
-
-    const g = (byGroup[p.groupId ?? '?'] ??= { name: p.groupName ?? p.rationName ?? '?', feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null });
-    g.feedingCount += 1;
-    g.fmKg += fmKg;
-    g.dmKg += dmKg;
-    g.animalDays += (p.animalCount ?? 0) * ((p.hours ?? 24) / 24);
+    // Ohne Filter: Anteil dieser Gruppe an der Fütterung; mit Filter ist fmKg/dmKg schon der Anteil
+    for (const sh of involved) {
+      const part = groupId ? 1 : sh.share;
+      const g = (byGroup[sh.groupId] ??= { name: sh.groupName, feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null });
+      g.feedingCount += 1;
+      g.fmKg += fmKg * part;
+      g.dmKg += dmKg * part;
+      g.animalDays += sh.animalCount * (sh.hours / 24);
+    }
 
     const t = p.totals ?? {};
     if (Number.isFinite(t.deviationFm)) devFm.push(Math.abs(t.deviationFm));

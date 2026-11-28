@@ -164,7 +164,7 @@ export function validateFeedGroup(group, groups) {
  */
 export function activeRation(rations, groupId, date) {
   return Object.values(rations)
-    .filter((r) => !r.archived && r.groupId === groupId && r.validFrom <= date && (!r.validTo || r.validTo >= date))
+    .filter((r) => !r.archived && rationGroupIds(r).includes(groupId) && r.validFrom <= date && (!r.validTo || r.validTo >= date))
     .sort((a, b) => (a.validFrom < b.validFrom ? 1 : a.validFrom > b.validFrom ? -1 : a.id < b.id ? 1 : -1))[0];
 }
 
@@ -190,7 +190,7 @@ export function rationsUsingFeed(rations, feedId) {
 export function rationStatus(rations, ration, date) {
   if (ration.archived) return 'archived';
   if (ration.validFrom > date) return 'future';
-  return activeRation(rations, ration.groupId, date)?.id === ration.id ? 'active' : 'past';
+  return rationGroupIds(ration).some((g) => activeRation(rations, g, date)?.id === ration.id) ? 'active' : 'past';
 }
 
 /**
@@ -249,4 +249,14 @@ export function categoryPath(categoryId, categories) {
   const names = [];
   for (let c = categoryId, i = 0; c && categories[c] && i < 50; c = categories[c].parentId, i++) names.unshift(categories[c].name);
   return names.join(' › ');
+}
+
+/**
+ * Gruppen einer Ration. Eine Ration kann mehreren Gruppen gehören (gemeinsame Grundration, Mitfüttern);
+ * ältere Rationen haben nur groupId.
+ * @param {import('./types.js').Ration & {groupIds?: string[]}} ration
+ * @returns {string[]}
+ */
+export function rationGroupIds(ration) {
+  return ration.groupIds?.length ? ration.groupIds : ration.groupId ? [ration.groupId] : [];
 }

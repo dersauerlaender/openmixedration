@@ -1,7 +1,7 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath } from '../core/index.js';
+import { activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds } from '../core/index.js';
 import { esc } from './home.js';
 import { formatTarget, formatPercent } from './format.js';
 
@@ -38,13 +38,13 @@ export function renderRationList(master, today) {
   const rations = Object.values(master.ration);
   const sections = groups.map((g) => {
     const list = rations
-      .filter((r) => r.groupId === g.id && !r.archived)
+      .filter((r) => rationGroupIds(r).includes(g.id) && !r.archived)
       .sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
     const rows = list.map((r) => {
       const status = rationStatus(master.ration, r, today);
       const statusText = status === 'future' ? `ab ${dateText(r.validFrom)}` : `${STATUS_TEXT[status]} · seit ${dateText(r.validFrom)}`;
       return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
-        <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}</span></span>
+        <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${rationGroupIds(r).length > 1 ? ` · auch ${esc(rationGroupIds(r).filter((x) => x !== g.id).map((x) => master.feedGroup[x]?.name ?? '?').join(', '))}` : ''}</span></span>
         <span class="num">${r.items.length} Fm.</span></button>`;
     });
     return `<h3>${esc(g.name)}</h3><div class="list">${rows.join('') || '<p class="muted">Noch keine Ration.</p>'}</div>
@@ -150,6 +150,9 @@ export function renderRationForm(draft, info) {
           <label class="input"><span class="label">Gültig ab</span>
             <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
         </div>
+        ${groups.length > 1 ? `<div class="field"><span class="label">Auch für diese Gruppen</span>
+          ${groups.filter((g) => g.id !== draft.groupId).map((g) => `<label class="check"><input type="checkbox" data-ration-group="${esc(g.id)}" ${(draft.groupIds ?? []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}
+          <p class="muted small">Diese Gruppen bekommen dieselbe Ration und können beim Start mitgefüttert werden, jede mit eigener Tierzahl und eigenem Restfutter.</p></div>` : ''}
         <div class="two">
           <label class="input"><span class="label">Restfutter-Zuschlag</span>
             <span class="with-unit"><input data-bind="refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(draft.refusalAllowance * 100)}"> %</span></label>

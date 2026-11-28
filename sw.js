@@ -8,7 +8,7 @@
 //
 // Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-0.17.1';
+const VERSION = 'omr-shell-0.18.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -55,6 +55,8 @@ const SHELL = [
   'src/app/dm-view.js',
   'src/core/journal.js',
   'src/app/journal-view.js',
+  'src/core/unloading.js',
+  'src/app/unload-view.js',
 ];
 
 self.addEventListener('install', (event) => {
