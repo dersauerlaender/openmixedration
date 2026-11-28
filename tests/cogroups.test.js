@@ -141,3 +141,11 @@ test('Komplett leer: letzte offene Gruppe bekommt alles, was noch im Wagen ist',
   p = addUnloadReading(p, { id: 'p3', groupId: 'l', value: emptyWagonReading(p, 'l'), at: at(3) });
   close(evaluateUnloading(p).wagonFmKg, 0);
 });
+
+test('Nachtragen für eine allein gefütterte mitgefütterte Gruppe nutzt deren Menge je Tier', async () => {
+  const { buildManualFeedingPayload } = await import('../src/core/index.js');
+  let k = 0;
+  const p = buildManualFeedingPayload({ ration: withCoGroups(), feedsById: feeds, groupId: 'g-jung', groupName: 'Rinder jung', setup: { animalCount: 9, refusalAllowance: 0, hours: 24 }, amounts: { s1: 100 }, completedAt: at(0), newId: () => `id-${++k}` });
+  close(p.totals.targetFmKg, 200);
+  assert.equal(p.groupId, 'g-jung');
+});

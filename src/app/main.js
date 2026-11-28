@@ -1230,6 +1230,18 @@ function manualContext(d) {
   return { ration, feeds, setup, completedAt };
 }
 
+/**
+ * Gruppen einer nachgetragenen oder korrigierten Fütterung. Korrektur mit mitgefütterten Gruppen: deren Werte bleiben,
+ * die Hauptgruppe übernimmt Tierzahl und Restfutter aus dem Formular.
+ * @param {any} d @param {{animalCount:number, refusalAllowance:number}} setup
+ */
+function manualGroups(d, setup) {
+  const main = { groupId: d.groupId, groupName: d.groupName ?? state.master.feedGroup[d.groupId]?.name ?? '', animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance };
+  const orig = d.correctionOf ? feedingHistory(state.events).find((h) => h.event.id === d.correctionOf)?.payload : undefined;
+  if (!orig?.groups || orig.groups.length < 2) return [main];
+  return [main, ...orig.groups.slice(1).map((/** @type {any} */ g) => ({ groupId: g.groupId, groupName: g.groupName, animalCount: g.animalCount, refusalAllowance: g.refusalAllowance }))];
+}
+
 /** @param {string} groupId @param {string} date */
 const rationOfDate = (groupId, date) => activeRation(state.master.ration, groupId, date);
 
@@ -1262,7 +1274,7 @@ function manualPreview(d) {
   const byStep = {};
   if (!ration) return { stepTargets: byStep, summary: '' };
   try {
-    const targets = feedingTargets(ration, feeds, setup);
+    const targets = groupTargets(ration, feeds, manualGroups(d, setup), setup.hours).total;
     const actual = cleanAmounts(d.amounts);
     // Für das Soll der Rest-Schritte zählt die Summe je Schritt
     const byStepTotal = Object.fromEntries(Object.entries(actual).map(([k, x]) => [k, typeof x === 'number' ? x : Object.values(x).reduce((a, b) => a + b, 0)]));
@@ -1304,7 +1316,7 @@ async function saveManual() {
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   try {
     const groupName = d.groupName ?? state.master.feedGroup[d.groupId]?.name;
-    let payload = buildManualFeedingPayload({ ration, feedsById: feeds, groupName, setup, amounts, completedAt, newId: uuidv7 });
+    let payload = buildManualFeedingPayload({ ration, feedsById: feeds, groupName, groupId: d.groupId, groups: manualGroups(d, setup), setup, amounts, completedAt, newId: uuidv7 });
     if (d.correctionOf) {
       const orig = feedingHistory(state.events).find((h) => h.event.id === d.correctionOf);
       if (orig) payload = carryOverGroups(orig.payload, payload);

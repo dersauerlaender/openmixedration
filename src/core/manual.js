@@ -9,11 +9,13 @@ import { buildFeedingCompletedPayload } from './events.js';
 /**
  * Inhalt einer nachgetragenen Fütterung.
  * amounts: kg FM je Ladeschritt; bei Kategorie-Positionen auch {feedId: kg}. Fehlende Schritte zählen als 0 kg.
- * @param {{ration: Ration, feedsById: Record<string, import('./types.js').Feed>, groupName?: string,
+ * groupId: gefütterte Gruppe; bei einer mitgefütterten Gruppe gilt deren eigene Menge je Tier.
+ * groups: alle Gruppen dieser Fütterung (z. B. Korrektur einer Fütterung mit mitgefütterten Gruppen), erste = Hauptgruppe.
+ * @param {{ration: Ration, feedsById: Record<string, import('./types.js').Feed>, groupName?: string, groupId?: string, groups?: {groupId:string, animalCount:number, refusalAllowance:number}[],
  *   setup: {animalCount:number, refusalAllowance:number, hours:number}, amounts: Record<string, number|Record<string, number>|undefined>,
  *   completedAt: string, newId: () => string}} input
  */
-export function buildManualFeedingPayload({ ration, feedsById, groupName, setup, amounts, completedAt, newId }) {
+export function buildManualFeedingPayload({ ration, feedsById, groupName, groupId, groups, setup, amounts, completedAt, newId }) {
   let s = startLoading({ scaleMode: 'perStep' });
   const at = completedAt;
   for (const step of ration.sequence.steps) {
@@ -36,6 +38,7 @@ export function buildManualFeedingPayload({ ration, feedsById, groupName, setup,
   const payload = buildFeedingCompletedPayload({
     ration, feedsById, groupName, session: s, startedAt: at, completedAt: at,
     setup: { ...setup, scaleMode: 'perStep', startReading: 0 },
+    ...(groups?.length ? { groups } : groupId && groupId !== ration.groupId ? { groups: [{ groupId, animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance }] } : {}),
   });
   return { ...payload, manual: true };
 }
