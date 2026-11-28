@@ -69,11 +69,17 @@ import {
   dmHistory,
   dmReminders,
   storageMixFeeds,
+  needsWithdrawalChoice,
+  withdrawalMode,
+  journalEntries,
+  filterJournal,
 } from '../core/index.js';
+import { renderJournal, renderJournalList } from './journal-view.js';
+import { PRESETS } from './report-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
+import { renderWithdrawalQuestion, batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
@@ -138,6 +144,7 @@ let feeds = {};
  *   | {kind:'settings'}
  *   | {kind:'conflicts'}
  *   | {kind:'dm', draft:any, problems:string[]}
+ *   | {kind:'withdrawal', draft:{choice:string}, storageId:string, pending:{payload:any, occurredAt:string}}
  *   | {kind:'categories'}
  *   | {kind:'category', id?:string, draft:any, problems:string[]}
  *   | {kind:'storages'}
@@ -156,8 +163,10 @@ const state = {
   tab: 'feed',
   fabOpen: false,
   showEmptyBatches: false,
-  /** @type {'list'|'report'} */
+  /** @type {'list'|'report'|'journal'} */
   historyMode: 'list',
+  /** @type {{categories:string[], preset?:string, from:string, to:string, deviceId:string, q:string, limit:number}} */
+  journal: { categories: [], preset: '30d', from: '', to: '', deviceId: '', q: '', limit: 150 },
   /** @type {{preset?:string, from:string, to:string, groupId:string, selectedDay?:string}} */
   report: { preset: '30d', from: '', to: '', groupId: '' },
   /** @type {null | {version:string, assets:string[], newer:boolean}} */
@@ -680,6 +689,18 @@ function handle(el) {
       if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
       return applyUpdate(state.update?.assets ?? []);
     case 'back': return goBack();
+    case 'journal-cat': return update(() => {
+      const k = el.dataset.value ?? '';
+      const c = state.journal.categories;
+      state.journal.categories = !k ? [] : c.includes(k) ? c.filter((x) => x !== k) : [...c, k];
+      state.journal.limit = 150;
+    });
+    case 'journal-preset': return update(() => {
+      const k = el.dataset.value ?? '';
+      Object.assign(state.journal, { preset: k, limit: 150 }, k === 'all' ? { from: '', to: '' } : periodPreset(/** @type {any} */ (k), todayLocal()));
+    });
+    case 'journal-more': return update(() => { state.journal.limit += 300; });
+    case 'confirm-withdrawal': return confirmWithdrawal();
     case 'new-dm': return update(() => openView({ kind: 'dm', draft: newDmDraft(el.dataset.feed), problems: [] }));
     case 'dm-method': return update(() => { const v = state.view; if (v?.kind === 'dm') v.draft.method = el.dataset.value; });
     case 'save-dm': return saveDm();
@@ -1084,10 +1105,31 @@ async function saveBatch() {
   const problems = validateBatch(batch, { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   const { date, ...payload } = batch;
+  // Kommt ein anderes Futtermittel in ein Lager mit Bestand: nachfragen, wie entnommen wird
+  if (needsWithdrawalChoice(currentStock(), batch.storageId, batch.feedId)) {
+    const st = state.master.storage[batch.storageId];
+    return update(() => openView({ kind: 'withdrawal', storageId: batch.storageId, draft: { choice: withdrawalMode(st) }, pending: { payload, occurredAt: occurredOn(date) } }));
+  }
   try {
     await recordEvent(EVENT_TYPES.batchStored, payload, occurredOn(date));
     state.message = `${state.master.feed[batch.feedId].name} eingelagert.`;
     goBack();
+  } catch (err) {
+    update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
+  }
+}
+
+/** Entnahme des Lagers speichern, dann die vorgemerkte Charge einlagern */
+async function confirmWithdrawal() {
+  const v = state.view;
+  if (v?.kind !== 'withdrawal') return;
+  try {
+    const before = state.master.storage[v.storageId];
+    const { mixed, ...rest } = /** @type {any} */ (before);
+    await saveMasterData('storage', before, { ...rest, withdrawal: v.draft.choice });
+    await recordEvent(EVENT_TYPES.batchStored, v.pending.payload, v.pending.occurredAt);
+    state.message = `${state.master.feed[v.pending.payload.feedId]?.name ?? ''} eingelagert.`;
+    goBackTimes(2);
   } catch (err) {
     update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
   }
@@ -1149,7 +1191,8 @@ async function saveStorage() {
   const before = v.id ? state.master.storage[v.id] : undefined;
   const d = v.draft;
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
-    capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined, mixed: d.mixed || undefined };
+    capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined,
+    withdrawal: d.withdrawal ?? withdrawalMode(d), mixed: undefined };
   const problems = validateStorage(after, state.master.storage);
   if (problems.length) return update(() => { v.problems = problems; });
   await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
@@ -1364,6 +1407,43 @@ function setPath(obj, path, value) {
 }
 
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
+// Protokoll: Zeitraum und Gerät neu zeichnen, Suche nur die Liste (Tastatur bleibt offen)
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const key = el.dataset.journal;
+  if (!key || key === 'q') return;
+  update(() => {
+    const j = state.journal;
+    if (key === 'deviceId') j.deviceId = el.value;
+    else { j[/** @type {'from'|'to'} */ (key)] = el.value; j.preset = undefined; }
+    if (j.from && j.to && j.from > j.to) [j.from, j.to] = [j.to, j.from];
+  });
+});
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  if (el.dataset.journal !== 'q') return;
+  state.journal.q = el.value;
+  const list = document.getElementById('journal-list');
+  if (list) list.innerHTML = journalListHtml();
+});
+
+/** Gefilterte Einträge des Protokolls */
+function journalFiltered() {
+  const j = state.journal;
+  if (j.preset && j.preset !== 'all' && (!j.from || !j.to)) Object.assign(j, periodPreset(/** @type {any} */ (j.preset), todayLocal()));
+  return filterJournal(journalEntries(state.events), { categories: /** @type {any} */ (j.categories), from: j.from || undefined, to: j.to || undefined, deviceId: j.deviceId || undefined });
+}
+
+function journalListHtml() {
+  return renderJournalList(journalFiltered(), { master: state.master, byId: new Map(state.events.map((e) => [e.id, e])), ownDeviceId: state.deviceId, q: state.journal.q, limit: state.journal.limit });
+}
+
+function renderJournalTab() {
+  const ids = [...new Set(state.events.map((e) => e.deviceId))];
+  const devices = ids.map((id) => ({ id, name: deviceName(state.master, id, state.deviceId) }));
+  return renderJournal(state.journal, { devices, presets: PRESETS, list: journalListHtml(), count: journalFiltered().length });
+}
+
 // Zeitraum und Gruppe der Auswertung
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -1678,7 +1758,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1703,6 +1783,12 @@ function renderView() {
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
     return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+  }
+  if (v?.kind === 'withdrawal') {
+    const st = state.master.storage[v.storageId];
+    const stock = currentStock();
+    const existing = [...new Set(Object.values(stock.batches).filter((b) => b.storageId === v.storageId && !b.empty).map((b) => state.master.feed[b.feedId]?.name ?? '?'))];
+    return renderWithdrawalQuestion({ storageName: st?.name ?? '', newFeed: state.master.feed[v.pending.payload.feedId]?.name ?? '', existing, current: v.draft.choice });
   }
   if (v?.kind === 'dm') {
     const current = state.master.feed[v.draft.feedId]?.dmFraction;
@@ -1750,8 +1836,10 @@ function renderTab() {
   if (state.tab === 'history') {
     const tabs = `<div class="tabs" role="tablist">
       <button role="tab" data-action="history-mode" data-value="list" class="${state.historyMode === 'list' ? 'on' : ''}" aria-selected="${state.historyMode === 'list'}">Fütterungen</button>
-      <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">Auswertung</button></div>`;
+      <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">Auswertung</button>
+      <button role="tab" data-action="history-mode" data-value="journal" class="${state.historyMode === 'journal' ? 'on' : ''}" aria-selected="${state.historyMode === 'journal'}">Protokoll</button></div>`;
     if (state.historyMode === 'list') return updateBar + tabs + renderHistory(history, { title: 'Fütterungen' });
+    if (state.historyMode === 'journal') return updateBar + tabs + renderJournalTab();
     const rp = state.report;
     if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
     const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed });
@@ -1825,6 +1913,13 @@ function openView(v) {
 
 function goBack() {
   if (state.view) history.back();
+}
+
+/** Mehrere Unterseiten auf einmal schließen (z. B. Nachfrage und Formular) @param {number} n */
+function goBackTimes(n) {
+  const steps = Math.min(n, viewStack.length + (state.view ? 1 : 0));
+  for (let i = 1; i < steps; i++) viewStack.pop();
+  if (steps) history.go(-steps);
 }
 
 window.addEventListener('popstate', () => {

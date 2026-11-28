@@ -13,3 +13,4 @@ export * from './manual.js';
 export * from './sync.js';
 export * from './ranges.js';
 export * from './dm.js';
+export * from './journal.js';

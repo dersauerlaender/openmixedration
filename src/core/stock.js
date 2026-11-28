@@ -92,17 +92,26 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const feedInfo = {};
   /** Entnahmen je Lagerort mit Zeitpunkt (für die Reichweite) @type {Record<string, {at:string, fmKg:number}[]>} */
   const withdrawals = {};
-  /** @type {{code:'noStock'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
+  /** @type {{code:'noStock'|'blockedBySequence'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
   const warnings = [];
   /** Inventurdifferenzen mit Zeitpunkt (für Auswertungen) @type {{at:string, batchId:string, feedId:string, diffFmKg:number}[]} */
   const inventoryLog = [];
   const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [] });
 
-  /** Offene Chargen eines Futtermittels in FIFO-Reihenfolge @param {string} feedId @param {string} [storageId] */
+  const byAge = (a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1);
+  /** Bei „nacheinander“ (FIFO für das Lager) ist nur die älteste Charge mit Bestand im Lager entnehmbar @param {BatchStock} b */
+  const available = (b) => {
+    if (withdrawalMode(storages[b.storageId]) !== 'sequential') return true;
+    const oldest = Object.values(batches).filter((x) => x.storageId === b.storageId && x.remainingFmKg > EPS).sort(byAge)[0];
+    return oldest?.id === b.id;
+  };
+  /** Entnehmbare Chargen eines Futtermittels in FIFO-Reihenfolge @param {string} feedId @param {string} [storageId] */
   const fifo = (feedId, storageId) =>
     Object.values(batches)
-      .filter((b) => b.feedId === feedId && (!storageId || b.storageId === storageId) && b.remainingFmKg > EPS)
-      .sort((a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
+      .filter((b) => b.feedId === feedId && (!storageId || b.storageId === storageId) && b.remainingFmKg > EPS && available(b))
+      .sort(byAge);
+  /** Gibt es Bestand, der nur wegen „nacheinander“ gesperrt ist? @param {string} feedId */
+  const blocked = (feedId) => Object.values(batches).some((b) => b.feedId === feedId && b.remainingFmKg > EPS && !available(b));
 
   /**
    * Menge nach FIFO entnehmen. Gibt den Rest zurück, für den kein Bestand da war.
@@ -148,7 +157,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
             if (rest) {
               infoOf(c.feedId).unbookedFmKg += rest;
               infoOf(c.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
-              warnings.push({ code: 'noStock', feedId: c.feedId, fmKg: rest, at: e.occurredAt });
+              warnings.push({ code: blocked(c.feedId) ? 'blockedBySequence' : 'noStock', feedId: c.feedId, fmKg: rest, at: e.occurredAt });
             }
           }
           continue;
@@ -168,7 +177,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         if (rest) {
           infoOf(feedId).unbookedFmKg += rest;
           infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
-          warnings.push({ code: 'noStock', feedId, fmKg: rest, at: e.occurredAt });
+          warnings.push({ code: blocked(feedId) ? 'blockedBySequence' : 'noStock', feedId, fmKg: rest, at: e.occurredAt });
         }
       }
     } else if (e.type === 'discard.recorded') {
@@ -340,8 +349,8 @@ export function storageMixFeeds(stock, master) {
   /** @type {Record<string, any>} */
   const out = {};
   for (const st of Object.values(master.storage)) {
-    // Nur ausdrücklich als Mischlager markierte Lagerorte (z. B. Gras mit Mais obendrauf)
-    if (st.archived || !(/** @type {any} */ (st).mixed)) continue;
+    // Nur Lager mit Entnahme „zusammen“ (z. B. Gras mit Mais obendrauf)
+    if (st.archived || withdrawalMode(st) !== 'together') continue;
     const open = Object.values(stock.batches).filter((b) => b.storageId === st.id && !b.empty);
     if (!open.length) continue;
     /** @type {Map<string, {stored:number, remaining:number, dmWeighted:number}>} */
@@ -364,4 +373,25 @@ export function storageMixFeeds(stock, master) {
     };
   }
   return out;
+}
+
+/**
+ * Entnahme eines Lagers: „together“ = zusammen im Verhältnis (Mischlager), „sequential“ = nacheinander (FIFO für
+ * das Lager), „separate“ = einzeln, jedes Futtermittel unabhängig (Standard). Altes Feld mixed = zusammen.
+ * @param {any} storage
+ * @returns {'together'|'sequential'|'separate'}
+ */
+export function withdrawalMode(storage) {
+  const w = storage?.withdrawal;
+  if (w === 'together' || w === 'sequential' || w === 'separate') return w;
+  return storage?.mixed ? 'together' : 'separate';
+}
+
+/**
+ * Soll beim Einlagern nachgefragt werden, wie entnommen wird? Ja, wenn im Lager schon ein anderes Futtermittel
+ * Bestand hat.
+ * @param {ReturnType<typeof computeStock>} stock @param {string} storageId @param {string} feedId
+ */
+export function needsWithdrawalChoice(stock, storageId, feedId) {
+  return Object.values(stock.batches).some((b) => b.storageId === storageId && !b.empty && b.feedId !== feedId);
 }

@@ -161,9 +161,10 @@ Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehl
 
 Lagerbestände werden nie gespeichert, sondern aus Einlagerungen, Fütterungen, Verwurf und Inventur berechnet.
 
-**TS-Messung:** per Fritteuse oder Mikrowelle aus Nass- und Trockengewicht, mit Erinnerung je Futtermittel.
+**TS-Messung:** per Heißluftfritteuse oder Mikrowelle aus Nass- und Trockengewicht, mit Erinnerung je Futtermittel.
 Jede Fütterung speichert den damals gültigen TS-Wert; eine neue Messung kann nachvollziehbar rückwirkend gelten.
-Festgelegt (Stand 28.11.2026): Verfahren Mikrowelle, Fritteuse, Trockenschrank (TS = (trocken − Schale) ÷
+Festgelegt (Stand 28.11.2026): Verfahren Mikrowelle, Heißluftfritteuse (ca. 100 °C, 20–30 Minuten, ggf.
+10 Minuten nachtrocknen), Trockenschrank (TS = (trocken − Schale) ÷
 (nass − Schale)) oder Laborwert. Jede Messung hat „gilt ab“; die neueste wird zum TS-Gehalt des Futtermittels
 (Stammdaten-Änderung). „Rückwirkend“ heißt: Auswertungen rechnen die TM von Fütterungen ab diesem Zeitpunkt mit
 der Messung, die Fütterungen selbst bleiben unverändert. Erinnerung je Futtermittel mit eigenem Abstand in Tagen,
@@ -172,9 +173,17 @@ nur für Futtermittel aus aktiven Rationen; ohne eingestellten Abstand keine Eri
 **Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
 Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
 
-**Mischlager** (Stand 28.11.2026): Ein Lagerort kann als Mischlager markiert werden, wenn mehrere Futtermittel
-übereinander lagern und gemeinsam entnommen werden (z. B. 1. und 3. Schnitt, Gras mit Mais obendrauf). Er steht
-dann in Rationen als eigene Position zur Wahl („Fahrsilo 3 (Gras 1. Schnitt + Maissilage)“). Anteile = Verhältnis
+**Entnahme je Lager** (Stand 28.11.2026): Kommt beim Einlagern ein Futtermittel in ein Lager, in dem schon ein
+anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unter Lagerorte änderbar):
+- **Zusammen** (Mischlager): Futtermittel liegen übereinander und werden gemeinsam angeschnitten. Das Lager steht
+  in Rationen als eigene Position zur Wahl; einzeln füttern geht weiterhin.
+- **Nacheinander** (FIFO für das Lager): Entnehmbar ist nur die älteste Charge mit Bestand im Lager. Neuere
+  Futtermittel werden erst gebucht, wenn das Ältere aufgebraucht ist (bis dahin aus anderen Lagern oder „ohne
+  Charge“).
+- **Einzeln** (Standard): Futtermittel werden unabhängig entnommen, jedes nach eigener FIFO-Reihenfolge.
+
+**Mischlager:** Ein Lager mit Entnahme „zusammen“ steht in Rationen als eigene Position
+(„Fahrsilo 3 (Gras 1. Schnitt + Maissilage)“). Anteile = Verhältnis
 der eingelagerten Mengen der Chargen mit Bestand; TS-Gehalt = Mittel der TS-Gehalte nach Anteil. Anteile und
 TS-Gehalte werden mit jeder Fütterung gespeichert; Lager (zuerst aus diesem Lagerort), Auswertungen und
 Reichweite teilen danach auf die einzelnen Futtermittel auf.
@@ -206,6 +215,9 @@ sich später ändern, die Kosten rechnen sich dann neu.
 - Verwurf ist während der Beladung über 🗑 in der Kopfleiste buchbar, mit der Charge des aktuellen Schritts als
   Vorschlag. Er wird sofort gebucht und mit der laufenden Fütterung verknüpft; die Beladung bleibt offen.
 - Später: Kosten je Fütterung.
+
+**Protokoll** im Verlauf: alle Einträge (Fütterungen, Lager, TS-Messungen, Stammdaten-Änderungen mit altem und
+neuem Wert, Stornos), filterbar nach Art, Zeitraum, Gerät und Suchtext.
 
 **Auswertungen:** verfütterte Mengen in FM und TM je Futtermittel, Gruppe und Zeitraum; TM-Aufnahme je Tier;
 Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;

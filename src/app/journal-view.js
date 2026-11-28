@@ -1,0 +1,124 @@
+// Protokoll im Verlauf: alle Einträge lesbar, mit Filter. Nur Darstellung; Einordnung und Filter im Kern.
+
+import { esc } from './home.js';
+import { formatStock, formatPercent, formatEuroPerT, formatKg } from './format.js';
+import { deviceName } from './sync-view.js';
+import { METHOD_LABELS } from './dm-view.js';
+
+/** @typedef {import('../core/masterdata.js').MasterData} MasterData */
+
+export const JOURNAL_CATEGORIES = /** @type {const} */ ([
+  { key: 'feeding', label: 'Fütterungen' },
+  { key: 'stock', label: 'Lager' },
+  { key: 'dm', label: 'TS-Messungen' },
+  { key: 'masterData', label: 'Stammdaten' },
+]);
+
+const ENTITY = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät' };
+const FIELD = {
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', categoryId: 'Kategorie', animalCount: 'Tierzahl',
+  refusalAllowance: 'Restfutter', defaultIntervalHours: 'Stunden', validFrom: 'gültig ab', items: 'Positionen', sequence: 'Beladereihenfolge',
+  groupId: 'Gruppe', archived: 'archiviert', kind: 'Art', capacityFmKg: 'Kapazität', weatherExposed: 'wetteroffen', parentId: 'übergeordnet',
+  withdrawal: 'Entnahme', mixed: 'Mischlager', dmIntervalDays: 'TS-Erinnerung',
+};
+const WITHDRAWAL = { together: 'zusammen', sequential: 'nacheinander', separate: 'einzeln' };
+
+const dateTime = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
+/** @param {string} field @param {any} v */
+function value(field, v) {
+  if (v === undefined || v === null) return '–';
+  if (field === 'dmFraction' || field === 'refusalAllowance') return formatPercent(v);
+  if (field === 'capacityFmKg') return formatStock(v);
+  if (field === 'withdrawal') return WITHDRAWAL[/** @type {keyof typeof WITHDRAWAL} */ (v)] ?? v;
+  if (typeof v === 'boolean') return v ? 'ja' : 'nein';
+  if (typeof v === 'object') return 'geändert';
+  return String(v);
+}
+
+/**
+ * Titel und Detail eines Eintrags.
+ * @param {{event: any, category: string, targetId?: string}} x @param {MasterData} master @param {Map<string, any>} byId
+ * @returns {{title: string, detail: string, action?: string, actionId?: string}}
+ */
+export function describe(x, master, byId) {
+  const e = x.event;
+  const p = e.payload ?? {};
+  const feed = (id) => master.feed[id]?.name ?? p.feeds?.[id]?.name ?? id ?? '';
+  const store = (id) => master.storage[id]?.name ?? id ?? '';
+  switch (e.type) {
+    case 'feeding.completed':
+      return { title: `Fütterung${p.manual ? ' nachgetragen' : ''}`, detail: `${p.rationName ?? ''} · ${p.totals ? formatKg(p.totals.actualFmKg) : ''} FM · ${p.animalCount ?? ''} Tiere`, action: 'open-feeding', actionId: e.id };
+    case 'feeding.corrected':
+      return { title: 'Fütterung korrigiert', detail: `${p.replacement?.rationName ?? ''} · ${p.reason ?? ''}`, action: 'open-feeding', actionId: p.feedingId };
+    case 'feeding.voided':
+      return { title: 'Fütterung storniert', detail: p.reason ?? '', action: 'open-feeding', actionId: p.feedingId };
+    case 'batch.stored':
+      return { title: 'Eingelagert', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} in ${store(p.storageId)}${p.pricePerT !== undefined ? ` · ${formatEuroPerT(p.pricePerT)}` : ''}`, action: 'open-batch', actionId: e.id };
+    case 'batch.priceChanged':
+      return { title: 'Preis geändert', detail: `${feed(byId.get(p.batchId)?.payload.feedId)} · ${formatEuroPerT(p.pricePerT)}${p.provisional ? ' (vorläufig)' : ''}`, action: 'open-batch', actionId: p.batchId };
+    case 'discard.recorded':
+      return { title: 'Verwurf', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} · ${p.reason ?? ''}${p.feedingId ? ' · während der Fütterung' : ''}`, action: 'open-batch', actionId: p.batchId };
+    case 'inventory.counted':
+      return { title: p.fmKg === 0 ? 'Als leer gemeldet' : 'Inventur', detail: `${feed(byId.get(p.batchId)?.payload.feedId)} · gezählt ${formatStock(p.fmKg)}`, action: 'open-batch', actionId: p.batchId };
+    case 'dm.measured':
+      return { title: 'TS-Messung', detail: `${feed(p.feedId)} · ${formatPercent(p.dmFraction)} · ${METHOD_LABELS[/** @type {keyof typeof METHOD_LABELS} */ (p.method)] ?? p.method}${p.retroactive ? ' · rückwirkend' : ''}${p.note ? ` · ${p.note}` : ''}` };
+    case 'masterdata.changed': {
+      const obj = /** @type {any} */ (master)[p.entity]?.[p.entityId];
+      const created = p.changes?.some((c) => c.field === 'name' && c.from === undefined);
+      const fields = (p.changes ?? []).filter((c) => !created || c.field === 'name').map((c) => (created ? '' : `${FIELD[/** @type {keyof typeof FIELD} */ (c.field)] ?? c.field}: ${value(c.field, c.from)} → ${value(c.field, c.to)}`)).filter(Boolean);
+      return { title: `${ENTITY[/** @type {keyof typeof ENTITY} */ (p.entity)] ?? p.entity} ${created ? 'angelegt' : 'geändert'}`, detail: `${obj?.name ?? p.entityId}${fields.length ? ` · ${fields.join(', ')}` : ''}` };
+    }
+    case 'masterdata.conflictResolved':
+      return { title: 'Konflikt erledigt', detail: '' };
+    case 'entry.voided': {
+      const t = byId.get(p.eventId);
+      const inner = t ? describe({ event: t, category: x.category }, master, byId) : { title: 'Eintrag', detail: '' };
+      return { title: `Storniert: ${inner.title}`, detail: `${inner.detail}${p.reason ? ` · ${p.reason}` : ''}` };
+    }
+    default:
+      return { title: e.type, detail: '' };
+  }
+}
+
+/**
+ * @param {ReturnType<typeof import('../core/journal.js').filterJournal>} entries bereits gefiltert
+ * @param {{master: MasterData, byId: Map<string, any>, ownDeviceId: string, q: string, limit: number}} info
+ */
+export function renderJournalList(entries, info) {
+  const q = info.q.trim().toLocaleLowerCase('de');
+  const rows = [];
+  for (const x of entries) {
+    const d = describe(x, info.master, info.byId);
+    const who = deviceName(info.master, x.event.deviceId, info.ownDeviceId);
+    if (q && !`${d.title} ${d.detail} ${who}`.toLocaleLowerCase('de').includes(q)) continue;
+    rows.push(`<${d.action ? `button class="journal-row" data-action="${d.action}" data-id="${esc(d.actionId ?? '')}"` : 'div class="journal-row"'}>
+      <span class="j-main"><strong>${esc(d.title)}</strong>${d.detail ? ` · ${esc(d.detail)}` : ''}</span>
+      <span class="j-sub muted small">${esc(dateTime(x.event.occurredAt))} · ${esc(who)}</span>
+    </${d.action ? 'button' : 'div'}>`);
+    if (rows.length >= info.limit) break;
+  }
+  return rows.length
+    ? rows.join('') + (rows.length >= info.limit ? `<button class="link" data-action="journal-more">Weitere anzeigen</button>` : '')
+    : '<p class="muted">Keine Einträge für diesen Filter.</p>';
+}
+
+/**
+ * @param {{categories: string[], preset?: string, from: string, to: string, deviceId: string, q: string}} f
+ * @param {{devices: {id:string, name:string}[], presets: readonly {key:string, label:string}[], list: string, count: number}} info
+ */
+export function renderJournal(f, info) {
+  const chip = (action, value, label, on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
+  return `
+    <section class="card filters">
+      <div class="chip-row">${chip('journal-cat', '', 'Alle', !f.categories.length)}${JOURNAL_CATEGORIES.map((c) => chip('journal-cat', c.key, c.label, f.categories.includes(c.key))).join('')}</div>
+      <div class="chip-row">${info.presets.map((p) => chip('journal-preset', p.key, p.label, f.preset === p.key)).join('')}${chip('journal-preset', 'all', 'Gesamt', f.preset === 'all')}</div>
+      <div class="two">
+        <label class="input"><span class="label">von</span><input type="date" data-journal="from" value="${esc(f.from)}"></label>
+        <label class="input"><span class="label">bis</span><input type="date" data-journal="to" value="${esc(f.to)}"></label>
+      </div>
+      ${info.devices.length > 1 ? `<label class="input"><span class="label">Gerät</span><select data-journal="deviceId"><option value="">alle Geräte</option>${info.devices.map((d) => `<option value="${esc(d.id)}" ${d.id === f.deviceId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>` : ''}
+      <label class="input"><span class="label">Suchen</span><input type="search" data-journal="q" value="${esc(f.q)}" placeholder="z. B. Gras, Schimmel, Stall-PC"></label>
+    </section>
+    <section class="card"><h2>${info.count} ${info.count === 1 ? 'Eintrag' : 'Einträge'}</h2><div class="journal" id="journal-list">${info.list}</div></section>`;
+}

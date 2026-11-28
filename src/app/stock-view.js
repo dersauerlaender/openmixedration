@@ -1,7 +1,7 @@
 // Lager: Übersicht je Lagerort, Charge einlagern, Chargen-Details, Verwurf, Lagerorte. Nur Darstellung;
 // Bestände rechnet der Kern (computeStock).
 
-import { activeEntities } from '../core/index.js';
+import { activeEntities, withdrawalMode } from '../core/index.js';
 import { esc } from './home.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
 
@@ -17,6 +17,39 @@ export const STORAGE_KINDS = /** @type {const} */ ([
   { key: 'other', label: 'Sonstiges' },
 ]);
 const kindLabel = (k) => STORAGE_KINDS.find((x) => x.key === k)?.label ?? '';
+
+/** Entnahme je Lager, mit Erklärung */
+export const WITHDRAWAL_MODES = /** @type {const} */ ([
+  { key: 'together', label: 'Zusammen', sub: 'Mischlager',
+    text: 'Die Futtermittel liegen übereinander und werden gemeinsam angeschnitten, z. B. Mais auf Gras siliert oder 1. und 3. Schnitt in Schichten. Das Lager kann in der Ration als eigene Position stehen; abgebucht wird im Verhältnis der eingelagerten Mengen. Einzeln füttern geht weiterhin.' },
+  { key: 'sequential', label: 'Nacheinander', sub: 'FIFO für das Lager',
+    text: 'Erst wird aufgebraucht, was zuerst eingelagert wurde, dann das Nächste, z. B. vorn 1. Schnitt, dahinter 3. Schnitt. Solange Älteres im Lager ist, wird vom Neueren nichts abgebucht.' },
+  { key: 'separate', label: 'Einzeln', sub: 'unabhängig',
+    text: 'Die Futtermittel werden unabhängig voneinander entnommen, z. B. Halle mit Säcken oder ein Ballenlager. Jedes nach seiner eigenen Reihenfolge (älteste Charge zuerst).' },
+]);
+
+/** Auswahl der Entnahme als Karten zum Antippen @param {string} current @param {string} [bind] */
+export function withdrawalChoice(current, bind = 'withdrawal') {
+  return `<div class="choice-list">${WITHDRAWAL_MODES.map((m) => `<label class="choice ${current === m.key ? 'on' : ''}">
+      <input type="radio" name="withdrawal" value="${m.key}" data-bind="${bind}" data-rerender ${current === m.key ? 'checked' : ''}>
+      <span><strong>${m.label}</strong> <span class="muted small">· ${m.sub}</span><br><span class="small">${esc(m.text)}</span></span>
+    </label>`).join('')}</div>`;
+}
+
+/**
+ * Nachfrage beim Einlagern eines weiteren Futtermittels in ein Lager mit Bestand.
+ * @param {{storageName:string, newFeed:string, existing:string[], current:string}} info
+ */
+export function renderWithdrawalQuestion(info) {
+  return `
+    <section class="card">
+      <h2>Wie wird aus ${esc(info.storageName)} entnommen?</h2>
+      <p>${esc(info.newFeed)} kommt zu ${esc(info.existing.join(', '))}.</p>
+      ${withdrawalChoice(info.current, 'choice')}
+      <button class="primary big" data-action="confirm-withdrawal">Übernehmen und einlagern</button>
+      <p class="muted small">Lässt sich später unter Stammdaten › Lagerorte ändern.</p>
+    </section>`;
+}
 
 export const DISCARD_REASONS = ['Schimmel', 'Nacherwärmung', 'Anschnitt / Abdeckung', 'Verschmutzt', 'Sonstiges'];
 export const DISCARD_QUICK = [10, 25, 50, 100];
@@ -74,7 +107,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = []) {
         <span class="num">${formatStock(b.remainingFmKg)}</span></button>`).join('');
     return `<section class="card storage">
       <div class="storage-head">
-        <div><h2>${esc(st.name)}</h2><span class="muted small">${esc(kindLabel(st.kind))}${st.weatherExposed ? ' · wetteroffen' : ''}</span></div>
+        <div><h2>${esc(st.name)}</h2><span class="muted small">${esc(kindLabel(st.kind))}${st.weatherExposed ? ' · wetteroffen' : ''}${new Set(batches.filter((b) => !b.empty).map((b) => b.feedId)).size > 1 ? ` · Entnahme ${WITHDRAWAL_MODES.find((m) => m.key === withdrawalMode(st))?.label.toLowerCase()}` : ''}</span></div>
         <div class="storage-total"><strong>${formatStock(s.remainingFmKg)}</strong><span class="muted small">${formatStock(s.remainingDmKg)} TM</span></div>
       </div>
       ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
@@ -202,7 +235,7 @@ export function renderDiscardForm(draft, info) {
 export function renderStorageList(master, stock) {
   const list = activeEntities(master.storage);
   const row = (s) => `<button class="list-row" data-action="edit-storage" data-id="${esc(s.id)}">
-      <span>${esc(s.name)}<br><span class="muted small">${esc(kindLabel(s.kind))}${s.capacityFmKg ? ` · ${formatStock(s.capacityFmKg)}` : ''}${/** @type {any} */ (s).mixed ? ' · Mischlager' : ''}</span></span>
+      <span>${esc(s.name)}<br><span class="muted small">${esc(kindLabel(s.kind))}${s.capacityFmKg ? ` · ${formatStock(s.capacityFmKg)}` : ''}${withdrawalMode(s) !== 'separate' ? ` · Entnahme ${WITHDRAWAL_MODES.find((m) => m.key === withdrawalMode(s))?.label.toLowerCase()}` : ''}</span></span>
       <span class="num">${formatStock(stock.storages[s.id]?.remainingFmKg ?? 0)}</span></button>`;
   return `<section class="card">
       <h2>Lagerorte</h2>
@@ -224,8 +257,8 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Kapazität (optional)</span>
           <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
         <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
-        <label class="check"><input data-bind="mixed" data-type="check" type="checkbox" ${draft.mixed ? 'checked' : ''}> Mischlager: Futtermittel werden gemeinsam entnommen</label>
-        <p class="muted small">Für Silos mit mehreren Futtermitteln übereinander, z. B. 1. und 3. Schnitt oder Gras mit Mais obendrauf. Das Silo steht dann in der Ration als eigene Position; abgebucht wird im Verhältnis der eingelagerten Mengen.</p>
+        <div class="input"><span class="label">Entnahme, wenn mehrere Futtermittel im Lager sind</span>
+          ${withdrawalChoice(draft.withdrawal ?? (draft.mixed ? 'together' : 'separate'))}</div>
       </div>
       <button class="primary big" data-action="save-storage">Speichern</button>
       ${info.isNew ? '' : info.hasStock ? '<p class="muted small">Hat noch Bestand und kann deshalb nicht archiviert werden.</p>' : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}

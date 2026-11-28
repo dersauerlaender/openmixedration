@@ -88,6 +88,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   const md = (entity, after) => ev(EVENT_TYPES.masterDataChanged, at(start, 8), masterDataChange({ entity, after }));
   const dayOffset = (n) => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
+  md('device', { id: deviceId, name: 'Demo-Handy' });
   for (const f of Object.values(demoFeeds)) md('feed', { ...f, stockTracked: true });
   md('feedGroup', { id: 'demo-lakt', name: 'Laktierende', animalCount: 60 });
   md('ration', { ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start });
@@ -95,7 +96,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('storage', { id: 'fs2', name: 'Fahrsilo 2', kind: 'bunker', capacityFmKg: 400000, weatherExposed: true });
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });
   md('storage', { id: 'ballen', name: 'Ballenlager', kind: 'bales' });
-  md('storage', { id: 'fs3', name: 'Fahrsilo 3', kind: 'bunker', capacityFmKg: 500000, weatherExposed: true, mixed: true });
+  md('storage', { id: 'fs3', name: 'Fahrsilo 3', kind: 'bunker', capacityFmKg: 500000, weatherExposed: true, withdrawal: 'together' });
   md('feedCategory', { id: 'grund', name: 'Grundfutter' });
   md('feedCategory', { id: 'gs', name: 'Grassilage', parentId: 'grund' });
   for (const f of Object.values(heiferFeeds)) md('feed', { ...f, stockTracked: true });

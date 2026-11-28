@@ -401,3 +401,16 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .dm-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .three .with-unit input { max-width: none; width: 100%; }
 .segmented.pairs button { flex: 1 1 calc(50% - 8px); }
+
+/* Auswahlkarten (Entnahme) */
+.choice-list { display: grid; gap: 8px; margin: 6px 0 12px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.choice.on { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+
+/* Protokoll */
+.journal { display: grid; }
+.journal-row { display: grid; gap: 2px; text-align: left; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; min-height: 0; font-size: 15px; }
+.journal-row .j-main { overflow-wrap: anywhere; }
+.filters .chip-row + .chip-row { margin-top: -2px; }
+.card input[type=search] { font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-height: 46px; width: 100%; }

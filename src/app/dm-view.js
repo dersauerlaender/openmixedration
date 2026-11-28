@@ -4,11 +4,11 @@ import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent, formatDate } from './format.js';
 
-export const METHOD_LABELS = { microwave: 'Mikrowelle', fryer: 'Fritteuse', oven: 'Trockenschrank', lab: 'Labor' };
+export const METHOD_LABELS = { microwave: 'Mikrowelle', fryer: 'Heißluftfritteuse', oven: 'Trockenschrank', lab: 'Labor' };
 
 const HELP = {
-  microwave: 'Etwa 100 g Probe auf einem Teller wiegen, mit einem Glas Wasser daneben in Intervallen trocknen (anfangs 2–3 Minuten, später 30 Sekunden), dazwischen wiegen. Fertig, wenn das Gewicht gleich bleibt. Nicht anbrennen lassen.',
-  fryer: 'Probe im Frittierkorb wiegen, im heißen Öl frittieren, bis keine Bläschen mehr aufsteigen, abtropfen lassen und wiegen. Mit Korb wiegen und den Korb als Schale eintragen.',
+  microwave: 'Etwa 100 g Probe auf einem Teller wiegen und in Intervallen trocknen (anfangs 2–3 Minuten, später 30 Sekunden), dazwischen wiegen. Fertig, wenn das Gewicht gleich bleibt. Ein Glas Wasser mit in die Mikrowelle stellen: Wenn die Probe fast trocken ist, nimmt sie kaum noch Energie auf; das Wasser fängt sie auf, damit die Probe nicht verbrennt und das Gerät nicht leer läuft.',
+  fryer: 'Probe im Korb der Heißluftfritteuse wiegen, bei rund 100 °C 20–30 Minuten trocknen, wiegen. Danach eventuell noch 10 Minuten nachtrocknen und erneut wiegen; fertig, wenn sich das Gewicht nicht mehr ändert. Mit Korb wiegen und den Korb als Schale eintragen.',
   oven: 'Probe in der Schale wiegen, bei 105 °C bis zur Gewichtskonstanz trocknen (meist über Nacht), wiegen.',
   lab: 'TS-Gehalt aus dem Laborbericht eintragen.',
 };
