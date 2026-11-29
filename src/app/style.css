@@ -555,3 +555,5 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .small-seg button { padding: 6px 10px; font-size: 14px; }
 .table-scroll { overflow-x: auto; }
 .an-line.an-right { stroke-dasharray: 6 3; }
+.news ul { margin: 6px 0 10px; padding-left: 20px; }
+.news li { margin: 3px 0; }

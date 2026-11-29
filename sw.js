@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.43.0';
+const VERSION = 'omr-shell-0.44.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,8 +26,8 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '96fa0170d36cd1c5',
-  'src/app/main.js': '8e292e81977c239f',
+  'src/app/style.css': 'eff15edd362df6f9',
+  'src/app/main.js': '765d7197172b5907',
   'src/app/format.js': '598524bac292259a',
   'src/app/demo-data.js': '7f3633c47f5c509d',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,8 +45,8 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '523ca0e1d4825da9',
   'src/core/rationedit.js': '4d3bb1dc2dcbf1c7',
-  'src/app/version.js': '4b5ed275a3681dae',
-  'src/app/shell.js': 'ff3268a8dfef1ece',
+  'src/app/version.js': '3a9f8379c858514f',
+  'src/app/shell.js': 'f57bce04f06c5de1',
   'src/core/stock.js': 'fe63fec1ed3c153b',
   'src/app/stock-view.js': 'bc6f8eb5f656fbf7',
   'src/core/reports.js': 'ac3100d01ba8aff0',
@@ -75,7 +75,7 @@ const HASHES = {
   'src/core/compensation.js': 'd3b294e3788fa696',
   'src/core/setup.js': '5d1b3d7f0c75c7a2',
   'src/app/dialog.js': '0667bc1c23fa1113',
-  'src/app/runtime.js': '6c5bdd9967286bf9',
+  'src/app/runtime.js': 'dec784af567a4b53',
   'src/app/masterdata-actions.js': '3679735306f24e44',
   'src/app/stock-actions.js': '0158e2d49b80e849',
   'src/app/dm-actions.js': '57644e356fa256b7',
@@ -102,6 +102,8 @@ const HASHES = {
   'src/app/analysis-view.js': '8e5575a6238bfcc8',
   'src/app/analysis-actions.js': '4ff4c3f1a1b3a9b4',
   'src/core/balerations.js': '266ba5c352ed13ac',
+  'src/app/changelog.js': '058e4c07e2a7ca78',
+  'src/app/changelog-view.js': 'f61dac878f189068',
 };
 
 const SHELL = [
@@ -187,6 +189,8 @@ const SHELL = [
   'src/app/analysis-view.js',
   'src/app/analysis-actions.js',
   'src/core/balerations.js',
+  'src/app/changelog.js',
+  'src/app/changelog-view.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

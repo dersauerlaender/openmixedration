@@ -228,6 +228,7 @@ export function renderSettings(info) {
     <section class="card">
       <h2>Über OpenMixedRation</h2>
       <p>Version <strong>${APP_VERSION}</strong> · offene Fütterungsdokumentation für Milchviehbetriebe.</p>
+      <button class="secondary" data-action="open-view" data-view="changelog">Versionshinweise</button>
       <p class="small">Open Source unter der Lizenz AGPL-3.0: <a href="https://github.com/dersauerlaender/openmixedration" target="_blank" rel="noopener">github.com/dersauerlaender/openmixedration</a>. Entwickelt von dersauerlaender zusammen mit Claude (KI von Anthropic).</p>
       <h3>Datenschutz</h3>
       <ul class="small">

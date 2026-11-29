@@ -109,6 +109,7 @@ import { renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, 
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark } from './home-view.js';
+import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
@@ -978,6 +979,7 @@ function handle(el) {
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
+    case 'changelog-seen': return update(() => markChangelogSeen());
     case 'weather-provider': return update(() => { if (state.view?.kind === 'weather') state.view.draft.provider = el.dataset.value; });
     case 'weather-open': return update(() => openView({ kind: 'weather', draft: { provider: 'open-meteo', ...weatherSettings() }, problems: [] }));
     case 'weather-locate': return locateForWeather();
@@ -1806,7 +1808,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung' };
+const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1938,6 +1940,7 @@ function renderView() {
     return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), loading: !!state.active });
   }
   if (v?.kind === 'setup') return renderSetup();
+  if (v?.kind === 'changelog') return renderChangelog();
   if (v?.kind === 'weather') return renderWeatherSettings(v.draft, v.problems);
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
@@ -1949,7 +1952,7 @@ const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: n
 function renderHome(history) {
   const groups = startGroups();
   const onDemand = onDemandSummary();
-  if (!groups.length && !onDemand) return renderEmptyStart();
+  if (!groups.length && !onDemand) return renderChangelogTile() + renderEmptyStart();
   const quick = renderQuickStart({
     groups: groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) })),
     onDemand, nowMs: Date.now(),
@@ -1957,7 +1960,7 @@ function renderHome(history) {
   const main = groups.find((g) => g.id === state.setup.groupId) ?? groups[0];
   const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed }).days, main.name) : '';
   const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
-  return quick + renderHistory(history, { limit: 3, compact: true }) + spark + renderRangeOverview(ranges, state.master.feed);
+  return quick + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true }) + spark + renderRangeOverview(ranges, state.master.feed);
 }
 
 function renderTab() {

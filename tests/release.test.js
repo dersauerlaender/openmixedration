@@ -48,3 +48,11 @@ test('Prüfwerte je Datei passen zum Inhalt (sonst lädt ein Update eine Datei n
     assert.equal(info.hashes[f], createHash('sha256').update(bytes).digest('hex').slice(0, 16), `Prüfwert veraltet: ${f}`);
   }
 });
+
+test('Versionshinweise: Eintrag für die aktuelle Version, neueste zuerst', async () => {
+  const { CHANGELOG } = await import('../src/app/changelog.js');
+  assert.equal(CHANGELOG[0].version, info.version, 'bitte in src/app/changelog.js einen Eintrag für diese Version ergänzen');
+  assert.ok(CHANGELOG.every((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.items.length));
+  const num = (v) => v.split('.').map(Number).reduce((s, x) => s * 1000 + x, 0);
+  for (let i = 1; i < CHANGELOG.length; i++) assert.ok(num(CHANGELOG[i - 1].version) > num(CHANGELOG[i].version), 'Reihenfolge');
+});

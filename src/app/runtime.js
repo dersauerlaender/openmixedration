@@ -74,6 +74,7 @@ export function setWorking(r, f) {
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
  *   | {kind:'settings'}
  *   | {kind:'setup'}
+ *   | {kind:'changelog'}
  *   | {kind:'weather', draft:any, problems:string[]}
  *   | {kind:'conflicts'}
  *   | {kind:'dm', draft:any, problems:string[]}

@@ -1,0 +1,42 @@
+// Versionshinweise: was sich für die Nutzer geändert hat, neueste zuerst. Bei jeder Version einen Eintrag ergänzen
+// (prüft tests/release.test.js). Kurz und in Alltagssprache, aus Sicht des Füttern.
+
+/** @type {{version:string, date:string, items:string[]}[]} */
+export const CHANGELOG = [
+  { version: '0.44.0', date: '2026-11-29', items: [
+    'Versionshinweise als Kachel auf der Startseite, alle Hinweise unter Einstellungen.',
+  ] },
+  { version: '0.43.0', date: '2026-11-29', items: [
+    'Updates laden nur noch geänderte Dateien und gehen dadurch viel schneller.',
+  ] },
+  { version: '0.42.0', date: '2026-11-29', items: [
+    'Ballen als Rationsart: Eine Ration ist Mischration oder „Ballen frei“ mit erlaubten Futtermitteln oder Kategorien.',
+    'Chargen lassen sich je Ration ausschließen; beim Vorlegen steht an der Charge, für welche Gruppe sie nicht gedacht ist.',
+    'Neue Symbole für Mischwagen und Ballen auf der Startseite.',
+  ] },
+  { version: '0.41.0', date: '2026-11-29', items: [
+    'Analyse: zwei Achsen in einem Diagramm (Schalter) und gespeicherte Ansichten auf allen Geräten.',
+  ] },
+  { version: '0.40.0', date: '2026-11-29', items: [
+    'Freie Analyse im Verlauf: bis zu drei Werte je Tag oder Fütterung, Linie oder Balken, CSV-Export.',
+    'Beladestatistik je Futtermittel: Abweichung, Genauigkeit, Anteil bis 3 %, Beladedauer.',
+  ] },
+  { version: '0.39.0', date: '2026-11-29', items: [
+    'Silo: Restlängen mit Datum speichern; die Lagerdichte ergibt sich aus dem Verbrauch zwischen zwei Messungen.',
+  ] },
+  { version: '0.38.0', date: '2026-11-29', items: [
+    'Neue Startseite: Schnellzugriff je Gruppe mit „fällig“, letzte Fütterungen, Futteraufnahme und knappe Reichweiten.',
+  ] },
+  { version: '0.37.0', date: '2026-11-29', items: [
+    'Wetter-Hinweise für wetteroffene Silos (Open-Meteo oder DWD), mit Testknopf in den Einstellungen.',
+  ] },
+  { version: '0.36.0', date: '2026-11-29', items: [
+    'Silomaße: Restmenge aus der gemessenen Restlänge prüfen und als Inventur übernehmen.',
+  ] },
+  { version: '0.35.0', date: '2026-11-29', items: [
+    'Futterreste im Trog bei Beladestart erfassen: im Trog lassen, verwerfen oder ins Zwischenlager.',
+  ] },
+  { version: '0.34.0', date: '2026-11-28', items: [
+    'TS im Lager direkt sehen und schätzen, mit Grund (Regen, Sonne, anderer).',
+  ] },
+];

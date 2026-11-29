@@ -36,6 +36,8 @@ docs/             Konzept und Entscheidungen
 - Befehle: `npm test` (alle Tests), `npm run dev` (lokaler Testserver auf http://localhost:8080).
 - Auslieferung: Eine GitHub Action führt bei jedem Push auf `main` die Tests aus und veröffentlicht nur bei
   grünen Tests auf GitHub Pages.
+- Neue Version: Eintrag in `src/app/changelog.js` (Versionshinweise, Alltagssprache), dann
+  `python3 tools/bump.py X.Y.Z [neue Dateien]`; setzt Version und Prüfwerte je Datei (`tests/release.test.js` prüft beides).
 
 ## Feste Regeln
 
