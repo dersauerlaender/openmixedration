@@ -99,12 +99,57 @@ export async function checkForUpdate() {
 }
 
 /**
- * Neue Version laden: Dateien frisch holen, nur die eigenen Caches leeren, nur den eigenen Service Worker
- * abmelden, neu laden. Andere Apps unter derselben Adresse bleiben unberührt. Die Daten bleiben erhalten.
+ * Neue Version laden. Über den Service Worker: Er installiert die neue Version und lädt dabei nur geänderte Dateien
+ * (Prüfwerte in version.json), die übrigen kommen aus dem Offline-Cache. Danach wechselt er auf Wunsch sofort, und
+ * die App startet neu. Ohne Service Worker (oder wenn er nicht antwortet) wie früher: alles frisch laden.
+ * Die Daten bleiben erhalten.
  * @param {string[]} assets
  */
 export async function applyUpdate(assets) {
   const progress = updateOverlay();
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('./') : undefined;
+  if (!reg || new URL(reg.scope).pathname !== new URL('./', location.href).pathname) return fullUpdate(assets, progress);
+  progress(0, 0, 'Suche geänderte Dateien …');
+  const onMessage = (/** @type {MessageEvent} */ ev) => {
+    const d = ev.data;
+    if (d?.type !== 'omr-update-progress' || d.error || !d.total) return;
+    progress(d.done, d.total, `${d.done} von ${d.total} Dateien · ${d.fetched} neu geladen`);
+  };
+  navigator.serviceWorker.addEventListener('message', onMessage);
+  try {
+    const waiting = reg.waiting ?? await installNewWorker(reg);
+    progress(1, 1, 'Wird neu gestartet …');
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    waiting.postMessage({ type: 'omr-skip-waiting' });
+    // Falls der Wechsel ausbleibt, trotzdem neu laden
+    setTimeout(() => location.reload(), 4000);
+  } catch (err) {
+    navigator.serviceWorker.removeEventListener('message', onMessage);
+    document.getElementById('update-overlay')?.remove();
+    throw err;
+  }
+}
+
+/**
+ * Neue Fassung des Service Workers holen und warten, bis sie installiert ist.
+ * @param {ServiceWorkerRegistration} reg @returns {Promise<ServiceWorker>}
+ */
+async function installNewWorker(reg) {
+  await reg.update();
+  const worker = reg.installing ?? reg.waiting;
+  if (!worker) throw new Error('Die neue Version ist noch nicht verfügbar. Bitte in ein paar Minuten noch einmal versuchen.');
+  if (worker.state === 'installed') return worker;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Das Update dauert zu lange. Bitte später noch einmal versuchen.')), 180000);
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') { clearTimeout(timer); resolve(worker); }
+      if (worker.state === 'redundant') { clearTimeout(timer); reject(new Error('Der Server liefert noch nicht alle neuen Dateien. Bitte in ein paar Minuten noch einmal versuchen.')); }
+    });
+  });
+}
+
+/** Früherer Weg ohne Service Worker: alle Dateien frisch holen, eigene Caches leeren, neu laden */
+async function fullUpdate(/** @type {string[]} */ assets, /** @type {ReturnType<typeof updateOverlay>} */ progress) {
   let done = 0;
   progress(0, assets.length);
   for (const u of assets) {
@@ -113,8 +158,6 @@ export async function applyUpdate(assets) {
   }
   progress(assets.length, assets.length, 'Wird neu gestartet …');
   for (const k of await caches.keys()) if (k.startsWith('omr-') && k !== 'omr-share-inbox') await caches.delete(k);
-  const reg = await navigator.serviceWorker?.getRegistration('./');
-  if (reg && new URL(reg.scope).pathname === new URL('./', location.href).pathname) await reg.unregister();
   location.replace(`${location.pathname}?v=${Date.now()}`);
 }
 

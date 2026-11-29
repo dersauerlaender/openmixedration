@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const info = JSON.parse(read('version.json'));
@@ -35,5 +36,15 @@ test('Die Auslieferung kopiert alle Dateien des Offline-Caches', () => {
   for (const f of [...shell.filter((x) => x !== './'), 'version.json']) {
     const top = f.split('/')[0];
     assert.ok(copied.includes(top), `wird nicht ausgeliefert: ${f}`);
+  }
+});
+
+test('Prüfwerte je Datei passen zum Inhalt (sonst lädt ein Update eine Datei nicht neu): tools/bump.py ausführen', () => {
+  const hashesInSw = Object.fromEntries([...sw.matchAll(/^ {2}'([^']+)': '([0-9a-f]{16})',$/gm)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.keys(info.hashes ?? {}).sort(), [...info.assets].sort());
+  assert.deepEqual(hashesInSw, info.hashes);
+  for (const f of info.assets) {
+    const bytes = readFileSync(new URL(`../${f === './' ? 'index.html' : f}`, import.meta.url));
+    assert.equal(info.hashes[f], createHash('sha256').update(bytes).digest('hex').slice(0, 16), `Prüfwert veraltet: ${f}`);
   }
 });

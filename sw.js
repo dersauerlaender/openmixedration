@@ -6,12 +6,103 @@
 // geschlossen und neu geöffnet wurde, oder über „Aktualisieren“ in den Einstellungen, das nur ohne laufende
 // Fütterung geht. So greift ein Update nie mitten in einer Fütterung.
 //
-// Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
+// Version, Dateiliste und Prüfwerte müssen mit version.json übereinstimmen (prüft tests/release.test.js).
+//
+// Update nur mit geänderten Dateien: Jede Datei hat einen Prüfwert (SHA-256). Beim Installieren kommt eine Datei mit
+// gleichem Prüfwert aus dem bisherigen Cache, nur geänderte werden geladen (mehrere gleichzeitig). Geladene Dateien
+// werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
+// paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.42.2';
+const VERSION = 'omr-shell-0.43.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
+
+/** Prüfwert je Datei (von tools/bump.py) */
+const HASHES = {
+  './': '86d71d6708ed43d2',
+  'index.html': '86d71d6708ed43d2',
+  'manifest.webmanifest': '22ad25a405dcbc98',
+  'icons/icon.svg': 'f6c6908446c38ac1',
+  'icons/icon-192.png': '148cd94bf6d68998',
+  'icons/icon-512.png': '0d3b8a8558f528b4',
+  'src/app/style.css': '96fa0170d36cd1c5',
+  'src/app/main.js': '8e292e81977c239f',
+  'src/app/format.js': '598524bac292259a',
+  'src/app/demo-data.js': '7f3633c47f5c509d',
+  'src/app/ids.js': 'e58f75f4605b3b81',
+  'src/app/store.js': '29b2223d854e0dee',
+  'src/app/wakelock.js': 'f5b97166a8137fb3',
+  'src/app/home.js': '7c77a2d6283b6700',
+  'src/app/masterdata-view.js': '9676d19c7709e6e0',
+  'src/app/ration-view.js': '45f913772a121497',
+  'src/core/index.js': '393d2bb5ea77ee4b',
+  'src/core/units.js': 'ebd845e947c3d5a6',
+  'src/core/ration.js': '598b5170aaffb46e',
+  'src/core/sequence.js': '03f9bd7724997d71',
+  'src/core/loading.js': '750265027fba25f3',
+  'src/core/events.js': '42d0d1c5b6a0ac5a',
+  'src/core/backup.js': '5e94eda1ef10b9c1',
+  'src/core/masterdata.js': '523ca0e1d4825da9',
+  'src/core/rationedit.js': '4d3bb1dc2dcbf1c7',
+  'src/app/version.js': '4b5ed275a3681dae',
+  'src/app/shell.js': 'ff3268a8dfef1ece',
+  'src/core/stock.js': 'fe63fec1ed3c153b',
+  'src/app/stock-view.js': 'bc6f8eb5f656fbf7',
+  'src/core/reports.js': 'ac3100d01ba8aff0',
+  'src/app/report-view.js': '65ee498a47d9c8c2',
+  'src/app/settings.js': 'b92455fd9219e747',
+  'src/core/manual.js': 'ffd75ecb82aa214f',
+  'src/app/manual-view.js': 'b31cf71fa56af2b5',
+  'src/core/sync.js': 'ab3eaea5856a5efa',
+  'src/app/sync-view.js': '0674d61c681d82d3',
+  'src/core/ranges.js': '63b3ae52a5c2fc06',
+  'src/core/dm.js': '4de0b14ff16c88de',
+  'src/app/dm-view.js': 'c75bff6011e92976',
+  'src/core/journal.js': '598d2115ae23a600',
+  'src/app/journal-view.js': '71362d1779562787',
+  'src/core/unloading.js': 'd0f8443ec8a349b6',
+  'src/app/unload-view.js': 'b8721577bcb9f41b',
+  'src/app/bar.js': 'c698aab7e356ccb7',
+  'src/core/wagon.js': '895abcbf8e33c3de',
+  'src/app/wagon-view.js': '4494ca79c88b8618',
+  'src/core/bales.js': '5cf8bfe1d4e41511',
+  'src/app/bale-view.js': '8e7e16f507038622',
+  'src/core/foldersync.js': '489df83e892ba7b2',
+  'src/app/folder-sync.js': 'dddfb2b772e884b3',
+  'src/core/supplements.js': '2843e2beb6350878',
+  'src/app/supplement-view.js': '76e9a5e9d415313d',
+  'src/core/compensation.js': 'd3b294e3788fa696',
+  'src/core/setup.js': '5d1b3d7f0c75c7a2',
+  'src/app/dialog.js': '0667bc1c23fa1113',
+  'src/app/runtime.js': '6c5bdd9967286bf9',
+  'src/app/masterdata-actions.js': '3679735306f24e44',
+  'src/app/stock-actions.js': '0158e2d49b80e849',
+  'src/app/dm-actions.js': '57644e356fa256b7',
+  'src/app/manual-actions.js': 'b85582945cb43493',
+  'src/app/category-actions.js': '9c77a89bb50c8aef',
+  'src/app/start-setup.js': '8a890e2525d0e140',
+  'src/app/ration-actions.js': '7dcde9304f268e91',
+  'src/app/folder-actions.js': '3dd7e7cfd850a564',
+  'src/app/sync-actions.js': 'de5bbb595458da9d',
+  'src/app/feeding-actions.js': 'f252debb39247606',
+  'src/app/bale-actions.js': 'b6fc1cbd3bcca0b7',
+  'src/app/wagon-actions.js': 'e3bd288f65ab719c',
+  'src/app/journal-actions.js': '7645e29977366f99',
+  'src/core/trough.js': '5aeef61e20d08b70',
+  'src/app/trough-view.js': '3d7d31c92c1b2578',
+  'src/core/silo.js': 'bb01b2d40cc80df2',
+  'src/app/silo-view.js': 'fec7b7849919355d',
+  'src/core/weather.js': 'fa7d3f610f2cd908',
+  'src/app/weather-actions.js': 'e69d06a2b3c5407c',
+  'src/app/weather-view.js': '27ef9110766f0740',
+  'src/core/overview.js': '0f9ec14e57f9461b',
+  'src/app/home-view.js': '0691cdd503901cd1',
+  'src/core/analysis.js': 'fc284b7d351d363f',
+  'src/app/analysis-view.js': '8e5575a6238bfcc8',
+  'src/app/analysis-actions.js': '4ff4c3f1a1b3a9b4',
+  'src/core/balerations.js': '266ba5c352ed13ac',
+};
 
 const SHELL = [
   './',
@@ -98,9 +189,68 @@ const SHELL = [
   'src/core/balerations.js',
 ];
 
+const HASHES_KEY = 'omr-hashes.json';
+
+/** SHA-256 der Antwort, erste 16 Zeichen @param {Response} res */
+async function digest(res) {
+  const buf = await crypto.subtle.digest('SHA-256', await res.clone().arrayBuffer());
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+
+/** Fortschritt an die geöffnete App melden */
+async function report(msg) {
+  for (const c of await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })) c.postMessage({ type: 'omr-update-progress', ...msg });
+}
+
+/** Eine Datei frisch laden und prüfen; bei alter Fassung einmal mit Prüfwert in der Adresse (umgeht CDN-Caches) */
+async function fetchChecked(url) {
+  const want = HASHES[url];
+  for (const u of [url, `${url}${url.includes('?') ? '&' : '?'}h=${want}`]) {
+    const res = await fetch(new Request(u, { cache: 'reload' }));
+    if (res.ok && (!want || (await digest(res)) === want)) return res;
+  }
+  throw new Error(`Datei noch nicht in der neuen Fassung verfügbar: ${url}`);
+}
+
 self.addEventListener('install', (event) => {
-  // cache: 'reload' umgeht den HTTP-Cache von GitHub Pages, sonst landen alte Dateien im neuen Cache
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    // Bisherige Caches mit ihren Prüfwerten: unveränderte Dateien von dort übernehmen
+    const old = [];
+    for (const k of await caches.keys()) {
+      if (!k.startsWith('omr-shell-') || k === VERSION) continue;
+      const c = await caches.open(k);
+      const h = await c.match(HASHES_KEY);
+      old.push({ cache: c, hashes: h ? await h.json() : {} });
+    }
+    const todo = [...SHELL];
+    let done = 0, fetched = 0;
+    const total = todo.length;
+    const worker = async () => {
+      while (todo.length) {
+        const url = todo.shift();
+        const prev = old.find((o) => o.hashes[url] && o.hashes[url] === HASHES[url]);
+        const hit = prev ? await prev.cache.match(url) : undefined;
+        if (hit) await cache.put(url, hit);
+        else { await cache.put(url, await fetchChecked(url)); fetched++; }
+        done++;
+        report({ done, total, fetched });
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    await cache.put(HASHES_KEY, new Response(JSON.stringify(HASHES), { headers: { 'Content-Type': 'application/json' } }));
+    report({ done: total, total, fetched, installed: true });
+  })().catch(async (err) => {
+    // Halb gefüllten Cache wegwerfen; die bisherige Version bleibt aktiv
+    await caches.delete(VERSION);
+    report({ error: String(err?.message ?? err) });
+    throw err;
+  }));
+});
+
+// Wechsel auf die neue Version nur auf Wunsch der App (dort nur ohne laufende Fütterung)
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'omr-skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
