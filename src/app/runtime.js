@@ -86,6 +86,7 @@ export function setWorking(r, f) {
  *   | {kind:'discard', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
  *   | {kind:'trough', draft:any, question:any, problems:string[]}
+ *   | {kind:'silo-check', id:string, draft:any, problems:string[]}
  *   | {kind:'archive'}
  *   | {kind:'entry', id:string}
  *   | {kind:'wipe', draft:{confirm:string}, problems:string[]}

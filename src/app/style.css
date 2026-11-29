@@ -510,3 +510,8 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 
 /* TS-Gehalt je Futtermittel unter den Chargen eines Lagers */
 .list.dm-lines { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+
+/* Silomaße */
+.silo-row { display: flex; gap: 8px; align-items: flex-end; }
+.silo-row .input { flex: 1; }
+.silo-geometry { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }

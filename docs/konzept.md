@@ -329,9 +329,14 @@ anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unt
 auf einen Rest vom Vorjahr siliert wurde und der Rest liegen bleibt. „Nacheinander“ folgt dieser Reihenfolge. Über
 mehrere Lager hinweg wird zuerst aus dem Lager gebucht, dessen nächste Charge am ältesten ist.
 
-**Geplant – Silomaße und Füllhöhen:** Fahrsilos optional mit Länge und Breite. Füllhöhen entlang der Längsachse
-ergeben grob das Volumen; mit eingelagerten Mengen und Verbrauch daraus Lagerdichte, Plausibilität der Restmenge
-und Vorschub (cm/Tag). Später eventuell als Darstellung, z. B. auf einem Luftbild.
+**Silomaße und Restmenge** (Stand 29.11.2026): Fahrsilos optional mit Länge, Breite und Höhen, entweder als
+Abschnitte (von–bis ab Siloanfang, die Höhe gilt im Abschnitt als Mittelwert; lückenlos von 0 bis zur Länge) oder
+als Messpunkte (bei x m; dazwischen linear, vor dem ersten und nach dem letzten Punkt gleichbleibend). Dazu die
+Anschnittseite (Anfang oder Ende) und optional die Lagerdichte in kg TM/m³; ohne Angabe gilt eingelagerte TM ÷
+Volumen des ganzen Silos (nur richtig, wenn voll eingelagert). „Restmenge aus Restlänge prüfen“: Restlänge vom
+Anschnitt bis zum Siloende messen → Restvolumen × Dichte = Rest-TM, über den TS-Gehalt des Bestands in FM, mit
+Abweichung zum Bestand der App. Bei einer Charge im Silo lässt sich das Ergebnis als Inventur übernehmen.
+Später: Vorschub (cm/Tag), Darstellung z. B. auf einem Luftbild.
 
 **Mischlager:** Ein Lager mit Entnahme „zusammen“ steht in Rationen als eigene Position
 („Fahrsilo 3 (Gras 1. Schnitt + Maissilage)“). Anteile = Verhältnis
@@ -493,7 +498,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 | Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge |
 | Rationsposition | Stammdaten | Futtermittel, Kategorie mit aktiven Futtermitteln und Min/Max, oder Ration als Baustein; Menge mit Bezug |
 | Beladeschritt | Stammdaten | Position, Art (Laden, Anweisung, Zeit), Menge (fest, Bereich, Rest), Text, Zeitziele |
-| Silo | Stammdaten | Name, Art, Kapazität, wetteroffen |
+| Silo | Stammdaten | Name, Art, Kapazität, wetteroffen, optional Maße (Länge, Breite, Höhen, Anschnitt, Dichte) |
 | Charge eingelagert | Ereignis | Futtermittel, Silo, Menge FM, Stückzahl, TS-Gehalt, Preis €/t, Datum |
 | Fütterung abgeschlossen | Ereignis | Gruppen, Tierzahl, Zuschlag, Schritte mit Soll/Ist/TS, Waagenstände mit Zeitstempel, Chargen |
 | Rückwiegung | Ereignis | Gruppe, Datum, Restmenge |

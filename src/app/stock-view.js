@@ -1,6 +1,7 @@
 // Lager: Übersicht je Lagerort, Charge einlagern, Chargen-Details, Verwurf, Lagerorte. Nur Darstellung;
 // Bestände rechnet der Kern (computeStock).
 
+import { renderGeometryFields } from './silo-view.js';
 import { activeEntities, withdrawalMode } from '../core/index.js';
 import { esc } from './home.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
@@ -122,6 +123,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
       ${dmLines(batches, st, master, dmInfo)}
+      ${st.geometry ? `<button class="link" data-action="silo-check" data-id="${esc(st.id)}">Restmenge aus Restlänge prüfen</button>` : ''}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
@@ -329,6 +331,7 @@ export function renderStorageForm(draft, info) {
           </div></div>
         <div class="input"><span class="label">Entnahme, wenn mehrere Futtermittel im Lager sind</span>
           ${withdrawalChoice(draft.withdrawal ?? (draft.mixed ? 'together' : 'separate'))}</div>
+        ${(draft.kind ?? 'bunker') === 'bunker' ? renderGeometryFields(draft.geometry) : ''}
       </div>
       <button class="primary big" data-action="save-storage">Speichern</button>
       ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}

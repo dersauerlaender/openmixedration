@@ -37,7 +37,7 @@ function fixtureBackup() {
     md('feed', ids.min, { name: 'Mineral Test', dmFraction: 0.95, stockTracked: false }),
     md('feedGroup', ids.kuehe, { name: 'Kühe', animalCount: 40 }),
     md('feedGroup', ids.jung, { name: 'Jungrinder', animalCount: 10 }),
-    md('storage', ids.silo, { name: 'Fahrsilo Test', kind: 'bunker' }),
+    md('storage', ids.silo, { name: 'Fahrsilo Test', kind: 'bunker', geometry: { lengthM: 50, widthM: 10, heights: [{ fromM: 0, toM: 50, heightM: 2 }], faceAt: 'start', densityKgDmPerM3: 250 } }),
     md('storage', ids.halle, { name: 'Halle Test', kind: 'bunker' }),
     md('ration', ids.ration, {
       name: 'Testration', groupId: ids.kuehe, validFrom: '2026-11-01', refusalAllowance: 0, defaultIntervalHours: 24,
@@ -215,6 +215,13 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=discard-reason]');
     await page.click('[data-action=save-discard]');
     await page.waitFor("document.body.innerText.includes('Verwurf von 25 kg gebucht.')", 'Verwurf gebucht');
+
+    // Restmenge aus der Restlänge: 40 m × 10 m × 2 m × 250 kg TM/m³ = 200 t TM, als Inventur übernehmen
+    await page.click('[data-action=silo-check][data-id=s-silo]');
+    await fill('[data-bind=remainingLengthM]', '40');
+    await page.waitFor("document.body.innerText.includes('Restmenge laut Maß')", 'Restmenge berechnet');
+    await page.click('[data-action=silo-inventory]');
+    await page.waitFor("document.body.innerText.includes('laut Restlänge')", 'Inventur aus Restlänge');
 
     // Fütterung von gestern nachtragen: Ist je Ladeschritt
     await page.click('[data-tab=feed]');

@@ -22,3 +22,4 @@ export * from './supplements.js';
 export * from './compensation.js';
 export * from './setup.js';
 export * from './trough.js';
+export * from './silo.js';

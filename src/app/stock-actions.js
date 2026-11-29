@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, withdrawalMode } from '../core/index.js';
+import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, withdrawalMode } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -162,10 +162,32 @@ export async function saveStorage() {
   const d = v.draft;
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
     capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined,
-    withdrawal: d.withdrawal ?? withdrawalMode(d), order: d.order === 'lifo' ? 'lifo' : undefined, mixed: undefined };
-  const problems = validateStorage(after, state.master.storage);
+    withdrawal: d.withdrawal ?? withdrawalMode(d), order: d.order === 'lifo' ? 'lifo' : undefined, mixed: undefined,
+    geometry: d.kind === 'bunker' && d.geometry ? cleanGeometry(d.geometry) : undefined };
+  const problems = [...validateStorage(after, state.master.storage), ...(after.geometry ? validateSiloGeometry(after.geometry) : [])];
   if (problems.length) return update(() => { v.problems = problems; });
   await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
+}
+
+/** Silomaße aus dem Formular: leere Zeilen weg, nur die Felder der gewählten Art @param {any} g */
+function cleanGeometry(g) {
+  const points = g.mode === 'points';
+  const fin = (/** @type {any} */ x) => (Number.isFinite(x) ? x : undefined);
+  const heights = (g.heights ?? []).filter((/** @type {any} */ h) => Number.isFinite(h.heightM))
+    .map((/** @type {any} */ h) => (points ? { atM: fin(h.atM), heightM: h.heightM } : { fromM: fin(h.fromM), toM: fin(h.toM), heightM: h.heightM }));
+  return { lengthM: fin(g.lengthM), widthM: fin(g.widthM), heights, faceAt: g.faceAt === 'end' ? 'end' : 'start', densityKgDmPerM3: fin(g.densityKgDmPerM3) };
+}
+
+/** Restmenge aus der Restlänge als Inventur der einzigen Charge im Silo übernehmen */
+export async function saveSiloInventory() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'silo-check') return;
+  const st = state.master.storage[v.id];
+  const c = siloCheckFor({ stock: currentStock(), storage: /** @type {any} */ (st), feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM });
+  if (c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = ['Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.']; });
+  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), note: `aus Restlänge ${String(v.draft.remainingLengthM).replace('.', ',')} m` });
+  state.message = `Inventur gespeichert: ${Math.round(c.estimatedFmKg / 100) / 10} t laut Restlänge.`.replace('.', ',');
+  goBack();
 }
 
 /** @param {boolean} archived */

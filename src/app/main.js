@@ -48,6 +48,7 @@ import {
   masterDataConflicts,
   feedRanges,
   perAnimalDay,
+  siloCheckFor,
   troughQuestion,
   troughEntry,
   validateTroughEntry,
@@ -99,6 +100,7 @@ import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStore
 import { renderEntry } from './journal-view.js';
 
 import { renderTroughQuestion } from './trough-view.js';
+import { renderSiloCheck } from './silo-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -145,7 +147,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-s
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
-import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage } from './stock-actions.js';
+import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, saveSiloInventory } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1056,7 +1058,37 @@ function handle(el) {
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
     case 'toggle-empty': return update(() => { state.showEmptyBatches = !state.showEmptyBatches; });
     case 'new-storage': return update(() => openView({ kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
-    case 'edit-storage': return update(() => { const st = state.master.storage[el.dataset.id ?? '']; openView({ kind: 'storage', id: st.id, draft: { ...st }, problems: [] }); });
+    case 'edit-storage': return update(() => {
+      const st = state.master.storage[el.dataset.id ?? ''];
+      // Tief kopieren: der Entwurf (auch die Silomaße) darf die Stammdaten nicht mitändern
+      const draft = structuredClone(st);
+      if (draft.geometry) draft.geometry.mode = draft.geometry.heights?.some((/** @type {any} */ h) => h.atM !== undefined) ? 'points' : 'sections';
+      openView({ kind: 'storage', id: st.id, draft, problems: [] });
+    });
+    case 'silo-geometry': return update(() => {
+      const v = /** @type {any} */ (state.view);
+      if (v?.kind !== 'storage') return;
+      v.draft.geometry = el.dataset.value === '1' ? { mode: 'sections', heights: [{ fromM: 0 }], faceAt: 'start' } : undefined;
+    });
+    case 'silo-add-height': return update(() => {
+      const g = /** @type {any} */ (state.view)?.draft?.geometry;
+      if (!g) return;
+      const last = g.heights.at(-1);
+      g.heights.push(g.mode === 'points' ? {} : { fromM: last?.toM });
+    });
+    case 'silo-remove-height': return update(() => { const g = /** @type {any} */ (state.view)?.draft?.geometry; g?.heights.splice(Number(el.dataset.index), 1); });
+    case 'silo-height-mode': return update(() => {
+      const g = /** @type {any} */ (state.view)?.draft?.geometry;
+      if (!g || g.mode === el.dataset.value) return;
+      g.mode = el.dataset.value;
+      // Abschnitt → Messpunkt in der Mitte und zurück (Abschnitte um die Punkte)
+      g.heights = g.mode === 'points'
+        ? g.heights.map((/** @type {any} */ h) => ({ atM: Number.isFinite(h.fromM) && Number.isFinite(h.toM) ? (h.fromM + h.toM) / 2 : undefined, heightM: h.heightM }))
+        : g.heights.map((/** @type {any} */ h) => ({ heightM: h.heightM }));
+    });
+    case 'silo-face': return update(() => { const g = /** @type {any} */ (state.view)?.draft?.geometry; if (g) g.faceAt = el.dataset.value; });
+    case 'silo-check': return update(() => openView({ kind: 'silo-check', id: el.dataset.id, draft: {}, problems: [] }));
+    case 'silo-inventory': return saveSiloInventory();
     case 'save-storage': return saveStorage();
     case 'archive-storage': return archiveStorage(Number(el.dataset.value) === 1);
     case 'new-batch': return update(() => openView({ kind: 'batch-new', draft: newBatchDraft(el.dataset.feed), problems: [] }));
@@ -1704,7 +1736,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1752,6 +1784,13 @@ function renderView() {
     const stock = currentStock();
     const batches = Object.fromEntries(v.draft.lines.map((/** @type {any} */ l) => { const s = stats[l.batchId]; return [l.batchId, { ...s, name: stock.batches[l.batchId] ? batchName(stock.batches[l.batchId], state.master) : '', storageName: '' }]; }));
     return renderBaleCountForm(v.draft, { batches, problems: v.problems });
+  }
+  if (v?.kind === 'silo-check') {
+    const st = /** @type {any} */ (state.master.storage[v.id]);
+    const stock = currentStock();
+    const check = Number.isFinite(v.draft.remainingLengthM) ? siloCheckFor({ stock, storage: st, feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM }) : null;
+    return renderSiloCheck(v.draft, { storageName: st.name, lengthM: st.geometry.lengthM, check, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
+      canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems });
   }
   if (v?.kind === 'trough') {
     return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[state.setup.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, leftLastTime: v.question.leftLastTime,
