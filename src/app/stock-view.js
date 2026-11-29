@@ -75,7 +75,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
     const perDay = r.bales?.perDay ?? 0;
     const baleText = r.bales ? `${r.bales.remainingCount} Ballen${perDay > 0 ? ` · ${perDay >= 1 ? `≈ ${num(Math.round(perDay * 10) / 10)} Ballen/Tag` : `≈ 1 Ballen alle ${num(Math.round((r.bales.daysPerBale ?? 0) * 10) / 10)} Tage`}` : ''}` : '';
-    const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht (7 Tage)`
+    const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, ${r.useDays === 1 ? '1 Tag' : `${r.useDays ?? 7} Tage`}`
       : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}`
         : 'Verbrauch unbekannt (Kategorie-Position)';
     return `<div class="range-row">
@@ -84,7 +84,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     </div>`;
   }).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
-    <p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></section>`;
+    <details class="small"><summary>Wie wird gerechnet?</summary><p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></details></section>`;
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
@@ -101,8 +101,14 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       <button class="secondary" data-action="new-batch" data-feed="${esc(feedId)}">Einlagern</button></div>`)
     .join('');
 
-  const cards = storages.map((st) => {
-    const s = stock.storages[st.id] ?? { remainingFmKg: 0, remainingDmKg: 0, batchIds: [], daysLeft: null, emptyOn: null };
+  // Leere Lagerorte ohne Chargen kompakt am Ende, außer „Leere Chargen anzeigen“ ist an
+  const stockOf = (/** @type {any} */ st) => stock.storages[st.id] ?? { remainingFmKg: 0, remainingDmKg: 0, batchIds: [], daysLeft: null, emptyOn: null };
+  const isEmpty = (/** @type {any} */ st) => !showEmpty && !stockOf(st).batchIds.some((id) => !stock.batches[id]?.empty);
+  const emptyStorages = storages.filter(isEmpty);
+  const emptyCard = emptyStorages.length ? `<section class="card storage empty-storages"><h2>Leere Lagerorte</h2><div class="list">${emptyStorages.map((st) => `<div class="list-row static">
+      <span>${esc(st.name)}<br><span class="muted small">${esc(kindLabel(st.kind))}${st.capacityFmKg ? ` · ${formatStock(st.capacityFmKg)}` : ''}</span></span><span class="num muted">0 kg</span></div>`).join('')}</div></section>` : '';
+  const cards = storages.filter((st) => !isEmpty(st)).map((st) => {
+    const s = stockOf(st);
     const batches = s.batchIds.map((id) => stock.batches[id]).filter((b) => showEmpty || !b.empty);
     const fill = st.capacityFmKg ? Math.max(0, Math.min(1, s.remainingFmKg / st.capacityFmKg)) : null;
     const rows = batches.map((b) => `<button class="list-row batch ${b.empty ? 'faded' : ''}" data-action="open-batch" data-id="${esc(b.id)}">
@@ -118,7 +124,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${cards.join('')}
+  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${cards.join('')}${emptyCard}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 

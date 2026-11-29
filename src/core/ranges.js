@@ -45,7 +45,7 @@ const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feed
  * zusätzlich die übrige Anzahl und der Verbrauch in Ballen je Tag (über das mittlere Ballengewicht).
  * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,
  *   feeds?: Record<string, any>, bales?: ReturnType<typeof import('./bales.js').baleBatchStats>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
- * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, basis:'actual'|'plan'|'none',
+ * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, useDays?:number, basis:'actual'|'plan'|'none',
  *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[], bales?: {remainingCount:number, perDay:number, daysPerBale:number|null}}[]}
  */
 export function feedRanges({ stock, master, today, asOf, feeds = master.feed, bales }) {
@@ -120,7 +120,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const b = baleInfo[feedId];
     const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
     const baleRange = b ? { remainingCount: b.remainingCount, perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } : undefined;
-    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}) };
+    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, ...(basis === 'actual' ? { useDays: s?.useDays } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}) };
   });
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }

@@ -267,12 +267,15 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const from = asOfMs - rangeDays * DAY_MS;
   // Geteilt wird durch die Tage seit der ersten Entnahme im Zeitraum (mindestens 1, höchstens rangeDays),
   // damit die Reichweite auch in den ersten Tagen der Lagerführung stimmt.
-  const perDay = (list) => {
+  const useDays = (list) => {
     const inWindow = list.filter((w) => Date.parse(w.at) > from);
     if (!inWindow.length) return 0;
     const first = Math.min(...inWindow.map((w) => Date.parse(w.at)));
-    const days = Math.min(rangeDays, Math.max(1, Math.ceil((asOfMs - first) / DAY_MS)));
-    return inWindow.reduce((s, w) => s + w.fmKg, 0) / days;
+    return Math.min(rangeDays, Math.max(1, Math.ceil((asOfMs - first) / DAY_MS)));
+  };
+  const perDay = (list) => {
+    const days = useDays(list);
+    return days ? list.filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0) / days : 0;
   };
   const range = (remaining, use) => {
     if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
@@ -299,7 +302,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     };
   }
 
-  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, usePerDayFmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, usePerDayFmKg:number, useDays:number, daysLeft:number|null, emptyOn:string|null}>} */
   const byFeed = {};
   for (const feedId of new Set([...Object.values(batches).map((b) => b.feedId), ...Object.keys(feedInfo)])) {
     const list = Object.values(batches).filter((b) => b.feedId === feedId);
@@ -309,7 +312,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
       unbookedFmKg: feedInfo[feedId]?.unbookedFmKg ?? 0,
       recentUnbookedFmKg: (feedInfo[feedId]?.unbooked ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
-      usePerDayFmKg: use, ...range(remainingFmKg, use),
+      usePerDayFmKg: use, useDays: useDays(feedInfo[feedId]?.consumedFmKg ?? []), ...range(remainingFmKg, use),
     };
   }
 

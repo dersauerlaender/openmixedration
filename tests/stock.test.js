@@ -209,6 +209,10 @@ test('Reichweite in den ersten Tagen: geteilt durch die Tage seit der ersten Ent
   close(s.storages.fs1.daysLeft, 27500 / 2500);
   const three = computeStock([stored('b1', 1, 'gras', 'fs1', 30000), feeding(3, { gras: 2500 }), feeding(4, { gras: 2500 }), feeding(5, { gras: 2500 })], { feeds, storages, asOf: day(5, 12) });
   close(three.storages.fs1.usePerDayFmKg, 2500);
+  // Für die Anzeige: über wie viele Tage gemittelt wurde
+  assert.equal(s.feeds.gras.useDays, 1);
+  assert.equal(three.feeds.gras.useDays, 3);
+  assert.equal(computeStock([stored('b1', 1, 'gras', 'fs1', 30000)], { feeds, storages, asOf: day(5, 12) }).feeds.gras.useDays, 0);
 });
 
 test('Umlagern: Menge verlässt die Charge, liegt als neue Charge im anderen Lager, Alter und Preis bleiben', async () => {
