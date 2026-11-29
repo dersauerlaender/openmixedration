@@ -225,6 +225,9 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
 
     await page.click('[data-action=open-settings]');
     await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');
+    await page.click('[data-action=backup-save]');
+    await page.waitFor("document.body.innerText.includes('Sicherung mit')", 'Sicherung gespeichert');
+    assert.match(await page.evaluate('document.body.innerText'), /gesichert: heute/);
 
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {

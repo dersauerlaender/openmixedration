@@ -84,6 +84,8 @@ export async function openPage(cdp) {
   // Handy im Hochformat, Zeitzone des Betriebs
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp.send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Berlin' });
+  // Downloads (Sicherung) nicht auf die Platte schreiben
+  await cdp.send('Page.setDownloadBehavior', { behavior: 'deny' }).catch(() => {});
 
   /** @param {string} expression */
   const evaluate = async (expression) => {
