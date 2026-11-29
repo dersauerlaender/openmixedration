@@ -152,6 +152,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Übrige Bereiche öffnen sich ohne Fehler
     await page.click('[data-action=history-mode][data-value=report]');
     await page.click('[data-action=history-mode][data-value=journal]');
+    await fill('[data-journal=q]', 'Testgerät');
+    await page.waitFor("/[0-9]+ Einträge/.test(document.body.innerText) && !document.body.innerText.includes('Fütterung ·')", 'Protokoll nach der Suche gefiltert');
     await page.click('[data-tab=master]');
     await page.click('[data-view=rations]');
     await page.click('[data-action=edit-ration]');

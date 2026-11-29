@@ -52,7 +52,6 @@ import {
   dmHistory,
   dmReminders,
   journalEntries,
-  filterJournal,
   groupTargets,
   startUnloading,
   addUnloadReading,
@@ -73,10 +72,6 @@ import {
   withOnDemandHours,
   canVoidEntry,
   restConsumers,
-  baleBatchStats,
-  buildBaleFeedingPayload,
-  validateBaleFeeding,
-  defaultBaleHours,
   baleBatchesOfFeeding,
   reserveTarget,
   wagonContents,
@@ -84,7 +79,6 @@ import {
   restFeedId,
   restGroupOf,
   carriedOverEntry,
-  validateWagonAction,
   completeBaleFields,
   loadingTargets,
   compensationOffer,
@@ -97,8 +91,8 @@ import { bar, toggleBarLabel } from './bar.js';
 import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
-import { renderJournal, renderJournalList, renderEntry } from './journal-view.js';
-import { PRESETS } from './report-view.js';
+import { renderEntry } from './journal-view.js';
+
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -132,9 +126,11 @@ import {
   currentStock,
   recordEvent,
   rationOfGroup,
-  hhmm,
   BACKUP_KEY,
 } from './runtime.js';
+import { journalListHtml, renderJournalTab } from './journal-actions.js';
+import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
+import { baleStats, baleBatchInfos, renderOnDemandCard, onDemandGroups, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -249,166 +245,17 @@ async function discardAllAndStart() {
   }
 }
 
-/** Zwischenlager anlegen (aus dem Formular „Rest ins Zwischenlager“) */
-async function createTemporaryStorage() {
-  try {
-    const id = uuidv7();
-    await saveMasterData('storage', undefined, { id, name: 'Zwischenlager', kind: 'temporary' });
-    await reloadEvents();
-    update(() => { const v = state.view; if (v?.kind === 'wagon') v.draft.storageId = id; });
-  } catch (err) {
-    update(() => { state.message = `Zwischenlager konnte nicht angelegt werden: ${err}`; });
-  }
-}
 
-/** Ballen werden in Lagern der Art „Ballenlager“ gezählt (Stückzahl anderswo, z. B. Säcke, bleibt nur Stückzahl) @param {string} storageId */
-const isBaleStorage = (storageId) => state.master.storage[storageId]?.kind === 'bales';
 
-/** Ballen-Statistik nur für Ballenlager */
-function baleStats() {
-  return Object.fromEntries(Object.entries(baleBatchStats(state.events)).filter(([, s]) => isBaleStorage(s.storageId)));
-}
 
-/** Offene Ballen-Chargen mit Anzahl und Gewicht */
-function baleBatchInfos() {
-  const stats = baleBatchStats(state.events);
-  const stock = currentStock();
-  return Object.values(stats).filter((s) => isBaleStorage(s.storageId) && s.remainingCount > 0 && stock.batches[s.batchId] && !stock.batches[s.batchId].empty)
-    .map((s) => ({ ...s, name: batchName(stock.batches[s.batchId], state.master), storageName: state.master.storage[s.storageId]?.name ?? '' }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-}
 
-/** Tierzahl und Stunden-Vorschlag für eine Gruppe @param {string} groupId */
-function baleGroupDefaults(groupId) {
-  return { groupId, animalCount: state.master.feedGroup[groupId]?.animalCount, hours: defaultBaleHours(state.events, groupId, now()) };
-}
 
-/** Startseite: Gruppen „Ballen nach Bedarf“ mit letzter Vorlage und wie lange sie schon läuft */
-function renderOnDemandCard() {
-  const groups = onDemandGroups();
-  if (!groups.length) return '';
-  const history = feedingHistory(state.events).filter((h) => !h.voided);
-  // Gruppen mit derselben letzten Vorlage zusammenfassen: eine Zeile je Vorlage
-  /** @type {Map<string, {last:any, names:string[]}>} */
-  const byLast = new Map();
-  for (const g of groups) {
-    const last = history.find((h) => (h.payload.groups ?? [{ groupId: h.payload.groupId }]).some((/** @type {any} */ x) => x.groupId === g.id));
-    const key = last?.event.id ?? '';
-    const x = byLast.get(key) ?? { last, names: [] };
-    x.names.push(g.name);
-    byLast.set(key, x);
-  }
-  const fmt = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
-  const lines = [...byLast.values()].map(({ last, names }) => {
-    const when = last ? `${fmt(last.event.occurredAt)} · seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h` : 'noch keine Vorlage';
-    return `<span class="od-line"><strong>${esc(names.join(', '))}</strong> <span class="muted">${esc(when)}</span></span>`;
-  }).join('');
-  return `<section class="card od-card">
-    <div class="od-head"><h2>Ballen nach Bedarf</h2><button class="primary" data-action="start-bales">Vorlegen</button></div>
-    <div class="od-lines small">${lines}</div>
-  </section>`;
-}
 
-/** Gruppen, die nach Bedarf mit Ballen gefüttert werden */
-const onDemandGroups = () => activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode === 'onDemand');
 
-function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
-  // Vorschlag: die Gruppen der letzten Vorlage nach Bedarf, sonst alle Gruppen „nach Bedarf“
-  const last = feedingHistory(state.events).find((h) => !h.voided && h.payload.openEnded)?.payload;
-  const active = new Set(activeEntities(state.master.feedGroup).map((g) => g.id));
-  const fromLast = (last?.groups ?? []).map((/** @type {any} */ g) => g.groupId).filter((/** @type {string} */ g) => active.has(g));
-  const ids = groupIds ?? (fromLast.length ? fromLast : onDemandGroups().map((g) => g.id));
-  return { groupIds: ids, animals: {}, date: todayLocal(), time: hhmm(), counts: {}, weights: {}, discards: {} };
-}
 
-async function saveBaleFeeding() {
-  const v = state.view;
-  if (v?.kind !== 'bales') return;
-  const d = v.draft;
-  const infos = baleBatchInfos();
-  const stock = currentStock();
-  const feedOf = (/** @type {string} */ id) => stock.batches[id]?.feedId ?? '';
-  const kgOf = (/** @type {any} */ b) => d.weights[b.batchId] ?? b.kgPerBale;
-  const lines = infos.filter((b) => (d.counts[b.batchId] ?? 0) > 0).map((b) => {
-    const feed = state.master.feed[feedOf(b.batchId)];
-    return { batchId: b.batchId, feedId: feedOf(b.batchId), name: feed?.name ?? '', dmFraction: stock.batches[b.batchId]?.dmFraction ?? feed?.dmFraction ?? 0,
-      count: d.counts[b.batchId], kgPerBale: kgOf(b), discardFmKg: d.discards[b.batchId] ?? 0 };
-  });
-  const groups = d.groupIds.filter((/** @type {string} */ id) => state.master.feedGroup[id]).map((/** @type {string} */ id) => ({ groupId: id, groupName: state.master.feedGroup[id].name, animalCount: d.animals[id] ?? state.master.feedGroup[id].animalCount }));
-  const input = { groups, lines };
-  const problems = validateBaleFeeding(input);
-  for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(`${b.name}: Es sind nur noch ${String(b.remainingCount).replace('.', ',')} Ballen übrig.`);
-  if (lines.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
-  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  try {
-    const completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
-    const at = now();
-    const feedingId = uuidv7();
-    const add = (/** @type {string} */ type, /** @type {any} */ payload, id = uuidv7()) => store.addEvent(makeEvent({ id, type, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at, payload }));
-    // Geändertes Ballengewicht gilt für die Charge
-    for (const l of lines) {
-      const info = infos.find((b) => b.batchId === l.batchId);
-      if (info && d.weights[l.batchId] !== undefined && Math.abs(d.weights[l.batchId] - info.kgPerBale) > 0.5) await add(EVENT_TYPES.batchBaleWeightSet, { batchId: l.batchId, kgPerBale: d.weights[l.batchId] });
-    }
-    const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7 });
-    await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
-    for (const l of lines) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
-    await reloadEvents();
-    const fed = lines.reduce((x, l) => x + l.count, 0);
-    update(() => { state.message = `${String(fed).replace('.', ',')} Ballen vorgelegt (${groups.map((g) => g.groupName).join(', ')}).`; goBack(); });
-  } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
-  }
-}
 
-async function saveBaleCount() {
-  const v = state.view;
-  if (v?.kind !== 'bale-count') return;
-  try {
-    for (const l of v.draft.lines) {
-      if (!(l.fed > 0 || l.disc > 0)) continue;
-      await recordEvent(EVENT_TYPES.balesCounted, { feedingId: v.draft.feedingId, batchId: l.batchId, fedCount: l.fed, discardedCount: l.disc, fmKg: l.fmKg });
-    }
-    update(() => { state.message = 'Ballen gezählt.'; goBack(); });
-  } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
-  }
-}
 
-/** Lager vom Typ Zwischenlager */
-const temporaryStorages = () => activeEntities(state.master.storage).filter((st) => st.kind === 'temporary');
 
-/** Rest entladen oder verwerfen speichern */
-async function saveWagonAction() {
-  const v = state.view;
-  if (v?.kind !== 'wagon') return;
-  const d = v.draft;
-  const rest = restLots(state.events).find((w) => w.sourceFeedingId === d.sourceFeedingId && (w.storageId ?? '') === (d.fromStorageId ?? ''));
-  if (!rest) return update(() => { v.problems = ['Dieser Rest ist nicht mehr da.']; });
-  const fmKg = Number(d.fmKg);
-  const problems = validateWagonAction(rest, d.mode === 'unload' ? { fmKg, groupId: d.groupId ?? '' } : { fmKg });
-  if (d.mode === 'store' && !d.storageId) problems.push('Bitte ein Zwischenlager wählen.');
-  if (problems.length) return update(() => { v.problems = problems; });
-  // „Alles“ eingegeben (gerundet angezeigt): genau den Rest buchen
-  const amount = Math.abs(fmKg - rest.fmKg) < 0.5 ? rest.fmKg : fmKg;
-  try {
-    const from = d.fromStorageId ? { storageId: d.fromStorageId } : {};
-    if (d.mode === 'unload') {
-      const g = state.master.feedGroup[d.groupId ?? ''];
-      await recordEvent(EVENT_TYPES.wagonUnloaded, { sourceFeedingId: rest.sourceFeedingId, ...from, groupId: d.groupId, groupName: g?.name, animalCount: g?.animalCount ?? 0, fmKg: amount });
-    } else if (d.mode === 'store') {
-      await recordEvent(EVENT_TYPES.wagonStored, { sourceFeedingId: rest.sourceFeedingId, storageId: d.storageId, fmKg: amount });
-    } else {
-      await recordEvent(EVENT_TYPES.wagonDiscarded, { sourceFeedingId: rest.sourceFeedingId, ...from, fmKg: amount, reason: d.reason?.trim() || undefined });
-    }
-    const text = d.mode === 'unload' ? `${formatKg(amount)} Rest bei ${state.master.feedGroup[d.groupId ?? '']?.name ?? ''} entladen.`
-      : d.mode === 'store' ? `${formatKg(amount)} Rest ins ${state.master.storage[d.storageId ?? '']?.name ?? 'Zwischenlager'} gebracht.` : `${formatKg(amount)} Rest verworfen.`;
-    update(() => { state.message = text; goBack(); });
-  } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
-  }
-}
 
 /** Entladereihenfolge auf dem Startbildschirm: eingeklappt eine Zeile, aufgeklappt mit Pfeilen @param {{groupId:string, groupName:string}[]} sg */
 function unloadOrderHtml(sg) {
@@ -1543,22 +1390,8 @@ app.addEventListener('input', (ev) => {
   if (list) list.innerHTML = journalListHtml();
 });
 
-/** Gefilterte Einträge des Protokolls */
-function journalFiltered() {
-  const j = state.journal;
-  if (j.preset && j.preset !== 'all' && (!j.from || !j.to)) Object.assign(j, periodPreset(/** @type {any} */ (j.preset), todayLocal()));
-  return filterJournal(journalEntries(state.events), { categories: /** @type {any} */ (j.categories), from: j.from || undefined, to: j.to || undefined, deviceId: j.deviceId || undefined });
-}
 
-function journalListHtml() {
-  return renderJournalList(journalFiltered(), { master: state.master, byId: new Map(state.events.map((e) => [e.id, e])), ownDeviceId: state.deviceId, q: state.journal.q, limit: state.journal.limit });
-}
 
-function renderJournalTab() {
-  const ids = [...new Set(state.events.map((e) => e.deviceId))];
-  const devices = ids.map((id) => ({ id, name: deviceName(state.master, id, state.deviceId) }));
-  return renderJournal(state.journal, { devices, presets: PRESETS, list: journalListHtml(), count: journalFiltered().length });
-}
 
 // Zeitraum und Gruppe der Auswertung
 app.addEventListener('change', (ev) => {
