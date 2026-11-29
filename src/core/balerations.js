@@ -70,3 +70,14 @@ export function validateBaleFeeds(ration, feeds, categories) {
   if (list.some((a) => !(a.feedId && feeds[a.feedId]) && !(a.categoryId && categories[a.categoryId]))) return ['Bitte für jeden Eintrag ein Futtermittel oder eine Kategorie wählen.'];
   return [];
 }
+
+/**
+ * Gruppen (aus einer gemeinsamen Vorlage), deren Ballen-Ration eine Charge nicht zulässt oder ausschließt. Gruppen
+ * ohne Ballen-Ration schränken nicht ein.
+ * @param {Record<string, any>} rationsByGroup gültige Ration je gewählter Gruppe
+ * @param {{id:string, feedId:string}} batch @param {{feed:Record<string, any>, feedCategory:Record<string, any>}} master
+ * @returns {string[]}
+ */
+export function groupsNotAllowing(rationsByGroup, batch, master) {
+  return Object.entries(rationsByGroup).filter(([, r]) => isBaleRation(r) && !rationAllowsBatch(r, batch, master)).map(([g]) => g);
+}

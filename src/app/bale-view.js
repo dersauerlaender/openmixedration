@@ -43,6 +43,7 @@ export function renderBaleFeedingForm(draft, info) {
     const n = draft.counts[b.batchId] ?? 0;
     return `<div class="cogroup ${n ? 'on' : ''}">
       <strong>${esc(b.name)}</strong><br><span class="muted small">${esc(b.storageName)} · ${num(b.remainingCount)} Ballen übrig</span>
+      ${/** @type {any} */ (b).notFor?.length ? `<br><span class="warn-text small">Nicht in der Ration von: ${esc(/** @type {any} */ (b).notFor.join(', '))}</span>` : ''}
       <div class="co-steppers">${counter('fed', b.batchId, n, 'Ballen', num)}</div>
       ${n ? `<div class="two">
         <label class="input"><span class="label">kg je Ballen ca.</span><input data-bale-weight="${esc(b.batchId)}" type="text" inputmode="decimal" value="${num(kgOf(b))}"></label>

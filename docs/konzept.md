@@ -192,7 +192,8 @@ nicht die Gruppe. Eine Ration ist entweder eine Mischration oder „Ballen frei�
 „Gültig ab“ und den erlaubten Ballen: einzelne Futtermittel oder ganze Kategorien (mit Unterkategorien); ohne Angabe
 alle Ballen. Je Gruppe gilt an einem Tag genau eine Ration, ein Wechsel geht wie jeder Rationswechsel über
 „Gültig ab“. Beim Vorlegen werden die Ballen angeboten, die die Ballen-Ration mindestens einer gewählten Gruppe
-zulässt; „weitere Ballen zeigen“ öffnet die übrigen. Gruppen mit dem älteren Stand „Ballen nach Bedarf“
+zulässt; „weitere Ballen zeigen“ öffnet die übrigen. Lässt die Ration einer gewählten Gruppe eine Charge nicht zu
+(nicht erlaubt oder ausgeschlossen), steht an der Charge „Nicht in der Ration von: …“. Gruppen mit dem älteren Stand „Ballen nach Bedarf“
 (`feedingMode`) bekommen eine abgeleitete Ballen-Ration ab dem früheren von Umstellung und erster Vorlage, mit den
 bisher vorgelegten Futtermitteln; mit dem ersten Speichern wird daraus eine eigene Ration.
 **Chargen ausschließen** (je Ration, Mischration und Ballen frei): ausgeschlossene Chargen werden bei dieser Ration

@@ -89,3 +89,16 @@ test('buildBaleFeedingPayload: Name und ID der Ballen-Ration', () => {
   assert.equal(buildBaleFeedingPayload({ groups: [{ groupId: 'bulle', groupName: 'Bulle', animalCount: 1 }], completedAt: '2026-11-29T10:00:00.000Z', newId: id,
     lines: [{ batchId: 'b', feedId: 'heu', name: 'Heu', dmFraction: 0.85, count: 1, kgPerBale: 300 }] }).rationName, 'Ballen');
 });
+
+import { groupsNotAllowing } from '../src/core/index.js';
+
+test('groupsNotAllowing: gewählte Gruppen, deren Ration die Charge nicht zulässt (ohne Ballen-Ration: alle erlaubt)', () => {
+  const rations = {
+    bulle: { mode: 'bales', baleFeeds: [{ feedId: 'heu' }] },
+    rinder: { mode: 'bales', baleFeeds: [{ categoryId: 'ballen' }], excludedBatchIds: ['b2'] },
+    kuehe: { items: [] },
+  };
+  assert.deepEqual(groupsNotAllowing(rations, { id: 'b1', feedId: 'gs1' }, master), ['bulle']);
+  assert.deepEqual(groupsNotAllowing(rations, { id: 'b2', feedId: 'gs1' }, master), ['bulle', 'rinder']);
+  assert.deepEqual(groupsNotAllowing(rations, { id: 'b3', feedId: 'heu' }, master), []);
+});

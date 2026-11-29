@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -59,10 +59,16 @@ export const onDemandGroups = () => activeEntities(state.master.feedGroup).filte
 export function baleBatchesFor(groupIds) {
   const all = baleBatchInfos();
   const stock = currentStock();
-  const rations = groupIds.map((id) => rationOfGroup(id)).filter(isBaleRation);
-  if (!rations.length) return { shown: all, hidden: [] };
+  const byGroup = Object.fromEntries(groupIds.map((id) => [id, rationOfGroup(id)]));
+  const rations = Object.values(byGroup).filter(isBaleRation);
+  // Je Charge die gewählten Gruppen, deren Ration sie nicht zulässt (Hinweis an der Charge)
+  const withNote = (/** @type {any} */ b) => {
+    const notFor = groupsNotAllowing(byGroup, { id: b.batchId, feedId: stock.batches[b.batchId]?.feedId ?? '' }, state.master);
+    return { ...b, notFor: notFor.map((g) => state.master.feedGroup[g]?.name ?? g) };
+  };
+  if (!rations.length) return { shown: all.map(withNote), hidden: [] };
   const ok = (/** @type {any} */ b) => rations.some((r) => rationAllowsBatch(r, { id: b.batchId, feedId: stock.batches[b.batchId]?.feedId ?? '' }, state.master));
-  return { shown: all.filter(ok), hidden: all.filter((b) => !ok(b)) };
+  return { shown: all.filter(ok).map(withNote), hidden: all.filter((b) => !ok(b)).map(withNote) };
 }
 
 export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
