@@ -515,3 +515,21 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .silo-row { display: flex; gap: 8px; align-items: flex-end; }
 .silo-row .input { flex: 1; }
 .silo-geometry { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+
+/* Startseite: Schnellzugriffe und kompakte Übersichten */
+.quick-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 2px; color: inherit; font: inherit; cursor: pointer; }
+.quick h2 + .quick-row { border-top: 0; }
+.quick-row .q-icon { font-size: 26px; }
+.quick-row .q-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.quick-row .q-go { font-size: 26px; color: var(--muted); }
+.quick-row.due strong::after { content: ' · fällig'; color: var(--warn, #9a5b00); font-weight: 600; }
+.mini-head { display: flex; justify-content: space-between; align-items: baseline; }
+.mini-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.mini-row.short strong { color: var(--warn, #9a5b00); }
+.spark { width: 100%; height: auto; display: block; margin-top: 6px; }
+.spark-line { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.spark-avg { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.spark-dot { fill: var(--accent); }
+.spark-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.mini-row .num { white-space: nowrap; }
+.history.compact .history-row { padding: 8px 0; }

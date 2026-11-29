@@ -86,7 +86,10 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Sicherung einlesen
     await page.setFile('#backup-file', file);
     await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
-    assert.ok(await page.has('h2', 'Neue Beladung'));
+    // Startseite: Schnellzugriff je Gruppe, die Einstellungen der Beladung liegen eine Seite weiter
+    assert.ok(await page.has('h2', 'Füttern'));
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
     assert.match(await page.text('[data-action=hours].on'), /24 h/);
 
     // Jungrinder mitfüttern und starten
@@ -130,8 +133,10 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.body.innerText.includes('Fütterung gespeichert.')", 'Meldung nach dem Speichern');
 
     // Startbildschirm: Mitfüttern aus der letzten Fütterung, Stunden aus der Ration
-    assert.equal(await page.evaluate("document.querySelector('input[data-cogroup=\"g-jung\"]').checked"), true);
     assert.match(await page.text('.h-sub'), /40 Tiere \+ 10 mitgefüttert · 24 h/);
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
+    assert.equal(await page.evaluate("document.querySelector('input[data-cogroup=\"g-jung\"]').checked"), true);
 
     // Nächster Start fragt nach Futterresten; im Trog gelassen kürzt das Ziel, Abbrechen verwirft die Angabe
     await page.click('[data-action=start]');
@@ -145,7 +150,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.ok((await goal()) < target1, 'Ziel um die Futterreste gekürzt');
     await page.click('[data-action=cancel]');
     await page.click('[data-dialog=ok]');
-    await page.waitFor("document.querySelector('[data-action=start]')", 'zurück auf dem Startbildschirm');
+    await page.waitFor("document.querySelector('[data-action=open-setup]')", 'zurück auf dem Startbildschirm');
 
     // Lager: Abbuchung und Reichweite aus einem Tag
     await page.click('[data-tab=stock]');

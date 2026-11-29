@@ -94,6 +94,12 @@ füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration wer
 üblichen Fütterungszeiten hinterlegt. Später: automatische Anpassung bei der Zeitumstellung (der Tag hat dann
 23 oder 25 Stunden).
 
+**Startseite** (Stand 29.11.2026): Hinweise (Sicherung, TS, Wetter, Rest im Wagen), darunter „Füttern“ mit einer
+Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Ballen
+vorlegen“. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Beladung“). Danach kompakt: die letzten
+drei Fütterungen, eine Kurve TM je Tier und Tag (vorgelegt) der letzten 14 Tage für die gewählte Gruppe und die
+knappsten Reichweiten aus dem Lager.
+
 1. Gruppe wählen. Tierzahl, Restfutter-%, Waagenmodus und die mitgefütterten Gruppen werden aus der letzten
    Fütterung vorgeschlagen. Festgelegt: Werte, die man auf dem Startbildschirm ändert, bleiben je Gruppe gespeichert,
    auch ohne Fütterung; ohne gespeicherte Werte gelten die der letzten Fütterung, sonst Gruppe und Ration. Die

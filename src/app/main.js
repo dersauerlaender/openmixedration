@@ -44,6 +44,7 @@ import {
   fifoBatch,
   feedingReport,
   periodPreset,
+  groupFeedingStatus,
   stepTargets,
   masterDataConflicts,
   feedRanges,
@@ -107,6 +108,7 @@ import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
+import { renderQuickStart, renderRangeOverview, renderIntakeSpark } from './home-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
@@ -131,6 +133,7 @@ import {
   update,
   openView,
   goBack,
+  closeViews,
   allFeeds,
   masterForRations,
   currentStock,
@@ -140,7 +143,7 @@ import {
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, renderOnDemandCard, onDemandGroups, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -222,7 +225,7 @@ function startAfterTrough() {
     // Die Frage nach Futterresten durch die Frage zum Wagen ersetzen (kein weiterer Schritt im Verlauf)
     return update(() => { if (state.view?.kind === 'trough') state.view = { kind: 'wagon-start' }; else openView({ kind: 'wagon-start' }); });
   }
-  return update(() => { startNewLoading([]); if (state.view) goBack(); });
+  return update(() => { startNewLoading([]); closeViews(); });
 }
 
 /**
@@ -260,7 +263,7 @@ function startNewLoading(carriedOver, asRestLoad = false) {
 async function discardAllAndStart() {
   try {
     for (const w of wagonContents(state.events)) await recordEvent(EVENT_TYPES.wagonDiscarded, { sourceFeedingId: w.sourceFeedingId, fmKg: w.fmKg, reason: 'Rest im Wagen' });
-    update(() => { startNewLoading([]); goBack(); });
+    update(() => { startNewLoading([]); closeViews(); });
   } catch (err) {
     update(() => { state.message = `Verwerfen fehlgeschlagen: ${err}`; });
   }
@@ -496,7 +499,7 @@ function renderSetup() {
     ? `<div class="segmented groups">${groups.map((g) => `<button data-action="select-group" data-id="${esc(g.id)}" class="${g.id === s.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div>`
     : `<p class="muted">${esc(groups[0].name)}</p>`;
   if (!ration) {
-    return `<section class="card"><h2>Neue Beladung</h2>${groupPicker}
+    return `<section class="card">${groupPicker}
       <p class="message">Für diese Gruppe gibt es heute keine gültige Ration.</p>
       <button class="primary big" data-action="new-ration" data-group="${esc(s.groupId ?? '')}">Ration anlegen</button></section>`;
   }
@@ -522,7 +525,6 @@ function renderSetup() {
   const lastDm = last ? mainGroupDmPerAnimalDay(last) : null;
   return `
     <section class="card">
-      <h2>Neue Beladung</h2>
       ${groupPicker}
       <p class="muted">Ration: ${esc(ration.name)}</p>
       <button class="primary big start-top" data-action="start">Beladung starten</button>
@@ -1184,6 +1186,7 @@ function handle(el) {
       return d;
     });
     case 'select-group': return update(() => { applyGroupDefaults(el.dataset.id ?? ''); });
+    case 'open-setup': return update(() => { const id = el.dataset.id ?? ''; if (id && id !== state.setup.groupId) applyGroupDefaults(id); openView({ kind: 'setup' }); });
     case 'open-feeding': return update(() => openView({ kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }));
     case 'close-view': return goBack();
     case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
@@ -1213,9 +1216,9 @@ function handle(el) {
       return startAfterTrough();
     }
     case 'wagon-start-restload':
-      return update(() => { startNewLoading([], true); goBack(); });
+      return update(() => { startNewLoading([], true); closeViews(); });
     case 'wagon-start-carry':
-      return update(() => { startNewLoading(wagonContents(state.events).map((w) => carriedOverEntry(w))); goBack(); });
+      return update(() => { startNewLoading(wagonContents(state.events).map((w) => carriedOverEntry(w))); closeViews(); });
     case 'wagon-start-discard':
       return discardAllAndStart();
     case 'trough-none':
@@ -1743,7 +1746,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise' };
+const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1866,12 +1869,28 @@ function renderView() {
       : 'Wird berechnet …';
     return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), loading: !!state.active });
   }
+  if (v?.kind === 'setup') return renderSetup();
   if (v?.kind === 'weather') return renderWeatherSettings(v.draft, v.problems);
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
 }
 
 const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: now(), eventCount: state.events.length });
+
+/** Startseite: Schnellzugriffe, letzte Fütterungen, Futteraufnahme, Reichweite @param {any[]} history */
+function renderHome(history) {
+  const groups = startGroups();
+  const onDemand = onDemandSummary();
+  if (!groups.length && !onDemand) return renderEmptyStart();
+  const quick = renderQuickStart({
+    groups: groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) })),
+    onDemand, nowMs: Date.now(),
+  });
+  const main = groups.find((g) => g.id === state.setup.groupId) ?? groups[0];
+  const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed }).days, main.name) : '';
+  const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
+  return quick + renderHistory(history, { limit: 3, compact: true }) + spark + renderRangeOverview(ranges, state.master.feed);
+}
 
 function renderTab() {
   // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
@@ -1918,7 +1937,7 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderWagonCard(wagonContents(state.events)) + renderOnDemandCard() + renderSetup() + renderHistory(history, { limit: 3 });
+  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
 }
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */

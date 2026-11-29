@@ -257,7 +257,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
 
 /**
  * Zeitraum zur Schnellwahl.
- * @param {'7d'|'30d'|'month'|'lastMonth'|'year'} key
+ * @param {'7d'|'14d'|'30d'|'month'|'lastMonth'|'year'} key
  * @param {string} today YYYY-MM-DD
  * @returns {{from:string, to:string}}
  */
@@ -268,6 +268,7 @@ export function periodPreset(key, today) {
   const y = d.getUTCFullYear();
   const m = d.getUTCMonth();
   if (key === '7d') return { from: shift(-6), to: today };
+  if (key === '14d') return { from: shift(-13), to: today };
   if (key === '30d') return { from: shift(-29), to: today };
   if (key === 'month') return { from: iso(new Date(Date.UTC(y, m, 1, 12))), to: today };
   if (key === 'lastMonth') return { from: iso(new Date(Date.UTC(y, m - 1, 1, 12))), to: iso(new Date(Date.UTC(y, m, 0, 12))) };

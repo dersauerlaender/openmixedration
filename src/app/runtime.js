@@ -73,6 +73,7 @@ export function setWorking(r, f) {
  *   | {kind:'rations'}
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
  *   | {kind:'settings'}
+ *   | {kind:'setup'}
  *   | {kind:'weather', draft:any, problems:string[]}
  *   | {kind:'conflicts'}
  *   | {kind:'dm', draft:any, problems:string[]}
@@ -207,6 +208,11 @@ export function openView(v) {
 
 export function goBack() {
   if (state.view) history.back();
+}
+
+/** Alle Unterseiten schließen, zurück zum Hauptbereich (z. B. nach dem Start einer Beladung) */
+export function closeViews() {
+  goBackTimes(viewStack.length + (state.view ? 1 : 0));
 }
 
 /** Mehrere Unterseiten auf einmal schließen (z. B. Nachfrage und Formular) @param {number} n */

@@ -130,6 +130,7 @@ test('feedingReport: Verluste aus Verwurf und Inventurdifferenzen im Zeitraum', 
 test('periodPreset: Zeiträume zum Datum', async () => {
   const { periodPreset } = await import('../src/core/index.js');
   assert.deepEqual(periodPreset('7d', '2026-11-28'), { from: '2026-11-22', to: '2026-11-28' });
+  assert.deepEqual(periodPreset('14d', '2026-11-28'), { from: '2026-11-15', to: '2026-11-28' });
   assert.deepEqual(periodPreset('30d', '2026-11-28'), { from: '2026-10-30', to: '2026-11-28' });
   assert.deepEqual(periodPreset('month', '2026-11-28'), { from: '2026-11-01', to: '2026-11-28' });
   assert.deepEqual(periodPreset('lastMonth', '2026-11-28'), { from: '2026-10-01', to: '2026-10-31' });

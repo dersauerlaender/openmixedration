@@ -23,19 +23,27 @@ export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 const dateTime = (iso) =>
   new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const shortTime = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const pct = (x) => (x === null || x === undefined ? '–' : formatPercent(x, true));
 const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
 
 /**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>} history
  */
-export function renderHistory(history, { limit = 500, title = 'Letzte Fütterungen' } = {}) {
+export function renderHistory(history, { limit = 500, title = 'Letzte Fütterungen', compact = false } = {}) {
   if (!history.length) {
     return `<section class="card"><h2>${title}</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
   }
   const rows = history.slice(0, limit).map(({ event, voided, payload: p, occurredAt, corrections }) => {
     const trough = p.trough?.fmKg > 0 ? `Reste ${formatKg(p.trough.fmKg)} ${p.trough.action === 'leave' ? 'im Trog' : p.trough.action === 'store' ? 'entnommen' : 'verworfen'}` : '';
     const marks = [trough, event.payload.manual ? 'nachgetragen' : '', corrections.length ? 'korrigiert' : '', voided ? 'storniert' : ''].filter(Boolean);
+    if (compact) {
+      return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
+      <span class="h-main">${esc(shortTime(occurredAt))} · ${esc(p.rationName)}</span>
+      <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
+      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''} · TM ${devBadge(p.totals.deviationDm)}</span>
+    </button>`;
+    }
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
@@ -44,7 +52,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';
-  return `<section class="card"><h2>${title}</h2><div class="history">${rows.join('')}</div>${more}</section>`;
+  return `<section class="card"><h2>${title}</h2><div class="history${compact ? ' compact' : ''}">${rows.join('')}</div>${more}</section>`;
 }
 
 /**

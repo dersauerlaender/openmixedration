@@ -8,7 +8,7 @@
 //
 // Version und Dateiliste müssen mit version.json übereinstimmen (prüft tests/release.test.js).
 
-const VERSION = 'omr-shell-0.37.1';
+const VERSION = 'omr-shell-0.38.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -90,6 +90,8 @@ const SHELL = [
   'src/core/weather.js',
   'src/app/weather-actions.js',
   'src/app/weather-view.js',
+  'src/core/overview.js',
+  'src/app/home-view.js',
 ];
 
 self.addEventListener('install', (event) => {

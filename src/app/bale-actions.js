@@ -5,7 +5,6 @@ import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHou
 import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
 import { currentStock, goBack, hhmm, now, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
-import { esc } from './home.js';
 import * as store from './store.js';
 
 /** Ballen werden in Lagern der Art „Ballenlager“ gezählt (Stückzahl anderswo, z. B. Säcke, bleibt nur Stückzahl) @param {string} storageId */
@@ -30,12 +29,12 @@ export function baleGroupDefaults(groupId) {
   return { groupId, animalCount: state.master.feedGroup[groupId]?.animalCount, hours: defaultBaleHours(state.events, groupId, now()) };
 }
 
-/** Startseite: Gruppen „Ballen nach Bedarf“ mit letzter Vorlage und wie lange sie schon läuft */
-export function renderOnDemandCard() {
+/** Startseite: Gruppen „Ballen nach Bedarf“ mit der letzten Vorlage und wie lange sie schon läuft */
+export function onDemandSummary() {
   const groups = onDemandGroups();
-  if (!groups.length) return '';
+  if (!groups.length) return null;
   const history = feedingHistory(state.events).filter((h) => !h.voided);
-  // Gruppen mit derselben letzten Vorlage zusammenfassen: eine Zeile je Vorlage
+  // Gruppen mit derselben letzten Vorlage zusammenfassen
   /** @type {Map<string, {last:any, names:string[]}>} */
   const byLast = new Map();
   for (const g of groups) {
@@ -45,15 +44,8 @@ export function renderOnDemandCard() {
     x.names.push(g.name);
     byLast.set(key, x);
   }
-  const fmt = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
-  const lines = [...byLast.values()].map(({ last, names }) => {
-    const when = last ? `${fmt(last.event.occurredAt)} · seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h` : 'noch keine Vorlage';
-    return `<span class="od-line"><strong>${esc(names.join(', '))}</strong> <span class="muted">${esc(when)}</span></span>`;
-  }).join('');
-  return `<section class="card od-card">
-    <div class="od-head"><h2>Ballen nach Bedarf</h2><button class="primary" data-action="start-bales">Vorlegen</button></div>
-    <div class="od-lines small">${lines}</div>
-  </section>`;
+  const parts = [...byLast.values()].map(({ last, names }) => `${byLast.size > 1 ? `${names.join(', ')} ` : ''}${last ? `seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h` : 'noch keine Vorlage'}`);
+  return { names: groups.map((g) => g.name).join(', '), sinceText: parts.join('; ') };
 }
 
 /** Gruppen, die nach Bedarf mit Ballen gefüttert werden */
