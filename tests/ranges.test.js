@@ -74,3 +74,12 @@ test('Futtermittel, die in keiner aktiven oder künftigen Ration stehen, erschei
   assert.ok(!ids.includes('stroh'));
   assert.deepEqual([...ids].sort(), ['af', 'fhk', 'gras2', 'ps']);
 });
+
+test('Futtermittel ohne Lagerführung stehen nicht in der Reichweite', () => {
+  const untracked = { ...feeds, fhk: { ...feeds.fhk, stockTracked: false } };
+  const m = { ...master(), feed: untracked };
+  const stock = computeStock(events(), { feeds: untracked, storages, asOf: day(8, 12) });
+  const ids = feedRanges({ stock, master: m, feeds: untracked, today: '2026-11-08', asOf: day(8, 12) }).map((x) => x.feedId);
+  assert.ok(!ids.includes('fhk'), 'Frischhaltekonzentrat ohne Lagerführung');
+  assert.ok(ids.includes('gras2'));
+});

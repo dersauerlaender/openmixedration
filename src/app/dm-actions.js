@@ -1,0 +1,107 @@
+// TS-Messung und eingetragener Verbrauch der Zufütterung: Entwürfe, Vorschau und Speichern.
+// Der TS-Gehalt und die Schätzung kommen aus dem Kern.
+
+import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading } from '../core/index.js';
+import { formatPercent, formatStock } from './format.js';
+import { saveMasterData } from './masterdata-actions.js';
+import { feeds, goBack, hhmm, now, ration, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+
+/** Futtermittel aus den heute gültigen Rationen (für die Auswahl zuerst) */
+export function feedsInActiveRations() {
+  const ids = [];
+  for (const g of activeEntities(state.master.feedGroup)) {
+    for (const i of rationOfGroup(g.id)?.items ?? []) {
+      for (const f of i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((x) => x.feedId) : []) if (!ids.includes(f)) ids.push(f);
+    }
+  }
+  return ids;
+}
+
+/** Futtermittel mit Zufütterung in nicht archivierten Rationen */
+export function supplementFeedIds() {
+  return [...new Set(activeEntities(state.master.ration).flatMap((r) => rationSupplements(r).map((x) => x.feedId)))].filter((id) => state.master.feed[id]);
+}
+
+/** Letzter Ist-Verbrauch eines Futtermittels @param {string} feedId */
+export function lastSupplementReading(feedId) {
+  const voided = new Set(state.events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  return state.events.filter((e) => e.type === EVENT_TYPES.supplementConsumed && !voided.has(e.id) && e.payload.feedId === feedId)
+    .sort((a, b) => (a.payload.to < b.payload.to ? 1 : -1))[0]?.payload;
+}
+
+/** @param {string} [feedId] */
+export function newSupplementReadingDraft(feedId) {
+  const ids = supplementFeedIds();
+  const id = feedId ?? (ids.length === 1 ? ids[0] : '');
+  const last = id ? lastSupplementReading(id) : undefined;
+  const shift = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const to = shift(todayLocal(), -1);
+  const from = last && last.to < to ? shift(last.to, 1) : shift(to, -6);
+  return { feedId: id, from, to };
+}
+
+/** Geschätzter Verbrauch eines Futtermittels in einem Zeitraum (ohne Ist-Werte) @param {any} d */
+export function supplementEstimate(d) {
+  if (!d.feedId || !/^\d{4}-\d{2}-\d{2}$/.test(d.from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.to ?? '') || d.from > d.to) return undefined;
+  const events = state.events.filter((e) => e.type !== EVENT_TYPES.supplementConsumed);
+  const sum = supplementSummary(supplementUse(events, { asOf: now() }), { from: d.from, to: d.to });
+  return sum.feeds.find((f) => f.feedId === d.feedId)?.fmKg ?? 0;
+}
+
+export async function saveSupplementReading() {
+  const v = state.view;
+  if (v?.kind !== 'supplement-reading') return;
+  const d = v.draft;
+  const reading = { feedId: d.feedId, from: d.from, to: d.to, fmKg: d.fmKg, note: d.note?.trim() || undefined };
+  const problems = validateSupplementReading(reading, { feeds: state.master.feed, today: todayLocal(), events: state.events });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  try {
+    await recordEvent(EVENT_TYPES.supplementConsumed, reading);
+    state.message = `Verbrauch gespeichert: ${state.master.feed[d.feedId]?.name ?? ''} ${formatStock(d.fmKg)}.`;
+    goBack();
+  } catch (err) {
+    update(() => { v.problems = [String(err)]; });
+  }
+}
+
+/** @param {string} [feedId] */
+export function newDmDraft(feedId) {
+  return { feedId: feedId ?? '', method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
+}
+
+/** TS-Gehalt aus dem Entwurf (rechnet der Kern), null wenn unvollständig @param {any} d */
+export function draftDm(d) {
+  if (d.method === 'lab') return Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : null;
+  if (!Number.isFinite(d.wetG) || !Number.isFinite(d.dryG)) return null;
+  return dmFromWeights({ wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : 0 });
+}
+
+export async function saveDm() {
+  const v = state.view;
+  if (v?.kind !== 'dm') return;
+  const d = v.draft;
+  const validFrom = /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '') ? new Date(`${d.date}T${d.time}:00`).toISOString() : '';
+  const lab = d.method === 'lab';
+  const m = {
+    feedId: d.feedId, method: d.method, validFrom, retroactive: d.retroactive || undefined, note: d.note?.trim() || undefined,
+    ...(lab ? { dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : NaN }
+      : { wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : undefined }),
+  };
+  const problems = validateDmMeasurement(m, { feeds: state.master.feed, now: now() });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  const dmFraction = /** @type {number} */ (draftDm(d));
+  try {
+    await recordEvent(EVENT_TYPES.dmMeasured, { ...m, dmFraction }, validFrom);
+    // Neueste Messung wird zum aktuellen TS-Gehalt des Futtermittels
+    const newest = dmHistory(state.events, d.feedId)[0];
+    const feed = state.master.feed[d.feedId];
+    if (newest?.payload.validFrom === validFrom && feed.dmFraction !== dmFraction) {
+      await saveMasterData('feed', feed, { ...feed, dmFraction });
+      await reloadEvents();
+    }
+    state.message = `TS-Messung gespeichert: ${feed.name} ${formatPercent(dmFraction)}.`;
+    goBack();
+  } catch (err) {
+    update(() => { v.problems = [String(err)]; });
+  }
+}

@@ -103,7 +103,8 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
   }
   const baleInfo = bales ? balesByFeed(bales) : {};
   const asOfMs = Date.parse(asOf);
-  const result = [...info.entries()].map(([feedId, x]) => {
+  // Ohne Lagerführung wird nichts abgebucht, eine Reichweite gibt es dann nicht
+  const result = [...info.entries()].filter(([feedId]) => feeds[feedId]?.stockTracked !== false).map(([feedId, x]) => {
     const s = stock.feeds[feedId];
     const remainingFmKg = s?.remainingFmKg ?? 0;
     const actual = s?.usePerDayFmKg ?? 0;

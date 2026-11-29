@@ -137,6 +137,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-tab=stock]');
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Lager');
     assert.match(await page.evaluate('document.body.innerText'), /verbraucht, 1 Tag/);
+    assert.ok(!(await page.has('.card', 'Mineral Test')), 'ohne Lagerführung keine Reichweite');
 
     // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen
     await page.click('[data-tab=history]');
@@ -190,6 +191,16 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=discard-reason]');
     await page.click('[data-action=save-discard]');
     await page.waitFor("document.body.innerText.includes('Verwurf von 25 kg gebucht.')", 'Verwurf gebucht');
+
+    // TS-Messung mit der Mikrowelle: 100 g nass, 32 g trocken → 32 %
+    await page.click('[data-tab=feed]');
+    await page.click('.fab-main');
+    await page.click('[data-action=new-dm]');
+    await page.evaluate("(() => { const el = document.querySelector('[data-bind=feedId]'); el.value = 'f-gras'; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await fill('[data-bind=wetG]', '100');
+    await fill('[data-bind=dryG]', '32');
+    await page.click('[data-action=save-dm]');
+    await page.waitFor("document.body.innerText.includes('TS-Messung gespeichert: Grassilage Test 32')", 'TS-Messung gespeichert');
 
     await page.click('[data-action=open-settings]');
     await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');

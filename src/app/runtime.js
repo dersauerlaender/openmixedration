@@ -122,6 +122,9 @@ export const state = {
 
 export const now = () => new Date().toISOString();
 
+/** Uhrzeit jetzt in Europe/Berlin als HH:MM */
+export const hhmm = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date());
+
 /** Heutiges Datum in Europe/Berlin als YYYY-MM-DD */
 export const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
 

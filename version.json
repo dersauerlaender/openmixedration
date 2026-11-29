@@ -1,5 +1,5 @@
 {
- "version": "0.33.11",
+ "version": "0.33.12",
  "assets": [
   "./",
   "index.html",
@@ -58,6 +58,7 @@
   "src/app/dialog.js",
   "src/app/runtime.js",
   "src/app/masterdata-actions.js",
-  "src/app/stock-actions.js"
+  "src/app/stock-actions.js",
+  "src/app/dm-actions.js"
  ]
 }
