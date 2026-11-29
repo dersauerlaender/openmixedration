@@ -1,0 +1,140 @@
+// Stammdaten speichern: Futtermittel, Gruppen, Archivieren, Storno von Einträgen. Jede Änderung ist ein Ereignis
+// (Stammdaten-Änderung); gerechnet und geprüft wird im Kern.
+
+import { masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
+import { state, now, reloadEvents, update, goBack, recordEvent, currentStock } from './runtime.js';
+import { parseInput } from './format.js';
+import { voidReasonDialog } from './dialog.js';
+import { uuidv7 } from './ids.js';
+import * as store from './store.js';
+
+/** @typedef {import('./runtime.js').View} View */
+
+/**
+ * Ein in der Beladung geänderter TS-Gehalt gilt auch für künftige Fütterungen: als Stammdaten-Änderung speichern.
+ * @param {string} feedId @param {number} dmFraction
+ */
+export function keepDmInMasterData(feedId, dmFraction) {
+  const before = state.master.feed[feedId];
+  if (!before) return; // z. B. ältere Beladung mit Beispieldaten
+  saveMasterData('feed', before, { ...before, dmFraction })
+    .then(reloadEvents)
+    .catch((err) => update(() => { state.message = `TS-Gehalt konnte nicht dauerhaft gespeichert werden: ${err}`; }));
+}
+
+/**
+ * Stammdaten-Änderung als Ereignis speichern. Gibt false zurück, wenn sich nichts geändert hat.
+ * @param {import('../core/masterdata.js').MasterDataEntity} entity
+ * @param {any} before
+ * @param {any} after
+ */
+export async function saveMasterData(entity, before, after) {
+  const payload = masterDataChange({ entity, before, after });
+  if (!payload) return false;
+  const at = now();
+  await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.masterDataChanged, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload }));
+  return true;
+}
+
+/** Werte des offenen Formulars */
+function formValues() {
+  const form = /** @type {HTMLFormElement|null} */ (document.getElementById('md-form'));
+  return form ? new FormData(form) : new FormData();
+}
+
+export async function saveFeed() {
+  const v = state.view;
+  if (v?.kind !== 'feed') return;
+  const data = formValues();
+  const before = v.id ? state.master.feed[v.id] : undefined;
+  const percent = parseInput(String(data.get('dmPercent') ?? ''));
+  let dmFraction = NaN;
+  try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
+  const intervalText = String(data.get('dmIntervalDays') ?? '').trim();
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined,
+    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined };
+  const problems = validateFeed(after, state.master.feed);
+  // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
+  if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });
+  await commitMasterData('feed', before, after, { kind: 'feeds' }, `„${after.name}“ gespeichert.`);
+}
+
+export async function saveGroup() {
+  const v = state.view;
+  if (v?.kind !== 'group') return;
+  const data = formValues();
+  const before = v.id ? state.master.feedGroup[v.id] : undefined;
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')),
+    feedingMode: data.get('feedingMode') === 'onDemand' ? 'onDemand' : undefined };
+  const problems = validateFeedGroup(after, state.master.feedGroup);
+  if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
+  await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
+  if (state.setup.groupId === after.id) update(() => { state.setup.animalCount = after.animalCount; });
+}
+
+/** Archivieren oder wiederherstellen aus dem Archiv @param {import('../core/masterdata.js').MasterDataEntity} entity @param {string} id @param {boolean} archived */
+export async function setArchived(entity, id, archived) {
+  const before = state.master[entity]?.[id];
+  if (!before) return;
+  try {
+    await saveMasterData(entity, before, { ...before, archived: archived || undefined });
+    await reloadEvents();
+    update(() => { state.message = `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`; });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
+}
+
+/** Eintrag aus dem Protokoll stornieren */
+export async function voidEntry() {
+  const v = state.view;
+  if (v?.kind !== 'entry') return;
+  const event = state.events.find((e) => e.id === v.id);
+  if (!event || !canVoidEntry(event, state.events)) return;
+  const reason = await voidReasonDialog('Diesen Eintrag stornieren?');
+  if (reason === null) return;
+  await recordEvent(EVENT_TYPES.entryVoided, { eventId: event.id, reason: reason.trim() || undefined });
+  update(() => { state.message = 'Eintrag storniert.'; });
+}
+
+/** Futtermittel oder Gruppe im Formular archivieren oder wiederherstellen @param {'feed'|'feedGroup'} entity @param {boolean} archived */
+export async function archive(entity, archived) {
+  const v = state.view;
+  if (!v || !('id' in v) || !v.id) return;
+  const before = state.master[entity][v.id];
+  if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).length) return;
+  if (entity === 'feed' && archived && Object.values(currentStock().batches).some((b) => b.feedId === v.id && b.remainingFmKg > 0.5)) return;
+  const after = { ...before, archived: archived || undefined };
+  await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
+/** Nach „＋ Neu …“ aus einem Auswahlfeld: das neue Objekt dort auswählen @type {{field:string, id:string}|null} */
+let pendingSelect = null;
+
+/** Merken, dass ein neues Objekt für dieses Auswahlfeld angelegt wird @param {string} field */
+export function startPendingSelect(field) {
+  pendingSelect = { field, id: '' };
+}
+
+/** Gemerkte Auswahl abholen und vergessen */
+export function takePendingSelect() {
+  const sel = pendingSelect;
+  pendingSelect = null;
+  return sel;
+}
+
+/**
+ * @param {import('../core/masterdata.js').MasterDataEntity} entity
+ * @param {any} before @param {any} after @param {View} nextView (nur Dokumentation: zurück geht es über den Ansichtsstapel) @param {string} okText
+ */
+export async function commitMasterData(entity, before, after, nextView, okText) {
+  try {
+    const changed = await saveMasterData(entity, before, after);
+    if (pendingSelect && !before) pendingSelect.id = after.id;
+    await reloadEvents();
+    state.message = changed ? okText : 'Keine Änderung.';
+    goBack();
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+  }
+}

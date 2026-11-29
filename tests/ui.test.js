@@ -154,6 +154,21 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.body.innerText.includes('Beladereihenfolge')", 'Rationsformular');
     await page.click('[data-action=back]');
     await page.click('[data-action=back]');
+
+    // Stammdaten: Futtermittel anlegen, dann Gruppe ändern
+    await page.click('[data-view=feeds]');
+    await page.click('[data-action=new-feed]');
+    await page.evaluate("document.querySelector('#md-form [name=name]').value = 'Heu Test'; document.querySelector('#md-form [name=dmPercent]').value = '86'");
+    await page.click('[data-action=save-feed]');
+    await page.waitFor("document.body.innerText.includes('„Heu Test“ gespeichert.')", 'Futtermittel gespeichert');
+    assert.ok(await page.has('.list-row', 'Heu Test'));
+    await page.click('[data-action=back]');
+    await page.click('[data-view=groups]');
+    await page.click('[data-action=edit-group]', 'Jungrinder');
+    await page.evaluate("document.querySelector('#md-form [name=animalCount]').value = '12'");
+    await page.click('[data-action=save-group]');
+    await page.waitFor("document.body.innerText.includes('„Jungrinder“ gespeichert.')", 'Gruppe gespeichert');
+    await page.click('[data-action=back]');
     await page.click('[data-action=open-settings]');
     await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');
 

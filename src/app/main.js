@@ -32,9 +32,6 @@ import {
   projectMasterData,
   activeRation,
   activeEntities,
-  masterDataChange,
-  validateFeed,
-  validateFeedGroup,
   rationsUsingFeed,
   percentToFraction,
   changeDmFraction,
@@ -47,7 +44,6 @@ import {
   removeStep,
   copyRation,
   rationStatus,
-  computeStock,
   suggestBatchPrice,
   validateBatch,
   validateDiscard,
@@ -72,7 +68,6 @@ import {
   validateDmMeasurement,
   dmHistory,
   dmReminders,
-  storageMixFeeds,
   needsWithdrawalChoice,
   withdrawalMode,
   journalEntries,
@@ -107,7 +102,6 @@ import {
   reserveTarget,
   wagonContents,
   restLots,
-  restFeeds,
   restFeedId,
   restGroupOf,
   carriedOverEntry,
@@ -145,6 +139,7 @@ import { formatKg, formatPercent, formatTarget, formatReading, parseInput, forma
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
+import { keepDmInMasterData, saveMasterData, saveFeed, saveGroup, setArchived, voidEntry, archive, commitMasterData, startPendingSelect, takePendingSelect } from './masterdata-actions.js';
 import {
   state, ration, feeds, setWorking, setHooks, now, todayLocal, reloadEvents, update, openView, goBack, goBackTimes,
   allFeeds, masterForRations, currentStock, recordEvent, occurredOn, rationOfGroup,
@@ -1354,7 +1349,6 @@ function handle(el) {
     case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
-    case 'seed-demo': return seedDemo();
     case 'folder-choose': return chooseSyncFolder();
     case 'folder-sync': return runFolderSync(true);
     case 'folder-disconnect': return disconnectSyncFolder();
@@ -2309,7 +2303,7 @@ app.addEventListener('change', (ev) => {
   const v = state.view;
   const field = el.dataset.bind ?? '';
   el.value = v && 'draft' in v ? (/** @type {any} */ (v).draft[field] ?? '') : '';
-  pendingSelect = { field, id: '' };
+  startPendingSelect(field);
   update(() => openView(el.dataset.new === 'feed' ? { kind: 'feed', draft: { stockTracked: true }, problems: [] } : { kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
 }, true);
 
@@ -2467,143 +2461,16 @@ app.addEventListener('change', (ev) => {
 
 // ---------- Stammdaten ----------
 
-/**
- * Ein in der Beladung geänderter TS-Gehalt gilt auch für künftige Fütterungen: als Stammdaten-Änderung speichern.
- * @param {string} feedId @param {number} dmFraction
- */
-function keepDmInMasterData(feedId, dmFraction) {
-  const before = state.master.feed[feedId];
-  if (!before) return; // z. B. ältere Beladung mit Beispieldaten
-  saveMasterData('feed', before, { ...before, dmFraction })
-    .then(reloadEvents)
-    .catch((err) => update(() => { state.message = `TS-Gehalt konnte nicht dauerhaft gespeichert werden: ${err}`; }));
-}
 
-/**
- * Stammdaten-Änderung als Ereignis speichern. Gibt false zurück, wenn sich nichts geändert hat.
- * @param {import('../core/masterdata.js').MasterDataEntity} entity
- * @param {any} before
- * @param {any} after
- */
-async function saveMasterData(entity, before, after) {
-  const payload = masterDataChange({ entity, before, after });
-  if (!payload) return false;
-  const at = now();
-  await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.masterDataChanged, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload }));
-  return true;
-}
 
-/** Werte des offenen Formulars */
-function formValues() {
-  const form = /** @type {HTMLFormElement|null} */ (document.getElementById('md-form'));
-  return form ? new FormData(form) : new FormData();
-}
 
-async function saveFeed() {
-  const v = state.view;
-  if (v?.kind !== 'feed') return;
-  const data = formValues();
-  const before = v.id ? state.master.feed[v.id] : undefined;
-  const percent = parseInput(String(data.get('dmPercent') ?? ''));
-  let dmFraction = NaN;
-  try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
-  const intervalText = String(data.get('dmIntervalDays') ?? '').trim();
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined,
-    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined };
-  const problems = validateFeed(after, state.master.feed);
-  // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
-  if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });
-  await commitMasterData('feed', before, after, { kind: 'feeds' }, `„${after.name}“ gespeichert.`);
-}
 
-async function saveGroup() {
-  const v = state.view;
-  if (v?.kind !== 'group') return;
-  const data = formValues();
-  const before = v.id ? state.master.feedGroup[v.id] : undefined;
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')),
-    feedingMode: data.get('feedingMode') === 'onDemand' ? 'onDemand' : undefined };
-  const problems = validateFeedGroup(after, state.master.feedGroup);
-  if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
-  await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
-  if (state.setup.groupId === after.id) update(() => { state.setup.animalCount = after.animalCount; });
-}
 
-/** @param {'feed'|'feedGroup'} entity @param {boolean} archived */
-/** Archivieren oder wiederherstellen aus dem Archiv @param {import('../core/masterdata.js').MasterDataEntity} entity @param {string} id @param {boolean} archived */
-async function setArchived(entity, id, archived) {
-  const before = state.master[entity]?.[id];
-  if (!before) return;
-  try {
-    await saveMasterData(entity, before, { ...before, archived: archived || undefined });
-    await reloadEvents();
-    update(() => { state.message = `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`; });
-  } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
-  }
-}
 
-/** Eintrag aus dem Protokoll stornieren */
-async function voidEntry() {
-  const v = state.view;
-  if (v?.kind !== 'entry') return;
-  const event = state.events.find((e) => e.id === v.id);
-  if (!event || !canVoidEntry(event, state.events)) return;
-  const reason = await voidReasonDialog('Diesen Eintrag stornieren?');
-  if (reason === null) return;
-  await recordEvent(EVENT_TYPES.entryVoided, { eventId: event.id, reason: reason.trim() || undefined });
-  update(() => { state.message = 'Eintrag storniert.'; });
-}
 
-async function archive(entity, archived) {
-  const v = state.view;
-  if (!v || !('id' in v) || !v.id) return;
-  const before = state.master[entity][v.id];
-  if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).length) return;
-  if (entity === 'feed' && archived && Object.values(currentStock().batches).some((b) => b.feedId === v.id && b.remainingFmKg > 0.5)) return;
-  const after = { ...before, archived: archived || undefined };
-  await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
-}
 
-/**
- * @param {import('../core/masterdata.js').MasterDataEntity} entity
- * @param {any} before @param {any} after @param {View} nextView (nur Dokumentation: zurück geht es über den Ansichtsstapel) @param {string} okText
- */
-/** Nach „＋ Neu …“ aus einem Auswahlfeld: das neue Objekt dort auswählen @type {{field:string, id:string}|null} */
-let pendingSelect = null;
 
-async function commitMasterData(entity, before, after, nextView, okText) {
-  try {
-    const changed = await saveMasterData(entity, before, after);
-    if (pendingSelect && !before) pendingSelect.id = after.id;
-    await reloadEvents();
-    state.message = changed ? okText : 'Keine Änderung.';
-    goBack();
-  } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
-  }
-}
 
-/** Beispieldaten als normale Stammdaten anlegen (neue IDs, damit sie sich nicht mit echten Daten überschneiden) */
-async function seedDemo() {
-  try {
-    /** @type {Record<string, string>} */
-    const feedIds = {};
-    for (const f of Object.values(demoFeeds)) {
-      feedIds[f.id] = uuidv7();
-      await saveMasterData('feed', undefined, { ...f, id: feedIds[f.id], stockTracked: true });
-    }
-    const groupId = uuidv7();
-    await saveMasterData('feedGroup', undefined, { id: groupId, name: 'Laktierende', animalCount: 60 });
-    const r = structuredClone(demoRation);
-    r.items = r.items.map((i) => (i.kind === 'feed' ? { ...i, feedId: feedIds[i.feedId] } : i));
-    await saveMasterData('ration', undefined, { ...r, id: uuidv7(), groupId, name: 'Laktierende (Beispiel)' });
-    await reloadEvents();
-    update(() => { applyGroupDefaults(groupId); state.message = 'Beispieldaten übernommen. Die TS-Gehalte sind teils angenommen und lassen sich unter Futtermittel anpassen.'; });
-  } catch (err) {
-    update(() => { state.message = `Beispieldaten konnten nicht angelegt werden: ${err}`; });
-  }
-}
 
 // ---------- Speichern, Storno, Sicherung ----------
 
@@ -2820,9 +2687,9 @@ function renderView() {
     const stockBlock = hasStock ? renderStockBlock(Object.values(currentStock().batches).filter((b) => b.storageId === v.id && b.remainingFmKg > 0.5), state.master, 'Der Lagerort') : '';
     return renderStorageForm(v.draft, { isNew: !v.id, problems: v.problems, hasStock, stockBlock });
   }
-  if (v?.kind === 'batch-new' && pendingSelect) {
-    if (pendingSelect.id) v.draft[pendingSelect.field] = pendingSelect.id;
-    pendingSelect = null;
+  if (v?.kind === 'batch-new') {
+    const sel = takePendingSelect();
+    if (sel?.id) v.draft[sel.field] = sel.id;
   }
   if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
   if (v?.kind === 'batch') {
