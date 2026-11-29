@@ -1,0 +1,100 @@
+// Freie Analyse: Werte je Fütterung oder je Tag, Achsen nach Einheit, CSV; Beladestatistik je Futtermittel
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEvent, EVENT_TYPES, ANALYSIS_METRICS, analysisSeries, validateAnalysis, analysisCsv, loadingStats } from '../src/core/index.js';
+
+const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+let n = 0;
+const id = () => `0190c000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+const ev = (type, occurredAt, payload, eventId = id()) => makeEvent({ id: eventId, type, deviceId: 'd', occurredAt, recordedAt: occurredAt, payload });
+
+/** Fütterung der Kühe (40 Tiere, 24 h): Gras und Schnitzel mit Soll und Ist */
+function feeding(at, { gras = [2500, 2525], ps = [800, 792], group = 'kuehe', animals = 40, minutes = 20, trough } = {}) {
+  const items = [
+    { itemId: 'i-gras', feedId: 'gras', basis: 'fm', targetFmKg: gras[0], actualFmKg: gras[1], deviation: gras[1] / gras[0] - 1, targetDmKg: gras[0] * 0.3, actualDmKg: gras[1] * 0.3 },
+    { itemId: 'i-ps', feedId: 'ps', basis: 'fm', targetFmKg: ps[0], actualFmKg: ps[1], deviation: ps[1] / ps[0] - 1, targetDmKg: ps[0] * 0.25, actualDmKg: ps[1] * 0.25 },
+  ];
+  const sum = (k) => items.reduce((s, i) => s + i[k], 0);
+  const startedAt = new Date(Date.parse(at) - (minutes + 10) * 60e3).toISOString();
+  const lastReading = new Date(Date.parse(startedAt) + minutes * 60e3).toISOString();
+  return ev(EVENT_TYPES.feedingCompleted, at, {
+    groupId: group, rationName: 'Winter', animalCount: animals, hours: 24, startedAt, completedAt: at,
+    feeds: { gras: { name: 'Gras', dmFraction: 0.3 }, ps: { name: 'Schnitzel', dmFraction: 0.25 } },
+    items,
+    steps: [{ stepId: 's1', kind: 'load', itemId: 'i-gras', readings: [{ id: id(), at: startedAt, fmKg: gras[1] }] }, { stepId: 's2', kind: 'load', itemId: 'i-ps', readings: [{ id: id(), at: lastReading, fmKg: ps[1] }] }],
+    groups: [{ groupId: group, animalCount: animals, targetFmKg: gras[0] + ps[0] }],
+    totals: { targetFmKg: sum('targetFmKg'), actualFmKg: sum('actualFmKg'), deviationFm: sum('actualFmKg') / sum('targetFmKg') - 1, targetDmKg: sum('targetDmKg'), actualDmKg: sum('actualDmKg'), deviationDm: sum('actualDmKg') / sum('targetDmKg') - 1 },
+    ...(trough ? { trough } : {}),
+  });
+}
+
+const events = [
+  feeding('2026-11-20T07:00:00.000Z'),
+  feeding('2026-11-21T07:00:00.000Z', { gras: [2500, 2450], minutes: 30 }),
+  feeding('2026-11-21T17:00:00.000Z', { group: 'jung', animals: 20, gras: [1000, 1000], ps: [0, 0] }),
+  feeding('2026-11-22T07:00:00.000Z', { trough: { previousFeedingId: 'x', fmKg: 100, dmKg: 30, action: 'discard' } }),
+];
+
+test('ANALYSIS_METRICS: Schlüssel, Bezeichnung und Einheit; Werte je Futtermittel brauchen ein Futtermittel', () => {
+  const keys = ANALYSIS_METRICS.map((m) => m.key);
+  for (const k of ['dmPerAnimalDay', 'fmTotal', 'deviationDm', 'loadAccuracy', 'feedFm', 'feedDeviation', 'feedDmFraction', 'loadMinutes', 'troughFm', 'stockFm']) assert.ok(keys.includes(k), k);
+  assert.ok(ANALYSIS_METRICS.every((m) => m.label && m.unit));
+  assert.equal(ANALYSIS_METRICS.find((m) => m.key === 'feedFm')?.needsFeed, true);
+});
+
+test('validateAnalysis: höchstens drei Werte, zwei Einheiten, Futtermittel wo nötig', () => {
+  assert.deepEqual(validateAnalysis([{ metric: 'fmTotal' }, { metric: 'dmPerAnimalDay' }]), []);
+  assert.equal(validateAnalysis([]).length, 1);
+  assert.equal(validateAnalysis([{ metric: 'fmTotal' }, { metric: 'fmTotal' }, { metric: 'fmTotal' }, { metric: 'fmTotal' }]).length, 1);
+  assert.match(validateAnalysis([{ metric: 'fmTotal' }, { metric: 'deviationDm' }, { metric: 'loadMinutes' }]).join(), /zwei Einheiten/);
+  assert.match(validateAnalysis([{ metric: 'feedFm' }]).join(), /Futtermittel/);
+});
+
+test('analysisSeries je Fütterung: Werte der Hauptgruppe, Achsen nach Einheit', () => {
+  const r = analysisSeries(events, { from: '2026-11-20', to: '2026-11-22', groupId: 'kuehe', granularity: 'feeding', series: [{ metric: 'fmTotal' }, { metric: 'dmPerAnimalDay' }, { metric: 'loadMinutes' }].slice(0, 2), feeds: {}, storages: {} });
+  assert.deepEqual(r.x.map((p) => p.at), ['2026-11-20T07:00:00.000Z', '2026-11-21T07:00:00.000Z', '2026-11-22T07:00:00.000Z']);
+  assert.deepEqual(r.series[0].values, [3317, 3242, 3317]);
+  close(/** @type {number} */ (r.series[1].values[0]), (2525 * 0.3 + 792 * 0.25) / 40);
+  assert.equal(r.series[0].axis, 'left');
+  assert.equal(r.series[1].axis, 'left'); // gleiche Einheit kg
+  const m = analysisSeries(events, { from: '2026-11-20', to: '2026-11-22', groupId: 'kuehe', granularity: 'feeding', series: [{ metric: 'loadMinutes' }, { metric: 'feedDeviation', feedId: 'gras' }], feeds: {}, storages: {} });
+  assert.deepEqual(m.series[0].values, [20, 30, 20]);
+  close(/** @type {number} */ (m.series[1].values[1]), -0.02);
+  assert.equal(m.series[1].axis, 'right');
+  assert.equal(m.series[1].label, 'Abweichung je Futtermittel: Gras');
+  // Futterreste nur, wo sie erfasst wurden
+  const t = analysisSeries(events, { from: '2026-11-20', to: '2026-11-22', groupId: 'kuehe', granularity: 'feeding', series: [{ metric: 'troughFm' }], feeds: {}, storages: {} });
+  assert.deepEqual(t.series[0].values, [null, null, 100]);
+});
+
+test('analysisSeries je Tag: Summen, gewichtete Abweichung, Mittel; leere Tage ohne Wert', () => {
+  const r = analysisSeries(events, { from: '2026-11-19', to: '2026-11-22', granularity: 'day', series: [{ metric: 'fmTotal' }, { metric: 'deviationFm' }], feeds: {}, storages: {} });
+  assert.deepEqual(r.x.map((p) => p.date), ['2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22']);
+  assert.deepEqual(r.series[0].values, [null, 3317, 3242 + 1000, 3317]);
+  close(/** @type {number} */ (r.series[1].values[2]), (3242 + 1000) / (3300 + 1000) - 1);
+});
+
+test('analysisSeries: Bestand je Futtermittel am Tagesende aus der Lagerrechnung', () => {
+  const store = ev(EVENT_TYPES.batchStored, '2026-11-19T10:00:00.000Z', { feedId: 'gras', storageId: 's1', fmKg: 100000 });
+  const feeds = { gras: { id: 'gras', name: 'Gras', dmFraction: 0.3 }, ps: { id: 'ps', name: 'Schnitzel', dmFraction: 0.25, stockTracked: false } };
+  const r = analysisSeries([store, ...events], { from: '2026-11-19', to: '2026-11-21', granularity: 'day', series: [{ metric: 'stockFm', feedId: 'gras' }], feeds, storages: { s1: { id: 's1', name: 'Silo' } } });
+  assert.deepEqual(r.series[0].values, [100000, 100000 - 2525, 100000 - 2525 - 2450 - 1000]);
+});
+
+test('analysisCsv: Semikolon, Dezimalkomma, Anteile in Prozent', () => {
+  const r = analysisSeries(events, { from: '2026-11-20', to: '2026-11-21', groupId: 'kuehe', granularity: 'day', series: [{ metric: 'fmTotal' }, { metric: 'deviationFm' }], feeds: {}, storages: {} });
+  const lines = analysisCsv(r).trim().split('\n');
+  assert.equal(lines[0], 'Datum;FM geladen gesamt (kg);Abweichung FM gesamt (%)');
+  assert.equal(lines[1], `20.11.2026;3317;${(3317 / 3300 * 100 - 100).toFixed(2).replace('.', ',')}`);
+});
+
+test('loadingStats: je Futtermittel Anzahl, mittlere Abweichung, Betrag und Anteil bis 3 %', () => {
+  const s = loadingStats(events, { from: '2026-11-20', to: '2026-11-22', groupId: 'kuehe' });
+  const gras = s.feeds.find((f) => f.feedId === 'gras');
+  assert.equal(gras?.count, 3);
+  close(gras?.meanDeviation ?? 0, (0.01 - 0.02 + 0.01) / 3);
+  close(gras?.meanAbsDeviation ?? 0, (0.01 + 0.02 + 0.01) / 3);
+  close(gras?.withinShare ?? 0, 1);
+  assert.equal(s.feedings, 3);
+  close(s.meanLoadMinutes ?? 0, (20 + 30 + 20) / 3);
+});

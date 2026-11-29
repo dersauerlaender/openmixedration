@@ -141,6 +141,7 @@ import {
   BACKUP_KEY,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
+import { renderAnalysisTab, downloadAnalysisCsv } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
 import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
@@ -1061,6 +1062,13 @@ function handle(el) {
     case 'demo-reset':
       return confirmDialog('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.', { ok: 'Zurücksetzen', danger: true })
         .then((ok) => (ok ? resetDemo() : undefined));
+    case 'analysis-preset': return update(() => { Object.assign(state.analysis, { preset: el.dataset.value, selected: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
+    case 'analysis-gran': return update(() => { state.analysis.granularity = /** @type {any} */ (el.dataset.value); state.analysis.selected = undefined; });
+    case 'analysis-chart': return update(() => { state.analysis.chart = /** @type {any} */ (el.dataset.value); });
+    case 'analysis-add': return update(() => { if (state.analysis.series.length < 3) state.analysis.series.push({ metric: 'fmTotal' }); });
+    case 'analysis-remove': return update(() => { state.analysis.series.splice(Number(el.dataset.index), 1); });
+    case 'analysis-pick': return update(() => { const i = Number(el.dataset.index); state.analysis.selected = state.analysis.selected === i ? undefined : i; });
+    case 'analysis-csv': return downloadAnalysisCsv();
     case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
     case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
@@ -1486,6 +1494,27 @@ app.addEventListener('input', (ev) => {
 
 
 
+// Freie Analyse: Zeitraum, Gruppe und Werte
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  const a = state.analysis;
+  if (el.dataset.analysis) {
+    return update(() => {
+      if (el.dataset.analysis === 'groupId') a.groupId = el.value;
+      else { a[/** @type {'from'|'to'} */ (el.dataset.analysis)] = el.value; a.preset = undefined; }
+      if (a.from && a.to && a.from > a.to) [a.from, a.to] = [a.to, a.from];
+      a.selected = undefined;
+    });
+  }
+  if (el.dataset.analysisSeries !== undefined) {
+    return update(() => {
+      const s = a.series[Number(el.dataset.analysisSeries)];
+      if (!s) return;
+      if (el.dataset.field === 'metric') { s.metric = el.value; } else s.feedId = el.value || undefined;
+    });
+  }
+});
+
 // Zeitraum und Gruppe der Auswertung
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -1908,9 +1937,11 @@ function renderTab() {
     const tabs = `<div class="tabs" role="tablist">
       <button role="tab" data-action="history-mode" data-value="list" class="${state.historyMode === 'list' ? 'on' : ''}" aria-selected="${state.historyMode === 'list'}">Fütterungen</button>
       <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">Auswertung</button>
+      <button role="tab" data-action="history-mode" data-value="analysis" class="${state.historyMode === 'analysis' ? 'on' : ''}" aria-selected="${state.historyMode === 'analysis'}">Analyse</button>
       <button role="tab" data-action="history-mode" data-value="journal" class="${state.historyMode === 'journal' ? 'on' : ''}" aria-selected="${state.historyMode === 'journal'}">Protokoll</button></div>`;
     if (state.historyMode === 'list') return updateBar + tabs + renderHistory(history, { title: 'Fütterungen' });
     if (state.historyMode === 'journal') return updateBar + tabs + renderJournalTab();
+    if (state.historyMode === 'analysis') return updateBar + tabs + renderAnalysisTab();
     const rp = state.report;
     if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
     const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed });

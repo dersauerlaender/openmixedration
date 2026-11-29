@@ -398,6 +398,18 @@ neuem Wert, Stornos), filterbar nach Art, Zeitraum, Gerät und Suchtext.
 Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;
 Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
 
+**Freie Analyse** (Stand 29.11.2026, Verlauf → Analyse): bis zu drei Werte, je Tag oder je Fütterung, für einen
+Zeitraum und eine Hauptgruppe (Fütterungen mit Mischwagen; Ballen nach Bedarf zählen nicht). Werte: TM je Tier und
+Tag vorgelegt bzw. gefressen (nach Futterresten, erst bekannt nach der nächsten Fütterung der Gruppe), FM und TM
+gesamt, Abweichung FM/TM, Beladegenauigkeit (mittlerer Betrag der Abweichung je Futtermittel), Beladedauer (Start
+bis letzte Schaufel), Dauer bis zum Speichern, Tierzahl, Futterreste, je Futtermittel FM, Abweichung, TS-Gehalt und
+Bestand am Tagesende bzw. nach der Fütterung. Je Tag: Mengen als Summe, Abweichungen gewichtet (Σ Ist ÷ Σ Soll − 1),
+TM je Tier über die Tiertage, sonst Mittelwert. Höchstens zwei Einheiten; je Einheit ein eigenes Feld mit
+gemeinsamer Zeitachse statt zweier y-Achsen in einem Feld. Linie oder Balken, Tippen zeigt die Werte eines
+Zeitpunkts, Tabelle und CSV (Semikolon, Dezimalkomma, Anteile in %).
+**Beladestatistik:** je Futtermittel Anzahl, mittlere Abweichung mit Vorzeichen und als Betrag, Anteil der
+Beladungen höchstens 3 % daneben; mittlere Beladedauer.
+
 **Festgelegte Details der Auswertung** (Stand 28.11.2026):
 
 - Hauptwert ist die TM je Tier und Tag (vorgelegt) je Gruppe; sie steht oben, im Tagesdiagramm (wenn eine Gruppe

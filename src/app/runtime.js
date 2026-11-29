@@ -109,8 +109,10 @@ export const state = {
   showEmptyBatches: false,
   /** Starteinstellungen je Gruppe, auch ohne gestartete Fütterung gemerkt @type {Record<string, {animalCount:number, refusalAllowance:number, hours:number, scaleMode:string}>} */
   setupByGroup: {},
-  /** @type {'list'|'report'|'journal'} */
+  /** @type {'list'|'report'|'journal'|'analysis'} */
   historyMode: 'list',
+  /** Freie Analyse @type {{preset?:string, from:string, to:string, groupId?:string, granularity:'day'|'feeding', chart:'line'|'bar', series:{metric:string, feedId?:string}[], selected?:number}} */
+  analysis: { preset: '30d', from: '', to: '', granularity: 'day', chart: 'line', series: [{ metric: 'dmPerAnimalDay' }] },
   /** @type {{categories:string[], preset?:string, from:string, to:string, deviceId:string, q:string, limit:number}} */
   journal: { categories: [], preset: '30d', from: '', to: '', deviceId: '', q: '', limit: 150 },
   /** @type {{preset?:string, from:string, to:string, groupId:string, selectedDay?:string}} */

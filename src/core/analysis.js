@@ -1,0 +1,220 @@
+// Freie Analyse: bis zu drei Werte je Fütterung oder je Tag, zwei Achsen nach Einheit, CSV-Export.
+// Beladestatistik: Genauigkeit je Futtermittel und Beladedauer. Alles aus Ereignissen berechnet.
+
+import { effectiveFeedings } from './events.js';
+import { computeStock, feedingConsumption, localDate } from './stock.js';
+import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity } from './reports.js';
+import { feedingIntake } from './trough.js';
+
+/**
+ * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
+ * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere', agg:'sum'|'mean'|'ratio'|'animalDay'|'last', needsFeed?:boolean}[]}
+ */
+export const ANALYSIS_METRICS = Object.freeze([
+  { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
+  { key: 'intakePerAnimalDay', label: 'TM je Tier und Tag (gefressen, nach Futterresten)', unit: 'kg', agg: 'animalDay' },
+  { key: 'fmTotal', label: 'FM geladen gesamt', unit: 'kg', agg: 'sum' },
+  { key: 'dmTotal', label: 'TM geladen gesamt', unit: 'kg', agg: 'sum' },
+  { key: 'deviationFm', label: 'Abweichung FM gesamt', unit: 'share', agg: 'ratio' },
+  { key: 'deviationDm', label: 'Abweichung TM gesamt', unit: 'share', agg: 'ratio' },
+  { key: 'loadAccuracy', label: 'Beladegenauigkeit (mittlere Abweichung je Futtermittel, Betrag)', unit: 'share', agg: 'mean' },
+  { key: 'loadMinutes', label: 'Beladedauer', unit: 'min', agg: 'mean' },
+  { key: 'totalMinutes', label: 'Dauer bis zum Speichern', unit: 'min', agg: 'mean' },
+  { key: 'animalCount', label: 'Tierzahl', unit: 'Tiere', agg: 'mean' },
+  { key: 'troughFm', label: 'Futterreste', unit: 'kg', agg: 'sum' },
+  { key: 'feedFm', label: 'FM je Futtermittel', unit: 'kg', agg: 'sum', needsFeed: true },
+  { key: 'feedDeviation', label: 'Abweichung je Futtermittel', unit: 'share', agg: 'ratio', needsFeed: true },
+  { key: 'feedDmFraction', label: 'TS-Gehalt je Futtermittel', unit: 'share', agg: 'mean', needsFeed: true },
+  { key: 'stockFm', label: 'Bestand je Futtermittel', unit: 'kg', agg: 'last', needsFeed: true },
+]);
+
+const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere' };
+const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.key === key);
+
+/** @typedef {{metric:string, feedId?:string}} SeriesSpec */
+
+/** @param {SeriesSpec[]} series @returns {string[]} */
+export function validateAnalysis(series) {
+  const problems = [];
+  if (!series.length) problems.push('Bitte mindestens einen Wert wählen.');
+  if (series.length > 3) problems.push('Höchstens drei Werte auf einmal.');
+  const units = new Set(series.map((s) => metricOf(s.metric)?.unit).filter(Boolean));
+  if (units.size > 2) problems.push('Höchstens zwei Einheiten auf einmal (eine je Achse).');
+  if (series.some((s) => !metricOf(s.metric))) problems.push('Unbekannter Wert.');
+  if (series.some((s) => metricOf(s.metric)?.needsFeed && !s.feedId)) problems.push('Bitte für jeden Wert je Futtermittel das Futtermittel wählen.');
+  return problems;
+}
+
+/** Letzter Augenblick eines Tages in Europe/Berlin als ISO-Zeitpunkt @param {string} date */
+function endOfLocalDay(date) {
+  for (let h = 23; h >= 20; h--) {
+    const ms = Date.parse(`${date}T${String(h).padStart(2, '0')}:59:59.999Z`);
+    if (localDate(ms) === date && localDate(ms + 1) !== date) return new Date(ms).toISOString();
+  }
+  return `${date}T23:59:59.999Z`;
+}
+
+/** Alle Tage von from bis to @param {string} from @param {string} to */
+function days(from, to) {
+  const out = [];
+  for (let d = new Date(`${from}T12:00:00Z`); d.toISOString().slice(0, 10) <= to && out.length < 3700; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10));
+  return out;
+}
+
+const minutesBetween = (/** @type {string|undefined} */ a, /** @type {string|undefined} */ b) => (a && b ? (Date.parse(b) - Date.parse(a)) / 60e3 : null);
+
+/**
+ * Bausteine eines Werts für eine Fütterung: value (Einzelwert) und für die Tagessumme num/den bzw. kg/animalDays.
+ * @param {string} metric @param {any} f effektive Fütterung @param {{feedId?:string, intake:Record<string, any>, laterOfGroup:Set<string>}} ctx
+ * @returns {{value:number|null, num?:number, den?:number}}
+ */
+function feedingValue(metric, f, ctx) {
+  const p = f.payload;
+  const t = p.totals ?? {};
+  const animalDays = p.hours ? (p.animalCount ?? 0) * (p.hours / 24) : 0;
+  const items = /** @type {any[]} */ (p.items ?? []);
+  switch (metric) {
+    case 'dmPerAnimalDay': {
+      const v = mainGroupDmPerAnimalDay(p);
+      return { value: v, num: v === null ? 0 : v * animalDays, den: v === null ? 0 : animalDays };
+    }
+    case 'intakePerAnimalDay': {
+      const x = ctx.intake[f.event.id];
+      if (!x || !ctx.laterOfGroup.has(f.event.id) || !animalDays) return { value: null, num: 0, den: 0 };
+      return { value: perAnimalDay(x.intakeDmKg, p), num: x.intakeDmKg, den: animalDays };
+    }
+    case 'fmTotal': return { value: t.actualFmKg ?? null };
+    case 'dmTotal': return { value: t.actualDmKg ?? null };
+    case 'deviationFm': return { value: t.deviationFm ?? null, num: t.actualFmKg ?? 0, den: t.targetFmKg ?? 0 };
+    case 'deviationDm': return { value: t.deviationDm ?? null, num: t.actualDmKg ?? 0, den: t.targetDmKg ?? 0 };
+    case 'loadAccuracy': {
+      const ds = items.filter((i) => Number.isFinite(i.deviation) && (i.targetFmKg ?? i.targetDmKg ?? 0) > 0).map((i) => Math.abs(i.deviation));
+      return { value: ds.length ? ds.reduce((s, x) => s + x, 0) / ds.length : null };
+    }
+    case 'loadMinutes': {
+      const ats = (p.steps ?? []).filter((/** @type {any} */ s) => s.kind === 'load').flatMap((/** @type {any} */ s) => (s.readings ?? []).map((/** @type {any} */ r) => r.at)).filter(Boolean).sort();
+      return { value: minutesBetween(p.startedAt, ats.at(-1)) };
+    }
+    case 'totalMinutes': return { value: minutesBetween(p.startedAt, p.completedAt) };
+    case 'animalCount': return { value: p.animalCount ?? null };
+    case 'troughFm': return { value: p.trough ? p.trough.fmKg ?? 0 : null };
+    case 'feedFm': {
+      const kg = feedingConsumption(p)[/** @type {string} */ (ctx.feedId)];
+      return { value: kg ?? null };
+    }
+    case 'feedDeviation': {
+      const its = items.filter((i) => i.feedId === ctx.feedId && (i.targetFmKg ?? 0) > 0);
+      if (!its.length) return { value: null, num: 0, den: 0 };
+      const actual = its.reduce((s, i) => s + i.actualFmKg, 0);
+      const target = its.reduce((s, i) => s + i.targetFmKg, 0);
+      return { value: actual / target - 1, num: actual, den: target };
+    }
+    case 'feedDmFraction': return { value: p.feeds?.[/** @type {string} */ (ctx.feedId)]?.dmFraction ?? null };
+    default: return { value: null };
+  }
+}
+
+/** Tageswert aus den Bausteinen der Fütterungen eines Tages @param {string} agg @param {{value:number|null, num?:number, den?:number}[]} parts */
+function aggregate(agg, parts) {
+  const vals = parts.map((x) => x.value).filter((v) => v !== null && Number.isFinite(v));
+  if (!vals.length) return null;
+  if (agg === 'sum') return vals.reduce((s, v) => s + /** @type {number} */ (v), 0);
+  if (agg === 'mean') return vals.reduce((s, v) => s + /** @type {number} */ (v), 0) / vals.length;
+  const num = parts.reduce((s, x) => s + (x.num ?? 0), 0);
+  const den = parts.reduce((s, x) => s + (x.den ?? 0), 0);
+  if (!(den > 0)) return null;
+  return agg === 'ratio' ? num / den - 1 : num / den;
+}
+
+/**
+ * Werte für die freie Analyse.
+ * @param {import('./events.js').OmrEvent[]} events
+ * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>}} options
+ */
+export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages }) {
+  const all = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
+  const inRange = (/** @type {string} */ at) => { const d = localDate(Date.parse(at)); return d >= from && d <= to; };
+  const feedings = all.filter((f) => inRange(f.occurredAt) && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded);
+  const intake = feedingIntake(events);
+  // Gefressen ist erst bekannt, wenn die nächste Fütterung der Gruppe nach den Futterresten gefragt hat
+  const laterOfGroup = new Set(all.filter((f, i) => all.slice(i + 1).some((g) => g.payload.groupId === f.payload.groupId)).map((f) => f.event.id));
+  const feedName = (/** @type {string} */ id) => feeds[id]?.name ?? [...all].reverse().find((f) => f.payload.feeds?.[id])?.payload.feeds[id].name ?? id;
+  const units = [...new Set(series.map((s) => metricOf(s.metric)?.unit))];
+  const stockAt = (/** @type {string} */ asOf) => computeStock(events, { feeds, storages, asOf });
+
+  const x = granularity === 'feeding'
+    ? feedings.map((f) => ({ at: f.occurredAt, date: localDate(Date.parse(f.occurredAt)), feedingId: f.event.id }))
+    : days(from, to).map((d) => ({ at: endOfLocalDay(d), date: d }));
+  // Bestand: einmal je Zeitpunkt rechnen, für alle Futtermittel
+  const stocks = series.some((s) => s.metric === 'stockFm') ? x.map((p) => stockAt(p.at)) : [];
+
+  return {
+    granularity,
+    x,
+    series: series.map((s) => {
+      const m = /** @type {any} */ (metricOf(s.metric));
+      const ctx = { feedId: s.feedId, intake, laterOfGroup };
+      /** @type {(number|null)[]} */
+      let values;
+      if (m.key === 'stockFm') values = stocks.map((st) => st.feeds[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);
+      else if (granularity === 'feeding') values = feedings.map((f) => feedingValue(m.key, f, ctx).value);
+      else values = x.map((p) => aggregate(m.agg, feedings.filter((f) => localDate(Date.parse(f.occurredAt)) === p.date).map((f) => feedingValue(m.key, f, ctx))));
+      return { metric: m.key, feedId: s.feedId, label: m.needsFeed ? `${m.label}: ${feedName(/** @type {string} */ (s.feedId))}` : m.label, unit: m.unit,
+        axis: units.indexOf(m.unit) === 0 ? 'left' : 'right', values };
+    }),
+  };
+}
+
+/**
+ * CSV für Tabellenprogramme (deutsche Einstellungen): Semikolon, Dezimalkomma, Anteile in Prozent.
+ * @param {ReturnType<typeof analysisSeries>} r
+ */
+export function analysisCsv(r) {
+  const fmtDate = (/** @type {string} */ d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+  const fmtTime = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso)).replace(',', '');
+  const cell = (/** @type {number|null} */ v, /** @type {string} */ unit) => {
+    if (v === null || !Number.isFinite(v)) return '';
+    const x = unit === 'share' ? v * 100 : v;
+    return String(Number.isInteger(x) ? x : x.toFixed(unit === 'share' ? 2 : 3).replace(/0+$/, '').replace(/\.$/, '')).replace('.', ',');
+  };
+  const head = [r.granularity === 'feeding' ? 'Zeitpunkt' : 'Datum', ...r.series.map((s) => `${s.label.replace(/;/g, ',')} (${UNIT_LABELS[/** @type {keyof typeof UNIT_LABELS} */ (s.unit)]})`)];
+  const rows = r.x.map((p, i) => [r.granularity === 'feeding' ? fmtTime(p.at) : fmtDate(p.date), ...r.series.map((s) => cell(s.values[i], s.unit))].join(';'));
+  return `${[head.join(';'), ...rows].join('\n')}\n`;
+}
+
+/**
+ * Beladestatistik eines Zeitraums: je Futtermittel Anzahl der Beladungen, mittlere Abweichung (mit Vorzeichen und
+ * als Betrag) und Anteil höchstens 3 % daneben (Stufen „sehr gut“ und „gut“); dazu die mittlere Beladedauer.
+ * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string}} options
+ */
+export function loadingStats(events, { from, to, groupId }) {
+  const feedings = effectiveFeedings(events).filter((f) => {
+    const d = localDate(Date.parse(f.occurredAt));
+    return d >= from && d <= to && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded;
+  });
+  /** @type {Map<string, {feedId:string, name:string, deviations:number[], targetFmKg:number, actualFmKg:number}>} */
+  const byFeed = new Map();
+  for (const f of feedings) {
+    for (const i of f.payload.items ?? []) {
+      if (!i.feedId || !Number.isFinite(i.deviation) || !((i.targetFmKg ?? 0) > 0)) continue;
+      const x = byFeed.get(i.feedId) ?? { feedId: i.feedId, name: f.payload.feeds?.[i.feedId]?.name ?? i.feedId, deviations: [], targetFmKg: 0, actualFmKg: 0 };
+      x.deviations.push(i.deviation);
+      x.targetFmKg += i.targetFmKg;
+      x.actualFmKg += i.actualFmKg ?? 0;
+      byFeed.set(i.feedId, x);
+    }
+  }
+  const mean = (/** @type {number[]} */ xs) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null);
+  const minutes = feedings.map((f) => feedingValue('loadMinutes', f, { intake: {}, laterOfGroup: new Set() }).value).filter((v) => v !== null && v > 0);
+  return {
+    feedings: feedings.length,
+    meanLoadMinutes: mean(/** @type {number[]} */ (minutes)),
+    feeds: [...byFeed.values()].map((x) => ({
+      feedId: x.feedId, name: x.name, count: x.deviations.length,
+      meanDeviation: /** @type {number} */ (mean(x.deviations)),
+      meanAbsDeviation: /** @type {number} */ (mean(x.deviations.map(Math.abs))),
+      withinShare: x.deviations.filter((d) => ['excellent', 'good'].includes(deviationSeverity(d))).length / x.deviations.length,
+      totalDeviation: x.targetFmKg > 0 ? x.actualFmKg / x.targetFmKg - 1 : null,
+    })).sort((a, b) => b.meanAbsDeviation - a.meanAbsDeviation),
+  };
+}

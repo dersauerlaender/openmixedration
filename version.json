@@ -1,5 +1,5 @@
 {
- "version": "0.39.0",
+ "version": "0.40.0",
  "assets": [
   "./",
   "index.html",
@@ -78,6 +78,9 @@
   "src/app/weather-actions.js",
   "src/app/weather-view.js",
   "src/core/overview.js",
-  "src/app/home-view.js"
+  "src/app/home-view.js",
+  "src/core/analysis.js",
+  "src/app/analysis-view.js",
+  "src/app/analysis-actions.js"
  ]
 }

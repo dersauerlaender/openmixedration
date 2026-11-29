@@ -365,7 +365,7 @@ html { scroll-padding-top: 64px; }
 
 /* Auswertung */
 .tabs { display: flex; margin: -4px 0 12px; border-bottom: 1px solid var(--line); }
-.tabs button { flex: 1; border: 0; border-radius: 0; background: none; min-height: 48px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; }
+.tabs button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 15px; border: 0; border-radius: 0; background: none; min-height: 48px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
 .filters .segmented { margin: 0 0 10px; }
 .filters .segmented button { min-height: 40px; padding: 4px 6px; font-size: 14px; }
@@ -533,3 +533,23 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .spark-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .mini-row .num { white-space: nowrap; }
 .history.compact .history-row { padding: 8px 0; }
+
+/* Freie Analyse */
+:root { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; }
+:root[data-theme="dark"] { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; }
+.an-series { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.an-pick { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.an-pick select { width: 100%; }
+.an-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex: none; margin-right: 6px; vertical-align: -1px; }
+.an-legend { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.an-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.an-grid { stroke: var(--line); stroke-width: 1; }
+.an-zero { stroke: var(--muted); stroke-width: 1; }
+.an-tick { font-size: 10px; fill: var(--muted); }
+.an-empty { font-size: 11px; fill: var(--muted); }
+.an-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.an-dot { stroke: var(--surface); stroke-width: 1.5; }
+.an-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.an-hit { fill: transparent; cursor: pointer; }
+.small-seg button { padding: 6px 10px; font-size: 14px; }
+.table-scroll { overflow-x: auto; }

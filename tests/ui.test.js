@@ -158,8 +158,17 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.match(await page.evaluate('document.body.innerText'), /verbraucht, 1 Tag/);
     assert.ok(!(await page.has('.card', 'Mineral Test')), 'ohne Lagerführung keine Reichweite');
 
-    // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen
+    // Freie Analyse: Diagramm und Beladestatistik der Fütterung von heute, zweiter Wert mit eigener Einheit
     await page.click('[data-tab=history]');
+    await page.click('[data-action=history-mode][data-value=analysis]');
+    await page.waitFor("document.querySelector('.an-chart')", 'Diagramm der Analyse');
+    assert.ok(await page.has('h2', 'Beladestatistik'));
+    await page.click('[data-action=analysis-add]');
+    await page.evaluate(`(() => { const s = document.querySelector('[data-analysis-series="1"][data-field=metric]'); s.value = 'deviationDm'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.waitFor("document.body.innerText.includes('Je Einheit ein eigenes Feld')", 'zweites Feld für Prozent');
+    await page.click('[data-action=history-mode][data-value=list]');
+
+    // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen
     await page.click('[data-action=open-feeding]');
     await page.waitFor("document.body.innerText.includes('Jungrinder')", 'Fütterungsdetail mit Gruppen');
     await page.click('button', 'Fütterung stornieren');
