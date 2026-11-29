@@ -78,6 +78,7 @@ import {
   groupTargets,
   startUnloading,
   addUnloadReading,
+  undoLastUnload,
   correctUnloadReading,
   completeUnloadGroup,
   isLastOpenUnloadGroup,
@@ -89,10 +90,8 @@ import {
   rationCoGroups,
   canFeedAlone,
   coGroupDmPerAnimal,
-  coGroupFmForGroup,
   evaluateUnloading,
   unloadAmounts,
-  feedingGroupShares,
   carryOverGroups,
   withOnDemandHours,
   canVoidEntry,
@@ -138,7 +137,7 @@ import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
-import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
+import { formatKg, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
@@ -1593,8 +1592,7 @@ function handle(el) {
       case 'dismiss-unload': return update(() => { a.ui.dismissedUnloadId = lastOfShown; });
       case 'undo-unload':
         return update(() => {
-          const last = u.readings.findLastIndex((r) => r.groupId === shownId);
-          if (last >= 0) a.unload = { ...u, readings: u.readings.filter((_, i) => i !== last) };
+          a.unload = undoLastUnload(u, shownId);
           a.ui.editingUnloadId = undefined; a.ui.input = '';
         });
       case 'complete-unload-group': return update(() => { if (shownId) a.unload = completeUnloadGroup(u, shownId, now()); toCurrent(); });

@@ -4,7 +4,7 @@
 import { canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
-import { formatTarget, formatPercent } from './format.js';
+import { formatTarget } from './format.js';
 import { renderRationExtras } from './supplement-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */

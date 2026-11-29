@@ -74,6 +74,17 @@ test('Entladen: Soll je Gruppe als Anteil an der tatsächlich geladenen Menge, �
   assert.throws(() => addUnloadReading(s, { id: id(), groupId: 'weg', value: 10, at: at(5) }), /Gruppe/);
 });
 
+test('undoLastUnload mit Gruppe löscht nur deren letzte Eingabe', () => {
+  let s = startUnloading({ scaleMode: 'cumulative', startReading: 1000, loadedFmKg: 1000, groups: [{ groupId: 'a', targetFmKg: 600 }, { groupId: 'b', targetFmKg: 400 }] });
+  const a1 = id(); const a2 = id(); const b1 = id();
+  s = addUnloadReading(s, { id: a1, groupId: 'a', value: 700, at: at(1) });
+  s = addUnloadReading(s, { id: a2, groupId: 'a', value: 400, at: at(2) });
+  s = addUnloadReading(s, { id: b1, groupId: 'b', value: 0, at: at(3) });
+  assert.deepEqual(undoLastUnload(s, 'a').readings.map((r) => r.id), [a1, b1]);
+  assert.deepEqual(undoLastUnload(s).readings.map((r) => r.id), [a1, a2]);
+  assert.equal(undoLastUnload(s, 'c'), s); // nichts zu löschen: gleicher Stand
+});
+
 test('Entladen mit Additionswaage: Wert = entladene Menge seit dem Nullstellen je Gruppe', () => {
   let s = startUnloading({ scaleMode: 'perStep', startReading: 0, loadedFmKg: 1000, groups: [{ groupId: 'a', targetFmKg: 600 }, { groupId: 'b', targetFmKg: 400 }] });
   s = addUnloadReading(s, { id: id(), groupId: 'a', value: 300, at: at(1) });

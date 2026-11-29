@@ -24,6 +24,7 @@ test('validateDmMeasurement prüft Gewichte und Ergebnis', () => {
   assert.match(check({ wetG: 100, dryG: 32, tareG: 100 }), /Schale/);
   assert.match(check({ feedId: 'weg', wetG: 100, dryG: 32 }), /Futtermittel/);
   assert.match(check({ wetG: 100, dryG: 32, validFrom: '2026-11-29T10:00:00.000Z' }), /Zukunft/);
+  assert.match(check({ method: 'sonne', wetG: 100, dryG: 32 }), /Verfahren/);
   // Labor: TS direkt
   assert.deepEqual(validateDmMeasurement({ feedId: 'gras2', method: 'lab', dmFraction: 0.336, validFrom: '2026-11-20T10:00:00.000Z' }, { feeds, now: '2026-11-28T12:00:00.000Z' }), []);
   assert.match(validateDmMeasurement({ feedId: 'gras2', method: 'lab', dmFraction: 1.3, validFrom: '2026-11-20T10:00:00.000Z' }, { feeds, now: '2026-11-28T12:00:00.000Z' }).join(), /TS-Gehalt/);

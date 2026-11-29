@@ -112,8 +112,11 @@ export function currentUnloadGroupId(s) {
   return s.groups.find((g) => !g.reserve && !s.done?.[g.groupId])?.groupId;
 }
 
-/** @param {UnloadSession} s */
-export const undoLastUnload = (s) => ({ ...s, readings: s.readings.slice(0, -1) });
+/** Letzte Eingabe löschen, mit Gruppe nur deren letzte. @param {UnloadSession} s @param {string} [groupId] */
+export function undoLastUnload(s, groupId) {
+  const last = groupId === undefined ? s.readings.length - 1 : s.readings.findLastIndex((r) => r.groupId === groupId);
+  return last < 0 ? s : { ...s, readings: s.readings.filter((_, i) => i !== last) };
+}
 
 /** @param {UnloadSession} s @param {string} readingId @param {number} value */
 export function correctUnloadReading(s, readingId, value) {

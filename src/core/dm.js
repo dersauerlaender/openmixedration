@@ -27,6 +27,7 @@ export function dmFromWeights({ wetG, dryG, tareG = 0 }) {
 export function validateDmMeasurement(m, { feeds, now }) {
   const problems = [];
   if (!feeds[m.feedId]) problems.push('Bitte ein Futtermittel auswählen.');
+  if (!DM_METHODS.includes(/** @type {any} */ (m.method))) problems.push('Bitte ein Verfahren auswählen.');
   if (!/^\d{4}-\d{2}-\d{2}T/.test(m.validFrom ?? '')) problems.push('Bitte angeben, ab wann die Messung gilt.');
   else if (m.validFrom > now) problems.push('Eine Messung kann nicht in der Zukunft gelten.');
   let dm = m.dmFraction;
