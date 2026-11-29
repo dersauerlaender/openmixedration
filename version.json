@@ -1,5 +1,5 @@
 {
- "version": "0.33.2",
+ "version": "0.33.3",
  "assets": [
   "./",
   "index.html",
@@ -54,6 +54,7 @@
   "src/core/supplements.js",
   "src/app/supplement-view.js",
   "src/core/compensation.js",
-  "src/core/setup.js"
+  "src/core/setup.js",
+  "src/app/dialog.js"
  ]
 }

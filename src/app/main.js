@@ -140,6 +140,7 @@ import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
+import { confirmDialog, voidReasonDialog } from './dialog.js';
 import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge } from './format.js';
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
@@ -341,7 +342,7 @@ async function chooseSyncFolder() {
 }
 
 async function disconnectSyncFolder() {
-  if (!confirm('Ordnerabgleich beenden? Die Dateien im Ordner bleiben liegen, die Daten auf diesem Gerät auch.')) return;
+  if (!(await confirmDialog('Ordnerabgleich beenden? Die Dateien im Ordner bleiben liegen, die Daten auf diesem Gerät auch.', { ok: 'Beenden' }))) return;
   folder.handle = null; folder.permission = null; folder.lastAt = undefined; folder.lastText = undefined;
   await store.set(FOLDER_KEY, undefined);
   await store.set(FOLDER_STATUS_KEY, undefined);
@@ -1407,8 +1408,8 @@ function handle(el) {
     case 'wipe-open': return update(() => openView({ kind: 'wipe', draft: { confirm: '' }, problems: [] }));
     case 'wipe-confirm': return wipeAllData();
     case 'demo-reset':
-      if (!confirm('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.')) return;
-      return resetDemo();
+      return confirmDialog('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.', { ok: 'Zurücksetzen', danger: true })
+        .then((ok) => (ok ? resetDemo() : undefined));
     case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
     case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
@@ -1428,7 +1429,8 @@ function handle(el) {
     case 'save-move': return saveMove();
     case 'save-stored-date': return saveStoredDate();
     case 'save-feed-direct': return saveFeedDirect();
-    case 'batch-empty': return confirm('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.') ? recordInventory(0) : undefined;
+    case 'batch-empty': return confirmDialog('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.', { ok: 'Als leer melden' })
+      .then((ok) => (ok ? recordInventory(0) : undefined));
     case 'save-price': return savePrice();
     case 'void-batch': return voidBatch();
     case 'new-discard': return update(() => openView({ kind: 'discard', draft: { batchId: el.dataset.batch ?? currentLoadingBatch() ?? '', reason: '' }, problems: [] }));
@@ -1691,8 +1693,8 @@ function handle(el) {
     case 'timer-start': return update(() => { if (shown) a.session = startTimer(a.session, ration, shown.stepId, now()); });
     case 'timer-stop': return update(() => { if (shown) a.session = stopTimer(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
     case 'cancel':
-      if (!confirm('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.')) return;
-      return update(() => { state.active = null; keepScreenOn(false); });
+      return confirmDialog('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.', { ok: 'Beladung abbrechen', cancel: 'Weiter beladen', danger: true })
+        .then((ok) => { if (ok) update(() => { state.active = null; keepScreenOn(false); }); });
     case 'finish':
       return finishFeeding();
   }
@@ -2027,7 +2029,7 @@ async function savePrice() {
 async function voidBatch() {
   const v = state.view;
   if (v?.kind !== 'batch') return;
-  const reason = prompt('Einlagerung stornieren? Grund (optional):', '');
+  const reason = await voidReasonDialog('Einlagerung stornieren?');
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.id, reason: reason.trim() || undefined });
   state.message = 'Einlagerung storniert.';
@@ -2670,7 +2672,7 @@ async function voidEntry() {
   if (v?.kind !== 'entry') return;
   const event = state.events.find((e) => e.id === v.id);
   if (!event || !canVoidEntry(event, state.events)) return;
-  const reason = prompt('Diesen Eintrag stornieren? Grund (optional):', '');
+  const reason = await voidReasonDialog('Diesen Eintrag stornieren?');
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId: event.id, reason: reason.trim() || undefined });
   update(() => { state.message = 'Eintrag storniert.'; });
@@ -2762,7 +2764,7 @@ async function finishFeeding() {
 
 /** @param {string} feedingId */
 async function voidFeeding(feedingId) {
-  const reason = prompt('Fütterung stornieren? Grund (optional):', '');
+  const reason = await voidReasonDialog('Fütterung stornieren?');
   if (reason === null) return;
   try {
     const at = now();
