@@ -40,29 +40,64 @@ export function renderGeometryFields(g) {
     </div>`;
 }
 
+const m3 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(x);
+const day = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const DENSITY_SOURCE = { measured: '(aus Verbrauch)', given: '(eingetragen)', stored: '(aus Einlagerung)' };
+
 /**
- * Restlänge messen und mit dem Bestand vergleichen.
- * @param {any} draft {remainingLengthM}
- * @param {{storageName:string, lengthM:number, check: ReturnType<typeof import('../core/silo.js').siloCheck>|null, stockFmKg:number, canInventory:boolean, problems:string[]}} info
+ * Gespeicherte Messungen und die Lagerdichte daraus
+ * @param {{id:string, at:string, remainingLengthM:number}[]} measurements
+ * @param {ReturnType<typeof import('../core/silo.js').siloDensity>} density
  */
-export function renderSiloCheck(draft, info) {
+function renderDensity(measurements, density) {
+  if (!measurements.length) {
+    return `<h3>Lagerdichte aus dem Verbrauch</h3>
+      <p class="muted small">Noch keine Messung gespeichert. Am besten zuerst die ganze Silolänge mit dem Tag des Anschnitts speichern,
+      dann ab und zu die Restlänge. Aus dem Verbrauch dazwischen (Fütterungen und Verwurf) und dem entnommenen Volumen
+      rechnet die App die tatsächliche Dichte.</p>`;
+  }
+  const rows = density.sections.map((x) => `<tr><td>${day(x.from)} → ${day(x.to)}<br><span class="muted small">${num(x.fromLengthM)} → ${num(x.toLengthM)} m · ${m3(x.volumeM3)} m³ · ${formatStock(x.dmKg)} TM</span></td>
+      <td class="num">${x.densityKgDmPerM3 === null ? '–' : `${Math.round(x.densityKgDmPerM3)} kg/m³`}</td></tr>`).join('');
+  const o = density.overall;
+  return `<h3>Lagerdichte aus dem Verbrauch</h3>
+    <p class="muted small">Gespeichert: ${measurements.map((m) => `${day(m.at)} ${num(m.remainingLengthM)} m`).join(' · ')}</p>
+    ${rows ? `<table class="summary compact"><tbody>${rows}
+      ${o ? `<tr class="total"><td>Gesamt ${day(o.from)} → ${day(o.to)}</td><td class="num">${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³</td></tr>` : ''}</tbody></table>` : ''}
+    <p class="muted small">${o ? 'Die Restmenge oben rechnet mit der Gesamtdichte.' : 'Für eine Dichte braucht es zwei Messungen mit Verbrauch dazwischen.'}</p>`;
+}
+
+/** Ergebnis der Prüfung (wird bei der Eingabe ohne Neuzeichnen der Seite ersetzt) @param {any} info */
+export function renderSiloResult(info) {
   const c = info.check;
   const result = !c || c.estimatedFmKg === null
     ? `<p class="muted">${c?.densitySource === 'none' ? 'Ohne Lagerdichte und ohne eingelagerte Menge lässt sich keine Restmenge rechnen. Bitte beim Lagerort eine Dichte eintragen.' : 'Restlänge eingeben.'}</p>`
     : `<table class="summary compact"><tbody>
-        <tr><td>Restvolumen</td><td class="num">${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(c.remainingVolumeM3)} m³</td></tr>
-        <tr><td>Lagerdichte ${c.densitySource === 'given' ? '(eingetragen)' : '(aus Einlagerung)'}</td><td class="num">${Math.round(/** @type {number} */ (c.densityKgDmPerM3))} kg TM/m³</td></tr>
+        <tr><td>Restvolumen</td><td class="num">${m3(c.remainingVolumeM3)} m³</td></tr>
+        <tr><td>Lagerdichte ${DENSITY_SOURCE[/** @type {keyof typeof DENSITY_SOURCE} */ (c.densitySource)] ?? ''}</td><td class="num">${Math.round(/** @type {number} */ (c.densityKgDmPerM3))} kg TM/m³</td></tr>
         <tr><td><strong>Restmenge laut Maß</strong></td><td class="num"><strong>${formatStock(c.estimatedFmKg)}</strong></td></tr>
         <tr><td>Bestand laut App</td><td class="num">${formatStock(info.stockFmKg)}</td></tr>
         <tr class="total"><td>Abweichung</td><td class="num">${(c.diffFmKg ?? 0) > 0 ? '+' : ''}${formatStock(/** @type {number} */ (c.diffFmKg))} (${formatPercent(/** @type {number} */ (c.diffShare), true)})</td></tr>
       </tbody></table>
       ${info.canInventory ? `<button class="secondary big" data-action="silo-inventory">Restmenge als Inventur übernehmen</button>` : '<p class="muted small">Mehrere Chargen im Silo: eine Inventur bitte je Charge eintragen.</p>'}`;
+  return result;
+}
+
+/**
+ * Restlänge messen und mit dem Bestand vergleichen.
+ * @param {any} draft {remainingLengthM, date}
+ * @param {{storageName:string, lengthM:number, check: ReturnType<typeof import('../core/silo.js').siloCheck>|null, stockFmKg:number, canInventory:boolean, problems:string[],
+ *   measurements:any[], density:any, today:string}} info
+ */
+export function renderSiloCheck(draft, info) {
   return `<section class="card">
     <h2>Restmenge prüfen · ${esc(info.storageName)}</h2>
     ${info.problems?.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
     <div class="form"><label class="input"><span class="label">Restlänge vom Anschnitt bis zum Siloende</span>
-      <span class="with-unit"><input data-bind="remainingLengthM" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.remainingLengthM)}"> m</span></label></div>
+      <span class="with-unit"><input data-bind="remainingLengthM" data-type="number" type="text" inputmode="decimal" value="${num(draft.remainingLengthM)}"> m</span></label>
+      <label class="input"><span class="label">Gemessen am</span><input type="date" data-bind="date" max="${esc(info.today)}" value="${esc(draft.date ?? '')}"></label></div>
     <p class="muted small">Silo ${num(info.lengthM)} m lang. Die Restmenge erscheint nach der Eingabe.</p>
-    ${result}
+    <div id="silo-result">${renderSiloResult(info)}</div>
+    <button class="secondary big" data-action="silo-measure">Messung speichern</button>
+    ${renderDensity(info.measurements, info.density)}
   </section>`;
 }

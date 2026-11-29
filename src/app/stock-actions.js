@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, withdrawalMode } from '../core/index.js';
+import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -178,14 +178,46 @@ function cleanGeometry(g) {
   return { lengthM: fin(g.lengthM), widthM: fin(g.widthM), heights, faceAt: g.faceAt === 'end' ? 'end' : 'start', densityKgDmPerM3: fin(g.densityKgDmPerM3) };
 }
 
-/** Restmenge aus der Restlänge als Inventur der einzigen Charge im Silo übernehmen */
+/** Gespeicherte Messungen und Lagerdichte aus dem Verbrauch eines Silos @param {string} storageId */
+export function siloInfo(storageId) {
+  const st = /** @type {any} */ (state.master.storage[storageId]);
+  const stock = currentStock();
+  const measurements = siloMeasurements(state.events, storageId);
+  const density = siloDensity({ geometry: st.geometry, measurements, withdrawals: stock.withdrawals[storageId] ?? [] });
+  return { st, stock, measurements, density };
+}
+
+/** Restlängen-Prüfung für die Ansicht @param {any} v */
+export function siloCheckOf(v) {
+  const { st, stock, density } = siloInfo(v.id);
+  return Number.isFinite(v.draft.remainingLengthM)
+    ? siloCheckFor({ stock, storage: st, feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3 })
+    : null;
+}
+
+/** Restlänge als Messung speichern (Grundlage der Lagerdichte aus dem Verbrauch) @returns {Promise<boolean>} */
+async function recordSiloMeasurement(/** @type {any} */ v) {
+  const st = /** @type {any} */ (state.master.storage[v.id]);
+  v.problems = validateSiloMeasurement({ remainingLengthM: v.draft.remainingLengthM, lengthM: st.geometry.lengthM, date: v.draft.date, today: todayLocal() });
+  if (v.problems.length) { update(() => {}); return false; }
+  await recordEvent(EVENT_TYPES.siloMeasured, { storageId: v.id, remainingLengthM: v.draft.remainingLengthM }, occurredOn(v.draft.date));
+  return true;
+}
+
+export async function saveSiloMeasurement() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'silo-check' || !(await recordSiloMeasurement(v))) return;
+  update(() => { state.message = `Messung gespeichert: ${String(v.draft.remainingLengthM).replace('.', ',')} m Restlänge.`; });
+}
+
+/** Restmenge aus der Restlänge als Inventur der einzigen Charge im Silo übernehmen (speichert auch die Messung) */
 export async function saveSiloInventory() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'silo-check') return;
-  const st = state.master.storage[v.id];
-  const c = siloCheckFor({ stock: currentStock(), storage: /** @type {any} */ (st), feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM });
-  if (c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = ['Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.']; });
-  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), note: `aus Restlänge ${String(v.draft.remainingLengthM).replace('.', ',')} m` });
+  const c = siloCheckOf(v);
+  if (!c || c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = ['Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.']; });
+  if (!(await recordSiloMeasurement(v))) return;
+  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), note: `aus Restlänge ${String(v.draft.remainingLengthM).replace('.', ',')} m` }, occurredOn(v.draft.date));
   state.message = `Inventur gespeichert: ${Math.round(c.estimatedFmKg / 100) / 10} t laut Restlänge.`.replace('.', ',');
   goBack();
 }

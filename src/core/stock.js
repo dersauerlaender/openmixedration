@@ -116,7 +116,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const batches = {};
   /** @type {Record<string, {unbookedFmKg:number, unbooked:{at:string, fmKg:number}[], consumedFmKg:{at:string, fmKg:number}[]}>} */
   const feedInfo = {};
-  /** Entnahmen je Lagerort mit Zeitpunkt (für die Reichweite) @type {Record<string, {at:string, fmKg:number}[]>} */
+  /** Entnahmen je Lagerort mit Zeitpunkt (Reichweite, Lagerdichte aus Silomaßen) @type {Record<string, {at:string, fmKg:number, dmKg:number}[]>} */
   const withdrawals = {};
   /** @type {{code:'noStock'|'blockedBySequence'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
   const warnings = [];
@@ -154,8 +154,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   /**
    * Menge nach FIFO entnehmen. Gibt den Rest zurück, für den kein Bestand da war.
    * @param {string} feedId @param {number} fmKg @param {'fedFmKg'|'discardedFmKg'} field @param {string} at @param {string} [storageId]
+   * @param {number} [dmFraction] TS-Gehalt bei der Entnahme (Fütterung), sonst der Charge bzw. des Futtermittels
    */
-  const take = (feedId, fmKg, field, at, storageId) => {
+  const take = (feedId, fmKg, field, at, storageId, dmFraction) => {
     let rest = fmKg;
     for (const b of fifo(feedId, storageId)) {
       if (rest <= EPS) break;
@@ -163,9 +164,14 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       b[field] += amount;
       b.remainingFmKg -= amount;
       rest -= amount;
-      (withdrawals[b.storageId] ??= []).push({ at, fmKg: amount });
+      withdraw(b, at, amount, dmFraction);
     }
     return rest > EPS ? rest : 0;
+  };
+
+  /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number} [dmFraction] */
+  const withdraw = (b, at, fmKg, dmFraction) => {
+    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: fmKg * (dmFraction ?? b.dmFraction ?? feeds[b.feedId]?.dmFraction ?? 0) });
   };
 
   for (const e of relevant) {
@@ -205,7 +211,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
             const kg = fmKg * c.share;
             if (kg <= EPS || !tracked(c.feedId)) continue;
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg });
-            const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId), 'fedFmKg', e.occurredAt);
+            const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction), 'fedFmKg', e.occurredAt, undefined, c.dmFraction);
             if (rest) {
               infoOf(c.feedId).unbookedFmKg += rest;
               infoOf(c.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
@@ -223,9 +229,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
           chosen.fedFmKg += amount;
           chosen.remainingFmKg -= amount;
           open -= amount;
-          (withdrawals[chosen.storageId] ??= []).push({ at: e.occurredAt, fmKg: amount });
+          withdraw(chosen, e.occurredAt, amount, p.feeds?.[feedId]?.dmFraction);
         }
-        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt) : 0;
+        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, p.feeds?.[feedId]?.dmFraction) : 0;
         if (rest) {
           infoOf(feedId).unbookedFmKg += rest;
           infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
@@ -247,7 +253,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       if (b) {
         b.discardedFmKg += p.fmKg;
         b.remainingFmKg = Math.max(0, b.remainingFmKg - p.fmKg);
-        (withdrawals[b.storageId] ??= []).push({ at: e.occurredAt, fmKg: p.fmKg });
+        withdraw(b, e.occurredAt, p.fmKg);
       } else {
         const rest = take(p.feedId, p.fmKg, 'discardedFmKg', e.occurredAt, p.storageId);
         if (rest) warnings.push({ code: 'noBatchForDiscard', feedId: p.feedId, fmKg: rest, at: e.occurredAt });
@@ -320,7 +326,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   /** @type {Record<string, string[]>} */
   const nextOrder = {};
   for (const feedId of new Set(Object.values(batches).map((b) => b.feedId))) nextOrder[feedId] = fifo(feedId).map((b) => b.id);
-  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog, nextOrder };
+  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog, nextOrder, withdrawals };
 }
 
 /**

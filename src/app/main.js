@@ -49,7 +49,6 @@ import {
   masterDataConflicts,
   feedRanges,
   perAnimalDay,
-  siloCheckFor,
   troughQuestion,
   troughEntry,
   validateTroughEntry,
@@ -101,7 +100,7 @@ import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStore
 import { renderEntry } from './journal-view.js';
 
 import { renderTroughQuestion } from './trough-view.js';
-import { renderSiloCheck } from './silo-view.js';
+import { renderSiloCheck, renderSiloResult } from './silo-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -152,7 +151,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-s
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
-import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, saveSiloInventory } from './stock-actions.js';
+import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1096,7 +1095,8 @@ function handle(el) {
         : g.heights.map((/** @type {any} */ h) => ({ heightM: h.heightM }));
     });
     case 'silo-face': return update(() => { const g = /** @type {any} */ (state.view)?.draft?.geometry; if (g) g.faceAt = el.dataset.value; });
-    case 'silo-check': return update(() => openView({ kind: 'silo-check', id: el.dataset.id, draft: {}, problems: [] }));
+    case 'silo-check': return update(() => openView({ kind: 'silo-check', id: el.dataset.id, draft: { date: todayLocal() }, problems: [] }));
+    case 'silo-measure': return saveSiloMeasurement();
     case 'silo-inventory': return saveSiloInventory();
     case 'save-storage': return saveStorage();
     case 'archive-storage': return archiveStorage(Number(el.dataset.value) === 1);
@@ -1630,6 +1630,10 @@ app.addEventListener('input', (ev) => {
       const box = document.getElementById('dm-result');
       if (box) box.innerHTML = dmResultText(draftDm(v.draft), state.master.feed[v.draft.feedId]?.dmFraction);
     }
+    if (v.kind === 'silo-check') {
+      const box = document.getElementById('silo-result');
+      if (box) box.innerHTML = renderSiloResult(siloCheckInfo(v));
+    }
     if (v.kind === 'ration') {
       const preview = document.getElementById('ration-preview');
       if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
@@ -1754,6 +1758,14 @@ function messageHtml() {
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
+/** Daten der Restmengen-Prüfung @param {any} v */
+function siloCheckInfo(v) {
+  const { st, stock, measurements, density } = siloInfo(v.id);
+  const check = siloCheckOf(v);
+  return { storageName: st.name, lengthM: st.geometry.lengthM, check, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
+    canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, today: todayLocal() };
+}
+
 function renderView() {
   const v = state.view;
   // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
@@ -1796,11 +1808,7 @@ function renderView() {
     return renderBaleCountForm(v.draft, { batches, problems: v.problems });
   }
   if (v?.kind === 'silo-check') {
-    const st = /** @type {any} */ (state.master.storage[v.id]);
-    const stock = currentStock();
-    const check = Number.isFinite(v.draft.remainingLengthM) ? siloCheckFor({ stock, storage: st, feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM }) : null;
-    return renderSiloCheck(v.draft, { storageName: st.name, lengthM: st.geometry.lengthM, check, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
-      canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems });
+    return renderSiloCheck(v.draft, siloCheckInfo(v));
   }
   if (v?.kind === 'trough') {
     return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[state.setup.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, leftLastTime: v.question.leftLastTime,

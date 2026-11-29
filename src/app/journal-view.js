@@ -75,6 +75,8 @@ export function describe(x, master, byId) {
       return { title: 'Verwurf', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} · ${p.reason ?? ''}${p.feedingId ? ' · während der Fütterung' : ''}`, action: 'open-batch', actionId: p.batchId };
     case 'inventory.counted':
       return { title: p.fmKg === 0 ? 'Als leer gemeldet' : 'Inventur', detail: `${feed(byId.get(p.batchId)?.payload.feedId)} · gezählt ${formatStock(p.fmKg)}`, action: 'open-batch', actionId: p.batchId };
+    case 'silo.measured':
+      return { title: 'Restlänge gemessen', detail: `${store(p.storageId)} · ${String(p.remainingLengthM).replace('.', ',')} m` };
     case 'dm.measured':
       return { title: 'TS-Messung', detail: `${feed(p.feedId)} · ${formatPercent(p.dmFraction)} · ${METHOD_LABELS[/** @type {keyof typeof METHOD_LABELS} */ (p.method)] ?? p.method}${p.retroactive ? ' · rückwirkend' : ''}${p.note ? ` · ${p.note}` : ''}` };
     case 'masterdata.changed': {

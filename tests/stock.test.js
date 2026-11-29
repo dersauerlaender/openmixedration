@@ -256,3 +256,11 @@ test('Einlagerung zurückdatieren: frühere Fütterungen buchen dann von der Cha
   const v = mk('v1', EVENT_TYPES.entryVoided, { eventId: 'c1' }, '2026-11-29T12:00:00.000Z');
   assert.equal(computeStock([b, f, c, v], { feeds, storages: {}, asOf }).batches.b1.remainingFmKg, 9000);
 });
+
+test('Entnahmen je Lagerort mit TM: TS der Fütterung, sonst der Charge oder des Futtermittels', () => {
+  const f = feeding(2, { gras: 1000 });
+  f.payload.feeds = { gras: { name: 'Gras', dmFraction: 0.35 } };
+  const s = computeStock([stored('b1', 1, 'gras', 'fs1', 500000), f, feeding(3, { gras: 1000 }),
+    ev(EVENT_TYPES.discardRecorded, day(4), { feedId: 'gras', storageId: 'fs1', fmKg: 100, reason: 'Schimmel' })], { feeds, storages, asOf: day(5) });
+  assert.deepEqual(s.withdrawals.fs1.map((w) => [w.at, w.fmKg, Math.round(w.dmKg)]), [[day(2, 7), 1000, 350], [day(3, 7), 1000, 300], [day(4), 100, 30]]);
+});

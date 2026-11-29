@@ -350,6 +350,11 @@ Anschnittseite (Anfang oder Ende) und optional die Lagerdichte in kg TM/m³; ohn
 Volumen des ganzen Silos (nur richtig, wenn voll eingelagert). „Restmenge aus Restlänge prüfen“: Restlänge vom
 Anschnitt bis zum Siloende messen → Restvolumen × Dichte = Rest-TM, über den TS-Gehalt des Bestands in FM, mit
 Abweichung zum Bestand der App. Bei einer Charge im Silo lässt sich das Ergebnis als Inventur übernehmen.
+Messungen lassen sich mit Datum speichern (Ereignis `silo.measured`, stornierbar). Zwischen zwei Messungen ergibt
+die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der Lagerrechnung; Inventuren zählen nicht)
+geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt und gesamt von der ersten bis zur
+letzten Messung. Als Anfang dient z. B. die ganze Silolänge am Tag des Anschnitts. Reihenfolge der Dichte für die
+Restmenge: aus dem Verbrauch (gesamt), sonst eingetragen, sonst aus der Einlagerung.
 Später: Vorschub (cm/Tag), Darstellung z. B. auf einem Luftbild.
 
 **Mischlager:** Ein Lager mit Entnahme „zusammen“ steht in Rationen als eigene Position
