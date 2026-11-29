@@ -1,5 +1,5 @@
 {
- "version": "0.36.0",
+ "version": "0.37.0",
  "assets": [
   "./",
   "index.html",
@@ -73,6 +73,9 @@
   "src/core/trough.js",
   "src/app/trough-view.js",
   "src/core/silo.js",
-  "src/app/silo-view.js"
+  "src/app/silo-view.js",
+  "src/core/weather.js",
+  "src/app/weather-actions.js",
+  "src/app/weather-view.js"
  ]
 }

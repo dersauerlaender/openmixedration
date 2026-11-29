@@ -1,0 +1,97 @@
+// Wetter: Antworten offener Dienste einlesen, Summen seit der letzten Fütterung, Hinweise für wetteroffene Silos
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseOpenMeteo, parseBrightSky, weatherBetween, weatherHints, DEFAULT_WEATHER_THRESHOLDS } from '../src/core/index.js';
+
+const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+
+const openMeteo = {
+  hourly: {
+    time: ['2026-11-28T06:00', '2026-11-28T07:00', '2026-11-28T08:00', '2026-11-28T09:00'],
+    precipitation: [0, 1.5, 4.5, 0.2],
+    et0_fao_evapotranspiration: [0.01, 0.02, 0.05, 0.1],
+    sunshine_duration: [0, 0, 1800, 3600],
+  },
+};
+
+test('parseOpenMeteo: Stundenwerte in UTC mit Niederschlag, Verdunstung und Sonnenminuten', () => {
+  const s = parseOpenMeteo(openMeteo);
+  assert.equal(s.length, 4);
+  assert.deepEqual(s[2], { at: '2026-11-28T08:00:00.000Z', precipitationMm: 4.5, et0Mm: 0.05, sunshineMin: 30 });
+});
+
+test('parseBrightSky: Messwerte des DWD, Verdunstung fehlt', () => {
+  const s = parseBrightSky({ weather: [{ timestamp: '2026-11-28T08:00:00+00:00', precipitation: 2, sunshine: 45 }, { timestamp: '2026-11-28T09:00:00+00:00', precipitation: null, sunshine: null }] });
+  assert.deepEqual(s[0], { at: '2026-11-28T08:00:00.000Z', precipitationMm: 2, et0Mm: null, sunshineMin: 45 });
+  assert.equal(s[1].precipitationMm, 0);
+});
+
+test('weatherBetween: Summen ab der Stunde nach „von“, mit Abdeckung', () => {
+  const s = parseOpenMeteo(openMeteo);
+  const w = weatherBetween(s, '2026-11-28T06:30:00.000Z', '2026-11-28T09:59:00.000Z');
+  close(w.precipitationMm, 1.5 + 4.5 + 0.2);
+  close(w.et0Mm, 0.17);
+  close(w.sunshineH, 1.5);
+  assert.equal(w.hours, 3);
+  assert.equal(weatherBetween([], '2026-11-28T06:30:00.000Z', '2026-11-28T09:59:00.000Z').hours, 0);
+});
+
+test('weatherHints: Regen und hohe Verdunstung je wetteroffenem Silo, unterdrückt nach neuerer TS-Angabe', () => {
+  const series = parseOpenMeteo(openMeteo);
+  const exposed = [{ feedId: 'gras', storageId: 'aussen', lastDmAt: '2026-11-20T08:00:00.000Z' }, { feedId: 'ps', storageId: 'aussen2', lastDmAt: '2026-11-28T09:30:00.000Z' }];
+  const hints = weatherHints({ series, since: '2026-11-28T06:30:00.000Z', until: '2026-11-28T10:00:00.000Z', exposed, thresholds: DEFAULT_WEATHER_THRESHOLDS });
+  assert.deepEqual(hints.map((h) => [h.kind, h.feedId]), [['rain', 'gras']]);
+  close(hints[0].precipitationMm, 6.2);
+  // Trocken und warm: Verdunstung über der Schwelle (TS zuletzt im Juni angegeben)
+  const june = [{ feedId: 'gras', storageId: 'aussen', lastDmAt: '2026-06-20T08:00:00.000Z' }];
+  const dry = parseOpenMeteo({ hourly: { time: ['2026-07-01T10:00', '2026-07-01T11:00'], precipitation: [0, 0], et0_fao_evapotranspiration: [2, 1.5], sunshine_duration: [3600, 3600] } });
+  const h2 = weatherHints({ series: dry, since: '2026-07-01T09:00:00.000Z', until: '2026-07-01T12:00:00.000Z', exposed: june, thresholds: DEFAULT_WEATHER_THRESHOLDS });
+  assert.deepEqual(h2.map((h) => h.kind), ['dry']);
+  close(h2[0].et0Mm, 3.5);
+  // Ohne Verdunstung (Bright Sky) zählt die Sonnenscheindauer
+  const sunny = dry.map((x) => ({ ...x, et0Mm: null }));
+  const h3 = weatherHints({ series: sunny, since: '2026-07-01T09:00:00.000Z', until: '2026-07-01T12:00:00.000Z', exposed: june, thresholds: { ...DEFAULT_WEATHER_THRESHOLDS, sunshineH: 2 } });
+  assert.deepEqual(h3.map((h) => h.kind), ['dry']);
+});
+
+import { weatherRequestUrl, validateWeatherSettings, weatherExposure } from '../src/core/index.js';
+
+test('weatherRequestUrl: nur Koordinaten und Zeitraum, keine Schlüssel', () => {
+  const om = new URL(weatherRequestUrl({ provider: 'open-meteo', latitude: 51.2, longitude: 8.5 }, '2026-11-27T05:00:00.000Z', '2026-11-29T10:00:00.000Z'));
+  assert.equal(om.origin, 'https://api.open-meteo.com');
+  assert.equal(om.searchParams.get('latitude'), '51.2');
+  assert.equal(om.searchParams.get('start_date'), '2026-11-27');
+  assert.equal(om.searchParams.get('end_date'), '2026-11-29');
+  assert.equal(om.searchParams.get('timezone'), 'UTC');
+  assert.match(om.searchParams.get('hourly') ?? '', /precipitation/);
+  const bs = new URL(weatherRequestUrl({ provider: 'bright-sky', latitude: 51.2, longitude: 8.5 }, '2026-11-27T05:00:00.000Z', '2026-11-29T10:00:00.000Z'));
+  assert.equal(bs.origin, 'https://api.brightsky.dev');
+  assert.equal(bs.searchParams.get('date'), '2026-11-27T05:00:00.000Z');
+});
+
+test('validateWeatherSettings: Koordinaten nötig und im gültigen Bereich', () => {
+  assert.deepEqual(validateWeatherSettings({ enabled: true, provider: 'open-meteo', latitude: 51.2, longitude: 8.5 }), []);
+  assert.equal(validateWeatherSettings({ enabled: true, provider: 'open-meteo' }).length, 1);
+  assert.equal(validateWeatherSettings({ enabled: true, provider: 'open-meteo', latitude: 95, longitude: 8.5 }).length, 1);
+  assert.equal(validateWeatherSettings({ enabled: true, provider: 'x', latitude: 51, longitude: 8 }).length, 1);
+  assert.deepEqual(validateWeatherSettings({ enabled: false }), []);
+});
+
+test('weatherExposure: Futtermittel in wetteroffenen Lagern mit der letzten TS-Angabe', () => {
+  const stock = { batches: { b1: { feedId: 'gras', storageId: 'aussen' }, b2: { feedId: 'ps', storageId: 'halle' } } };
+  const master = { storage: { aussen: { id: 'aussen', weatherExposed: true }, halle: { id: 'halle' } } };
+  const ev = (id, validFrom) => ({ id, type: 'dm.measured', schemaVersion: 1, deviceId: 'd', occurredAt: validFrom, recordedAt: validFrom, payload: { feedId: 'gras', method: 'estimate', dmFraction: 0.3, validFrom, reason: 'rain' } });
+  const events = [ev('e1', '2026-11-20T08:00:00.000Z'), ev('e2', '2026-11-25T08:00:00.000Z')];
+  assert.deepEqual(weatherExposure(events, stock, master), [{ feedId: 'gras', storageId: 'aussen', lastDmAt: '2026-11-25T08:00:00.000Z' }]);
+});
+
+import { weatherWindow } from '../src/core/index.js';
+
+test('weatherWindow: seit der letzten Fütterung, höchstens 14 Tage zurück', () => {
+  const feeding = (id, at) => ({ id, type: 'feeding.completed', schemaVersion: 1, deviceId: 'd', occurredAt: at, recordedAt: at, payload: { groups: [] } });
+  assert.equal(weatherWindow([], '2026-11-29T10:00:00.000Z'), null);
+  assert.deepEqual(weatherWindow([feeding('a', '2026-11-27T06:00:00.000Z'), feeding('b', '2026-11-28T06:00:00.000Z')], '2026-11-29T10:00:00.000Z'),
+    { since: '2026-11-28T06:00:00.000Z', until: '2026-11-29T10:00:00.000Z' });
+  assert.deepEqual(weatherWindow([feeding('a', '2026-10-01T06:00:00.000Z')], '2026-11-29T10:00:00.000Z'),
+    { since: '2026-11-15T10:00:00.000Z', until: '2026-11-29T10:00:00.000Z' });
+});

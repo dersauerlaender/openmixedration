@@ -329,6 +329,14 @@ anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unt
 auf einen Rest vom Vorjahr siliert wurde und der Rest liegen bleibt. „Nacheinander“ folgt dieser Reihenfolge. Über
 mehrere Lager hinweg wird zuerst aus dem Lager gebucht, dessen nächste Charge am ältesten ist.
 
+**Wetter-Hinweise** (Stand 29.11.2026): Abschaltbar, standardmäßig aus. Mit Standort (Breite/Länge, auch vom Gerät)
+holt die App beim Startbildschirm höchstens stündlich Stundenwerte von Open-Meteo (Niederschlag, Verdunstung ET0,
+Sonnenscheindauer) oder Bright Sky (DWD, ohne Verdunstung). Zeitraum: seit der letzten Fütterung, höchstens 14 Tage.
+Für jedes Futtermittel in einem wetteroffenen Lager ohne TS-Angabe seit der letzten Fütterung erscheint ein
+Hinweis: ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung“, sonst ab 3 mm ET0 (ersatzweise
+6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Keine automatische Änderung des
+TS-Gehalts. Später: eigene Station (Ecowitt, AWEKAS, Weather Underground), einstellbare Schwellen, Vorschläge.
+
 **Silomaße und Restmenge** (Stand 29.11.2026): Fahrsilos optional mit Länge, Breite und Höhen, entweder als
 Abschnitte (von–bis ab Siloanfang, die Höhe gilt im Abschnitt als Mittelwert; lückenlos von 0 bis zur Länge) oder
 als Messpunkte (bei x m; dazwischen linear, vor dem ersten und nach dem letzten Punkt gleichbleibend). Dazu die

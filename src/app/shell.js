@@ -144,7 +144,7 @@ function updateOverlay() {
 
 /**
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
- *   updateText?: string, storageText?: string, sizeText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, loading?: boolean}} info
+ *   updateText?: string, storageText?: string, sizeText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, weatherCard?: string, loading?: boolean}} info
  */
 export function renderSettings(info) {
   const seg = (action, value, label, current) => `<button data-action="${action}" data-value="${value}" class="${current === value ? 'on' : ''}">${label}</button>`;
@@ -164,6 +164,7 @@ export function renderSettings(info) {
   // Abgleich und Sicherung zuerst: das braucht man im Alltag; Löschen ganz am Ende, weit weg vom Rest
   return `${info.syncCard ?? ''}
     ${display}
+    ${info.weatherCard ?? ''}
     <section class="card">
       <h2>App</h2>
       <button class="${installed ? 'secondary' : 'primary'} big" data-action="install" ${installed ? 'disabled' : ''}>${installed ? '✓ App ist installiert' : '📲 Als App installieren'}</button>
@@ -190,6 +191,7 @@ export function renderSettings(info) {
         <li>Alle Daten bleiben auf diesem Gerät. Es gibt keinen Server, kein Konto und kein Tracking.</li>
         <li>Weitergegeben wird nur, was du selbst als Sicherungsdatei teilst.</li>
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
+        <li>Wetter-Hinweise sind aus. Eingeschaltet gehen nur die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky).</li>
       </ul>
       <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen und keine fremden Bibliotheken.</p>
     </section>

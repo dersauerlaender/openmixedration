@@ -72,6 +72,8 @@ docs/             Konzept und Entscheidungen
      jeder Eingabe synchron in `localStorage` gesichert; beim Start gilt der Stand mit der höheren Revision.
    - Während einer Fütterung bleibt der Bildschirm an (Wake Lock), wo der Browser es kann.
    - Keine externen Dienste, kein Tracking, keine Daten an Dritte. Betriebsdaten kommen nie ins Repository.
+     Einzige Ausnahme: Wetter-Hinweise rufen, wenn der Nutzer sie einschaltet, offene Wetterdienste ohne Schlüssel ab
+     (Open-Meteo, Bright Sky/DWD). Übertragen werden nur Koordinaten und Zeitraum, nie Betriebsdaten.
 9. **Sprache.** Oberfläche und Dokumentation auf Deutsch. Code, Bezeichner und Commit-Nachrichten auf Englisch,
    nach dem Glossar unten.
 10. **Lizenz** AGPL-3.0. Keine Daten aus geschützten Futterwerttabellen (z. B. DLG) übernehmen.
