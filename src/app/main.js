@@ -36,12 +36,10 @@ import {
   changeDmFraction,
   sessionFeeds,
   feedsInOpenSteps,
-  validateRation,
   syncSequence,
   splitStep,
   moveStep,
   removeStep,
-  copyRation,
   rationStatus,
   suggestBatchPrice,
   feedsInCategory,
@@ -55,7 +53,6 @@ import {
   summarizeImport,
   feedRanges,
   perAnimalDay,
-  startDefaults,
   mainGroupDmPerAnimalDay,
   dmHistory,
   dmReminders,
@@ -76,7 +73,6 @@ import {
   moveInOrder,
   rationCoGroups,
   canFeedAlone,
-  coGroupDmPerAnimal,
   evaluateUnloading,
   unloadAmounts,
   withOnDemandHours,
@@ -94,7 +90,6 @@ import {
   restGroupOf,
   carriedOverEntry,
   validateWagonAction,
-  validateRationExtras,
   completeBaleFields,
   loadingTargets,
   compensationOffer,
@@ -124,7 +119,7 @@ import { formatKg, formatPercent, formatTarget, formatReading, parseInput, forma
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
-import { keepDmInMasterData, saveMasterData, saveFeed, saveGroup, setArchived, voidEntry, archive, commitMasterData, startPendingSelect, takePendingSelect } from './masterdata-actions.js';
+import { keepDmInMasterData, saveMasterData, saveFeed, saveGroup, setArchived, voidEntry, archive, startPendingSelect, takePendingSelect } from './masterdata-actions.js';
 import {
   state,
   ration,
@@ -144,6 +139,8 @@ import {
   rationOfGroup,
   hhmm,
 } from './runtime.js';
+import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation } from './ration-actions.js';
+import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
@@ -289,27 +286,8 @@ function folderInfo() {
 }
 
 
-/** Vorgaben aus Gruppe und Ration in die Starteinstellungen übernehmen (Regeln in startDefaults) @param {string} groupId */
-function applyGroupDefaults(groupId) {
-  const s = state.setup;
-  rememberGroupSetup();
-  const r = rationOfGroup(groupId);
-  const coGroupIds = r ? activeEntities(state.master.feedGroup).filter((g) => g.id !== groupId && rationOfGroup(g.id)?.id === r.id).map((g) => g.id) : [];
-  const d = startDefaults({ group: state.master.feedGroup[groupId], ration: r, last: lastFeedingOf(groupId), saved: state.setupByGroup[groupId], coGroupIds });
-  Object.assign(s, { groupId, animalCount: d.animalCount, refusalAllowance: d.refusalAllowance, hours: d.hours, scaleMode: d.scaleMode ?? s.scaleMode, coGroups: d.coGroups });
-}
 
-/** Aktuelle Starteinstellungen für die gewählte Gruppe merken */
-function rememberGroupSetup() {
-  const s = state.setup;
-  if (!s.groupId) return;
-  state.setupByGroup[s.groupId] = { animalCount: s.animalCount, refusalAllowance: s.refusalAllowance, hours: s.hours, scaleMode: s.scaleMode, coGroups: s.coGroups ?? [] };
-}
 
-/** Gültige Fassung der letzten nicht stornierten Fütterung einer Gruppe @param {string} groupId */
-function lastFeedingOf(groupId) {
-  return feedingHistory(state.events).find((h) => !h.voided && h.payload.groupId === groupId)?.payload;
-}
 
 /** Arbeitsstand (ration, feeds) festlegen; vor jedem Zeichnen und jeder Aktion */
 function syncContext() {
@@ -1716,75 +1694,10 @@ async function processShareInbox() {
 
 // ---------- Rationen ----------
 
-/** @param {string} groupId */
-function newRationDraft(groupId) {
-  const current = rationOfGroup(groupId);
-  /** @type {import('../core/types.js').Ration} */
-  const draft = {
-    id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
-    refusalAllowance: current?.refusalAllowance ?? 0, defaultIntervalHours: current?.defaultIntervalHours ?? 24,
-    items: [], sequence: { free: false, timing: false, steps: [] },
-  };
-  openView({ kind: 'ration', draft, problems: [] });
-}
 
-function copyRationDraft() {
-  const v = state.view;
-  if (v?.kind !== 'ration' || !v.id) return;
-  const source = state.master.ration[v.id];
-  state.view = { kind: 'ration', draft: copyRation(source, { id: uuidv7(), name: `${source.name} (Kopie)`, validFrom: todayLocal() }), problems: [] };
-  state.message = 'Kopie angelegt, noch nicht gespeichert. Bitte Name und „Gültig ab“ prüfen.';
-  window.scrollTo(0, 0);
-}
 
-/** Entwurf strukturell ändern und neu zeichnen @param {(d: import('../core/types.js').Ration) => import('../core/types.js').Ration} fn */
-function editDraft(fn) {
-  const v = state.view;
-  if (v?.kind !== 'ration') return;
-  update(() => { v.draft = fn(v.draft); });
-}
 
-async function saveRation() {
-  const v = state.view;
-  if (v?.kind !== 'ration') return;
-  /** @type {any} */
-  const draft = { ...v.draft, name: (v.draft.name ?? '').trim() };
-  // Mitgefütterte Gruppen: Eingabe kg FM je Gruppe in kg TM je Tier umrechnen (TM bleibt bei TS-Änderungen gleich)
-  const co = rationCoGroups(draft).filter((g) => g.groupId !== draft.groupId).map((/** @type {any} */ g) => {
-    const out = { groupId: g.groupId, dmKgPerAnimal: g.dmKgPerAnimal, referenceAnimalCount: g.referenceAnimalCount, canFeedAlone: g.canFeedAlone };
-    if (g.inputFmKg !== undefined) {
-      try { out.dmKgPerAnimal = g.inputFmKg > 0 ? coGroupDmPerAnimal(draft, allFeeds(), { fmKg: g.inputFmKg, animalCount: g.referenceAnimalCount }) : 0; } catch { out.dmKgPerAnimal = 0; }
-    } else if (out.dmKgPerAnimal === undefined) {
-      // ältere Fassung ohne Menge: gleiche Menge je Tier wie die Hauptgruppe
-      try { out.dmKgPerAnimal = feedingTargets(draft, allFeeds(), { animalCount: 1, refusalAllowance: 0, hours: 24 }).totalDmKg; } catch { out.dmKgPerAnimal = 0; }
-    }
-    return out;
-  });
-  draft.coGroups = co.length ? co : undefined;
-  delete draft.groupIds;
-  // Zufütterung und Weide: leere Angaben weglassen
-  const sup = rationSupplements(draft).map((/** @type {any} */ x) => ({ ...x, stationName: x.mode === 'station' ? x.stationName?.trim() || undefined : undefined, storageId: x.storageId || undefined }));
-  draft.supplements = sup.length ? sup : undefined;
-  draft.pasture = draft.pasture?.length ? draft.pasture : undefined;
-  const problems = [...validateRation(draft, allFeeds(), state.master.feedGroup), ...validateRationExtras(draft, allFeeds(), state.master.storage)];
-  if (problems.length) {
-    update(() => { v.problems = problems; });
-    window.scrollTo(0, 0);
-    return;
-  }
-  const before = state.master.ration[draft.id];
-  await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`);
-  // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen
-  if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
-}
 
-/** @param {boolean} archived */
-async function archiveRation(archived) {
-  const v = state.view;
-  if (v?.kind !== 'ration' || !v.id) return;
-  const before = state.master.ration[v.id];
-  await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
-}
 
 /** Wert eines Eingabefelds lesen @param {HTMLInputElement|HTMLSelectElement} el */
 function boundValue(el) {

@@ -6,7 +6,7 @@ import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { currentStock, feeds, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { currentStock, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 
 /** @param {string} [feedId] */

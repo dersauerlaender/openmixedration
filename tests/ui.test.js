@@ -156,7 +156,9 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-view=rations]');
     await page.click('[data-action=edit-ration]');
     await page.waitFor("document.body.innerText.includes('Beladereihenfolge')", 'Rationsformular');
-    await page.click('[data-action=back]');
+    await fill('[data-bind=name]', 'Testration Winter');
+    await page.click('[data-action=save-ration]');
+    await page.waitFor("document.body.innerText.includes('„Testration Winter“ gespeichert.')", 'Ration gespeichert');
     await page.click('[data-action=back]');
 
     // Stammdaten: Futtermittel anlegen, dann Gruppe ändern

@@ -4,7 +4,7 @@
 import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading } from '../core/index.js';
 import { formatPercent, formatStock } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
-import { feeds, goBack, hhmm, now, ration, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 
 /** Futtermittel aus den heute gültigen Rationen (für die Auswahl zuerst) */
 export function feedsInActiveRations() {
