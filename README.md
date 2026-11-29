@@ -36,7 +36,7 @@ Rationsübergang, Beladestatistik, Silomaße und der Hof-Server. Die Ausbaustufe
 Voraussetzung: Node.js 22 oder neuer. Es gibt keine Abhängigkeiten und keinen Build-Schritt.
 
 ```
-npm test        # alle Tests
+npm test        # alle Tests, mit Klicktest im Browser, wenn Chrome da ist
 npm run dev     # lokaler Testserver auf http://localhost:8080
 ```
 

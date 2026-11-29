@@ -1,0 +1,166 @@
+// Klicktest im echten Browser: eine komplette Fütterung wie im Stall, von der Sicherung bis zum Verlauf.
+// Steuert Chrome über das DevTools-Protokoll (tools/cdp.js), ohne Abhängigkeiten. Ohne Chrome wird er übersprungen;
+// CHROME_PATH zeigt auf einen anderen Browser. Die Daten sind erfunden, keine Betriebsdaten.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findChrome, launchChrome, openPage } from '../tools/cdp.js';
+import { makeEvent, EVENT_TYPES, createBackup } from '../src/core/index.js';
+
+const chrome = findChrome();
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Freier Port für den Testserver */
+const freePort = () => new Promise((resolve) => {
+  const s = createServer();
+  s.listen(0, () => { const { port } = /** @type {any} */ (s.address()); s.close(() => resolve(port)); });
+});
+
+/** Erfundener Betrieb: Kühe mit mitgefütterten Jungrindern, zwei Silos, eine Ration mit Feinwaage und Anweisung */
+function fixtureBackup() {
+  const dev = '0193d000-0000-7000-8000-00000000d001';
+  let n = 0;
+  const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+  const at = '2026-11-01T06:00:00.000Z';
+  const md = (entity, entityId, fields) => makeEvent({ id: id(), type: EVENT_TYPES.masterDataChanged, deviceId: dev, occurredAt: at, recordedAt: at,
+    payload: { entity, entityId, changes: Object.entries(fields).map(([field, to]) => ({ field, to })) } });
+  const ids = { gras: 'f-gras', ps: 'f-ps', min: 'f-min', kuehe: 'g-kuehe', jung: 'g-jung', silo: 's-silo', halle: 's-halle', ration: 'r-test' };
+  const events = [
+    md('device', dev, { name: 'Testgerät' }),
+    md('feed', ids.gras, { name: 'Grassilage Test', dmFraction: 0.3, stockTracked: true }),
+    md('feed', ids.ps, { name: 'Pressschnitzel Test', dmFraction: 0.24, stockTracked: true }),
+    md('feed', ids.min, { name: 'Mineral Test', dmFraction: 0.95, stockTracked: false }),
+    md('feedGroup', ids.kuehe, { name: 'Kühe', animalCount: 40 }),
+    md('feedGroup', ids.jung, { name: 'Jungrinder', animalCount: 10 }),
+    md('storage', ids.silo, { name: 'Fahrsilo Test', kind: 'bunker' }),
+    md('storage', ids.halle, { name: 'Halle Test', kind: 'bunker' }),
+    md('ration', ids.ration, {
+      name: 'Testration', groupId: ids.kuehe, validFrom: '2026-11-01', refusalAllowance: 0, defaultIntervalHours: 24,
+      coGroups: [{ groupId: ids.jung, dmKgPerAnimal: 6, referenceAnimalCount: 10, canFeedAlone: false }],
+      items: [
+        { kind: 'feed', id: 'i-gras', feedId: ids.gras, amount: { value: 10, basis: 'dm', per: 'animal' } },
+        { kind: 'feed', id: 'i-min', feedId: ids.min, amount: { value: 0.1, basis: 'fm', per: 'animal' } },
+        { kind: 'feed', id: 'i-ps', feedId: ids.ps, amount: { value: 3, basis: 'dm', per: 'animal' } },
+      ],
+      sequence: { free: false, timing: false, steps: [
+        { kind: 'load', id: 'st-gras', itemId: 'i-gras', quantity: { type: 'fixed' } },
+        { kind: 'load', id: 'st-min', itemId: 'i-min', quantity: { type: 'fixed' } },
+        { kind: 'load', id: 'st-ps', itemId: 'i-ps', quantity: { type: 'fixed' } },
+        { kind: 'instruction', id: 'st-mix', text: 'Mischschnecke an' },
+      ] },
+    }),
+    makeEvent({ id: id(), type: EVENT_TYPES.batchStored, deviceId: dev, occurredAt: at, recordedAt: at, payload: { feedId: ids.gras, storageId: ids.silo, fmKg: 100000, pricePerT: 50 } }),
+    makeEvent({ id: id(), type: EVENT_TYPES.batchStored, deviceId: dev, occurredAt: at, recordedAt: at, payload: { feedId: ids.ps, storageId: ids.halle, fmKg: 50000, pricePerT: 40 } }),
+  ];
+  return createBackup({ events, deviceId: dev, createdAt: at });
+}
+
+test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Verlauf und Lager', { skip: !chrome && 'Chrome nicht gefunden (CHROME_PATH setzen)', timeout: 120_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup()));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+
+    /** Ziffernblock wie mit dem Finger: Zahl tippen, OK */
+    const type = async (/** @type {number} */ value) => {
+      for (const c of String(value).replace('.', ',')) await page.click(`[data-action=key][data-key="${c}"]`);
+      await page.click('[data-action=ok]');
+    };
+    /** Großes Ziel des aktuellen Schritts als Zahl („2.575 kg“ → 2575) */
+    const goal = async () => Number((await page.text('.goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
+
+    // Sicherung einlesen
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    assert.ok(await page.has('h2', 'Neue Beladung'));
+    assert.match(await page.text('[data-action=hours].on'), /24 h/);
+
+    // Jungrinder mitfüttern und starten
+    await page.click('input[data-cogroup="g-jung"]');
+    await page.waitFor("document.querySelector('input[data-cogroup=\"g-jung\"]').checked", 'Jungrinder eingeschaltet');
+    await page.click('[data-action=start]');
+    await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
+
+    // Schritt 1 in zwei Schaufeln; dazwischen neu laden: die Beladung bleibt mit der Eingabe erhalten
+    const target1 = await goal();
+    await type(500);
+    await page.reload();
+    await page.waitFor("document.body.innerText.includes('1. Schaufel')", 'Beladung nach dem Neuladen');
+    await type(target1);
+    assert.match(await page.text('.overlay'), /Ziel erreicht/);
+    assert.match(await page.text('.overlay .next-preview'), /Mineral Test/);
+    await page.click('.overlay [data-action=complete-step]');
+
+    // Schritt 2: Feinwaage, die Menge wird direkt eingegeben
+    await page.waitFor("document.body.innerText.includes('Feinwaage')", 'Feinwaage-Schritt');
+    await type(await goal());
+    await page.click('.overlay [data-action=complete-step]');
+
+    // Schritt 3 und die Anweisung
+    await page.waitFor("document.body.innerText.includes('Pressschnitzel Test')", 'dritter Ladeschritt');
+    await type(await goal());
+    await page.click('.overlay [data-action=complete-step]');
+    await page.click('[data-action=confirm-instruction]');
+
+    // Entladen: Gruppe für Gruppe, die letzte mit „Komplett leer“
+    await page.click('[data-action=start-unload]');
+    await page.waitFor("document.querySelector('.topbar')?.innerText.includes('Entladen')", 'Kopfleiste Entladen');
+    await type(await goal());
+    await page.click('.overlay [data-action=complete-unload-group]');
+    await page.click('[data-action=empty-wagon]');
+    await page.waitFor("document.body.innerText.includes('Der Wagen ist leer.')", 'Übersicht nach dem Entladen');
+    assert.match(await page.text('.hero'), /wie entladen/);
+
+    // Speichern über die feste Leiste
+    await page.click('.action-bar [data-action=finish]');
+    await page.waitFor("document.body.innerText.includes('Fütterung gespeichert.')", 'Meldung nach dem Speichern');
+
+    // Startbildschirm: Mitfüttern aus der letzten Fütterung, Stunden aus der Ration
+    assert.equal(await page.evaluate("document.querySelector('input[data-cogroup=\"g-jung\"]').checked"), true);
+    assert.match(await page.text('.h-sub'), /40 Tiere \+ 10 mitgefüttert · 24 h/);
+
+    // Lager: Abbuchung und Reichweite aus einem Tag
+    await page.click('[data-tab=stock]');
+    await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Lager');
+    assert.match(await page.evaluate('document.body.innerText'), /verbraucht, 1 Tag/);
+
+    // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen
+    await page.click('[data-tab=history]');
+    await page.click('[data-action=open-feeding]');
+    await page.waitFor("document.body.innerText.includes('Jungrinder')", 'Fütterungsdetail mit Gruppen');
+    await page.click('button', 'Fütterung stornieren');
+    await page.waitFor("document.querySelector('.dialog')", 'Rückfrage');
+    await page.click('[data-dialog=cancel]');
+    await page.waitFor("!document.querySelector('.dialog')", 'Rückfrage geschlossen');
+    await page.click('[data-action=back]');
+
+    // Übrige Bereiche öffnen sich ohne Fehler
+    await page.click('[data-action=history-mode][data-value=report]');
+    await page.click('[data-action=history-mode][data-value=journal]');
+    await page.click('[data-tab=master]');
+    await page.click('[data-view=rations]');
+    await page.click('[data-action=edit-ration]');
+    await page.waitFor("document.body.innerText.includes('Beladereihenfolge')", 'Rationsformular');
+    await page.click('[data-action=back]');
+    await page.click('[data-action=back]');
+    await page.click('[data-action=open-settings]');
+    await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');
+
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

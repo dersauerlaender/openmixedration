@@ -25,6 +25,9 @@ docs/             Konzept und Entscheidungen
   nichts veraltet, und die Entwicklungsumgebung muss keine npm-Pakete laden können. Ein Framework oder
   TypeScript-Prüfung kommt nur nach Rückfrage dazu.
 - Tests mit dem eingebauten Node-Testrunner (`node:test`, Node ≥ 22).
+- `tests/ui.test.js` ist ein Klicktest im echten Browser: eine komplette Fütterung von der Sicherung bis zum
+  Verlauf, Chrome wird über das DevTools-Protokoll gesteuert (`tools/cdp.js`, ohne Abhängigkeiten). Ohne Chrome wird
+  er übersprungen; `CHROME_PATH` zeigt auf einen anderen Browser. Bei Änderungen an der Oberfläche muss er grün sein.
 - Befehle: `npm test` (alle Tests), `npm run dev` (lokaler Testserver auf http://localhost:8080).
 - Auslieferung: Eine GitHub Action führt bei jedem Push auf `main` die Tests aus und veröffentlicht nur bei
   grünen Tests auf GitHub Pages.
