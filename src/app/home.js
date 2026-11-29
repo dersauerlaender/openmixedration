@@ -6,6 +6,12 @@ import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay } from '../co
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
 const hoursText = (p) => (p.hours === null ? 'Dauer offen' : `${Math.round(p.hours)} h`);
 
+/** Tierzahl der Hauptgruppe, auf die sich die TM je Tier bezieht; mitgefütterte Tiere extra @param {any} p */
+const animalsText = (p) => {
+  const co = (p.groups ?? []).filter((g) => g.groupId !== p.groupId && !g.reserve).reduce((s, g) => s + (g.animalCount ?? 0), 0);
+  return `${p.animalCount} Tiere${co > 0 ? ` + ${co} mitgefüttert` : ''}`;
+};
+
 const dmPerAnimal = (p) => {
   if (p.openEnded && p.hours === null) return 'läuft noch';
   const x = mainGroupDmPerAnimalDay(p);
@@ -32,7 +38,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${p.groups?.length > 1 ? `${p.groups.reduce((s, g) => s + (g.animalCount ?? 0), 0)} Tiere` : `${p.animalCount} Tiere`} · ${hoursText(p)} · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
+      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
       <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });

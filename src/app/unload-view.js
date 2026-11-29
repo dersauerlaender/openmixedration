@@ -1,7 +1,7 @@
 // Entladen und Mitfüttern: Gruppen statt Futtermittel, sonst wie beim Laden. Nur Darstellung; gerechnet wird im Kern.
 
 import { esc } from './home.js';
-import { formatKg, formatTarget, formatPercent, devBadge } from './format.js';
+import { formatKg, formatTarget, formatReading, formatPercent, devBadge } from './format.js';
 import { perAnimalDay } from '../core/index.js';
 
 const SCALE_STEP = 5;
@@ -34,8 +34,8 @@ export function renderUnload(ev, info) {
         <span class="step-no">Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}</span>
         <span class="step-next">${next ? `Danach: ${esc(name(next.groupId))}` : 'Danach: Übersicht'}</span>
       </div>
-      <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatTarget(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
-      <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatTarget(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
+      <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
+      <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatReading(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
       ${info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
       ${(() => {
         const reserve = (info.reserves ?? []).reduce((x, r) => x + r.fmKg, 0);

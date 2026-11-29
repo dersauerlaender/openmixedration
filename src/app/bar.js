@@ -1,6 +1,6 @@
 // Fortschrittsbalken wie der Zeitstrahl unter einem Video: links Rest (antippen: Ist), rechts das Ziel.
 
-import { formatKg, formatTarget, formatKgRange } from './format.js';
+import { formatKg, formatTarget, formatKgRange, formatReading } from './format.js';
 import { localKey } from './settings.js';
 
 const SCALE_STEP = 5;
@@ -16,7 +16,8 @@ export function toggleBarLabel() {
 }
 
 /**
- * @param {{ist:number, soll:number, rest:number, unit:string, min?:number, max?:number}} v
+ * Der Rest in FM ist ein Waagenschritt-Wert und wird auf den Waagenschritt gerundet, außer bei der Feinwaage.
+ * @param {{ist:number, soll:number, rest:number, unit:string, min?:number, max?:number, fine?:boolean}} v
  */
 export function bar(v) {
   const limit = v.max ?? v.soll;
@@ -32,7 +33,7 @@ export function bar(v) {
     ? { cap: `Ist ${v.unit}`, val: formatTarget(v.ist, SCALE_STEP), cls: '' }
     : over
       ? { cap: 'Über Soll', val: `+${formatTarget(v.ist - limit, SCALE_STEP)}`, cls: warn ? 'warn' : '' }
-      : { cap: `Rest ${v.unit}`, val: formatTarget(v.rest, SCALE_STEP), cls: '' };
+      : { cap: `Rest ${v.unit}`, val: v.unit === 'FM' && !v.fine ? formatReading(v.rest, SCALE_STEP) : formatTarget(v.rest, SCALE_STEP), cls: '' };
   return `
     <div class="timeline">
       <button class="tl-side ${left.cls}" data-action="toggle-bar-label" aria-label="${showIst ? 'Rest anzeigen' : 'Ist anzeigen'}">

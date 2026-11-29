@@ -138,7 +138,7 @@ import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
-import { formatKg, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
+import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge } from './format.js';
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
@@ -1067,16 +1067,16 @@ function renderLoadStep(e, s, a) {
   if (fine) {
     goalLabel = 'Feinwaage';
     goal = formatKg(s.target.fmKg ?? 0);
-    barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM' });
+    barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM', fine: true });
   } else if (isCategory) {
-    goal = formatTarget(s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)], SCALE_STEP);
+    goal = formatReading(s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)], SCALE_STEP);
     barHtml = bar({ ist: s.actualDmKg, soll: s.category.targetDmKg, rest: s.category.remainingDmKg, unit: 'TM' });
   } else if (s.target.type === 'range') {
     goalLabel += ' höchstens';
-    goal = formatTarget(s.loadUntil.maxFmKg, SCALE_STEP);
+    goal = formatReading(s.loadUntil.maxFmKg, SCALE_STEP);
     barHtml = bar({ ist: s.actualFmKg, soll: s.target.maxFmKg, rest: s.remaining.toMinFmKg > 0 ? s.remaining.toMinFmKg : s.remaining.toMaxFmKg, min: s.target.minFmKg, max: s.target.maxFmKg, unit: 'FM' });
   } else {
-    goal = formatTarget(s.loadUntil.fmKg, SCALE_STEP);
+    goal = formatReading(s.loadUntil.fmKg, SCALE_STEP);
     barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM' });
   }
 

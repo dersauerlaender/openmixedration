@@ -26,6 +26,16 @@ export function formatTarget(kg, scaleStep = 5) {
 }
 
 /**
+ * Waagenstand für die Anzeige („Laden bis“, „Entladen bis“, Rest, im Wagen): immer auf den Anzeigeschritt der Waage
+ * gerundet, auch unter 10 kg. Die Waage zeigt keine Feinwaage-Mengen an.
+ * @param {number} kg @param {number} [scaleStep]
+ */
+export function formatReading(kg, scaleStep = 5) {
+  const rounded = Math.round(kg / scaleStep) * scaleStep;
+  return `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(rounded === 0 ? 0 : rounded)} kg`;
+}
+
+/**
  * Eingabe vom Ziffernblock („1.234,5“ oder „1234,5“) → Zahl
  * @param {string} text
  */
