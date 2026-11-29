@@ -36,27 +36,35 @@ const problemList = (problems) => (problems?.length ? `<div class="message"><str
 
 /** @param {MasterData} master @param {string} today */
 export function renderRationList(master, today) {
-  const groups = activeEntities(master.feedGroup);
   const rations = Object.values(master.ration);
+  // Gruppen mit eigener Ration zuerst, nur mitgefütterte danach
+  const own = (/** @type {any} */ g) => rations.some((r) => r.groupId === g.id && !r.archived);
+  const groups = activeEntities(master.feedGroup).sort((a, b) => Number(own(b)) - Number(own(a)));
   const sections = groups.map((g) => {
     const list = rations
-      .filter((r) => rationGroupIds(r).includes(g.id) && !r.archived)
+      .filter((r) => r.groupId === g.id && !r.archived)
       .sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
     const rows = list.map((r) => {
       const status = rationStatus(master.ration, r, today);
       const statusText = status === 'future' ? `ab ${dateText(r.validFrom)}` : `${STATUS_TEXT[status]} · seit ${dateText(r.validFrom)}`;
+      const co = rationCoGroups(r).map((c) => master.feedGroup[c.groupId]?.name ?? '?');
       return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
-        <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${rationGroupIds(r).length > 1 ? ` · auch ${esc(rationGroupIds(r).filter((x) => x !== g.id).map((x) => master.feedGroup[x]?.name ?? '?').join(', '))}` : ''}</span></span>
+        <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${co.length ? ` · mit ${esc(co.join(', '))}` : ''}</span></span>
         <span class="num">${r.items.length} Fm.</span></button>`;
     });
-    return `<h3>${esc(g.name)}</h3><div class="list">${rows.join('') || '<p class="muted">Noch keine Ration.</p>'}</div>
-      <button class="secondary" data-action="new-ration" data-group="${esc(g.id)}">Neue Ration für ${esc(g.name)}</button>`;
+    // Nur mitgefüttert: kein eigener Eintrag, nur der Hinweis, in welcher Ration die Gruppe steckt
+    const coIn = rations.filter((r) => !r.archived && r.groupId !== g.id && rationGroupIds(r).includes(g.id) && rationStatus(master.ration, r, today) !== 'past')
+      .map((r) => `<button class="list-row" data-action="edit-ration" data-id="${esc(r.id)}"><span class="muted">mitgefüttert bei ${esc(master.feedGroup[r.groupId ?? '']?.name ?? '?')} · ${esc(r.name)}</span><span class="num muted">›</span></button>`);
+    const onDemand = /** @type {any} */ (g).feedingMode === 'onDemand';
+    const empty = onDemand ? '<p class="muted">Ballen nach Bedarf, ohne Ration.</p>' : coIn.length ? '' : '<p class="muted">Noch keine Ration.</p>';
+    return `<h3>${esc(g.name)}</h3><div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div>
+      <button class="${rows.length || coIn.length || onDemand ? 'link' : 'secondary'}" data-action="new-ration" data-group="${esc(g.id)}">Neue Ration für ${esc(g.name)}</button>`;
   });
   return `
     <section class="card">
       <h2>Rationen</h2>
       ${groups.length ? sections.join('') : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
-      <p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab.</p>
+      <details class="small"><summary>Erklärung</summary><p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab.</p></details>
     </section>`;
 }
 
@@ -88,7 +96,7 @@ function renderCoGroupFields(draft, groups, master) {
     </div>`;
   }).join('');
   return `<div class="field cogroups"><span class="label">Mitgefütterte Gruppen</span>${rows}
-    <p class="muted small">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter.</p></div>`;
+    <details class="small"><summary>Erklärung</summary><p class="muted small">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter.</p></details></div>`;
 }
 
 /**
@@ -206,7 +214,7 @@ export function renderRationForm(draft, info) {
         <button class="secondary" data-action="ration-add-step" data-kind="instruction">+ Anweisung</button>
         <button class="secondary" data-action="ration-add-step" data-kind="timer">+ Zeit</button>
       </div>
-      <p class="muted small">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p>
+      <details class="small"><summary>Erklärung</summary><p class="muted small">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p></details>
 
       <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
       <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>
