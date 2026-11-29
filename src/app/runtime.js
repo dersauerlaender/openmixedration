@@ -5,6 +5,10 @@
 import { projectMasterData, activeRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
+import { localKey } from './settings.js';
+
+/** Zeitpunkt der letzten Sicherung (oder des letzten Ordnerabgleichs), je Datenmodus getrennt */
+export const BACKUP_KEY = localKey('lastBackupAt');
 
 /** Von main.js gesetzt: neu zeichnen, laufende Beladung sichern, nach dem Neuladen der Ereignisse (Ordnerabgleich) */
 const hooks = { render: () => {}, persist: () => {}, afterReload: () => {} };

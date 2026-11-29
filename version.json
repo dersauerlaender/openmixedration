@@ -1,5 +1,5 @@
 {
- "version": "0.33.14",
+ "version": "0.33.15",
  "assets": [
   "./",
   "index.html",
@@ -63,6 +63,7 @@
   "src/app/manual-actions.js",
   "src/app/category-actions.js",
   "src/app/start-setup.js",
-  "src/app/ration-actions.js"
+  "src/app/ration-actions.js",
+  "src/app/folder-actions.js"
  ]
 }

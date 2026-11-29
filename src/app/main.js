@@ -29,7 +29,6 @@ import {
   parseBackup,
   mergeEvents,
   backupStatus,
-  projectMasterData,
   activeEntities,
   rationsUsingFeed,
   percentToFraction,
@@ -100,7 +99,7 @@ import { renderSupplementReadingForm } from './supplement-view.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
 import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
-import { folderSyncSupported, pickFolder, folderPermission, syncWithFolder } from './folder-sync.js';
+
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderJournal, renderJournalList, renderEntry } from './journal-view.js';
 import { PRESETS } from './report-view.js';
@@ -138,7 +137,9 @@ import {
   recordEvent,
   rationOfGroup,
   hhmm,
+  BACKUP_KEY,
 } from './runtime.js';
+import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation } from './ration-actions.js';
 import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
@@ -155,7 +156,6 @@ import { keepScreenOn } from './wakelock.js';
 const ACTIVE_KEY = localKey('activeLoading');
 const SETUP_KEY = localKey('lastSetup');
 const DEVICE_KEY = 'omr-deviceId';
-const BACKUP_KEY = localKey('lastBackupAt');
 const SETUP_BY_GROUP_KEY = localKey('setupByGroup');
 const SCALE_STEP = 5;
 const QUICK_HOURS = [24, 36, 48];
@@ -170,124 +170,7 @@ const clockText = (date) =>
 
 
 
-// ---------- Ordnerabgleich ----------
-// Gemeinsamer Ordner (z. B. Netzlaufwerk am Stall-PC, Nextcloud, Syncthing): automatisch beim Start, kurz nach jeder
-// Änderung und alle zwei Minuten, solange die App offen ist. Der Ordner-Zugriff wird in IndexedDB gemerkt.
-const FOLDER_KEY = localKey('syncFolder');
-const FOLDER_STATUS_KEY = localKey('syncFolderStatus');
-/** @type {{handle:any, permission:'granted'|'prompt'|'denied'|null, running:boolean, lastAt?:string, lastText?:string, error?:string}} */
-const folder = { handle: null, permission: null, running: false };
-let folderTimer = /** @type {any} */ (null);
-let folderAgain = false;
-
-function scheduleFolderSync(delay = 3000) {
-  if (!folder.handle || folder.permission !== 'granted') return;
-  clearTimeout(folderTimer);
-  folderTimer = setTimeout(() => runFolderSync(false), delay);
-}
-
-/** @param {boolean} manual */
-async function runFolderSync(manual) {
-  if (!folder.handle) return;
-  if (folder.running) { folderAgain = true; return; }
-  folder.running = true;
-  try {
-    folder.permission = await folderPermission(folder.handle, manual);
-    if (folder.permission !== 'granted') { if (manual) state.message = 'Ohne Zugriff auf den Ordner kein Abgleich.'; return; }
-    const conflictsBefore = masterDataConflicts(state.events).length;
-    const run = await syncWithFolder(folder.handle, { deviceId: state.deviceId, events: state.events, now: now() });
-    for (const e of run.plan.toAdd) await store.addEvent(e);
-    if (run.plan.toAdd.length) { state.events = await store.allEvents(); state.master = projectMasterData(state.events); }
-    // Eigene Datei erst nach dem Speichern schreiben, damit sie nie mehr enthält als dieses Gerät sicher hat
-    await run.write();
-    const at = now();
-    folder.lastAt = at;
-    folder.error = undefined;
-    const errors = run.plan.files.filter((f) => f.error);
-    const fromOthers = run.plan.files.filter((f) => f.deviceId && f.deviceId !== state.deviceId).length;
-    const newConflicts = masterDataConflicts(state.events).length - conflictsBefore;
-    folder.lastText = `${run.plan.toAdd.length ? `${run.plan.toAdd.length} neu übernommen` : 'nichts Neues'} · ${fromOthers} ${fromOthers === 1 ? 'anderes Gerät' : 'andere Geräte'} im Ordner`
-      + `${errors.length ? ` · ${errors.length} ${errors.length === 1 ? 'Datei' : 'Dateien'} übersprungen: ${errors.map((f) => f.error).join(' ')}` : ''}`
-      + `${run.plan.conflicts ? ` · ${run.plan.conflicts} abweichende Einträge nicht übernommen` : ''}`
-      + `${newConflicts > 0 ? ` · ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen` : ''}`;
-    // Die Datei im Ordner ist zugleich eine vollständige Sicherung
-    state.lastBackupAt = at;
-    try { localStorage.setItem(BACKUP_KEY, at); } catch { /* egal */ }
-    store.set(BACKUP_KEY, at).catch(() => {});
-    store.set(FOLDER_STATUS_KEY, { lastAt: folder.lastAt, lastText: folder.lastText }).catch(() => {});
-    if (manual) state.message = `Ordnerabgleich: ${folder.lastText}.`;
-  } catch (err) {
-    folder.error = err instanceof Error ? err.message : String(err);
-    if (manual) state.message = `Ordnerabgleich fehlgeschlagen: ${folder.error}`;
-  } finally {
-    folder.running = false;
-    render();
-    if (folderAgain) { folderAgain = false; scheduleFolderSync(1000); }
-  }
-}
-
-async function chooseSyncFolder() {
-  try {
-    const handle = await pickFolder();
-    folder.handle = handle;
-    folder.permission = await folderPermission(handle, true);
-    // Merken für den nächsten Start (falls der Browser das nicht kann, gilt der Ordner nur bis zum Schließen)
-    await store.set(FOLDER_KEY, handle).catch(() => {});
-    await runFolderSync(true);
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') return;
-    update(() => { state.message = `Ordner konnte nicht gewählt werden: ${err}`; });
-  }
-}
-
-async function disconnectSyncFolder() {
-  if (!(await confirmDialog('Ordnerabgleich beenden? Die Dateien im Ordner bleiben liegen, die Daten auf diesem Gerät auch.', { ok: 'Beenden' }))) return;
-  folder.handle = null; folder.permission = null; folder.lastAt = undefined; folder.lastText = undefined;
-  await store.set(FOLDER_KEY, undefined);
-  await store.set(FOLDER_STATUS_KEY, undefined);
-  update(() => { state.message = 'Ordnerabgleich beendet.'; });
-}
-
-async function initFolderSync() {
-  // Demo-Daten nie in einen gemeinsamen Ordner schreiben
-  if (!folderSyncSupported() || DATA_MODE === 'demo') return;
-  try {
-    folder.handle = (await store.get(FOLDER_KEY)) ?? null;
-    Object.assign(folder, (await store.get(FOLDER_STATUS_KEY)) ?? {});
-    if (!folder.handle) return;
-    folder.permission = await folderPermission(folder.handle, false);
-    if (folder.permission === 'granted') await runFolderSync(false);
-    else render();
-  } catch (err) {
-    folder.error = String(err);
-  }
-  // Chrome am Handy merkt sich die Ordner-Erlaubnis nicht über ein Neuladen hinaus. Erfragen darf die App sie nur
-  // nach einem Tipp: deshalb beim ersten Tipp irgendwo in der App still nachfragen (nicht während einer Beladung
-  // und nicht bei Aktionen, die den Tipp selbst brauchen, z. B. Teilen).
-  const askOnTap = (/** @type {Event} */ ev) => {
-    if (folder.permission !== 'prompt' || !folder.handle || state.active) return;
-    const action = /** @type {HTMLElement} */ (ev.target)?.closest?.('[data-action]')?.getAttribute('data-action') ?? '';
-    if (/^(backup-|folder-|install)/.test(action)) return;
-    document.removeEventListener('click', askOnTap, true);
-    folderPermission(folder.handle, true).then((p) => {
-      folder.permission = p;
-      if (p === 'granted') runFolderSync(false); else render();
-    }).catch(() => {});
-  };
-  document.addEventListener('click', askOnTap, true);
-  setInterval(() => { if (document.visibilityState === 'visible') scheduleFolderSync(0); }, 120_000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleFolderSync(500); });
-}
-
-/** Stand für die Einstellungen */
-function folderInfo() {
-  return { supported: folderSyncSupported(), demo: DATA_MODE === 'demo', connected: !!folder.handle, name: folder.handle?.name, permission: folder.permission, running: folder.running,
-    lastAt: folder.lastAt, lastText: folder.lastText, error: folder.error };
-}
-
-
-
-
+// Ordnerabgleich: folder-actions.js
 
 /** Arbeitsstand (ration, feeds) festlegen; vor jedem Zeichnen und jeder Aktion */
 function syncContext() {
@@ -1580,21 +1463,6 @@ function handle(el) {
   }
 }
 
-// ---------- Nachtragen und Korrigieren ----------
-
-
-
-
-
-
-
-
-
-
-
-
-// ---------- Lager ----------
-
 /** Charge des aktuellen Ladeschritts (gewählt oder FIFO), als Vorschlag für einen Verwurf während der Beladung */
 function currentLoadingBatch() {
   const a = state.active;
@@ -1615,17 +1483,6 @@ function currentLoadingBatch() {
 
 
 
-
-
-
-
-
-
-
-
-
-
-// ---------- TS-Messung ----------
 
 
 
@@ -1687,10 +1544,6 @@ async function processShareInbox() {
     await inbox.delete(req);
   }
 }
-
-// ---------- Kategorien ----------
-
-
 
 // ---------- Rationen ----------
 
@@ -1969,19 +1822,6 @@ app.addEventListener('change', (ev) => {
     return update(() => {});
   }
 });
-
-// ---------- Stammdaten ----------
-
-
-
-
-
-
-
-
-
-
-
 
 // ---------- Speichern, Storno, Sicherung ----------
 
