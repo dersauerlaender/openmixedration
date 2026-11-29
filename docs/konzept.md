@@ -287,6 +287,19 @@ Festgelegt (Stand 28.11.2026): Verfahren Mikrowelle, Heißluftfritteuse (ca. 100
 der Messung, die Fütterungen selbst bleiben unverändert. Erinnerung je Futtermittel mit eigenem Abstand in Tagen,
 nur für Futtermittel aus aktiven Rationen; ohne eingestellten Abstand keine Erinnerung.
 
+**TS schätzen und im Lager anzeigen** (Stand 29.11.2026): Ohne Messung lässt sich der TS-Gehalt schätzen
+(Verfahren „Schätzung“): neuer Wert direkt in Prozent, Schnellknöpfe ±1 und ±2 Prozentpunkte, Grund ist Pflicht
+(Regen, Sonne oder ein anderer Grund mit Text). Eine Schätzung wirkt wie eine Messung: Sie wird zum TS-Gehalt des
+Futtermittels und kann rückwirkend gelten. Die Lagerübersicht zeigt je Lager und Futtermittel den TS-Gehalt mit
+Herkunft und Alter („gemessen vor 3 Tagen“, „geschätzt (Regen) heute“); Antippen öffnet Messen oder Schätzen mit
+diesem Lager. Das Formular nennt die wetteroffenen Lager, in denen das Futtermittel liegt.
+
+**Vorbereitet: Wetterdaten für wetteroffene Silos.** Eine Messung oder Schätzung speichert optional das Lager
+(`storageId`); eine Schätzung zusätzlich ihre Quelle (`source`: `manual` von Hand, später `weather`). Geplant ist,
+aus lokalen Wetterdaten (eigene Wetterstation) für Futtermittel in wetteroffenen Lagern eine Schätzung
+vorzuschlagen, die man bestätigt oder ändert; gespeichert wird sie wie eine Schätzung mit `source: 'weather'`.
+Wie Regen und Sonne den TS-Gehalt verändern, ist noch festzulegen.
+
 **Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
 Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
 
@@ -471,7 +484,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 | Charge eingelagert | Ereignis | Futtermittel, Silo, Menge FM, Stückzahl, TS-Gehalt, Preis €/t, Datum |
 | Fütterung abgeschlossen | Ereignis | Gruppen, Tierzahl, Zuschlag, Schritte mit Soll/Ist/TS, Waagenstände mit Zeitstempel, Chargen |
 | Rückwiegung | Ereignis | Gruppe, Datum, Restmenge |
-| TS-Messung | Ereignis | Futtermittel oder Charge, Nass- und Trockengewicht, gültig ab |
+| TS-Messung | Ereignis | Futtermittel, optional Lager, Nass- und Trockengewicht oder Wert (Labor, Schätzung mit Grund), gültig ab |
 | Inventur | Ereignis | Silo oder Charge, gezählte Menge |
 | Verwurf | Ereignis | Charge oder Silo, geschätzte Menge, Grund, optional laufende Fütterung |
 | Preisänderung | Ereignis | Charge, neuer Preis, vorläufig/endgültig |

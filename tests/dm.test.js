@@ -1,7 +1,7 @@
 // TS-Messung: Rechnung, Prüfung, Verlauf, Erinnerung, rückwirkende Geltung in Auswertungen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dmFromWeights, validateDmMeasurement, dmHistory, dmReminders, makeEvent, EVENT_TYPES, feedingReport } from '../src/core/index.js';
+import { dmFromWeights, validateDmMeasurement, dmHistory, dmReminders, dmStatus, weatherExposedFeeds, makeEvent, EVENT_TYPES, feedingReport } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -68,4 +68,39 @@ test('Auswertung: rückwirkende Messung rechnet die TM älterer Fütterungen neu
   close(retro.byFeed.gras2.dmKg, 285 + 330); // nur die Fütterung ab dem 11.11.
   assert.equal(retro.dmAdjusted, true);
   assert.equal(f2.payload.feeds.gras2.dmFraction, 0.285);
+});
+
+test('Schätzung: TS direkt mit Pflichtgrund (Regen, Sonne oder eigener Text)', () => {
+  const base = { feedId: 'gras2', method: 'estimate', dmFraction: 0.27, validFrom: '2026-11-28T10:00:00.000Z' };
+  const check = (m) => validateDmMeasurement({ ...base, ...m }, { feeds, now: '2026-11-28T12:00:00.000Z' }).join();
+  assert.equal(check({ reason: 'rain' }), '');
+  assert.equal(check({ reason: 'sun', storageId: 's1', source: 'manual' }), '');
+  assert.match(check({}), /Grund/);
+  assert.match(check({ reason: 'hagel' }), /Grund/);
+  assert.match(check({ reason: 'other' }), /Grund/);
+  assert.match(check({ reason: 'other', reasonText: '  ' }), /Grund/);
+  assert.equal(check({ reason: 'other', reasonText: 'Folie offen' }), '');
+  assert.match(check({ reason: 'rain', dmFraction: 0 }), /TS-Gehalt/);
+});
+
+test('dmStatus: aktueller TS-Gehalt mit letzter Messung oder Schätzung und deren Alter', () => {
+  const f = { ...feeds.gras2, dmFraction: 0.27 };
+  // ohne Messung: nur der Wert aus den Stammdaten
+  assert.deepEqual(dmStatus([], f, '2026-11-28'), { dmFraction: 0.27, kind: 'masterdata', ageDays: null });
+  const m = measured('gras2', 0.3, '2026-11-20T08:00:00.000Z');
+  const e = measured('gras2', 0.27, '2026-11-27T08:00:00.000Z', { method: 'estimate', reason: 'rain', storageId: 's1' });
+  const s = dmStatus([m, e], f, '2026-11-28');
+  assert.deepEqual(s, { dmFraction: 0.27, kind: 'estimated', ageDays: 1, method: 'estimate', reason: 'rain', reasonText: undefined, validFrom: '2026-11-27T08:00:00.000Z' });
+  assert.equal(dmStatus([m], f, '2026-11-28').kind, 'measured');
+  assert.equal(dmStatus([m], f, '2026-11-28').ageDays, 8);
+});
+
+test('weatherExposedFeeds: Futtermittel mit Bestand in wetteroffenen Lagern', () => {
+  const stock = { batches: {
+    b1: { feedId: 'gras2', storageId: 'aussen', empty: false },
+    b2: { feedId: 'ps', storageId: 'halle', empty: false },
+    b3: { feedId: 'mais', storageId: 'aussen', empty: true },
+  } };
+  const master = { storage: { aussen: { id: 'aussen', weatherExposed: true }, halle: { id: 'halle' } } };
+  assert.deepEqual(weatherExposedFeeds(stock, master), { gras2: ['aussen'] });
 });

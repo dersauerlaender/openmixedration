@@ -225,6 +225,19 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=save-dm]');
     await page.waitFor("document.body.innerText.includes('TS-Messung gespeichert: Grassilage Test 32')", 'TS-Messung gespeichert');
 
+    // TS im Lager antippen und schätzen: ohne Grund abgelehnt, mit „Regen“ gespeichert
+    await page.click('[data-tab=stock]');
+    await page.click('[data-action=new-dm][data-feed=f-gras]');
+    await page.click('[data-action=dm-method][data-value=estimate]');
+    await page.click('[data-action=dm-step][data-value="-1"]');
+    await page.click('[data-action=save-dm]');
+    await page.waitFor("document.body.innerText.includes('Bitte einen Grund für die Schätzung angeben.')", 'Grund ist Pflicht');
+    await page.click('[data-action=dm-reason][data-value=rain]');
+    await page.click('[data-action=save-dm]');
+    await page.waitFor("document.body.innerText.includes('TS-Schätzung gespeichert: Grassilage Test 31')", 'Schätzung gespeichert');
+    await page.click('[data-tab=stock]');
+    await page.waitFor("document.body.innerText.includes('geschätzt (Regen) heute')", 'TS im Lager mit Grund');
+
     await page.click('[data-action=open-settings]');
     await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');
     await page.click('[data-action=backup-save]');

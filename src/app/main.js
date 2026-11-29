@@ -48,6 +48,8 @@ import {
   masterDataConflicts,
   feedRanges,
   perAnimalDay,
+  weatherExposedFeeds,
+  dmStatus,
   mainGroupDmPerAnimalDay,
   dmHistory,
   dmReminders,
@@ -972,8 +974,20 @@ function handle(el) {
     });
     case 'journal-more': return update(() => { state.journal.limit += 300; });
     case 'confirm-withdrawal': return confirmWithdrawal();
-    case 'new-dm': return update(() => openView({ kind: 'dm', draft: newDmDraft(el.dataset.feed), problems: [] }));
-    case 'dm-method': return update(() => { const v = state.view; if (v?.kind === 'dm') v.draft.method = el.dataset.value; });
+    case 'new-dm': return update(() => openView({ kind: 'dm', draft: newDmDraft(el.dataset.feed, el.dataset.storage), problems: [] }));
+    case 'dm-method': return update(() => {
+      const v = state.view;
+      if (v?.kind !== 'dm') return;
+      v.draft.method = el.dataset.value;
+      // Schätzung beginnt beim bisherigen Wert
+      const cur = state.master.feed[v.draft.feedId]?.dmFraction;
+      if (v.draft.method === 'estimate' && !Number.isFinite(v.draft.dmPercent) && cur !== undefined) v.draft.dmPercent = Math.round(cur * 1000) / 10;
+    });
+    case 'dm-step': return update(() => {
+      const v = state.view;
+      if (v?.kind === 'dm' && Number.isFinite(v.draft.dmPercent)) v.draft.dmPercent = Math.round((v.draft.dmPercent + Number(el.dataset.value)) * 10) / 10;
+    });
+    case 'dm-reason': return update(() => { const v = state.view; if (v?.kind === 'dm') v.draft.reason = el.dataset.value; });
     case 'save-dm': return saveDm();
     case 'save-device-name': return saveDeviceName();
     case 'conflict-confirm': return resolveConflict(el.dataset.key ?? '');
@@ -1722,7 +1736,8 @@ function renderView() {
   }
   if (v?.kind === 'dm') {
     const current = state.master.feed[v.draft.feedId]?.dmFraction;
-    return renderDmForm(v.draft, { master: state.master, problems: v.problems, result: dmResultText(draftDm(v.draft), current), current, feedOrder: feedsInActiveRations() });
+    const exposedIn = weatherExposedFeeds(currentStock(), state.master)[v.draft.feedId] ?? [];
+    return renderDmForm(v.draft, { master: state.master, problems: v.problems, result: dmResultText(draftDm(v.draft), current), current, feedOrder: feedsInActiveRations(), exposedIn });
   }
   if (v?.kind === 'categories') return renderCategoryList(state.master);
   if (v?.kind === 'category') {
@@ -1789,7 +1804,8 @@ function renderTab() {
   if (state.tab === 'stock') {
     const stock = currentStock();
     const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
-    return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()));
+    return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
+      Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])));
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;

@@ -88,7 +88,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set()) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -121,11 +121,29 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       </div>
       ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
+      ${dmLines(batches, st, master, dmInfo)}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
   return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${cards.join('')}${emptyCard}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
+}
+
+/**
+ * TS-Gehalt je Futtermittel im Lager, antippbar zum Messen oder Schätzen. Ohne Lagerführung des TS nichts.
+ * @param {any[]} batches @param {any} st @param {MasterData} master @param {Record<string, any>} dmInfo dmStatus je Futtermittel
+ */
+function dmLines(batches, st, master, dmInfo) {
+  const feedIds = [...new Set(batches.filter((b) => !b.empty).map((b) => b.feedId))].filter((id) => dmInfo[id]?.dmFraction != null);
+  if (!feedIds.length) return '';
+  const age = (/** @type {number|null} */ d) => (d === null ? '' : d === 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`);
+  return `<div class="list dm-lines">${feedIds.map((id) => {
+    const s = dmInfo[id];
+    const how = s.kind === 'masterdata' ? 'noch nicht gemessen' : `${s.kind === 'estimated' ? `geschätzt${s.reason === 'other' ? '' : ` (${s.reason === 'rain' ? 'Regen' : 'Sonne'})`}` : 'gemessen'} ${age(s.ageDays)}`;
+    return `<button class="list-row" data-action="new-dm" data-feed="${esc(id)}" data-storage="${esc(st.id)}">
+      <span>TS ${feedIds.length > 1 ? `${esc(master.feed[id]?.name ?? '')} ` : ''}<strong>${formatPercent(s.dmFraction)}</strong><br><span class="muted small">${how}</span></span>
+      <span class="num muted">ändern ›</span></button>`;
+  }).join('')}</div>`;
 }
 
 // ---------- Charge einlagern ----------

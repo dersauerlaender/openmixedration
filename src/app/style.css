@@ -507,3 +507,6 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .extra-row { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
 .extra-row .item-row { border: 0; padding: 0; }
 .extra-row .two > *, .extra-row input, .extra-row select { min-width: 0; max-width: 100%; }
+
+/* TS-Gehalt je Futtermittel unter den Chargen eines Lagers */
+.list.dm-lines { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }

@@ -65,13 +65,14 @@ export async function saveSupplementReading() {
 }
 
 /** @param {string} [feedId] */
-export function newDmDraft(feedId) {
-  return { feedId: feedId ?? '', method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
+/** @param {string} [feedId] @param {string} [storageId] Lager, aus dem die Probe stammt (z. B. aus der Lagerübersicht) */
+export function newDmDraft(feedId, storageId) {
+  return { feedId: feedId ?? '', storageId: storageId || undefined, method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
 }
 
 /** TS-Gehalt aus dem Entwurf (rechnet der Kern), null wenn unvollständig @param {any} d */
 export function draftDm(d) {
-  if (d.method === 'lab') return Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : null;
+  if (d.method === 'lab' || d.method === 'estimate') return Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : null;
   if (!Number.isFinite(d.wetG) || !Number.isFinite(d.dryG)) return null;
   return dmFromWeights({ wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : 0 });
 }
@@ -81,9 +82,11 @@ export async function saveDm() {
   if (v?.kind !== 'dm') return;
   const d = v.draft;
   const validFrom = /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '') ? new Date(`${d.date}T${d.time}:00`).toISOString() : '';
-  const lab = d.method === 'lab';
+  const lab = d.method === 'lab' || d.method === 'estimate';
+  const estimate = d.method === 'estimate' ? { reason: d.reason, reasonText: d.reason === 'other' ? d.reasonText?.trim() || undefined : undefined, source: 'manual' } : {};
   const m = {
     feedId: d.feedId, method: d.method, validFrom, retroactive: d.retroactive || undefined, note: d.note?.trim() || undefined,
+    storageId: d.storageId || undefined, ...estimate,
     ...(lab ? { dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : NaN }
       : { wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : undefined }),
   };
@@ -99,7 +102,7 @@ export async function saveDm() {
       await saveMasterData('feed', feed, { ...feed, dmFraction });
       await reloadEvents();
     }
-    state.message = `TS-Messung gespeichert: ${feed.name} ${formatPercent(dmFraction)}.`;
+    state.message = `${d.method === 'estimate' ? 'TS-Schätzung' : 'TS-Messung'} gespeichert: ${feed.name} ${formatPercent(dmFraction)}.`;
     goBack();
   } catch (err) {
     update(() => { v.problems = [String(err)]; });
