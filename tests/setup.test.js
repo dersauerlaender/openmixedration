@@ -1,0 +1,35 @@
+// Startwerte einer neuen Beladung: gemerkt, letzte Fütterung, Gruppe und Ration
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { startDefaults } from '../src/core/index.js';
+
+const group = { id: 'lakt', name: 'Laktierende', animalCount: 60 };
+const ration = { refusalAllowance: 0.04, defaultIntervalHours: 24 };
+const last = {
+  groupId: 'lakt', animalCount: 63, refusalAllowance: 0, hours: 23, scaleMode: 'perStep',
+  groups: [{ groupId: 'lakt' }, { groupId: 'kalb' }, { groupId: 'jung' }, { groupId: 'tro', reserve: true }],
+};
+
+test('startDefaults: Stunden immer aus dem Standardabstand der Ration, nicht aus der letzten Fütterung', () => {
+  assert.equal(startDefaults({ group, ration, last, coGroupIds: [] }).hours, 24);
+  assert.equal(startDefaults({ group, ration: { ...ration, defaultIntervalHours: 36 }, last, saved: { hours: 25 }, coGroupIds: [] }).hours, 36);
+  assert.equal(startDefaults({ group, ration: { refusalAllowance: 0 }, coGroupIds: [] }).hours, 24);
+});
+
+test('startDefaults: Vorrang gemerkt vor letzter Fütterung vor Gruppe und Ration', () => {
+  const none = startDefaults({ group, ration, coGroupIds: [] });
+  assert.deepEqual({ a: none.animalCount, r: none.refusalAllowance }, { a: 60, r: 0.04 });
+  const fromLast = startDefaults({ group, ration, last, coGroupIds: [] });
+  assert.deepEqual({ a: fromLast.animalCount, r: fromLast.refusalAllowance, m: fromLast.scaleMode }, { a: 63, r: 0, m: 'perStep' });
+  const fromSaved = startDefaults({ group, ration, last, saved: { animalCount: 62, refusalAllowance: 0.02, scaleMode: 'cumulative' }, coGroupIds: [] });
+  assert.deepEqual({ a: fromSaved.animalCount, r: fromSaved.refusalAllowance, m: fromSaved.scaleMode }, { a: 62, r: 0.02, m: 'cumulative' });
+});
+
+test('startDefaults: mitgefütterte Gruppen aus der letzten Fütterung, nur heute mögliche, ohne Reserve', () => {
+  assert.deepEqual(startDefaults({ group, ration, last, coGroupIds: ['kalb', 'jung', 'tro'] }).coGroups, ['kalb', 'jung']);
+  // Gruppe heute nicht mehr in der Ration: fällt weg
+  assert.deepEqual(startDefaults({ group, ration, last, coGroupIds: ['kalb'] }).coGroups, ['kalb']);
+  // Gemerkte Auswahl geht vor, auch eine leere
+  assert.deepEqual(startDefaults({ group, ration, last, saved: { coGroups: [] }, coGroupIds: ['kalb', 'jung'] }).coGroups, []);
+  assert.deepEqual(startDefaults({ group, ration, coGroupIds: ['kalb'] }).coGroups, []);
+});

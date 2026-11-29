@@ -66,6 +66,7 @@ import {
   summarizeImport,
   feedRanges,
   perAnimalDay,
+  startDefaults,
   mainGroupDmPerAnimalDay,
   dmFromWeights,
   validateDmMeasurement,
@@ -386,36 +387,21 @@ function folderInfo() {
 /** @param {string} groupId */
 const rationOfGroup = (groupId) => activeRation(state.master.ration, groupId, todayLocal());
 
-/** Vorgaben aus Gruppe und Ration in die Starteinstellungen übernehmen @param {string} groupId */
+/** Vorgaben aus Gruppe und Ration in die Starteinstellungen übernehmen (Regeln in startDefaults) @param {string} groupId */
 function applyGroupDefaults(groupId) {
   const s = state.setup;
   rememberGroupSetup();
-  const group = state.master.feedGroup[groupId];
   const r = rationOfGroup(groupId);
-  s.groupId = groupId;
-  // Vorrang: zuletzt hier eingestellt, sonst letzte Fütterung der Gruppe, sonst Gruppe und Ration
-  const saved = state.setupByGroup[groupId];
-  const last = lastFeedingOf(groupId);
-  if (saved) {
-    Object.assign(s, { animalCount: saved.animalCount, refusalAllowance: saved.refusalAllowance, hours: saved.hours, scaleMode: saved.scaleMode ?? s.scaleMode });
-    return;
-  }
-  if (last) {
-    Object.assign(s, { animalCount: last.animalCount, refusalAllowance: last.refusalAllowance, hours: last.hours, scaleMode: last.scaleMode ?? s.scaleMode });
-    return;
-  }
-  if (group) s.animalCount = group.animalCount;
-  if (r) {
-    s.refusalAllowance = r.refusalAllowance;
-    s.hours = r.defaultIntervalHours ?? 24;
-  }
+  const coGroupIds = r ? activeEntities(state.master.feedGroup).filter((g) => g.id !== groupId && rationOfGroup(g.id)?.id === r.id).map((g) => g.id) : [];
+  const d = startDefaults({ group: state.master.feedGroup[groupId], ration: r, last: lastFeedingOf(groupId), saved: state.setupByGroup[groupId], coGroupIds });
+  Object.assign(s, { groupId, animalCount: d.animalCount, refusalAllowance: d.refusalAllowance, hours: d.hours, scaleMode: d.scaleMode ?? s.scaleMode, coGroups: d.coGroups });
 }
 
 /** Aktuelle Starteinstellungen für die gewählte Gruppe merken */
 function rememberGroupSetup() {
   const s = state.setup;
   if (!s.groupId) return;
-  state.setupByGroup[s.groupId] = { animalCount: s.animalCount, refusalAllowance: s.refusalAllowance, hours: s.hours, scaleMode: s.scaleMode };
+  state.setupByGroup[s.groupId] = { animalCount: s.animalCount, refusalAllowance: s.refusalAllowance, hours: s.hours, scaleMode: s.scaleMode, coGroups: s.coGroups ?? [] };
 }
 
 /** Gültige Fassung der letzten nicht stornierten Fütterung einer Gruppe @param {string} groupId */
@@ -2754,6 +2740,8 @@ async function finishFeeding() {
     await reloadEvents();
     update(() => {
       state.active = null; state.message = 'Fütterung gespeichert.'; keepScreenOn(false);
+      // Nächste Beladung: Stunden wieder aus dem Standardabstand der Ration
+      if (state.setup.groupId) applyGroupDefaults(state.setup.groupId);
       // Ballen in der Mischung: nachfragen, wie viele ganze Ballen es waren
       const lines = baleBatchesOfFeeding(payload, baleStats(), currentStock());
       if (lines.length) {

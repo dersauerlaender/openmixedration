@@ -20,3 +20,4 @@ export * from './bales.js';
 export * from './foldersync.js';
 export * from './supplements.js';
 export * from './compensation.js';
+export * from './setup.js';

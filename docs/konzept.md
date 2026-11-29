@@ -94,9 +94,11 @@ füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration wer
 üblichen Fütterungszeiten hinterlegt. Später: automatische Anpassung bei der Zeitumstellung (der Tag hat dann
 23 oder 25 Stunden).
 
-1. Gruppe wählen. Tierzahl, Restfutter-% und weitere Angaben werden aus der letzten Fütterung vorgeschlagen.
-   Festgelegt: Werte, die man auf dem Startbildschirm ändert, bleiben je Gruppe gespeichert, auch ohne Fütterung;
-   ohne gespeicherte Werte gelten die der letzten Fütterung, sonst Gruppe und Ration. Klein daneben stehen die
+1. Gruppe wählen. Tierzahl, Restfutter-%, Waagenmodus und die mitgefütterten Gruppen werden aus der letzten
+   Fütterung vorgeschlagen. Festgelegt: Werte, die man auf dem Startbildschirm ändert, bleiben je Gruppe gespeichert,
+   auch ohne Fütterung; ohne gespeicherte Werte gelten die der letzten Fütterung, sonst Gruppe und Ration. Die
+   Stunden kommen immer aus dem Standardabstand der Ration (sonst 24 h), auch nach einer Fütterung mit anderer
+   Dauer (Stand 29.11.2026). Klein daneben stehen die
    Werte der letzten Fütterung, auch je Futtermittel in der Ladetabelle. Die Ladetabelle zeigt FM zum Laden und
    TM je Tier und Tag.
 2. Optional weitere Gruppen hinzufügen, die mitgefüttert werden (gleiche Ration oder Ration als Baustein).
