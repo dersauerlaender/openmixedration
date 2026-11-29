@@ -166,6 +166,17 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=analysis-add]');
     await page.evaluate(`(() => { const s = document.querySelector('[data-analysis-series="1"][data-field=metric]'); s.value = 'deviationDm'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await page.waitFor("document.body.innerText.includes('Je Einheit ein eigenes Feld')", 'zweites Feld für Prozent');
+    await page.click('[data-analysis=dualAxis]');
+    await page.waitFor("document.body.innerText.includes('rechte Achse')", 'zwei Achsen in einem Feld');
+    // Als Ansicht speichern, zurücksetzen und wieder öffnen
+    await page.click('[data-action=analysis-view-save-new]');
+    await fill('[data-dialog-input]', 'Test-Ansicht');
+    await page.click('[data-dialog=ok]');
+    await page.waitFor("document.body.innerText.includes('Ansicht „Test-Ansicht“ gespeichert.')", 'Ansicht gespeichert');
+    await page.click('[data-action=analysis-remove][data-index="1"]');
+    await page.click('[data-action=analysis-view]');
+    await page.click('[data-action=analysis-view]');
+    await page.waitFor("document.body.innerText.includes('rechte Achse')", 'Ansicht wieder geöffnet');
     await page.click('[data-action=history-mode][data-value=list]');
 
     // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen

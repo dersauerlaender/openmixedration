@@ -42,48 +42,63 @@ const pointLabel = (/** @type {any} */ p, /** @type {string} */ g) => (g === 'fe
   : new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' }).format(new Date(`${p.date}T12:00:00Z`)));
 
 /**
- * Diagramm: je Einheit ein Feld übereinander mit gemeinsamer Zeitachse (statt zwei y-Achsen in einem Feld)
- * @param {ReturnType<typeof import('../core/analysis.js').analysisSeries>} r @param {'line'|'bar'} kind @param {number|undefined} selected
+ * Diagramm: je Einheit ein Feld übereinander mit gemeinsamer Zeitachse, oder auf Wunsch (dual) beide Einheiten in
+ * einem Feld mit Achse links und rechts.
+ * @param {ReturnType<typeof import('../core/analysis.js').analysisSeries>} r @param {'line'|'bar'} kind @param {number|undefined} selected @param {boolean} dual
  */
-function renderChart(r, kind, selected) {
+function renderChart(r, kind, selected, dual) {
   const n = r.x.length;
   if (!n) return '<p class="muted">Keine Fütterungen im Zeitraum.</p>';
-  const W = 340, L = 46, R = 8, PH = 130, GAP = 26, XB = 22;
   const units = [...new Set(r.series.map((s) => s.unit))];
+  const twoAxes = dual && units.length === 2;
+  const W = 340, L = 46, R = twoAxes ? 46 : 8, PH = twoAxes ? 180 : 130, GAP = 26, XB = 22;
+  const panels = twoAxes ? [units] : units.map((u) => [u]);
   const iw = W - L - R;
   const band = iw / n;
   const cx = (/** @type {number} */ i) => L + band * (i + 0.5);
-  const H = units.length * PH + (units.length - 1) * GAP + XB;
+  const H = panels.length * PH + (panels.length - 1) * GAP + XB;
   const parts = [];
-  units.forEach((unit, ui) => {
-    const top = ui * (PH + GAP) + 6;
-    const ss = r.series.map((s, si) => ({ s, si })).filter((x) => x.s.unit === unit);
-    const vals = ss.flatMap((x) => x.s.values).filter((v) => v !== null && Number.isFinite(v));
-    if (!vals.length) { parts.push(`<text x="${L}" y="${top + PH / 2}" class="an-empty">keine Werte</text>`); return; }
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (kind === 'bar' || unit !== 'share') lo = Math.min(lo, kind === 'bar' ? 0 : lo);
-    if (kind === 'bar') hi = Math.max(hi, 0);
-    const ticks = niceTicks(lo, hi);
-    const t0 = ticks[0], t1 = /** @type {number} */ (ticks.at(-1));
-    const y = (/** @type {number} */ v) => top + PH - ((v - t0) / (t1 - t0)) * PH;
-    for (const t of ticks) parts.push(`<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" class="${t === 0 ? 'an-zero' : 'an-grid'}"/><text x="${L - 5}" y="${(y(t) + 4).toFixed(1)}" class="an-tick" text-anchor="end">${esc(tickText(t, unit, ticks[1] - ticks[0]))}</text>`);
-    ss.forEach(({ s, si }, k) => {
-      const color = SLOTS[si];
-      if (kind === 'bar') {
-        const bw = Math.max(1, (band * 0.8) / ss.length - (ss.length > 1 ? 2 : 0));
-        s.values.forEach((v, i) => {
-          if (v === null || !Number.isFinite(v)) return;
-          const x0 = L + band * i + band * 0.1 + k * (bw + (ss.length > 1 ? 2 : 0));
-          const ya = y(Math.max(0, v)), yb = y(Math.min(0, v));
-          parts.push(`<rect x="${x0.toFixed(1)}" y="${ya.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, yb - ya).toFixed(1)}" rx="${Math.min(2, bw / 2)}" fill="${color}"/>`);
-        });
-      } else {
-        let seg = [];
-        const flush = () => { if (seg.length > 1) parts.push(`<polyline points="${seg.join(' ')}" class="an-line" stroke="${color}"/>`); seg = []; };
-        s.values.forEach((v, i) => { if (v === null || !Number.isFinite(v)) flush(); else seg.push(`${cx(i).toFixed(1)},${y(v).toFixed(1)}`); });
-        flush();
-        if (n <= 45) s.values.forEach((v, i) => { if (v !== null && Number.isFinite(v)) parts.push(`<circle cx="${cx(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${n <= 20 ? 4 : 2.5}" fill="${color}" class="an-dot"/>`); });
+  // Balken: alle Werte eines Felds nebeneinander je Zeitpunkt
+  const barSlots = (/** @type {string[]} */ us) => r.series.map((s, si) => ({ s, si })).filter((x) => us.includes(x.s.unit));
+  panels.forEach((us, pi) => {
+    const top = pi * (PH + GAP) + 6;
+    const inPanel = barSlots(us);
+    us.forEach((unit, side) => {
+      const ss = inPanel.filter((x) => x.s.unit === unit);
+      const vals = ss.flatMap((x) => x.s.values).filter((v) => v !== null && Number.isFinite(v));
+      if (!vals.length) { parts.push(`<text x="${side ? W - R : L}" y="${top + PH / 2 + side * 14}" class="an-empty" text-anchor="${side ? 'end' : 'start'}">keine Werte</text>`); return; }
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (kind === 'bar') { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      const ticks = niceTicks(lo, hi);
+      const t0 = ticks[0], t1 = /** @type {number} */ (ticks.at(-1));
+      const y = (/** @type {number} */ v) => top + PH - ((v - t0) / (t1 - t0)) * PH;
+      for (const t of ticks) {
+        // Gitterlinien nur für die linke Achse; die rechte bekommt nur Beschriftung und kurze Striche
+        if (side === 0) parts.push(`<line x1="${L}" x2="${W - R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" class="${t === 0 ? 'an-zero' : 'an-grid'}"/>`);
+        else parts.push(`<line x1="${W - R}" x2="${W - R + 4}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" class="an-zero"/>`);
+        parts.push(`<text x="${side ? W - R + 7 : L - 5}" y="${(y(t) + 4).toFixed(1)}" class="an-tick" text-anchor="${side ? 'start' : 'end'}">${esc(tickText(t, unit, ticks[1] - ticks[0]))}</text>`);
       }
+      ss.forEach(({ s, si }) => {
+        const color = SLOTS[si];
+        if (kind === 'bar') {
+          const k = inPanel.findIndex((x) => x.si === si);
+          const m = inPanel.length;
+          const gap = m > 1 ? 2 : 0;
+          const bw = Math.max(1, (band * 0.8) / m - gap);
+          s.values.forEach((v, i) => {
+            if (v === null || !Number.isFinite(v)) return;
+            const x0 = L + band * i + band * 0.1 + k * (bw + gap);
+            const ya = y(Math.max(0, v)), yb = y(Math.min(0, v));
+            parts.push(`<rect x="${x0.toFixed(1)}" y="${ya.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, yb - ya).toFixed(1)}" rx="${Math.min(2, bw / 2)}" fill="${color}"/>`);
+          });
+        } else {
+          let seg = [];
+          const flush = () => { if (seg.length > 1) parts.push(`<polyline points="${seg.join(' ')}" class="an-line${side ? ' an-right' : ''}" stroke="${color}"/>`); seg = []; };
+          s.values.forEach((v, i) => { if (v === null || !Number.isFinite(v)) flush(); else seg.push(`${cx(i).toFixed(1)},${y(v).toFixed(1)}`); });
+          flush();
+          if (n <= 45) s.values.forEach((v, i) => { if (v !== null && Number.isFinite(v)) parts.push(`<circle cx="${cx(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${n <= 20 ? 4 : 2.5}" fill="${color}" class="an-dot"/>`); });
+        }
+      });
     });
   });
   // Zeitachse: Anfang, Mitte, Ende
@@ -98,7 +113,7 @@ function renderChart(r, kind, selected) {
 /**
  * @param {any} a Zustand der Analyse
  * @param {{result: ReturnType<typeof import('../core/analysis.js').analysisSeries>|null, problems:string[], metrics: readonly any[], groups:{id:string, name:string}[],
- *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>}} info
+ *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, views:{id:string, name:string}[]}} info
  */
 export function renderAnalysis(a, info) {
   const chip = (/** @type {string} */ action, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
@@ -113,11 +128,21 @@ export function renderAnalysis(a, info) {
       ${a.series.length > 1 ? `<button class="icon" data-action="analysis-remove" data-index="${i}" aria-label="Wert entfernen">✕</button>` : ''}</div>`).join('');
   const r = info.result;
   const sel = r && a.selected !== undefined && a.selected < r.x.length ? a.selected : undefined;
-  const legend = r ? `<div class="an-legend small">${r.series.map((s, i) => `<span><span class="an-swatch" style="background:${SLOTS[i]}"></span>${esc(s.label)}${sel !== undefined ? ` <strong>${esc(formatValue(s.values[sel], s.unit))}</strong>` : ''}</span>`).join('')}</div>` : '';
+  const twoUnits = !!r && new Set(r.series.map((s) => s.unit)).size === 2;
+  const dual = twoUnits && !!a.dualAxis;
+  const side = (/** @type {any} */ s) => (dual ? (s.axis === 'right' ? ' · rechte Achse' : ' · linke Achse') : '');
+  const legend = r ? `<div class="an-legend small">${r.series.map((s, i) => `<span><span class="an-swatch" style="background:${SLOTS[i]}"></span>${esc(s.label)}<span class="muted">${side(s)}</span>${sel !== undefined ? ` <strong>${esc(formatValue(s.values[sel], s.unit))}</strong>` : ''}</span>`).join('')}</div>` : '';
   const table = r && r.x.length ? `<details class="small"><summary>Tabelle</summary><div class="table-scroll"><table class="summary compact">
       <thead><tr><th>${r.granularity === 'feeding' ? 'Fütterung' : 'Tag'}</th>${r.series.map((s) => `<th class="num">${esc(s.label)}</th>`).join('')}</tr></thead>
       <tbody>${r.x.map((p, i) => `<tr><td>${esc(pointLabel(p, r.granularity))}</td>${r.series.map((s) => `<td class="num">${esc(formatValue(s.values[i], s.unit))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
-  return `<section class="card filters">
+  const current = info.views.find((v) => v.id === a.viewId);
+  const viewsCard = `<section class="card">
+      <div class="mini-head"><h2>Ansichten</h2>${current ? `<button class="link small" data-action="analysis-view-remove">Entfernen</button>` : ''}</div>
+      ${info.views.length ? `<div class="chip-row">${info.views.map((v) => chip('analysis-view', v.id, esc(v.name), v.id === a.viewId)).join('')}</div>` : '<p class="muted small">Noch keine gespeichert. Stell unten Zeitraum, Gruppe und Werte ein und speichere sie als Ansicht.</p>'}
+      <div class="row">${current ? `<button class="secondary" data-action="analysis-view-save">„${esc(current.name)}“ aktualisieren</button>` : ''}
+        <button class="secondary" data-action="analysis-view-save-new">Als neue Ansicht speichern</button></div>
+    </section>`;
+  return `${viewsCard}<section class="card filters">
       <div class="chip-row">${PRESETS.map((p) => chip('analysis-preset', p.key, p.label, a.preset === p.key)).join('')}</div>
       <div class="two">
         <label class="input"><span class="label">von</span><input type="date" data-analysis="from" value="${esc(a.from)}"></label>
@@ -136,8 +161,9 @@ export function renderAnalysis(a, info) {
     ${r ? `<section class="card">
       <div class="mini-head"><h2>Verlauf</h2><div class="segmented small-seg">${chip('analysis-chart', 'line', 'Linie', a.chart === 'line')}${chip('analysis-chart', 'bar', 'Balken', a.chart === 'bar')}</div></div>
       ${legend}
-      ${renderChart(r, a.chart, sel)}
-      <p class="muted small">${sel !== undefined ? `Gewählt: ${esc(pointLabel(r.x[sel], r.granularity))}. ` : 'Tippe ins Diagramm für die Werte eines Zeitpunkts. '}${new Set(r.series.map((s) => s.unit)).size > 1 ? 'Je Einheit ein eigenes Feld, gemeinsame Zeitachse.' : ''}</p>
+      ${twoUnits ? `<label class="check small"><input type="checkbox" data-analysis="dualAxis" ${dual ? 'checked' : ''}> In einem Feld mit zwei Achsen (links und rechts)</label>` : ''}
+      ${renderChart(r, a.chart, sel, dual)}
+      <p class="muted small">${sel !== undefined ? `Gewählt: ${esc(pointLabel(r.x[sel], r.granularity))}. ` : 'Tippe ins Diagramm für die Werte eines Zeitpunkts. '}${twoUnits && !dual ? 'Je Einheit ein eigenes Feld, gemeinsame Zeitachse.' : ''}</p>
       ${table}
       <button class="secondary big" data-action="analysis-csv">CSV exportieren</button>
     </section>` : ''}

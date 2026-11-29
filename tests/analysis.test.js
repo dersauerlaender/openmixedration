@@ -98,3 +98,18 @@ test('loadingStats: je Futtermittel Anzahl, mittlere Abweichung, Betrag und Ante
   assert.equal(s.feedings, 3);
   close(s.meanLoadMinutes ?? 0, (20 + 30 + 20) / 3);
 });
+
+import { analysisViewConfig, validateAnalysisView, applyAnalysisView } from '../src/core/index.js';
+
+test('Gespeicherte Ansicht: relativer Zeitraum bleibt relativ, feste Daten bleiben fest', () => {
+  const rel = analysisViewConfig({ preset: '30d', from: '2026-10-31', to: '2026-11-29', groupId: 'kuehe', granularity: 'day', chart: 'line', dualAxis: true, series: [{ metric: 'fmTotal' }], selected: 3 });
+  assert.deepEqual(rel, { preset: '30d', groupId: 'kuehe', granularity: 'day', chart: 'line', dualAxis: true, series: [{ metric: 'fmTotal' }] });
+  const fixed = analysisViewConfig({ from: '2026-10-01', to: '2026-10-31', groupId: '', granularity: 'feeding', chart: 'bar', series: [{ metric: 'feedFm', feedId: 'gras' }] });
+  assert.deepEqual(fixed, { from: '2026-10-01', to: '2026-10-31', groupId: '', granularity: 'feeding', chart: 'bar', dualAxis: false, series: [{ metric: 'feedFm', feedId: 'gras' }] });
+  // Anwenden: Zeitraum aus der Schnellwahl zum heutigen Tag
+  assert.deepEqual(applyAnalysisView(rel, '2026-12-10'), { preset: '30d', from: '2026-11-11', to: '2026-12-10', groupId: 'kuehe', granularity: 'day', chart: 'line', dualAxis: true, series: [{ metric: 'fmTotal' }], selected: undefined });
+  assert.equal(applyAnalysisView(fixed, '2026-12-10').from, '2026-10-01');
+  assert.deepEqual(validateAnalysisView({ name: 'Genauigkeit', config: rel }), []);
+  assert.equal(validateAnalysisView({ name: ' ', config: rel }).length, 1);
+  assert.equal(validateAnalysisView({ name: 'x', config: { ...rel, series: [] } }).length, 1);
+});

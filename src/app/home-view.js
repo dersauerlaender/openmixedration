@@ -3,6 +3,12 @@
 import { esc } from './home.js';
 import { formatStock } from './format.js';
 
+/** Rundballen von der Seite: Stirnfläche mit Wickellagen */
+export const BALE_ICON = `<svg class="bale-icon" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+  <rect x="9" y="4" width="20" height="24" rx="3" fill="#7fa65a"/><path d="M12 4h14M12 28h14" stroke="#5d8240" stroke-width="2"/>
+  <circle cx="11" cy="16" r="10" fill="#9cc36f" stroke="#5d8240" stroke-width="2"/>
+  <path d="M11 16m-6.5 0a6.5 6.5 0 1 0 6.5-6.5M11 16m-3 0a3 3 0 1 0 3-3" fill="none" stroke="#5d8240" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const kg1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
 
@@ -24,11 +30,11 @@ export function renderQuickStart(info) {
     const due = s?.dueAt && Date.parse(s.dueAt) <= info.nowMs;
     const sub = [g.rationName ?? 'keine gültige Ration', s ? `zuletzt ${when(s.at)}` : 'noch nie gefüttert', s?.dueAt ? dueText(s.dueAt, info.nowMs) : ''].filter(Boolean).join(' · ');
     return `<button class="quick-row ${due ? 'due' : ''}" data-action="open-setup" data-id="${esc(g.id)}">
-      <span class="q-icon" aria-hidden="true">🚜</span><span class="q-main"><strong>${esc(g.name)}</strong><span class="muted small">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
+      <span class="q-icon" aria-hidden="true">🍽️</span><span class="q-main"><strong>${esc(g.name)}</strong><span class="muted small">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
   }).join('');
   const bales = info.onDemand
     ? `<button class="quick-row" data-action="start-bales">
-      <span class="q-icon" aria-hidden="true">🟫</span><span class="q-main"><strong>Ballen vorlegen</strong><span class="muted small">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
+      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong>Ballen vorlegen</strong><span class="muted small">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
     : '';
   if (!rows && !bales) return '';
   return `<section class="card quick"><h2>Füttern</h2>${rows}${bales}</section>`;

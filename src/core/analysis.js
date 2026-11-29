@@ -3,7 +3,7 @@
 
 import { effectiveFeedings } from './events.js';
 import { computeStock, feedingConsumption, localDate } from './stock.js';
-import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity } from './reports.js';
+import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset } from './reports.js';
 import { feedingIntake } from './trough.js';
 
 /**
@@ -217,4 +217,31 @@ export function loadingStats(events, { from, to, groupId }) {
       totalDeviation: x.targetFmKg > 0 ? x.actualFmKg / x.targetFmKg - 1 : null,
     })).sort((a, b) => b.meanAbsDeviation - a.meanAbsDeviation),
   };
+}
+
+/**
+ * Einstellungen einer Analyse zum Speichern als Ansicht: Schnellwahl bleibt relativ (z. B. „30 Tage“ bis heute),
+ * sonst feste Daten. Auswahl im Diagramm gehört nicht dazu.
+ * @param {{preset?:string, from:string, to:string, groupId?:string, granularity:'day'|'feeding', chart:'line'|'bar', dualAxis?:boolean, series:SeriesSpec[]}} a
+ */
+export function analysisViewConfig(a) {
+  return {
+    ...(a.preset ? { preset: a.preset } : { from: a.from, to: a.to }),
+    groupId: a.groupId ?? '', granularity: a.granularity, chart: a.chart, dualAxis: !!a.dualAxis,
+    series: a.series.map((s) => ({ metric: s.metric, ...(s.feedId ? { feedId: s.feedId } : {}) })),
+  };
+}
+
+/** Gespeicherte Ansicht anwenden @param {ReturnType<typeof analysisViewConfig>} c @param {string} today */
+export function applyAnalysisView(c, today) {
+  const period = c.preset ? { preset: c.preset, ...periodPreset(/** @type {any} */ (c.preset), today) } : { preset: undefined, from: /** @type {string} */ (c.from), to: /** @type {string} */ (c.to) };
+  return { ...period, groupId: c.groupId, granularity: c.granularity, chart: c.chart, dualAxis: c.dualAxis, series: structuredClone(c.series), selected: undefined };
+}
+
+/** @param {{name?:string, config:any}} v @returns {string[]} */
+export function validateAnalysisView(v) {
+  const problems = [];
+  if (!v.name?.trim()) problems.push('Bitte einen Namen für die Ansicht angeben.');
+  problems.push(...validateAnalysis(v.config?.series ?? []));
+  return problems;
 }

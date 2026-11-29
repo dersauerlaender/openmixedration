@@ -111,7 +111,7 @@ export const state = {
   setupByGroup: {},
   /** @type {'list'|'report'|'journal'|'analysis'} */
   historyMode: 'list',
-  /** Freie Analyse @type {{preset?:string, from:string, to:string, groupId?:string, granularity:'day'|'feeding', chart:'line'|'bar', series:{metric:string, feedId?:string}[], selected?:number}} */
+  /** Freie Analyse @type {{preset?:string, from:string, to:string, groupId?:string, granularity:'day'|'feeding', chart:'line'|'bar', dualAxis?:boolean, viewId?:string, series:{metric:string, feedId?:string}[], selected?:number}} */
   analysis: { preset: '30d', from: '', to: '', granularity: 'day', chart: 'line', series: [{ metric: 'dmPerAnimalDay' }] },
   /** @type {{categories:string[], preset?:string, from:string, to:string, deviceId:string, q:string, limit:number}} */
   journal: { categories: [], preset: '30d', from: '', to: '', deviceId: '', q: '', limit: 150 },

@@ -141,7 +141,7 @@ import {
   BACKUP_KEY,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
-import { renderAnalysisTab, downloadAnalysisCsv } from './analysis-actions.js';
+import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
 import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
@@ -1069,6 +1069,10 @@ function handle(el) {
     case 'analysis-remove': return update(() => { state.analysis.series.splice(Number(el.dataset.index), 1); });
     case 'analysis-pick': return update(() => { const i = Number(el.dataset.index); state.analysis.selected = state.analysis.selected === i ? undefined : i; });
     case 'analysis-csv': return downloadAnalysisCsv();
+    case 'analysis-view': return state.analysis.viewId === el.dataset.value ? update(() => { state.analysis.viewId = undefined; }) : openAnalysisView(el.dataset.value ?? '');
+    case 'analysis-view-save': return saveAnalysisView(false);
+    case 'analysis-view-save-new': return saveAnalysisView(true);
+    case 'analysis-view-remove': return removeAnalysisView();
     case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
     case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
@@ -1500,6 +1504,7 @@ app.addEventListener('change', (ev) => {
   const a = state.analysis;
   if (el.dataset.analysis) {
     return update(() => {
+      if (el.dataset.analysis === 'dualAxis') { a.dualAxis = /** @type {HTMLInputElement} */ (/** @type {unknown} */ (el)).checked; return; }
       if (el.dataset.analysis === 'groupId') a.groupId = el.value;
       else { a[/** @type {'from'|'to'} */ (el.dataset.analysis)] = el.value; a.preset = undefined; }
       if (a.from && a.to && a.from > a.to) [a.from, a.to] = [a.to, a.from];
@@ -2112,6 +2117,13 @@ function render() {
   app.innerHTML = sub ? messageHtml() + renderView() : loading ? renderLoading() : messageHtml() + renderTab();
   // Feste Knopfleiste unten (z. B. „Fütterung speichern“): Platz am Seitenende freihalten
   document.body.classList.toggle('with-actionbar', !!app.querySelector('.action-bar'));
+  // Gewählte Gruppe in der waagerecht scrollbaren Gruppenleiste sichtbar machen (z. B. nach dem Sprung von der Startseite)
+  const groupBtn = /** @type {HTMLElement|null} */ (document.querySelector('.segmented.groups button.on'));
+  const groupBar = groupBtn?.parentElement;
+  if (groupBtn && groupBar && groupBar.scrollWidth > groupBar.clientWidth) {
+    const want = groupBtn.offsetLeft - groupBar.offsetLeft - (groupBar.clientWidth - groupBtn.clientWidth) / 2;
+    if (groupBtn.offsetLeft - groupBar.offsetLeft < groupBar.scrollLeft || groupBtn.offsetLeft - groupBar.offsetLeft + groupBtn.clientWidth > groupBar.scrollLeft + groupBar.clientWidth) groupBar.scrollLeft = want;
+  }
   // Aktuellen Schritt in der Chipleiste mittig zeigen, nur waagerecht (die Seite selbst nicht verschieben)
   const chip = /** @type {HTMLElement|null} */ (document.querySelector('.chip.current'));
   const bar = chip?.parentElement;

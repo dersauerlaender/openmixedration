@@ -48,4 +48,6 @@ function ask(o) {
 export const confirmDialog = (text, o = {}) => ask({ text, ok: o.ok ?? 'OK', cancel: o.cancel, danger: o.danger });
 
 /** Storno mit optionalem Grund; null = abgebrochen @param {string} text @returns {Promise<string|null>} */
+/** Text abfragen (z. B. Name); null bei Abbrechen @param {string} text @param {{label:string, placeholder?:string, ok?:string}} o */
+export const textDialog = (text, o) => ask({ text, ok: o.ok ?? 'Speichern', cancel: 'Abbrechen', input: { label: o.label, placeholder: o.placeholder } });
 export const voidReasonDialog = (text) => ask({ text, ok: 'Stornieren', danger: true, input: { label: 'Grund (optional)', placeholder: 'z. B. doppelt erfasst' } });

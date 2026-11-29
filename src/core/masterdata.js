@@ -8,7 +8,7 @@ import { stableStringify } from './backup.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
-export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage', 'device']);
+export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage', 'device', 'analysisView']);
 
 /** @typedef {typeof MASTER_DATA_ENTITIES[number]} MasterDataEntity */
 

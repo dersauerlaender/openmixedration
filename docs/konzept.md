@@ -407,6 +407,9 @@ Bestand am Tagesende bzw. nach der Fütterung. Je Tag: Mengen als Summe, Abweich
 TM je Tier über die Tiertage, sonst Mittelwert. Höchstens zwei Einheiten; je Einheit ein eigenes Feld mit
 gemeinsamer Zeitachse statt zweier y-Achsen in einem Feld. Linie oder Balken, Tippen zeigt die Werte eines
 Zeitpunkts, Tabelle und CSV (Semikolon, Dezimalkomma, Anteile in %).
+Auf Wunsch (Schalter) stehen zwei Einheiten in einem Feld mit Achse links und rechts; die Werte der rechten Achse
+sind gestrichelt. **Ansichten:** Einstellungen lassen sich unter einem Namen speichern (Stammdaten `analysisView`,
+kommen per Abgleich auf alle Geräte); eine Schnellwahl wie „30 Tage“ bleibt relativ zum Tag des Öffnens.
 **Beladestatistik:** je Futtermittel Anzahl, mittlere Abweichung mit Vorzeichen und als Betrag, Anteil der
 Beladungen höchstens 3 % daneben; mittlere Beladedauer.
 

@@ -1,8 +1,11 @@
 // Freie Analyse: Zustand, Rechnung über den Kern, CSV-Download
 
-import { ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, activeEntities, periodPreset, effectiveFeedings } from '../core/index.js';
+import { ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, activeEntities, periodPreset, effectiveFeedings, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
+import { saveMasterData } from './masterdata-actions.js';
+import { textDialog, confirmDialog } from './dialog.js';
+import { uuidv7 } from './ids.js';
 import { renderAnalysis } from './analysis-view.js';
-import { state, todayLocal, allFeeds } from './runtime.js';
+import { state, todayLocal, allFeeds, update, reloadEvents } from './runtime.js';
 
 /** Analyse-Tab zeichnen */
 export function renderAnalysisTab() {
@@ -22,6 +25,7 @@ export function renderAnalysisTab() {
     result, problems, metrics: ANALYSIS_METRICS, groups,
     feeds: activeEntities(state.master.feed).sort((x, y) => x.name.localeCompare(y.name, 'de')),
     stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined }),
+    views: activeEntities(/** @type {any} */ (state.master).analysisView ?? {}),
   });
 }
 
@@ -38,4 +42,37 @@ export function downloadAnalysisCsv() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Gespeicherte Ansicht öffnen @param {string} id */
+export function openAnalysisView(id) {
+  const v = /** @type {any} */ (state.master).analysisView?.[id];
+  if (!v) return;
+  update(() => { Object.assign(state.analysis, applyAnalysisView(v.config, todayLocal()), { viewId: id }); });
+}
+
+/** Aktuelle Einstellungen als neue Ansicht speichern, oder die geöffnete Ansicht aktualisieren @param {boolean} asNew */
+export async function saveAnalysisView(asNew) {
+  const a = state.analysis;
+  const config = analysisViewConfig(a);
+  const views = /** @type {any} */ (state.master).analysisView ?? {};
+  const before = !asNew && a.viewId ? views[a.viewId] : undefined;
+  const name = before ? before.name : await textDialog('Ansicht speichern', { label: 'Name', placeholder: 'z. B. Genauigkeit Laktierende' });
+  if (name === null) return;
+  const after = { ...(before ?? { id: uuidv7() }), name: name.trim(), config };
+  const problems = validateAnalysisView(after);
+  if (problems.length) return update(() => { state.message = problems.join(' '); });
+  await saveMasterData('analysisView', before, after);
+  await reloadEvents();
+  update(() => { a.viewId = after.id; state.message = before ? `Ansicht „${after.name}“ aktualisiert.` : `Ansicht „${after.name}“ gespeichert.`; });
+}
+
+/** Geöffnete Ansicht entfernen (archiviert, im Protokoll stornierbar) */
+export async function removeAnalysisView() {
+  const a = state.analysis;
+  const before = /** @type {any} */ (state.master).analysisView?.[a.viewId ?? ''];
+  if (!before || !(await confirmDialog(`Ansicht „${before.name}“ entfernen?`, { ok: 'Entfernen', cancel: 'Abbrechen', danger: true }))) return;
+  await saveMasterData('analysisView', before, { ...before, archived: true });
+  await reloadEvents();
+  update(() => { a.viewId = undefined; state.message = `Ansicht „${before.name}“ entfernt.`; });
 }
