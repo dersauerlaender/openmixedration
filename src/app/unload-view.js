@@ -104,10 +104,10 @@ export function renderUnloadSummary(ev, info) {
       <h2>Entladen</h2>
       <table class="summary"><thead><tr><th>Gruppe</th><th class="num">Ist FM</th><th class="num">TM/Tier</th></tr></thead><tbody>${rows}</tbody></table>
       ${(info.reserves ?? []).map((r) => `<p class="muted">Reserve für ${esc(r.name)}: ${formatTarget(r.fmKg, SCALE_STEP)} (bleibt im Wagen)</p>`).join('')}
-      <p class="${ev.wagonFmKg > 0.5 ? 'message' : 'muted'}">Im Wagen ${ev.wagonFmKg > 0.5 ? 'bleiben' : 'bleibt'} <strong>${formatKg(Math.max(0, ev.wagonFmKg))}</strong>${ev.wagonFmKg > 0.5 ? ' als Restbeladung.' : '.'}</p>
-      <button class="primary big" data-action="finish">Fütterung speichern</button>
-      ${info.open ? '<button class="secondary big" data-action="resume-unload">Weiter entladen</button>' : ''}
-    </section>`;
+      ${ev.wagonFmKg > 0.5 ? `<p class="message">Im Wagen bleiben <strong>${formatKg(ev.wagonFmKg)}</strong> als Restbeladung.</p>` : '<p class="muted">Der Wagen ist leer.</p>'}
+    </section>
+    <div class="action-bar"><button class="primary big" data-action="finish">Fütterung speichern</button>
+      ${info.open ? '<button class="secondary big" data-action="resume-unload">Weiter entladen</button>' : ''}</div>`;
 }
 
 /**

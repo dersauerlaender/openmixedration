@@ -81,6 +81,7 @@ import {
   startUnloading,
   addUnloadReading,
   undoLastUnload,
+  unloadedShare,
   correctUnloadReading,
   completeUnloadGroup,
   isLastOpenUnloadGroup,
@@ -804,7 +805,8 @@ function renderUnloadPhase() {
     document.body.classList.remove('with-dock');
     const sum = summarizeLoading(evaluate(a).e, loadTargets(a));
     const dmFraction = sum.total.actualFmKg > 0 ? sum.total.actualDmKg / sum.total.actualFmKg : 0;
-    const loadSummary = renderSummary(evaluate(a).e, loadTargets(a), { buttons: false }).replace('<h2>Übersicht</h2>', '<h2>Beladen</h2>');
+    const share = u.readings.length ? unloadedShare(evAll, a.groups?.[0]?.groupId ?? '') ?? undefined : undefined;
+    const loadSummary = renderSummary(evaluate(a).e, loadTargets(a), { buttons: false, share }).replace('<h2>Übersicht</h2>', '<h2>Beladen</h2>');
     return nav + msg + loadSummary + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
   }
   document.body.classList.add('with-dock');
@@ -1298,8 +1300,10 @@ function renderSummary(e, targets, opts = {}) {
   const t = sum.total;
   const open = e.currentStepId !== undefined;
   const act = state.active;
-  const share = mainGroupShare(act?.groups, (act?.setup ?? state.setup).hours);
+  // Nach dem Entladen zählt der tatsächlich entladene Anteil der Hauptgruppe, sonst der Anteil am Soll
+  const share = opts.share ?? mainGroupShare(act?.groups, (act?.setup ?? state.setup).hours);
   const multi = (act?.groups?.length ?? 0) > 1;
+  const shareNote = !multi ? '' : opts.share !== undefined ? ` · ${esc(act?.groups?.[0]?.groupName ?? '')}, wie entladen` : ` · ${esc(act?.groups?.[0]?.groupName ?? '')}, wenn nach Soll entladen`;
   return `
     <section class="card">
       <h2>Übersicht</h2>
@@ -1309,17 +1313,18 @@ function renderSummary(e, targets, opts = {}) {
       </table>
       ${act?.carriedOver?.length ? `<p class="muted small">Dazu ${act.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}, nicht in den Zahlen oben.</p>` : ''}
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
-        <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${multi ? ` · ${esc(act?.groups?.[0]?.groupName ?? '')}, wenn nach Soll entladen` : ''}</span></div>
+        <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${shareNote}</span></div>
       <div class="totals">
         <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
-      ${opts.buttons === false ? '' : open
-        ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
-        : '<button class="primary big" data-action="finish">Fütterung speichern</button><button class="secondary big" data-action="start-unload">Doch entladen</button>'}
-    </section>`;
+      ${opts.buttons !== false && open ? '<p class="message">Es sind noch Schritte offen.</p>' : ''}
+    </section>
+    ${opts.buttons === false ? '' : `<div class="action-bar">${open
+      ? '<button class="primary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
+      : '<button class="primary big" data-action="finish">Fütterung speichern</button><button class="secondary big" data-action="start-unload">Doch entladen</button>'}</div>`}`;
 }
 
 // ---------- Aktionen ----------
@@ -3151,7 +3156,7 @@ function render() {
   const tabInfo = TABS.find((t) => t.key === state.tab);
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '')}</span>`
-    : `<span>${loading ? 'Beladung' : esc(tabInfo?.title ?? '')}</span>`;
+    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(tabInfo?.title ?? '')}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? '' : loading
     ? `${activeEntities(state.master.storage).length ? '<button class="topbar-icon" data-action="new-discard" aria-label="Verwurf erfassen" title="Verwurf erfassen">🗑</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
@@ -3163,6 +3168,8 @@ function render() {
   fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
 
   app.innerHTML = sub ? messageHtml() + renderView() : loading ? renderLoading() : messageHtml() + renderTab();
+  // Feste Knopfleiste unten (z. B. „Fütterung speichern“): Platz am Seitenende freihalten
+  document.body.classList.toggle('with-actionbar', !!app.querySelector('.action-bar'));
   // Aktuellen Schritt in der Chipleiste mittig zeigen, nur waagerecht (die Seite selbst nicht verschieben)
   const chip = /** @type {HTMLElement|null} */ (document.querySelector('.chip.current'));
   const bar = chip?.parentElement;

@@ -167,6 +167,16 @@ export function evaluateUnloading(s, tolerance = 0.05, scaleStep = 0) {
   return { groups, unloadedFmKg, wagonFmKg: s.loadedFmKg - unloadedFmKg, currentScale };
 }
 
+/**
+ * Anteil einer Gruppe an der geladenen Menge (entladen plus Rest im Wagen); null ohne Menge oder unbekannte Gruppe.
+ * @param {ReturnType<typeof evaluateUnloading>} ev @param {string} groupId
+ */
+export function unloadedShare(ev, groupId) {
+  const loaded = ev.unloadedFmKg + ev.wagonFmKg;
+  const g = ev.groups.find((x) => x.groupId === groupId);
+  return g && loaded > EPS ? g.unloadedFmKg / loaded : null;
+}
+
 /** Stunden einer Fütterung; null bei einer noch offenen Vorlage nach Bedarf @param {any} p */
 const hoursOf = (p) => (p.hours === null ? null : p.hours ?? 24);
 

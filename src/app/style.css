@@ -157,6 +157,20 @@ button.tl-side { background: var(--accent-soft); color: var(--ink); border: 0; }
 .reading .edit { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 13px; color: var(--accent); white-space: nowrap; }
 .reading.editing { background: var(--accent-soft); }
 
+/* ---------- Feste Knopfleiste unten (Speichern in Übersichten) ---------- */
+.action-bar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  max-width: 720px; margin: 0 auto;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 0.06);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.action-bar button.big { margin: 0; }
+body.with-actionbar main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+
 /* ---------- Beladung: Dock unten, fest verankert ---------- */
 .dock {
   position: fixed;

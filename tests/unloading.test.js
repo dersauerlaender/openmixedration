@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  groupTargets, startUnloading, addUnloadReading, undoLastUnload, evaluateUnloading, feedingGroupShares,
+  groupTargets, startUnloading, addUnloadReading, undoLastUnload, evaluateUnloading, unloadedShare, feedingGroupShares,
   activeRation, rationGroupIds, makeEvent, EVENT_TYPES, feedingReport, buildManualFeedingPayload, validateRation,
 } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
@@ -202,4 +202,13 @@ test('evaluateUnloading: Rest unter dem halben Waagenschritt gilt als erreicht',
   s = addUnloadReading(s, { id: id(), groupId: 'a', value: 400, at: at(1) });
   assert.equal(evaluateUnloading(s, 0.05, 5).groups[0].suggestion, 'nextOrCorrect');
   assert.equal(evaluateUnloading(s).groups[0].suggestion, 'completeOrTopUp');
+});
+
+test('unloadedShare: Anteil einer Gruppe an der geladenen Menge nach dem Entladen', () => {
+  let s = startUnloading({ scaleMode: 'cumulative', startReading: 3650, loadedFmKg: 3650, groups: [{ groupId: 'lakt', targetFmKg: 3386.5 }, { groupId: 'kalb', targetFmKg: 104.5 }, { groupId: 'jung', targetFmKg: 149.1 }] });
+  s = addUnloadReading(s, { id: id(), groupId: 'kalb', value: 3545, at: at(1) });
+  s = addUnloadReading(s, { id: id(), groupId: 'lakt', value: 150, at: at(2) });
+  const ev = evaluateUnloading(s);
+  close(unloadedShare(ev, 'lakt'), 3395 / 3650); // 150 kg sind noch im Wagen und zählen zur geladenen Menge
+  assert.equal(unloadedShare(ev, 'weg'), null);
 });
