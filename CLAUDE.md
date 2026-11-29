@@ -15,6 +15,11 @@ geregelt, frag nach, statt fachliche Regeln zu erfinden.
 index.html, manifest.webmanifest, sw.js   Einstieg der Web-App (PWA)
 src/core/         Rechenkern: Fachlogik, keine UI-, Netz- oder Datenbankabhängigkeiten
 src/app/          Oberfläche und Speicher (IndexedDB)
+  main.js         Einstieg: Startbildschirm, Beladen und Entladen, Verteiler der Aktionen (handle), Zeichnen
+  runtime.js      gemeinsamer Zustand, Arbeitsstand (Ration, Futtermittel), update(), Navigation, Ereignisse speichern
+  *-actions.js    Aktionen je Bereich (Lager, Stammdaten, Rationen, TS-Messung, Abgleich …); importieren aus runtime.js,
+                  nie aus main.js
+  *-view.js       reine Darstellung (HTML aus Daten)
 tests/            Tests (Node-Testrunner)
 tools/            kleine Hilfsskripte, z. B. lokaler Testserver
 docs/             Konzept und Entscheidungen
