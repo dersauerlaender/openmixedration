@@ -174,6 +174,7 @@ let feeds = {};
  * @property {'load'|'unload'|'unloadDone'} [phase]
  * @property {import('../core/unloading.js').UnloadSession} [unload]
  * @property {ReturnType<typeof carriedOverEntry>[]} [carriedOver] aus dem Wagen übernommener Rest
+ * @property {boolean} [unloadDeclined] Frage „Jetzt entladen?“ mit Nein beantwortet
  * @property {import('../core/loading.js').LoadingSession} session
  * @property {{input:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
  */
@@ -765,7 +766,8 @@ function renderUnloadPhase() {
     document.body.classList.remove('with-dock');
     const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
     const dmFraction = sum.total.actualFmKg > 0 ? sum.total.actualDmKg / sum.total.actualFmKg : 0;
-    return nav + msg + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
+    const loadSummary = renderSummary(evaluate(a).e, targetsFor(a.setup, a.groups), { buttons: false }).replace('<h2>Übersicht</h2>', '<h2>Beladen</h2>');
+    return nav + msg + loadSummary + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
   }
   document.body.classList.add('with-dock');
   const { body, dock } = renderUnload(ev, { names, shownId, input: a.ui.input, editingId: a.ui.editingUnloadId, dismissedId: a.ui.dismissedUnloadId,
@@ -942,7 +944,7 @@ function renderLoading() {
 
   let body = '';
   let dock = '';
-  if (!shown) body = renderSummary(e, targets);
+  if (!shown) body = e.currentStepId === undefined && !a.unloadDeclined ? renderUnloadQuestion(e, targets) : renderSummary(e, targets);
   else if (shown.kind === 'instruction') ({ body, dock } = renderInstruction(shown));
   else if (shown.kind === 'timer') ({ body, dock } = renderTimer(shown));
   else ({ body, dock } = renderLoadStep(e, shown, a));
@@ -1188,7 +1190,30 @@ function renderTimer(s) {
 }
 
 /** @param {any} e @param {any} targets */
-function renderSummary(e, targets) {
+/**
+ * Beladung fertig: zuerst fragen, ob jetzt entladen wird. Nein → Übersicht der Beladung wie bisher.
+ * @param {any} e @param {any} targets
+ */
+function renderUnloadQuestion(e, targets) {
+  const sum = summarizeLoading(e, targets);
+  const a = /** @type {Active} */ (state.active);
+  const groups = (a.groups ?? []).filter((g) => !(/** @type {any} */ (g).reserve));
+  const multi = groups.length > 1;
+  return `
+    <section class="card">
+      <h2>Beladung abgeschlossen</h2>
+      <p>Im Wagen: <strong>${formatKg(sum.total.actualFmKg + (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0))}</strong> ${devBadge(sum.total.deviationFm)}</p>
+      <p class="muted">Jetzt entladen?${multi ? ` Gruppen: ${groups.map((g) => esc(g.groupName)).join(', ')}.` : ''} Danach kommt die Übersicht von Beladen und Entladen.</p>
+      <button class="primary big" data-action="start-unload">Entladen</button>
+      <button class="secondary big" data-action="decline-unload">Nicht entladen, zur Übersicht</button>
+    </section>`;
+}
+
+/**
+ * @param {any} e @param {any} targets
+ * @param {{buttons?: boolean}} [opts] buttons: false für die gemeinsame Übersicht nach dem Entladen
+ */
+function renderSummary(e, targets, opts = {}) {
   const sum = summarizeLoading(e, targets);
   const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
   const pct = (x) => (x === null ? '–' : formatPercent(x, true));
@@ -1218,11 +1243,9 @@ function renderSummary(e, targets) {
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
-      ${open
+      ${opts.buttons === false ? '' : open
         ? '<p class="message">Es sind noch Schritte offen.</p><button class="secondary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
-        : multi
-          ? '<button class="primary big" data-action="start-unload">Weiter zum Entladen</button>'
-          : '<button class="primary big" data-action="finish">Fütterung speichern</button><button class="secondary big" data-action="start-unload">Entladen erfassen (Rest im Wagen)</button>'}
+        : '<button class="primary big" data-action="finish">Fütterung speichern</button><button class="secondary big" data-action="start-unload">Doch entladen</button>'}
     </section>`;
 }
 
@@ -1471,7 +1494,8 @@ function handle(el) {
   }
 
   switch (action) {
-    case 'start-unload': return update(() => beginUnloading(a));
+    case 'start-unload': return update(() => { a.unloadDeclined = false; beginUnloading(a); });
+    case 'decline-unload': return update(() => { a.unloadDeclined = true; window.scrollTo(0, 0); });
     case 'key':
       return update(() => {
         const k = el.dataset.key ?? '';
@@ -2911,11 +2935,12 @@ async function init() {
   /** @type {{rev:number, active:Active|null}[]} */
   const candidates = [];
   try {
-    state.deviceId = (await store.get(DEVICE_KEY)) ?? '';
-    if (!state.deviceId) {
-      state.deviceId = uuidv7();
-      await store.set(DEVICE_KEY, state.deviceId);
-    }
+    // Geräte-ID: in IndexedDB und zusätzlich in localStorage, damit sie nicht verloren geht, wenn eines fehlt
+    const mirrorKey = localKey('deviceId');
+    state.deviceId = (await store.get(DEVICE_KEY)) ?? readLocalString(mirrorKey) ?? '';
+    if (!state.deviceId) state.deviceId = uuidv7();
+    if ((await store.get(DEVICE_KEY)) !== state.deviceId) await store.set(DEVICE_KEY, state.deviceId);
+    try { localStorage.setItem(mirrorKey, state.deviceId); } catch { /* egal */ }
     await reloadEvents();
     if (DATA_MODE === 'demo' && !state.events.length) await seedDemoDatabase();
     state.lastBackupAt = readLocalString(BACKUP_KEY) ?? (await store.get(BACKUP_KEY));

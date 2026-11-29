@@ -31,6 +31,7 @@ export function renderSyncCard(info) {
         <button class="secondary" data-action="save-device-name">Speichern</button>
       </div>
       ${others.length ? `<p class="muted small">Bekannte andere Geräte: ${others.map((d) => esc(d.name)).join(', ')}</p>` : ''}
+      <p class="muted small">Geräte-ID ${esc(String(info.deviceId).slice(0, 8))}…</p>
     </section>
     <section class="card">
       <h2>Abgleich und Sicherung</h2>

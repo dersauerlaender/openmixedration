@@ -106,6 +106,10 @@ Summe aller Gruppen. TM je Tier auf dem Startbildschirm und in der Übersicht gi
 **Entladereihenfolge:** Standard je Hauptgruppe (`unloadOrder`, Stammdaten), einstellbar auf dem Startbildschirm
 unter „Entladen: …“, sobald Gruppen mitgefüttert werden. Neue Gruppen kommen ans Ende.
 
+**Nach der Beladung:** Ist der letzte Schritt abgeschlossen, fragt die App zuerst „Jetzt entladen?“. Ja → Entladen,
+danach eine gemeinsame Übersicht von Beladen und Entladen mit „Fütterung speichern“. Nein → Übersicht der Beladung
+wie bisher, mit „Fütterung speichern“ und „Doch entladen“.
+
 **Entladen:** Nach der Beladung folgt das Entladen, aufgebaut wie das Laden: Chips je Gruppe in der
 Entladereihenfolge und Σ, „Gruppe 1/3 · Danach: …“, „Entladen bis“, Zeitstrahl, letzte Eingabe groß, Ziffernblock,
 Vorschlag als Überlagerung (fast am Ziel, erreicht, mehr als 5 % drüber) und „Gruppe abschließen“; danach kommt die
@@ -333,6 +337,13 @@ kann Ordner öffnen (z. B. einen Syncthing- oder FolderSync-Ordner), merkt sich 
 Neuladen hinaus; die App fragt deshalb beim ersten Tipp nach (Chrome zeigt dann „Dateien bearbeiten?“). Für Handys
 ist langfristig ein eigener Sync-Server vorgesehen (Hof-Server oder EU-Cloud, mit https), als weiteres
 gleichwertiges Ziel neben dem Ordner.
+
+**Geplant: Fehlbeladung ausgleichen.** In der Ladereihenfolge lässt sich für einen einzelnen Ladeschritt (nicht den
+letzten) einschalten, dass eine Fehlbeladung ausgeglichen werden darf. Wird bei so einem Schritt z. B. 10 % zu viel
+Gras geladen, fragt die App, ob die folgenden Futtermittel im gleichen Verhältnis erhöht werden sollen. Dann entsteht
+dieselbe Ration, nur mit mehr Menge. Vor dem Entladen fragt die App, ob das Mehr der Hauptgruppe gefüttert wird oder
+als Rest übrig bleibt (Reste wie beim Rest im Wagen); die Entladeziele passen sich entsprechend an.
+
 
 ## Technische Architektur
 
