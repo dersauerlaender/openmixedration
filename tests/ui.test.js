@@ -173,6 +173,12 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=save-group]');
     await page.waitFor("document.body.innerText.includes('„Jungrinder“ gespeichert.')", 'Gruppe gespeichert');
     await page.click('[data-action=back]');
+    await page.click('[data-view=categories]');
+    await page.click('[data-action=new-category]');
+    await fill('[data-bind=name]', 'Grundfutter Test');
+    await page.click('[data-action=save-category]');
+    await page.waitFor("document.body.innerText.includes('„Grundfutter Test“ gespeichert.')", 'Kategorie gespeichert');
+    await page.click('[data-action=back]');
 
     // Lager: Heu in die Halle mit Pressschnitzeln einlagern (fragt nach der Entnahme), dann Verwurf buchen
     await page.click('[data-tab=stock]');
@@ -191,6 +197,19 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=discard-reason]');
     await page.click('[data-action=save-discard]');
     await page.waitFor("document.body.innerText.includes('Verwurf von 25 kg gebucht.')", 'Verwurf gebucht');
+
+    // Fütterung von gestern nachtragen: Ist je Ladeschritt
+    await page.click('[data-tab=feed]');
+    await page.click('.fab-main');
+    await page.click('[data-action=new-manual]');
+    const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Berlin' });
+    await fill('[data-bind=date]', yesterday);
+    await fill('[data-bind="amounts.st-gras"]', '1500');
+    await fill('[data-bind="amounts.st-min"]', '4');
+    await fill('[data-bind="amounts.st-ps"]', '560');
+    await page.click('[data-action=save-manual]');
+    await page.waitFor("document.body.innerText.includes('Fütterung nachgetragen.')", 'Fütterung nachgetragen');
+    assert.match(await page.evaluate('document.body.innerText'), /nachgetragen/);
 
     // TS-Messung mit der Mikrowelle: 100 g nass, 32 g trocken → 32 %
     await page.click('[data-tab=feed]');

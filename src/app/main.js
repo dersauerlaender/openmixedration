@@ -30,7 +30,6 @@ import {
   mergeEvents,
   backupStatus,
   projectMasterData,
-  activeRation,
   activeEntities,
   rationsUsingFeed,
   percentToFraction,
@@ -45,15 +44,12 @@ import {
   copyRation,
   rationStatus,
   suggestBatchPrice,
-  validateFeedCategory,
   feedsInCategory,
   chooseBatch,
   openBatches,
   fifoBatch,
   feedingReport,
   periodPreset,
-  buildManualFeedingPayload,
-  validateManualFeeding,
   stepTargets,
   masterDataConflicts,
   summarizeImport,
@@ -83,7 +79,6 @@ import {
   coGroupDmPerAnimal,
   evaluateUnloading,
   unloadAmounts,
-  carryOverGroups,
   withOnDemandHours,
   canVoidEntry,
   restConsumers,
@@ -115,7 +110,7 @@ import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStore
 import { renderJournal, renderJournalList, renderEntry } from './journal-view.js';
 import { PRESETS } from './report-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
-import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
+import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
@@ -149,6 +144,8 @@ import {
   rationOfGroup,
   hhmm,
 } from './runtime.js';
+import { archiveCategory, saveCategory } from './category-actions.js';
+import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
 import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage } from './stock-actions.js';
 
@@ -1608,159 +1605,15 @@ function handle(el) {
 // ---------- Nachtragen und Korrigieren ----------
 
 
-function newManualDraft() {
-  const groupId = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id ?? '';
-  const r = rationOfGroup(groupId);
-  return {
-    groupId, date: todayLocal(), time: hhmm(), animalCount: state.master.feedGroup[groupId]?.animalCount ?? state.setup.animalCount,
-    refusalPercent: (r?.refusalAllowance ?? state.setup.refusalAllowance) * 100, hours: r?.defaultIntervalHours ?? 24, amounts: {},
-  };
-}
 
-/** Entwurf für eine Korrektur aus der gültigen Fassung einer Fütterung @param {string} feedingId */
-function correctionDraft(feedingId) {
-  const entry = feedingHistory(state.events).find((h) => h.event.id === feedingId);
-  if (!entry) return undefined;
-  const p = entry.payload;
-  const local = new Date(entry.occurredAt);
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(local);
-  const time = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(local);
-  /** @type {Record<string, number>} */
-  const amounts = {};
-  for (const s of p.steps) {
-    if (s.kind !== 'load') continue;
-    // Kategorie-Schritte: je Futtermittel aufsummieren
-    if (s.readings?.some((r) => r.feedId && r.feedId !== p.items.find((i) => i.itemId === s.itemId)?.feedId)) {
-      const byFeed = {};
-      for (const r of s.readings) byFeed[r.feedId] = (byFeed[r.feedId] ?? 0) + r.fmKg;
-      amounts[s.stepId] = byFeed;
-    } else amounts[s.stepId] = s.actualFmKg;
-  }
-  return {
-    correctionOf: feedingId, rationId: p.rationId, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
-    date, time, animalCount: p.animalCount, refusalPercent: p.refusalAllowance * 100, hours: p.hours, amounts, reason: '',
-  };
-}
 
-/** Ration, Futtermittel, Einstellungen und Zeitpunkt eines Entwurfs @param {any} d */
-function manualContext(d) {
-  const ration = d.correctionOf ? state.master.ration[d.rationId] : rationOfDate(d.groupId, d.date);
-  // Bei Korrekturen gilt der TS-Gehalt der ursprünglichen Fütterung
-  // Bei Mischsilos zusätzlich deren gespeicherte Anteile, auch wenn das Silo inzwischen leer ist
-  const base = allFeeds();
-  const feeds = d.feedsSnapshot
-    ? {
-        ...base,
-        ...Object.fromEntries(Object.entries(d.feedsSnapshot).map(([id, snap]) => [id, { ...(base[id] ?? { id, name: snap.name }), dmFraction: snap.dmFraction, ...(snap.components ? { components: snap.components } : {}) }])),
-      }
-    : base;
-  const setup = { animalCount: d.animalCount, refusalAllowance: Number.isFinite(d.refusalPercent) ? d.refusalPercent / 100 : NaN, hours: d.hours };
-  let completedAt = '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '')) completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
-  return { ration, feeds, setup, completedAt };
-}
 
-/**
- * Gruppen einer nachgetragenen oder korrigierten Fütterung. Korrektur mit mitgefütterten Gruppen: deren Werte bleiben,
- * die Hauptgruppe übernimmt Tierzahl und Restfutter aus dem Formular.
- * @param {any} d @param {{animalCount:number, refusalAllowance:number}} setup
- */
-function manualGroups(d, setup) {
-  const main = { groupId: d.groupId, groupName: d.groupName ?? state.master.feedGroup[d.groupId]?.name ?? '', animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance };
-  const orig = d.correctionOf ? feedingHistory(state.events).find((h) => h.event.id === d.correctionOf)?.payload : undefined;
-  if (!orig?.groups || orig.groups.length < 2) return [main];
-  return [main, ...orig.groups.slice(1).map((/** @type {any} */ g) => ({ groupId: g.groupId, groupName: g.groupName, animalCount: g.animalCount, refusalAllowance: g.refusalAllowance }))];
-}
 
-/** @param {string} groupId @param {string} date */
-const rationOfDate = (groupId, date) => activeRation(state.master.ration, groupId, date);
 
-/** Kategorie-Schritte erfassen je Futtermittel: dort ist die Menge ein Objekt {feedId: kg} @param {any} d @param {any} ration */
-function ensureCategoryAmounts(d, ration) {
-  for (const s of ration?.sequence.steps ?? []) {
-    const item = ration.items.find((i) => i.id === s.itemId);
-    if (s.kind === 'load' && item?.kind === 'category' && (typeof d.amounts[s.id] !== 'object' || d.amounts[s.id] === null)) d.amounts[s.id] = {};
-  }
-}
 
-/** Nur eingetragene Mengen; leere Felder fallen weg @param {Record<string, any>} amounts */
-function cleanAmounts(amounts) {
-  /** @type {Record<string, any>} */
-  const out = {};
-  for (const [stepId, x] of Object.entries(amounts)) {
-    if (typeof x === 'number' && Number.isFinite(x)) out[stepId] = x;
-    else if (x && typeof x === 'object') {
-      const inner = Object.fromEntries(Object.entries(x).filter(([, kg]) => Number.isFinite(kg)));
-      if (Object.keys(inner).length) out[stepId] = inner;
-    }
-  }
-  return out;
-}
 
-/** Soll je Schritt und Summe zum Entwurf (rechnet der Kern) @param {any} d */
-function manualPreview(d) {
-  const { ration, feeds, setup } = manualContext(d);
-  /** @type {Record<string, any>} */
-  const byStep = {};
-  if (!ration) return { stepTargets: byStep, summary: '' };
-  try {
-    const targets = groupTargets(ration, feeds, manualGroups(d, setup), setup.hours).total;
-    const actual = cleanAmounts(d.amounts);
-    // Für das Soll der Rest-Schritte zählt die Summe je Schritt
-    const byStepTotal = Object.fromEntries(Object.entries(actual).map(([k, x]) => [k, typeof x === 'number' ? x : Object.values(x).reduce((a, b) => a + b, 0)]));
-    for (const t of stepTargets(ration, targets, byStepTotal)) byStep[t.stepId] = t;
-    // Kategorie-Positionen werden in TM bewertet: Soll in TM zeigen
-    for (const s of ration.sequence.steps) {
-      const item = s.kind === 'load' ? ration.items.find((i) => i.id === s.itemId) : undefined;
-      if (item?.kind === 'category') byStep[s.id] = { type: 'category', dmKg: targets.items.find((x) => x.itemId === item.id)?.dmKg ?? 0 };
-    }
-    let n = 0;
-    const p = buildManualFeedingPayload({ ration, feedsById: feeds, setup, amounts: actual, completedAt: new Date().toISOString(), newId: () => `vorschau-${++n}` });
-    return { stepTargets: byStep, summary: manualSummary(targets, p.totals) };
-  } catch {
-    return { stepTargets: byStep, summary: 'Soll erscheint, sobald Tierzahl, Restfutter und Stunden stimmen.' };
-  }
-}
 
-/** Soll-Texte und Summe aktualisieren, ohne neu zu zeichnen (Tastatur bleibt offen) @param {any} d */
-function refreshManual(d) {
-  const preview = manualPreview(d);
-  for (const [stepId, t] of Object.entries(preview.stepTargets)) {
-    const el = document.getElementById(`t-${stepId}`);
-    if (el) el.textContent = stepTargetText(t);
-  }
-  const sum = document.getElementById('manual-summary');
-  if (sum) sum.innerHTML = preview.summary;
-}
 
-async function saveManual() {
-  const v = state.view;
-  if (v?.kind !== 'manual') return;
-  const d = v.draft;
-  const { ration, feeds, setup, completedAt } = manualContext(d);
-  if (!ration) return;
-  // Leere Felder zählen als „nicht eingetragen“ (0 kg)
-  const amounts = cleanAmounts(d.amounts);
-  const problems = validateManualFeeding({ ration, amounts, completedAt, now: now(), setup, correction: !!d.correctionOf, reason: d.reason ?? '' });
-  if (!Number.isFinite(setup.refusalAllowance) || setup.refusalAllowance < 0) problems.push('Bitte den Restfutter-Zuschlag in % angeben.');
-  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  try {
-    const groupName = d.groupName ?? state.master.feedGroup[d.groupId]?.name;
-    let payload = buildManualFeedingPayload({ ration, feedsById: feeds, groupName, groupId: d.groupId, groups: manualGroups(d, setup), setup, amounts, completedAt, newId: uuidv7 });
-    if (d.correctionOf) {
-      const orig = feedingHistory(state.events).find((h) => h.event.id === d.correctionOf);
-      if (orig) payload = carryOverGroups(orig.payload, payload);
-      await recordEvent(EVENT_TYPES.feedingCorrected, { feedingId: d.correctionOf, reason: d.reason.trim(), replacement: payload }, completedAt);
-      state.message = 'Korrektur gespeichert. Das Original bleibt sichtbar.';
-    } else {
-      await recordEvent(EVENT_TYPES.feedingCompleted, payload, completedAt);
-      state.message = 'Fütterung nachgetragen.';
-    }
-    goBack();
-  } catch (err) {
-    update(() => { v.problems = [err instanceof Error ? err.message : String(err)]; });
-  }
-}
 
 // ---------- Lager ----------
 
@@ -1859,23 +1712,7 @@ async function processShareInbox() {
 
 // ---------- Kategorien ----------
 
-async function saveCategory() {
-  const v = state.view;
-  if (v?.kind !== 'category') return;
-  const before = v.id ? state.master.feedCategory[v.id] : undefined;
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (v.draft.name ?? '').trim(), parentId: v.draft.parentId || undefined };
-  const problems = validateFeedCategory(after, state.master.feedCategory);
-  if (problems.length) return update(() => { v.problems = problems; });
-  await commitMasterData('feedCategory', before, after, { kind: 'categories' }, `„${after.name}“ gespeichert.`);
-}
 
-/** @param {boolean} archived */
-async function archiveCategory(archived) {
-  const v = state.view;
-  if (v?.kind !== 'category' || !v.id) return;
-  const before = state.master.feedCategory[v.id];
-  await commitMasterData('feedCategory', before, { ...before, archived: archived || undefined }, { kind: 'categories' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
-}
 
 // ---------- Rationen ----------
 
