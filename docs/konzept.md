@@ -298,10 +298,6 @@ anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unt
 auf einen Rest vom Vorjahr siliert wurde und der Rest liegen bleibt. „Nacheinander“ folgt dieser Reihenfolge. Über
 mehrere Lager hinweg wird zuerst aus dem Lager gebucht, dessen nächste Charge am ältesten ist.
 
-**Geplant – Ballen zählen:** Nach einer abgeschlossenen Beladung mit Ballenware fragt die App je Ballencharge, wie
-viele ganze Ballen verfüttert und wie viele verworfen wurden (mit Hinweis auf bereits gebuchten Verwurf dieser
-Fütterung). Daraus je Charge (nicht je Lager): aktuelles Ballengewicht und Restballen, als Abgleich zur Restmenge.
-
 **Geplant – Silomaße und Füllhöhen:** Fahrsilos optional mit Länge und Breite. Füllhöhen entlang der Längsachse
 ergeben grob das Volumen; mit eingelagerten Mengen und Verbrauch daraus Lagerdichte, Plausibilität der Restmenge
 und Vorschub (cm/Tag). Später eventuell als Darstellung, z. B. auf einem Luftbild.

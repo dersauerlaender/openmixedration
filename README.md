@@ -4,13 +4,32 @@ Offene Fütterungsdokumentation für Milchviehbetriebe. Die App führt Schaufel 
 Beladereihenfolge am Mischwagen, dokumentiert, was tatsächlich gefüttert wurde, und rechnet konsequent in
 Trockenmasse. Dazu kommen TS-Messung und ein Lager mit Silos und Chargen.
 
-**Stand:** frühe Entwicklung. Der Rechenkern für die Soll-Berechnung steht und ist getestet, die Oberfläche
-folgt.
+**Stand:** im ersten Praxiseinsatz auf einem Betrieb. Die App ist unter
+<https://dersauerlaender.github.io/openmixedration/> erreichbar und lässt sich dort als Web-App installieren.
+Zum Ausprobieren gibt es in den Einstellungen einen Demo-Modus mit Beispieldaten.
 
 - Läuft als installierbare Web-App komplett offline auf Smartphone und PC.
 - Alle Daten bleiben auf dem Gerät. Abgleich und Sicherung über Dateien und frei wählbare Sync-Ziele;
   niemand wird an einen Anbieter gebunden.
 - Open Source unter der AGPL-3.0.
+
+## Was die App kann
+
+- Futtergruppen, Futtermittel mit Kategorien, Rationen mit Gültigkeitszeitraum, Ration kopieren
+- Beladereihenfolge mit Lade-, Anweisungs- und Zeitschritten; Erfassung je Schaufel für einfache Waage und
+  Additionswaage, Vorschläge nach jeder Eingabe, Fehlbeladung ausgleichen
+- Mitfüttern weiterer Gruppen, Entladen je Gruppe, Rest im Wagen, Restbeladung und Zwischenlager
+- Ballen nach Bedarf und Ballenzählung je Charge
+- Zufütterung (Kraftfutterstation, von Hand) und einfache Weide in der Ration
+- Nachtragen und Korrigieren von Fütterungen, Storno, Protokoll aller Einträge
+- Lager mit Silos und Chargen, FIFO/LIFO, Mischlager, Verwurf, Inventur, Preise, Reichweite
+- TS-Messung (Mikrowelle, Heißluftfritteuse, Trockenschrank, Labor) mit Erinnerung
+- Auswertungen in FM und TM: TM je Tier und Tag, Mischgenauigkeit, Verluste
+- Sicherung als Datei, Abgleich per Sync-Datei und automatisch über einen gemeinsamen Ordner
+
+Noch offen sind unter anderem WebDAV-Abgleich, Ration als Baustein, Futterreste und Rückwiegen,
+Rationsübergang, Beladestatistik, Silomaße und der Hof-Server. Die Ausbaustufen stehen im
+[Konzept](docs/konzept.md#ausbaustufen).
 
 ## Entwicklung
 
