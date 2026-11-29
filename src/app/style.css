@@ -519,8 +519,8 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 /* Startseite: Schnellzugriffe und kompakte Übersichten */
 .quick-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 2px; color: inherit; font: inherit; cursor: pointer; }
 .quick h2 + .quick-row { border-top: 0; }
-.quick-row .q-icon { font-size: 26px; width: 36px; flex: none; text-align: center; line-height: 1; }
-.bale-icon { width: 32px; height: 32px; vertical-align: middle; }
+.quick-row .q-icon { font-size: 26px; width: 40px; flex: none; text-align: center; line-height: 1; }
+.feed-icon { width: 36px; height: 36px; display: block; }
 .quick-row .q-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .quick-row .q-go { font-size: 26px; color: var(--muted); }
 .quick-row.due strong::after { content: ' · fällig'; color: var(--warn, #9a5b00); font-weight: 600; }

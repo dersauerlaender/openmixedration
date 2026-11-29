@@ -3,11 +3,39 @@
 import { esc } from './home.js';
 import { formatStock } from './format.js';
 
-/** Rundballen von der Seite: Stirnfläche mit Wickellagen */
-export const BALE_ICON = `<svg class="bale-icon" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-  <rect x="9" y="4" width="20" height="24" rx="3" fill="#7fa65a"/><path d="M12 4h14M12 28h14" stroke="#5d8240" stroke-width="2"/>
-  <circle cx="11" cy="16" r="10" fill="#9cc36f" stroke="#5d8240" stroke-width="2"/>
-  <path d="M11 16m-6.5 0a6.5 6.5 0 1 0 6.5-6.5M11 16m-3 0a3 3 0 1 0 3-3" fill="none" stroke="#5d8240" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+/** Mischwagen (Futtermischwagen mit Schnecke) für Gruppen mit Mischration */
+export const MIXER_ICON = `<svg class="feed-icon" viewBox="0 0 64 64" aria-hidden="true">
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M20 46 L4 50" stroke="#e8962a" stroke-width="4.5" fill="none"/>
+    <path d="M10 49 L10 57 M7 57 L13 57" stroke="#e8962a" stroke-width="4" fill="none"/>
+    <rect x="17" y="43" width="30" height="6" rx="1.5" fill="#6b6b6b" stroke="#3a3a3a" stroke-width="2"/>
+    <path d="M9 13 L55 13 L47 44 L17 44 Z" fill="#e2463b" stroke="#7a1d17" stroke-width="2.5"/>
+    <path d="M9 13 Q32 9 55 13" fill="none" stroke="#7a1d17" stroke-width="2.5"/>
+    <rect x="28" y="14" width="8" height="29" fill="#a52a22"/>
+    <path d="M32 12 L32 43" stroke="#4a4a4a" stroke-width="2.5"/>
+    <path d="M27 19 Q32 15.5 37 20 M27 25 Q32 21.5 37 26 M27 31 Q32 27.5 37 32 M27 37 Q32 33.5 37 38" stroke="#a8a8a8" stroke-width="2.4" fill="none"/>
+    <path d="M47 31 L53 31 L52 37 L46 37 Z" fill="#e2463b" stroke="#7a1d17" stroke-width="2"/>
+    <circle cx="36" cy="52" r="7.5" fill="#2e2e2e" stroke="#1a1a1a" stroke-width="2"/>
+    <circle cx="36" cy="52" r="3" fill="#9aa3ad"/>
+    <g fill="#c9a227" stroke="#7d6410" stroke-width="1.2">
+      <circle cx="54" cy="41" r="2.2"/><circle cx="57" cy="46" r="2.6"/><circle cx="53.5" cy="49.5" r="2.2"/>
+      <circle cx="58.5" cy="53" r="2.6"/><circle cx="54" cy="56" r="2.4"/><circle cx="59.5" cy="58.5" r="2"/>
+    </g>
+  </g>
+</svg>`;
+
+/** Rund- und Quaderballen für Ballen frei */
+export const BALE_ICON = `<svg class="feed-icon" viewBox="0 0 64 64" aria-hidden="true">
+  <g stroke="#2c5520" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M28 17 L54 13 L60 18 L60 46 L34 50 L28 45 Z" fill="#5e9a43"/>
+    <path d="M28 17 L34 22 L60 18 M34 22 L34 50" fill="none"/>
+    <path d="M47 20 L47 48 M34 37 L60 33.5" fill="none" stroke-width="1.8"/>
+    <path d="M14 19 C4 19 4 53 14 53 L30 53 L30 19 Z" fill="#6fae50"/>
+    <ellipse cx="30" cy="36" rx="12" ry="17" fill="#7cbb5c"/>
+    <path d="M10 26 C8 32 8 40 10 46 M17 21 C14 28 14 44 17 51" fill="none" stroke-width="1.8"/>
+    <path d="M30 26 C26 27 24 32 25 37 C26 42 31 45 34 41 C36.5 38 34.5 33 31 34" fill="none" stroke-width="1.8"/>
+  </g>
+</svg>`;
 
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const kg1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
@@ -30,7 +58,7 @@ export function renderQuickStart(info) {
     const due = s?.dueAt && Date.parse(s.dueAt) <= info.nowMs;
     const sub = [g.rationName ?? 'keine gültige Ration', s ? `zuletzt ${when(s.at)}` : 'noch nie gefüttert', s?.dueAt ? dueText(s.dueAt, info.nowMs) : ''].filter(Boolean).join(' · ');
     return `<button class="quick-row ${due ? 'due' : ''}" data-action="open-setup" data-id="${esc(g.id)}">
-      <span class="q-icon" aria-hidden="true">🍽️</span><span class="q-main"><strong>${esc(g.name)}</strong><span class="muted small">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
+      <span class="q-icon" aria-hidden="true">${MIXER_ICON}</span><span class="q-main"><strong>${esc(g.name)}</strong><span class="muted small">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
   }).join('');
   const bales = info.onDemand
     ? `<button class="quick-row" data-action="start-bales">
