@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.44.2', date: '2026-11-29', items: [
+    'Die Zurück-Geste in Lager, Verlauf oder Stammdaten führt zur Startseite, statt die App neu zu laden.',
+  ] },
   { version: '0.44.1', date: '2026-11-29', items: [
     'Startseite: Alle Kacheln führen weiter: „Rationen ›“, „Verlauf ›“, Reichweiten antippen öffnet das Lager.',
     'Die Kurve der Futteraufnahme öffnet die Analyse mit vorgelegt und gefressen für die Gruppe.',

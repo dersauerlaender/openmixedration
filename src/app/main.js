@@ -2057,6 +2057,10 @@ function fabActions() {
 
 /** @param {import('./shell.js').TabKey} tab */
 function switchTab(tab) {
+  // Die Bereiche außer „Füttern“ liegen einen Schritt im Verlauf über der Startseite: Die Zurück-Geste führt dann
+  // zur Startseite statt aus der App. Zwischen den übrigen Bereichen bleibt es bei einem Eintrag.
+  if (state.tab === 'feed' && tab !== 'feed' && !state.view) history.pushState({ omrTab: true }, '');
+  else if (tab === 'feed' && state.tab !== 'feed' && !state.view && history.state?.omrTab) history.back();
   state.tab = tab;
   state.fabOpen = false;
   window.scrollTo(0, 0);

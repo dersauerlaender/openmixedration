@@ -152,6 +152,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-dialog=ok]');
     await page.waitFor("document.querySelector('[data-action=open-setup]')", 'zurück auf dem Startbildschirm');
 
+    // Zurück-Geste aus einem anderen Bereich führt zur Startseite, nicht aus der App
+    await page.click('[data-tab=stock]');
+    await page.evaluate('history.back()');
+    await page.waitFor("document.querySelector('[data-tab=feed]')?.classList.contains('active') && document.querySelector('[data-action=open-setup]')", 'Startseite nach Zurück');
+
     // Lager: Abbuchung und Reichweite aus einem Tag
     await page.click('[data-tab=stock]');
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Lager');

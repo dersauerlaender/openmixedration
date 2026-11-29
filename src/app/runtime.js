@@ -226,8 +226,10 @@ export function goBackTimes(n) {
 }
 
 window.addEventListener('popstate', () => {
-  if (state.fabOpen) state.fabOpen = false;
-  else if (state.view) state.view = viewStack.pop() ?? null;
+  state.fabOpen = false;
+  if (state.view) state.view = viewStack.pop() ?? null;
+  // Zurück aus einem anderen Bereich (Lager, Verlauf, Stammdaten): zur Startseite
+  else if (state.tab !== 'feed') state.tab = 'feed';
   hooks.render();
   window.scrollTo(0, 0);
 });
