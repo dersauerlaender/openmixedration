@@ -6,6 +6,7 @@ const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(
 
 const PROVIDER_LABELS = { 'open-meteo': 'Open-Meteo', 'bright-sky': 'Bright Sky (DWD)' };
 const fmt1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
+const fmt2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
 const fmtCoord = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(x);
 
 /** Karte in den Einstellungen @param {{settings:any, fetchedAt?:string, error?:string}} st */
@@ -20,6 +21,22 @@ export function renderWeatherCard(st) {
     <p class="small">${line}</p>
     <button class="secondary big" data-action="weather-open">Einrichten</button>
   </section>`;
+}
+
+const hhmm = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
+/** Ergebnis des Testknopfs @param {any} t */
+function renderTestResult(t) {
+  if (!t || t.loading) return '';
+  if (t.error) return `<div class="message error">${esc(t.error)}</div>`;
+  const c = t.check;
+  const l = c.latest;
+  const w = c.last24;
+  const parts = (/** @type {any} */ x, /** @type {boolean} */ hour) => [`${fmt1(x.precipitationMm)} mm Regen`,
+    x.et0Mm !== null ? `${hour ? fmt2(x.et0Mm) : fmt1(x.et0Mm)} mm Verdunstung` : '',
+    hour ? (x.sunshineMin !== null ? `${Math.round(x.sunshineMin)} min Sonne` : '') : (x.sunshineH !== null ? `${fmt1(x.sunshineH)} h Sonne` : '')].filter(Boolean).join(' · ');
+  const rows = l ? `<p class="small"><strong>Stunde bis ${esc(hhmm(l.at))}:</strong> ${parts(l, true)}<br><strong>Letzte 24 h:</strong> ${parts(c.last24, false)}</p>` : '';
+  return `<div class="message ${c.warnings.length ? 'reminder' : 'ok'}"><span>${c.warnings.length ? c.warnings.map(esc).join('<br>') : '✓ Verbindung in Ordnung, Werte plausibel.'}</span></div>${rows}`;
 }
 
 /** Einstellungsseite @param {any} draft @param {string[]} problems */
@@ -39,6 +56,8 @@ export function renderWeatherSettings(draft, problems) {
       <label class="input"><span class="label">Länge</span><input data-bind="longitude" data-type="number" type="text" inputmode="decimal" value="${num(draft.longitude)}"></label>
     </div>
     <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>
+    <button class="secondary" data-action="weather-test" ${draft.test?.loading ? 'disabled' : ''}>${draft.test?.loading ? 'Frage ab …' : '🔎 Abfrage testen'}</button>
+    ${renderTestResult(draft.test)}
     <p class="muted small">An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.</p>` : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
     <button class="primary big" data-action="weather-save">Speichern</button>

@@ -110,7 +110,7 @@ import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
-import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather } from './weather-actions.js';
+import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
 import { confirmDialog } from './dialog.js';
@@ -978,6 +978,7 @@ function handle(el) {
     case 'weather-provider': return update(() => { if (state.view?.kind === 'weather') state.view.draft.provider = el.dataset.value; });
     case 'weather-open': return update(() => openView({ kind: 'weather', draft: { provider: 'open-meteo', ...weatherSettings() }, problems: [] }));
     case 'weather-locate': return locateForWeather();
+    case 'weather-test': return testWeather();
     case 'weather-save': return update(saveWeatherSettings);
     case 'install': return promptInstall().then((text) => update(() => { state.message = text; }));
     case 'check-update': return runUpdateCheck(true);

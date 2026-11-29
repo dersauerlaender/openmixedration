@@ -134,3 +134,24 @@ export function weatherWindow(events, now) {
   const floor = new Date(Date.parse(now) - MAX_WINDOW_MS).toISOString();
   return { since: last > floor ? last : floor, until: now };
 }
+
+/**
+ * Prüfung der Verbindung: letzte vergangene Stunde, Summen der letzten 24 h und Warnungen bei fehlenden oder
+ * unplausiblen Werten (für den Testknopf in den Einstellungen).
+ * @param {WeatherHour[]} series @param {string} now
+ */
+export function weatherCheck(series, now) {
+  const past = series.filter((h) => h.at <= now);
+  const latest = past.reduce((/** @type {WeatherHour|null} */ m, h) => (!m || h.at > m.at ? h : m), null);
+  const last24 = weatherBetween(series, new Date(Date.parse(now) - 24 * 3600e3).toISOString(), now);
+  /** @type {string[]} */
+  const warnings = [];
+  if (!latest) warnings.push('Der Dienst liefert keine Stundenwerte für diesen Standort.');
+  else {
+    const ageH = (Date.parse(now) - Date.parse(latest.at)) / 3600e3;
+    if (ageH > 3) warnings.push(`Die neuesten Werte sind ${Math.floor(ageH)} Stunden alt – Daten veraltet.`);
+  }
+  if (past.some((h) => h.precipitationMm < 0 || h.precipitationMm > 80)) warnings.push('Unplausibler Niederschlag (unter 0 oder über 80 mm in einer Stunde).');
+  if (past.some((h) => (h.sunshineMin ?? 0) < 0 || (h.sunshineMin ?? 0) > 60 || (h.et0Mm ?? 0) < 0 || (h.et0Mm ?? 0) > 2)) warnings.push('Unplausible Sonnenscheindauer oder Verdunstung.');
+  return { latest, last24, warnings };
+}

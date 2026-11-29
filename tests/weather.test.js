@@ -95,3 +95,19 @@ test('weatherWindow: seit der letzten Fütterung, höchstens 14 Tage zurück', (
   assert.deepEqual(weatherWindow([feeding('a', '2026-10-01T06:00:00.000Z')], '2026-11-29T10:00:00.000Z'),
     { since: '2026-11-15T10:00:00.000Z', until: '2026-11-29T10:00:00.000Z' });
 });
+
+import { weatherCheck } from '../src/core/index.js';
+
+test('weatherCheck: letzte 24 h, letzte Stunde und Plausibilität', () => {
+  const hours = Array.from({ length: 30 }, (_, i) => ({ at: new Date(Date.parse('2026-11-28T06:00:00.000Z') + i * 3600e3).toISOString(), precipitationMm: i === 25 ? 1.2 : 0, et0Mm: 0.02, sunshineMin: 0 }));
+  const c = weatherCheck(hours, '2026-11-29T10:30:00.000Z');
+  assert.equal(c.latest?.at, '2026-11-29T10:00:00.000Z');
+  close(c.last24.precipitationMm, 1.2);
+  assert.equal(c.last24.hours, 24);
+  assert.deepEqual(c.warnings, []);
+  // Keine Daten, veraltet, unplausible Werte
+  assert.match(weatherCheck([], '2026-11-29T10:30:00.000Z').warnings[0], /keine Stundenwerte/);
+  assert.match(weatherCheck(hours.slice(0, 10), '2026-11-29T10:30:00.000Z').warnings.join(), /veraltet|Stunden alt/);
+  const odd = hours.map((h, i) => (i === 28 ? { ...h, precipitationMm: 120, sunshineMin: 90 } : h));
+  assert.equal(weatherCheck(odd, '2026-11-29T10:30:00.000Z').warnings.length, 2);
+});

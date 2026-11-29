@@ -1,7 +1,7 @@
 // Wetter-Hinweise: Einstellungen dieses Geräts, Abruf beim offenen Dienst, Zwischenspeicher in localStorage.
 // Abgerufen wird nur, wenn der Nutzer es eingeschaltet hat; übertragen werden nur Koordinaten und Zeitraum.
 
-import { weatherRequestUrl, parseWeather, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
+import { weatherCheck, weatherRequestUrl, parseWeather, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
 import { localKey } from './settings.js';
 import { state, now, currentStock, render, goBack, update } from './runtime.js';
 
@@ -88,4 +88,23 @@ export function locateForWeather() {
     () => update(() => { state.message = 'Standort nicht verfügbar. Bitte Breite und Länge eintragen.'; }),
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 3600000 },
   );
+}
+
+/** Testknopf: mit den eingegebenen (noch nicht gespeicherten) Angaben die letzten 24 h abrufen und prüfen */
+export function testWeather() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'weather') return;
+  const d = v.draft;
+  const s = { enabled: true, provider: d.provider ?? 'open-meteo', latitude: d.latitude, longitude: d.longitude };
+  const problems = validateWeatherSettings(s);
+  if (problems.length) return update(() => { v.draft.test = { error: problems.join(' ') }; });
+  const to = now();
+  update(() => { v.draft.test = { loading: true }; });
+  fetch(weatherRequestUrl(s, new Date(Date.parse(to) - 26 * 3600e3).toISOString(), to))
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`Der Dienst antwortet mit Fehler ${res.status}.`);
+      const check = weatherCheck(parseWeather(s.provider, await res.json()), now());
+      update(() => { v.draft.test = { check }; });
+    })
+    .catch((err) => update(() => { v.draft.test = { error: err instanceof TypeError ? 'Keine Verbindung zum Wetterdienst (offline oder blockiert).' : err instanceof Error ? err.message : String(err) }; }));
 }
