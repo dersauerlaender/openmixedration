@@ -344,6 +344,13 @@ Gras geladen, fragt die App, ob die folgenden Futtermittel im gleichen Verhältn
 dieselbe Ration, nur mit mehr Menge. Vor dem Entladen fragt die App, ob das Mehr der Hauptgruppe gefüttert wird oder
 als Rest übrig bleibt (Reste wie beim Rest im Wagen); die Entladeziele passen sich entsprechend an.
 
+**Archiv und Storno von Stammdaten:** Unter Stammdaten → Archiv steht alles Archivierte mit „Wiederherstellen“,
+dazu Rationen, deren Gruppen alle archiviert sind (zum Archivieren). Ein Futtermittel lässt sich archivieren, sobald
+es nur noch in archivierten Rationen oder in Rationen archivierter Gruppen steht. Im Protokoll öffnet jeder
+Eintrag außer Fütterungen eine Eintragsansicht; Stammdaten-Änderungen (außer Gerätename), Aktionen am Rest im Wagen,
+Ballenzählung, TS-Messung, Verwurf, Inventur und Preisänderung lassen sich dort stornieren (`entry.voided`). Eine
+stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davor.
+
 
 ## Technische Architektur
 

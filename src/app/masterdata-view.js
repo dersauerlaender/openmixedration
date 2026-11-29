@@ -1,6 +1,6 @@
 // Stammdaten-Ansichten: Futtermittel und Futtergruppen. Nur Darstellung; Prüfen und Speichern im Kern bzw. in main.js.
 
-import { activeEntities, categoryPath } from '../core/index.js';
+import { archivedEntities, activeEntities, categoryPath } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent } from './format.js';
 
@@ -24,6 +24,7 @@ export function renderMasterMenu(master) {
         ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
         ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
         ${row('storages', 'Lagerorte', activeEntities(master.storage).length, 'Silos, Ballenlager, Behälter')}
+        ${row('archive', 'Archiv', archivedEntities(master).length, 'Archiviertes ansehen und wiederherstellen')}
       </div>
     </section>`;
 }
@@ -169,4 +170,26 @@ export function renderCategoryForm(draft, info) {
       <button class="primary big" data-action="save-category">Speichern</button>
       ${info.isNew ? '' : `<button class="secondary big" data-action="archive-category" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
     </section>`;
+}
+
+const ENTITY_LABEL = { feed: 'Futtermittel', feedCategory: 'Kategorie', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort' };
+
+/** Archiv: alles Archivierte mit Wiederherstellen @param {MasterData} master */
+export function renderArchive(master) {
+  const items = archivedEntities(master);
+  const groupNames = (/** @type {any} */ r) => [r.groupId, ...(r.coGroups ?? []).map((/** @type {any} */ c) => c.groupId)].map((g) => master.feedGroup[g]?.name).filter(Boolean).join(', ');
+  const rows = items.map((x) => {
+    const label = ENTITY_LABEL[/** @type {keyof typeof ENTITY_LABEL} */ (x.entity)];
+    if (x.reason === 'groupArchived') {
+      return `<div class="list-row"><span>${esc(x.name)}<br><span class="muted small">${label} · Gruppe ${esc(groupNames(master.ration[x.id]))} ist archiviert</span></span>
+        <button class="secondary" data-action="archive-entity" data-entity="ration" data-id="${esc(x.id)}">Archivieren</button></div>`;
+    }
+    return `<div class="list-row"><span>${esc(x.name)}<br><span class="muted small">${label}</span></span>
+      <button class="secondary" data-action="restore-entity" data-entity="${esc(x.entity)}" data-id="${esc(x.id)}">Wiederherstellen</button></div>`;
+  }).join('');
+  return `<section class="card">
+    <h2>Archiv</h2>
+    <div class="list">${rows || '<p class="muted">Nichts archiviert.</p>'}</div>
+    <p class="muted small">Archiviertes bleibt in alten Fütterungen und Auswertungen erhalten, erscheint aber nicht mehr zur Auswahl. Einzelne Änderungen lassen sich auch im Protokoll stornieren.</p>
+  </section>`;
 }

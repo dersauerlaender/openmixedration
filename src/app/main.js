@@ -94,6 +94,7 @@ import {
   unloadAmounts,
   feedingGroupShares,
   carryOverGroups,
+  canVoidEntry,
   restConsumers,
   baleBatchStats,
   buildBaleFeedingPayload,
@@ -114,7 +115,7 @@ import { bar, toggleBarLabel } from './bar.js';
 import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 import { folderSyncSupported, pickFolder, folderPermission, syncWithFolder } from './folder-sync.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
-import { renderJournal, renderJournalList } from './journal-view.js';
+import { renderJournal, renderJournalList, renderEntry } from './journal-view.js';
 import { PRESETS } from './report-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
@@ -123,7 +124,7 @@ import { renderWithdrawalQuestion, batchName, renderStockTab, renderBatchForm, r
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
-import { renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
+import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
 import { formatKg, formatKgRange, formatPercent, formatTarget, parseInput, formatDate, formatStock, devBadge } from './format.js';
@@ -201,6 +202,8 @@ let feeds = {};
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
  *   | {kind:'discard', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
+ *   | {kind:'archive'}
+ *   | {kind:'entry', id:string}
  *   | {kind:'wipe', draft:{confirm:string}, problems:string[]}
  *   | {kind:'bales', draft:any, problems:string[]}
  *   | {kind:'bale-count', draft:any, problems:string[]}
@@ -1344,6 +1347,9 @@ function handle(el) {
     case 'discard-reason': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.reason = el.dataset.value; });
     case 'save-discard': return saveDiscard();
     case 'open-view': return update(() => openView(/** @type {any} */ ({ kind: el.dataset.view })));
+    case 'journal-entry': return update(() => openView({ kind: 'entry', id: el.dataset.id ?? '' }));
+    case 'void-entry': return voidEntry();
+    case 'restore-entity': case 'archive-entity': return setArchived(/** @type {any} */ (el.dataset.entity), el.dataset.id ?? '', action === 'archive-entity');
     case 'show-archived': return update(() => { state.view = { kind: 'feeds', showArchived: true }; });
     case 'new-feed': return update(() => openView({ kind: 'feed', draft: { stockTracked: true }, problems: [] }));
     case 'edit-feed': return update(() => { const f = state.master.feed[el.dataset.id ?? '']; openView({ kind: 'feed', id: f.id, draft: { ...f }, problems: [] }); });
@@ -2394,11 +2400,36 @@ async function saveGroup() {
 }
 
 /** @param {'feed'|'feedGroup'} entity @param {boolean} archived */
+/** Archivieren oder wiederherstellen aus dem Archiv @param {import('../core/masterdata.js').MasterDataEntity} entity @param {string} id @param {boolean} archived */
+async function setArchived(entity, id, archived) {
+  const before = state.master[entity]?.[id];
+  if (!before) return;
+  try {
+    await saveMasterData(entity, before, { ...before, archived: archived || undefined });
+    await reloadEvents();
+    update(() => { state.message = `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`; });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
+}
+
+/** Eintrag aus dem Protokoll stornieren */
+async function voidEntry() {
+  const v = state.view;
+  if (v?.kind !== 'entry') return;
+  const event = state.events.find((e) => e.id === v.id);
+  if (!event || !canVoidEntry(event, state.events)) return;
+  const reason = prompt('Diesen Eintrag stornieren? Grund (optional):', '');
+  if (reason === null) return;
+  await recordEvent(EVENT_TYPES.entryVoided, { eventId: event.id, reason: reason.trim() || undefined });
+  update(() => { state.message = 'Eintrag storniert.'; });
+}
+
 async function archive(entity, archived) {
   const v = state.view;
   if (!v || !('id' in v) || !v.id) return;
   const before = state.master[entity][v.id];
-  if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id).length) return;
+  if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).length) return;
   const after = { ...before, archived: archived || undefined };
   await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
@@ -2559,7 +2590,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2582,8 +2613,16 @@ function renderView() {
   }
   if (v?.kind === 'feeds') return renderFeedList(state.master, !!v.showArchived);
   if (v?.kind === 'feed') {
-    const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id).map((r) => r.name) : [];
+    const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).map((r) => r.name) : [];
     return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+  }
+  if (v?.kind === 'archive') return renderArchive(state.master);
+  if (v?.kind === 'entry') {
+    const event = state.events.find((e) => e.id === v.id);
+    if (!event) return '<p class="muted">Nicht gefunden.</p>';
+    const category = journalEntries(state.events).find((x) => x.event.id === v.id)?.category ?? '';
+    const voidedBy = state.events.find((e) => e.type === EVENT_TYPES.entryVoided && e.payload.eventId === v.id);
+    return renderEntry(event, { master: state.master, byId: new Map(state.events.map((e) => [e.id, e])), ownDeviceId: state.deviceId, category, canVoid: canVoidEntry(event, state.events), voidedBy });
   }
   if (v?.kind === 'wipe') return renderWipe(v.draft, { eventCount: state.events.length, backup: backupInfo(), problems: v.problems, folder: !!folder.handle });
   if (v?.kind === 'bales') return renderBaleFeedingForm(v.draft, { groups: activeEntities(state.master.feedGroup), batches: baleBatchInfos(), problems: v.problems });

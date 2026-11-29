@@ -98,10 +98,14 @@ export function renderJournalList(entries, info) {
     const d = describe(x, info.master, info.byId);
     const who = deviceName(info.master, x.event.deviceId, info.ownDeviceId);
     if (q && !`${d.title} ${d.detail} ${who}`.toLocaleLowerCase('de').includes(q)) continue;
-    rows.push(`<${d.action ? `button class="journal-row" data-action="${d.action}" data-id="${esc(d.actionId ?? '')}"` : 'div class="journal-row"'}>
+    // Fütterungen öffnen ihre eigene Ansicht (mit Storno), alles andere die Eintragsansicht (öffnen, stornieren)
+    const feeding = x.event.type.startsWith('feeding.');
+    const action = feeding ? d.action : 'journal-entry';
+    const actionId = feeding ? d.actionId : x.event.id;
+    rows.push(`<${action ? `button class="journal-row" data-action="${action}" data-id="${esc(actionId ?? '')}"` : 'div class="journal-row"'}>
       <span class="j-main"><strong>${esc(d.title)}</strong>${d.detail ? ` · ${esc(d.detail)}` : ''}</span>
       <span class="j-sub muted small">${esc(dateTime(x.event.occurredAt))} · ${esc(who)}</span>
-    </${d.action ? 'button' : 'div'}>`);
+    </${action ? 'button' : 'div'}>`);
     if (rows.length >= info.limit) break;
   }
   return rows.length
@@ -127,4 +131,23 @@ export function renderJournal(f, info) {
       <label class="input"><span class="label">Suchen</span><input type="search" data-journal="q" value="${esc(f.q)}" placeholder="z. B. Gras, Schimmel, Stall-PC"></label>
     </section>
     <section class="card"><h2>${info.count} ${info.count === 1 ? 'Eintrag' : 'Einträge'}</h2><div class="journal" id="journal-list">${info.list}</div></section>`;
+}
+
+/**
+ * Ein Eintrag aus dem Protokoll: was, wann, welches Gerät; öffnen und stornieren.
+ * @param {any} event @param {{master: MasterData, byId: Map<string, any>, ownDeviceId: string, category: string, canVoid: boolean, voidedBy?: any}} info
+ */
+export function renderEntry(event, info) {
+  const d = describe({ event, category: info.category }, info.master, info.byId);
+  return `<section class="card">
+    <h2>${esc(d.title)}</h2>
+    ${d.detail ? `<p>${esc(d.detail)}</p>` : ''}
+    <p class="muted small">${esc(dateTime(event.occurredAt))} · ${esc(deviceName(info.master, event.deviceId, info.ownDeviceId))}</p>
+    ${info.voidedBy ? `<p class="message">Storniert am ${esc(dateTime(info.voidedBy.occurredAt))}${info.voidedBy.payload.reason ? ` · ${esc(info.voidedBy.payload.reason)}` : ''}</p>` : ''}
+    <div class="form">
+      ${d.action ? `<button class="secondary big" data-action="${d.action}" data-id="${esc(d.actionId ?? '')}">Öffnen</button>` : ''}
+      ${info.canVoid ? '<button class="secondary big danger" data-action="void-entry">Stornieren</button>' : ''}
+    </div>
+    ${info.canVoid ? '<p class="muted small">Storno nimmt nur diesen Eintrag zurück; der Stand davor gilt wieder. Der Eintrag bleibt im Protokoll, mit dem Storno dazu.</p>' : ''}
+  </section>`;
 }

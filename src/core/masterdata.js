@@ -84,7 +84,9 @@ const byRecorded = (a, b) => (a.recordedAt < b.recordedAt ? -1 : a.recordedAt > 
 export function projectMasterData(events) {
   /** @type {any} */
   const data = Object.fromEntries(MASTER_DATA_ENTITIES.map((e) => [e, {}]));
-  const relevant = events.filter((e) => e.type === 'masterdata.changed').sort(byRecorded);
+  // Stornierte Änderungen zählen nicht: dann gilt wieder der Stand davor
+  const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  const relevant = events.filter((e) => e.type === 'masterdata.changed' && !voided.has(e.id)).sort(byRecorded);
   for (const event of relevant) {
     const { entity, entityId, changes } = /** @type {MasterDataPayload} */ (event.payload);
     if (!data[entity]) continue; // unbekannte Art aus einer neueren Version: nicht anfassen
@@ -174,8 +176,10 @@ export function activeRation(rations, groupId, date) {
  * @param {Record<string, import('./types.js').Ration & {archived?:boolean}>} rations
  * @param {string} feedId
  */
-export function rationsUsingFeed(rations, feedId) {
-  return activeEntities(rations).filter((r) =>
+export function rationsUsingFeed(rations, feedId, groups) {
+  // Rationen, deren Gruppen alle archiviert sind, werden nicht mehr gefüttert
+  const live = (/** @type {any} */ r) => !groups || rationGroupIds(r).some((g) => groups[g] && !groups[g].archived);
+  return activeEntities(rations).filter(live).filter((r) =>
     r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId))),
   );
 }
@@ -303,4 +307,34 @@ export function moveInOrder(order, id, dir) {
   const out = [...order];
   [out[i], out[j]] = [out[j], out[i]];
   return out;
+}
+
+/**
+ * Alles Archivierte zum Wiederherstellen; Rationen auch, wenn alle ihre Gruppen archiviert sind.
+ * @param {any} master
+ * @returns {{entity:string, id:string, name:string, reason:'archived'|'groupArchived'}[]}
+ */
+export function archivedEntities(master) {
+  /** @type {{entity:string, id:string, name:string, reason:'archived'|'groupArchived'}[]} */
+  const out = [];
+  for (const entity of ['feed', 'feedCategory', 'feedGroup', 'ration', 'storage']) {
+    const all = Object.values(master[entity] ?? {}).sort((/** @type {any} */ a, /** @type {any} */ b) => String(a.name).localeCompare(String(b.name), 'de'));
+    for (const x of /** @type {any[]} */ (all)) {
+      if (x.archived) out.push({ entity, id: x.id, name: x.name, reason: 'archived' });
+      else if (entity === 'ration' && rationGroupIds(x).length && rationGroupIds(x).every((g) => master.feedGroup?.[g]?.archived)) out.push({ entity, id: x.id, name: x.name, reason: 'groupArchived' });
+    }
+  }
+  return out;
+}
+
+const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged']);
+
+/**
+ * Kann dieser Eintrag storniert werden? Nicht doppelt, kein Storno eines Stornos, Gerätenamen nicht.
+ * @param {any} event @param {any[]} events
+ */
+export function canVoidEntry(event, events) {
+  if (!VOIDABLE.has(event.type)) return false;
+  if (event.type === 'masterdata.changed' && event.payload.entity === 'device') return false;
+  return !events.some((e) => e.type === 'entry.voided' && e.payload.eventId === event.id);
 }
