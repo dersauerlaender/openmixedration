@@ -531,16 +531,24 @@ function renderOnDemandCard() {
   const groups = onDemandGroups();
   if (!groups.length) return '';
   const history = feedingHistory(state.events).filter((h) => !h.voided);
-  const rows = groups.map((g) => {
+  // Gruppen mit derselben letzten Vorlage zusammenfassen: eine Zeile je Vorlage
+  /** @type {Map<string, {last:any, names:string[]}>} */
+  const byLast = new Map();
+  for (const g of groups) {
     const last = history.find((h) => (h.payload.groups ?? [{ groupId: h.payload.groupId }]).some((/** @type {any} */ x) => x.groupId === g.id));
-    const since = last ? Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000) : null;
-    return `<div class="list-row"><span>${esc(g.name)} <span class="muted small">· ${g.animalCount} Tiere</span><br>
-      <span class="muted small">${last ? `zuletzt ${esc(new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(last.event.occurredAt)))} · läuft seit ${since} h` : 'noch keine Vorlage'}</span></span></div>`;
+    const key = last?.event.id ?? '';
+    const x = byLast.get(key) ?? { last, names: [] };
+    x.names.push(g.name);
+    byLast.set(key, x);
+  }
+  const fmt = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+  const lines = [...byLast.values()].map(({ last, names }) => {
+    const when = last ? `${fmt(last.event.occurredAt)} · seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h` : 'noch keine Vorlage';
+    return `<span class="od-line"><strong>${esc(names.join(', '))}</strong> <span class="muted">${esc(when)}</span></span>`;
   }).join('');
-  return `<section class="card">
-    <h2>Ballen nach Bedarf</h2>
-    <div class="list">${rows}</div>
-    <button class="primary big" data-action="start-bales">Ballen vorlegen</button>
+  return `<section class="card od-card">
+    <div class="od-head"><h2>Ballen nach Bedarf</h2><button class="primary" data-action="start-bales">Vorlegen</button></div>
+    <div class="od-lines small">${lines}</div>
   </section>`;
 }
 
@@ -2291,6 +2299,18 @@ app.addEventListener('input', (ev) => {
   if (hint && g.inputFmKg !== undefined && animals > 0) hint.textContent = `≈ ${formatKg(g.inputFmKg / animals)} FM je Tier und Tag`;
 });
 
+// Auswahlfeld „＋ Neu …“: Futtermittel oder Lagerort anlegen, danach zurück und gleich ausgewählt
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  if (el.value !== '__new' || !el.dataset.new) return;
+  ev.stopImmediatePropagation();
+  const v = state.view;
+  const field = el.dataset.bind ?? '';
+  el.value = v && 'draft' in v ? (/** @type {any} */ (v).draft[field] ?? '') : '';
+  pendingSelect = { field, id: '' };
+  update(() => openView(el.dataset.new === 'feed' ? { kind: 'feed', draft: { stockTracked: true }, problems: [] } : { kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
+}, true);
+
 // Ballen vorlegen: Gruppen an/aus, Gewicht und Verwurf je Charge
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -2537,9 +2557,13 @@ async function archive(entity, archived) {
  * @param {import('../core/masterdata.js').MasterDataEntity} entity
  * @param {any} before @param {any} after @param {View} nextView (nur Dokumentation: zurück geht es über den Ansichtsstapel) @param {string} okText
  */
+/** Nach „＋ Neu …“ aus einem Auswahlfeld: das neue Objekt dort auswählen @type {{field:string, id:string}|null} */
+let pendingSelect = null;
+
 async function commitMasterData(entity, before, after, nextView, okText) {
   try {
     const changed = await saveMasterData(entity, before, after);
+    if (pendingSelect && !before) pendingSelect.id = after.id;
     await reloadEvents();
     state.message = changed ? okText : 'Keine Änderung.';
     goBack();
@@ -2778,6 +2802,10 @@ function renderView() {
     const hasStock = !!v.id && (currentStock().storages[v.id]?.remainingFmKg ?? 0) > 0.5;
     const stockBlock = hasStock ? renderStockBlock(Object.values(currentStock().batches).filter((b) => b.storageId === v.id && b.remainingFmKg > 0.5), state.master, 'Der Lagerort') : '';
     return renderStorageForm(v.draft, { isNew: !v.id, problems: v.problems, hasStock, stockBlock });
+  }
+  if (v?.kind === 'batch-new' && pendingSelect) {
+    if (pendingSelect.id) v.draft[pendingSelect.field] = pendingSelect.id;
+    pendingSelect = null;
   }
   if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
   if (v?.kind === 'batch') {

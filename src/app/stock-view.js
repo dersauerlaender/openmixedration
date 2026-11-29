@@ -136,9 +136,9 @@ export function renderBatchForm(draft, info) {
       ${problemList(info.problems)}
       <div class="form">
         <label class="input"><span class="label">Futtermittel</span>
-          <select data-bind="feedId" data-rerender><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
+          <select data-bind="feedId" data-rerender data-new="feed"><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">＋ Neues Futtermittel …</option></select></label>
         <label class="input"><span class="label">Lagerort</span>
-          <select data-bind="storageId"><option value="">wählen …</option>${storages.map((s) => `<option value="${esc(s.id)}" ${s.id === draft.storageId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+          <select data-bind="storageId" data-new="storage"><option value="">wählen …</option>${storages.map((s) => `<option value="${esc(s.id)}" ${s.id === draft.storageId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="__new">＋ Neuer Lagerort …</option></select></label>
         <div class="two">
           <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date ?? '')}"></label>
           <label class="input"><span class="label">Stückzahl (optional)</span><input data-bind="count" data-type="number" type="text" inputmode="numeric" value="${num(draft.count)}" placeholder="z. B. Ballen"></label>
