@@ -3,6 +3,7 @@
 
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { feedingsWithWagon } from './wagon.js';
+import { withOnDemandHours } from './bales.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
 
@@ -58,7 +59,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
   // Mit Gruppenfilter zählt jede Fütterung, an der die Gruppe beteiligt war, mit ihrem Anteil
   // Später entladene oder verworfene Reste und in andere Mischungen übernommene Reste eingerechnet
-  const feedings = feedingsWithWagon(events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
+  // Vorlagen nach Bedarf: Dauer bis zur nächsten Vorlage; noch offene zählen in der Menge, nicht je Tier und Tag
+  const feedings = withOnDemandHours(feedingsWithWagon(events), events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
   // Rückwirkend gültige TS-Messungen
   const measurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
   let dmAdjusted = false;
@@ -68,8 +70,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   /** @type {Record<string, {name:string, feedingCount:number, fmKg:number, dmKg:number, animalDays:number, fmPerAnimalDay:number|null, dmPerAnimalDay:number|null}>} */
   const byGroup = {};
   /** @type {Record<string, {fmKg:number, dmKg:number, animalDays:number}>} */
-  const byDay = Object.fromEntries(daysBetween(from, to).map((d) => [d, { fmKg: 0, dmKg: 0, animalDays: 0 }]));
+  const byDay = Object.fromEntries(daysBetween(from, to).map((d) => [d, { fmKg: 0, dmKg: 0, animalDays: 0, closedDmKg: 0 }]));
   let totalAnimalDays = 0;
+  /** @type {Record<string, number>} */ const closedDmByFeed = {};
   const totals = { fmKg: 0, dmKg: 0 };
   /** @type {number[]} */ const devFm = [];
   /** @type {number[]} */ const devDm = [];
@@ -91,6 +94,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     let dmKg = 0;
     let basisFm = 0;
     let basisDm = 0;
+    /** @type {Record<string, number>} TM je Futtermittel dieser Fütterung */
+    const feedingDm = {};
     // Mischsilo-Positionen auf die Futtermittel im Silo aufteilen
     /** @type {[string, number, {name?:string, dmFraction?:number}|undefined][]} */
     const parts = [];
@@ -110,6 +115,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       const f = (byFeed[feedId] ??= { name: snap?.name ?? feedId, fmKg: 0, dmKg: 0, dmShare: 0, dmPerAnimalDay: null });
       f.fmKg += fmPart;
       f.dmKg += dm;
+      feedingDm[feedId] = (feedingDm[feedId] ?? 0) + dm;
       fmKg += fmPart;
       dmKg += dm;
     }
@@ -117,16 +123,20 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     totals.dmKg += dmKg;
     // Tiertage der beteiligten (bzw. der gefilterten) Gruppen; Menge je Gruppe nach ihrem Anteil
     const involved = groupId ? shares.filter((g) => g.groupId === groupId) : shares;
-    const animalDays = involved.reduce((s, g) => s + g.animalCount * (g.hours / 24), 0);
+    const animalDays = involved.reduce((s, g) => s + (g.hours === null ? 0 : g.animalCount * (g.hours / 24)), 0);
+    // Anteil, für den die Dauer feststeht (nur der zählt je Tier und Tag)
+    const shareSum = involved.reduce((s, g) => s + g.share, 0);
+    const closed = shareSum > EPS ? involved.filter((g) => g.hours !== null).reduce((s, g) => s + g.share, 0) / shareSum : 1;
     totalAnimalDays += animalDays;
-    if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; byDay[day].animalDays += animalDays; }
+    for (const [feedId, f] of Object.entries(feedingDm)) (closedDmByFeed[feedId] = (closedDmByFeed[feedId] ?? 0) + f * closed);
+    if (byDay[day]) { byDay[day].fmKg += fmKg; byDay[day].dmKg += dmKg; byDay[day].animalDays += animalDays; byDay[day].closedDmKg += dmKg * closed; }
     // Ohne Filter: Anteil dieser Gruppe an der Fütterung; mit Filter ist fmKg/dmKg schon der Anteil
     for (const sh of involved) {
-      const g = (byGroup[sh.groupId] ??= { name: sh.groupName, feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null });
+      const g = (byGroup[sh.groupId] ??= /** @type {any} */ ({ name: sh.groupName, feedingCount: 0, fmKg: 0, dmKg: 0, animalDays: 0, fmPerAnimalDay: null, dmPerAnimalDay: null, closedFmKg: 0, closedDmKg: 0 }));
       g.feedingCount += 1;
       g.fmKg += basisFm * sh.share;
       g.dmKg += basisDm * sh.share;
-      g.animalDays += sh.animalCount * (sh.hours / 24);
+      if (sh.hours !== null) { g.animalDays += sh.animalCount * (sh.hours / 24); g.closedFmKg += basisFm * sh.share; g.closedDmKg += basisDm * sh.share; }
     }
 
     const t = p.totals ?? {};
@@ -137,13 +147,15 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       if (item.feedId && Number.isFinite(item.deviation)) (devByFeed[item.feedId] ??= []).push(Math.abs(item.deviation));
     }
   }
-  for (const f of Object.values(byFeed)) {
+  for (const [feedId, f] of Object.entries(byFeed)) {
     f.dmShare = totals.dmKg > EPS ? f.dmKg / totals.dmKg : 0;
-    f.dmPerAnimalDay = totalAnimalDays > EPS ? f.dmKg / totalAnimalDays : null;
+    f.dmPerAnimalDay = totalAnimalDays > EPS ? (closedDmByFeed[feedId] ?? 0) / totalAnimalDays : null;
   }
   for (const g of Object.values(byGroup)) {
-    g.fmPerAnimalDay = g.animalDays > EPS ? g.fmKg / g.animalDays : null;
-    g.dmPerAnimalDay = g.animalDays > EPS ? g.dmKg / g.animalDays : null;
+    const x = /** @type {any} */ (g);
+    g.fmPerAnimalDay = g.animalDays > EPS ? x.closedFmKg / g.animalDays : null;
+    g.dmPerAnimalDay = g.animalDays > EPS ? x.closedDmKg / g.animalDays : null;
+    delete x.closedFmKg; delete x.closedDmKg;
   }
 
   // Verluste: Verwurf und Inventurdifferenzen im Zeitraum (ohne Gruppenbezug)
@@ -179,7 +191,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     totals,
     byFeed,
     byGroup,
-    days: Object.entries(byDay).map(([date, v]) => ({ date, ...v, dmPerAnimalDay: v.animalDays > EPS ? v.dmKg / v.animalDays : null })),
+    days: Object.entries(byDay).map(([date, { closedDmKg, ...v }]) => ({ date, ...v, dmPerAnimalDay: v.animalDays > EPS ? closedDmKg / v.animalDays : null })),
     animalDays: totalAnimalDays,
     accuracy: {
       meanAbsDeviationFm: mean(devFm),

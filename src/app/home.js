@@ -8,7 +8,14 @@ const mainShare = (p) => { const s = feedingGroupShares(p); return (s.find((g) =
 
 /** kg TM je Tier und Tag einer Fütterung (Hauptgruppe) @param {any} p */
 const carriedDm = (p) => (p.carriedOver ?? []).reduce((s, c) => s + c.fmKg * (c.dmFraction ?? 0), 0);
-const dmPerAnimal = (p) => { const x = p.totals ? perAnimalDay((p.totals.actualDmKg + carriedDm(p)) * mainShare(p), p) : null; return x === null ? '' : `${formatKg(x)} TM/Tier`; };
+/** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
+const hoursText = (p) => (p.hours === null ? 'Dauer offen' : `${Math.round(p.hours)} h`);
+
+const dmPerAnimal = (p) => {
+  if (p.openEnded && p.hours === null) return 'läuft noch';
+  const x = p.totals ? perAnimalDay((p.totals.actualDmKg + carriedDm(p)) * mainShare(p), p) : null;
+  return x === null ? '' : `${formatKg(x)} TM/Tier`;
+};
 
 /** @param {unknown} text */
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
@@ -30,7 +37,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${p.animalCount} Tiere · ${p.hours} h · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
+      <span class="h-sub">${p.groups?.length > 1 ? `${p.groups.reduce((s, g) => s + (g.animalCount ?? 0), 0)} Tiere` : `${p.animalCount} Tiere`} · ${hoursText(p)} · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
       <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
@@ -69,7 +76,7 @@ export function renderFeedingDetail(entry, ui = {}) {
   return `
     <section class="card">
       <h2>${esc(p.rationName)}</h2>
-      <p class="muted">${esc(dateTime(occurredAt))} · ${p.animalCount} Tiere · ${p.hours} h · ${formatPercent(p.refusalAllowance)} Restfutter · ${event.payload.manual ? 'nachgetragen' : `${shovels} Eingaben`}${ui.device ? ` · erfasst auf ${esc(ui.device)}` : ''}</p>
+      <p class="muted">${esc(dateTime(occurredAt))} · ${p.animalCount} Tiere · ${hoursText(p)} · ${formatPercent(p.refusalAllowance)} Restfutter · ${event.payload.manual ? 'nachgetragen' : `${shovels} Eingaben`}${ui.device ? ` · erfasst auf ${esc(ui.device)}` : ''}</p>
       ${voided ? `<p class="message">Storniert am ${esc(dateTime(voided.occurredAt))}${voided.payload.reason ? `: ${esc(voided.payload.reason)}` : ''}</p>` : ''}
       ${last ? `<div class="message ${showOriginal ? '' : 'ok'}">${showOriginal ? '<strong>Original</strong>, so wie es ursprünglich gespeichert wurde.' : `Korrigiert am ${esc(dateTime(last.recordedAt))}${last.payload.reason ? `: ${esc(last.payload.reason)}` : ''}${corrections.length > 1 ? ` (${corrections.length} Korrekturen)` : ''}`}
         <button class="link" data-action="toggle-original">${showOriginal ? 'Gültige Fassung zeigen' : 'Original anzeigen'}</button></div>` : ''}

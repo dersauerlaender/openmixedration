@@ -12,7 +12,7 @@ const EPS = 1e-9;
 /**
  * @param {OmrEvent[]} events
  * @returns {Record<string, {batchId:string, feedId:string, storageId:string, storedCount:number, storedFmKg:number, fedCount:number,
- *   discardedCount:number, remainingCount:number, weighedBales:number, weighedFmKg:number, kgPerBale:number, basis:'weighed'|'stored'}>}
+ *   discardedCount:number, remainingCount:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, basis:'weighed'|'set'|'stored'}>}
  */
 export function baleBatchStats(events) {
   const voided = voidedIds(events);
@@ -36,10 +36,13 @@ export function baleBatchStats(events) {
       if (e.payload.fedCount > 0 && e.payload.fmKg > 0) { s.weighedBales += e.payload.fedCount; s.weighedFmKg += e.payload.fmKg; }
     }
     if (e.type === 'discard.recorded' && e.payload.count > 0) s.discardedCount += e.payload.count;
+    if (e.type === 'batch.baleWeightSet') s.setKgPerBale = e.payload.kgPerBale;
   }
   for (const s of Object.values(out)) {
     s.remainingCount = s.storedCount - s.fedCount - s.discardedCount;
+    // Gewogen schlägt von Hand gesetzt schlägt eingelagert ÷ Anzahl
     if (s.weighedBales > 0) { s.kgPerBale = s.weighedFmKg / s.weighedBales; s.basis = 'weighed'; }
+    else if (s.setKgPerBale > 0) { s.kgPerBale = s.setKgPerBale; s.basis = 'set'; }
     else s.kgPerBale = s.storedFmKg / s.storedCount;
   }
   return out;
@@ -47,8 +50,9 @@ export function baleBatchStats(events) {
 
 /**
  * Inhalt einer direkt verbuchten Ballenfütterung (normale Fütterung ohne Soll, markiert als baleFeeding).
- * @param {{groupId:string, groupName?:string, animalCount:number, hours:number, completedAt:string, newId:() => string,
- *   lines: {batchId:string, feedId:string, name:string, dmFraction:number, count?:number, kgPerBale?:number, fmKg?:number}[]}} input
+ * @param {{groupId?:string, groupName?:string, animalCount?:number, hours?:number|null, groups?: {groupId:string, groupName?:string, animalCount:number}[],
+ *   completedAt:string, newId:() => string,
+ *   lines: {batchId:string, feedId:string, name:string, dmFraction:number, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number}[]}} input
  */
 export function buildBaleFeedingPayload(input) {
   /** @type {Record<string, {name:string, dmFraction:number}>} */
@@ -56,8 +60,8 @@ export function buildBaleFeedingPayload(input) {
   const items = [];
   const steps = [];
   for (const [i, l] of input.lines.entries()) {
-    // Ballen: Anzahl × Ballengewicht; direkt verfüttert in kg: die eingegebene Menge
-    const fm = l.fmKg ?? l.count * l.kgPerBale;
+    // Ballen: Anzahl × Ballengewicht minus Verwurf dieser Charge; direkt verfüttert in kg: die eingegebene Menge
+    const fm = (l.fmKg ?? l.count * l.kgPerBale) - (l.discardFmKg ?? 0);
     const dm = fm * l.dmFraction;
     feeds[l.feedId] = { name: l.name, dmFraction: l.dmFraction };
     const itemId = `bale-${i + 1}`;
@@ -67,10 +71,17 @@ export function buildBaleFeedingPayload(input) {
   }
   const fmKg = items.reduce((s, x) => s + x.actualFmKg, 0);
   const dmKg = items.reduce((s, x) => s + x.actualDmKg, 0);
+  // Mehrere Gruppen: nach Tierzahl aufgeteilt. Ohne Stunden (nach Bedarf) ergibt sich die Dauer aus der nächsten Vorlage.
+  const groups = input.groups ?? [{ groupId: /** @type {string} */ (input.groupId), groupName: input.groupName, animalCount: /** @type {number} */ (input.animalCount) }];
+  const animals = groups.reduce((s, g) => s + g.animalCount, 0);
+  const hours = input.hours === undefined && input.groups ? null : input.hours;
   return JSON.parse(JSON.stringify({
-    rationName: input.lines.some((l) => l.count > 0) ? 'Ballen' : 'Direkt verfüttert', groupId: input.groupId, groupName: input.groupName, startedAt: input.completedAt, completedAt: input.completedAt,
-    animalCount: input.animalCount, refusalAllowance: 0, hours: input.hours, scaleMode: 'perStep', startReading: 0,
+    rationName: input.lines.some((l) => l.count > 0) ? 'Ballen' : 'Direkt verfüttert', groupId: groups[0].groupId, groupName: groups.length > 1 ? groups.map((g) => g.groupName).join(', ') : groups[0].groupName,
+    startedAt: input.completedAt, completedAt: input.completedAt,
+    animalCount: groups[0].animalCount, refusalAllowance: 0, hours, openEnded: hours === null ? true : undefined, scaleMode: 'perStep', startReading: 0,
     feeds, items, steps, baleFeeding: true,
+    groups: groups.map((g) => ({ groupId: g.groupId, groupName: g.groupName, animalCount: g.animalCount, refusalAllowance: 0, targetFmKg: animals > 0 ? (fmKg * g.animalCount) / animals : fmKg / groups.length })),
+    discards: input.lines.filter((l) => (l.discardFmKg ?? 0) > 0).map((l) => ({ batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg })),
     batches: Object.fromEntries(input.lines.map((l) => [l.feedId, l.batchId])),
     bales: input.lines.filter((l) => l.count > 0).map((l) => ({ batchId: l.batchId, feedId: l.feedId, count: l.count, kgPerBale: l.kgPerBale })),
     totals: { targetFmKg: fmKg, targetDmKg: dmKg, actualFmKg: fmKg, actualDmKg: dmKg, deviationFmKg: 0, deviationDmKg: 0, deviationFm: null, deviationDm: null },
@@ -78,19 +89,22 @@ export function buildBaleFeedingPayload(input) {
 }
 
 /**
- * @param {{groupId:string, animalCount:number, hours:number, lines: {batchId:string, feedId:string, count?:number, kgPerBale?:number, fmKg?:number}[]}} input
+ * @param {{groupId?:string, animalCount?:number, hours?:number, groups?: {groupId:string, animalCount:number}[],
+ *   lines: {batchId:string, feedId:string, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number}[]}} input
  * @returns {string[]}
  */
 export function validateBaleFeeding(input) {
   /** @type {string[]} */ const problems = [];
-  if (!input.groupId) problems.push('Bitte eine Gruppe wählen.');
-  if (!(input.animalCount > 0)) problems.push('Bitte die Tierzahl angeben.');
-  if (!(input.hours > 0 && input.hours <= 24 * 14)) problems.push('Die Stunden bis zur nächsten Fütterung müssen zwischen 0 und 336 liegen.');
+  const groups = input.groups ?? (input.groupId ? [{ groupId: input.groupId, animalCount: /** @type {number} */ (input.animalCount) }] : []);
+  if (!groups.length) problems.push('Bitte eine Gruppe wählen.');
+  if (groups.some((g) => !(g.animalCount > 0))) problems.push('Bitte die Tierzahl angeben.');
+  if (input.hours !== undefined && !(input.hours > 0 && input.hours <= 24 * 14)) problems.push('Die Stunden bis zur nächsten Fütterung müssen zwischen 0 und 336 liegen.');
+  if (input.lines.some((l) => (l.discardFmKg ?? 0) < 0 || (l.discardFmKg ?? 0) > (l.fmKg ?? (l.count ?? 0) * (l.kgPerBale ?? 0)) + 1e-9)) problems.push('Der Verwurf ist größer als die vorgelegte Menge.');
   const direct = input.lines.filter((l) => l.fmKg !== undefined);
   if (direct.some((l) => !(l.fmKg > 0))) problems.push('Bitte eine Menge größer 0 eingeben.');
   const lines = [...input.lines.filter((l) => l.fmKg === undefined && l.count > 0), ...direct.filter((l) => l.fmKg > 0)];
   if (!lines.length && !direct.length) problems.push('Bitte die Anzahl der Ballen eingeben.');
-  if (input.lines.some((l) => l.fmKg === undefined && !(Number.isInteger(l.count) && l.count >= 0))) problems.push('Ballen bitte als ganze Zahl eingeben.');
+  if (input.lines.some((l) => l.fmKg === undefined && !(Number.isInteger((l.count ?? 0) * 2) && (l.count ?? 0) >= 0))) problems.push('Ballen bitte in ganzen oder halben Ballen eingeben.');
   if (lines.some((l) => l.fmKg === undefined && !(l.kgPerBale > 0))) problems.push('Für diese Charge ist kein Ballengewicht bekannt.');
   const feedIds = lines.map((l) => l.feedId);
   if (new Set(feedIds).size !== feedIds.length) problems.push('Ein Futtermittel ist zweimal dabei. Bitte je Futtermittel nur eine Charge.');
@@ -132,4 +146,44 @@ export function baleBatchesOfFeeding(payload, stats, stock) {
     if (b) out.push({ batchId: b.batchId, feedId, fmKg });
   }
   return out;
+}
+
+/**
+ * Dauer der Vorlagen nach Bedarf: je Fütterung und Gruppe die Stunden bis zur nächsten Fütterung dieser Gruppe;
+ * null, solange keine nächste da ist.
+ * @param {OmrEvent[]} events
+ * @returns {Map<string, Map<string, number|null>>}
+ */
+export function onDemandHours(events) {
+  const feedings = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
+  const groupsOf = (/** @type {any} */ p) => (p.groups?.length ? p.groups.map((/** @type {any} */ g) => g.groupId) : [p.groupId]);
+  /** @type {Map<string, Map<string, number|null>>} */
+  const out = new Map();
+  for (const [i, f] of feedings.entries()) {
+    if (!f.payload.openEnded) continue;
+    /** @type {Map<string, number|null>} */
+    const per = new Map();
+    for (const g of groupsOf(f.payload)) {
+      const next = feedings.slice(i + 1).find((x) => groupsOf(x.payload).includes(g));
+      per.set(g, next ? (Date.parse(next.occurredAt) - Date.parse(f.occurredAt)) / 3600_000 : null);
+    }
+    out.set(f.event.id, per);
+  }
+  return out;
+}
+
+/**
+ * Vorlagen nach Bedarf mit ihrer Dauer versehen (für Auswertungen).
+ * @template {{event:{id:string}, payload:any}} F
+ * @param {F[]} feedings @param {OmrEvent[]} events
+ * @returns {F[]}
+ */
+export function withOnDemandHours(feedings, events) {
+  const hours = onDemandHours(events);
+  return feedings.map((f) => {
+    const h = hours.get(f.event.id);
+    if (!h) return f;
+    const groups = (f.payload.groups ?? []).map((/** @type {any} */ g) => ({ ...g, hours: h.get(g.groupId) ?? null }));
+    return { ...f, payload: { ...f.payload, groups, hours: groups[0]?.hours ?? null } };
+  });
 }

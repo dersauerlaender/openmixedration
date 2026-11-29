@@ -11,44 +11,59 @@ const problemList = (/** @type {string[]} */ p) => (p.length ? `<div class="mess
  */
 
 /** Zähler mit − und + @param {string} kind @param {string} batchId @param {number} value @param {string} label */
-const counter = (kind, batchId, value, label) => `<span class="co-step"><button data-action="bale-dec" data-kind="${kind}" data-batch="${esc(batchId)}" aria-label="${esc(label)} weniger">−</button><output>${value}</output><button data-action="bale-inc" data-kind="${kind}" data-batch="${esc(batchId)}" aria-label="${esc(label)} mehr">+</button><span class="hint">${esc(label)}</span></span>`;
+const counter = (kind, batchId, value, label, fmt = (/** @type {number} */ x) => String(x)) => `<span class="co-step"><button data-action="bale-dec" data-kind="${kind}" data-batch="${esc(batchId)}" aria-label="${esc(label)} weniger">−</button><output>${fmt(value)}</output><button data-action="bale-inc" data-kind="${kind}" data-batch="${esc(batchId)}" aria-label="${esc(label)} mehr">+</button><span class="hint">${esc(label)}</span></span>`;
 
 const weightText = (/** @type {BaleBatchInfo} */ b) => `≈ ${formatKg(b.kgPerBale)} je Ballen ${b.basis === 'weighed' ? '(gewogen)' : '(aus der Einlagerung)'}`;
 
 /**
- * Ballen bei einer Gruppe verbuchen, ohne gewogene Mischration.
- * @param {{groupId:string, animalCount?:number, hours?:number, date:string, time:string, counts:Record<string, number>, discards:Record<string, number>}} draft
- * @param {{groups:{id:string, name:string}[], batches:BaleBatchInfo[], problems:string[]}} info
+ * Ballen vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf.
+ * Keine Stunden: wie lange es reicht, ergibt sich aus der nächsten Vorlage.
+ * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>}} draft
+ * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], problems:string[]}} info
  */
 export function renderBaleFeedingForm(draft, info) {
   if (!info.batches.length) {
-    return `<section class="card"><h2>Ballen verbuchen</h2><p class="muted">Es gibt keine Charge mit Stückzahl. Lagere Ballen mit „Stückzahl“ ein, dann kannst du sie hier verbuchen.</p>
+    return `<section class="card"><h2>Ballen vorlegen</h2><p class="muted">Es gibt keine Ballencharge mit Stückzahl. Lagere Ballen in einem Ballenlager mit „Stückzahl“ ein, dann kannst du sie hier vorlegen.</p>
       <button class="primary" data-action="new-batch">Charge einlagern</button></section>`;
   }
-  const total = info.batches.reduce((s, b) => s + (draft.counts[b.batchId] ?? 0) * b.kgPerBale, 0);
-  const rows = info.batches.map((b) => `<div class="cogroup ${(draft.counts[b.batchId] ?? 0) ? 'on' : ''}">
-      <strong>${esc(b.name)}</strong><br><span class="muted small">${esc(b.storageName)} · ${b.remainingCount} Ballen übrig · ${esc(weightText(b))}</span>
-      <div class="co-steppers">${counter('fed', b.batchId, draft.counts[b.batchId] ?? 0, 'Ballen')}
-        <button class="link" data-action="new-discard" data-batch="${esc(b.batchId)}">Verwurf erfassen</button></div>
-    </div>`).join('');
+  const kgOf = (/** @type {BaleBatchInfo} */ b) => draft.weights[b.batchId] ?? b.kgPerBale;
+  const gross = info.batches.reduce((s, b) => s + (draft.counts[b.batchId] ?? 0) * kgOf(b), 0);
+  const disc = info.batches.reduce((s, b) => s + ((draft.counts[b.batchId] ?? 0) > 0 ? draft.discards[b.batchId] ?? 0 : 0), 0);
+  const chosen = info.groups.filter((g) => draft.groupIds.includes(g.id));
+  const animals = chosen.reduce((s, g) => s + (draft.animals[g.id] ?? g.animalCount), 0);
+  const groupRows = info.groups.map((g) => {
+    const on = draft.groupIds.includes(g.id);
+    const n = draft.animals[g.id] ?? g.animalCount;
+    return `<div class="cogroup ${on ? 'on' : ''}">
+      <label class="check"><input type="checkbox" data-bale-group="${esc(g.id)}" ${on ? 'checked' : ''}> ${esc(g.name)}${on && animals > 0 ? ` <span class="hint">· ${Math.round((n / animals) * 100)} %</span>` : ''}</label>
+      ${on ? `<div class="co-steppers"><span class="co-step"><button data-action="bale-animals-dec" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} verringern">−</button><output>${n}</output><button data-action="bale-animals-inc" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} erhöhen">+</button><span class="hint">Tiere</span></span></div>` : ''}
+    </div>`;
+  }).join('');
+  const rows = info.batches.map((b) => {
+    const n = draft.counts[b.batchId] ?? 0;
+    return `<div class="cogroup ${n ? 'on' : ''}">
+      <strong>${esc(b.name)}</strong><br><span class="muted small">${esc(b.storageName)} · ${num(b.remainingCount)} Ballen übrig</span>
+      <div class="co-steppers">${counter('fed', b.batchId, n, 'Ballen', num)}</div>
+      ${n ? `<div class="two">
+        <label class="input"><span class="label">kg je Ballen ca.</span><input data-bale-weight="${esc(b.batchId)}" type="text" inputmode="decimal" value="${num(kgOf(b))}"></label>
+        <label class="input"><span class="label">Verwurf kg</span><input data-bale-discard="${esc(b.batchId)}" type="text" inputmode="decimal" value="${num(draft.discards[b.batchId])}" placeholder="0"></label>
+      </div><p class="muted small">${b.basis === 'weighed' ? 'Gewicht aus gewogenen Ballen dieser Charge.' : b.basis === 'set' ? 'Gewicht von dir für diese Charge eingetragen.' : 'Gewicht aus Einlagerung ÷ Stückzahl.'} Eine Änderung gilt für die ganze Charge.</p>` : ''}
+    </div>`;
+  }).join('');
   return `<section class="card">
-    <h2>Ballen verbuchen</h2>
+    <h2>Ballen vorlegen</h2>
     ${problemList(info.problems)}
     <div class="form">
-      <div class="field"><span class="label">Gruppe</span><div class="segmented groups">${info.groups.map((g) => `<button data-action="bale-group" data-id="${esc(g.id)}" class="${g.id === draft.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div></div>
-      <div class="two">
-        <label class="input"><span class="label">Tierzahl</span><input data-bind="animalCount" data-type="number" type="text" inputmode="numeric" value="${num(draft.animalCount)}"></label>
-        <label class="input"><span class="label">Reicht für (Stunden)</span><input data-bind="hours" data-type="number" type="text" inputmode="numeric" value="${num(draft.hours)}"></label>
-      </div>
+      <div class="field cogroups"><span class="label">Gruppen (verteilt nach Tierzahl)</span>${groupRows}</div>
+      <div class="field cogroups"><span class="label">Ballen</span>${rows}</div>
       <div class="two">
         <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
         <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label>
       </div>
-      <div class="field cogroups"><span class="label">Ballen</span>${rows}</div>
-      <p class="muted">Zusammen ≈ <strong>${formatKg(total)}</strong> FM verfüttert.</p>
-      <button class="primary big" data-action="bale-save">Ballen verbuchen</button>
+      <p class="muted">Vorgelegt ≈ <strong>${formatKg(gross)}</strong> FM${disc > 0 ? `, davon ${formatKg(disc)} Verwurf` : ''}${animals > 0 && gross > 0 ? ` · ≈ ${formatKg((gross - disc) / animals)} FM je Tier` : ''}.</p>
+      <button class="primary big" data-action="bale-save">Vorlage speichern</button>
     </div>
-    <p class="muted small">Die Menge ist geschätzt: Anzahl × Ballengewicht der Charge. Sobald Ballen dieser Charge in einer gewogenen Beladung gezählt sind, nimmt die App deren Gewicht. „Reicht für“ ist die Zeit bis zur nächsten Fütterung dieser Gruppe und zählt für die Werte je Tier und Tag.</p>
+    <p class="muted small">Wie lange die Ballen reichen, musst du nicht schätzen: Mit der nächsten Vorlage für diese Gruppen steht fest, wie viel TM je Tier und Tag es waren. Bis dahin ist die Vorlage offen.</p>
   </section>`;
 }
 

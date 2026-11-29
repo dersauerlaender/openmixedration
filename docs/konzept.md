@@ -151,6 +151,16 @@ mit der geplanten Menge (aus ihrer Ration und Tierzahl, in TM festgehalten). Ein
 wird beim Entladen nicht entladen („Bis auf die Reserve leer“) und bleibt als Rest im Wagen; ohne Entladen bleibt
 sie anteilig zur geladenen Menge im Wagen. Sie zählt nicht als Anteil einer Gruppe.
 
+**Ballen nach Bedarf:** Eine Gruppe kann statt „Mischration“ auf „Ballen nach Bedarf“ stehen (`feedingMode`), ohne
+Ration und ohne Beladung (z. B. Bulle, Trockensteher, tragende Rinder, Rinder alt). Die Startseite zeigt diese
+Gruppen mit der letzten Vorlage und „läuft seit … h“ und den Knopf „Ballen vorlegen“. Eine Vorlage hat Zeitpunkt,
+eine oder mehrere Gruppen (nach Tierzahl aufgeteilt, Tierzahl je Gruppe anpassbar), je Charge Ballen in halben
+Schritten, ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als
+Verwurf gebucht, von der verfütterten Menge abgezogen). Stunden werden nicht eingegeben: Die Dauer einer Vorlage ist
+die Zeit bis zur nächsten Fütterung derselben Gruppe. Solange keine nächste da ist, ist die Vorlage offen; sie zählt
+in der Menge, aber nicht in kg TM je Tier und Tag. Ballengewicht je Charge: gewogen (aus gezählten Beladungen) vor
+von Hand gesetzt vor eingelagert ÷ Stückzahl; der TS-Gehalt kommt von der Charge bzw. dem Futtermittel.
+
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
 - Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppe, Tierzahl,
   „reicht für“ Stunden (Vorschlag: Zeit seit der letzten Fütterung der Gruppe, mindestens 12 h, sonst 24 h),

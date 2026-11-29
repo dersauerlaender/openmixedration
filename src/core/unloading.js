@@ -167,18 +167,21 @@ export function evaluateUnloading(s, tolerance = 0.05) {
 /**
  * Anteile der Gruppen an einer gespeicherten Fütterung (für Auswertungen). Ohne Entladen geht alles an die Gruppe.
  * @param {any} p Inhalt von feeding.completed
- * @returns {{groupId:string, groupName:string, animalCount:number, hours:number, share:number, fmKg:number}[]}
+ * @returns {{groupId:string, groupName:string, animalCount:number, hours:number|null, share:number, fmKg:number}[]}
  */
+/** Stunden einer Fütterung; null bei einer noch offenen Vorlage nach Bedarf @param {any} p */
+const hoursOf = (p) => (p.hours === null ? null : p.hours ?? 24);
+
 export function feedingGroupShares(p) {
   // Übernommener Rest aus dem Wagen gehört mit zur Mischung dieser Fütterung
   const total = (p.totals?.actualFmKg ?? 0) + (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);
   const planned = (p.groups ?? []).reduce((/** @type {number} */ x, /** @type {any} */ g) => x + (g.targetFmKg ?? 0), 0);
   if (!p.unloads?.length && (p.groups?.length ?? 0) > 1 && planned > EPS) {
     // Mitgefüttert, aber kein Entladen erfasst: nach dem Soll der Gruppen verteilen; eine Reserve bleibt im Wagen
-    return p.groups.filter((/** @type {any} */ g) => !g.reserve).map((/** @type {any} */ g) => ({ groupId: g.groupId, groupName: g.groupName ?? g.groupId, animalCount: g.animalCount ?? 0, hours: p.hours ?? 24, share: g.targetFmKg / planned, fmKg: (total * g.targetFmKg) / planned }));
+    return p.groups.filter((/** @type {any} */ g) => !g.reserve).map((/** @type {any} */ g) => ({ groupId: g.groupId, groupName: g.groupName ?? g.groupId, animalCount: g.animalCount ?? 0, hours: g.hours !== undefined ? g.hours : hoursOf(p), share: g.targetFmKg / planned, fmKg: (total * g.targetFmKg) / planned }));
   }
   if (!p.unloads?.length || !(total > EPS)) {
-    return [{ groupId: p.groupId ?? '?', groupName: p.groupName ?? p.rationName ?? '?', animalCount: p.animalCount ?? 0, hours: p.hours ?? 24, share: 1, fmKg: total }];
+    return [{ groupId: p.groupId ?? '?', groupName: p.groupName ?? p.rationName ?? '?', animalCount: p.animalCount ?? 0, hours: hoursOf(p), share: 1, fmKg: total }];
   }
   const info = Object.fromEntries((p.groups ?? []).map((g) => [g.groupId, g]));
   /** @type {Map<string, number>} */
@@ -186,7 +189,7 @@ export function feedingGroupShares(p) {
   for (const u of p.unloads) byGroup.set(u.groupId, (byGroup.get(u.groupId) ?? 0) + u.fmKg);
   const order = [...(p.groups ?? []).map((g) => g.groupId), ...byGroup.keys()].filter((g, i, a) => a.indexOf(g) === i && byGroup.has(g));
   return order.map((groupId) => ({
-    groupId, groupName: info[groupId]?.groupName ?? groupId, animalCount: info[groupId]?.animalCount ?? 0, hours: p.hours ?? 24,
+    groupId, groupName: info[groupId]?.groupName ?? groupId, animalCount: info[groupId]?.animalCount ?? 0, hours: info[groupId]?.hours !== undefined ? info[groupId].hours : hoursOf(p),
     share: /** @type {number} */ (byGroup.get(groupId)) / total, fmKg: /** @type {number} */ (byGroup.get(groupId)),
   }));
 }

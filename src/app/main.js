@@ -94,6 +94,7 @@ import {
   unloadAmounts,
   feedingGroupShares,
   carryOverGroups,
+  withOnDemandHours,
   canVoidEntry,
   restConsumers,
   baleBatchStats,
@@ -421,7 +422,8 @@ function syncContext() {
     return;
   }
   feeds = allFeeds();
-  const groups = activeEntities(state.master.feedGroup);
+  // Gruppen „Ballen nach Bedarf“ haben keine Beladung
+  const groups = activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode !== 'onDemand');
   const sel = state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined;
   if (!groups.some((g) => g.id === state.setup.groupId) || (sel && !canFeedAlone(sel, /** @type {string} */ (state.setup.groupId)))) {
     // Bevorzugt die Hauptgruppe einer Ration, nicht eine mitgefütterte Gruppe
@@ -524,12 +526,34 @@ function baleGroupDefaults(groupId) {
   return { groupId, animalCount: state.master.feedGroup[groupId]?.animalCount, hours: defaultBaleHours(state.events, groupId, now()) };
 }
 
-function newBaleDraft() {
-  const groups = activeEntities(state.master.feedGroup);
-  // Bevorzugt eine Gruppe, die schon einmal Ballen bekommen hat
-  const lastBale = feedingHistory(state.events).find((h) => !h.voided && h.payload.baleFeeding)?.payload.groupId;
-  const groupId = groups.find((g) => g.id === lastBale)?.id ?? groups[0]?.id ?? '';
-  return { ...baleGroupDefaults(groupId), date: todayLocal(), time: hhmm(), counts: {}, discards: {} };
+/** Startseite: Gruppen „Ballen nach Bedarf“ mit letzter Vorlage und wie lange sie schon läuft */
+function renderOnDemandCard() {
+  const groups = onDemandGroups();
+  if (!groups.length) return '';
+  const history = feedingHistory(state.events).filter((h) => !h.voided);
+  const rows = groups.map((g) => {
+    const last = history.find((h) => (h.payload.groups ?? [{ groupId: h.payload.groupId }]).some((/** @type {any} */ x) => x.groupId === g.id));
+    const since = last ? Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000) : null;
+    return `<div class="list-row"><span>${esc(g.name)} <span class="muted small">· ${g.animalCount} Tiere</span><br>
+      <span class="muted small">${last ? `zuletzt ${esc(new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(last.event.occurredAt)))} · läuft seit ${since} h` : 'noch keine Vorlage'}</span></span></div>`;
+  }).join('');
+  return `<section class="card">
+    <h2>Ballen nach Bedarf</h2>
+    <div class="list">${rows}</div>
+    <button class="primary big" data-action="start-bales">Ballen vorlegen</button>
+  </section>`;
+}
+
+/** Gruppen, die nach Bedarf mit Ballen gefüttert werden */
+const onDemandGroups = () => activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode === 'onDemand');
+
+function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
+  // Vorschlag: die Gruppen der letzten Vorlage nach Bedarf, sonst alle Gruppen „nach Bedarf“
+  const last = feedingHistory(state.events).find((h) => !h.voided && h.payload.openEnded)?.payload;
+  const active = new Set(activeEntities(state.master.feedGroup).map((g) => g.id));
+  const fromLast = (last?.groups ?? []).map((/** @type {any} */ g) => g.groupId).filter((/** @type {string} */ g) => active.has(g));
+  const ids = groupIds ?? (fromLast.length ? fromLast : onDemandGroups().map((g) => g.id));
+  return { groupIds: ids, animals: {}, date: todayLocal(), time: hhmm(), counts: {}, weights: {}, discards: {} };
 }
 
 async function saveBaleFeeding() {
@@ -537,35 +561,37 @@ async function saveBaleFeeding() {
   if (v?.kind !== 'bales') return;
   const d = v.draft;
   const infos = baleBatchInfos();
-  const feedOf = (/** @type {string} */ id) => currentStock().batches[id]?.feedId ?? '';
+  const stock = currentStock();
+  const feedOf = (/** @type {string} */ id) => stock.batches[id]?.feedId ?? '';
+  const kgOf = (/** @type {any} */ b) => d.weights[b.batchId] ?? b.kgPerBale;
   const lines = infos.filter((b) => (d.counts[b.batchId] ?? 0) > 0).map((b) => {
     const feed = state.master.feed[feedOf(b.batchId)];
-    const dm = currentStock().batches[b.batchId]?.dmFraction ?? feed?.dmFraction ?? 0;
-    return { batchId: b.batchId, feedId: feedOf(b.batchId), name: feed?.name ?? '', dmFraction: dm, count: d.counts[b.batchId], kgPerBale: b.kgPerBale };
+    return { batchId: b.batchId, feedId: feedOf(b.batchId), name: feed?.name ?? '', dmFraction: stock.batches[b.batchId]?.dmFraction ?? feed?.dmFraction ?? 0,
+      count: d.counts[b.batchId], kgPerBale: kgOf(b), discardFmKg: d.discards[b.batchId] ?? 0 };
   });
-  const input = { groupId: d.groupId, animalCount: Number(d.animalCount), hours: Number(d.hours), lines };
+  const groups = d.groupIds.filter((/** @type {string} */ id) => state.master.feedGroup[id]).map((/** @type {string} */ id) => ({ groupId: id, groupName: state.master.feedGroup[id].name, animalCount: d.animals[id] ?? state.master.feedGroup[id].animalCount }));
+  const input = { groups, lines };
   const problems = validateBaleFeeding(input);
-  for (const b of infos) if ((d.counts[b.batchId] ?? 0) + (d.discards[b.batchId] ?? 0) > b.remainingCount) problems.push(`${b.name}: Es sind nur noch ${b.remainingCount} Ballen übrig.`);
+  for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(`${b.name}: Es sind nur noch ${String(b.remainingCount).replace('.', ',')} Ballen übrig.`);
+  if (lines.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
-  const discarded = infos.filter((b) => (d.discards[b.batchId] ?? 0) > 0);
-  if (!lines.length && discarded.length) problems.splice(problems.indexOf('Bitte die Anzahl der Ballen eingeben.'), 1);
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   try {
     const completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
     const at = now();
     const feedingId = uuidv7();
-    if (lines.length) {
-      const payload = buildBaleFeedingPayload({ ...input, groupName: state.master.feedGroup[d.groupId]?.name, completedAt, newId: uuidv7 });
-      await store.addEvent(makeEvent({ id: feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at, payload }));
+    const add = (/** @type {string} */ type, /** @type {any} */ payload, id = uuidv7()) => store.addEvent(makeEvent({ id, type, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at, payload }));
+    // Geändertes Ballengewicht gilt für die Charge
+    for (const l of lines) {
+      const info = infos.find((b) => b.batchId === l.batchId);
+      if (info && d.weights[l.batchId] !== undefined && Math.abs(d.weights[l.batchId] - info.kgPerBale) > 0.5) await add(EVENT_TYPES.batchBaleWeightSet, { batchId: l.batchId, kgPerBale: d.weights[l.batchId] });
     }
-    for (const b of discarded) {
-      const n = d.discards[b.batchId];
-      await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.discardRecorded, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at,
-        payload: { batchId: b.batchId, feedId: feedOf(b.batchId), fmKg: n * b.kgPerBale, count: n, reason: 'Ballen verworfen', ...(lines.length ? { feedingId } : {}) } }));
-    }
+    const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7 });
+    await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
+    for (const l of lines) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
     await reloadEvents();
     const fed = lines.reduce((x, l) => x + l.count, 0);
-    update(() => { state.message = `${fed} Ballen bei ${state.master.feedGroup[d.groupId]?.name ?? ''} verbucht${discarded.length ? ', Verwurf eingetragen' : ''}.`; goBack(); });
+    update(() => { state.message = `${String(fed).replace('.', ',')} Ballen vorgelegt (${groups.map((g) => g.groupName).join(', ')}).`; goBack(); });
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
   }
@@ -647,7 +673,8 @@ function moveUnloadGroup(groupId, dir) {
 
 /** Gruppen für die Auswahl auf dem Startbildschirm: ohne Gruppen, die nur mitgefüttert werden */
 function startGroups() {
-  return activeEntities(state.master.feedGroup).filter((g) => { const r = rationOfGroup(g.id); return !r || canFeedAlone(r, g.id) || g.id === state.setup.groupId; });
+  return activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode !== 'onDemand')
+    .filter((g) => { const r = rationOfGroup(g.id); return !r || canFeedAlone(r, g.id) || g.id === state.setup.groupId; });
 }
 
 /** Gruppen, die dieselbe (heute gültige) Ration wie die gewählte Gruppe bekommen */
@@ -1298,12 +1325,20 @@ function handle(el) {
     case 'save-category': return saveCategory();
     case 'archive-category': return archiveCategory(Number(el.dataset.value) === 1);
     case 'new-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
-    case 'bale-group': return update(() => { const v = state.view; if (v?.kind === 'bales') Object.assign(v.draft, baleGroupDefaults(el.dataset.id ?? '')); });
+    case 'bale-animals-inc': case 'bale-animals-dec': return update(() => {
+      const v = state.view;
+      if (v?.kind !== 'bales') return;
+      const g = el.dataset.group ?? '';
+      const n = v.draft.animals[g] ?? state.master.feedGroup[g]?.animalCount ?? 0;
+      v.draft.animals[g] = Math.max(0, n + (action === 'bale-animals-inc' ? 1 : -1));
+    });
+    case 'start-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
     case 'bale-inc': case 'bale-dec': return update(() => {
       const v = state.view;
       const id = el.dataset.batch ?? '';
       const d = action === 'bale-inc' ? 1 : -1;
-      if (v?.kind === 'bales') { const m = el.dataset.kind === 'disc' ? v.draft.discards : v.draft.counts; m[id] = Math.max(0, (m[id] ?? 0) + d); }
+      // Ballen in halben Schritten
+      if (v?.kind === 'bales') v.draft.counts[id] = Math.max(0, (v.draft.counts[id] ?? 0) + d / 2);
       if (v?.kind === 'bale-count') { const l = v.draft.lines.find((/** @type {any} */ x) => x.batchId === id); if (l) { const k = el.dataset.kind === 'disc' ? 'disc' : 'fed'; l[k] = Math.max(0, l[k] + d); } }
     });
     case 'bale-save': return saveBaleFeeding();
@@ -2256,6 +2291,29 @@ app.addEventListener('input', (ev) => {
   if (hint && g.inputFmKg !== undefined && animals > 0) hint.textContent = `≈ ${formatKg(g.inputFmKg / animals)} FM je Tier und Tag`;
 });
 
+// Ballen vorlegen: Gruppen an/aus, Gewicht und Verwurf je Charge
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = state.view;
+  if (v?.kind !== 'bales') return;
+  if (el.dataset.baleGroup !== undefined) {
+    update(() => {
+      const set = new Set(v.draft.groupIds);
+      if (el.checked) set.add(el.dataset.baleGroup); else set.delete(el.dataset.baleGroup);
+      v.draft.groupIds = [...set];
+    });
+  }
+  const w = el.dataset.baleWeight;
+  const dsc = el.dataset.baleDiscard;
+  if (w !== undefined || dsc !== undefined) {
+    const x = parseInput(el.value);
+    const m = w !== undefined ? v.draft.weights : v.draft.discards;
+    m[/** @type {string} */ (w ?? dsc)] = Number.isFinite(x) ? x : undefined;
+    // Neu zeichnen erst nach dem Wechsel des Feldes, sonst stört es den Fokuswechsel
+    setTimeout(() => render(), 0);
+  }
+});
+
 // Reserve (Rest für eine andere Gruppe) am Start ein- und ausschalten
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -2431,7 +2489,8 @@ async function saveGroup() {
   if (v?.kind !== 'group') return;
   const data = formValues();
   const before = v.id ? state.master.feedGroup[v.id] : undefined;
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')) };
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')),
+    feedingMode: data.get('feedingMode') === 'onDemand' ? 'onDemand' : undefined };
   const problems = validateFeedGroup(after, state.master.feedGroup);
   if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
   await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
@@ -2640,7 +2699,8 @@ function messageHtml() {
 
 function renderView() {
   const v = state.view;
-  const history = feedingHistory(state.events);
+  // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
+  const history = withOnDemandHours(feedingHistory(state.events), state.events);
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
     return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId) }) : '<p class="muted">Nicht gefunden.</p>';
@@ -2666,7 +2726,12 @@ function renderView() {
     return renderEntry(event, { master: state.master, byId: new Map(state.events.map((e) => [e.id, e])), ownDeviceId: state.deviceId, category, canVoid: canVoidEntry(event, state.events), voidedBy });
   }
   if (v?.kind === 'wipe') return renderWipe(v.draft, { eventCount: state.events.length, backup: backupInfo(), problems: v.problems, folder: !!folder.handle });
-  if (v?.kind === 'bales') return renderBaleFeedingForm(v.draft, { groups: activeEntities(state.master.feedGroup), batches: baleBatchInfos(), problems: v.problems });
+  if (v?.kind === 'bales') {
+    // Gruppen nach Bedarf zuerst, dann die übrigen
+    const groups = [...onDemandGroups(), ...activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode !== 'onDemand')]
+      .map((g) => ({ id: g.id, name: g.name, animalCount: g.animalCount, onDemand: /** @type {any} */ (g).feedingMode === 'onDemand' }));
+    return renderBaleFeedingForm(v.draft, { groups, batches: baleBatchInfos(), problems: v.problems });
+  }
   if (v?.kind === 'bale-count') {
     const stats = baleStats();
     const stock = currentStock();
@@ -2735,7 +2800,8 @@ function renderView() {
 const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: now(), eventCount: state.events.length });
 
 function renderTab() {
-  const history = feedingHistory(state.events);
+  // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
+  const history = withOnDemandHours(feedingHistory(state.events), state.events);
   const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
   if (state.tab === 'history') {
     const tabs = `<div class="tabs" role="tablist">
@@ -2777,7 +2843,7 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWagonCard(wagonContents(state.events)) + renderSetup() + renderHistory(history, { limit: 3 });
+  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWagonCard(wagonContents(state.events)) + renderOnDemandCard() + renderSetup() + renderHistory(history, { limit: 3 });
 }
 
 /** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */

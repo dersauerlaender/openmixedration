@@ -107,3 +107,71 @@ test('Direkt verfüttern in kg (ohne Ballen): Menge wie eingegeben, keine Ballen
   assert.equal(p.rationName, 'Direkt verfüttert');
   assert.deepEqual(validateBaleFeeding({ groupId: 'g', animalCount: 10, hours: 24, lines: [{ batchId: 'b', feedId: 'g4', fmKg: 350 }] }), []);
 });
+
+// ---------- Ballen nach Bedarf: mehrere Gruppen, halbe Ballen, Verwurf je Charge, Dauer bis zur nächsten Vorlage ----------
+
+test('Vorlage nach Bedarf: Ballen auf Gruppen nach Tierzahl, Verwurf je Charge abgezogen, Dauer offen', () => {
+  const p = buildBaleFeedingPayload({
+    groups: [{ groupId: 'bulle', groupName: 'Bulle', animalCount: 1 }, { groupId: 'tro', groupName: 'Trockensteher', animalCount: 9 }],
+    completedAt: at(28, 9), newId: id,
+    lines: [
+      { batchId: 'b5', feedId: 'g5', name: '5. Schnitt', dmFraction: 0.4, count: 1, kgPerBale: 1000, discardFmKg: 100 },
+      { batchId: 'b4', feedId: 'g4', name: '4. Schnitt', dmFraction: 0.55, count: 1.5, kgPerBale: 750, discardFmKg: 0 },
+    ],
+  });
+  assert.equal(p.openEnded, true);
+  assert.equal(p.hours, null);
+  close(p.totals.actualFmKg, 900 + 1125);
+  close(p.totals.actualDmKg, 900 * 0.4 + 1125 * 0.55);
+  assert.deepEqual(p.bales.map((b) => [b.batchId, b.count]), [['b5', 1], ['b4', 1.5]]);
+  assert.deepEqual(p.discards, [{ batchId: 'b5', feedId: 'g5', fmKg: 100 }]);
+  assert.deepEqual(p.groups.map((g) => [g.groupId, g.animalCount]), [['bulle', 1], ['tro', 9]]);
+  close(p.groups[1].targetFmKg / p.totals.actualFmKg, 0.9);
+});
+
+test('Vorlage nach Bedarf: Prüfung (halbe Ballen ja, Viertel nein, Verwurf höchstens die Menge)', () => {
+  const ok = { groups: [{ groupId: 'g', animalCount: 5 }], lines: [{ batchId: 'b', feedId: 'f', count: 0.5, kgPerBale: 800, discardFmKg: 50 }] };
+  assert.deepEqual(validateBaleFeeding(ok), []);
+  assert.match(validateBaleFeeding({ ...ok, groups: [] }).join(), /Gruppe/);
+  assert.match(validateBaleFeeding({ ...ok, lines: [{ ...ok.lines[0], count: 0.25 }] }).join(), /halbe/);
+  assert.match(validateBaleFeeding({ ...ok, lines: [{ ...ok.lines[0], discardFmKg: 500 }] }).join(), /Verwurf/);
+});
+
+test('Dauer ergibt sich aus der nächsten Vorlage je Gruppe; die letzte bleibt offen', async () => {
+  const { onDemandHours } = await import('../src/core/index.js');
+  const mk = (h, groups) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups, completedAt: at(28, h), newId: id,
+    lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale: 700 }] }), at(28, h));
+  const a = mk(8, [{ groupId: 'tro', animalCount: 9 }, { groupId: 'alt', animalCount: 12 }]);
+  const b = mk(20, [{ groupId: 'tro', animalCount: 9 }]);
+  const h = onDemandHours([a, b]);
+  assert.equal(h.get(a.id).get('tro'), 12);
+  assert.equal(h.get(a.id).get('alt'), null);
+  assert.equal(h.get(b.id).get('tro'), null);
+});
+
+test('Auswertung: offene Vorlage zählt in der Menge, aber nicht in TM je Tier und Tag', async () => {
+  const [b4] = stored();
+  const mk = (d, h) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups: [{ groupId: 'jv', groupName: 'Jungvieh', animalCount: 10 }], completedAt: at(d, h), newId: id,
+    lines: [{ batchId: b4.id, feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale: 800 }] }), at(d, h));
+  const f1 = mk(10, 8);
+  const f2 = mk(12, 8); // 48 Stunden später
+  const rep = feedingReport([b4, f1, f2], { from: '2026-11-10', to: '2026-11-12' });
+  close(rep.byGroup.jv.fmKg, 1600);
+  // nur f1 ist abgeschlossen: 400 kg TM für 10 Tiere über 2 Tage
+  close(rep.byGroup.jv.dmPerAnimalDay, 400 / 20);
+});
+
+test('Ballengewicht je Charge von Hand: gilt, bis gewogene Ballen da sind', () => {
+  const [b4] = stored();
+  const set = ev(EVENT_TYPES.batchBaleWeightSet, { batchId: b4.id, kgPerBale: 750 }, at(2));
+  let s = baleBatchStats([b4, set]);
+  close(s[b4.id].kgPerBale, 750);
+  assert.equal(s[b4.id].basis, 'set');
+  const counted = ev(EVENT_TYPES.balesCounted, { feedingId: 'f', batchId: b4.id, fedCount: 2, fmKg: 1700 }, at(3));
+  s = baleBatchStats([b4, set, counted]);
+  close(s[b4.id].kgPerBale, 850);
+  // halbe Ballen zählen halb
+  const half = ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups: [{ groupId: 'g', animalCount: 1 }], completedAt: at(4), newId: id,
+    lines: [{ batchId: b4.id, feedId: 'g4', name: '', dmFraction: 0.45, count: 0.5, kgPerBale: 850 }] }), at(4));
+  assert.equal(baleBatchStats([b4, set, counted, half])[b4.id].remainingCount, 37.5);
+});
