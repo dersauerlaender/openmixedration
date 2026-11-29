@@ -337,7 +337,7 @@ export function suggestBatchPrice(events, feedId) {
 
 /**
  * Prüft eine neue Charge vor dem Speichern. Leere Liste = in Ordnung.
- * @param {{feedId:string, storageId:string, fmKg:number, date:string, count?:number, dmFraction?:number, pricePerT?:number}} batch
+ * @param {{feedId:string, storageId:string, fmKg:number, date:string, count?:number, balesWeighed?:boolean, dmFraction?:number, pricePerT?:number}} batch
  * @param {{feeds: Record<string, Feed>, storages: Record<string, {id:string}>, today: string}} context
  * @returns {string[]}
  */
@@ -349,6 +349,7 @@ export function validateBatch(batch, { feeds, storages, today }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(batch.date ?? '')) problems.push('Bitte ein Datum eingeben.');
   else if (batch.date > today) problems.push('Das Datum darf nicht in der Zukunft liegen.');
   if (batch.count !== undefined && !(Number.isInteger(batch.count) && batch.count >= 1)) problems.push('Die Stückzahl muss eine ganze Zahl ab 1 sein.');
+  if (batch.balesWeighed !== undefined && typeof batch.balesWeighed !== 'boolean') problems.push('Bitte angeben, ob das Stückgewicht gewogen ist.');
   if (batch.dmFraction !== undefined && !(Number.isFinite(batch.dmFraction) && batch.dmFraction > 0 && batch.dmFraction <= 1)) problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
   if (batch.pricePerT !== undefined && !(Number.isFinite(batch.pricePerT) && batch.pricePerT >= 0)) problems.push('Der Preis darf nicht negativ sein.');
   return problems;

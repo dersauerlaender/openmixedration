@@ -62,6 +62,19 @@ Zeiträume desselben Futtermittels dürfen sich nicht überschneiden; Storno ste
 geschätzte Aufnahme in kg TM je Tier und Tag, gültig ab dem Speichern. Die Weide ändert die Mischration nicht.
 Die Auswertung zeigt Mischration, Zufütterung und Weide je Tier und Tag sowie die Summe.
 
+**Ballen einlagern und Reichweite:** Beim Einlagern hängen Stückzahl, Gewicht je Stück und Gesamtmenge
+zusammen: aus den zwei zuletzt eingegebenen ergibt sich der dritte (eine berechnete Stückzahl wird auf ganze
+Ballen gerundet). Das Stückgewicht ist als „geschätzt“ oder „gewogen“ markiert. Die Reichweite zeigt auch
+Futtermittel ohne Ration, die in den letzten 7 Tagen verfüttert wurden; bei Ballen zusätzlich die übrigen Ballen
+und den Verbrauch in Ballen je Tag (über das mittlere Gewicht der übrigen Ballen).
+
+**Geplant vor der Weidesaison: Weide wirkt auf die Ration.** Ändert sich die Weide (Weidezeit, Aufwuchs,
+Aufnahme), soll sich die übrige Ration automatisch anpassen. Zwei mögliche Wege, noch nicht entschieden:
+fest hinterlegte, fachlich belegte Verdrängung (Weide-TM ersetzt Grundfutter-TM in einem bestimmten Verhältnis)
+oder eine Anpassung über die Nährstoffe der Futtermittel (setzt Inhaltsstoffe und Rationsberechnung voraus).
+Quellen und Regeln werden vorher mit dem Nutzer abgestimmt; geschützte Tabellenwerte (z. B. DLG) werden nicht
+übernommen.
+
 **Bezugsgrößen:** Standard ist kg TM pro Tier und Tag. Eingabe auch in FM, pro Gruppe oder je 1000 kg FM
 Mischung. Intern wird pro Tier gespeichert; „pro Gruppe“ wird über die Referenz-Tierzahl umgerechnet, damit
 jede Ration mit der aktuellen Tierzahl skaliert. Alle Mengen, auch Mindest- und Höchstmengen, können in FM

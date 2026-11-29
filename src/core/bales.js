@@ -12,7 +12,8 @@ const EPS = 1e-9;
 /**
  * @param {OmrEvent[]} events
  * @returns {Record<string, {batchId:string, feedId:string, storageId:string, storedCount:number, storedFmKg:number, fedCount:number,
- *   discardedCount:number, remainingCount:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, basis:'weighed'|'set'|'stored'}>}
+ *   discardedCount:number, remainingCount:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, storedWeighed:boolean,
+ *   basis:'weighed'|'set'|'stored'}>}
  */
 export function baleBatchStats(events) {
   const voided = voidedIds(events);
@@ -21,6 +22,7 @@ export function baleBatchStats(events) {
   for (const e of events) {
     if (e.type !== 'batch.stored' || voided.has(e.id) || !(e.payload.count > 0)) continue;
     out[e.id] = { batchId: e.id, feedId: e.payload.feedId, storageId: e.payload.storageId, storedCount: e.payload.count, storedFmKg: e.payload.fmKg,
+      storedWeighed: e.payload.balesWeighed === true,
       fedCount: 0, discardedCount: 0, remainingCount: 0, weighedBales: 0, weighedFmKg: 0, kgPerBale: 0, basis: 'stored' };
   }
   for (const f of effectiveFeedings(events)) {
@@ -40,10 +42,10 @@ export function baleBatchStats(events) {
   }
   for (const s of Object.values(out)) {
     s.remainingCount = s.storedCount - s.fedCount - s.discardedCount;
-    // Gewogen schlägt von Hand gesetzt schlägt eingelagert ÷ Anzahl
+    // Gewogene Beladungen schlagen von Hand gesetzt schlägt die Einlagerung (dort gewogen oder geschätzt)
     if (s.weighedBales > 0) { s.kgPerBale = s.weighedFmKg / s.weighedBales; s.basis = 'weighed'; }
     else if (s.setKgPerBale > 0) { s.kgPerBale = s.setKgPerBale; s.basis = 'set'; }
-    else s.kgPerBale = s.storedFmKg / s.storedCount;
+    else { s.kgPerBale = s.storedFmKg / s.storedCount; if (s.storedWeighed) s.basis = 'weighed'; }
   }
   return out;
 }
@@ -186,4 +188,45 @@ export function withOnDemandHours(feedings, events) {
     const groups = (f.payload.groups ?? []).map((/** @type {any} */ g) => ({ ...g, hours: h.get(g.groupId) ?? null }));
     return { ...f, payload: { ...f.payload, groups, hours: groups[0]?.hours ?? null } };
   });
+}
+
+const BALE_FIELDS = /** @type {const} */ (['count', 'fmKg', 'kgPerBale']);
+
+/**
+ * Ballen einlagern: Anzahl, Gesamtmenge und Gewicht je Ballen hängen zusammen. Aus den zwei zuletzt
+ * eingegebenen Werten ergibt sich der dritte; eine berechnete Anzahl wird auf ganze Ballen gerundet. Eine
+ * eingetragene Anzahl bleibt stehen: dann rechnet sich das länger nicht geänderte von Menge und Gewicht.
+ * @param {{count?:number, fmKg?:number, kgPerBale?:number}} values
+ * @param {('count'|'fmKg'|'kgPerBale')[]} edited Felder in der Reihenfolge der Eingabe, das letzte zuletzt
+ * @returns {{field:'count'|'fmKg'|'kgPerBale', value:number}|null} das berechnete Feld, null wenn nichts zu rechnen ist
+ */
+export function completeBaleFields(values, edited) {
+  const ok = (/** @type {any} */ x) => Number.isFinite(x) && x > 0;
+  const recent = [...new Set([...edited].reverse())].filter((f) => BALE_FIELDS.includes(f) && ok(values[f]));
+  // Die Stückzahl ist meist der sicherste Wert: steht sie da, wird sie nicht überschrieben
+  const given = ok(values.count) ? ['count', ...recent.filter((f) => f !== 'count').slice(0, 1)] : recent.slice(0, 2);
+  if (given.length < 2) return null;
+  const field = /** @type {'count'|'fmKg'|'kgPerBale'} */ (BALE_FIELDS.find((f) => !given.includes(f)));
+  const { count = 0, fmKg = 0, kgPerBale = 0 } = values;
+  if (field === 'fmKg') return { field, value: count * kgPerBale };
+  if (field === 'kgPerBale') return { field, value: fmKg / count };
+  return { field, value: Math.max(1, Math.round(fmKg / kgPerBale)) };
+}
+
+/**
+ * Ballen je Futtermittel: übrige Anzahl und mittleres Gewicht der Chargen mit übrigen Ballen.
+ * @param {ReturnType<typeof baleBatchStats>} stats
+ * @returns {Record<string, {remainingCount:number, kgPerBale:number}>}
+ */
+export function balesByFeed(stats) {
+  /** @type {Record<string, {remainingCount:number, kgPerBale:number}>} */
+  const out = {};
+  for (const s of Object.values(stats)) {
+    if (!(s.remainingCount > 0)) continue;
+    const x = (out[s.feedId] ??= { remainingCount: 0, kgPerBale: 0 });
+    // gewichtetes Mittel über die übrigen Ballen
+    x.kgPerBale = (x.kgPerBale * x.remainingCount + s.kgPerBale * s.remainingCount) / (x.remainingCount + s.remainingCount);
+    x.remainingCount += s.remainingCount;
+  }
+  return out;
 }

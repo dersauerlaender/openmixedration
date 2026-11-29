@@ -7,6 +7,7 @@ import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
 import { localDate } from './stock.js';
 import { plannedSupplementUse, rationSupplements } from './supplements.js';
+import { balesByFeed } from './bales.js';
 
 const DAY_MS = 86_400_000;
 
@@ -40,12 +41,14 @@ export function plannedDailyUse(ration, feeds, animalCount, refusalAllowance = r
 const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((f) => f.feedId) : [])).filter((id) => !id.startsWith('@rest:'));
 
 /**
+ * Dazu Futtermittel ohne Ration, die in den letzten 7 Tagen verbraucht wurden (z. B. Ballen nach Bedarf). Für Ballen
+ * zusätzlich die übrige Anzahl und der Verbrauch in Ballen je Tag (über das mittlere Ballengewicht).
  * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,
- *   feeds?: Record<string, any>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
+ *   feeds?: Record<string, any>, bales?: ReturnType<typeof import('./bales.js').baleBatchStats>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
  * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, basis:'actual'|'plan'|'none',
- *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[]}[]}
+ *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[], bales?: {remainingCount:number, perDay:number, daysPerBale:number|null}}[]}
  */
-export function feedRanges({ stock, master, today, asOf, feeds = master.feed }) {
+export function feedRanges({ stock, master, today, asOf, feeds = master.feed, bales }) {
   // Mischsilo-Positionen auf die Futtermittel im Silo verteilen
   /** @param {Record<string, number>} plan */
   const expand = (plan) => {
@@ -94,6 +97,11 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed }) 
   const info = new Map(Object.keys(rationNames).map((f) => [f, activePlan[f] > 0 || !(futurePlan[f]?.planned > 0)
     ? { planned: activePlan[f] ?? 0, startsOn: undefined, rationNames: rationNames[f] }
     : { planned: futurePlan[f].planned, startsOn: futurePlan[f].startsOn, rationNames: rationNames[f] }]));
+  // Verbraucht, aber in keiner Ration (Ballen nach Bedarf, direkt gefüttert)
+  for (const [feedId, f] of Object.entries(stock.feeds)) {
+    if (!info.has(feedId) && f.usePerDayFmKg > 0 && !feedId.startsWith('@') && !master.feed[feedId]?.archived) info.set(feedId, { planned: 0, startsOn: undefined, rationNames: new Set() });
+  }
+  const baleInfo = bales ? balesByFeed(bales) : {};
   const asOfMs = Date.parse(asOf);
   const result = [...info.entries()].map(([feedId, x]) => {
     const s = stock.feeds[feedId];
@@ -109,7 +117,10 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed }) 
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
       emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
     }
-    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames] };
+    const b = baleInfo[feedId];
+    const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
+    const baleRange = b ? { remainingCount: b.remainingCount, perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } : undefined;
+    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}) };
   });
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }

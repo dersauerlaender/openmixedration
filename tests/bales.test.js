@@ -175,3 +175,51 @@ test('Ballengewicht je Charge von Hand: gilt, bis gewogene Ballen da sind', () =
     lines: [{ batchId: b4.id, feedId: 'g4', name: '', dmFraction: 0.45, count: 0.5, kgPerBale: 850 }] }), at(4));
   assert.equal(baleBatchStats([b4, set, counted, half])[b4.id].remainingCount, 37.5);
 });
+
+test('Einlagern: aus zwei von Anzahl, Menge und Gewicht je Ballen ergibt sich der dritte Wert', async () => {
+  const { completeBaleFields } = await import('../src/core/index.js');
+  assert.deepEqual(completeBaleFields({ count: 40, kgPerBale: 520 }, ['count', 'kgPerBale']), { field: 'fmKg', value: 20800 });
+  assert.deepEqual(completeBaleFields({ count: 40, fmKg: 20000 }, ['fmKg', 'count']), { field: 'kgPerBale', value: 500 });
+  // Anzahl wird auf ganze Ballen gerundet
+  assert.deepEqual(completeBaleFields({ fmKg: 20000, kgPerBale: 510 }, ['fmKg', 'kgPerBale']), { field: 'count', value: 39 });
+  // Alle drei ausgefüllt: das am längsten nicht geänderte Feld wird neu berechnet
+  assert.deepEqual(completeBaleFields({ count: 40, fmKg: 20000, kgPerBale: 550 }, ['count', 'fmKg', 'kgPerBale', 'count']), { field: 'fmKg', value: 22000 });
+  // Stückzahl steht: Menge geändert → Gewicht je Ballen neu, nicht die Stückzahl
+  assert.deepEqual(completeBaleFields({ count: 40, fmKg: 19500, kgPerBale: 520 }, ['count', 'kgPerBale', 'fmKg']), { field: 'kgPerBale', value: 487.5 });
+  assert.equal(completeBaleFields({ count: 40 }, ['count']), null);
+  assert.equal(completeBaleFields({ count: 40, fmKg: 0 }, ['count', 'fmKg']), null);
+});
+
+test('Beim Einlagern gewogene Ballen: Gewicht gilt als gewogen', () => {
+  const b = ev(EVENT_TYPES.batchStored, { feedId: 'g4', storageId: 'ballen', fmKg: 20000, count: 40, balesWeighed: true }, at(1));
+  const s = baleBatchStats([b])[b.id];
+  assert.equal(s.basis, 'weighed');
+  close(s.kgPerBale, 500);
+  assert.equal(baleBatchStats(stored())[stored()[0].id]?.basis ?? 'stored', 'stored');
+});
+
+test('Reichweite für Ballen ohne Ration: aus dem Verbrauch, in Tagen und Ballen', async () => {
+  const { feedRanges, balesByFeed } = await import('../src/core/index.js');
+  const [b4, b5] = stored();
+  const list = [b4, b5];
+  // alle zwei Tage 2 Ballen 4. Schnitt (je 500 kg) an das Jungvieh
+  for (const d of [2, 4, 6, 8]) {
+    list.push(ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({
+      groupId: 'g-jung', groupName: 'Jungvieh', animalCount: 25, hours: 48, completedAt: at(d), newId: id,
+      lines: [{ batchId: b4.id, feedId: 'g4', name: '4. Schnitt 2024', dmFraction: 0.45, count: 2, kgPerBale: 500 }],
+    }), at(d)));
+  }
+  const asOf = at(8, 12);
+  const stock = computeStock(list, { feeds, storages: { ballen: { id: 'ballen', name: 'Ballen' } }, asOf });
+  const stats = baleBatchStats(list);
+  assert.deepEqual(balesByFeed(stats).g4, { remainingCount: 32, kgPerBale: 500 });
+  const master = { feed: feeds, feedGroup: {}, ration: {}, storage: {}, feedCategory: {}, device: {} };
+  const r = feedRanges({ stock, master, today: '2026-11-08', asOf, bales: stats });
+  const g4 = r.find((x) => x.feedId === 'g4');
+  assert.ok(g4);
+  assert.equal(g4.basis, 'actual');
+  assert.equal(g4.bales?.remainingCount, 32);
+  close(g4.bales?.perDay ?? 0, g4.perDayFmKg / 500);
+  // ohne Verbrauch: kein Eintrag
+  assert.equal(r.find((x) => x.feedId === 'g5'), undefined);
+});

@@ -111,6 +111,7 @@ import {
   carriedOverEntry,
   validateWagonAction,
   validateRationExtras,
+  completeBaleFields,
   validateSupplementReading,
   supplementUse,
   supplementSummary,
@@ -1386,6 +1387,7 @@ function handle(el) {
     case 'archive-storage': return archiveStorage(Number(el.dataset.value) === 1);
     case 'new-batch': return update(() => openView({ kind: 'batch-new', draft: newBatchDraft(el.dataset.feed), problems: [] }));
     case 'save-batch': return saveBatch();
+    case 'batch-weighed': return update(() => { const v = state.view; if (v?.kind === 'batch-new') v.draft.balesWeighed = el.dataset.value === '1'; });
     case 'open-batch': return update(() => openView({ kind: 'batch', id: el.dataset.id ?? '', problems: [] }));
     case 'batch-mode': return update(() => { const v = state.view; if (v?.kind === 'batch') { v.mode = /** @type {any} */ (el.dataset.mode); v.problems = []; } });
     case 'save-inventory': return saveInventory();
@@ -1874,12 +1876,12 @@ async function saveBatch() {
   const opt = (x) => (Number.isFinite(x) ? x : undefined);
   const batch = {
     feedId: d.feedId, storageId: d.storageId, fmKg: d.fmKg, date: d.date,
-    count: opt(d.count), dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : undefined,
+    count: opt(d.count), balesWeighed: Number.isFinite(d.count) ? !!d.balesWeighed : undefined, dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : undefined,
     pricePerT: opt(d.pricePerT), priceProvisional: Number.isFinite(d.pricePerT) ? !!d.priceProvisional : undefined, note: d.note?.trim() || undefined,
   };
   const problems = validateBatch(batch, { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  const { date, ...payload } = batch;
+  const { date, ...payload } = /** @type {any} */ (batch);
   // Kommt ein anderes Futtermittel in ein Lager mit Bestand: nachfragen, wie entnommen wird
   if (needsWithdrawalChoice(currentStock(), batch.storageId, batch.feedId)) {
     const st = state.master.storage[batch.storageId];
@@ -2456,6 +2458,16 @@ app.addEventListener('input', (ev) => {
   const v = /** @type {any} */ (state.view);
   if (!v?.draft || !el.dataset.bind) return;
   setPath(v.draft, el.dataset.bind, boundValue(el));
+  // Ballen einlagern: Anzahl, Menge und Gewicht je Ballen ergänzen sich gegenseitig (rechnet der Kern)
+  if (v.kind === 'batch-new' && ['count', 'fmKg', 'kgPerBale'].includes(el.dataset.bind)) {
+    v.draft.baleEdited = [...(v.draft.baleEdited ?? []).filter((/** @type {string} */ f) => f !== el.dataset.bind), el.dataset.bind];
+    const done = completeBaleFields(v.draft, v.draft.baleEdited);
+    if (done) {
+      v.draft[done.field] = done.value;
+      const target = /** @type {HTMLInputElement|null} */ (document.querySelector(`[data-bind="${done.field}"]`));
+      if (target) target.value = String(Math.round(done.value * 10) / 10).replace('.', ',');
+    }
+  }
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {
     if (state.view !== v) return;
@@ -2930,7 +2942,7 @@ function renderTab() {
   }
   if (state.tab === 'stock') {
     const stock = currentStock();
-    const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now() });
+    const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()));
   }
   if (state.tab === 'master') {
