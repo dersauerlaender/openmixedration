@@ -1385,6 +1385,7 @@ function handle(el) {
     case 'move-to': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).moveTo = el.dataset.id; });
     case 'feed-direct-group': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).feedGroup = el.dataset.id; });
     case 'save-move': return saveMove();
+    case 'save-stored-date': return saveStoredDate();
     case 'save-feed-direct': return saveFeedDirect();
     case 'batch-empty': return confirm('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.') ? recordInventory(0) : undefined;
     case 'save-price': return savePrice();
@@ -1897,6 +1898,17 @@ async function recordInventory(fmKg) {
   if (v?.kind !== 'batch') return;
   await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg });
   update(() => { v.mode = undefined; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
+}
+
+async function saveStoredDate() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'batch') return;
+  const date = /** @type {HTMLInputElement} */ (document.getElementById('stored-date'))?.value ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return update(() => { v.problems = ['Bitte ein Datum wählen.']; });
+  const storedAt = new Date(`${date}T00:00:00`).toISOString();
+  if (storedAt > now()) return update(() => { v.problems = ['Das Datum liegt in der Zukunft.']; });
+  await recordEvent(EVENT_TYPES.batchCorrected, { batchId: v.id, storedAt });
+  update(() => { v.mode = undefined; v.problems = []; state.message = 'Einlagerungsdatum geändert.'; });
 }
 
 async function saveMove() {

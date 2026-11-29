@@ -162,7 +162,7 @@ export function renderBatchForm(draft, info) {
 
 // ---------- Charge ----------
 
-/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'feed', problems?: string[], bales?: any, moveTo?: string, feedGroup?: string, storages?: {id:string, name:string}[], groups?: {id:string, name:string, animalCount:number}[]}} ui */
+/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'feed'|'date', problems?: string[], bales?: any, moveTo?: string, feedGroup?: string, storages?: {id:string, name:string}[], groups?: {id:string, name:string, animalCount:number}[]}} ui */
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
   const row = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
@@ -178,6 +178,12 @@ export function renderBatchDetail(b, master, ui) {
         <div class="row"><button class="primary" data-action="save-price">Preis speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
     : '';
   const chips = (/** @type {{id:string, name:string}[]} */ list, action, on) => `<div class="segmented groups">${list.map((x) => `<button data-action="${action}" data-id="${esc(x.id)}" class="${x.id === on ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
+  const dateForm = ui.mode === 'date'
+    ? `<div class="form inline-form"><label class="input"><span class="label">Eingelagert am</span>
+        <input id="stored-date" type="date" value="${esc(new Date(b.storedAt).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }))}"></label>
+        <div class="row"><button class="primary" data-action="save-stored-date">Datum speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
+        <p class="muted small">Gilt ab Tagesbeginn. Fütterungen ab diesem Tag buchen dann von dieser Charge ab, auch nachgetragene.</p></div>`
+    : '';
   const move = ui.mode === 'move'
     ? `<div class="form inline-form">
         <div class="field"><span class="label">Umlagern nach</span>${chips((ui.storages ?? []).filter((x) => x.id !== b.storageId), 'move-to', ui.moveTo)}</div>
@@ -214,12 +220,13 @@ export function renderBatchDetail(b, master, ui) {
           ${row('Preis', b.pricePerT !== undefined ? `${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
         </tbody>
       </table>
-      ${inventory}${price}${move}${feed}
+      ${inventory}${price}${dateForm}${move}${feed}
       ${ui.problems?.length ? `<div class="message">${ui.problems.map(esc).join('<br>')}</div>` : ''}
       ${ui.mode ? '' : `<div class="row">
         <button class="secondary" data-action="batch-mode" data-mode="inventory">Inventur</button>
         <button class="secondary" data-action="new-discard" data-batch="${esc(b.id)}">Verwurf</button>
         <button class="secondary" data-action="batch-mode" data-mode="price">Preis ändern</button>
+        <button class="secondary" data-action="batch-mode" data-mode="date">Datum ändern</button>
         ${b.remainingFmKg > 0.5 ? `<button class="secondary" data-action="batch-mode" data-mode="move">Umlagern</button>
         <button class="secondary" data-action="batch-mode" data-mode="feed">Verfüttern</button>` : ''}
       </div>

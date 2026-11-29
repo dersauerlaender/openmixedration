@@ -354,6 +354,10 @@ Gras geladen, fragt die App, ob die folgenden Futtermittel im gleichen Verhältn
 dieselbe Ration, nur mit mehr Menge. Vor dem Entladen fragt die App, ob das Mehr der Hauptgruppe gefüttert wird oder
 als Rest übrig bleibt (Reste wie beim Rest im Wagen); die Entladeziele passen sich entsprechend an.
 
+**Einlagerung zurückdatieren:** In der Charge lässt sich das Einlagerungsdatum ändern (`batch.corrected`, gilt ab
+Tagesbeginn; die zuletzt erfasste, nicht stornierte Korrektur zählt). Bestände und Abbuchungen werden damit neu
+berechnet, auch für vorher nachgetragene Fütterungen.
+
 **Bestand vor dem Archivieren:** Ein Futtermittel oder ein Lagerort mit Bestand lässt sich nicht archivieren. Die
 App zeigt dann die Chargen mit Menge; in der Charge gibt es Verfüttern (direkt an eine Gruppe, als Fütterung ohne
 Mischration), Umlagern (`batch.moved`: die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis

@@ -231,3 +231,24 @@ test('Umlagern: Menge verlässt die Charge, liegt als neue Charge im anderen Lag
   assert.equal(s2.batches.m2.remainingFmKg, 10000);
   assert.equal(s2.batches.b1.remainingFmKg, 0);
 });
+
+test('Einlagerung zurückdatieren: frühere Fütterungen buchen dann von der Charge ab', async () => {
+  const { computeStock, makeEvent, EVENT_TYPES, correctedStoredAt } = await import('../src/core/index.js');
+  const mk = (id, type, payload, at) => makeEvent({ id, type, deviceId: 'd', occurredAt: at, recordedAt: '2026-11-29T10:00:00.000Z', payload });
+  const b = mk('b1', EVENT_TYPES.batchStored, { feedId: 'g5', storageId: 'ballen', fmKg: 9000, count: 9 }, '2026-11-29T10:00:00.000Z');
+  const f = mk('f1', EVENT_TYPES.feedingCompleted, { steps: [{ kind: 'load', readings: [{ feedId: 'g5', fmKg: 1000 }] }], items: [] }, '2026-11-28T09:00:00.000Z');
+  const feeds = { g5: { id: 'g5', name: '5. Schnitt', dmFraction: 0.5 } };
+  const asOf = '2026-11-30T00:00:00.000Z';
+  let s = computeStock([b, f], { feeds, storages: {}, asOf });
+  assert.equal(s.batches.b1.remainingFmKg, 9000);
+  assert.ok(s.warnings.some((w) => w.code === 'noStock'));
+  const c = mk('c1', EVENT_TYPES.batchCorrected, { batchId: 'b1', storedAt: '2026-11-01T08:00:00.000Z' }, '2026-11-29T11:00:00.000Z');
+  s = computeStock([b, f, c], { feeds, storages: {}, asOf });
+  assert.equal(s.batches.b1.remainingFmKg, 8000);
+  assert.equal(s.batches.b1.storedAt, '2026-11-01T08:00:00.000Z');
+  assert.equal(s.warnings.length, 0);
+  assert.equal(correctedStoredAt([b, c]).get('b1'), '2026-11-01T08:00:00.000Z');
+  // Storno der Korrektur: wieder der ursprüngliche Zeitpunkt
+  const v = mk('v1', EVENT_TYPES.entryVoided, { eventId: 'c1' }, '2026-11-29T12:00:00.000Z');
+  assert.equal(computeStock([b, f, c, v], { feeds, storages: {}, asOf }).batches.b1.remainingFmKg, 9000);
+});

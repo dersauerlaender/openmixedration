@@ -72,6 +72,21 @@ export function voidedIds(events) {
 }
 
 /**
+ * Korrigierte Einlagerungszeitpunkte: je Charge die zuletzt erfasste, nicht stornierte Korrektur.
+ * @param {OmrEvent[]} events
+ * @returns {Map<string, string>}
+ */
+export function correctedStoredAt(events) {
+  const voided = voidedIds(events);
+  /** @type {Map<string, string>} */
+  const out = new Map();
+  const list = events.filter((e) => e.type === 'batch.corrected' && !voided.has(e.id) && e.payload.storedAt)
+    .sort((a, b) => (a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : 1));
+  for (const e of list) out.set(e.payload.batchId, e.payload.storedAt);
+  return out;
+}
+
+/**
  * Lagerbestände zum Stichtag.
  * @param {OmrEvent[]} events
  * @param {{feeds: Record<string, Feed & {archived?:boolean}>, storages: Record<string, {id:string, name:string}>, asOf: string, rangeDays?: number}} options
@@ -81,10 +96,13 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const tracked = (feedId) => feeds[feedId]?.stockTracked !== false;
   // Fütterungen in ihrer gültigen (ggf. korrigierten) Fassung
   const effective = new Map(effectiveFeedings(events).map((f) => [f.id, f]));
+  // Zurückdatierte Einlagerungen gelten ab dem korrigierten Zeitpunkt
+  const storedAt = correctedStoredAt(events);
   const relevant = events
     .filter((e) => ['batch.stored', 'batch.priceChanged', 'batch.moved', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
     .filter((e) => !voided.has(e.id))
     .map((e) => { const f = e.type === 'feeding.completed' ? effective.get(e.id) : undefined; return f ? { ...e, occurredAt: f.occurredAt, payload: f.payload } : e; })
+    .map((e) => (e.type === 'batch.stored' && storedAt.has(e.id) ? { ...e, occurredAt: /** @type {string} */ (storedAt.get(e.id)) } : e))
     .filter((e) => e.occurredAt <= asOf)
     .sort(chronological);
 
