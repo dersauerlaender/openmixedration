@@ -65,7 +65,7 @@ export function renderQuickStart(info) {
       <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong>Ballen vorlegen</strong><span class="muted small">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
     : '';
   if (!rows && !bales) return '';
-  return `<section class="card quick"><h2>Füttern</h2>${rows}${bales}</section>`;
+  return `<section class="card quick"><div class="mini-head"><h2>Füttern</h2><button class="link small" data-action="open-view" data-view="rations">Rationen ›</button></div>${rows}${bales}</section>`;
 }
 
 /**
@@ -78,16 +78,16 @@ export function renderRangeOverview(ranges, feeds, limit = 4) {
   const rows = known.slice(0, limit).map((r) => {
     const d = /** @type {number} */ (r.daysLeft);
     const days = d < 1 ? 'unter 1 Tag' : `${Math.floor(d)} ${Math.floor(d) === 1 ? 'Tag' : 'Tage'}`;
-    return `<div class="mini-row ${d < 7 ? 'short' : ''}"><span>${esc(feeds[r.feedId]?.name ?? r.feedId)}</span><span class="num"><strong>${esc(days)}</strong> <span class="muted small">${formatStock(r.remainingFmKg)}</span></span></div>`;
+    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="tab" data-tab="stock"><span>${esc(feeds[r.feedId]?.name ?? r.feedId)}</span><span class="num"><strong>${esc(days)}</strong> <span class="muted small">${formatStock(r.remainingFmKg)}</span></span></button>`;
   }).join('');
   return `<section class="card mini"><div class="mini-head"><h2>Reichweite</h2><button class="link small" data-action="tab" data-tab="stock">Lager ›</button></div>${rows}</section>`;
 }
 
 /**
  * Kleine Kurve: TM je Tier und Tag (vorgelegt) der letzten Tage
- * @param {{date:string, dmPerAnimalDay:number|null}[]} days @param {string} groupName
+ * @param {{date:string, dmPerAnimalDay:number|null}[]} days @param {string} groupName @param {string} groupId
  */
-export function renderIntakeSpark(days, groupName) {
+export function renderIntakeSpark(days, groupName, groupId = '') {
   const pts = days.map((d, i) => ({ i, y: d.dmPerAnimalDay })).filter((p) => p.y !== null);
   if (pts.length < 2) {
     return `<section class="card mini"><div class="mini-head"><h2>Futteraufnahme</h2></div>
@@ -103,9 +103,9 @@ export function renderIntakeSpark(days, groupName) {
   const avg = ys.reduce((s, v) => s + v, 0) / ys.length;
   const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   return `<section class="card mini">
-    <div class="mini-head"><h2>Futteraufnahme</h2><button class="link small" data-action="tab" data-tab="history">Auswertung ›</button></div>
+    <div class="mini-head"><h2>Futteraufnahme</h2><button class="link small" data-action="open-intake-analysis" data-group="${esc(groupId)}">Analyse ›</button></div>
     <p class="muted small">${esc(groupName)} · kg TM je Tier und Tag, vorgelegt · letzte ${days.length} Tage</p>
-    <svg class="spark" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf TM je Tier und Tag">
+    <svg class="spark" data-action="open-intake-analysis" data-group="${esc(groupId)}" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf TM je Tier und Tag">
       <line x1="0" x2="${W}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" class="spark-avg"/>
       <polyline points="${line}" class="spark-line"/>
       <circle cx="${x(/** @type {any} */ (last).i).toFixed(1)}" cy="${y(/** @type {number} */ (last?.y)).toFixed(1)}" r="3.5" class="spark-dot"/>

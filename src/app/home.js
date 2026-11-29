@@ -30,7 +30,7 @@ const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
 /**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>} history
  */
-export function renderHistory(history, { limit = 500, title = 'Letzte Fütterungen', compact = false } = {}) {
+export function renderHistory(history, { limit = 500, title = 'Letzte Fütterungen', compact = false, link = false } = {}) {
   if (!history.length) {
     return `<section class="card"><h2>${title}</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
   }
@@ -52,7 +52,8 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';
-  return `<section class="card"><h2>${title}</h2><div class="history${compact ? ' compact' : ''}">${rows.join('')}</div>${more}</section>`;
+  const head = link ? `<div class="mini-head"><h2>${title}</h2><button class="link small" data-action="open-history" data-mode="list">Verlauf ›</button></div>` : `<h2>${title}</h2>`;
+  return `<section class="card">${head}<div class="history${compact ? ' compact' : ''}">${rows.join('')}</div>${link ? '' : more}</section>`;
 }
 
 /**

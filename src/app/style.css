@@ -557,3 +557,5 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .an-line.an-right { stroke-dasharray: 6 3; }
 .news ul { margin: 6px 0 10px; padding-left: 20px; }
 .news li { margin: 3px 0; }
+button.mini-row { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 0; }
+.spark[data-action] { cursor: pointer; }

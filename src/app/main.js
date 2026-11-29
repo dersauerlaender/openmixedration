@@ -976,6 +976,14 @@ function handle(el) {
 
   switch (action) {
     case 'tab': return update(() => switchTab(/** @type {any} */ (el.dataset.tab)));
+    case 'open-history': return update(() => { switchTab('history'); state.historyMode = /** @type {any} */ (el.dataset.mode ?? 'list'); });
+    // Von der Kurve auf der Startseite: Analyse mit TM je Tier vorgelegt und gefressen für die Gruppe, 30 Tage
+    case 'open-intake-analysis': return update(() => {
+      switchTab('history');
+      state.historyMode = 'analysis';
+      Object.assign(state.analysis, { preset: '30d', ...periodPreset('30d', todayLocal()), groupId: el.dataset.group ?? '', granularity: 'day', chart: 'line', dualAxis: false,
+        series: [{ metric: 'dmPerAnimalDay' }, { metric: 'intakePerAnimalDay' }], selected: undefined, viewId: undefined });
+    });
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
@@ -1953,14 +1961,14 @@ function renderHome(history) {
   const groups = startGroups();
   const onDemand = onDemandSummary();
   if (!groups.length && !onDemand) return renderChangelogTile() + renderEmptyStart();
-  const quick = renderQuickStart({
-    groups: groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) })),
-    onDemand, nowMs: Date.now(),
-  });
-  const main = groups.find((g) => g.id === state.setup.groupId) ?? groups[0];
-  const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed }).days, main.name) : '';
+  const rows = groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) }));
+  const quick = renderQuickStart({ groups: rows, onDemand, nowMs: Date.now() });
+  // Kurve für die Gruppe mit der jüngsten Fütterung (sonst die erste)
+  const latest = rows.filter((r) => r.status).sort((x, y) => (/** @type {any} */ (x.status).at < /** @type {any} */ (y.status).at ? 1 : -1))[0];
+  const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
+  const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed }).days, main.name, main.id) : '';
   const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
-  return quick + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true }) + spark + renderRangeOverview(ranges, state.master.feed);
+  return quick + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true, link: true }) + spark + renderRangeOverview(ranges, state.master.feed);
 }
 
 function renderTab() {

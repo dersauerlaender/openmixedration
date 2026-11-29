@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.44.0';
+const VERSION = 'omr-shell-0.44.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,14 +26,14 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': 'eff15edd362df6f9',
-  'src/app/main.js': '765d7197172b5907',
+  'src/app/style.css': 'fdd3b4681ac559e4',
+  'src/app/main.js': '515e0fe245cc6f16',
   'src/app/format.js': '598524bac292259a',
   'src/app/demo-data.js': '7f3633c47f5c509d',
   'src/app/ids.js': 'e58f75f4605b3b81',
   'src/app/store.js': '29b2223d854e0dee',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
-  'src/app/home.js': '7c77a2d6283b6700',
+  'src/app/home.js': '2537b9ef5607920f',
   'src/app/masterdata-view.js': '9676d19c7709e6e0',
   'src/app/ration-view.js': '45f913772a121497',
   'src/core/index.js': '393d2bb5ea77ee4b',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '523ca0e1d4825da9',
   'src/core/rationedit.js': '4d3bb1dc2dcbf1c7',
-  'src/app/version.js': '3a9f8379c858514f',
+  'src/app/version.js': '510bee1dca0dbe98',
   'src/app/shell.js': 'f57bce04f06c5de1',
   'src/core/stock.js': 'fe63fec1ed3c153b',
   'src/app/stock-view.js': 'bc6f8eb5f656fbf7',
@@ -97,12 +97,12 @@ const HASHES = {
   'src/app/weather-actions.js': 'e69d06a2b3c5407c',
   'src/app/weather-view.js': '27ef9110766f0740',
   'src/core/overview.js': '0f9ec14e57f9461b',
-  'src/app/home-view.js': '0691cdd503901cd1',
+  'src/app/home-view.js': 'af3cc98eaef9f928',
   'src/core/analysis.js': 'fc284b7d351d363f',
   'src/app/analysis-view.js': '8e5575a6238bfcc8',
   'src/app/analysis-actions.js': '4ff4c3f1a1b3a9b4',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '058e4c07e2a7ca78',
+  'src/app/changelog.js': '288770d44a3a7115',
   'src/app/changelog-view.js': 'f61dac878f189068',
 };
 

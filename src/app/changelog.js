@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.44.1', date: '2026-11-29', items: [
+    'Startseite: Alle Kacheln führen weiter: „Rationen ›“, „Verlauf ›“, Reichweiten antippen öffnet das Lager.',
+    'Die Kurve der Futteraufnahme öffnet die Analyse mit vorgelegt und gefressen für die Gruppe.',
+  ] },
   { version: '0.44.0', date: '2026-11-29', items: [
     'Versionshinweise als Kachel auf der Startseite, alle Hinweise unter Einstellungen.',
   ] },
