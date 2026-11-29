@@ -110,7 +110,13 @@ import {
   restGroupOf,
   carriedOverEntry,
   validateWagonAction,
+  validateRationExtras,
+  validateSupplementReading,
+  supplementUse,
+  supplementSummary,
+  rationSupplements,
 } from '../core/index.js';
+import { renderSupplementReadingForm } from './supplement-view.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
 import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
@@ -194,6 +200,7 @@ let feeds = {};
  *   | {kind:'settings'}
  *   | {kind:'conflicts'}
  *   | {kind:'dm', draft:any, problems:string[]}
+ *   | {kind:'supplement-reading', draft:any, problems:string[]}
  *   | {kind:'withdrawal', draft:{choice:string}, storageId:string, pending:{payload:any, occurredAt:string}}
  *   | {kind:'categories'}
  *   | {kind:'category', id?:string, draft:any, problems:string[]}
@@ -1443,6 +1450,17 @@ function handle(el) {
       return syncSequence(d, uuidv7);
     });
     case 'ration-remove-item': return editDraft((d) => { d.items.splice(Number(el.dataset.index), 1); return syncSequence(d, uuidv7); });
+    case 'ration-add-supplement': return editDraft((d) => {
+      const x = /** @type {any} */ (d);
+      const prev = rationSupplements(x).at(-1);
+      x.supplements = [...rationSupplements(x), { id: uuidv7(), groupId: d.groupId, feedId: '', mode: prev?.mode ?? 'station', stationName: prev?.stationName ?? '', storageId: '', amount: { value: NaN, basis: prev?.amount?.basis ?? 'fm', per: 'animal' } }];
+      return d;
+    });
+    case 'ration-remove-supplement': return editDraft((d) => { const x = /** @type {any} */ (d); x.supplements = rationSupplements(x).filter((_, i) => i !== Number(el.dataset.index)); return d; });
+    case 'ration-add-pasture': return editDraft((d) => { const x = /** @type {any} */ (d); x.pasture = [...(x.pasture ?? []), { groupId: el.dataset.group ?? d.groupId, hoursPerDay: NaN, quality: 'medium', dmKgPerAnimal: NaN }]; return d; });
+    case 'ration-remove-pasture': return editDraft((d) => { const x = /** @type {any} */ (d); x.pasture = (x.pasture ?? []).filter((/** @type {any} */ _, /** @type {number} */ i) => i !== Number(el.dataset.index)); return d; });
+    case 'new-supplement-reading': return update(() => openView({ kind: 'supplement-reading', draft: newSupplementReadingDraft(el.dataset.feed), problems: [] }));
+    case 'save-supplement-reading': return saveSupplementReading();
     case 'ration-move-step': return editDraft((d) => moveStep(d, d.sequence.steps[Number(el.dataset.index)].id, Number(el.dataset.delta)));
     case 'ration-remove-step': return editDraft((d) => removeStep(d, d.sequence.steps[Number(el.dataset.index)].id));
     case 'ration-split-step': return editDraft((d) => splitStep(d, d.sequence.steps[Number(el.dataset.index)].id, uuidv7()));
@@ -2022,6 +2040,53 @@ function feedsInActiveRations() {
   return ids;
 }
 
+/** Futtermittel mit Zufütterung in nicht archivierten Rationen */
+function supplementFeedIds() {
+  return [...new Set(activeEntities(state.master.ration).flatMap((r) => rationSupplements(r).map((x) => x.feedId)))].filter((id) => state.master.feed[id]);
+}
+
+/** Letzter Ist-Verbrauch eines Futtermittels @param {string} feedId */
+function lastSupplementReading(feedId) {
+  const voided = new Set(state.events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  return state.events.filter((e) => e.type === EVENT_TYPES.supplementConsumed && !voided.has(e.id) && e.payload.feedId === feedId)
+    .sort((a, b) => (a.payload.to < b.payload.to ? 1 : -1))[0]?.payload;
+}
+
+/** @param {string} [feedId] */
+function newSupplementReadingDraft(feedId) {
+  const ids = supplementFeedIds();
+  const id = feedId ?? (ids.length === 1 ? ids[0] : '');
+  const last = id ? lastSupplementReading(id) : undefined;
+  const shift = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const to = shift(todayLocal(), -1);
+  const from = last && last.to < to ? shift(last.to, 1) : shift(to, -6);
+  return { feedId: id, from, to };
+}
+
+/** Geschätzter Verbrauch eines Futtermittels in einem Zeitraum (ohne Ist-Werte) @param {any} d */
+function supplementEstimate(d) {
+  if (!d.feedId || !/^\d{4}-\d{2}-\d{2}$/.test(d.from ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.to ?? '') || d.from > d.to) return undefined;
+  const events = state.events.filter((e) => e.type !== EVENT_TYPES.supplementConsumed);
+  const sum = supplementSummary(supplementUse(events, { asOf: now() }), { from: d.from, to: d.to });
+  return sum.feeds.find((f) => f.feedId === d.feedId)?.fmKg ?? 0;
+}
+
+async function saveSupplementReading() {
+  const v = state.view;
+  if (v?.kind !== 'supplement-reading') return;
+  const d = v.draft;
+  const reading = { feedId: d.feedId, from: d.from, to: d.to, fmKg: d.fmKg, note: d.note?.trim() || undefined };
+  const problems = validateSupplementReading(reading, { feeds: state.master.feed, today: todayLocal(), events: state.events });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  try {
+    await recordEvent(EVENT_TYPES.supplementConsumed, reading);
+    state.message = `Verbrauch gespeichert: ${state.master.feed[d.feedId]?.name ?? ''} ${formatStock(d.fmKg)}.`;
+    goBack();
+  } catch (err) {
+    update(() => { v.problems = [String(err)]; });
+  }
+}
+
 /** @param {string} [feedId] */
 function newDmDraft(feedId) {
   return { feedId: feedId ?? '', method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
@@ -2184,7 +2249,11 @@ async function saveRation() {
   });
   draft.coGroups = co.length ? co : undefined;
   delete draft.groupIds;
-  const problems = validateRation(draft, allFeeds(), state.master.feedGroup);
+  // Zufütterung und Weide: leere Angaben weglassen
+  const sup = rationSupplements(draft).map((/** @type {any} */ x) => ({ ...x, stationName: x.mode === 'station' ? x.stationName?.trim() || undefined : undefined, storageId: x.storageId || undefined }));
+  draft.supplements = sup.length ? sup : undefined;
+  draft.pasture = draft.pasture?.length ? draft.pasture : undefined;
+  const problems = [...validateRation(draft, allFeeds(), state.master.feedGroup), ...validateRationExtras(draft, allFeeds(), state.master.storage)];
   if (problems.length) {
     update(() => { v.problems = problems; });
     window.scrollTo(0, 0);
@@ -2790,6 +2859,9 @@ function renderView() {
     const existing = [...new Set(Object.values(stock.batches).filter((b) => b.storageId === v.storageId && !b.empty).map((b) => state.master.feed[b.feedId]?.name ?? '?'))];
     return renderWithdrawalQuestion({ storageName: st?.name ?? '', newFeed: state.master.feed[v.pending.payload.feedId]?.name ?? '', existing, current: v.draft.choice });
   }
+  if (v?.kind === 'supplement-reading') {
+    return renderSupplementReadingForm(v.draft, { master: state.master, problems: v.problems, feedIds: supplementFeedIds(), estimateFmKg: supplementEstimate(v.draft), last: v.draft.feedId ? lastSupplementReading(v.draft.feedId) : undefined });
+  }
   if (v?.kind === 'dm') {
     const current = state.master.feed[v.draft.feedId]?.dmFraction;
     return renderDmForm(v.draft, { master: state.master, problems: v.problems, result: dmResultText(draftDm(v.draft), current), current, feedOrder: feedsInActiveRations() });
@@ -2859,7 +2931,7 @@ function renderTab() {
   if (state.tab === 'stock') {
     const stock = currentStock();
     const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now() });
-    return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats());
+    return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()));
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
@@ -2894,7 +2966,8 @@ function fabActions() {
     : [];
   const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
   const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Ballen verbuchen', action: 'new-bales' }] : [];
-  if (state.tab === 'stock') return [...bales, ...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
+  const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: 'Verbrauch Zufütterung', action: 'new-supplement-reading' }] : [];
+  if (state.tab === 'stock') return [...bales, ...supplement, ...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
   const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
   if (state.tab === 'feed') return [...bales, ...manual, ...dm, ...stockActions];
   if (state.tab === 'history') return [...manual, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];

@@ -44,8 +44,23 @@ austauschen“ ersetzt ein Futtermittel in Ration und Beladereihenfolge auf einm
 | Bestandteil | Pflicht | Inhalt | Erste Stufe |
 | --- | --- | --- | --- |
 | Mischration | ja | Futtermittel/Kategorien mit Menge und Beladereihenfolge, auch eine andere Ration als Baustein | voll |
-| Kraftfutterstation | nein, nur PMR | kraftfutterartige Futtermittel | Durchschnitt kg/Kuh/Tag |
+| Kraftfutterstation / Zufütterung | nein | Futtermittel an einer Station oder von Hand | Durchschnitt kg/Tier/Tag, Ist-Verbrauch je Zeitraum |
 | Weide | nein | Weidezeit, Aufwuchsqualität in Stufen, geschätzte Aufnahme | einfache Schätzung |
+
+**Zufütterung (Kraftfutterstation, von Hand):** Futter außerhalb des Mischwagens steht in der Ration als
+mittlere Menge je Tier und Tag (FM oder TM) für eine Gruppe der Ration, auch für eine mitgefütterte Gruppe. Art
+ist „Station“ (mit Stationsname, z. B. „Melkroboter“; mehrere Stationen möglich) oder „von Hand“, z. B. Kraftfutter
+für die Kälber. Optional ein Lagerort, aus dem zuerst abgebucht wird, sonst die älteste Charge. Der Verbrauch wird
+aus den Stammdaten im Verlauf geschätzt: ab dem Zeitpunkt des Speicherns, mit der jeweils gültigen Ration und
+Tierzahl, in Tagesabschnitten bis Mitternacht. Er bucht den Lagerbestand ab und zählt in die Reichweite.
+Ein eingetragener **Ist-Verbrauch** (Ereignis `supplement.consumed`: Futtermittel, Zeitraum von–bis als Datum,
+kg FM, z. B. aus der Robotersoftware) ersetzt für diesen Zeitraum die Schätzung aller Zufütterungen dieses
+Futtermittels und wird gleichmäßig auf die Tage verteilt; auf die Gruppen nach der ersetzten Schätzung.
+Zeiträume desselben Futtermittels dürfen sich nicht überschneiden; Storno stellt die Schätzung wieder her.
+
+**Weide:** je Gruppe der Ration Weidezeit (h/Tag), Aufwuchs in drei Stufen (wenig, mittel, viel) und die
+geschätzte Aufnahme in kg TM je Tier und Tag, gültig ab dem Speichern. Die Weide ändert die Mischration nicht.
+Die Auswertung zeigt Mischration, Zufütterung und Weide je Tier und Tag sowie die Summe.
 
 **Bezugsgrößen:** Standard ist kg TM pro Tier und Tag. Eingabe auch in FM, pro Gruppe oder je 1000 kg FM
 Mischung. Intern wird pro Tier gespeichert; „pro Gruppe“ wird über die Referenz-Tierzahl umgerechnet, damit

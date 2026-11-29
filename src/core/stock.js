@@ -4,6 +4,7 @@
 // Inventur setzt den gezählten Bestand. Stornierte Einträge zählen nicht.
 
 import { effectiveFeedings } from './events.js';
+import { supplementUse } from './supplements.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {import('./types.js').Feed} Feed */
@@ -103,8 +104,13 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     .filter((e) => !voided.has(e.id))
     .map((e) => { const f = e.type === 'feeding.completed' ? effective.get(e.id) : undefined; return f ? { ...e, occurredAt: f.occurredAt, payload: f.payload } : e; })
     .map((e) => (e.type === 'batch.stored' && storedAt.has(e.id) ? { ...e, occurredAt: /** @type {string} */ (storedAt.get(e.id)) } : e))
-    .filter((e) => e.occurredAt <= asOf)
-    .sort(chronological);
+    .filter((e) => e.occurredAt <= asOf);
+  // Zufütterung (Station, von Hand): geschätzt aus der Ration oder als Ist-Wert, je Tagesabschnitt (gebucht zu
+  // dessen Beginn; Abschnitte enden spätestens am Stichtag)
+  supplementUse(events, { asOf }).supplements.forEach((c, k) => {
+    relevant.push({ id: `@supplement:${k}`, type: 'supplement.use', schemaVersion: 1, deviceId: '', occurredAt: c.start, recordedAt: c.start, payload: c });
+  });
+  relevant.sort(chronological);
 
   /** @type {Record<string, BatchStock>} */
   const batches = {};
@@ -225,6 +231,16 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
           infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
           warnings.push({ code: blocked(feedId) ? 'blockedBySequence' : 'noStock', feedId, fmKg: rest, at: e.occurredAt });
         }
+      }
+    } else if (e.type === 'supplement.use') {
+      if (!tracked(p.feedId) || !(p.fmKg > EPS)) continue;
+      infoOf(p.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: p.fmKg });
+      // Zuerst aus dem Lager der Zufütterung, ein Rest nach FIFO aus anderen Lagerorten
+      const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId) : p.fmKg;
+      const rest = first > EPS ? take(p.feedId, first, 'fedFmKg', e.occurredAt) : 0;
+      if (rest) {
+        infoOf(p.feedId).unbookedFmKg += rest;
+        infoOf(p.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
       }
     } else if (e.type === 'discard.recorded') {
       const b = p.batchId ? batches[p.batchId] : undefined;

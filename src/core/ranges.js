@@ -6,6 +6,7 @@ import { activeRation, activeEntities } from './masterdata.js';
 import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
 import { localDate } from './stock.js';
+import { plannedSupplementUse, rationSupplements } from './supplements.js';
 
 const DAY_MS = 86_400_000;
 
@@ -74,11 +75,14 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed }) 
       try { factor = groupFeedingFactor(active, feeds, g.id); } catch { /* ohne Menge: wie die Hauptgruppe */ }
       const plan = expand(plannedDailyUse(active, feeds, g.animalCount * factor, main ? active.refusalAllowance : 0));
       for (const f of new Set(realFeeds(active))) { remember(f, active.name); activePlan[f] = (activePlan[f] ?? 0) + (plan[f] ?? 0); }
+      // Zufütterung (Station, von Hand) dieser Gruppe
+      for (const [f, kg] of Object.entries(plannedSupplementUse(active, feeds, g.id, g.animalCount))) { remember(f, active.name); activePlan[f] = (activePlan[f] ?? 0) + kg; }
     }
     for (const r of Object.values(master.ration)) {
       if (r.archived || r.groupId !== g.id || r.validFrom <= today) continue;
       const plan = expand(plannedDailyUse(r, feeds, g.animalCount));
-      for (const f of [...new Set(realFeeds(r))]) {
+      for (const [f, kg] of Object.entries(plannedSupplementUse(r, feeds, r.groupId, g.animalCount))) plan[f] = (plan[f] ?? 0) + kg;
+      for (const f of [...new Set([...realFeeds(r), ...rationSupplements(r).filter((x) => x.groupId === r.groupId).map((x) => x.feedId)])]) {
         remember(f, r.name);
         const cur = futurePlan[f];
         if (!cur || r.validFrom < cur.startsOn) futurePlan[f] = { startsOn: r.validFrom, planned: plan[f] ?? 0 };

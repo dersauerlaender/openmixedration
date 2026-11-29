@@ -69,7 +69,7 @@ export const batchName = (b, master) => `${master.feed[b.feedId]?.name ?? '?'} �
  * Reichweite je Futtermittel aus aktiven und künftigen Rationen.
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} ranges @param {MasterData} master
  */
-function renderRanges(ranges, master) {
+function renderRanges(ranges, master, supplementFeeds = new Set()) {
   if (!ranges.length) return '';
   const rows = ranges.map((r) => {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
@@ -77,16 +77,16 @@ function renderRanges(ranges, master) {
       : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}`
         : 'Verbrauch unbekannt (Kategorie-Position)';
     return `<div class="range-row">
-      <span>${esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span></span>
+      <span>${esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span>${supplementFeeds.has(r.feedId) ? `<br><button class="link small" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}</span>
       <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span></span>
     </div>`;
   }).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
-    <p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration.</p></section>`;
+    <p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></section>`;
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set()) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -116,7 +116,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderRanges(ranges, master)}${cards.join('')}
+  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${cards.join('')}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 

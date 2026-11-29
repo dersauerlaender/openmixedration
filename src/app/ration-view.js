@@ -5,6 +5,7 @@ import { activeEntities, feedingTargets, rationStatus, feedsInCategory, category
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget, formatPercent } from './format.js';
+import { renderRationExtras } from './supplement-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -208,6 +209,8 @@ export function renderRationForm(draft, info) {
       <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
       <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>
       <div id="ration-preview">${renderRationPreview(draft, master)}</div>
+
+      ${renderRationExtras(draft, master)}
 
       <button class="primary big" data-action="save-ration">Speichern</button>
       ${info.isNew ? '' : `<div class="row">

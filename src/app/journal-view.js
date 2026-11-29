@@ -55,6 +55,10 @@ export function describe(x, master, byId) {
       return { title: 'Fütterung storniert', detail: p.reason ?? '', action: 'open-feeding', actionId: p.feedingId };
     case 'batch.corrected':
       return { title: 'Einlagerung korrigiert', detail: p.storedAt ? `eingelagert am ${new Date(p.storedAt).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}` : '', action: 'open-batch', actionId: p.batchId };
+    case 'supplement.consumed': {
+      const d = (/** @type {string} */ x) => new Date(`${x}T12:00:00Z`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return { title: 'Verbrauch Zufütterung', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} vom ${d(p.from)} bis ${d(p.to)}${p.note ? ` · ${p.note}` : ''}` };
+    }
     case 'batch.moved':
       return { title: 'Umgelagert', detail: `${formatKg(p.fmKg)} nach ${master.storage[p.toStorageId]?.name ?? '?'}`, action: 'open-batch', actionId: p.batchId };
     case 'bales.counted':

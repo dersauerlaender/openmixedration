@@ -101,6 +101,24 @@ export function renderReport(r, ui) {
       </table>
     </section>`;
 
+  // Außerhalb des Mischwagens: Zufütterung und Weide
+  const x = r.extras;
+  const SOURCE = { estimate: 'geschätzt', actual: 'gemessen', mixed: 'teils gemessen' };
+  const extrasCard = x && (x.feeds.length || x.pastureDmKg > 0) ? `
+    <section class="card">
+      <h2>Außerhalb des Mischwagens</h2>
+      <table class="summary compact">
+        <thead><tr><th>Futter</th><th class="num">TM je Tier</th><th class="num">FM gesamt</th></tr></thead>
+        <tbody>
+          <tr><td>Mischration</td><td class="num">${kgPerAnimal(x.troughDmPerAnimalDay)}</td><td class="num">${formatStock(r.totals.fmKg)}</td></tr>
+          ${x.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${esc([f.stations.join(', ') || (f.modes.includes('manual') ? 'von Hand' : 'Station'), SOURCE[/** @type {keyof typeof SOURCE} */ (f.source)]].join(' · '))}</span></td><td class="num">${kgPerAnimal(f.dmPerAnimalDay)}</td><td class="num">${formatStock(f.fmKg)}</td></tr>`).join('')}
+          ${x.pastureDmKg > 0 ? `<tr><td>Weide<br><span class="muted small">geschätzt, je Weidetier</span></td><td class="num">${kgPerAnimal(x.pastureDmPerAnimalDay)}</td><td class="num">–</td></tr>` : ''}
+          <tr class="total"><td>Gesamt TM je Tier</td><td class="num">${kgPerAnimal(x.totalDmPerAnimalDay)}</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="muted small">Je Tier und Tag über die Tiertage der Fütterungen${r.groupId ? ' dieser Gruppe' : ' aller Gruppen'}. Zufütterung ohne eingetragenen Verbrauch ist aus der Ration geschätzt.</p>
+    </section>` : '';
+
   // Mischgenauigkeit
   const a = r.accuracy;
   const counts = /** @type {Record<string, number>} */ (a.severityCounts);
@@ -138,5 +156,5 @@ export function renderReport(r, ui) {
       <p class="muted small">Inventurdifferenz: gezählt minus berechnet. Negativ heißt, es war weniger da als gerechnet.</p>
     </section>` : '';
 
-  return controls + overview + chart + feedTable + accuracy + losses;
+  return controls + overview + chart + feedTable + extrasCard + accuracy + losses;
 }

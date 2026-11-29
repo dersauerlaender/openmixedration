@@ -6,6 +6,7 @@ import { feedingsWithWagon } from './wagon.js';
 import { withOnDemandHours } from './bales.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
+import { supplementUse, supplementSummary, berlinDayStart } from './supplements.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -184,9 +185,23 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     lossOf(entry.feedId).inventoryDiffFmKg += entry.diffFmKg;
   }
 
+  // Zufütterung (Station, von Hand) und geschätzte Weideaufnahme, je Tier und Tag über die Tiertage der Fütterungen
+  const dayAfter = new Date(`${to}T12:00:00Z`); dayAfter.setUTCDate(dayAfter.getUTCDate() + 1);
+  const periodEnd = new Date(berlinDayStart(dayAfter.toISOString().slice(0, 10))).toISOString();
+  const sum = supplementSummary(supplementUse(events, { asOf: periodEnd }), { from, to, groupId });
+  const perAnimal = (/** @type {number} */ kg) => (totalAnimalDays > EPS ? kg / totalAnimalDays : null);
+  const extras = {
+    feeds: sum.feeds.map((f) => ({ ...f, name: feeds[f.feedId]?.name ?? f.feedId, dmPerAnimalDay: perAnimal(f.dmKg) })),
+    supplementDmKg: sum.supplementDmKg, supplementDmPerAnimalDay: perAnimal(sum.supplementDmKg),
+    pastureDmKg: sum.pastureDmKg, pastureDmPerAnimalDay: sum.pastureAnimalDays > EPS ? sum.pastureDmKg / sum.pastureAnimalDays : null,
+    troughDmPerAnimalDay: perAnimal(totals.dmKg),
+    totalDmPerAnimalDay: perAnimal(totals.dmKg + sum.supplementDmKg + sum.pastureDmKg),
+  };
+
   return {
     from, to, groupId,
     feedingCount: feedings.length,
+    extras,
     dmAdjusted,
     totals,
     byFeed,

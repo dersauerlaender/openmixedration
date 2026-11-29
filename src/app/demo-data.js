@@ -96,7 +96,19 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('feedGroup', { id: 'demo-kalb', name: 'Kälber', animalCount: 11 });
   md('feedGroup', { id: 'demo-jung', name: 'Rinder jung', animalCount: 9 });
   const co = (groupId, fmKg, animalCount) => ({ groupId, dmKgPerAnimal: coGroupDmPerAnimal(demoRation, demoFeeds, { fmKg, animalCount }), referenceAnimalCount: animalCount, canFeedAlone: false });
-  md('ration', { ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start, coGroups: [co('demo-kalb', 120, 11), co('demo-jung', 200, 9)] });
+  // Kraftfutter außerhalb des Mischwagens: am Melkroboter und von Hand für die Kälber
+  md('feed', { id: 'mlf', name: 'Milchleistungsfutter 19/4', dmFraction: 0.88, stockTracked: true });
+  md('feed', { id: 'kkf', name: 'Kälberkraftfutter', dmFraction: 0.88, stockTracked: true });
+  md('storage', { id: 'robot', name: 'Silo Melkroboter', kind: 'tank', capacityFmKg: 12000 });
+  md('ration', {
+    ...demoRation, name: 'Laktierende 2. Schnitt', validFrom: start, coGroups: [co('demo-kalb', 120, 11), co('demo-jung', 200, 9)],
+    supplements: [
+      { id: 'z-robot', groupId: 'demo-lakt', feedId: 'mlf', mode: 'station', stationName: 'Melkroboter', storageId: 'robot', amount: { value: 3.5, basis: 'fm', per: 'animal' } },
+      { id: 'z-kalb', groupId: 'demo-kalb', feedId: 'kkf', mode: 'manual', amount: { value: 1, basis: 'fm', per: 'animal' } },
+    ],
+  });
+  ev(EVENT_TYPES.batchStored, at(start, 7), { feedId: 'mlf', storageId: 'robot', fmKg: 11000, pricePerT: 380 });
+  ev(EVENT_TYPES.batchStored, at(start, 7), { feedId: 'kkf', storageId: 'halle', fmKg: 1000, pricePerT: 520 });
   md('storage', { id: 'fs1', name: 'Fahrsilo 1', kind: 'bunker', capacityFmKg: 600000, weatherExposed: true });
   md('storage', { id: 'fs2', name: 'Fahrsilo 2', kind: 'bunker', capacityFmKg: 400000, weatherExposed: true });
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });
@@ -196,6 +208,8 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   }
   ev(EVENT_TYPES.discardRecorded, at(dayOffset(-12), 7, 15), { batchId: gras1.id, feedId: 'gras2', storageId: 'fs1', fmKg: 50, reason: 'Schimmel' });
   ev(EVENT_TYPES.discardRecorded, at(dayOffset(-4), 7, 15), { batchId: gras2.id, feedId: 'gras2', storageId: 'fs2', fmKg: 25, reason: 'Nacherwärmung' });
+  // Verbrauch am Roboter laut Robotersoftware für eine Woche
+  ev(EVENT_TYPES.supplementConsumed, at(dayOffset(-6), 9), { feedId: 'mlf', from: dayOffset(-14), to: dayOffset(-8), fmKg: 1520 });
   // Inventur: gut 1 % weniger als berechnet
   const atInventory = at(dayOffset(-2), 12);
   const mdNow = projectMasterData(events);

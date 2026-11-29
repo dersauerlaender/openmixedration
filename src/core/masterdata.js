@@ -180,7 +180,8 @@ export function rationsUsingFeed(rations, feedId, groups) {
   // Rationen, deren Gruppen alle archiviert sind, werden nicht mehr gefüttert
   const live = (/** @type {any} */ r) => !groups || rationGroupIds(r).some((g) => groups[g] && !groups[g].archived);
   return activeEntities(rations).filter(live).filter((r) =>
-    r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId))),
+    r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId)))
+    || (r.supplements ?? []).some((/** @type {any} */ s) => s.feedId === feedId),
   );
 }
 
@@ -327,7 +328,7 @@ export function archivedEntities(master) {
   return out;
 }
 
-const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged', 'batch.moved', 'batch.corrected']);
+const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged', 'batch.moved', 'batch.corrected', 'supplement.consumed']);
 
 /**
  * Kann dieser Eintrag storniert werden? Nicht doppelt, kein Storno eines Stornos, Gerätenamen nicht.
