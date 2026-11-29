@@ -37,6 +37,20 @@ export function perAnimalDay(kg, { animalCount, hours = 24 }) {
   return animalDays > 0 ? kg / animalDays : null;
 }
 
+/**
+ * Vorgelegte kg TM je Tier und Tag der Hauptgruppe einer gespeicherten Fütterung. Ein übernommener Rest zählt mit
+ * zur Mischung; bei mitgefütterten Gruppen zählt nur der Anteil der Hauptgruppe (nach Entladen, sonst nach Soll).
+ * null ohne Mengen, ohne Tiere oder bei einer noch offenen Vorlage nach Bedarf.
+ * @param {any} p Inhalt von feeding.completed
+ */
+export function mainGroupDmPerAnimalDay(p) {
+  if (!p?.totals || p.hours === null) return null;
+  const carriedDm = (p.carriedOver ?? []).reduce((/** @type {number} */ x, /** @type {any} */ c) => x + c.fmKg * (c.dmFraction ?? 0), 0);
+  const shares = feedingGroupShares(p);
+  const share = (shares.find((g) => g.groupId === p.groupId) ?? shares[0])?.share ?? 1;
+  return perAnimalDay((p.totals.actualDmKg + carriedDm) * share, p);
+}
+
 /** Alle Tage von from bis to (YYYY-MM-DD, einschließlich) @param {string} from @param {string} to */
 function daysBetween(from, to) {
   const out = [];

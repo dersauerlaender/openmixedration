@@ -167,14 +167,14 @@ export function evaluateUnloading(s, tolerance = 0.05) {
   return { groups, unloadedFmKg, wagonFmKg: s.loadedFmKg - unloadedFmKg, currentScale };
 }
 
+/** Stunden einer Fütterung; null bei einer noch offenen Vorlage nach Bedarf @param {any} p */
+const hoursOf = (p) => (p.hours === null ? null : p.hours ?? 24);
+
 /**
  * Anteile der Gruppen an einer gespeicherten Fütterung (für Auswertungen). Ohne Entladen geht alles an die Gruppe.
  * @param {any} p Inhalt von feeding.completed
  * @returns {{groupId:string, groupName:string, animalCount:number, hours:number|null, share:number, fmKg:number}[]}
  */
-/** Stunden einer Fütterung; null bei einer noch offenen Vorlage nach Bedarf @param {any} p */
-const hoursOf = (p) => (p.hours === null ? null : p.hours ?? 24);
-
 export function feedingGroupShares(p) {
   // Übernommener Rest aus dem Wagen gehört mit zur Mischung dieser Fütterung
   const total = (p.totals?.actualFmKg ?? 0) + (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);

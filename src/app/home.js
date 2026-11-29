@@ -1,19 +1,14 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { formatKg, formatPercent, devBadge } from './format.js';
-import { perAnimalDay, feedingGroupShares } from '../core/index.js';
+import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay } from '../core/index.js';
 
-/** Anteil der Hauptgruppe an der Fütterung (mitgefütterte Gruppen und Entladen) @param {any} p */
-const mainShare = (p) => { const s = feedingGroupShares(p); return (s.find((g) => g.groupId === p.groupId) ?? s[0])?.share ?? 1; };
-
-/** kg TM je Tier und Tag einer Fütterung (Hauptgruppe) @param {any} p */
-const carriedDm = (p) => (p.carriedOver ?? []).reduce((s, c) => s + c.fmKg * (c.dmFraction ?? 0), 0);
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
 const hoursText = (p) => (p.hours === null ? 'Dauer offen' : `${Math.round(p.hours)} h`);
 
 const dmPerAnimal = (p) => {
   if (p.openEnded && p.hours === null) return 'läuft noch';
-  const x = p.totals ? perAnimalDay((p.totals.actualDmKg + carriedDm(p)) * mainShare(p), p) : null;
+  const x = mainGroupDmPerAnimalDay(p);
   return x === null ? '' : `${formatKg(x)} TM/Tier`;
 };
 

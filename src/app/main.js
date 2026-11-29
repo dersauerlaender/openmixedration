@@ -66,6 +66,7 @@ import {
   summarizeImport,
   feedRanges,
   perAnimalDay,
+  mainGroupDmPerAnimalDay,
   dmFromWeights,
   validateDmMeasurement,
   dmHistory,
@@ -911,7 +912,7 @@ function renderSetup() {
   const rows = t.items
     .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, SCALE_STEP)}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
     .join('');
-  const lastDm = last?.totals ? perAnimalDay(last.totals.actualDmKg, last) : null;
+  const lastDm = last ? mainGroupDmPerAnimalDay(last) : null;
   return `
     <section class="card">
       <h2>Neue Beladung</h2>

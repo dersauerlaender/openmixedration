@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   startLoading, addReading, completeStep, startTimer, stopTimer, buildFeedingCompletedPayload,
-  makeEvent, EVENT_TYPES, feedingReport, deviationSeverity,
+  makeEvent, EVENT_TYPES, feedingReport, deviationSeverity, mainGroupDmPerAnimalDay,
 } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
@@ -154,4 +154,21 @@ test('feedingReport: Tagesreihe mit Tiertagen und TM je Tier und Tag', () => {
   assert.equal(r.days[2].dmPerAnimalDay, null);
   // je Futtermittel TM je Tier und Tag über alle Tiertage
   close(r.byFeed.gras2.dmPerAnimalDay, (2 * 2511 * 0.285) / 150);
+});
+
+test('mainGroupDmPerAnimalDay: nur der Anteil der Hauptgruppe zählt (Mitfüttern mit Entladen)', () => {
+  // Mengen wie bei einer Fütterung mit Kälbern und Rindern jung: 3650 kg FM, 1163,95 kg TM, 63 Tiere, 23 h
+  const p = {
+    groupId: 'lakt', animalCount: 63, hours: 23,
+    totals: { actualFmKg: 3650, actualDmKg: 1163.95 },
+    groups: [{ groupId: 'lakt', animalCount: 63, targetFmKg: 3386.5 }, { groupId: 'kalb', animalCount: 10, targetFmKg: 104.5 }, { groupId: 'jung', animalCount: 7, targetFmKg: 149.1 }],
+    unloads: [{ groupId: 'kalb', fmKg: 105 }, { groupId: 'lakt', fmKg: 3395 }, { groupId: 'jung', fmKg: 150 }],
+  };
+  // 1163,95 × 3395/3650 ÷ (63 × 23/24) = 17,93 kg, nicht 19,28 kg (die ganze Mischung)
+  close(mainGroupDmPerAnimalDay(p), (1163.95 * 3395 / 3650) / (63 * 23 / 24));
+  // Ohne mitgefütterte Gruppen: die ganze Mischung, ein übernommener Rest zählt mit
+  close(mainGroupDmPerAnimalDay({ groupId: 'lakt', animalCount: 60, hours: 24, totals: { actualFmKg: 3000, actualDmKg: 900 }, carriedOver: [{ fmKg: 100, dmFraction: 0.3 }] }), 930 / 60);
+  // Offene Vorlage nach Bedarf und Fütterung ohne Tiere
+  assert.equal(mainGroupDmPerAnimalDay({ groupId: 'x', animalCount: 5, hours: null, totals: { actualFmKg: 100, actualDmKg: 30 } }), null);
+  assert.equal(mainGroupDmPerAnimalDay({ groupId: 'x', animalCount: 0, hours: 24, totals: { actualFmKg: 100, actualDmKg: 30 } }), null);
 });
