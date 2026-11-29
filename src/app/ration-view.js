@@ -1,7 +1,7 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget, formatPercent } from './format.js';
@@ -155,9 +155,11 @@ export function renderRationForm(draft, info) {
           ${type === 'range' ? `<input data-bind="sequence.steps.${i}.quantity.minFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).minFmKg)}" placeholder="von" aria-label="von kg FM">
             <span>–</span><input data-bind="sequence.steps.${i}.quantity.maxFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).maxFmKg)}" placeholder="bis" aria-label="bis kg FM"><span>kg FM</span>` : ''}
           ${type === 'fixed' ? `<input data-bind="sequence.steps.${i}.quantity.fmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).fmKg)}" placeholder="Menge" aria-label="kg FM"><span>kg FM</span>` : ''}`;
+      const comp = canCompensateAt(draft, step.id);
       body = `<div class="step-main"><strong>${esc(itemLabel(step.itemId))}</strong>
           <button class="link small" data-action="ration-split-step" data-index="${i}">aufteilen</button></div>
-        <div class="step-qty">${qty}</div>`;
+        <div class="step-qty">${qty}</div>
+        ${comp || /** @type {any} */ (step).compensate ? `<label class="check small"><input type="checkbox" data-bind="sequence.steps.${i}.compensate" data-type="check" ${/** @type {any} */ (step).compensate ? 'checked' : ''}> Fehlbeladung ausgleichen</label>` : ''}`;
     } else if (step.kind === 'instruction') {
       body = `<input data-bind="sequence.steps.${i}.text" type="text" value="${esc(step.text ?? '')}" placeholder="Anweisung, z. B. Mischschnecke an" aria-label="Anweisung">`;
     } else {
@@ -204,7 +206,7 @@ export function renderRationForm(draft, info) {
         <button class="secondary" data-action="ration-add-step" data-kind="instruction">+ Anweisung</button>
         <button class="secondary" data-action="ration-add-step" data-kind="timer">+ Zeit</button>
       </div>
-      <p class="muted small">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest.</p>
+      <p class="muted small">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p>
 
       <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
       <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>

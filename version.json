@@ -1,5 +1,5 @@
 {
- "version": "0.31.0",
+ "version": "0.32.0",
  "assets": [
   "./",
   "index.html",
@@ -52,6 +52,7 @@
   "src/core/foldersync.js",
   "src/app/folder-sync.js",
   "src/core/supplements.js",
-  "src/app/supplement-view.js"
+  "src/app/supplement-view.js",
+  "src/core/compensation.js"
  ]
 }

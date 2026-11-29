@@ -32,7 +32,7 @@ export const demoRation = {
       { kind: 'load', id: 's1', itemId: 'i-gras', quantity: { type: 'range', minFmKg: 500, maxFmKg: 700 } },
       { kind: 'load', id: 's2', itemId: 'i-fhk', quantity: { type: 'fixed' } },
       { kind: 'load', id: 's3', itemId: 'i-gras', quantity: { type: 'remainder' } },
-      { kind: 'load', id: 's4', itemId: 'i-ps', quantity: { type: 'fixed' } },
+      { kind: 'load', id: 's4', itemId: 'i-ps', quantity: { type: 'fixed' }, compensate: true },
       { kind: 'load', id: 's5', itemId: 'i-af', quantity: { type: 'fixed' } },
       { kind: 'instruction', id: 's6', text: 'Mischschnecke an, Zapfwelle 520 U/min' },
       { kind: 'timer', id: 's7', label: 'Nachmischen', targetSeconds: 600, minSeconds: 540 },

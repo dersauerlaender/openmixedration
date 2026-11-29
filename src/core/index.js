@@ -19,3 +19,4 @@ export * from './wagon.js';
 export * from './bales.js';
 export * from './foldersync.js';
 export * from './supplements.js';
+export * from './compensation.js';

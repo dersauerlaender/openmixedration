@@ -4,6 +4,7 @@ import { feedingTargets } from './ration.js';
 import { evaluateLoading, readingAmounts, summarizeLoading, sessionFeeds } from './loading.js';
 import { unloadAmounts, groupTargets } from './unloading.js';
 import { fmToDm } from './units.js';
+import { loadingTargets, compensatedGroupTargets } from './compensation.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
 /** @typedef {import('./types.js').Feed} Feed */
@@ -115,10 +116,18 @@ export function buildFeedingCompletedPayload(input) {
     current[c.feedId] = c.dmFraction;
   }
   // Mit mitgefütterten Gruppen ist das Soll die Summe aller Gruppen
-  const perGroup = input.groups?.length ? groupTargets(ration, feedsById, input.groups, setup.hours) : undefined;
-  const targets = perGroup
-    ? perGroup.total
+  const basePerGroup = input.groups?.length ? groupTargets(ration, feedsById, input.groups, setup.hours) : undefined;
+  const baseTargets = basePerGroup
+    ? basePerGroup.total
     : feedingTargets(ration, feedsById, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
+  // Ausgleich einer Fehlbeladung: Soll ab dem Schritt angepasst; das Mehr an die Hauptgruppe oder als Rest
+  const adjust = /** @type {any} */ (session).adjust;
+  const targets = loadingTargets(session, ration, feedsById, baseTargets);
+  const adjustment = /** @type {any} */ (targets).adjustment;
+  const restMode = adjust?.unloadMode === 'rest';
+  const perGroup = basePerGroup && adjustment
+    ? { ...basePerGroup, groups: compensatedGroupTargets(basePerGroup.groups, adjustment.extraFmKg, adjust.unloadMode) }
+    : basePerGroup;
   const evaluation = evaluateLoading(session, ration, feedsById, targets);
   if (evaluation.currentStepId !== undefined) throw new Error('Die Beladung hat noch offene Schritte');
   const summary = summarizeLoading(evaluation, targets);
@@ -177,7 +186,8 @@ export function buildFeedingCompletedPayload(input) {
     carriedOver: input.carriedOver?.length ? input.carriedOver : undefined,
     wagonRemainderFmKg: input.unloading
       ? summary.total.actualFmKg + (input.carriedOver ?? []).reduce((s, c) => s + c.fmKg, 0) - unloads.reduce((s, u) => s + u.fmKg, 0)
-      : reserveWithoutUnloading(perGroup, summary.total),
+      : reserveWithoutUnloading(perGroup ?? (restMode && adjustment ? { groups: compensatedGroupTargets([], adjustment.extraFmKg, 'rest') } : undefined), summary.total),
+    adjustment: adjustment ? { stepId: adjustment.stepId, factor: adjustment.factor, extraFmKg: adjustment.extraFmKg, extraDmKg: adjustment.extraDmKg, unloadMode: adjust.unloadMode ?? 'main' } : undefined,
     totals: summary.total,
   }));
 }

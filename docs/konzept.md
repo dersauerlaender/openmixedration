@@ -376,11 +376,15 @@ Neuladen hinaus; die App fragt deshalb beim ersten Tipp nach (Chrome zeigt dann 
 ist langfristig ein eigener Sync-Server vorgesehen (Hof-Server oder EU-Cloud, mit https), als weiteres
 gleichwertiges Ziel neben dem Ordner.
 
-**Geplant: Fehlbeladung ausgleichen.** In der Ladereihenfolge lässt sich für einen einzelnen Ladeschritt (nicht den
-letzten) einschalten, dass eine Fehlbeladung ausgeglichen werden darf. Wird bei so einem Schritt z. B. 10 % zu viel
-Gras geladen, fragt die App, ob die folgenden Futtermittel im gleichen Verhältnis erhöht werden sollen. Dann entsteht
-dieselbe Ration, nur mit mehr Menge. Vor dem Entladen fragt die App, ob das Mehr der Hauptgruppe gefüttert wird oder
-als Rest übrig bleibt (Reste wie beim Rest im Wagen); die Entladeziele passen sich entsprechend an.
+**Fehlbeladung ausgleichen:** In der Beladereihenfolge lässt sich für einen Ladeschritt „Fehlbeladung
+ausgleichen“ einschalten (nur Futtermittel-Position mit fester Menge, nicht der letzte Ladeschritt). Liegt der
+Schritt außerhalb der Toleranz, bietet die App an, die Futtermittel ab diesem Schritt im gleichen Verhältnis
+anzupassen (Faktor = Ist ÷ Soll des Schritts, mehr oder weniger), solange danach noch nichts geladen ist; beim
+Überladen direkt im Hinweis „Ausgleichen und weiter“. Schon vorher fertig geladene Positionen bleiben unverändert.
+Der Ausgleich lässt sich zurücknehmen. Vor dem Entladen fragt die App bei einem Mehr, ob es an die Hauptgruppe geht
+oder als Rest im Wagen bleibt (dann als Reserve, wie beim Rest im Wagen); ein Weniger geht zu Lasten der
+Hauptgruppe. Die Fütterung speichert das angepasste Soll und den Ausgleich (`adjustment`: Schritt, Faktor,
+Mehrmenge, Ziel des Mehrs); die Abweichungen beziehen sich auf das angepasste Soll.
 
 **Einlagerung zurückdatieren:** In der Charge lässt sich das Einlagerungsdatum ändern (`batch.corrected`, gilt ab
 Tagesbeginn; die zuletzt erfasste, nicht stornierte Korrektur zählt). Bestände und Abbuchungen werden damit neu

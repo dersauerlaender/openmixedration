@@ -112,6 +112,9 @@ import {
   validateWagonAction,
   validateRationExtras,
   completeBaleFields,
+  loadingTargets,
+  compensationOffer,
+  compensatedGroupTargets,
   validateSupplementReading,
   supplementUse,
   supplementSummary,
@@ -185,7 +188,7 @@ let feeds = {};
  * @property {ReturnType<typeof carriedOverEntry>[]} [carriedOver] aus dem Wagen übernommener Rest
  * @property {boolean} [unloadDeclined] Frage „Jetzt entladen?“ mit Nein beantwortet
  * @property {import('../core/loading.js').LoadingSession} session
- * @property {{input:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
+ * @property {{input:string, dismissedCompensation?:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
  */
 
 /**
@@ -778,9 +781,12 @@ function inUnloadOrder(groups) {
 /** Entladen beginnen (oder fortsetzen, wenn schon begonnen) @param {Active} a */
 function beginUnloading(a) {
   if (!a.unload) {
-    const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
+    const lt = loadTargets(a);
+    const sum = summarizeLoading(evaluate(a).e, lt);
     const groups = a.groups?.length ? a.groups : [{ groupId: a.setup.groupId ?? '', groupName: a.groupName ?? '', animalCount: a.setup.animalCount, refusalAllowance: a.setup.refusalAllowance }];
-    const gt = groupTargets(ration, feeds, groups, a.setup.hours);
+    const gt0 = groupTargets(ration, feeds, groups, a.setup.hours);
+    // Ausgleich einer Fehlbeladung: das Mehr an die Hauptgruppe oder als Rest im Wagen
+    const gt = { ...gt0, groups: compensatedGroupTargets(gt0.groups, /** @type {any} */ (lt).adjustment?.extraFmKg ?? 0, /** @type {any} */ (a.session).adjust?.unloadMode) };
     const carried = (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0);
     a.unload = startUnloading({ scaleMode: a.setup.scaleMode, startReading: a.setup.scaleMode === 'cumulative' ? scaleAfterLoading(a) : 0, loadedFmKg: sum.total.actualFmKg + carried,
       groups: [...inUnloadOrder(gt.groups.filter((g) => !g.reserve)), ...gt.groups.filter((g) => g.reserve)].map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg, ...(g.reserve ? { reserve: true } : {}) })) });
@@ -800,7 +806,7 @@ function renderUnloadPhase() {
   const ev = { ...evAll, groups: evAll.groups.filter((g) => !g.reserve) };
   const reserves = evAll.groups.filter((g) => g.reserve);
   const info = Object.fromEntries((a.groups ?? []).map((g) => [g.groupId, { groupName: g.groupName || state.master.feedGroup[g.groupId]?.name || '?', animalCount: g.animalCount }]));
-  const names = Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.groupName]));
+  const names = { ...Object.fromEntries(Object.entries(info).map(([k, v]) => [k, v.groupName])), '@extra': 'den Rest (Ausgleich)' };
   const current = currentUnloadGroupId(u);
   const shownId = a.ui.viewUnloadId ?? current;
   const summary = a.phase === 'unloadDone' || shownId === 'Σ' || !shownId;
@@ -810,9 +816,9 @@ function renderUnloadPhase() {
   const msg = state.message ? `<p class="message">${esc(state.message)}</p>` : '';
   if (summary) {
     document.body.classList.remove('with-dock');
-    const sum = summarizeLoading(evaluate(a).e, targetsFor(a.setup, a.groups));
+    const sum = summarizeLoading(evaluate(a).e, loadTargets(a));
     const dmFraction = sum.total.actualFmKg > 0 ? sum.total.actualDmKg / sum.total.actualFmKg : 0;
-    const loadSummary = renderSummary(evaluate(a).e, targetsFor(a.setup, a.groups), { buttons: false }).replace('<h2>Übersicht</h2>', '<h2>Beladen</h2>');
+    const loadSummary = renderSummary(evaluate(a).e, loadTargets(a), { buttons: false }).replace('<h2>Übersicht</h2>', '<h2>Beladen</h2>');
     return nav + msg + loadSummary + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
   }
   document.body.classList.add('with-dock');
@@ -959,9 +965,38 @@ function stepper(label, value, key, hint = '') {
 
 // ---------- Beladung ----------
 
+/** Soll der laufenden Beladung, mit angenommenem Ausgleich einer Fehlbeladung @param {Active} a */
+function loadTargets(a) {
+  return loadingTargets(a.session, ration, feeds, targetsFor(a.setup, a.groups));
+}
+
+/** Angebot, eine Fehlbeladung auszugleichen (erster Schritt mit Angebot) @param {Active} a */
+function currentCompensationOffer(a) {
+  const base = targetsFor(a.setup, a.groups);
+  return ration.sequence.steps.map((st) => compensationOffer(a.session, ration, feeds, base, st.id)).find((o) => o && o.stepId !== a.ui.dismissedCompensation) ?? null;
+}
+
+/** Hinweis zum Ausgleich: Angebot oder angenommener Ausgleich @param {Active} a @param {any} targets */
+function compensationBox(a, targets) {
+  const name = (/** @type {string} */ stepId) => itemLabel(/** @type {any} */ (ration.sequence.steps.find((x) => x.id === stepId)).itemId);
+  const adj = targets.adjustment;
+  if (adj) {
+    return `<div class="message small compensation"><span>Ausgleich nach ${esc(name(adj.stepId))}: folgende Futtermittel ${formatPercent(adj.factor - 1, true)} (${adj.extraFmKg >= 0 ? '+' : ''}${formatKg(adj.extraFmKg)} gesamt).</span>
+      <button class="link small" data-action="undo-compensation">Zurücknehmen</button></div>`;
+  }
+  const offer = currentCompensationOffer(a);
+  if (!offer) return '';
+  const more = offer.deviation > 0;
+  return `<div class="message compensation">
+      <p><strong>${esc(name(offer.stepId))}: ${formatPercent(Math.abs(offer.deviation))} zu ${more ? 'viel' : 'wenig'} geladen.</strong>
+      Folgende Futtermittel um ${formatPercent(Math.abs(offer.deviation))} ${more ? 'erhöhen' : 'verringern'}? Dann entsteht dieselbe Mischung mit ${more ? '+' : ''}${formatKg(offer.extraFmKg)} insgesamt.</p>
+      <div class="row"><button class="primary" data-action="accept-compensation" data-step="${esc(offer.stepId)}">Ausgleichen</button>
+      <button class="secondary" data-action="dismiss-compensation" data-step="${esc(offer.stepId)}">Nein</button></div></div>`;
+}
+
 /** @param {Active} a */
 function evaluate(a) {
-  const targets = targetsFor(a.setup, a.groups);
+  const targets = loadTargets(a);
   const e = evaluateLoading(a.session, ration, feeds, targets);
   const summary = a.ui.viewStepId === 'Σ' || (a.ui.viewStepId === undefined && e.currentStepId === undefined);
   const shownId = summary ? undefined : a.ui.viewStepId ?? e.currentStepId;
@@ -1096,6 +1131,7 @@ function renderLoadStep(e, s, a) {
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
       ${barHtml}
       ${warning}
+      ${compensationBox(a, loadTargets(a))}
       ${categoryNotes(s)}
       ${lastHtml}
       ${olderHtml}
@@ -1200,7 +1236,9 @@ function overlay(s) {
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>`;
   } else {
     title = `Mehr als 5 % über Soll${dev}`;
-    buttons = `${s.canReassign ? '<button class="primary" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>' : ''}
+    const offer = state.active ? currentCompensationOffer(state.active) : null;
+    const comp = offer?.stepId === s.stepId ? `<button class="primary" data-action="accept-compensation-next" data-step="${esc(s.stepId)}">Ausgleichen und weiter</button>` : '';
+    buttons = `${comp}${s.canReassign ? `<button class="${comp ? 'secondary' : 'primary'}" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>` : ''}
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>
       <button class="secondary" data-action="complete-step">Übernehmen und weiter</button>`;
   }
@@ -1249,6 +1287,9 @@ function renderUnloadQuestion(e, targets) {
     <section class="card">
       <h2>Beladung abgeschlossen</h2>
       <p>Im Wagen: <strong>${formatKg(sum.total.actualFmKg + (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0))}</strong> ${devBadge(sum.total.deviationFm)}</p>
+      ${(/** @type {any} */ (targets).adjustment?.extraFmKg ?? 0) > 0.5 ? `<p>Ausgeglichen: <strong>+${formatKg(/** @type {any} */ (targets).adjustment.extraFmKg)}</strong> mehr als geplant. Wohin damit?</p>
+        <div class="segmented"><button data-action="compensation-mode" data-value="main" class="${/** @type {any} */ (a.session).adjust?.unloadMode !== 'rest' ? 'on' : ''}">an ${esc(groups[0]?.groupName ?? a.groupName ?? 'Hauptgruppe')}</button>
+        <button data-action="compensation-mode" data-value="rest" class="${/** @type {any} */ (a.session).adjust?.unloadMode === 'rest' ? 'on' : ''}">als Rest im Wagen</button></div>` : ''}
       <p class="muted">Jetzt entladen?${multi ? ` Gruppen: ${groups.map((g) => esc(g.groupName)).join(', ')}.` : ''} Danach kommt die Übersicht von Beladen und Entladen.</p>
       <button class="primary big" data-action="start-unload">Entladen</button>
       <button class="secondary big" data-action="decline-unload">Nicht entladen, zur Übersicht</button>
@@ -1569,6 +1610,15 @@ function handle(el) {
 
   switch (action) {
     case 'start-unload': return update(() => { a.unloadDeclined = false; beginUnloading(a); });
+    case 'accept-compensation': return update(() => { /** @type {any} */ (a.session).adjust = { stepId: el.dataset.step, at: now() }; });
+    case 'accept-compensation-next': return update(() => {
+      /** @type {any} */ (a.session).adjust = { stepId: el.dataset.step, at: now() };
+      a.session = completeStep(a.session, ration, /** @type {string} */ (el.dataset.step), now());
+      a.ui = { input: '' };
+    });
+    case 'dismiss-compensation': return update(() => { a.ui.dismissedCompensation = el.dataset.step; });
+    case 'undo-compensation': return update(() => { delete (/** @type {any} */ (a.session).adjust); a.ui.dismissedCompensation = undefined; });
+    case 'compensation-mode': return update(() => { const adj = /** @type {any} */ (a.session).adjust; if (adj) adj.unloadMode = el.dataset.value; });
     case 'decline-unload': return update(() => { a.unloadDeclined = true; window.scrollTo(0, 0); });
     case 'key':
       return update(() => {

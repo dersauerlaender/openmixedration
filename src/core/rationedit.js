@@ -3,6 +3,7 @@
 
 import { validateCategoryItem, feedingTargets } from './ration.js';
 import { rationGroupIds } from './masterdata.js';
+import { canCompensateAt } from './compensation.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
 /** @typedef {import('./types.js').Feed} Feed */
@@ -95,6 +96,7 @@ export function validateRation(ration, feedsById, groupsById) {
   ration.sequence.steps.forEach((step, index) => {
     const no = index + 1;
     if (step.kind === 'instruction' && !step.text?.trim()) problems.push(`Schritt ${no}: Anweisung ohne Text.`);
+    if (/** @type {any} */ (step).compensate && !canCompensateAt(ration, step.id)) problems.push(`Schritt ${no}: Ausgleich einer Fehlbeladung geht nur bei fester Menge eines Futtermittels und nicht beim letzten Ladeschritt.`);
     if (step.kind === 'timer') {
       if (!step.label?.trim()) problems.push(`Schritt ${no}: Zeitschritt ohne Bezeichnung.`);
       if (!positive(step.targetSeconds)) problems.push(`Schritt ${no}: Dauer muss größer als 0 sein.`);
