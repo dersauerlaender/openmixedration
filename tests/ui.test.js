@@ -77,6 +77,9 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
       for (const c of String(value).replace('.', ',')) await page.click(`[data-action=key][data-key="${c}"]`);
       await page.click('[data-action=ok]');
     };
+    /** Formularfeld setzen wie beim Tippen (data-bind liest input/change) */
+    const fill = (/** @type {string} */ selector, /** @type {string} */ value) => page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)});
+      el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     /** Großes Ziel des aktuellen Schritts als Zahl („2.575 kg“ → 2575) */
     const goal = async () => Number((await page.text('.goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
 
@@ -169,6 +172,25 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=save-group]');
     await page.waitFor("document.body.innerText.includes('„Jungrinder“ gespeichert.')", 'Gruppe gespeichert');
     await page.click('[data-action=back]');
+
+    // Lager: Heu in die Halle mit Pressschnitzeln einlagern (fragt nach der Entnahme), dann Verwurf buchen
+    await page.click('[data-tab=stock]');
+    await page.click('.fab-main');
+    await page.click('[data-action=new-batch]');
+    await page.evaluate("(() => { const el = document.querySelector('[data-bind=feedId]'); el.value = [...el.options].find((o) => o.text.includes('Heu Test')).value; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await page.evaluate("(() => { const el = document.querySelector('[data-bind=storageId]'); el.value = 's-halle'; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await fill('[data-bind=fmKg]', '2000');
+    await page.click('[data-action=save-batch]');
+    await page.click('[data-action=confirm-withdrawal]');
+    await page.waitFor("document.body.innerText.includes('Heu Test eingelagert.')", 'Charge im Lager');
+    await page.click('.fab-main');
+    await page.click('[data-action=new-discard]');
+    await page.evaluate("(() => { const el = document.querySelector('[data-bind=batchId]'); el.value = [...el.options].find((o) => o.text.includes('Grassilage Test')).value; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await page.click('[data-action=discard-kg][data-value="25"]');
+    await page.click('[data-action=discard-reason]');
+    await page.click('[data-action=save-discard]');
+    await page.waitFor("document.body.innerText.includes('Verwurf von 25 kg gebucht.')", 'Verwurf gebucht');
+
     await page.click('[data-action=open-settings]');
     await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');
 

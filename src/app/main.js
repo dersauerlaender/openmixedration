@@ -45,9 +45,6 @@ import {
   copyRation,
   rationStatus,
   suggestBatchPrice,
-  validateBatch,
-  validateDiscard,
-  validateStorage,
   validateFeedCategory,
   feedsInCategory,
   chooseBatch,
@@ -68,8 +65,6 @@ import {
   validateDmMeasurement,
   dmHistory,
   dmReminders,
-  needsWithdrawalChoice,
-  withdrawalMode,
   journalEntries,
   filterJournal,
   groupTargets,
@@ -141,9 +136,24 @@ import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { keepDmInMasterData, saveMasterData, saveFeed, saveGroup, setArchived, voidEntry, archive, commitMasterData, startPendingSelect, takePendingSelect } from './masterdata-actions.js';
 import {
-  state, ration, feeds, setWorking, setHooks, now, todayLocal, reloadEvents, update, openView, goBack, goBackTimes,
-  allFeeds, masterForRations, currentStock, recordEvent, occurredOn, rationOfGroup,
+  state,
+  ration,
+  feeds,
+  setWorking,
+  setHooks,
+  now,
+  todayLocal,
+  reloadEvents,
+  update,
+  openView,
+  goBack,
+  allFeeds,
+  masterForRations,
+  currentStock,
+  recordEvent,
+  rationOfGroup,
 } from './runtime.js';
+import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1775,172 +1785,18 @@ function currentLoadingBatch() {
 
 
 
-/** @param {string} [feedId] */
-function newBatchDraft(feedId) {
-  const storages = activeEntities(state.master.storage);
-  const pricePerT = feedId ? suggestBatchPrice(state.events, feedId) : undefined;
-  return { feedId: feedId ?? '', storageId: storages.length === 1 ? storages[0].id : '', date: todayLocal(), pricePerT, priceProvisional: pricePerT !== undefined };
-}
 
-async function saveBatch() {
-  const v = state.view;
-  if (v?.kind !== 'batch-new') return;
-  const d = v.draft;
-  const opt = (x) => (Number.isFinite(x) ? x : undefined);
-  const batch = {
-    feedId: d.feedId, storageId: d.storageId, fmKg: d.fmKg, date: d.date,
-    count: opt(d.count), balesWeighed: Number.isFinite(d.count) ? !!d.balesWeighed : undefined, dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : undefined,
-    pricePerT: opt(d.pricePerT), priceProvisional: Number.isFinite(d.pricePerT) ? !!d.priceProvisional : undefined, note: d.note?.trim() || undefined,
-  };
-  const problems = validateBatch(batch, { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
-  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  const { date, ...payload } = /** @type {any} */ (batch);
-  // Kommt ein anderes Futtermittel in ein Lager mit Bestand: nachfragen, wie entnommen wird
-  if (needsWithdrawalChoice(currentStock(), batch.storageId, batch.feedId)) {
-    const st = state.master.storage[batch.storageId];
-    return update(() => openView({ kind: 'withdrawal', storageId: batch.storageId, draft: { choice: withdrawalMode(st) }, pending: { payload, occurredAt: occurredOn(date) } }));
-  }
-  try {
-    await recordEvent(EVENT_TYPES.batchStored, payload, occurredOn(date));
-    state.message = `${state.master.feed[batch.feedId].name} eingelagert.`;
-    goBack();
-  } catch (err) {
-    update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
-  }
-}
 
-/** Entnahme des Lagers speichern, dann die vorgemerkte Charge einlagern */
-async function confirmWithdrawal() {
-  const v = state.view;
-  if (v?.kind !== 'withdrawal') return;
-  try {
-    const before = state.master.storage[v.storageId];
-    const { mixed, ...rest } = /** @type {any} */ (before);
-    await saveMasterData('storage', before, { ...rest, withdrawal: v.draft.choice });
-    await recordEvent(EVENT_TYPES.batchStored, v.pending.payload, v.pending.occurredAt);
-    state.message = `${state.master.feed[v.pending.payload.feedId]?.name ?? ''} eingelagert.`;
-    goBackTimes(2);
-  } catch (err) {
-    update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
-  }
-}
 
-/** @param {number} fmKg */
-async function recordInventory(fmKg) {
-  const v = state.view;
-  if (v?.kind !== 'batch') return;
-  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg });
-  update(() => { v.mode = undefined; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
-}
 
-async function saveStoredDate() {
-  const v = /** @type {any} */ (state.view);
-  if (v?.kind !== 'batch') return;
-  const date = /** @type {HTMLInputElement} */ (document.getElementById('stored-date'))?.value ?? '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return update(() => { v.problems = ['Bitte ein Datum wählen.']; });
-  const storedAt = new Date(`${date}T00:00:00`).toISOString();
-  if (storedAt > now()) return update(() => { v.problems = ['Das Datum liegt in der Zukunft.']; });
-  await recordEvent(EVENT_TYPES.batchCorrected, { batchId: v.id, storedAt });
-  update(() => { v.mode = undefined; v.problems = []; state.message = 'Einlagerungsdatum geändert.'; });
-}
 
-async function saveMove() {
-  const v = /** @type {any} */ (state.view);
-  if (v?.kind !== 'batch') return;
-  const b = currentStock().batches[v.id];
-  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('move-kg'))?.value ?? '');
-  const problems = [];
-  if (!v.moveTo) problems.push('Bitte das Lager wählen, in das umgelagert wird.');
-  if (!(kg > 0)) problems.push('Bitte eine Menge größer 0 eingeben.');
-  else if (b && kg > b.remainingFmKg + 0.5) problems.push(`In der Charge sind nur ${formatKg(b.remainingFmKg)}.`);
-  if (problems.length) return update(() => { v.problems = problems; });
-  await recordEvent(EVENT_TYPES.batchMoved, { batchId: v.id, toStorageId: v.moveTo, fmKg: Math.min(kg, b?.remainingFmKg ?? kg) });
-  update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} nach ${state.master.storage[v.moveTo]?.name ?? ''} umgelagert.`; });
-}
 
-async function saveFeedDirect() {
-  const v = /** @type {any} */ (state.view);
-  if (v?.kind !== 'batch') return;
-  const b = currentStock().batches[v.id];
-  if (!b) return;
-  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('feed-kg'))?.value ?? '');
-  const hours = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('feed-hours'))?.value ?? '');
-  const g = state.master.feedGroup[v.feedGroup ?? ''];
-  const feed = state.master.feed[b.feedId];
-  const lines = [{ batchId: b.id, feedId: b.feedId, name: feed?.name ?? '', dmFraction: b.dmFraction ?? feed?.dmFraction ?? 0, fmKg: kg }];
-  const input = { groupId: g?.id ?? '', animalCount: g?.animalCount ?? 0, hours, lines };
-  const problems = validateBaleFeeding(input);
-  if (kg > b.remainingFmKg + 0.5) problems.push(`In der Charge sind nur ${formatKg(b.remainingFmKg)}.`);
-  if (problems.length) return update(() => { v.problems = problems; });
-  const at = now();
-  const payload = buildBaleFeedingPayload({ ...input, groupName: g?.name, completedAt: at, newId: uuidv7 });
-  await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload }));
-  await reloadEvents();
-  update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} an ${g?.name ?? ''} verfüttert.`; });
-}
 
-async function saveInventory() {
-  const v = state.view;
-  if (v?.kind !== 'batch') return;
-  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('inv-kg'))?.value ?? '');
-  if (!(kg >= 0)) return update(() => { v.problems = ['Bitte den gezählten Bestand in kg eingeben.']; });
-  await recordInventory(kg);
-}
 
-async function savePrice() {
-  const v = state.view;
-  if (v?.kind !== 'batch') return;
-  const price = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('price-eur'))?.value ?? '');
-  if (!(price >= 0)) return update(() => { v.problems = ['Bitte einen Preis in €/t eingeben.']; });
-  const provisional = /** @type {HTMLInputElement} */ (document.getElementById('price-prov'))?.checked ?? false;
-  await recordEvent(EVENT_TYPES.batchPriceChanged, { batchId: v.id, pricePerT: price, provisional });
-  update(() => { v.mode = undefined; state.message = 'Preis gespeichert.'; });
-}
 
-async function voidBatch() {
-  const v = state.view;
-  if (v?.kind !== 'batch') return;
-  const reason = await voidReasonDialog('Einlagerung stornieren?');
-  if (reason === null) return;
-  await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.id, reason: reason.trim() || undefined });
-  state.message = 'Einlagerung storniert.';
-  goBack();
-}
 
-async function saveDiscard() {
-  const v = state.view;
-  if (v?.kind !== 'discard') return;
-  const d = v.draft;
-  const stock = currentStock();
-  const discard = { batchId: d.batchId, fmKg: d.fmKg, reason: d.reason ?? '' };
-  const problems = validateDiscard(discard, stock);
-  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  const b = stock.batches[d.batchId];
-  await recordEvent(EVENT_TYPES.discardRecorded, { ...discard, feedId: b.feedId, storageId: b.storageId, note: d.note?.trim() || undefined, feedingId: state.active?.feedingId });
-  state.message = `Verwurf von ${d.fmKg} kg gebucht.`;
-  goBack();
-}
 
-async function saveStorage() {
-  const v = state.view;
-  if (v?.kind !== 'storage') return;
-  const before = v.id ? state.master.storage[v.id] : undefined;
-  const d = v.draft;
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
-    capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined,
-    withdrawal: d.withdrawal ?? withdrawalMode(d), order: d.order === 'lifo' ? 'lifo' : undefined, mixed: undefined };
-  const problems = validateStorage(after, state.master.storage);
-  if (problems.length) return update(() => { v.problems = problems; });
-  await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
-}
 
-/** @param {boolean} archived */
-async function archiveStorage(archived) {
-  const v = state.view;
-  if (v?.kind !== 'storage' || !v.id) return;
-  const before = state.master.storage[v.id];
-  await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
-}
 
 // ---------- TS-Messung ----------
 
