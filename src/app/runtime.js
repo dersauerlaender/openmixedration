@@ -1,0 +1,214 @@
+// Gemeinsamer Laufzeit-Zustand der Oberfläche: Zustand, Arbeitsstand (Ration, Futtermittel), Speichern von Ereignissen,
+// Navigation zwischen Unterseiten und update(). Die Abschnitte der Oberfläche importieren von hier, nicht aus main.js;
+// main.js meldet Zeichnen und Sichern über setHooks an. So gibt es keine gegenseitigen Importe.
+
+import { projectMasterData, activeRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
+import { uuidv7 } from './ids.js';
+import * as store from './store.js';
+
+/** Von main.js gesetzt: neu zeichnen, laufende Beladung sichern, nach dem Neuladen der Ereignisse (Ordnerabgleich) */
+const hooks = { render: () => {}, persist: () => {}, afterReload: () => {} };
+
+/** @param {Partial<typeof hooks>} h */
+export function setHooks(h) {
+  Object.assign(hooks, h);
+}
+
+// Ration und Futtermittel, mit denen gerade gearbeitet wird: während einer Beladung der beim Start gesicherte
+// Stand (Stammdaten-Änderungen wirken erst bei der nächsten Fütterung), sonst die gültige Ration der Gruppe.
+/** @type {import('../core/types.js').Ration} */
+export let ration;
+
+/** @type {Record<string, import('../core/types.js').Feed>} */
+export let feeds = {};
+
+/** Arbeitsstand setzen (nur main.js, vor jedem Zeichnen) @param {any} r @param {Record<string, any>} f */
+export function setWorking(r, f) {
+  ration = r;
+  feeds = f;
+}
+
+
+/**
+ * @typedef {Object} Setup
+ * @property {number} animalCount
+ * @property {number} refusalAllowance
+ * @property {number} hours Stunden bis zur nächsten Fütterung
+ * @property {'cumulative'|'perStep'} scaleMode
+ * @property {number} startReading
+ * @property {string} [groupId]
+ * @property {string[]} [coGroups] eingeschaltete mitgefütterte Gruppen
+ * @property {string[]} [reserves] Gruppen, für die ein Rest mitgeladen wird (Restbeladung)
+ */
+
+/**
+ * @typedef {Object} Active
+ * @property {Setup} setup
+ * @property {string} startedAt
+ * @property {string} feedingId ID des späteren Ereignisses; macht das Speichern wiederholbar ohne Duplikat
+ * @property {import('../core/types.js').Ration} [ration] Stand der Ration beim Start
+ * @property {Record<string, import('../core/types.js').Feed>} [feeds] Stand der Futtermittel beim Start
+ * @property {string} [groupName]
+ * @property {{groupId:string, groupName:string, animalCount:number, refusalAllowance:number}[]} [groups] Hauptgruppe und mitgefütterte Gruppen
+ * @property {'load'|'unload'|'unloadDone'} [phase]
+ * @property {import('../core/unloading.js').UnloadSession} [unload]
+ * @property {ReturnType<typeof import('../core/wagon.js').carriedOverEntry>[]} [carriedOver] aus dem Wagen übernommener Rest
+ * @property {boolean} [unloadDeclined] Frage „Jetzt entladen?“ mit Nein beantwortet
+ * @property {import('../core/loading.js').LoadingSession} session
+ * @property {{input:string, dismissedCompensation?:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
+ */
+
+/**
+ * @typedef {null
+ *   | {kind:'feeding', id:string, showOriginal?:boolean}
+ *   | {kind:'manual', draft:any, problems:string[]}
+ *   | {kind:'feeds', showArchived?:boolean}
+ *   | {kind:'feed', id?:string, draft:any, problems:string[]}
+ *   | {kind:'groups'}
+ *   | {kind:'group', id?:string, draft:any, problems:string[]}
+ *   | {kind:'rations'}
+ *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
+ *   | {kind:'settings'}
+ *   | {kind:'conflicts'}
+ *   | {kind:'dm', draft:any, problems:string[]}
+ *   | {kind:'supplement-reading', draft:any, problems:string[]}
+ *   | {kind:'withdrawal', draft:{choice:string}, storageId:string, pending:{payload:any, occurredAt:string}}
+ *   | {kind:'categories'}
+ *   | {kind:'category', id?:string, draft:any, problems:string[]}
+ *   | {kind:'storages'}
+ *   | {kind:'storage', id?:string, draft:any, problems:string[]}
+ *   | {kind:'batch-new', draft:any, problems:string[]}
+ *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
+ *   | {kind:'discard', draft:any, problems:string[]}
+ *   | {kind:'wagon-start'}
+ *   | {kind:'archive'}
+ *   | {kind:'entry', id:string}
+ *   | {kind:'wipe', draft:{confirm:string}, problems:string[]}
+ *   | {kind:'bales', draft:any, problems:string[]}
+ *   | {kind:'bale-count', draft:any, problems:string[]}
+ *   | {kind:'wagon', draft:{mode:'unload'|'discard'|'store', sourceFeedingId:string, fromStorageId?:string, fmKg?:number, groupId?:string, storageId?:string, reason?:string}, problems:string[]}} View
+ */
+
+
+/**
+ * @type {{active: Active|null, setup: Setup, message: string, events: import('../core/events.js').OmrEvent[],
+ *   master: import('../core/masterdata.js').MasterData, deviceId: string, lastBackupAt?: string, view: View}}
+ */
+export const state = {
+  /** @type {import('./shell.js').TabKey} */
+  tab: 'feed',
+  fabOpen: false,
+  showEmptyBatches: false,
+  /** Starteinstellungen je Gruppe, auch ohne gestartete Fütterung gemerkt @type {Record<string, {animalCount:number, refusalAllowance:number, hours:number, scaleMode:string}>} */
+  setupByGroup: {},
+  /** @type {'list'|'report'|'journal'} */
+  historyMode: 'list',
+  /** @type {{categories:string[], preset?:string, from:string, to:string, deviceId:string, q:string, limit:number}} */
+  journal: { categories: [], preset: '30d', from: '', to: '', deviceId: '', q: '', limit: 150 },
+  /** @type {{preset?:string, from:string, to:string, groupId:string, selectedDay?:string}} */
+  report: { preset: '30d', from: '', to: '', groupId: '' },
+  /** @type {null | {version:string, assets:string[], newer:boolean}} */
+  update: null,
+  updateText: '',
+  active: null,
+  master: projectMasterData([]),
+  setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative', startReading: 0 },
+  message: '',
+  events: [],
+  deviceId: '',
+  lastBackupAt: undefined,
+  view: null,
+};
+
+export const now = () => new Date().toISOString();
+
+/** Heutiges Datum in Europe/Berlin als YYYY-MM-DD */
+export const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+
+/** Ereignisse neu laden und Stammdaten daraus berechnen */
+export async function reloadEvents() {
+  state.events = await store.allEvents();
+  state.master = projectMasterData(state.events);
+  hooks.afterReload();
+}
+
+/** @param {string} groupId */
+export const rationOfGroup = (groupId) => activeRation(state.master.ration, groupId, todayLocal());
+
+/** Zustand ändern, speichern, neu zeichnen */
+export function update(fn) {
+  try {
+    fn();
+  } catch (err) {
+    state.message = err instanceof Error ? err.message : String(err);
+  }
+  hooks.render();
+  hooks.persist();
+}
+
+/** Neu zeichnen, ohne den Zustand zu ändern */
+export const render = () => hooks.render();
+
+/** Bestand zwischenspeichern, solange sich die Ereignisse nicht ändern (Beladung zeichnet bei jeder Eingabe neu) */
+let stockCache = { events: /** @type {any} */ (null), minute: '', stock: /** @type {any} */ (null) };
+
+/** Futtermittel einschließlich der Silos als Mischung (für Rationen) */
+export function allFeeds() {
+  if (restCache.events !== state.events || restCache.master !== state.master) restCache = { events: state.events, master: state.master, feeds: restFeeds(state.events, state.master) };
+  return { ...state.master.feed, ...storageMixFeeds(currentStock(), state.master), ...restCache.feeds };
+}
+
+/** Restbeladung je Herkunftsgruppe, neu berechnet nur wenn sich Ereignisse oder Stammdaten ändern */
+let restCache = /** @type {{events: any, master: any, feeds: Record<string, any>}} */ ({ events: null, master: null, feeds: {} });
+
+/** Stammdaten für den Rations-Editor: Futtermittel einschließlich Silos */
+export const masterForRations = () => ({ ...state.master, feed: allFeeds() });
+
+/** Bestand jetzt (aus allen Ereignissen) */
+export function currentStock() {
+  const t = now();
+  if (stockCache.events !== state.events || stockCache.minute !== t.slice(0, 16)) {
+    stockCache = { events: state.events, minute: t.slice(0, 16), stock: computeStock(state.events, { feeds: state.master.feed, storages: state.master.storage, asOf: t }) };
+  }
+  return stockCache.stock;
+}
+
+/** Ereignis speichern und neu laden @param {string} type @param {any} payload @param {string} [occurredAt] */
+export async function recordEvent(type, payload, occurredAt) {
+  const at = now();
+  await store.addEvent(makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt: occurredAt ?? at, recordedAt: at, payload: JSON.parse(JSON.stringify(payload)) }));
+  await reloadEvents();
+}
+
+/** Zeitpunkt zu einem Datum: heute = jetzt, sonst 12 Uhr @param {string} date */
+export const occurredOn = (date) => (date === todayLocal() ? now() : new Date(`${date}T12:00:00`).toISOString());
+
+/** @type {View[]} */
+const viewStack = [];
+
+/** @param {View} v */
+export function openView(v) {
+  if (state.view) viewStack.push(state.view);
+  state.view = v;
+  state.fabOpen = false;
+  history.pushState({ omr: viewStack.length + 1 }, '');
+  window.scrollTo(0, 0);
+}
+
+export function goBack() {
+  if (state.view) history.back();
+}
+
+/** Mehrere Unterseiten auf einmal schließen (z. B. Nachfrage und Formular) @param {number} n */
+export function goBackTimes(n) {
+  const steps = Math.min(n, viewStack.length + (state.view ? 1 : 0));
+  for (let i = 1; i < steps; i++) viewStack.pop();
+  if (steps) history.go(-steps);
+}
+
+window.addEventListener('popstate', () => {
+  if (state.fabOpen) state.fabOpen = false;
+  else if (state.view) state.view = viewStack.pop() ?? null;
+  hooks.render();
+  window.scrollTo(0, 0);
+});
