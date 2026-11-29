@@ -49,6 +49,11 @@ export function restComposition(p) {
 }
 
 export const REST_PREFIX = '@rest:';
+export const REFUSAL_PREFIX = '@refusal:';
+/** Futtermittel „Futterreste“ einer Gruppe (aus dem Trog entnommen) @param {string} groupId */
+export const refusalFeedId = (groupId) => `${REFUSAL_PREFIX}${groupId}`;
+/** @param {string} feedId */
+export const refusalGroupOf = (feedId) => (feedId.startsWith(REFUSAL_PREFIX) ? feedId.slice(REFUSAL_PREFIX.length) : undefined);
 /** Futtermittel „Restbeladung“ einer Herkunftsgruppe @param {string} groupId */
 export const restFeedId = (groupId) => `${REST_PREFIX}${groupId}`;
 /** @param {string} feedId */
@@ -58,6 +63,7 @@ export const restGroupOf = (feedId) => (feedId.startsWith(REST_PREFIX) ? feedId.
  * @typedef {Object} RestLot Ein Rest an einem Ort: im Wagen oder in einem Zwischenlager
  * @property {string} sourceFeedingId
  * @property {'wagon'|'storage'} location
+ * @property {'mix'|'refusal'} [kind] Teilmischung aus dem Wagen (Standard) oder Futterreste aus dem Trog
  * @property {string} [storageId]
  * @property {number} fmKg
  * @property {string} occurredAt Zeitpunkt der Herkunftsfütterung
@@ -101,12 +107,23 @@ function restLedger(events) {
     if (x.f) {
       const p = x.f.payload;
       for (const c of p.carriedOver ?? []) src(c.sourceFeedingId).carriedAwayFmKg += take(keyOf(c.sourceFeedingId), c.fmKg);
+      // Futterreste aus dem Trog, entnommen ins Zwischenlager: ein eigener Posten dieser Fütterung
+      const t = p.trough;
+      if (t?.action === 'store' && t.storageId && t.fmKg > MIN_REST_KG) {
+        const sourceId = `${x.f.event.id}#trough`;
+        lots.set(keyOf(sourceId, t.storageId), {
+          sourceFeedingId: sourceId, kind: 'refusal', location: 'storage', storageId: t.storageId, fmKg: t.fmKg, occurredAt: x.f.occurredAt,
+          groupId: p.groupId, groupName: p.groupName, hours: 24, components: t.components ?? [], dmFraction: t.dmFraction ?? 0,
+        });
+      }
       for (const [feedId, kg] of Object.entries(feedingConsumptionByFeed(p))) {
-        const groupId = restGroupOf(feedId);
+        const refusal = refusalGroupOf(feedId);
+        const groupId = restGroupOf(feedId) ?? refusal;
         if (!groupId || !(kg > EPS)) continue;
+        const wanted = refusal ? 'refusal' : 'mix';
         const chosen = p.batches?.[feedId];
         const rank = (/** @type {RestLot} */ l) => (chosen ? ((l.storageId ?? 'wagon') === chosen ? 0 : 1) : l.location === 'wagon' ? 0 : 1);
-        const candidates = [...lots.entries()].filter(([, l]) => l.groupId === groupId)
+        const candidates = [...lots.entries()].filter(([, l]) => l.groupId === groupId && (l.kind ?? 'mix') === wanted)
           .sort(([, a], [, b]) => rank(a) - rank(b) || (a.occurredAt < b.occurredAt ? -1 : 1));
         let open = kg;
         for (const [key, l] of candidates) {
@@ -189,19 +206,24 @@ export function restFeeds(events, master) {
   const feedings = effectiveFeedings(events);
   /** @type {Record<string, any>} */
   const out = {};
+  const usesRest = (/** @type {any} */ f) => (f.payload.steps ?? []).some((/** @type {any} */ s) => (s.readings ?? []).some((/** @type {any} */ r) => r.feedId && (restGroupOf(r.feedId) || refusalGroupOf(r.feedId))));
   for (const groupId of /** @type {Set<string>} */ (groups)) {
-    const own = lots.filter((l) => l.groupId === groupId).sort((a, b) => (a.location === 'wagon' ? 0 : 1) - (b.location === 'wagon' ? 0 : 1) || (a.occurredAt < b.occurredAt ? -1 : 1));
-    let comp = own[0] ? { components: own[0].components, dmFraction: own[0].dmFraction } : undefined;
-    if (!comp) {
-      const last = [...feedings].reverse().find((f) => f.payload.groupId === groupId && !(f.payload.steps ?? []).some((/** @type {any} */ s) => (s.readings ?? []).some((/** @type {any} */ r) => r.feedId && restGroupOf(r.feedId))));
-      if (last) comp = restComposition(last.payload);
+    const groupName = master.feedGroup[groupId]?.name ?? groupId;
+    const last = [...feedings].reverse().find((f) => f.payload.groupId === groupId && !f.payload.baleFeeding && !usesRest(f));
+    const lastComp = last ? restComposition(last.payload) : undefined;
+    for (const kind of /** @type {const} */ (['mix', 'refusal'])) {
+      const own = lots.filter((l) => l.groupId === groupId && (l.kind ?? 'mix') === kind)
+        .sort((a, b) => (a.location === 'wagon' ? 0 : 1) - (b.location === 'wagon' ? 0 : 1) || (a.occurredAt < b.occurredAt ? -1 : 1));
+      const comp = own[0] ? { components: own[0].components, dmFraction: own[0].dmFraction } : lastComp;
+      if (!comp || !(comp.dmFraction > 0)) continue;
+      // Teilmischung aus dem Wagen trägt den Namen ihrer Ration, Futterreste aus dem Trog heißen „Futterreste <Gruppe>“
+      const id = kind === 'mix' ? restFeedId(groupId) : refusalFeedId(groupId);
+      const name = kind === 'mix' ? own[0]?.rationName ?? last?.payload.rationName ?? `Rest ${groupName}` : `Futterreste ${groupName}`;
+      out[id] = {
+        id, name, dmFraction: comp.dmFraction, components: comp.components,
+        stockTracked: false, restGroupId: groupId, restKind: kind, availableFmKg: own.reduce((s, l) => s + l.fmKg, 0),
+      };
     }
-    if (!comp || !(comp.dmFraction > 0)) continue;
-    const id = restFeedId(groupId);
-    out[id] = {
-      id, name: `Rest ${master.feedGroup[groupId]?.name ?? groupId}`, dmFraction: comp.dmFraction, components: comp.components,
-      stockTracked: false, restGroupId: groupId, availableFmKg: own.reduce((s, l) => s + l.fmKg, 0),
-    };
   }
   return out;
 }

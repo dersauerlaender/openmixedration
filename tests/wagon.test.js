@@ -145,7 +145,8 @@ test('Restbeladung als Futtermittel je Herkunftsgruppe, mit Zusammensetzung und 
   const f = feedingWithRest();
   const master = { feedGroup: { 'g-lakt': { id: 'g-lakt', name: 'Laktierende' } } };
   const rf = restFeeds([f], master)[restFeedId('g-lakt')];
-  assert.equal(rf.name, 'Rest Laktierende');
+  // Teilmischung trägt den Namen ihrer Ration (Stand 29.11.2026, vorher „Rest Laktierende“)
+  assert.equal(rf.name, f.payload.rationName);
   close(rf.dmFraction, restComposition(f.payload).dmFraction);
   close(rf.components.reduce((s, c) => s + c.share, 0), 1);
   close(rf.availableFmKg, 40);

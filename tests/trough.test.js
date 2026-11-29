@@ -1,0 +1,115 @@
+// Futterreste im Trog: beim Start der nächsten Beladung geschätzt oder gewogen; im Trog lassen kürzt das Soll
+// anteilig, entnehmen geht ins Zwischenlager oder wird verworfen; die TM-Aufnahme rechnet die Reste um.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  makeEvent, EVENT_TYPES, buildManualFeedingPayload, troughQuestion, troughEntry, validateTroughEntry, reduceTargets,
+  groupTargets, restLots, restFeeds, feedingIntake, restComposition,
+} from '../src/core/index.js';
+import { feeds, lactatingRation } from './fixtures.js';
+
+const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+let n = 0;
+const id = () => `0195a000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+const at = (d, h) => `2026-11-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00.000Z`;
+const amounts = { s1: 640, s2: 3.55, s3: 1871, s4: 885, s5: 235 };
+
+/** Fütterung der Laktierenden (Referenzration, 3634,55 kg FM), optional mit Futterresten von der vorigen */
+function feeding(d, trough) {
+  const p = buildManualFeedingPayload({ ration: lactatingRation(), feedsById: feeds, groupName: 'Laktierende', setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24 }, amounts, completedAt: at(d, 6), newId: id });
+  p.groupId = 'g-lakt';
+  if (trough) p.trough = trough;
+  return makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: at(d, 6), recordedAt: at(d, 6), payload: p });
+}
+const storages = { zw: { id: 'zw', name: 'Futtertisch Ende', kind: 'temporary' } };
+
+test('troughQuestion: nach einer Fütterung der Gruppe fragen, mit TS-Gehalt der Mischung', () => {
+  assert.equal(troughQuestion([], 'g-lakt'), null);
+  const f1 = feeding(27);
+  const q = troughQuestion([f1], 'g-lakt');
+  assert.equal(q.previousFeedingId, f1.id);
+  close(q.dmFraction, restComposition(f1.payload).dmFraction);
+  assert.equal(q.leftLastTime, false);
+  assert.equal(troughQuestion([f1], 'andere'), null);
+});
+
+test('Warnung: zweimal hintereinander im Trog gelassen', () => {
+  const f1 = feeding(27);
+  const q1 = troughQuestion([f1], 'g-lakt');
+  const f2 = feeding(28, troughEntry(q1, { fmKg: 120, weighed: false, action: 'leave' }));
+  assert.equal(troughQuestion([f1, f2], 'g-lakt').leftLastTime, true);
+  // Entnommen statt gelassen: keine Warnung beim nächsten Mal
+  const f2b = feeding(28, troughEntry(q1, { fmKg: 120, weighed: true, action: 'discard' }));
+  assert.equal(troughQuestion([f1, f2b], 'g-lakt').leftLastTime, false);
+});
+
+test('troughEntry und Prüfung: Menge, Entscheidung, Zwischenlager', () => {
+  const q = troughQuestion([feeding(27)], 'g-lakt');
+  const e = troughEntry(q, { fmKg: 100, weighed: false, action: 'leave' });
+  close(e.dmKg, 100 * q.dmFraction);
+  assert.equal(e.previousFeedingId, q.previousFeedingId);
+  assert.deepEqual(validateTroughEntry(e, { storages }), []);
+  assert.match(validateTroughEntry({ ...e, fmKg: -5 }, { storages }).join(), /Menge/);
+  assert.match(validateTroughEntry({ ...e, action: 'store' }, { storages }).join(), /Zwischenlager/);
+  assert.deepEqual(validateTroughEntry({ ...e, action: 'store', storageId: 'zw' }, { storages }), []);
+  assert.match(validateTroughEntry({ ...e, action: 'weg' }, { storages }).join(), /Futterresten/);
+});
+
+test('reduceTargets: im Trog gelassene Reste kürzen alle Futtermittel anteilig in TM', () => {
+  const ration = lactatingRation();
+  const g = [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.06 }];
+  const full = groupTargets(ration, feeds, g, 24).total;
+  const cut = reduceTargets(full, 200);
+  close(cut.totalDmKg, full.totalDmKg - 200);
+  const k = (full.totalDmKg - 200) / full.totalDmKg;
+  for (const it of cut.items) close(it.fmKg, full.items.find((x) => x.itemId === it.itemId).fmKg * k);
+  // Gruppe mit Trog-Rest in groupTargets: nur ihr Anteil wird gekürzt, mitgefütterte Gruppen nicht
+  const withCo = [{ ...g[0], troughDmKg: 200 }, { groupId: 'g-kalb', animalCount: 10, refusalAllowance: 0 }];
+  const a = groupTargets(ration, feeds, withCo, 24);
+  const b = groupTargets(ration, feeds, [g[0], withCo[1]], 24);
+  close(a.total.totalDmKg, b.total.totalDmKg - 200);
+  close(a.groups[1].targetDmKg, b.groups[1].targetDmKg);
+  // Mehr Rest als Soll: Soll 0, nie negativ
+  close(reduceTargets(full, full.totalDmKg * 2).totalDmKg, 0);
+});
+
+test('Entnommene Futterreste ins Zwischenlager: Posten „Futterreste Laktierende“, verwendbar in Rationen', () => {
+  const f1 = feeding(27);
+  const q = troughQuestion([f1], 'g-lakt');
+  const f2 = feeding(28, troughEntry(q, { fmKg: 150, weighed: true, action: 'store', storageId: 'zw' }));
+  const lots = restLots([f1, f2]);
+  assert.equal(lots.length, 1);
+  assert.equal(lots[0].kind, 'refusal');
+  assert.equal(lots[0].location, 'storage');
+  close(lots[0].fmKg, 150);
+  const rf = restFeeds([f1, f2], { feedGroup: { 'g-lakt': { id: 'g-lakt', name: 'Laktierende' } }, ration: {} });
+  assert.equal(rf['@refusal:g-lakt'].name, 'Futterreste Laktierende');
+  close(rf['@refusal:g-lakt'].availableFmKg, 150);
+  // Verwerfen erzeugt keinen Posten
+  const f2b = feeding(28, troughEntry(q, { fmKg: 150, weighed: true, action: 'discard' }));
+  assert.equal(restLots([f1, f2b]).length, 0);
+});
+
+test('Teilmischung im Wagen heißt wie ihre Ration', () => {
+  const f1 = feeding(27);
+  f1.payload.wagonRemainderFmKg = 40;
+  const rf = restFeeds([f1], { feedGroup: { 'g-lakt': { id: 'g-lakt', name: 'Laktierende' } }, ration: {} });
+  assert.equal(rf['@rest:g-lakt'].name, f1.payload.rationName);
+});
+
+test('feedingIntake: Reste von der vorigen Fütterung abziehen, im Trog gelassene der nächsten zurechnen', () => {
+  const f1 = feeding(27);
+  const q = troughQuestion([f1], 'g-lakt');
+  const f2 = feeding(28, troughEntry(q, { fmKg: 100, weighed: false, action: 'leave' }));
+  const leftDm = f2.payload.trough.dmKg;
+  const r = feedingIntake([f1, f2]);
+  const fed = (p) => p.totals.actualDmKg;
+  close(r[f1.id].refusedDmKg, leftDm);
+  close(r[f1.id].intakeDmKg, fed(f1.payload) - leftDm);
+  close(r[f2.id].troughInDmKg, leftDm);
+  close(r[f2.id].intakeDmKg, fed(f2.payload) + leftDm);
+  assert.equal(r[f2.id].refusedDmKg, 0);
+  // Entnommen: nur abgezogen, der nächsten nicht zugerechnet
+  const f2b = feeding(28, troughEntry(q, { fmKg: 100, weighed: false, action: 'discard' }));
+  close(feedingIntake([f1, f2b])[f2b.id].intakeDmKg, fed(f2b.payload));
+});

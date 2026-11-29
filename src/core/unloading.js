@@ -3,6 +3,7 @@
 // Gruppe und tippt den Waagenstand ein (wie beim Laden). Soll je Gruppe = ihr Anteil an der tatsächlich geladenen
 // Menge. Was nicht entladen wird, bleibt im Wagen.
 
+import { reduceTargets } from './trough.js';
 import { feedingTargets } from './ration.js';
 import { classify } from './loading.js';
 import { rationCoGroups, activeRation } from './masterdata.js';
@@ -22,7 +23,8 @@ export function groupTargets(ration, feeds, groups, hours) {
   const perAnimalDm = groups.some((g) => g.reserveDmKg !== undefined) ? mixPerAnimal(ration, feeds).totalDmKg : 1;
   const per = groups.map((g) => ({ ...g, targets: g.reserveDmKg !== undefined
     ? feedingTargets(ration, feeds, { animalCount: g.reserveDmKg / perAnimalDm, refusalAllowance: 0, hours: 24 })
-    : feedingTargets(ration, feeds, { animalCount: g.animalCount * groupFeedingFactor(ration, feeds, g.groupId), refusalAllowance: g.refusalAllowance, hours }) }));
+    // Im Trog gelassene Futterreste kürzen das Soll dieser Gruppe anteilig
+    : reduceTargets(feedingTargets(ration, feeds, { animalCount: g.animalCount * groupFeedingFactor(ration, feeds, g.groupId), refusalAllowance: g.refusalAllowance, hours }), g.troughDmKg ?? 0) }));
   const first = per[0].targets;
   const items = first.items.map((it) => {
     const sum = (key) => per.reduce((s, g) => s + /** @type {any} */ (g.targets.items.find((x) => x.itemId === it.itemId))[key], 0);

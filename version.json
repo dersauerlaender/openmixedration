@@ -1,5 +1,5 @@
 {
- "version": "0.34.0",
+ "version": "0.35.0",
  "assets": [
   "./",
   "index.html",
@@ -69,6 +69,7 @@
   "src/app/feeding-actions.js",
   "src/app/bale-actions.js",
   "src/app/wagon-actions.js",
-  "src/app/journal-actions.js"
+  "src/app/journal-actions.js",
+  "src/core/trough.js"
  ]
 }
