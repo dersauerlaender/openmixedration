@@ -1,6 +1,7 @@
 // Rationen bearbeiten: Prüfung mit verständlichen Meldungen und Änderungen an der Beladereihenfolge.
 // Alle Funktionen sind rein und verändern ihre Eingaben nicht. Neue IDs werden übergeben.
 
+import { isBaleRation, validateBaleFeeds } from './balerations.js';
 import { validateCategoryItem, feedingTargets } from './ration.js';
 import { rationGroupIds } from './masterdata.js';
 import { canCompensateAt } from './compensation.js';
@@ -43,9 +44,10 @@ function checkAmount(spec, what) {
  * @param {Ration} ration
  * @param {Record<string, Feed>} feedsById
  * @param {Record<string, {id:string, name:string}>} groupsById
+ * @param {Record<string, any>} [categoriesById] für Ballen-Rationen mit Kategorien
  * @returns {string[]}
  */
-export function validateRation(ration, feedsById, groupsById) {
+export function validateRation(ration, feedsById, groupsById, categoriesById = {}) {
   /** @type {string[]} */
   const problems = [];
   if (typeof ration.name !== 'string' || !ration.name.trim()) problems.push('Bitte einen Namen eingeben.');
@@ -56,6 +58,8 @@ export function validateRation(ration, feedsById, groupsById) {
     else if (groupsById[g.groupId] && !(g.dmKgPerAnimal > 0)) problems.push(`${groupsById[g.groupId].name}: Bitte die Menge der Mischung je Tag angeben.`);
   }
   if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) problems.push('Bitte ein Datum für „Gültig ab“ eingeben.');
+  // Ballen frei: keine Positionen und keine Beladung, nur erlaubte Futtermittel bzw. Kategorien
+  if (isBaleRation(ration)) return [...problems, ...validateBaleFeeds(ration, feedsById, categoriesById)];
   if (!(typeof ration.refusalAllowance === 'number' && ration.refusalAllowance >= 0 && ration.refusalAllowance < 1)) {
     problems.push('Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.');
   }

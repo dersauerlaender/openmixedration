@@ -19,10 +19,10 @@ const weightText = (/** @type {BaleBatchInfo} */ b) => `≈ ${formatKg(b.kgPerBa
  * Ballen vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf.
  * Keine Stunden: wie lange es reicht, ergibt sich aus der nächsten Vorlage.
  * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>}} draft
- * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], problems:string[]}} info
+ * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, problems:string[]}} info
  */
 export function renderBaleFeedingForm(draft, info) {
-  if (!info.batches.length) {
+  if (!info.batches.length && !info.hiddenCount) {
     return `<section class="card"><h2>Ballen vorlegen</h2><p class="muted">Es gibt keine Ballencharge mit Stückzahl. Lagere Ballen in einem Ballenlager mit „Stückzahl“ ein, dann kannst du sie hier vorlegen.</p>
       <button class="primary" data-action="new-batch">Charge einlagern</button></section>`;
   }
@@ -55,7 +55,8 @@ export function renderBaleFeedingForm(draft, info) {
     ${problemList(info.problems)}
     <div class="form">
       <div class="field cogroups"><span class="label">Gruppen (verteilt nach Tierzahl)</span>${groupRows}</div>
-      <div class="field cogroups"><span class="label">Ballen</span>${rows}</div>
+      <div class="field cogroups"><span class="label">Ballen</span>${rows || '<p class="muted small">Die Rationen der gewählten Gruppen erlauben keine der vorhandenen Ballen.</p>'}
+        ${info.hiddenCount ? `<button class="link small" data-action="bale-show-all">${info.hiddenCount} weitere Ballen zeigen (nicht in der Ration)</button>` : ''}</div>
       <div class="two">
         <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
         <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label>

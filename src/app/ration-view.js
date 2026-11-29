@@ -50,21 +50,20 @@ export function renderRationList(master, today) {
       const co = rationCoGroups(r).map((c) => master.feedGroup[c.groupId]?.name ?? '?');
       return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
         <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${co.length ? ` · mit ${esc(co.join(', '))}` : ''}</span></span>
-        <span class="num">${r.items.length} Fm.</span></button>`;
+        <span class="num">${/** @type {any} */ (r).mode === 'bales' ? `Ballen${(/** @type {any} */ (r).baleFeeds ?? []).length ? ` · ${(/** @type {any} */ (r).baleFeeds).length}` : ''}` : `${r.items.length} Fm.`}</span></button>`;
     });
     // Nur mitgefüttert: kein eigener Eintrag, nur der Hinweis, in welcher Ration die Gruppe steckt
     const coIn = rations.filter((r) => !r.archived && r.groupId !== g.id && rationGroupIds(r).includes(g.id) && rationStatus(master.ration, r, today) !== 'past')
       .map((r) => `<button class="list-row" data-action="edit-ration" data-id="${esc(r.id)}"><span class="muted">mitgefüttert bei ${esc(master.feedGroup[r.groupId ?? '']?.name ?? '?')} · ${esc(r.name)}</span><span class="num muted">›</span></button>`);
-    const onDemand = /** @type {any} */ (g).feedingMode === 'onDemand';
-    const empty = onDemand ? '<p class="muted">Ballen nach Bedarf, ohne Ration.</p>' : coIn.length ? '' : '<p class="muted">Noch keine Ration.</p>';
+    const empty = coIn.length ? '' : '<p class="muted">Noch keine Ration.</p>';
     return `<h3>${esc(g.name)}</h3><div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div>
-      <button class="${rows.length || coIn.length || onDemand ? 'link' : 'secondary'}" data-action="new-ration" data-group="${esc(g.id)}">Neue Ration für ${esc(g.name)}</button>`;
+      <button class="${rows.length || coIn.length ? 'link' : 'secondary'}" data-action="new-ration" data-group="${esc(g.id)}">Neue Ration für ${esc(g.name)}</button>`;
   });
   return `
     <section class="card">
       <h2>Rationen</h2>
       ${groups.length ? sections.join('') : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
-      <details class="small"><summary>Erklärung</summary><p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab.</p></details>
+      <details class="small"><summary>Erklärung</summary><p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab. Eine Ration ist entweder eine Mischration (Beladung am Mischwagen) oder „Ballen frei“ (Vorlage nach Bedarf).</p></details>
     </section>`;
 }
 
@@ -178,11 +177,48 @@ export function renderRationForm(draft, info) {
     return `<li class="seq-step"><div class="seq-head"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${tools}</div>${body}</li>`;
   });
 
+  const bales = /** @type {any} */ (draft).mode === 'bales';
+  const modeSwitch = `<div class="segmented">
+      <button data-action="ration-mode" data-value="mix" class="${bales ? '' : 'on'}">Mischration</button>
+      <button data-action="ration-mode" data-value="bales" class="${bales ? 'on' : ''}">Ballen frei</button></div>`;
+  const head = `
+    <section class="card ration-form">
+      <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
+      ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
+      ${/** @type {any} */ (draft).virtual ? '<p class="message small">Übernommen aus der früheren Einstellung „Ballen nach Bedarf“ der Gruppe. Mit dem Speichern wird daraus eine eigene Ration.</p>' : ''}
+      ${problemList(info.problems)}
+      ${modeSwitch}`;
+  const footer = `
+      <button class="primary big" data-action="save-ration">Speichern</button>
+      ${info.isNew || /** @type {any} */ (draft).virtual ? '' : `<div class="row">
+        <button class="secondary" data-action="copy-ration">Als neue Ration kopieren</button>
+        <button class="secondary" data-action="archive-ration" data-value="${/** @type {any} */ (draft).archived ? 0 : 1}">${/** @type {any} */ (draft).archived ? 'Wiederherstellen' : 'Archivieren'}</button>
+      </div>`}
+    </section>`;
+  if (bales) {
+    return `${head}
+      <div class="form">
+        <label class="input"><span class="label">Name</span>
+          <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
+        <div class="two">
+          <label class="input"><span class="label">Gruppe</span>
+            <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+          <label class="input"><span class="label">Gültig ab</span>
+            <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
+        </div>
+      </div>
+      <h3>Ballen für diese Gruppe</h3>
+      ${renderBaleFeeds(/** @type {any} */ (draft).baleFeeds ?? [], master)}
+      ${renderExclusions(draft, info.batches ?? [])}
+      <p class="muted small">Beim Vorlegen werden nur Ballen dieser Futtermittel bzw. Kategorien angeboten, ohne die ausgeschlossenen Chargen. Wie lange die Ballen reichen, ergibt sich aus der nächsten Vorlage.</p>
+      ${footer}`;
+  }
   return `
     <section class="card ration-form">
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${problemList(info.problems)}
+      ${modeSwitch}
       <div class="form">
         <label class="input"><span class="label">Name</span>
           <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
@@ -221,6 +257,7 @@ export function renderRationForm(draft, info) {
       <div id="ration-preview">${renderRationPreview(draft, master)}</div>
 
       ${renderRationExtras(draft, master)}
+      ${renderExclusions(draft, info.batches ?? [])}
 
       <button class="primary big" data-action="save-ration">Speichern</button>
       ${info.isNew ? '' : `<div class="row">
@@ -288,4 +325,34 @@ function renderCategoryItem(item, i, master, group) {
       </div>
       <span class="muted small cat-note">Geladen wird frei in beliebiger Mischung; bewertet wird in TM.</span>
     </div>`;
+}
+
+/**
+ * Erlaubte Ballen einer Ballen-Ration: Futtermittel oder ganze Kategorien
+ * @param {{feedId?:string, categoryId?:string}[]} list @param {MasterData} master
+ */
+function renderBaleFeeds(list, master) {
+  const cats = activeEntities(master.feedCategory);
+  const feeds = activeEntities(master.feed).filter((f) => !/** @type {any} */ (f).storageId && !/** @type {any} */ (f).restGroupId);
+  const rows = list.map((x, i) => `<div class="item-row">
+      <select data-bale-feed="${i}" aria-label="Futtermittel oder Kategorie">
+        <option value="">wählen …</option>
+        ${cats.length ? `<optgroup label="Kategorie (alle Futtermittel darin)">${cats.map((c) => `<option value="cat:${esc(c.id)}" ${x.categoryId === c.id ? 'selected' : ''}>${esc(categoryPath(c.id, master.feedCategory))}</option>`).join('')}</optgroup>` : ''}
+        <optgroup label="Futtermittel">${feeds.map((f) => `<option value="feed:${esc(f.id)}" ${x.feedId === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>
+      </select>
+      <button class="icon" data-action="ration-remove-bale-feed" data-index="${i}" aria-label="Eintrag entfernen">✕</button></div>`).join('');
+  return `<div class="items">${rows || '<p class="muted small">Keine Einschränkung: alle Ballen werden angeboten.</p>'}</div>
+    <button class="secondary" data-action="ration-add-bale-feed">+ Futtermittel oder Kategorie</button>`;
+}
+
+/**
+ * Chargen ausschließen: werden für diese Ration nicht angeboten und nicht nach FIFO abgebucht
+ * @param {any} draft @param {{id:string, name:string, detail:string}[]} batches
+ */
+function renderExclusions(draft, batches) {
+  if (!batches.length) return '';
+  const ex = new Set(draft.excludedBatchIds ?? []);
+  return `<h3>Chargen ausschließen</h3>
+    <div class="items">${batches.map((b) => `<label class="check"><input type="checkbox" data-ration-exclude="${esc(b.id)}" ${ex.has(b.id) ? 'checked' : ''}> ${esc(b.name)} <span class="muted small">${esc(b.detail)}</span></label>`).join('')}</div>
+    <p class="muted small">Ausgeschlossene Chargen werden bei dieser Ration nicht angeboten und nicht automatisch abgebucht (z. B. eine Charge, die nur das Jungvieh bekommt).</p>`;
 }

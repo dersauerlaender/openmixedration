@@ -187,8 +187,20 @@ mit der geplanten Menge (aus ihrer Ration und Tierzahl, in TM festgehalten). Ein
 wird beim Entladen nicht entladen („Bis auf die Reserve leer“) und bleibt als Rest im Wagen; ohne Entladen bleibt
 sie anteilig zur geladenen Menge im Wagen. Sie zählt nicht als Anteil einer Gruppe.
 
-**Ballen nach Bedarf:** Eine Gruppe kann statt „Mischration“ auf „Ballen nach Bedarf“ stehen (`feedingMode`), ohne
-Ration und ohne Beladung (z. B. Bulle, Trockensteher, tragende Rinder, Rinder alt). Die Startseite zeigt diese
+**Ballen frei als Ration** (Stand 29.11.2026): Ob eine Gruppe Mischration oder Ballen bekommt, legt ihre Ration fest,
+nicht die Gruppe. Eine Ration ist entweder eine Mischration oder „Ballen frei“ (`mode: 'bales'`) mit Name, Gruppe,
+„Gültig ab“ und den erlaubten Ballen: einzelne Futtermittel oder ganze Kategorien (mit Unterkategorien); ohne Angabe
+alle Ballen. Je Gruppe gilt an einem Tag genau eine Ration, ein Wechsel geht wie jeder Rationswechsel über
+„Gültig ab“. Beim Vorlegen werden die Ballen angeboten, die die Ballen-Ration mindestens einer gewählten Gruppe
+zulässt; „weitere Ballen zeigen“ öffnet die übrigen. Gruppen mit dem älteren Stand „Ballen nach Bedarf“
+(`feedingMode`) bekommen eine abgeleitete Ballen-Ration ab dem früheren von Umstellung und erster Vorlage, mit den
+bisher vorgelegten Futtermitteln; mit dem ersten Speichern wird daraus eine eigene Ration.
+**Chargen ausschließen** (je Ration, Mischration und Ballen frei): ausgeschlossene Chargen werden bei dieser Ration
+nicht angeboten (Charge beim Beladen, Ballen beim Vorlegen) und nicht nach FIFO abgebucht; die Fütterung speichert
+die ausgeschlossenen Chargen (`excludedBatchIds`), damit spätere Änderungen der Ration die Lagerrechnung nicht ändern.
+
+**Ballen nach Bedarf:** Gruppen mit einer Ballen-Ration haben keine Beladung (z. B. Bulle, Trockensteher, tragende
+Rinder, Rinder alt). Die Startseite zeigt diese
 Gruppen mit der letzten Vorlage und „läuft seit … h“ und den Knopf „Ballen vorlegen“. Eine Vorlage hat Zeitpunkt,
 eine oder mehrere Gruppen (nach Tierzahl aufgeteilt, Tierzahl je Gruppe anpassbar), je Charge Ballen in halben
 Schritten, ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als

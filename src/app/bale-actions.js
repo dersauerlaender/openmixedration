@@ -1,10 +1,10 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
-import { currentStock, goBack, hhmm, now, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 
 /** Ballen werden in Lagern der Art „Ballenlager“ gezählt (Stückzahl anderswo, z. B. Säcke, bleibt nur Stückzahl) @param {string} storageId */
@@ -49,7 +49,21 @@ export function onDemandSummary() {
 }
 
 /** Gruppen, die nach Bedarf mit Ballen gefüttert werden */
-export const onDemandGroups = () => activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode === 'onDemand');
+export const onDemandGroups = () => activeEntities(state.master.feedGroup).filter((g) => isBaleRation(rationOfGroup(g.id)));
+
+/**
+ * Ballenchargen für die gewählten Gruppen: erlaubt, wenn die Ballen-Ration mindestens einer gewählten Gruppe sie
+ * zulässt (und nicht ausschließt). Ohne Ballen-Ration unter den Gruppen alle. hidden: die übrigen.
+ * @param {string[]} groupIds
+ */
+export function baleBatchesFor(groupIds) {
+  const all = baleBatchInfos();
+  const stock = currentStock();
+  const rations = groupIds.map((id) => rationOfGroup(id)).filter(isBaleRation);
+  if (!rations.length) return { shown: all, hidden: [] };
+  const ok = (/** @type {any} */ b) => rations.some((r) => rationAllowsBatch(r, { id: b.batchId, feedId: stock.batches[b.batchId]?.feedId ?? '' }, state.master));
+  return { shown: all.filter(ok), hidden: all.filter((b) => !ok(b)) };
+}
 
 export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
   // Vorschlag: die Gruppen der letzten Vorlage nach Bedarf, sonst alle Gruppen „nach Bedarf“
@@ -90,7 +104,8 @@ export async function saveBaleFeeding() {
       const info = infos.find((b) => b.batchId === l.batchId);
       if (info && d.weights[l.batchId] !== undefined && Math.abs(d.weights[l.batchId] - info.kgPerBale) > 0.5) await add(EVENT_TYPES.batchBaleWeightSet, { batchId: l.batchId, kgPerBale: d.weights[l.batchId] });
     }
-    const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7 });
+    const ration = /** @type {any} */ (d.groupIds.map((/** @type {string} */ id) => rationOfGroup(id)).find(isBaleRation));
+    const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7, rationName: ration?.name, rationId: ration && !ration.virtual ? ration.id : undefined });
     await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
     for (const l of lines) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
     await reloadEvents();

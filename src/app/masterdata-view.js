@@ -131,13 +131,8 @@ export function renderGroupForm(group, info) {
           <input name="name" type="text" value="${esc(group.name ?? '')}" autocomplete="off" required></label>
         <label class="input"><span class="label">Tierzahl</span>
           <input name="animalCount" type="text" inputmode="numeric" value="${group.animalCount ?? ''}"></label>
-        <label class="input"><span class="label">Fütterung</span>
-          <select name="feedingMode">
-            <option value="mix" ${/** @type {any} */ (group).feedingMode !== 'onDemand' ? 'selected' : ''}>Mischration (Beladung mit Ration)</option>
-            <option value="onDemand" ${/** @type {any} */ (group).feedingMode === 'onDemand' ? 'selected' : ''}>Ballen nach Bedarf (ohne Ration)</option>
-          </select></label>
       </form>
-      <p class="muted small">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Bei „Ballen nach Bedarf“ trägst du nur ein, was vorgelegt wurde; wie lange es gereicht hat, ergibt sich aus der nächsten Vorlage.</p>
+      <p class="muted small">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen).</p>
       <button class="primary big" data-action="save-group">Speichern</button>
       ${info.isNew ? '' : `<button class="secondary big" data-action="archive-group" data-value="${group.archived ? 0 : 1}">${group.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
     </section>`;

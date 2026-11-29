@@ -1,5 +1,5 @@
 {
- "version": "0.41.0",
+ "version": "0.42.0",
  "assets": [
   "./",
   "index.html",
@@ -81,6 +81,7 @@
   "src/app/home-view.js",
   "src/core/analysis.js",
   "src/app/analysis-view.js",
-  "src/app/analysis-actions.js"
+  "src/app/analysis-actions.js",
+  "src/core/balerations.js"
  ]
 }

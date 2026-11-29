@@ -1,10 +1,11 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
-import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, validateRation, validateRationExtras } from '../core/index.js';
+import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, validateRation, validateRationExtras, isBaleRation, rationAllowsBatch } from '../core/index.js';
+import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData } from './masterdata-actions.js';
-import { allFeeds, openView, rationOfGroup, state, todayLocal, update } from './runtime.js';
+import { allFeeds, currentStock, openView, rationOfGroup, state, todayLocal, update } from './runtime.js';
 import { applyGroupDefaults } from './start-setup.js';
 
 /** @param {string} groupId */
@@ -15,6 +16,8 @@ export function newRationDraft(groupId) {
     id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
     refusalAllowance: current?.refusalAllowance ?? 0, defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
+    // Gruppe bekommt gerade Ballen frei: neue Ration gleicher Art vorschlagen
+    ...(isBaleRation(current) ? { mode: 'bales', baleFeeds: structuredClone(/** @type {any} */ (current).baleFeeds ?? []) } : {}),
   };
   openView({ kind: 'ration', draft, problems: [] });
 }
@@ -40,6 +43,22 @@ export async function saveRation() {
   if (v?.kind !== 'ration') return;
   /** @type {any} */
   const draft = { ...v.draft, name: (v.draft.name ?? '').trim() };
+  // Übernommene Ballen-Ration (aus „Ballen nach Bedarf“): wird jetzt eine eigene Ration
+  const fromDerived = !!draft.virtual;
+  if (fromDerived) { draft.id = uuidv7(); delete draft.virtual; }
+  draft.excludedBatchIds = draft.excludedBatchIds?.length ? draft.excludedBatchIds : undefined;
+  if (isBaleRation(draft)) {
+    // Ballen frei: keine Positionen, keine Beladung, kein Restfutter-Zuschlag
+    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined });
+    draft.baleFeeds = (draft.baleFeeds ?? []).filter((/** @type {any} */ x) => x.feedId || x.categoryId);
+    const problems = validateRation(draft, allFeeds(), state.master.feedGroup, state.master.feedCategory);
+    if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
+    await commitMasterData('ration', fromDerived ? undefined : state.master.ration[draft.id], draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`);
+    if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
+    return;
+  }
+  draft.mode = undefined;
+  draft.baleFeeds = undefined;
   // Mitgefütterte Gruppen: Eingabe kg FM je Gruppe in kg TM je Tier umrechnen (TM bleibt bei TS-Änderungen gleich)
   const co = rationCoGroups(draft).filter((g) => g.groupId !== draft.groupId).map((/** @type {any} */ g) => {
     const out = { groupId: g.groupId, dmKgPerAnimal: g.dmKgPerAnimal, referenceAnimalCount: g.referenceAnimalCount, canFeedAlone: g.canFeedAlone };
@@ -63,7 +82,7 @@ export async function saveRation() {
     window.scrollTo(0, 0);
     return;
   }
-  const before = state.master.ration[draft.id];
+  const before = fromDerived ? undefined : state.master.ration[draft.id];
   await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`);
   // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen
   if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
@@ -75,4 +94,22 @@ export async function archiveRation(archived) {
   if (v?.kind !== 'ration' || !v.id) return;
   const before = state.master.ration[v.id];
   await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
+/**
+ * Chargen, die sich für den Entwurf ausschließen lassen: mit Bestand, von Futtermitteln der Ration (Ballen-Ration:
+ * Ballen der erlaubten Futtermittel bzw. Kategorien); schon ausgeschlossene bleiben in der Liste.
+ * @param {any} draft
+ */
+export function exclusionCandidates(draft) {
+  const stock = currentStock();
+  const ex = new Set(draft.excludedBatchIds ?? []);
+  const feedIds = new Set(/** @type {any[]} */ (draft.items ?? []).flatMap((i) => (i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((/** @type {any} */ f) => f.feedId) : [])));
+  const fits = (/** @type {any} */ b) => (isBaleRation(draft)
+    ? state.master.storage[b.storageId]?.kind === 'bales' && rationAllowsBatch({ ...draft, excludedBatchIds: [] }, b, state.master)
+    : feedIds.has(b.feedId));
+  return Object.values(stock.batches)
+    .filter((b) => ex.has(b.id) || (!b.empty && fits(b)))
+    .sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1))
+    .map((b) => ({ id: b.id, name: batchName(b, state.master), detail: `${state.master.storage[b.storageId]?.name ?? ''}${b.empty ? ' · leer' : ''}` }));
 }

@@ -6,6 +6,9 @@
 import { effectiveFeedings } from './events.js';
 import { supplementUse } from './supplements.js';
 
+/** Keine ausgeschlossenen Chargen @type {Set<string>} */
+const NO_EXCLUSIONS = new Set();
+
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {import('./types.js').Feed} Feed */
 
@@ -137,9 +140,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
    * hinweg zuerst das Lager, dessen nächste Charge am ältesten ist (bei reinem FIFO = älteste Charge zuerst).
    * @param {string} feedId @param {string} [storageId]
    */
-  const fifo = (feedId, storageId) => {
+  const fifo = (feedId, storageId, excluded = NO_EXCLUSIONS) => {
     const ids = storageId ? [storageId] : [...new Set(Object.values(batches).filter((b) => b.feedId === feedId).map((b) => b.storageId))];
-    const queues = ids.map((s) => storageSeq(s).filter((b) => b.feedId === feedId && available(b))).filter((q) => q.length);
+    const queues = ids.map((s) => storageSeq(s).filter((b) => b.feedId === feedId && available(b) && !excluded.has(b.id))).filter((q) => q.length);
     /** @type {BatchStock[]} */
     const out = [];
     while (queues.some((q) => q.length)) {
@@ -155,10 +158,11 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
    * Menge nach FIFO entnehmen. Gibt den Rest zurück, für den kein Bestand da war.
    * @param {string} feedId @param {number} fmKg @param {'fedFmKg'|'discardedFmKg'} field @param {string} at @param {string} [storageId]
    * @param {number} [dmFraction] TS-Gehalt bei der Entnahme (Fütterung), sonst der Charge bzw. des Futtermittels
+   * @param {Set<string>} [excluded] für die Ration ausgeschlossene Chargen
    */
-  const take = (feedId, fmKg, field, at, storageId, dmFraction) => {
+  const take = (feedId, fmKg, field, at, storageId, dmFraction, excluded) => {
     let rest = fmKg;
-    for (const b of fifo(feedId, storageId)) {
+    for (const b of fifo(feedId, storageId, excluded)) {
       if (rest <= EPS) break;
       const amount = Math.min(rest, b.remainingFmKg);
       b[field] += amount;
@@ -199,6 +203,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       const b = batches[p.batchId];
       if (b) { b.pricePerT = p.pricePerT; b.priceProvisional = p.provisional; }
     } else if (e.type === 'feeding.completed') {
+      const excluded = p.excludedBatchIds?.length ? new Set(/** @type {string[]} */ (p.excludedBatchIds)) : NO_EXCLUSIONS;
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
         if (feedId.startsWith('@rest:') || !tracked(feedId) || fmKg <= EPS) continue;
@@ -211,7 +216,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
             const kg = fmKg * c.share;
             if (kg <= EPS || !tracked(c.feedId)) continue;
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg });
-            const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction), 'fedFmKg', e.occurredAt, undefined, c.dmFraction);
+            const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);
             if (rest) {
               infoOf(c.feedId).unbookedFmKg += rest;
               infoOf(c.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
@@ -231,7 +236,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
           open -= amount;
           withdraw(chosen, e.occurredAt, amount, p.feeds?.[feedId]?.dmFraction);
         }
-        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, p.feeds?.[feedId]?.dmFraction) : 0;
+        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, p.feeds?.[feedId]?.dmFraction, excluded) : 0;
         if (rest) {
           infoOf(feedId).unbookedFmKg += rest;
           infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
@@ -384,24 +389,26 @@ export function validateDiscard(discard, stock) {
  * Charge, von der bei einer Fütterung automatisch (FIFO) abgebucht würde.
  * @param {ReturnType<typeof computeStock>} stock
  * @param {string} feedId
+ * @param {string[]} [excludedBatchIds] für die Ration ausgeschlossene Chargen
  * @returns {BatchStock|undefined}
  */
-export function fifoBatch(stock, feedId) {
-  return openBatches(stock, feedId)[0];
+export function fifoBatch(stock, feedId, excludedBatchIds) {
+  return openBatches(stock, feedId, excludedBatchIds)[0];
 }
 
 /**
  * Chargen eines Futtermittels mit Bestand in FIFO-Reihenfolge.
  * @param {ReturnType<typeof computeStock>} stock
  * @param {string} feedId
+ * @param {string[]} [excludedBatchIds] für die Ration ausgeschlossene Chargen
  * @returns {BatchStock[]}
  */
-export function openBatches(stock, feedId) {
+export function openBatches(stock, feedId, excludedBatchIds = []) {
   // Zuerst in der Reihenfolge, in der abgebucht würde (FIFO/LIFO je Lager), dann gesperrte (z. B. „nacheinander“)
   const order = stock.nextOrder?.[feedId] ?? [];
   const rank = (b) => { const i = order.indexOf(b.id); return i < 0 ? Infinity : i; };
   return Object.values(stock.batches)
-    .filter((b) => b.feedId === feedId && !b.empty)
+    .filter((b) => b.feedId === feedId && !b.empty && !excludedBatchIds.includes(b.id))
     .sort((a, b) => rank(a) - rank(b) || (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
 }
 

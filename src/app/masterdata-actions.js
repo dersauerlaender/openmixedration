@@ -64,8 +64,7 @@ export async function saveGroup() {
   if (v?.kind !== 'group') return;
   const data = formValues();
   const before = v.id ? state.master.feedGroup[v.id] : undefined;
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')),
-    feedingMode: data.get('feedingMode') === 'onDemand' ? 'onDemand' : undefined };
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')) };
   const problems = validateFeedGroup(after, state.master.feedGroup);
   if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
   await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);

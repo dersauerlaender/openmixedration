@@ -5,6 +5,7 @@
 // Änderungen beim Abgleich kommt mit dem Sync (Stufe 2).
 
 import { stableStringify } from './backup.js';
+import { addDerivedBaleRations } from './balerations.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -97,7 +98,7 @@ export function projectMasterData(events) {
     }
     data[entity][entityId] = obj;
   }
-  return data;
+  return addDerivedBaleRations(data, events);
 }
 
 /**
@@ -181,6 +182,7 @@ export function rationsUsingFeed(rations, feedId, groups) {
   const live = (/** @type {any} */ r) => !groups || rationGroupIds(r).some((g) => groups[g] && !groups[g].archived);
   return activeEntities(rations).filter(live).filter((r) =>
     r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId)))
+    || (/** @type {any} */ (r).baleFeeds ?? []).some((/** @type {any} */ b) => b.feedId === feedId)
     || (r.supplements ?? []).some((/** @type {any} */ s) => s.feedId === feedId),
   );
 }

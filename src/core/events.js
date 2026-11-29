@@ -166,6 +166,8 @@ export function buildFeedingCompletedPayload(input) {
   return JSON.parse(JSON.stringify({
     rationId: ration.id,
     rationName: ration.name,
+    // Für diese Ration ausgeschlossene Chargen: die Lagerrechnung bucht nicht von ihnen ab
+    excludedBatchIds: /** @type {any} */ (ration).excludedBatchIds?.length ? /** @type {any} */ (ration).excludedBatchIds : undefined,
     groupId: input.groups?.[0]?.groupId ?? ration.groupId,
     groupName: input.groupName,
     startedAt: input.startedAt,

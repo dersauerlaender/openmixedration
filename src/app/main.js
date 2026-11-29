@@ -45,6 +45,7 @@ import {
   feedingReport,
   periodPreset,
   groupFeedingStatus,
+  isBaleRation,
   stepTargets,
   masterDataConflicts,
   feedRanges,
@@ -143,11 +144,11 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
-import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation } from './ration-actions.js';
+import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates } from './ration-actions.js';
 import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
@@ -188,8 +189,8 @@ function syncContext() {
     return;
   }
   setWorking(ration, allFeeds());
-  // Gruppen „Ballen nach Bedarf“ haben keine Beladung
-  const groups = activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode !== 'onDemand');
+  // Gruppen mit Ballen-Ration haben keine Beladung
+  const groups = activeEntities(state.master.feedGroup).filter((g) => !isBaleRation(rationOfGroup(g.id)));
   const sel = state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined;
   if (!groups.some((g) => g.id === state.setup.groupId) || (sel && !canFeedAlone(sel, /** @type {string} */ (state.setup.groupId)))) {
     // Bevorzugt die Hauptgruppe einer Ration, nicht eine mitgefütterte Gruppe
@@ -309,7 +310,7 @@ function moveUnloadGroup(groupId, dir) {
 
 /** Gruppen für die Auswahl auf dem Startbildschirm: ohne Gruppen, die nur mitgefüttert werden */
 function startGroups() {
-  return activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode !== 'onDemand')
+  return activeEntities(state.master.feedGroup).filter((g) => !isBaleRation(rationOfGroup(g.id)))
     .filter((g) => { const r = rationOfGroup(g.id); return !r || canFeedAlone(r, g.id) || g.id === state.setup.groupId; });
 }
 
@@ -791,7 +792,7 @@ function batchLine(feedId, a) {
   const mix = /** @type {any} */ (feeds[feedId])?.components;
   if (mix?.length) return `<p class="batch-line muted small">📦 ${esc(mix.map((c) => `${formatPercent(c.share)} ${c.name}`).join(' + '))}</p>`;
   const stock = currentStock();
-  const open = openBatches(stock, feedId);
+  const open = openBatches(stock, feedId, /** @type {any} */ (ration).excludedBatchIds);
   if (!open.length) return '';
   const label = (b) => `${state.master.storage[b.storageId]?.name ?? '?'} · ${formatDate(b.storedAt)}`;
   if (open.length === 1) return `<p class="batch-line muted small">📦 ${esc(label(open[0]))}</p>`;
@@ -1033,6 +1034,7 @@ function handle(el) {
       const n = v.draft.animals[g] ?? state.master.feedGroup[g]?.animalCount ?? 0;
       v.draft.animals[g] = Math.max(0, n + (action === 'bale-animals-inc' ? 1 : -1));
     });
+    case 'bale-show-all': return update(() => { if (state.view?.kind === 'bales') state.view.draft.showAll = true; });
     case 'start-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
     case 'bale-inc': case 'bale-dec': return update(() => {
       const v = state.view;
@@ -1164,6 +1166,9 @@ function handle(el) {
     case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? ''));
     case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
     case 'save-ration': return saveRation();
+    case 'ration-mode': return editDraft((d) => ({ ...d, mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
+    case 'ration-add-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: [.../** @type {any} */ (d).baleFeeds ?? [], {}] }));
+    case 'ration-remove-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: /** @type {any} */ (d).baleFeeds.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== Number(el.dataset.index)) }));
     case 'copy-ration': return update(() => copyRationDraft());
     case 'archive-ration': return archiveRation(Number(el.dataset.value) === 1);
     case 'ration-add-item': return editDraft((d) => {
@@ -1421,7 +1426,7 @@ function currentLoadingBatch() {
   const item = shown ? ration.items.find((i) => i.id === shown.itemId) : undefined;
   const feedId = item?.kind === 'feed' ? item.feedId : item?.kind === 'category' ? a.ui.selectedFeedId ?? item.feeds[0]?.feedId : undefined;
   if (!feedId) return undefined;
-  return a.session.batchChoice?.[feedId] ?? fifoBatch(currentStock(), feedId)?.id;
+  return a.session.batchChoice?.[feedId] ?? fifoBatch(currentStock(), feedId, /** @type {any} */ (ration).excludedBatchIds)?.id;
 }
 
 
@@ -1497,6 +1502,23 @@ app.addEventListener('input', (ev) => {
 
 
 
+
+// Ration: erlaubte Ballen und ausgeschlossene Chargen
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration') return;
+  if (el.dataset.baleFeed !== undefined) {
+    const [kind, id] = el.value.split(':');
+    v.draft.baleFeeds[Number(el.dataset.baleFeed)] = kind === 'cat' ? { categoryId: id } : kind === 'feed' ? { feedId: id } : {};
+    return update(() => {});
+  }
+  if (el.dataset.rationExclude !== undefined) {
+    const set = new Set(v.draft.excludedBatchIds ?? []);
+    if (el.checked) set.add(el.dataset.rationExclude); else set.delete(el.dataset.rationExclude);
+    v.draft.excludedBatchIds = [...set];
+  }
+});
 
 // Freie Analyse: Zeitraum, Gruppe und Werte
 app.addEventListener('change', (ev) => {
@@ -1831,9 +1853,13 @@ function renderView() {
   if (v?.kind === 'wipe') return renderWipe(v.draft, { eventCount: state.events.length, backup: backupInfo(), problems: v.problems, folder: !!folder.handle });
   if (v?.kind === 'bales') {
     // Gruppen nach Bedarf zuerst, dann die übrigen
-    const groups = [...onDemandGroups(), ...activeEntities(state.master.feedGroup).filter((g) => /** @type {any} */ (g).feedingMode !== 'onDemand')]
-      .map((g) => ({ id: g.id, name: g.name, animalCount: g.animalCount, onDemand: /** @type {any} */ (g).feedingMode === 'onDemand' }));
-    return renderBaleFeedingForm(v.draft, { groups, batches: baleBatchInfos(), problems: v.problems });
+    const bale = new Set(onDemandGroups().map((g) => g.id));
+    const groups = [...onDemandGroups(), ...activeEntities(state.master.feedGroup).filter((g) => !bale.has(g.id))]
+      .map((g) => ({ id: g.id, name: g.name, animalCount: g.animalCount, onDemand: bale.has(g.id) }));
+    const { shown, hidden } = baleBatchesFor(v.draft.groupIds);
+    // Schon gezählte Ballen bleiben sichtbar, auch wenn die Gruppenauswahl sie nicht mehr zulässt
+    const batches = v.draft.showAll ? [...shown, ...hidden] : [...shown, ...hidden.filter((b) => (v.draft.counts[b.batchId] ?? 0) > 0)];
+    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems });
   }
   if (v?.kind === 'bale-count') {
     const stats = baleStats();
@@ -1885,7 +1911,7 @@ function renderView() {
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
-    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status });
+    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft) });
   }
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {

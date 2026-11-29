@@ -53,7 +53,7 @@ export function baleBatchStats(events) {
 /**
  * Inhalt einer direkt verbuchten Ballenfütterung (normale Fütterung ohne Soll, markiert als baleFeeding).
  * @param {{groupId?:string, groupName?:string, animalCount?:number, hours?:number|null, groups?: {groupId:string, groupName?:string, animalCount:number}[],
- *   completedAt:string, newId:() => string,
+ *   completedAt:string, newId:() => string, rationId?:string, rationName?:string,
  *   lines: {batchId:string, feedId:string, name:string, dmFraction:number, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number}[]}} input
  */
 export function buildBaleFeedingPayload(input) {
@@ -78,7 +78,7 @@ export function buildBaleFeedingPayload(input) {
   const animals = groups.reduce((s, g) => s + g.animalCount, 0);
   const hours = input.hours === undefined && input.groups ? null : input.hours;
   return JSON.parse(JSON.stringify({
-    rationName: input.lines.some((l) => l.count > 0) ? 'Ballen' : 'Direkt verfüttert', groupId: groups[0].groupId, groupName: groups.length > 1 ? groups.map((g) => g.groupName).join(', ') : groups[0].groupName,
+    rationId: input.rationId, rationName: input.rationName ?? (input.lines.some((l) => l.count > 0) ? 'Ballen' : 'Direkt verfüttert'), groupId: groups[0].groupId, groupName: groups.length > 1 ? groups.map((g) => g.groupName).join(', ') : groups[0].groupName,
     startedAt: input.completedAt, completedAt: input.completedAt,
     animalCount: groups[0].animalCount, refusalAllowance: 0, hours, openEnded: hours === null ? true : undefined, scaleMode: 'perStep', startReading: 0,
     feeds, items, steps, baleFeeding: true,
