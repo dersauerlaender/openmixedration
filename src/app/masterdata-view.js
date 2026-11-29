@@ -34,11 +34,13 @@ export function renderEmptyStart() {
   return `
     <section class="card">
       <h2>Willkommen</h2>
-      <p>Auf diesem Gerät sind noch keine Stammdaten. Lege Futtermittel und Gruppen an, lies eine Sicherung ein oder
-        übernimm zum Ausprobieren die Beispieldaten (Laktierende mit vier Futtermitteln).</p>
-      <div class="row">
-        <button class="primary" data-action="seed-demo">Beispieldaten übernehmen</button>
-        <button class="secondary" data-action="open-view" data-view="feeds">Futtermittel anlegen</button>
+      <p>Auf diesem Gerät sind noch keine Stammdaten. Lies eine Sicherung oder den Stand eines anderen Geräts ein,
+        oder lege Futtermittel, Gruppen und eine Ration an. Zum Ausprobieren gibt es den Demo-Modus mit eigenen
+        Beispieldaten, getrennt von deinen echten Daten.</p>
+      <div class="form">
+        <button class="primary big" data-action="backup-load">Sicherung oder Stand einlesen</button>
+        <button class="secondary big" data-action="open-view" data-view="feeds">Futtermittel anlegen</button>
+        <button class="secondary big" data-action="data-mode" data-value="demo">Demo ansehen</button>
       </div>
     </section>`;
 }
@@ -68,7 +70,7 @@ export function renderFeedList(master, showArchived) {
 
 /**
  * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
- * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string}} info
+ * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string}} info
  */
 export function renderFeedForm(feed, info) {
   return `
@@ -95,7 +97,7 @@ export function renderFeedForm(feed, info) {
         ? '<button class="secondary big" data-action="archive-feed" data-value="0">Wiederherstellen</button>'
         : info.usedIn.length
           ? `<p class="muted small">Wird in ${info.usedIn.map(esc).join(', ')} verwendet und kann deshalb nicht archiviert werden.</p>`
-          : '<button class="secondary big" data-action="archive-feed" data-value="1">Archivieren</button>'}
+          : info.stockBlock || '<button class="secondary big" data-action="archive-feed" data-value="1">Archivieren</button>'}
     </section>`;
 }
 

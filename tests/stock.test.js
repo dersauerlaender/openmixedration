@@ -210,3 +210,24 @@ test('Reichweite in den ersten Tagen: geteilt durch die Tage seit der ersten Ent
   const three = computeStock([stored('b1', 1, 'gras', 'fs1', 30000), feeding(3, { gras: 2500 }), feeding(4, { gras: 2500 }), feeding(5, { gras: 2500 })], { feeds, storages, asOf: day(5, 12) });
   close(three.storages.fs1.usePerDayFmKg, 2500);
 });
+
+test('Umlagern: Menge verlässt die Charge, liegt als neue Charge im anderen Lager, Alter und Preis bleiben', async () => {
+  const { computeStock, makeEvent, EVENT_TYPES } = await import('../src/core/index.js');
+  const mk = (id, type, payload, at) => makeEvent({ id, type, deviceId: 'd', occurredAt: at, recordedAt: at, payload });
+  const b = mk('b1', EVENT_TYPES.batchStored, { feedId: 'ps', storageId: 'alt', fmKg: 10000, pricePerT: 47, dmFraction: 0.25 }, '2026-10-01T08:00:00.000Z');
+  const m = mk('m1', EVENT_TYPES.batchMoved, { batchId: 'b1', toStorageId: 'neu', fmKg: 4000 }, '2026-11-29T08:00:00.000Z');
+  const s = computeStock([b, m], { feeds: { ps: { id: 'ps', name: 'PS', dmFraction: 0.25 } }, storages: {}, asOf: '2026-11-30T00:00:00.000Z' });
+  assert.equal(s.batches.b1.remainingFmKg, 6000);
+  assert.equal(s.batches.b1.movedFmKg, 4000);
+  const moved = s.batches.m1;
+  assert.equal(moved.storageId, 'neu');
+  assert.equal(moved.remainingFmKg, 4000);
+  assert.equal(moved.storedAt, '2026-10-01T08:00:00.000Z');
+  assert.equal(moved.pricePerT, 47);
+  assert.equal(moved.movedFrom, 'b1');
+  // Mehr als vorhanden: nur der Bestand wird umgelagert
+  const big = mk('m2', EVENT_TYPES.batchMoved, { batchId: 'b1', toStorageId: 'neu', fmKg: 99999 }, '2026-11-29T09:00:00.000Z');
+  const s2 = computeStock([b, big], { feeds: { ps: { id: 'ps', name: 'PS', dmFraction: 0.25 } }, storages: {}, asOf: '2026-11-30T00:00:00.000Z' });
+  assert.equal(s2.batches.m2.remainingFmKg, 10000);
+  assert.equal(s2.batches.b1.remainingFmKg, 0);
+});

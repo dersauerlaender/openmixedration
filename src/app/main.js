@@ -120,7 +120,7 @@ import { PRESETS } from './report-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm, manualSummary, stepTargetText } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { renderWithdrawalQuestion, batchName, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
+import { renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
@@ -1339,6 +1339,10 @@ function handle(el) {
     case 'open-batch': return update(() => openView({ kind: 'batch', id: el.dataset.id ?? '', problems: [] }));
     case 'batch-mode': return update(() => { const v = state.view; if (v?.kind === 'batch') { v.mode = /** @type {any} */ (el.dataset.mode); v.problems = []; } });
     case 'save-inventory': return saveInventory();
+    case 'move-to': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).moveTo = el.dataset.id; });
+    case 'feed-direct-group': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).feedGroup = el.dataset.id; });
+    case 'save-move': return saveMove();
+    case 'save-feed-direct': return saveFeedDirect();
     case 'batch-empty': return confirm('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.') ? recordInventory(0) : undefined;
     case 'save-price': return savePrice();
     case 'void-batch': return voidBatch();
@@ -1850,6 +1854,41 @@ async function recordInventory(fmKg) {
   if (v?.kind !== 'batch') return;
   await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg });
   update(() => { v.mode = undefined; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
+}
+
+async function saveMove() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'batch') return;
+  const b = currentStock().batches[v.id];
+  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('move-kg'))?.value ?? '');
+  const problems = [];
+  if (!v.moveTo) problems.push('Bitte das Lager wählen, in das umgelagert wird.');
+  if (!(kg > 0)) problems.push('Bitte eine Menge größer 0 eingeben.');
+  else if (b && kg > b.remainingFmKg + 0.5) problems.push(`In der Charge sind nur ${formatKg(b.remainingFmKg)}.`);
+  if (problems.length) return update(() => { v.problems = problems; });
+  await recordEvent(EVENT_TYPES.batchMoved, { batchId: v.id, toStorageId: v.moveTo, fmKg: Math.min(kg, b?.remainingFmKg ?? kg) });
+  update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} nach ${state.master.storage[v.moveTo]?.name ?? ''} umgelagert.`; });
+}
+
+async function saveFeedDirect() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'batch') return;
+  const b = currentStock().batches[v.id];
+  if (!b) return;
+  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('feed-kg'))?.value ?? '');
+  const hours = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('feed-hours'))?.value ?? '');
+  const g = state.master.feedGroup[v.feedGroup ?? ''];
+  const feed = state.master.feed[b.feedId];
+  const lines = [{ batchId: b.id, feedId: b.feedId, name: feed?.name ?? '', dmFraction: b.dmFraction ?? feed?.dmFraction ?? 0, fmKg: kg }];
+  const input = { groupId: g?.id ?? '', animalCount: g?.animalCount ?? 0, hours, lines };
+  const problems = validateBaleFeeding(input);
+  if (kg > b.remainingFmKg + 0.5) problems.push(`In der Charge sind nur ${formatKg(b.remainingFmKg)}.`);
+  if (problems.length) return update(() => { v.problems = problems; });
+  const at = now();
+  const payload = buildBaleFeedingPayload({ ...input, groupName: g?.name, completedAt: at, newId: uuidv7 });
+  await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload }));
+  await reloadEvents();
+  update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} an ${g?.name ?? ''} verfüttert.`; });
 }
 
 async function saveInventory() {
@@ -2430,6 +2469,7 @@ async function archive(entity, archived) {
   if (!v || !('id' in v) || !v.id) return;
   const before = state.master[entity][v.id];
   if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).length) return;
+  if (entity === 'feed' && archived && Object.values(currentStock().batches).some((b) => b.feedId === v.id && b.remainingFmKg > 0.5)) return;
   const after = { ...before, archived: archived || undefined };
   await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
@@ -2614,7 +2654,8 @@ function renderView() {
   if (v?.kind === 'feeds') return renderFeedList(state.master, !!v.showArchived);
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).map((r) => r.name) : [];
-    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+    const withStock = v.id ? Object.values(currentStock().batches).filter((b) => b.feedId === v.id && b.remainingFmKg > 0.5) : [];
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, 'Das Futtermittel'), categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {
@@ -2670,12 +2711,13 @@ function renderView() {
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {
     const hasStock = !!v.id && (currentStock().storages[v.id]?.remainingFmKg ?? 0) > 0.5;
-    return renderStorageForm(v.draft, { isNew: !v.id, problems: v.problems, hasStock });
+    const stockBlock = hasStock ? renderStockBlock(Object.values(currentStock().batches).filter((b) => b.storageId === v.id && b.remainingFmKg > 0.5), state.master, 'Der Lagerort') : '';
+    return renderStorageForm(v.draft, { isNew: !v.id, problems: v.problems, hasStock, stockBlock });
   }
   if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
   if (v?.kind === 'batch') {
     const b = currentStock().batches[v.id];
-    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id] }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
+    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary'), groups: activeEntities(state.master.feedGroup) }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {

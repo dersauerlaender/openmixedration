@@ -25,6 +25,8 @@ const DAY_MS = 86_400_000;
  * @property {string} [note]
  * @property {number} fedFmKg
  * @property {number} discardedFmKg
+ * @property {number} [movedFmKg] in ein anderes Lager umgelagert
+ * @property {string} [movedFrom] Charge, aus der diese umgelagert wurde
  * @property {number} inventoryDiffFmKg gezählt minus berechnet, aufsummiert
  * @property {number} remainingFmKg
  * @property {number} remainingDmKg
@@ -80,7 +82,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   // Fütterungen in ihrer gültigen (ggf. korrigierten) Fassung
   const effective = new Map(effectiveFeedings(events).map((f) => [f.id, f]));
   const relevant = events
-    .filter((e) => ['batch.stored', 'batch.priceChanged', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
+    .filter((e) => ['batch.stored', 'batch.priceChanged', 'batch.moved', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
     .filter((e) => !voided.has(e.id))
     .map((e) => { const f = e.type === 'feeding.completed' ? effective.get(e.id) : undefined; return f ? { ...e, occurredAt: f.occurredAt, payload: f.payload } : e; })
     .filter((e) => e.occurredAt <= asOf)
@@ -150,6 +152,19 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, priceProvisional: p.priceProvisional, note: p.note,
         fedFmKg: 0, discardedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: 0, empty: false,
       };
+    } else if (e.type === 'batch.moved') {
+      // Umlagern: Teil der Charge wird eine eigene Charge im anderen Lager, mit Alter, Preis und TS der alten
+      const from = batches[p.batchId];
+      const kg = from ? Math.min(p.fmKg, from.remainingFmKg) : 0;
+      if (from && kg > EPS) {
+        from.movedFmKg = (from.movedFmKg ?? 0) + kg;
+        from.remainingFmKg -= kg;
+        const whole = Math.abs(kg - from.storedFmKg) < EPS;
+        batches[e.id] = {
+          ...from, id: e.id, storageId: p.toStorageId, storedFmKg: kg, count: whole ? from.count : undefined, movedFrom: from.id,
+          note: from.note, fedFmKg: 0, discardedFmKg: 0, inventoryDiffFmKg: 0, movedFmKg: 0, remainingFmKg: kg, remainingDmKg: 0, empty: false,
+        };
+      }
     } else if (e.type === 'batch.priceChanged') {
       const b = batches[p.batchId];
       if (b) { b.pricePerT = p.pricePerT; b.priceProvisional = p.provisional; }

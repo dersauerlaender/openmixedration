@@ -48,7 +48,7 @@ export function baleBatchStats(events) {
 /**
  * Inhalt einer direkt verbuchten Ballenfütterung (normale Fütterung ohne Soll, markiert als baleFeeding).
  * @param {{groupId:string, groupName?:string, animalCount:number, hours:number, completedAt:string, newId:() => string,
- *   lines: {batchId:string, feedId:string, name:string, dmFraction:number, count:number, kgPerBale:number}[]}} input
+ *   lines: {batchId:string, feedId:string, name:string, dmFraction:number, count?:number, kgPerBale?:number, fmKg?:number}[]}} input
  */
 export function buildBaleFeedingPayload(input) {
   /** @type {Record<string, {name:string, dmFraction:number}>} */
@@ -56,7 +56,8 @@ export function buildBaleFeedingPayload(input) {
   const items = [];
   const steps = [];
   for (const [i, l] of input.lines.entries()) {
-    const fm = l.count * l.kgPerBale;
+    // Ballen: Anzahl × Ballengewicht; direkt verfüttert in kg: die eingegebene Menge
+    const fm = l.fmKg ?? l.count * l.kgPerBale;
     const dm = fm * l.dmFraction;
     feeds[l.feedId] = { name: l.name, dmFraction: l.dmFraction };
     const itemId = `bale-${i + 1}`;
@@ -67,17 +68,17 @@ export function buildBaleFeedingPayload(input) {
   const fmKg = items.reduce((s, x) => s + x.actualFmKg, 0);
   const dmKg = items.reduce((s, x) => s + x.actualDmKg, 0);
   return JSON.parse(JSON.stringify({
-    rationName: 'Ballen', groupId: input.groupId, groupName: input.groupName, startedAt: input.completedAt, completedAt: input.completedAt,
+    rationName: input.lines.some((l) => l.count > 0) ? 'Ballen' : 'Direkt verfüttert', groupId: input.groupId, groupName: input.groupName, startedAt: input.completedAt, completedAt: input.completedAt,
     animalCount: input.animalCount, refusalAllowance: 0, hours: input.hours, scaleMode: 'perStep', startReading: 0,
     feeds, items, steps, baleFeeding: true,
     batches: Object.fromEntries(input.lines.map((l) => [l.feedId, l.batchId])),
-    bales: input.lines.map((l) => ({ batchId: l.batchId, feedId: l.feedId, count: l.count, kgPerBale: l.kgPerBale })),
+    bales: input.lines.filter((l) => l.count > 0).map((l) => ({ batchId: l.batchId, feedId: l.feedId, count: l.count, kgPerBale: l.kgPerBale })),
     totals: { targetFmKg: fmKg, targetDmKg: dmKg, actualFmKg: fmKg, actualDmKg: dmKg, deviationFmKg: 0, deviationDmKg: 0, deviationFm: null, deviationDm: null },
   }));
 }
 
 /**
- * @param {{groupId:string, animalCount:number, hours:number, lines: {batchId:string, feedId:string, count:number, kgPerBale:number}[]}} input
+ * @param {{groupId:string, animalCount:number, hours:number, lines: {batchId:string, feedId:string, count?:number, kgPerBale?:number, fmKg?:number}[]}} input
  * @returns {string[]}
  */
 export function validateBaleFeeding(input) {
@@ -85,10 +86,12 @@ export function validateBaleFeeding(input) {
   if (!input.groupId) problems.push('Bitte eine Gruppe wählen.');
   if (!(input.animalCount > 0)) problems.push('Bitte die Tierzahl angeben.');
   if (!(input.hours > 0 && input.hours <= 24 * 14)) problems.push('Die Stunden bis zur nächsten Fütterung müssen zwischen 0 und 336 liegen.');
-  const lines = input.lines.filter((l) => l.count > 0);
-  if (!lines.length) problems.push('Bitte die Anzahl der Ballen eingeben.');
-  if (input.lines.some((l) => !(Number.isInteger(l.count) && l.count >= 0))) problems.push('Ballen bitte als ganze Zahl eingeben.');
-  if (lines.some((l) => !(l.kgPerBale > 0))) problems.push('Für diese Charge ist kein Ballengewicht bekannt.');
+  const direct = input.lines.filter((l) => l.fmKg !== undefined);
+  if (direct.some((l) => !(l.fmKg > 0))) problems.push('Bitte eine Menge größer 0 eingeben.');
+  const lines = [...input.lines.filter((l) => l.fmKg === undefined && l.count > 0), ...direct.filter((l) => l.fmKg > 0)];
+  if (!lines.length && !direct.length) problems.push('Bitte die Anzahl der Ballen eingeben.');
+  if (input.lines.some((l) => l.fmKg === undefined && !(Number.isInteger(l.count) && l.count >= 0))) problems.push('Ballen bitte als ganze Zahl eingeben.');
+  if (lines.some((l) => l.fmKg === undefined && !(l.kgPerBale > 0))) problems.push('Für diese Charge ist kein Ballengewicht bekannt.');
   const feedIds = lines.map((l) => l.feedId);
   if (new Set(feedIds).size !== feedIds.length) problems.push('Ein Futtermittel ist zweimal dabei. Bitte je Futtermittel nur eine Charge.');
   return problems;

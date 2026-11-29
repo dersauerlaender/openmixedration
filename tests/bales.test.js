@@ -98,3 +98,12 @@ test('Stunden für direkt verbuchte Ballen: seit der letzten Fütterung der Grup
   assert.equal(defaultBaleHours([f], 'g-other', at(13, 8)), 24);
   assert.equal(defaultBaleHours([f], 'g-jung', at(10, 9)), 24);
 });
+
+test('Direkt verfüttern in kg (ohne Ballen): Menge wie eingegeben, keine Ballen gezählt', () => {
+  const p = buildBaleFeedingPayload({ groupId: 'g', groupName: 'J', animalCount: 10, hours: 24, completedAt: at(10), newId: id,
+    lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.45, fmKg: 350 }] });
+  close(p.totals.actualFmKg, 350);
+  assert.deepEqual(p.bales, []);
+  assert.equal(p.rationName, 'Direkt verfüttert');
+  assert.deepEqual(validateBaleFeeding({ groupId: 'g', animalCount: 10, hours: 24, lines: [{ batchId: 'b', feedId: 'g4', fmKg: 350 }] }), []);
+});

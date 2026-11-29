@@ -162,7 +162,7 @@ export function renderBatchForm(draft, info) {
 
 // ---------- Charge ----------
 
-/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price', problems?: string[]}} ui */
+/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'feed', problems?: string[], bales?: any, moveTo?: string, feedGroup?: string, storages?: {id:string, name:string}[], groups?: {id:string, name:string, animalCount:number}[]}} ui */
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
   const row = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
@@ -177,6 +177,22 @@ export function renderBatchDetail(b, master, ui) {
         <label class="check"><input id="price-prov" type="checkbox" ${b.priceProvisional ? 'checked' : ''}> vorläufig</label>
         <div class="row"><button class="primary" data-action="save-price">Preis speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
     : '';
+  const chips = (/** @type {{id:string, name:string}[]} */ list, action, on) => `<div class="segmented groups">${list.map((x) => `<button data-action="${action}" data-id="${esc(x.id)}" class="${x.id === on ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
+  const move = ui.mode === 'move'
+    ? `<div class="form inline-form">
+        <div class="field"><span class="label">Umlagern nach</span>${chips((ui.storages ?? []).filter((x) => x.id !== b.storageId), 'move-to', ui.moveTo)}</div>
+        <label class="input"><span class="label">Menge</span><span class="with-unit"><input id="move-kg" type="text" inputmode="decimal" value="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
+        <div class="row"><button class="primary" data-action="save-move">Umlagern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
+        <p class="muted small">Die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis und TS-Gehalt.</p></div>`
+    : '';
+  const feed = ui.mode === 'feed'
+    ? `<div class="form inline-form">
+        <div class="field"><span class="label">Verfüttern an</span>${chips(ui.groups ?? [], 'feed-direct-group', ui.feedGroup)}</div>
+        <div class="two"><label class="input"><span class="label">Menge</span><span class="with-unit"><input id="feed-kg" type="text" inputmode="decimal" value="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
+        <label class="input"><span class="label">Reicht für</span><span class="with-unit"><input id="feed-hours" type="text" inputmode="numeric" value="24"> Std.</span></label></div>
+        <div class="row"><button class="primary" data-action="save-feed-direct">Verfüttern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
+        <p class="muted small">Wird als Fütterung ohne Mischration bei der Gruppe gespeichert.</p></div>`
+    : '';
   return `
     <section class="card">
       <h2>${esc(batchName(b, master))}</h2>
@@ -190,6 +206,7 @@ export function renderBatchDetail(b, master, ui) {
           ${ui.bales ? row('Ballengewicht', `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? `(gewogen, ${ui.bales.weighedBales} Ballen)` : '(aus der Einlagerung)'}`) : ''}
           ${row('Gefüttert', formatStock(b.fedFmKg))}
           ${row('Verwurf', formatStock(b.discardedFmKg))}
+          ${b.movedFmKg > 0.5 ? row('Umgelagert', formatStock(b.movedFmKg)) : ''}${b.movedFrom ? row('Herkunft', 'umgelagert') : ''}
           ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}`) : ''}
           <tr class="total"><td>Bestand</td><td class="num">${formatStock(b.remainingFmKg)}</td></tr>
           ${row('Bestand TM', formatStock(b.remainingDmKg))}
@@ -197,11 +214,14 @@ export function renderBatchDetail(b, master, ui) {
           ${row('Preis', b.pricePerT !== undefined ? `${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
         </tbody>
       </table>
-      ${inventory}${price}
+      ${inventory}${price}${move}${feed}
+      ${ui.problems?.length ? `<div class="message">${ui.problems.map(esc).join('<br>')}</div>` : ''}
       ${ui.mode ? '' : `<div class="row">
         <button class="secondary" data-action="batch-mode" data-mode="inventory">Inventur</button>
         <button class="secondary" data-action="new-discard" data-batch="${esc(b.id)}">Verwurf</button>
         <button class="secondary" data-action="batch-mode" data-mode="price">Preis ändern</button>
+        ${b.remainingFmKg > 0.5 ? `<button class="secondary" data-action="batch-mode" data-mode="move">Umlagern</button>
+        <button class="secondary" data-action="batch-mode" data-mode="feed">Verfüttern</button>` : ''}
       </div>
       ${b.empty ? '' : '<button class="secondary big" data-action="batch-empty">Als leer melden</button>'}
       <button class="link danger" data-action="void-batch">Einlagerung stornieren</button>`}
@@ -272,6 +292,20 @@ export function renderStorageForm(draft, info) {
           ${withdrawalChoice(draft.withdrawal ?? (draft.mixed ? 'together' : 'separate'))}</div>
       </div>
       <button class="primary big" data-action="save-storage">Speichern</button>
-      ${info.isNew ? '' : info.hasStock ? '<p class="muted small">Hat noch Bestand und kann deshalb nicht archiviert werden.</p>' : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+      ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
     </section>`;
+}
+
+/**
+ * Bestand, der vor dem Archivieren weg muss: Chargen mit Menge, je mit Link zur Charge (Verfüttern, Umlagern,
+ * Verwurf, Inventur).
+ * @param {any[]} batches BatchStock mit Bestand @param {MasterData} master @param {string} what „Futtermittel“ oder „Lagerort“
+ */
+export function renderStockBlock(batches, master, what) {
+  if (!batches.length) return '';
+  return `<div class="message"><strong>${esc(what)} hat noch Bestand und kann erst archiviert werden, wenn er weg ist.</strong>
+    <div class="list">${batches.map((b) => `<button class="list-row" data-action="open-batch" data-id="${esc(b.id)}">
+      <span>${esc(batchName(b, master))}<br><span class="muted small">${esc(master.storage[b.storageId]?.name ?? '')}</span></span>
+      <span class="num">${formatStock(b.remainingFmKg)} ›</span></button>`).join('')}</div>
+    <span class="muted small">In der Charge: verfüttern, umlagern, verwerfen oder per Inventur auf den echten Bestand setzen.</span></div>`;
 }
