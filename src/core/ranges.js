@@ -4,6 +4,7 @@
 
 import { activeRation, activeEntities } from './masterdata.js';
 import { feedingTargets } from './ration.js';
+import { groupFeedingFactor } from './unloading.js';
 import { localDate } from './stock.js';
 
 const DAY_MS = 86_400_000;
@@ -14,13 +15,14 @@ const DAY_MS = 86_400_000;
  * @param {import('./types.js').Ration} ration
  * @param {Record<string, any>} feeds
  * @param {number} animalCount
+ * @param {number} [refusalAllowance] Standard: der Zuschlag der Ration
  */
-export function plannedDailyUse(ration, feeds, animalCount) {
+export function plannedDailyUse(ration, feeds, animalCount, refusalAllowance = ration.refusalAllowance) {
   /** @type {Record<string, number>} */
   const out = {};
   let t;
   try {
-    t = feedingTargets(ration, feeds, { animalCount, refusalAllowance: ration.refusalAllowance, hours: 24 });
+    t = feedingTargets(ration, feeds, { animalCount, refusalAllowance, hours: 24 });
   } catch {
     return out;
   }
@@ -66,7 +68,11 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed }) 
   for (const g of activeEntities(master.feedGroup)) {
     const active = activeRation(master.ration, g.id, today);
     if (active) {
-      const plan = expand(plannedDailyUse(active, feeds, g.animalCount));
+      // Mitgefütterte Gruppen fressen ihre eigene Menge je Tier (Faktor) und ohne den Zuschlag der Hauptgruppe
+      const main = active.groupId === g.id;
+      let factor = 1;
+      try { factor = groupFeedingFactor(active, feeds, g.id); } catch { /* ohne Menge: wie die Hauptgruppe */ }
+      const plan = expand(plannedDailyUse(active, feeds, g.animalCount * factor, main ? active.refusalAllowance : 0));
       for (const f of new Set(realFeeds(active))) { remember(f, active.name); activePlan[f] = (activePlan[f] ?? 0) + (plan[f] ?? 0); }
     }
     for (const r of Object.values(master.ration)) {

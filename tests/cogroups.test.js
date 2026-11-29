@@ -149,3 +149,22 @@ test('Nachtragen für eine allein gefütterte mitgefütterte Gruppe nutzt deren 
   close(p.totals.targetFmKg, 200);
   assert.equal(p.groupId, 'g-jung');
 });
+
+test('Reichweite: mitgefütterte Gruppen zählen mit ihrer eigenen Menge, nicht als ganze Kühe', async () => {
+  const { feedRanges, computeStock, rationGroupIds } = await import('../src/core/index.js');
+  const r = withCoGroups();
+  const master = {
+    feed: feeds, storage: {}, feedCategory: {},
+    feedGroup: { 'g-lakt': { id: 'g-lakt', name: 'L', animalCount: 60 }, 'g-kalb': { id: 'g-kalb', name: 'K', animalCount: 11 }, 'g-jung': { id: 'g-jung', name: 'J', animalCount: 9 } },
+    ration: { [r.id]: { ...r, validFrom: '2026-01-01' } },
+  };
+  assert.deepEqual(rationGroupIds(r), ['g-lakt', 'g-kalb', 'g-jung']);
+  const stock = computeStock([], { feeds, storages: {}, asOf: '2026-11-29T06:00:00.000Z' });
+  const gras = feedRanges({ stock, master, today: '2026-11-29', asOf: '2026-11-29T06:00:00.000Z' }).find((x) => x.feedId === 'gras2');
+  const t = groupTargets(r, feeds, [
+    { groupId: 'g-lakt', animalCount: 60, refusalAllowance: r.refusalAllowance },
+    { groupId: 'g-kalb', animalCount: 11, refusalAllowance: 0 },
+    { groupId: 'g-jung', animalCount: 9, refusalAllowance: 0 },
+  ], 24);
+  close(gras.perDayFmKg, t.total.items.find((i) => i.feedId === 'gras2').fmKg, 1e-6);
+});
