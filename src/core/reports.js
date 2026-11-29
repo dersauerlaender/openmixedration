@@ -4,6 +4,8 @@
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { feedingsWithWagon } from './wagon.js';
 import { withOnDemandHours } from './bales.js';
+import { feedingIntake } from './trough.js';
+import { effectiveFeedings } from './events.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
 import { supplementUse, supplementSummary, berlinDayStart } from './supplements.js';
@@ -93,6 +95,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   /** @type {number[]} */ const devDm = [];
   /** @type {Record<string, number[]>} */ const devByFeed = {};
   const severityCounts = { excellent: 0, good: 0, fair: 0, poor: 0, bad: 0, none: 0 };
+  // Futterreste im Trog: Aufnahme = Vorlage + im Trog gelassene der vorigen − Reste bei der nächsten (nur Hauptgruppe)
+  const intakeOf = feedingIntake(events);
+  const intake = { refusedDmKg: 0, troughInDmKg: 0 };
 
   for (const e of feedings) {
     const p = e.payload;
@@ -152,6 +157,13 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       g.fmKg += basisFm * sh.share;
       g.dmKg += basisDm * sh.share;
       if (sh.hours !== null) { g.animalDays += sh.animalCount * (sh.hours / 24); g.closedFmKg += basisFm * sh.share; g.closedDmKg += basisDm * sh.share; }
+      const t = sh.groupId === p.groupId ? intakeOf[e.event.id] : undefined;
+      if (t && (t.refusedDmKg > EPS || t.troughInDmKg > EPS)) {
+        const x = /** @type {any} */ (g);
+        x.troughAdjDmKg = (x.troughAdjDmKg ?? 0) + t.troughInDmKg - t.refusedDmKg;
+        intake.refusedDmKg += t.refusedDmKg;
+        intake.troughInDmKg += t.troughInDmKg;
+      }
     }
 
     const t = p.totals ?? {};
@@ -170,7 +182,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     const x = /** @type {any} */ (g);
     g.fmPerAnimalDay = g.animalDays > EPS ? x.closedFmKg / g.animalDays : null;
     g.dmPerAnimalDay = g.animalDays > EPS ? x.closedDmKg / g.animalDays : null;
-    delete x.closedFmKg; delete x.closedDmKg;
+    // Gefressen statt vorgelegt, sobald Futterreste erfasst sind
+    x.intakeDmPerAnimalDay = x.troughAdjDmKg !== undefined && g.animalDays > EPS ? Math.max(0, x.closedDmKg + x.troughAdjDmKg) / g.animalDays : null;
+    delete x.closedFmKg; delete x.closedDmKg; delete x.troughAdjDmKg;
   }
 
   // Verluste: Verwurf und Inventurdifferenzen im Zeitraum (ohne Gruppenbezug)
@@ -182,6 +196,13 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     lossOf(e.payload.feedId).discardFmKg += e.payload.fmKg;
     const reason = e.payload.reason || 'ohne Grund';
     losses.byReason[reason] = (losses.byReason[reason] ?? 0) + e.payload.fmKg;
+  }
+  // Verworfene Futterreste aus dem Trog
+  for (const f of effectiveFeedings(events)) {
+    const t = f.payload.trough;
+    if (t?.action !== 'discard' || !(t.fmKg > 0) || !inPeriod(f)) continue;
+    losses.discardFmKg += t.fmKg;
+    losses.byReason['Futterreste verworfen'] = (losses.byReason['Futterreste verworfen'] ?? 0) + t.fmKg;
   }
   // Verworfener Rest im Wagen
   for (const e of events) {
@@ -220,6 +241,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     totals,
     byFeed,
     byGroup,
+    intake,
     days: Object.entries(byDay).map(([date, { closedDmKg, ...v }]) => ({ date, ...v, dmPerAnimalDay: v.animalDays > EPS ? closedDmKg / v.animalDays : null })),
     animalDays: totalAnimalDays,
     accuracy: {

@@ -48,6 +48,7 @@ export function renderReport(r, ui) {
       ${groups.map((g) => `<div class="hero">
           <span class="label">${esc(g.name)} · TM je Tier und Tag</span>
           <strong>${kgPerAnimal(g.dmPerAnimalDay)}</strong>
+          ${/** @type {any} */ (g).intakeDmPerAnimalDay != null ? `<span>gefressen <strong>${kgPerAnimal(/** @type {any} */ (g).intakeDmPerAnimalDay)}</strong> TM, nach Futterresten</span>` : ''}
           <span class="muted small">${kgPerAnimal(g.fmPerAnimalDay)} FM je Tier und Tag · ${g.feedingCount} Fütterungen</span>
         </div>`).join('')}
       <div class="tiles">
@@ -55,7 +56,7 @@ export function renderReport(r, ui) {
         <div class="tile"><span class="label">verfüttert FM</span><strong>${formatStock(r.totals.fmKg)}</strong></div>
         <div class="tile"><span class="label">verfüttert TM</span><strong>${formatStock(r.totals.dmKg)}</strong></div>
       </div>
-      <p class="muted small">Vorgelegt heißt: inklusive Restfutter-Zuschlag, Futterreste sind nicht abgezogen. Tiertage = Tierzahl × Stunden ÷ 24.</p>
+      <p class="muted small">Vorgelegt heißt: inklusive Restfutter-Zuschlag. „Gefressen“ zieht erfasste Futterreste ab (im Trog gelassene zählen zur nächsten Fütterung). Tiertage = Tierzahl × Stunden ÷ 24.</p>
       ${r.dmAdjusted ? '<p class="message small">TM teils mit rückwirkend gültigen TS-Messungen gerechnet. Die gespeicherten Fütterungen und ihre Abweichungen bleiben unverändert.</p>' : ''}
     </section>`;
 

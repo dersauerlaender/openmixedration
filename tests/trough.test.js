@@ -113,3 +113,19 @@ test('feedingIntake: Reste von der vorigen Fütterung abziehen, im Trog gelassen
   const f2b = feeding(28, troughEntry(q, { fmKg: 100, weighed: false, action: 'discard' }));
   close(feedingIntake([f1, f2b])[f2b.id].intakeDmKg, fed(f2b.payload));
 });
+
+test('Auswertung: TM-Aufnahme je Gruppe mit Futterresten, verworfene Reste als Verlust', async () => {
+  const { feedingReport } = await import('../src/core/index.js');
+  const f1 = feeding(27);
+  const q = troughQuestion([f1], 'g-lakt');
+  const f2 = feeding(28, troughEntry(q, { fmKg: 100, weighed: false, action: 'discard' }));
+  const r = feedingReport([f1, f2], { from: '2026-11-27', to: '2026-11-28', feeds });
+  const g = r.byGroup['g-lakt'];
+  const refusedDm = f2.payload.trough.dmKg;
+  close(g.intakeDmPerAnimalDay, (g.dmPerAnimalDay * g.animalDays - refusedDm) / g.animalDays);
+  close(r.intake.refusedDmKg, refusedDm);
+  close(r.losses.byReason['Futterreste verworfen'], 100);
+  // Ohne Futterreste keine eigene Aufnahme (gleich der Vorlage)
+  const plain = feedingReport([f1], { from: '2026-11-27', to: '2026-11-28', feeds });
+  assert.equal(plain.byGroup['g-lakt'].intakeDmPerAnimalDay, null);
+});

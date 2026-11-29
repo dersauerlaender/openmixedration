@@ -133,6 +133,20 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.equal(await page.evaluate("document.querySelector('input[data-cogroup=\"g-jung\"]').checked"), true);
     assert.match(await page.text('.h-sub'), /40 Tiere \+ 10 mitgefüttert · 24 h/);
 
+    // Nächster Start fragt nach Futterresten; im Trog gelassen kürzt das Ziel, Abbrechen verwirft die Angabe
+    await page.click('[data-action=start]');
+    await page.waitFor("document.body.innerText.includes('Futterreste bei Kühe?')", 'Frage nach Futterresten');
+    await page.click('[data-action=trough-confirm]');
+    await page.waitFor("document.body.innerText.includes('Bitte wählen, was mit den Futterresten passiert.')", 'Entscheidung ist Pflicht');
+    await page.click('[data-action=trough-kg][data-value="200"]');
+    await page.click('[data-action=trough-action][data-value=leave]');
+    await page.click('[data-action=trough-confirm]');
+    await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'Beladung mit gekürztem Ziel');
+    assert.ok((await goal()) < target1, 'Ziel um die Futterreste gekürzt');
+    await page.click('[data-action=cancel]');
+    await page.click('[data-dialog=ok]');
+    await page.waitFor("document.querySelector('[data-action=start]')", 'zurück auf dem Startbildschirm');
+
     // Lager: Abbuchung und Reichweite aus einem Tag
     await page.click('[data-tab=stock]');
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Lager');

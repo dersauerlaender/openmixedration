@@ -14,7 +14,7 @@ export async function createTemporaryStorage() {
     const id = uuidv7();
     await saveMasterData('storage', undefined, { id, name: 'Zwischenlager', kind: 'temporary' });
     await reloadEvents();
-    update(() => { const v = state.view; if (v?.kind === 'wagon') v.draft.storageId = id; });
+    update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'wagon' || v?.kind === 'trough') v.draft.storageId = id; });
   } catch (err) {
     update(() => { state.message = `Zwischenlager konnte nicht angelegt werden: ${err}`; });
   }

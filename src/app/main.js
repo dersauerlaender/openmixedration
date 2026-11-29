@@ -48,6 +48,9 @@ import {
   masterDataConflicts,
   feedRanges,
   perAnimalDay,
+  troughQuestion,
+  troughEntry,
+  validateTroughEntry,
   weatherExposedFeeds,
   dmStatus,
   mainGroupDmPerAnimalDay,
@@ -95,6 +98,7 @@ import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderEntry } from './journal-view.js';
 
+import { renderTroughQuestion } from './trough-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -208,6 +212,15 @@ function targetsFor(setup, groups) {
   return feedingTargets(ration, feeds, { animalCount: setup.animalCount, refusalAllowance: setup.refusalAllowance, hours: setup.hours });
 }
 
+/** Nach der Frage nach Futterresten: noch ein Rest im Wagen? Erst fragen, was damit passiert, sonst starten */
+function startAfterTrough() {
+  if (wagonContents(state.events).length && state.view?.kind !== 'wagon-start') {
+    // Die Frage nach Futterresten durch die Frage zum Wagen ersetzen (kein weiterer Schritt im Verlauf)
+    return update(() => { if (state.view?.kind === 'trough') state.view = { kind: 'wagon-start' }; else openView({ kind: 'wagon-start' }); });
+  }
+  return update(() => { startNewLoading([]); if (state.view) goBack(); });
+}
+
 /**
  * Neue Beladung beginnen. Ein übernommener Rest liegt schon im Wagen: Bei der einfachen Waage beginnt die Beladung
  * bei seinem Gewicht.
@@ -221,7 +234,9 @@ function startNewLoading(carriedOver, asRestLoad = false) {
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
   state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
-    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: SCALE_STEP }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}) };
+    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: SCALE_STEP }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}) };
+  // Die Frage nach Futterresten gilt nur für diesen Start
+  delete s.trough;
   // Rest im Wagen als Restbeladung: liegt schon im Wagen, also gleich als Waagenstand im passenden Schritt eintragen
   if (asRestLoad) {
     const a = state.active;
@@ -310,7 +325,9 @@ function coGroupValues(groupId) {
 /** Hauptgruppe und eingeschaltete mitgefütterte Gruppen für die nächste Beladung */
 function setupGroups() {
   const s = state.setup;
-  const main = { groupId: s.groupId ?? '', groupName: state.master.feedGroup[s.groupId ?? '']?.name ?? '', animalCount: s.animalCount, refusalAllowance: s.refusalAllowance };
+  // Im Trog gelassene Futterreste kürzen das Soll der Hauptgruppe (anteilig, im Kern)
+  const left = s.trough?.action === 'leave' ? { troughDmKg: s.trough.dmKg } : {};
+  const main = { groupId: s.groupId ?? '', groupName: state.master.feedGroup[s.groupId ?? '']?.name ?? '', animalCount: s.animalCount, refusalAllowance: s.refusalAllowance, ...left };
   const ids = coGroupCandidates().map((g) => g.id).filter((id) => (s.coGroups ?? []).includes(id));
   const reserves = reserveCandidates().filter((r) => (s.reserves ?? []).includes(r.groupId))
     .map((r) => ({ groupId: r.groupId, groupName: r.groupName, reserveDmKg: r.dmKg, reserve: true }));
@@ -924,6 +941,7 @@ function renderSummary(e, targets, opts = {}) {
         <tbody>${rows}</tbody>
       </table>
       ${act?.carriedOver?.length ? `<p class="muted small">Dazu ${act.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}, nicht in den Zahlen oben.</p>` : ''}
+      ${act?.trough ? `<p class="muted small">Futterreste: ${formatKg(act.trough.fmKg)} ${act.trough.weighed ? 'gewogen' : 'geschätzt'}, ${act.trough.action === 'leave' ? 'im Trog gelassen; das Soll ist anteilig gekürzt' : act.trough.action === 'store' ? 'ins Zwischenlager' : 'verworfen'}.</p>` : ''}
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
         <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${shareNote}</span></div>
       <div class="totals">
@@ -1147,16 +1165,35 @@ function handle(el) {
       state.setupByGroup[g] = { ...(state.setupByGroup[g] ?? { hours: s.hours, scaleMode: s.scaleMode }), ...v };
     });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
-    case 'start':
-      // Noch ein Rest im Wagen: erst fragen, was damit passiert
-      if (wagonContents(state.events).length && state.view?.kind !== 'wagon-start') return update(() => openView({ kind: 'wagon-start' }));
-      return update(() => { startNewLoading([]); if (state.view) goBack(); });
+    case 'start': {
+      // Futterreste im Trog seit der letzten Fütterung dieser Gruppe: zuerst fragen (einmal je Start)
+      const q = state.setup.groupId ? troughQuestion(state.events, state.setup.groupId) : null;
+      if (q && state.setup.trough === undefined && state.view?.kind !== 'trough') {
+        return update(() => openView({ kind: 'trough', question: q, draft: { weighed: false }, problems: [] }));
+      }
+      return startAfterTrough();
+    }
     case 'wagon-start-restload':
       return update(() => { startNewLoading([], true); goBack(); });
     case 'wagon-start-carry':
       return update(() => { startNewLoading(wagonContents(state.events).map((w) => carriedOverEntry(w))); goBack(); });
     case 'wagon-start-discard':
       return discardAllAndStart();
+    case 'trough-none':
+    case 'trough-confirm': {
+      const v = /** @type {any} */ (state.view);
+      if (v?.kind !== 'trough') return;
+      if (action === 'trough-none' || (v.draft.fmKg === 0 && !v.draft.action)) state.setup.trough = null;
+      else {
+        const entry = troughEntry(v.question, { fmKg: v.draft.fmKg, weighed: !!v.draft.weighed, action: v.draft.action, storageId: v.draft.storageId });
+        const problems = validateTroughEntry(entry, { storages: state.master.storage });
+        if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+        state.setup.trough = entry.fmKg > 0 ? entry : null;
+      }
+      return startAfterTrough();
+    }
+    case 'trough-kg': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'trough') v.draft.fmKg = Number(el.dataset.value); });
+    case 'trough-action': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'trough') v.draft.action = el.dataset.value; });
   }
 
   const a = state.active;
@@ -1633,6 +1670,7 @@ async function finishFeeding() {
       ...(a.groups && a.groups.length > 1 ? { groups: a.groups } : {}),
       ...(a.phase !== 'load' && a.unload?.readings.length ? { unloading: a.unload, groups: a.groups } : {}),
       ...(a.carriedOver?.length ? { carriedOver: a.carriedOver } : {}) });
+    if (a.trough) payload.trough = a.trough;
     const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: completedAt, payload });
     // Erst sicher speichern, dann die laufende Beladung beenden. Wird die App dazwischen beendet,
     // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.
@@ -1666,7 +1704,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
+const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1714,6 +1752,10 @@ function renderView() {
     const stock = currentStock();
     const batches = Object.fromEntries(v.draft.lines.map((/** @type {any} */ l) => { const s = stats[l.batchId]; return [l.batchId, { ...s, name: stock.batches[l.batchId] ? batchName(stock.batches[l.batchId], state.master) : '', storageName: '' }]; }));
     return renderBaleCountForm(v.draft, { batches, problems: v.problems });
+  }
+  if (v?.kind === 'trough') {
+    return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[state.setup.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, leftLastTime: v.question.leftLastTime,
+      temporaryStorages: temporaryStorages(), problems: v.problems });
   }
   if (v?.kind === 'wagon-start') {
     const rests = wagonContents(state.events);

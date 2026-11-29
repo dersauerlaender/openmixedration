@@ -10,7 +10,7 @@ const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Num
 /** @typedef {import('../core/wagon.js').RestLot} WagonRest */
 
 /** Kurzbeschreibung eines Rests @param {WagonRest} w */
-const restText = (w) => `${esc(w.rationName ?? 'Mischung')} vom ${esc(when(w.occurredAt))}`;
+const restText = (w) => `${w.kind === 'refusal' ? `Futterreste ${esc(w.groupName ?? '')}` : `Rest ${esc(w.rationName ?? 'Mischung')}`} vom ${esc(when(w.occurredAt))}`;
 
 /** Hinweis auf der Startseite @param {WagonRest[]} rests */
 export function renderWagonCard(rests) {
@@ -36,7 +36,7 @@ export function renderWagonStartQuestion(rests, info) {
   const total = rests.reduce((s, w) => s + w.fmKg, 0);
   return `<section class="card">
     <h2>Noch ${formatKg(total)} im Wagen</h2>
-    ${rests.map((w) => `<p>Rest ${restText(w)}: ${formatKg(w.fmKg)}</p>`).join('')}
+    ${rests.map((w) => `<p>${restText(w)}: ${formatKg(w.fmKg)}</p>`).join('')}
     <p class="muted">Was passiert damit, bevor die neue Beladung beginnt?</p>
     <div class="form">
       ${info.restLoad ? `<button class="primary big" data-action="wagon-start-restload">Als Restbeladung verwenden</button>
@@ -102,7 +102,7 @@ export function renderStoredRests(lots, master) {
   return `<section class="card wagon-card">
     <h2>Reste im Zwischenlager</h2>
     ${lots.map((w) => `<div class="wagon-rest">
-      <p><strong>${formatKg(w.fmKg)}</strong> Rest ${restText(w)} · ${esc(master.storage[w.storageId ?? '']?.name ?? 'Zwischenlager')}</p>
+      <p><strong>${formatKg(w.fmKg)}</strong> ${restText(w)} · ${esc(master.storage[w.storageId ?? '']?.name ?? 'Zwischenlager')}</p>
       <div class="row">
         <button class="secondary" data-action="wagon-unload" data-source="${esc(w.sourceFeedingId)}" data-storage="${esc(w.storageId ?? '')}">Bei Gruppe füttern</button>
         <button class="secondary" data-action="wagon-discard" data-source="${esc(w.sourceFeedingId)}" data-storage="${esc(w.storageId ?? '')}">Verwerfen</button>

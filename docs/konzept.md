@@ -202,8 +202,21 @@ von Hand gesetzt vor eingelagert ÷ Stückzahl; der TS-Gehalt kommt von der Char
   eingelagert − verfüttert − verworfen; nicht gezählte Beladungen zeigt die Charge zusätzlich als Schätzung nach
   Bestand.
 
-**Futterreste:** optional zurückwiegen; sie können als Futtermittel „Futterreste Gruppe X“ mit Ausweichfuttermittel
-und Austauschfaktor in einer anderen Ration stehen.
+**Futterreste** (Stand 29.11.2026): Beim Start einer Beladung fragt die App nach den Resten seit der letzten
+Mischfütterung dieser Gruppe: „Keine Reste“ oder Menge in kg FM (Schnellwahl 50–300 kg), geschätzt oder gewogen,
+und was damit passiert:
+- **Im Trog lassen:** Das Soll der Hauptgruppe wird um die TM der Reste gekürzt, alle Futtermittel anteilig.
+  Zweimal hintereinander im Trog gelassen gibt bei der Abfrage eine Warnung (Futterhygiene).
+- **Entnehmen, verwerfen:** zählt als Verlust („Futterreste verworfen“).
+- **Entnehmen ins Zwischenlager:** Posten „Futterreste <Gruppe>“, wie ein Rest aus dem Wagen: in einer Ration als
+  Position einsetzen, bei einer Gruppe füttern oder später verwerfen. Ein Rest aus dem Wagen (Teilmischung) trägt
+  dagegen den Namen seiner Ration.
+
+Die Angabe gehört zur neuen Fütterung (`trough`) und wird erst mit ihr gespeichert; wird die Beladung abgebrochen,
+fragt die App beim nächsten Start erneut. TS-Gehalt und Zusammensetzung der Reste sind die der letzten Mischung.
+Die Auswertung zeigt neben „vorgelegt“ auch „gefressen“: Reste werden von der vorigen Fütterung abgezogen, im Trog
+gelassene der nächsten zugerechnet. Futterreste mitgefütterter Gruppen werden noch nicht abgefragt.
+Später: Austauschfaktor gegen ein Ausweichfuttermittel.
 
 **Freie Beladung:** ergibt sich aus einer Kategorie-Position mit der Reihenfolge „frei“, z. B. Rinder:
 Grassilage ca. 1000 kg FM aus Hauptsilo und Ballensilage im Wechsel, danach fest 25 kg Stroh.

@@ -84,6 +84,7 @@ const SHELL = [
   'src/app/wagon-actions.js',
   'src/app/journal-actions.js',
   'src/core/trough.js',
+  'src/app/trough-view.js',
 ];
 
 self.addEventListener('install', (event) => {

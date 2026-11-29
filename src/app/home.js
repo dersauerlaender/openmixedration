@@ -34,7 +34,8 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     return `<section class="card"><h2>${title}</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
   }
   const rows = history.slice(0, limit).map(({ event, voided, payload: p, occurredAt, corrections }) => {
-    const marks = [event.payload.manual ? 'nachgetragen' : '', corrections.length ? 'korrigiert' : '', voided ? 'storniert' : ''].filter(Boolean);
+    const trough = p.trough?.fmKg > 0 ? `Reste ${formatKg(p.trough.fmKg)} ${p.trough.action === 'leave' ? 'im Trog' : p.trough.action === 'store' ? 'entnommen' : 'verworfen'}` : '';
+    const marks = [trough, event.payload.manual ? 'nachgetragen' : '', corrections.length ? 'korrigiert' : '', voided ? 'storniert' : ''].filter(Boolean);
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>

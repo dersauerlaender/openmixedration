@@ -7,6 +7,8 @@ import { rationOfGroup, state } from './runtime.js';
 export function applyGroupDefaults(groupId) {
   const s = state.setup;
   rememberGroupSetup();
+  // Die Antwort zu Futterresten gilt nur für die Gruppe, für die sie gegeben wurde
+  delete s.trough;
   const r = rationOfGroup(groupId);
   const coGroupIds = r ? activeEntities(state.master.feedGroup).filter((g) => g.id !== groupId && rationOfGroup(g.id)?.id === r.id).map((g) => g.id) : [];
   const d = startDefaults({ group: state.master.feedGroup[groupId], ration: r, last: lastFeedingOf(groupId), saved: state.setupByGroup[groupId], coGroupIds });
