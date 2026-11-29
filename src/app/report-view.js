@@ -90,15 +90,20 @@ export function renderReport(r, ui) {
 
   // Je Futtermittel
   const feeds = Object.entries(r.byFeed).sort(([, a], [, b]) => b.dmKg - a.dmKg);
+  // Über alle Gruppen gemittelt ist TM je Tier nicht aussagekräftig (Kälber und Kühe zusammen): dann TM gesamt
+  const mixedGroups = !r.groupId && ui.groups.length > 1;
+  const firstCol = mixedGroups ? 'TM gesamt' : 'TM je Tier';
+  const first = (/** @type {any} */ f) => (mixedGroups ? formatStock(f.dmKg) : kgPerAnimal(f.dmPerAnimalDay));
   const feedTable = `
     <section class="card">
       <h2>Je Futtermittel</h2>
       <table class="summary compact">
-        <thead><tr><th>Futtermittel</th><th class="num">TM je Tier</th><th class="num">FM gesamt</th><th class="num">Anteil TM</th></tr></thead>
-        <tbody>${feeds.map(([, f]) => `<tr><td>${esc(f.name)}</td><td class="num">${kgPerAnimal(f.dmPerAnimalDay)}</td><td class="num">${formatStock(f.fmKg)}</td><td class="num">${formatPercent(f.dmShare)}</td></tr>`).join('')}
-          <tr class="total"><td>Gesamt</td><td class="num">${kgPerAnimal(r.animalDays > 0 ? r.totals.dmKg / r.animalDays : null)}</td><td class="num">${formatStock(r.totals.fmKg)}</td><td></td></tr>
+        <thead><tr><th>Futtermittel</th><th class="num">${firstCol}</th><th class="num">FM gesamt</th><th class="num">Anteil TM</th></tr></thead>
+        <tbody>${feeds.map(([, f]) => `<tr><td>${esc(f.name)}</td><td class="num">${first(f)}</td><td class="num">${formatStock(f.fmKg)}</td><td class="num">${formatPercent(f.dmShare)}</td></tr>`).join('')}
+          <tr class="total"><td>Gesamt</td><td class="num">${mixedGroups ? formatStock(r.totals.dmKg) : kgPerAnimal(r.animalDays > 0 ? r.totals.dmKg / r.animalDays : null)}</td><td class="num">${formatStock(r.totals.fmKg)}</td><td></td></tr>
         </tbody>
       </table>
+      ${mixedGroups ? '<p class="muted small">TM je Tier und Tag je Futtermittel: oben eine Gruppe wählen.</p>' : ''}
     </section>`;
 
   // Außerhalb des Mischwagens: Zufütterung und Weide
