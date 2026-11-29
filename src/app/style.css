@@ -214,6 +214,9 @@ body.with-actionbar main { padding-bottom: calc(150px + env(safe-area-inset-bott
 .overlay.overload { background: var(--warn-soft); border-color: var(--warn); }
 .overlay p { margin: 0 0 auto; font-size: 20px; font-weight: 700; }
 .overlay button { min-height: 60px; font-size: 19px; }
+.overlay p:has(+ .next-preview) { margin: 0; }
+.overlay .next-preview { margin: 0 0 auto; padding-top: 4px; font-size: 19px; font-weight: 500; color: var(--muted); }
+.overlay .next-preview strong { color: var(--ink); font-size: 22px; }
 .dock-actions { flex: 1; display: flex; flex-direction: column; gap: 8px; justify-content: flex-end; }
 .dock-actions button.big { margin: 0; }
 

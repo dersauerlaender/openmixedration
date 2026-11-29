@@ -1153,7 +1153,7 @@ function renderLoadStep(e, s, a) {
           <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
           <button class="ok" data-action="ok" ${input ? '' : 'disabled'}>OK</button>
         </div>
-        ${overlayOpen ? overlay(s) : ''}
+        ${overlayOpen ? overlay(s, e) : ''}
       </div>
     </div>`;
   return { body, dock };
@@ -1210,18 +1210,32 @@ function categoryNotes(s) {
   return `<ul class="notes">${s.category.notes.map((n) => `<li>${esc(feeds[n.feedId].name)}: ${text[n.code]} (${formatKg(n.limitDmKg)} TM)</li>`).join('')}</ul>`;
 }
 
-/** Vorschlag als Überlagerung genau über dem Ziffernblock @param {any} s */
-function overlay(s) {
+/** Vorschau auf den nächsten Schritt in der Vorschlagsbox: Name und Ziel, damit man ohne Weitertippen weiß, was kommt */
+/** @param {any} e @param {any} s */
+function nextPreview(e, s) {
+  const i = e.steps.findIndex((x) => x.stepId === s.stepId);
+  const n = e.steps[i + 1];
+  if (!n) return '<p class="next-preview">Danach: Übersicht</p>';
+  if (n.kind !== 'load') return `<p class="next-preview">Danach: <strong>${esc(n.kind === 'instruction' ? n.text : n.label)}</strong></p>`;
+  const cumulative = state.active?.setup.scaleMode === 'cumulative';
+  const goal = n.fineScale ? `Feinwaage ${formatKg(n.target.fmKg ?? 0)}`
+    : n.loadUntil?.fmKg !== undefined ? `${cumulative ? 'Laden bis' : 'Waage bis'} ${formatReading(n.loadUntil.fmKg, SCALE_STEP)}`
+      : n.loadUntil?.maxFmKg !== undefined ? `${cumulative ? 'Laden bis' : 'Waage bis'} höchstens ${formatReading(n.loadUntil.maxFmKg, SCALE_STEP)}` : '';
+  return `<p class="next-preview">Danach: <strong>${esc(itemLabel(n.itemId))}</strong>${goal ? `<br>${goal}` : ''}</p>`;
+}
+
+/** Vorschlag als Überlagerung genau über dem Ziffernblock @param {any} s @param {any} e Auswertung der Beladung */
+function overlay(s, e) {
   const dev = s.deviation !== null ? ` (${formatPercent(s.deviation, true)})` : '';
   let title = '';
   let buttons = '';
   if (s.suggestion === 'completeOrTopUp') {
     title = `Fast am Ziel${dev}`;
-    buttons = `<button class="primary" data-action="complete-step">Schritt abschließen</button>
+    buttons = `${nextPreview(e, s)}<button class="primary" data-action="complete-step">Schritt abschließen</button>
       <button class="secondary" data-action="dismiss">Nachladen</button>`;
   } else if (s.suggestion === 'nextOrCorrect') {
     title = `Ziel erreicht${dev}`;
-    buttons = `<button class="primary" data-action="complete-step">Weiter</button>
+    buttons = `${nextPreview(e, s)}<button class="primary" data-action="complete-step">Weiter</button>
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>`;
   } else {
     title = `Mehr als 5 % über Soll${dev}`;
