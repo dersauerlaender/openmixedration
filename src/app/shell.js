@@ -157,12 +157,13 @@ export function renderSettings(info) {
       <h2>Daten</h2>
       <div class="segmented">${seg('data-mode', 'real', 'Echte Daten', info.dataMode)}${seg('data-mode', 'demo', 'Demo', info.dataMode)}</div>
       <p class="muted small">Der Demo-Modus hat eine eigene Datenbank mit Beispieldaten: Laktierende, drei Lagerorte, 21 Tage Fütterungen bis gestern, Verwurf und Inventur. Zum Ausprobieren, ohne die echten Daten zu berühren. Die Kopfleiste ist im Demo-Modus braun und zeigt „DEMO“.</p>
-      ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : '<button class="secondary big danger" data-action="wipe-open">Alle Daten löschen …</button>'}
+      ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : ''}
     </section>`;
   const inst = installState();
   const installed = inst.state === 'standalone' || inst.state === 'elsewhere';
-  return `${display}
-    ${info.syncCard ?? ''}
+  // Abgleich und Sicherung zuerst: das braucht man im Alltag; Löschen ganz am Ende, weit weg vom Rest
+  return `${info.syncCard ?? ''}
+    ${display}
     <section class="card">
       <h2>App</h2>
       <button class="${installed ? 'secondary' : 'primary'} big" data-action="install" ${installed ? 'disabled' : ''}>${installed ? '✓ App ist installiert' : '📲 Als App installieren'}</button>
@@ -191,7 +192,12 @@ export function renderSettings(info) {
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
       </ul>
       <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen und keine fremden Bibliotheken.</p>
-    </section>`;
+    </section>
+    ${info.dataMode === 'demo' ? '' : `<section class="card">
+      <h2>Alle Daten löschen</h2>
+      <p class="muted small">Löscht alle Fütterungen, Lager und Stammdaten auf diesem Gerät. Vorher eine Sicherung speichern.</p>
+      <button class="secondary big danger" data-action="wipe-open">Alle Daten löschen …</button>
+    </section>`}`;
 }
 
 /** Hinweisleiste für eine neue Version @param {{version:string}} update @param {boolean} blocked */

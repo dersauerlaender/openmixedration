@@ -9,7 +9,9 @@ import { formatPercent } from './format.js';
 /** Name eines Geräts für die Anzeige @param {MasterData} master @param {string} deviceId @param {string} [ownId] */
 export function deviceName(master, deviceId, ownId) {
   const name = master.device?.[deviceId]?.name;
-  const base = name || `Gerät ${deviceId.slice(-4)}`;
+  // Gleicher Name auf mehreren Geräten (z. B. neu installiert): mit dem Ende der Geräte-ID unterscheidbar machen
+  const twin = !!name && Object.values(master.device ?? {}).some((d) => d.id !== deviceId && d.name === name);
+  const base = name ? (twin ? `${name} (…${deviceId.slice(-4)})` : name) : `Gerät ${deviceId.slice(-4)}`;
   return deviceId === ownId ? `${base} (dieses Gerät)` : base;
 }
 
@@ -24,15 +26,6 @@ export function renderSyncCard(info) {
   const others = Object.values(info.master.device ?? {}).filter((d) => d.id !== info.deviceId);
   const age = info.backup.days === null ? 'Noch nichts gesendet oder gesichert.' : info.backup.days === 0 ? 'Zuletzt gesendet oder gesichert: heute.' : `Zuletzt gesendet oder gesichert: vor ${info.backup.days} ${info.backup.days === 1 ? 'Tag' : 'Tagen'}.`;
   return `
-    <section class="card">
-      <h2>Dieses Gerät</h2>
-      <div class="form inline">
-        <label class="input"><span class="label">Name</span><input id="device-name" type="text" value="${esc(own)}" placeholder="z. B. Handy Christian, Stall-PC"></label>
-        <button class="secondary" data-action="save-device-name">Speichern</button>
-      </div>
-      ${others.length ? `<p class="muted small">Bekannte andere Geräte: ${others.map((d) => esc(d.name)).join(', ')}</p>` : ''}
-      <p class="muted small">Geräte-ID ${esc(String(info.deviceId).slice(0, 8))}…</p>
-    </section>
     <section class="card">
       <h2>Abgleich und Sicherung</h2>
       ${info.conflicts ? `<div class="message reminder"><span>${info.conflicts} ${info.conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten nach dem Abgleich.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>` : ''}
@@ -53,7 +46,16 @@ export function renderSyncCard(info) {
       <p class="muted small">Die Datei ist zugleich die vollständige Sicherung: am besten auch auf dem PC oder in einer eigenen Cloud ablegen. Sie ist auch der Weg auf ein neues Gerät.</p>
       ${info.storageText ? `<p class="muted small">${esc(info.storageText)}</p>` : ''}
     </section>
-    ${renderFolderCard(info.folder)}`;
+    ${renderFolderCard(info.folder)}
+    <section class="card">
+      <h2>Dieses Gerät</h2>
+      <div class="form inline">
+        <label class="input"><span class="label">Name</span><input id="device-name" type="text" value="${esc(own)}" placeholder="z. B. Handy Christian, Stall-PC"></label>
+        <button class="secondary" data-action="save-device-name">Speichern</button>
+      </div>
+      ${others.length ? `<p class="muted small">Bekannte andere Geräte: ${others.map((d) => esc(deviceName(info.master, d.id))).join(', ')}</p>` : ''}
+      <p class="muted small">Geräte-ID …${esc(String(info.deviceId).slice(-4))}</p>
+    </section>`;
 }
 
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
