@@ -196,3 +196,10 @@ test('carryOverGroups: Korrektur behält Gruppen und Entladungen, der Rest im Wa
   close(r.wagonRemainderFmKg, 70);
   assert.deepEqual(carryOverGroups({}, { totals: { actualFmKg: 5 } }), { totals: { actualFmKg: 5 } });
 });
+
+test('evaluateUnloading: Rest unter dem halben Waagenschritt gilt als erreicht', () => {
+  let s = startUnloading({ scaleMode: 'cumulative', startReading: 1000, loadedFmKg: 1000, groups: [{ groupId: 'a', targetFmKg: 600.52 }, { groupId: 'b', targetFmKg: 399.48 }] });
+  s = addUnloadReading(s, { id: id(), groupId: 'a', value: 400, at: at(1) });
+  assert.equal(evaluateUnloading(s, 0.05, 5).groups[0].suggestion, 'nextOrCorrect');
+  assert.equal(evaluateUnloading(s).groups[0].suggestion, 'completeOrTopUp');
+});

@@ -463,7 +463,7 @@ function startNewLoading(carriedOver, asRestLoad = false) {
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
   state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
-    session: startLoading({ scaleMode: s.scaleMode, startReading }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}) };
+    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: SCALE_STEP }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}) };
   // Rest im Wagen als Restbeladung: liegt schon im Wagen, also gleich als Waagenstand im passenden Schritt eintragen
   if (asRestLoad) {
     const a = state.active;
@@ -787,7 +787,7 @@ function beginUnloading(a) {
 function renderUnloadPhase() {
   const a = /** @type {Active} */ (state.active);
   const u = /** @type {import('../core/unloading.js').UnloadSession} */ (a.unload);
-  const evAll = evaluateUnloading(u);
+  const evAll = evaluateUnloading(u, 0.05, SCALE_STEP);
   // Reserven (Rest für andere Gruppen) werden nicht entladen: keine Chips, nur der Hinweis
   const ev = { ...evAll, groups: evAll.groups.filter((g) => !g.reserve) };
   const reserves = evAll.groups.filter((g) => g.reserve);

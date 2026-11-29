@@ -41,6 +41,7 @@ export const FINE_SCALE_LIMIT_KG = 10;
  * @property {'cumulative'|'perStep'} scaleMode
  * @property {number} startReading Waagenstand vor dem Laden (nur cumulative; Wagen nicht immer leer)
  * @property {number} tolerance z. B. 0.05
+ * @property {number} [scaleStep] Anzeigeschritt der Waage in kg; ein Rest unter dem halben Schritt gilt als erreicht
  * @property {ScaleReading[]} readings in zeitlicher Reihenfolge
  * @property {Record<string, StepState>} steps
  * @property {{feedId:string, dmFraction:number, at:string}[]} [dmChanges] während der Beladung geänderte TS-Gehalte
@@ -49,14 +50,14 @@ export const FINE_SCALE_LIMIT_KG = 10;
 
 /**
  * Neue Beladung.
- * @param {{scaleMode:'cumulative'|'perStep', startReading?:number, tolerance?:number}} options
+ * @param {{scaleMode:'cumulative'|'perStep', startReading?:number, tolerance?:number, scaleStep?:number}} options
  * @returns {LoadingSession}
  */
 export function startLoading(options) {
   const tolerance = options.tolerance ?? 0.05;
   if (!(tolerance >= 0 && tolerance < 1)) throw new RangeError('Ungültige Toleranz');
   if (options.scaleMode !== 'cumulative' && options.scaleMode !== 'perStep') throw new RangeError('Unbekannter Waagenmodus');
-  return { scaleMode: options.scaleMode, startReading: options.startReading ?? 0, tolerance, readings: [], steps: {} };
+  return { scaleMode: options.scaleMode, startReading: options.startReading ?? 0, tolerance, ...(options.scaleStep ? { scaleStep: options.scaleStep } : {}), readings: [], steps: {} };
 }
 
 /**
@@ -324,16 +325,18 @@ export function scaleBase(session, stepId) {
  * - 'completeOrTopUp': bis Toleranz unter Soll oder innerhalb des Bereichs → abschließen oder nachladen
  * - 'nextOrCorrect':   Soll erreicht, bis Toleranz darüber → weiter zum nächsten Schritt oder korrigieren
  * - 'overload':        mehr als Toleranz über Soll
+ * Mit Waagenschritt gilt ein Rest unter dem halben Schritt als erreicht: Die Waage kann ihn nicht anzeigen.
  * @param {number} actual
  * @param {{min:number, max:number}} target bei festem Soll min = max
  * @param {number} tolerance
+ * @param {number} [scaleStep] Anzeigeschritt der Waage in kg (0 = genau, z. B. Feinwaage)
  * @returns {'continue'|'completeOrTopUp'|'nextOrCorrect'|'overload'}
  */
-export function classify(actual, target, tolerance) {
+export function classify(actual, target, tolerance, scaleStep = 0) {
   const eps = 1e-9;
   if (target.max <= 0) return actual <= eps ? 'nextOrCorrect' : 'overload';
   if (actual < target.min * (1 - tolerance) - eps) return 'continue';
-  if (actual < target.max - eps) return 'completeOrTopUp';
+  if (actual < target.max - scaleStep / 2 - eps) return 'completeOrTopUp';
   if (actual <= target.max * (1 + tolerance) + eps) return 'nextOrCorrect';
   return 'overload';
 }
@@ -464,7 +467,9 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       actualForBounds = actualFmKg;
     }
 
-    const suggestion = readings.length ? classify(actualForBounds, bounds, session.tolerance) : 'continue';
+    // Waagenschritt nur bei FM-Zielen, die die Waage anzeigt (nicht Feinwaage, nicht Kategorie in TM)
+    const stepKg = item?.kind === 'category' || fineScale ? 0 : session.scaleStep ?? 0;
+    const suggestion = readings.length ? classify(actualForBounds, bounds, session.tolerance, stepKg) : 'continue';
     const reference = bounds.max > 0 ? (actualForBounds < bounds.min ? bounds.min : actualForBounds > bounds.max ? bounds.max : actualForBounds) : 0;
     const deviation = reference > 0 ? actualForBounds / reference - 1 : null;
 

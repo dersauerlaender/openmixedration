@@ -141,10 +141,10 @@ export function unloadAmounts(s) {
 }
 
 /**
- * Stand des Entladens je Gruppe mit Vorschlag (wie beim Laden).
- * @param {UnloadSession} s @param {number} [tolerance]
+ * Stand des Entladens je Gruppe mit Vorschlag (wie beim Laden, Rest unter dem halben Waagenschritt gilt als erreicht).
+ * @param {UnloadSession} s @param {number} [tolerance] @param {number} [scaleStep] Anzeigeschritt der Waage in kg
  */
-export function evaluateUnloading(s, tolerance = 0.05) {
+export function evaluateUnloading(s, tolerance = 0.05, scaleStep = 0) {
   const amounts = unloadAmounts(s);
   const planned = s.groups.reduce((x, g) => x + g.targetFmKg, 0);
   const scale = planned > EPS ? s.loadedFmKg / planned : 1;
@@ -160,7 +160,7 @@ export function evaluateUnloading(s, tolerance = 0.05) {
       groupId: g.groupId, done: !!s.done?.[g.groupId], ...(g.reserve ? { reserve: true } : {}), targetFmKg, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
       // Einfache Waage: Stand, bei dem das Soll der Gruppe erreicht ist; Additionswaage: Anzeige seit dem Nullstellen
       unloadUntil: s.scaleMode === 'cumulative' ? currentScale - open : (lastReading?.value ?? 0) + open,
-      suggestion: ids.length ? classify(unloaded, { min: targetFmKg, max: targetFmKg }, tolerance) : undefined,
+      suggestion: ids.length ? classify(unloaded, { min: targetFmKg, max: targetFmKg }, tolerance, scaleStep) : undefined,
       deviation: targetFmKg > EPS ? unloaded / targetFmKg - 1 : null,
     };
   });

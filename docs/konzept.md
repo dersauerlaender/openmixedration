@@ -270,6 +270,9 @@ Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehl
   eingegebene Menge bereinigt; die Rundung der Waage (bei 5-kg-Schritten höchstens ±2,5 kg) steckt ohnehin in
   jeder Schaufel.
 - Ein sinkender Waagenstand bei der einfachen Waage wird als Warnung gemeldet.
+- Ein Rest unter dem halben Anzeigeschritt der Waage (bei 5-kg-Schritten unter 2,5 kg) gilt als erreicht, beim
+  Laden wie beim Entladen; die Waage kann ihn nicht anzeigen. Ausgenommen sind Feinwaage-Mengen und
+  Kategorie-Positionen in TM (Stand 29.11.2026).
 
 ## TS-Messung, Lager und Auswertungen
 

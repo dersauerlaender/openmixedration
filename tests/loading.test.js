@@ -48,6 +48,26 @@ test('Vorschlagsregeln: jede Zeile der Tabelle (Toleranz 5 %, Soll 1000 kg)', ()
   assert.equal(classify(1060, fixed, 0.05), 'overload');         // mehr als 5 % über Soll
 });
 
+test('Vorschlagsregeln mit Waagenschritt: ein Rest unter dem halben Schritt gilt als erreicht', () => {
+  const fixed = { min: 830.68, max: 830.68 };
+  assert.equal(classify(830, fixed, 0.05, 5), 'nextOrCorrect');   // 0,68 kg Rest: die Waage zeigt es nicht an
+  assert.equal(classify(828.2, fixed, 0.05, 5), 'nextOrCorrect'); // knapp unter 2,5 kg Rest
+  assert.equal(classify(825, fixed, 0.05, 5), 'completeOrTopUp'); // 5,68 kg Rest: nachladen möglich
+  assert.equal(classify(830, fixed, 0.05), 'completeOrTopUp');    // ohne Waagenschritt wie bisher
+  // Bereich: nahe der Obergrenze wie an der Obergrenze
+  assert.equal(classify(698, { min: 500, max: 700 }, 0.05, 5), 'nextOrCorrect');
+  assert.equal(classify(640, { min: 500, max: 700 }, 0.05, 5), 'completeOrTopUp');
+});
+
+test('evaluateLoading nutzt den Waagenschritt der Beladung, nicht bei der Feinwaage', () => {
+  const ration = lactatingRation();
+  const targets = feedingTargets(ration, feeds, { animalCount: 60, refusalAllowance: 0.06, hours: 24 });
+  let session = startLoading({ scaleMode: 'perStep', scaleStep: 5 });
+  // Frischhaltekonzentrat (Feinwaage, 3,5 kg): 3,4 kg sind nicht „erreicht“, obwohl unter dem halben Waagenschritt
+  session = addReading(session, ration, { id: 'r1', stepId: 's2', value: 3.4, at: '2026-11-29T07:00:00.000Z' });
+  assert.equal(step(evaluateLoading(session, ration, feeds, targets), 's2').suggestion, 'completeOrTopUp');
+});
+
 test('Vorschlagsregeln bei einem Bereich: der Bereich gilt als Soll', () => {
   const range = { min: 500, max: 700 };
   assert.equal(classify(400, range, 0.05), 'continue');
