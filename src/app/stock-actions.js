@@ -8,6 +8,7 @@ import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
 import { currentStock, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
+import { baleStats } from './bale-actions.js';
 
 /** @param {string} [feedId] */
 export function newBatchDraft(feedId) {
@@ -59,12 +60,14 @@ export async function confirmWithdrawal() {
   }
 }
 
-/** @param {number} fmKg */
-export async function recordInventory(fmKg) {
+/** @param {number} fmKg @param {number} [count] Ballen: gezählte Anzahl (leer melden: 0) */
+export async function recordInventory(fmKg, count) {
   const v = state.view;
   if (v?.kind !== 'batch') return;
-  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg });
-  update(() => { v.mode = undefined; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
+  // Ballen-Charge leer melden: auch die Anzahl auf 0
+  if (count === undefined && fmKg === 0 && baleStats()[v.id]) count = 0;
+  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg, ...(count === undefined ? {} : { count }) });
+  update(() => { v.mode = undefined; v.problems = []; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
 }
 
 export async function saveStoredDate() {
@@ -116,6 +119,12 @@ export async function saveFeedDirect() {
 export async function saveInventory() {
   const v = state.view;
   if (v?.kind !== 'batch') return;
+  const countEl = /** @type {HTMLInputElement|null} */ (document.getElementById('inv-count'));
+  if (countEl) {
+    const count = parseInput(countEl.value);
+    if (!(count >= 0) || !Number.isInteger(count)) return update(() => { v.problems = ['Bitte die gezählten Ballen als ganze Zahl eingeben.']; });
+    return recordInventory(count * (baleStats()[v.id]?.kgPerBale ?? 0), count);
+  }
   const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('inv-kg'))?.value ?? '');
   if (!(kg >= 0)) return update(() => { v.problems = ['Bitte den gezählten Bestand in kg eingeben.']; });
   await recordInventory(kg);

@@ -420,6 +420,9 @@ sich später ändern, die Kosten rechnen sich dann neu.
 - Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
 - Inventur gilt je Charge: Der gezählte Bestand ersetzt den berechneten, die Differenz wird als
   Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.
+- Ballen-Chargen werden in Stück gezählt (`inventory.counted` mit `count`): Die gezählte Anzahl ersetzt die
+  berechnete zu diesem Zeitpunkt, spätere Fütterungen und Verwürfe zählen davon weiter. Der Bestand in kg ist
+  Anzahl × Ballengewicht zum Zeitpunkt der Inventur.
 - Reichweite je Futtermittel (nicht je Silo, weil ein Silo mehrere Futtermittel enthalten kann): für alle
   Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Verbrauch = Entnahmen der letzten 7 Tage,
   geteilt durch die Zeit, für die sie reichen (Stand 30.11.2026): von der ersten Entnahme bis zum Ende der letzten.

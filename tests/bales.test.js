@@ -223,3 +223,28 @@ test('Reichweite für Ballen ohne Ration: aus dem Verbrauch, in Tagen und Ballen
   // ohne Verbrauch: kein Eintrag
   assert.equal(r.find((x) => x.feedId === 'g5'), undefined);
 });
+
+test('Inventur in Stück: gezählte Ballen ersetzen die berechnete Anzahl, spätere Fütterungen zählen weiter', () => {
+  const [b4] = stored();
+  const fed = (d, count) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({
+    groupId: 'g-jung', groupName: 'Jungvieh', animalCount: 25, hours: 72, completedAt: at(d), newId: id,
+    lines: [{ batchId: b4.id, feedId: 'g4', name: '4. Schnitt 2024', dmFraction: 0.45, count, kgPerBale: 500 }],
+  }), at(d));
+  const events = [b4, fed(3, 4), fed(5, 2)];
+  close(baleBatchStats(events)[b4.id].remainingCount, 34);
+  // Am 6. gezählt: 31 statt 34 Ballen (3 fehlen), danach noch 2 gefüttert
+  const inv = ev(EVENT_TYPES.inventoryCounted, { batchId: b4.id, fmKg: 31 * 500, count: 31 }, at(6));
+  const s = baleBatchStats([...events, inv, fed(8, 2)])[b4.id];
+  assert.equal(s.remainingCount, 29);
+  assert.equal(s.inventoryCountDiff, -3);
+  // Reihenfolge der Ereignisse in der Liste spielt keine Rolle, nur der Zeitpunkt
+  assert.equal(baleBatchStats([fed(8, 2), inv, ...events])[b4.id].remainingCount, 29);
+  // Zweite Inventur bezieht sich auf den Stand nach der ersten
+  const inv2 = ev(EVENT_TYPES.inventoryCounted, { batchId: b4.id, fmKg: 29 * 500, count: 29 }, at(9));
+  const s2 = baleBatchStats([...events, inv, fed(8, 2), inv2])[b4.id];
+  assert.equal(s2.remainingCount, 29);
+  assert.equal(s2.inventoryCountDiff, -3);
+  // Bestand in kg folgt der Inventur wie gewohnt
+  const st = computeStock([...events, inv], { feeds, storages: { ballen: { id: 'ballen', name: 'Ballen' } }, asOf: at(7) });
+  close(st.batches[b4.id].remainingFmKg, 15500);
+});

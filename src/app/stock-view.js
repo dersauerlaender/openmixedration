@@ -209,7 +209,12 @@ export function renderBatchForm(draft, info) {
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
   const row = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
-  const inventory = ui.mode === 'inventory'
+  const inventory = ui.mode === 'inventory' && ui.bales
+    ? `<div class="form inline-form"><label class="input"><span class="label">Gezählte Ballen</span>
+        <span class="with-unit"><input id="inv-count" type="text" inputmode="numeric" placeholder="${ui.bales.remainingCount}"> Stück</span></label>
+        <p class="muted small">Bestand in kg = Anzahl × Ballengewicht (≈ ${formatStock(ui.bales.kgPerBale)}). Spätere Fütterungen zählen ab dieser Anzahl weiter.</p>
+        <div class="row"><button class="primary" data-action="save-inventory">Bestand übernehmen</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
+    : ui.mode === 'inventory'
     ? `<div class="form inline-form"><label class="input"><span class="label">Gezählter Bestand</span>
         <span class="with-unit"><input id="inv-kg" type="text" inputmode="decimal" placeholder="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
         <div class="row"><button class="primary" data-action="save-inventory">Bestand übernehmen</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
@@ -250,7 +255,7 @@ export function renderBatchDetail(b, master, ui) {
       <table class="summary">
         <tbody>
           ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : ''))}
-          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen)`) : ''}
+          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen${ui.bales.inventoryCountDiff ? `, Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` : ''})`) : ''}
           ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row('nach Bestand', `≈ ${Math.round(b.remainingFmKg / ui.bales.kgPerBale)} Ballen (nicht gezählte Beladungen)`) : ''}
           ${ui.bales ? row('Ballengewicht', `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? `(gewogen, ${ui.bales.weighedBales} Ballen)` : '(aus der Einlagerung)'}`) : ''}
           ${row('Gefüttert', formatStock(b.fedFmKg))}

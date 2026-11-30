@@ -12,7 +12,7 @@ const EPS = 1e-9;
 /**
  * @param {OmrEvent[]} events
  * @returns {Record<string, {batchId:string, feedId:string, storageId:string, storedCount:number, storedFmKg:number, fedCount:number,
- *   discardedCount:number, remainingCount:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, storedWeighed:boolean,
+ *   discardedCount:number, remainingCount:number, inventoryCountDiff:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, storedWeighed:boolean,
  *   basis:'weighed'|'set'|'stored'}>}
  */
 export function baleBatchStats(events) {
@@ -25,9 +25,15 @@ export function baleBatchStats(events) {
       storedWeighed: e.payload.balesWeighed === true,
       fedCount: 0, discardedCount: 0, remainingCount: 0, weighedBales: 0, weighedFmKg: 0, kgPerBale: 0, basis: 'stored' };
   }
+  // Abgänge mit Zeitpunkt, damit eine Inventur in Stück den Stand zu ihrem Zeitpunkt ersetzen kann
+  /** @type {Record<string, {at:string, count:number}[]>} */
+  const outflow = {};
+  const leave = (/** @type {string} */ batchId, /** @type {string} */ at, /** @type {number} */ count) => { (outflow[batchId] ??= []).push({ at, count }); };
   for (const f of effectiveFeedings(events)) {
-    for (const b of f.payload.bales ?? []) if (out[b.batchId]) out[b.batchId].fedCount += b.count;
+    for (const b of f.payload.bales ?? []) if (out[b.batchId]) { out[b.batchId].fedCount += b.count; leave(b.batchId, f.occurredAt, b.count); }
   }
+  /** @type {OmrEvent[]} */
+  const counts = [];
   for (const e of events) {
     if (voided.has(e.id)) continue;
     const s = out[e.payload?.batchId];
@@ -35,13 +41,23 @@ export function baleBatchStats(events) {
     if (e.type === 'bales.counted') {
       s.fedCount += e.payload.fedCount ?? 0;
       s.discardedCount += e.payload.discardedCount ?? 0;
+      leave(s.batchId, e.occurredAt, (e.payload.fedCount ?? 0) + (e.payload.discardedCount ?? 0));
       if (e.payload.fedCount > 0 && e.payload.fmKg > 0) { s.weighedBales += e.payload.fedCount; s.weighedFmKg += e.payload.fmKg; }
     }
-    if (e.type === 'discard.recorded' && e.payload.count > 0) s.discardedCount += e.payload.count;
+    if (e.type === 'discard.recorded' && e.payload.count > 0) { s.discardedCount += e.payload.count; leave(s.batchId, e.occurredAt, e.payload.count); }
     if (e.type === 'batch.baleWeightSet') s.setKgPerBale = e.payload.kgPerBale;
+    if (e.type === 'inventory.counted' && Number.isFinite(e.payload.count)) counts.push(e);
+  }
+  // Inventur in Stück: Differenz zum Stand zu ihrem Zeitpunkt (einschließlich früherer Inventuren)
+  counts.sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
+  for (const e of counts) {
+    const s = out[e.payload.batchId];
+    const gone = (outflow[s.batchId] ?? []).filter((x) => x.at <= e.occurredAt).reduce((sum, x) => sum + x.count, 0);
+    s.inventoryCountDiff = (s.inventoryCountDiff ?? 0) + e.payload.count - (s.storedCount - gone + (s.inventoryCountDiff ?? 0));
   }
   for (const s of Object.values(out)) {
-    s.remainingCount = s.storedCount - s.fedCount - s.discardedCount;
+    s.inventoryCountDiff ??= 0;
+    s.remainingCount = s.storedCount - s.fedCount - s.discardedCount + s.inventoryCountDiff;
     // Gewogene Beladungen schlagen von Hand gesetzt schlägt die Einlagerung (dort gewogen oder geschätzt)
     if (s.weighedBales > 0) { s.kgPerBale = s.weighedFmKg / s.weighedBales; s.basis = 'weighed'; }
     else if (s.setKgPerBale > 0) { s.kgPerBale = s.setKgPerBale; s.basis = 'set'; }
