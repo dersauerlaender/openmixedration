@@ -72,7 +72,8 @@ export const batchName = (b, master) => `${master.feed[b.feedId]?.name ?? '?'} �
  */
 function renderRanges(ranges, master, supplementFeeds = new Set()) {
   if (!ranges.length) return '';
-  const rows = ranges.map((r) => {
+  /** @param {any} r @param {boolean} [member] */
+  const row = (r, member = false) => {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
     const perDay = r.bales?.perDay ?? 0;
     const baleText = r.bales ? `${r.bales.remainingCount} Ballen${perDay > 0 ? ` · ${perDay >= 1 ? `≈ ${num(Math.round(perDay * 10) / 10)} Ballen/Tag` : `≈ 1 Ballen alle ${num(Math.round((r.bales.daysPerBale ?? 0) * 10) / 10)} Tage`}` : ''}` : '';
@@ -80,12 +81,14 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, über ${ud === 1 ? '1 Tag' : `${num(ud)} Tage`}`
       : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}`
         : 'Verbrauch unbekannt (Kategorie-Position)';
-    return `<div class="range-row">
-      <span>${esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span>${baleText ? `<br><span class="muted small">${esc(baleText)}</span>` : ''}${supplementFeeds.has(r.feedId) ? `<br><button class="link small" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}</span>
+    const combined = r.members?.length > 1;
+    return `<div class="range-row${member ? ' member' : ''}">
+      <span>${combined ? `${esc(r.name)} <span class="muted small">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span>${baleText ? `<br><span class="muted small">${esc(baleText)}</span>` : ''}${supplementFeeds.has(r.feedId) ? `<br><button class="link small" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}</span>
       <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span>
-        <br><button class="link small" data-action="range-detail" data-feed="${esc(r.feedId)}">Rechnung ›</button></span>
-    </div>`;
-  }).join('');
+        ${combined ? '' : `<br><button class="link small" data-action="range-detail" data-feed="${esc(r.feedId)}">Rechnung ›</button>`}</span>
+    </div>${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
+  };
+  const rows = ranges.map((r) => row(r)).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
     <details class="small"><summary>Wie wird gerechnet?</summary><p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></details></section>`;
 }

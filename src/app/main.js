@@ -46,6 +46,7 @@ import {
   periodPreset,
   groupFeedingStatus,
   thresholdsOf,
+  combineRanges,
   toleranceAbove,
   normalizeThresholds,
   validateThresholds,
@@ -1928,7 +1929,7 @@ function renderView() {
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).map((r) => r.name) : [];
     const withStock = v.id ? Object.values(currentStock().batches).filter((b) => b.feedId === v.id && b.remainingFmKg > 0.5) : [];
-    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, 'Das Futtermittel'), categories: state.master.feedCategory, dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, 'Das Futtermittel'), categories: state.master.feedCategory, rangeGroups: [...new Set(Object.values(state.master.feed).map((f) => String(/** @type {any} */ (f).rangeGroup ?? '').trim()).filter(Boolean))].sort(), dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {
@@ -2055,7 +2056,7 @@ function renderHome(history) {
   const latest = rows.filter((r) => r.status).sort((x, y) => (/** @type {any} */ (x.status).at < /** @type {any} */ (y.status).at ? 1 : -1))[0];
   const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
   const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
-  const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
+  const ranges = combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
   return quick + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true, link: true }) + spark + renderRangeOverview(ranges, state.master.feed);
 }
 
@@ -2080,7 +2081,7 @@ function renderTab() {
   }
   if (state.tab === 'stock') {
     const stock = currentStock();
-    const ranges = feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
+    const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
       Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])));
   }

@@ -70,7 +70,7 @@ export function renderFeedList(master, showArchived) {
 
 /**
  * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
- * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string}} info
+ * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string, rangeGroups?: string[]}} info
  */
 export function renderFeedForm(feed, info) {
   return `
@@ -87,6 +87,10 @@ export function renderFeedForm(feed, info) {
             .map((c) => ({ c, path: categoryPath(c.id, info.categories ?? {}) })).sort((a, b) => a.path.localeCompare(b.path, 'de'))
             .map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === feed.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
         <label class="check"><input name="stockTracked" type="checkbox" ${feed.stockTracked === false ? '' : 'checked'}> Lagerführung (Bestand aus Chargen)</label>
+        <label class="input"><span class="label">Reichweite zusammen mit (optional)</span>
+          <input name="rangeGroup" type="text" list="range-groups" value="${esc(/** @type {any} */ (feed).rangeGroup ?? '')}" placeholder="z. B. Ballen 4./5. Schnitt" autocomplete="off">
+          <datalist id="range-groups">${(info.rangeGroups ?? []).map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+          <span class="muted small">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
         <label class="input"><span class="label">An TS-Messung erinnern (optional)</span>
           <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
       </form>

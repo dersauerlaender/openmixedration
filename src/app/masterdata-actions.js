@@ -52,7 +52,7 @@ export async function saveFeed() {
   try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
   const intervalText = String(data.get('dmIntervalDays') ?? '').trim();
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined,
-    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined };
+    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined, rangeGroup: String(data.get('rangeGroup') ?? '').trim() || undefined };
   const problems = validateFeed(after, state.master.feed);
   // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
   if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });

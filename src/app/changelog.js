@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.49.0', date: '2026-11-30', items: [
+    'Reichweite zusammenfassen: Futtermittel, die sich ersetzen (z. B. Ballen 4. und 5. Schnitt), bekommen im Futtermittel unter „Reichweite zusammen mit“ denselben Namen. Lager und Startseite zeigen sie dann als eine Reichweite, die einzelnen bleiben aufklappbar.',
+  ] },
   { version: '0.48.0', date: '2026-11-30', items: [
     'Lager: Tagesverbräuche der Zufütterung werden anteilig über den Tag gebucht. Eine Einlagerung oder Inventur mitten am Tag passt damit zum Verbrauch.',
     'Verbrauch vor der ersten Charge eines Futtermittels zählt als Altbestand: für Verbrauch je Tag und Reichweite, ohne Abzug von einer Charge und ohne Warnung.',

@@ -409,6 +409,11 @@ sich später ändern, die Kosten rechnen sich dann neu.
   Lagerführung da war): Er zählt für den Verbrauch je Tag und die Reichweite, wird aber von keiner Charge abgezogen
   und erzeugt keine Warnung. Die App weist 7 Tage lang darauf hin und bietet an, den Altbestand als Charge mit
   früherem Datum einzutragen. Gab es schon eine Charge und ist das Lager in der App leer, bleibt es „ohne Charge“.
+- **Reichweite zusammenfassen:** Futtermittel, die sich gegenseitig ersetzen (z. B. Ballen 4. und 5. Schnitt), tragen im
+  Futtermittel denselben Namen unter „Reichweite zusammen mit“ (`rangeGroup`). Das Lager zeigt sie als eine Reichweite:
+  Bestand, Ballenzahl und tatsächlicher Verbrauch werden addiert; gibt es nur einen Plan aus Rationen, zählt der größte
+  (nicht die Summe), weil sich die Futtermittel ersetzen. Die einzelnen Futtermittel bleiben aufklappbar mit eigener
+  Rechnung.
 - Tagesverbräuche der Zufütterung (geschätzt oder Ist-Wert, z. B. aus der Roboter-Software) werden anteilig über
   ihren Zeitraum gebucht: Einlagerung, Umlagerung, Verwurf und Inventur desselben Futtermittels teilen den Abschnitt,
   jeder Teil geht vom Bestand seines Zeitpunkts ab. So passt eine Inventur mitten am Tag.

@@ -572,3 +572,7 @@ button.mini-row { width: 100%; background: none; border: 0; border-top: 1px soli
 .slider input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; }
 .slider-head output { white-space: nowrap; }
 .segmented button { white-space: nowrap; }
+
+/* Zusammengefasste Reichweite: einzelne Futtermittel eingerückt */
+.range-members > summary { padding: 2px 0 8px; color: var(--muted); }
+.range-row.member { padding-left: 14px; border-left: 3px solid var(--line, #ddd); }

@@ -1,7 +1,7 @@
 // Reichweite je Futtermittel aus aktiven und künftigen Rationen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedRanges } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -82,4 +82,38 @@ test('Futtermittel ohne Lagerführung stehen nicht in der Reichweite', () => {
   const ids = feedRanges({ stock, master: m, feeds: untracked, today: '2026-11-08', asOf: day(8, 12) }).map((x) => x.feedId);
   assert.ok(!ids.includes('fhk'), 'Frischhaltekonzentrat ohne Lagerführung');
   assert.ok(ids.includes('gras2'));
+});
+
+test('Reichweite zusammenfassen: austauschbare Futtermittel (gleiche Reichweiten-Gruppe) als eine Zeile', () => {
+  const fs = {
+    b4: { id: 'b4', name: '4. Schnitt', rangeGroup: 'Ballen 4./5.' },
+    b5: { id: 'b5', name: '5. Schnitt', rangeGroup: ' Ballen 4./5. ' },
+    gs: { id: 'gs', name: 'Grassilage' },
+  };
+  const asOf = '2026-11-30T12:00:00.000Z';
+  const r = (feedId, remainingFmKg, perDayFmKg, basis, extra = {}) => ({ feedId, remainingFmKg, remainingDmKg: remainingFmKg / 2, perDayFmKg, basis, daysLeft: perDayFmKg ? remainingFmKg / perDayFmKg : null, emptyOn: null, rationNames: [], ...extra });
+  const ranges = [
+    r('b4', 3000, 300, 'actual', { useDays: 7, bales: { remainingCount: 10, perDay: 1, daysPerBale: 1 } }),
+    r('b5', 1500, 200, 'actual', { useDays: 4, bales: { remainingCount: 5, perDay: 2 / 3, daysPerBale: 1.5 } }),
+    r('gs', 50000, 2500, 'actual'),
+  ];
+  const out = combineRanges(ranges, fs, asOf);
+  assert.equal(out.length, 2);
+  const c = out.find((x) => x.name === 'Ballen 4./5.');
+  assert.deepEqual(c.members.map((m) => m.feedId), ['b4', 'b5']);
+  // Verbrauch addiert sich: was vom einen nicht gefüttert wird, kommt vom anderen
+  close(c.remainingFmKg, 4500);
+  close(c.perDayFmKg, 500);
+  close(c.daysLeft, 9);
+  assert.equal(c.emptyOn, '2026-12-09');
+  assert.equal(c.basis, 'actual');
+  assert.equal(c.bales.remainingCount, 15);
+  close(c.bales.perDay, 5 / 3);
+  // Kürzeste Reichweite zuerst
+  assert.equal(out[0], c);
+  // Nur Plan: die Futtermittel ersetzen sich, der größte Plan zählt (nicht die Summe)
+  const plan = combineRanges([r('b4', 3000, 300, 'plan'), r('b5', 1500, 200, 'plan')], fs, asOf);
+  close(plan[0].perDayFmKg, 300);
+  // Ein einzelnes Futtermittel einer Gruppe bleibt eine normale Zeile
+  assert.deepEqual(combineRanges([ranges[0], ranges[2]], fs, asOf).map((x) => x.feedId), ['b4', 'gs']);
 });
