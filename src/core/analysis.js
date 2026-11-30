@@ -8,7 +8,7 @@ import { feedingIntake } from './trough.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
- * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere', agg:'sum'|'mean'|'ratio'|'animalDay'|'last', needsFeed?:boolean}[]}
+ * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean}[]}
  */
 export const ANALYSIS_METRICS = Object.freeze([
   { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
@@ -26,9 +26,13 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'feedDeviation', label: 'Abweichung je Futtermittel', unit: 'share', agg: 'ratio', needsFeed: true },
   { key: 'feedDmFraction', label: 'TS-Gehalt je Futtermittel', unit: 'share', agg: 'mean', needsFeed: true },
   { key: 'stockFm', label: 'Bestand je Futtermittel', unit: 'kg', agg: 'last', needsFeed: true },
+  { key: 'scoopFullKg', label: 'Volle Schaufel je Futtermittel (Ø)', unit: 'kg', agg: 'weighted', needsFeed: true },
+  { key: 'scoopMaxKg', label: 'Schwerste Schaufel je Futtermittel', unit: 'kg', agg: 'max', needsFeed: true },
+  { key: 'scoopMinutes', label: 'Zeit je Schaufel je Futtermittel (Ø)', unit: 'min', agg: 'weighted', needsFeed: true },
+  { key: 'scoopCount', label: 'Schaufeln je Futtermittel', unit: 'Schaufeln', agg: 'sum', needsFeed: true },
 ]);
 
-const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere' };
+const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln' };
 const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.key === key);
 
 /** @typedef {{metric:string, feedId?:string}} SeriesSpec */
@@ -109,6 +113,19 @@ function feedingValue(metric, f, ctx) {
       const target = its.reduce((s, i) => s + i.targetFmKg, 0);
       return { value: actual / target - 1, num: actual, den: target };
     }
+    case 'scoopFullKg': case 'scoopMaxKg': case 'scoopMinutes': case 'scoopCount': {
+      const sc = feedingScoops(p).filter((x) => x.feedId === ctx.feedId);
+      if (!sc.length) return { value: null, num: 0, den: 0 };
+      if (metric === 'scoopCount') return { value: sc.length };
+      if (metric === 'scoopMaxKg') return { value: Math.max(...sc.map((x) => x.kg)) };
+      if (metric === 'scoopFullKg') {
+        const full = sc.filter((x) => !x.topUp);
+        return { value: full.length ? full.reduce((a, x) => a + x.kg, 0) / full.length : null, num: full.reduce((a, x) => a + x.kg, 0), den: full.length };
+      }
+      const timed = sc.filter((x) => x.seconds !== null);
+      const min = timed.reduce((a, x) => a + /** @type {number} */ (x.seconds), 0) / 60;
+      return { value: timed.length ? min / timed.length : null, num: min, den: timed.length };
+    }
     case 'feedDmFraction': return { value: p.feeds?.[/** @type {string} */ (ctx.feedId)]?.dmFraction ?? null };
     default: return { value: null };
   }
@@ -120,6 +137,7 @@ function aggregate(agg, parts) {
   if (!vals.length) return null;
   if (agg === 'sum') return vals.reduce((s, v) => s + /** @type {number} */ (v), 0);
   if (agg === 'mean') return vals.reduce((s, v) => s + /** @type {number} */ (v), 0) / vals.length;
+  if (agg === 'max') return Math.max(.../** @type {number[]} */ (vals));
   const num = parts.reduce((s, x) => s + (x.num ?? 0), 0);
   const den = parts.reduce((s, x) => s + (x.den ?? 0), 0);
   if (!(den > 0)) return null;
@@ -239,34 +257,15 @@ export function scoopStats(events, { from, to, groupId }) {
   const byFeed = new Map();
   let scoops = 0;
   for (const f of feedings) {
-    const p = f.payload;
-    const itemFeed = new Map((p.items ?? []).map((/** @type {any} */ i) => [i.itemId, i.feedId]));
-    // Zeitmarken, ab denen die nächste Schaufel zählt: Start, Bestätigung von Anweisungen und Zeitschritten
-    // und Feinwaage-Eingaben
-    const marks = [p.startedAt, ...(p.steps ?? []).flatMap((/** @type {any} */ s) => [s.confirmedAt, s.stoppedAt, ...(s.readings ?? []).filter((/** @type {any} */ r) => r.kind === 'direct').map((/** @type {any} */ r) => r.at)])]
-      .filter(Boolean).map((x) => Date.parse(x));
-    let last = -Infinity;
-    const loads = (p.steps ?? []).filter((/** @type {any} */ s) => s.kind === 'load');
-    for (const s of loads) {
-      const list = (s.readings ?? []).filter((/** @type {any} */ r) => (r.kind ?? 'scale') === 'scale' && r.fmKg > 0 && r.at);
-      if (!list.length) continue;
-      const feedId = list[0].feedId ?? itemFeed.get(s.itemId);
-      if (!feedId || String(feedId).startsWith('@')) continue;
-      const x = byFeed.get(feedId) ?? { feedId, name: p.feeds?.[feedId]?.name ?? feedId, kgs: [], full: [], topUps: 0, loadings: 0, seconds: [], timedKg: 0 };
-      x.loadings += 1;
-      const biggest = Math.max(...list.map((/** @type {any} */ r) => r.fmKg));
-      for (const [i, r] of list.entries()) {
-        const at = Date.parse(r.at);
-        const since = Math.max(last, ...marks.filter((m) => m <= at));
-        const sec = (at - since) / 1000;
-        if (Number.isFinite(sec) && sec > 0 && sec <= SCOOP_PAUSE_SECONDS) { x.seconds.push(sec); x.timedKg += r.fmKg; }
-        last = at;
-        x.kgs.push(r.fmKg);
-        scoops += 1;
-        if (i === list.length - 1 && list.length > 1 && r.fmKg < biggest / 2) x.topUps += 1;
-        else x.full.push(r.fmKg);
-      }
-      byFeed.set(feedId, x);
+    const seen = new Set();
+    for (const sc of feedingScoops(f.payload)) {
+      const x = byFeed.get(sc.feedId) ?? { feedId: sc.feedId, name: f.payload.feeds?.[sc.feedId]?.name ?? sc.feedId, kgs: [], full: [], topUps: 0, loadings: 0, seconds: [], timedKg: 0 };
+      if (!seen.has(sc.stepId)) { seen.add(sc.stepId); x.loadings += 1; }
+      x.kgs.push(sc.kg);
+      if (sc.topUp) x.topUps += 1; else x.full.push(sc.kg);
+      if (sc.seconds !== null) { x.seconds.push(sc.seconds); x.timedKg += sc.kg; }
+      scoops += 1;
+      byFeed.set(sc.feedId, x);
     }
   }
   const mean = (/** @type {number[]} */ xs) => (xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null);
@@ -281,6 +280,38 @@ export function scoopStats(events, { from, to, groupId }) {
       kgPerMinute: x.seconds.length ? x.timedKg / (sum(x.seconds) / 60) : null,
     })).sort((a, b) => b.scoops - a.scoops || a.name.localeCompare(b.name)),
   };
+}
+
+/**
+ * Schaufeln einer Fütterung: Waagen-Eingaben mit Zunahme, je mit Futtermittel, Gewicht, Zeit (null bei Pause oder
+ * unbekannt) und ob sie Nachlegen ist (letzte eines Schritts unter der Hälfte der größten).
+ * @param {any} p Inhalt einer Fütterung
+ * @returns {{feedId:string, stepId:string, kg:number, seconds:number|null, topUp:boolean}[]}
+ */
+export function feedingScoops(p) {
+  const itemFeed = new Map((p.items ?? []).map((/** @type {any} */ i) => [i.itemId, i.feedId]));
+  // Zeitmarken, ab denen die nächste Schaufel zählt: Start, Bestätigung von Anweisungen und Zeitschritten,
+  // Feinwaage-Eingaben
+  const marks = [p.startedAt, ...(p.steps ?? []).flatMap((/** @type {any} */ s) => [s.confirmedAt, s.stoppedAt, ...(s.readings ?? []).filter((/** @type {any} */ r) => r.kind === 'direct').map((/** @type {any} */ r) => r.at)])]
+    .filter(Boolean).map((x) => Date.parse(x));
+  let last = -Infinity;
+  /** @type {{feedId:string, stepId:string, kg:number, seconds:number|null, topUp:boolean}[]} */
+  const out = [];
+  for (const s of (p.steps ?? []).filter((/** @type {any} */ x) => x.kind === 'load')) {
+    const list = (s.readings ?? []).filter((/** @type {any} */ r) => (r.kind ?? 'scale') === 'scale' && r.fmKg > 0 && r.at);
+    if (!list.length) continue;
+    const feedId = list[0].feedId ?? itemFeed.get(s.itemId);
+    const biggest = Math.max(...list.map((/** @type {any} */ r) => r.fmKg));
+    for (const [i, r] of list.entries()) {
+      const at = Date.parse(r.at);
+      const sec = (at - Math.max(last, ...marks.filter((m) => m <= at))) / 1000;
+      last = at;
+      if (!feedId || String(feedId).startsWith('@')) continue;
+      out.push({ feedId, stepId: s.stepId, kg: r.fmKg, seconds: Number.isFinite(sec) && sec > 0 && sec <= SCOOP_PAUSE_SECONDS ? sec : null,
+        topUp: i === list.length - 1 && list.length > 1 && r.fmKg < biggest / 2 });
+    }
+  }
+  return out;
 }
 
 /**

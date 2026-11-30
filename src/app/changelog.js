@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.53.0', date: '2026-11-30', items: [
+    'Freie Analyse: Schaufelwerte je Futtermittel als Kurve: volle Schaufel, schwerste Schaufel, Zeit je Schaufel und Anzahl, je Fütterung oder je Tag.',
+  ] },
   { version: '0.52.0', date: '2026-11-30', items: [
     'Analyse: neue Auswertung „Schaufeln“ je Futtermittel mit Anzahl, Gewicht (volle Schaufel, Mittel, höchstes), Zeit je Schaufel und kg je Minute.',
   ] },

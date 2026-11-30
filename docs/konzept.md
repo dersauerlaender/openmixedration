@@ -460,8 +460,10 @@ Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
 Zeitraum und eine Hauptgruppe (Fütterungen mit Mischwagen; Ballen nach Bedarf zählen nicht). Werte: TM je Tier und
 Tag vorgelegt bzw. gefressen (nach Futterresten, erst bekannt nach der nächsten Fütterung der Gruppe), FM und TM
 gesamt, Abweichung FM/TM, Beladegenauigkeit (mittlerer Betrag der Abweichung je Futtermittel), Beladedauer (Start
-bis letzte Schaufel), Dauer bis zum Speichern, Tierzahl, Futterreste, je Futtermittel FM, Abweichung, TS-Gehalt und
-Bestand am Tagesende bzw. nach der Fütterung. Je Tag: Mengen als Summe, Abweichungen gewichtet (Σ Ist ÷ Σ Soll − 1),
+bis letzte Schaufel), Dauer bis zum Speichern, Tierzahl, Futterreste, je Futtermittel FM, Abweichung, TS-Gehalt,
+Bestand am Tagesende bzw. nach der Fütterung und Schaufelwerte (volle Schaufel Ø, schwerste Schaufel, Zeit je Schaufel Ø,
+Anzahl; je Tag: volle Schaufel und Zeit über alle Schaufeln des Tages gewichtet, schwerste als Höchstwert, Anzahl als
+Summe). Je Tag: Mengen als Summe, Abweichungen gewichtet (Σ Ist ÷ Σ Soll − 1),
 TM je Tier über die Tiertage, sonst Mittelwert. Höchstens zwei Einheiten; je Einheit ein eigenes Feld mit
 gemeinsamer Zeitachse statt zweier y-Achsen in einem Feld. Linie oder Balken, Tippen zeigt die Werte eines
 Zeitpunkts, Tabelle und CSV (Semikolon, Dezimalkomma, Anteile in %).

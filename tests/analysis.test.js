@@ -153,3 +153,27 @@ test('scoopStats: je Futtermittel Schaufeln, Gewicht (Ø, volle, höchstes) und 
   assert.equal(ps.timedScoops, 1);
   assert.ok(!s.feeds.some((x) => x.feedId === 'min'));
 });
+
+test('Freie Analyse: Schaufelwerte je Futtermittel (volle Schaufel, schwerste, Zeit, Anzahl), je Fütterung und je Tag', () => {
+  const t = (d, min, sec = 0) => new Date(Date.parse(`2026-11-${d}T06:00:00.000Z`) + (min * 60 + sec) * 1000).toISOString();
+  const r = (at, fmKg) => ({ id: id(), at, kind: 'scale', fmKg });
+  const f = (d, start, kgs) => ev(EVENT_TYPES.feedingCompleted, t(d, start + 30), {
+    groupId: 'kuehe', startedAt: t(d, start), completedAt: t(d, start + 30), hours: 24, feeds: { gras: { name: 'Gras' } },
+    items: [{ itemId: 'i', feedId: 'gras' }],
+    steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: kgs.map((kg, i) => r(t(d, start, (i + 1) * 120), kg)) }],
+  });
+  const events = [f(25, 0, [800, 900, 100]), f(25, 600, [700, 700]), f(26, 0, [1000])];
+  const series = [{ metric: 'scoopFullKg', feedId: 'gras' }, { metric: 'scoopMaxKg', feedId: 'gras' }, { metric: 'scoopMinutes', feedId: 'gras' }, { metric: 'scoopCount', feedId: 'gras' }];
+  assert.deepEqual(validateAnalysis(series.slice(0, 3)), []);
+  const per = analysisSeries(events, { from: '2026-11-25', to: '2026-11-26', granularity: 'feeding', series, feeds: {}, storages: {} });
+  assert.deepEqual(per.series[0].values, [850, 700, 1000]);
+  assert.deepEqual(per.series[1].values, [900, 700, 1000]);
+  assert.deepEqual(per.series[2].values, [2, 2, 2]);
+  assert.deepEqual(per.series[3].values, [3, 2, 1]);
+  const day = analysisSeries(events, { from: '2026-11-25', to: '2026-11-26', granularity: 'day', series, feeds: {}, storages: {} });
+  // Je Tag: volle Schaufeln gewichtet über alle Schaufeln des Tages, höchste, Anzahl als Summe
+  close(day.series[0].values[0], (800 + 900 + 700 + 700) / 4);
+  assert.equal(day.series[1].values[0], 900);
+  close(day.series[2].values[0], 2);
+  assert.equal(day.series[3].values[0], 5);
+});
