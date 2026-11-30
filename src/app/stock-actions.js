@@ -71,8 +71,8 @@ export async function saveStoredDate() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'batch') return;
   const date = /** @type {HTMLInputElement} */ (document.getElementById('stored-date'))?.value ?? '';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return update(() => { v.problems = ['Bitte ein Datum wählen.']; });
-  const storedAt = new Date(`${date}T00:00:00`).toISOString();
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(date)) return update(() => { v.problems = ['Bitte Datum und Uhrzeit wählen.']; });
+  const storedAt = new Date(date.length > 10 ? `${date}:00` : `${date}T00:00:00`).toISOString();
   if (storedAt > now()) return update(() => { v.problems = ['Das Datum liegt in der Zukunft.']; });
   await recordEvent(EVENT_TYPES.batchCorrected, { batchId: v.id, storedAt });
   update(() => { v.mode = undefined; v.problems = []; state.message = 'Einlagerungsdatum geändert.'; });

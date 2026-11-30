@@ -405,6 +405,13 @@ sich später ändern, die Kosten rechnen sich dann neu.
   ohne Lagerführung werden nicht gebucht.
 - Ist kein Bestand da, wird der Verbrauch als „ohne Charge“ geführt statt als negativer Bestand. Die App weist
   auf solche Mengen der letzten 7 Tage hin.
+- Verbrauch vor der ersten Charge eines Futtermittels ist **Altbestand** (Futter, das schon vor Beginn der
+  Lagerführung da war): Er zählt für den Verbrauch je Tag und die Reichweite, wird aber von keiner Charge abgezogen
+  und erzeugt keine Warnung. Die App weist 7 Tage lang darauf hin und bietet an, den Altbestand als Charge mit
+  früherem Datum einzutragen. Gab es schon eine Charge und ist das Lager in der App leer, bleibt es „ohne Charge“.
+- Tagesverbräuche der Zufütterung (geschätzt oder Ist-Wert, z. B. aus der Roboter-Software) werden anteilig über
+  ihren Zeitraum gebucht: Einlagerung, Umlagerung, Verwurf und Inventur desselben Futtermittels teilen den Abschnitt,
+  jeder Teil geht vom Bestand seines Zeitpunkts ab. So passt eine Inventur mitten am Tag.
 - Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
 - Inventur gilt je Charge: Der gezählte Bestand ersetzt den berechneten, die Differenz wird als
   Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.
@@ -486,8 +493,8 @@ oder als Rest im Wagen bleibt (dann als Reserve, wie beim Rest im Wagen); ein We
 Hauptgruppe. Die Fütterung speichert das angepasste Soll und den Ausgleich (`adjustment`: Schritt, Faktor,
 Mehrmenge, Ziel des Mehrs); die Abweichungen beziehen sich auf das angepasste Soll.
 
-**Einlagerung zurückdatieren:** In der Charge lässt sich das Einlagerungsdatum ändern (`batch.corrected`, gilt ab
-Tagesbeginn; die zuletzt erfasste, nicht stornierte Korrektur zählt). Bestände und Abbuchungen werden damit neu
+**Einlagerung zurückdatieren:** In der Charge lässt sich das Einlagerungsdatum ändern (`batch.corrected`, mit Datum und
+Uhrzeit; die zuletzt erfasste, nicht stornierte Korrektur zählt). Bestände und Abbuchungen werden damit neu
 berechnet, auch für vorher nachgetragene Fütterungen.
 
 **Bestand vor dem Archivieren:** Ein Futtermittel oder ein Lagerort mit Bestand lässt sich nicht archivieren. Die

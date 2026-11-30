@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.48.0', date: '2026-11-30', items: [
+    'Lager: Tagesverbräuche der Zufütterung werden anteilig über den Tag gebucht. Eine Einlagerung oder Inventur mitten am Tag passt damit zum Verbrauch.',
+    'Verbrauch vor der ersten Charge eines Futtermittels zählt als Altbestand: für Verbrauch je Tag und Reichweite, ohne Abzug von einer Charge und ohne Warnung.',
+    'Das Einlagerungsdatum einer Charge lässt sich jetzt mit Uhrzeit ändern.',
+  ] },
   { version: '0.47.0', date: '2026-11-30', items: [
     'Einstellungen → Grenzwerte: Toleranzen beim Beladen und Entladen getrennt unter und über Soll, Bewertung der Abweichung, Waagenschritt und Feinwaage, mit Schiebern. Gilt für alle Geräte.',
   ] },

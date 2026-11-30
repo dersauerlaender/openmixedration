@@ -102,6 +102,10 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     .filter(([, f]) => f.recentUnbookedFmKg > 0.5)
     .map(([feedId, f]) => `<div class="message reminder"><span>${esc(master.feed[feedId]?.name ?? feedId)}: ${formatStock(f.recentUnbookedFmKg)} in den letzten 7 Tagen gefüttert, ohne Charge im Lager.</span>
       <button class="secondary" data-action="new-batch" data-feed="${esc(feedId)}">Einlagern</button></div>`)
+    .join('') + Object.entries(stock.feeds)
+    .filter(([, f]) => f.recentPreStockFmKg > 0.5 && f.recentUnbookedFmKg <= 0.5)
+    .map(([feedId, f]) => `<div class="message reminder"><span>${esc(master.feed[feedId]?.name ?? feedId)}: ${formatStock(f.recentPreStockFmKg)} vor der ersten Charge verbraucht (Altbestand). Zählt für den Verbrauch je Tag, wird aber von keiner Charge abgezogen. Kennst du die Menge, trag den Altbestand als Charge mit früherem Datum ein.</span>
+      <button class="secondary" data-action="new-batch" data-feed="${esc(feedId)}">Altbestand eintragen</button></div>`)
     .join('');
 
   // Leere Lagerorte ohne Chargen kompakt am Ende, außer „Leere Chargen anzeigen“ ist an
@@ -216,9 +220,9 @@ export function renderBatchDetail(b, master, ui) {
   const chips = (/** @type {{id:string, name:string}[]} */ list, action, on) => `<div class="segmented groups">${list.map((x) => `<button data-action="${action}" data-id="${esc(x.id)}" class="${x.id === on ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
   const dateForm = ui.mode === 'date'
     ? `<div class="form inline-form"><label class="input"><span class="label">Eingelagert am</span>
-        <input id="stored-date" type="date" value="${esc(new Date(b.storedAt).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }))}"></label>
+        <input id="stored-date" type="datetime-local" value="${esc(new Date(b.storedAt).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 16).replace(' ', 'T'))}"></label>
         <div class="row"><button class="primary" data-action="save-stored-date">Datum speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
-        <p class="muted small">Gilt ab Tagesbeginn. Fütterungen ab diesem Tag buchen dann von dieser Charge ab, auch nachgetragene.</p></div>`
+        <p class="muted small">Fütterungen und Verbräuche ab diesem Zeitpunkt buchen von dieser Charge ab, auch nachgetragene. Was davor verbraucht wurde, zählt als Altbestand, solange es noch keine frühere Charge gibt.</p></div>`
     : '';
   const move = ui.mode === 'move'
     ? `<div class="form inline-form">

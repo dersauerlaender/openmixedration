@@ -110,14 +110,35 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     .filter((e) => e.occurredAt <= asOf);
   // Zufütterung (Station, von Hand): geschätzt aus der Ration oder als Ist-Wert, je Tagesabschnitt (gebucht zu
   // dessen Beginn; Abschnitte enden spätestens am Stichtag)
+  // Anteilig über die Zeit: ein Abschnitt wird an Einlagerung, Umlagerung, Verwurf und Inventur desselben
+  // Futtermittels geteilt, damit jeder Teil vom Bestand dieses Zeitpunkts abgeht.
+  const feedOfBatch = new Map(relevant.filter((e) => e.type === 'batch.stored').map((e) => [e.id, e.payload.feedId]));
+  /** @type {Map<string, number[]>} */
+  const cuts = new Map();
+  for (const e of relevant) {
+    const feedId = e.type === 'batch.stored' || e.type === 'discard.recorded' ? e.payload.feedId
+      : e.type === 'batch.moved' || e.type === 'inventory.counted' ? feedOfBatch.get(e.payload.batchId) : undefined;
+    if (feedId) (cuts.get(feedId) ?? cuts.set(feedId, []).get(feedId))?.push(Date.parse(e.occurredAt));
+  }
   supplementUse(events, { asOf }).supplements.forEach((c, k) => {
-    relevant.push({ id: `@supplement:${k}`, type: 'supplement.use', schemaVersion: 1, deviceId: '', occurredAt: c.start, recordedAt: c.start, payload: c });
+    const a = Date.parse(c.start);
+    const b = Date.parse(c.at);
+    const inner = [...new Set((cuts.get(c.feedId) ?? []).filter((t) => t > a && t < b))].sort((x, y) => x - y);
+    const bounds = [a, ...inner, b];
+    for (let i = 0; i + 1 < bounds.length; i += 1) {
+      const share = b > a ? (bounds[i + 1] - bounds[i]) / (b - a) : 1;
+      const start = new Date(bounds[i]).toISOString();
+      // Ein Teil, der an einer Einlagerung oder Inventur beginnt, kommt nach ihr
+      const recordedAt = i === 0 ? c.start : '9999-12-31T23:59:59.999Z';
+      const payload = i === 0 && inner.length === 0 ? c : { ...c, start, at: new Date(bounds[i + 1]).toISOString(), fmKg: c.fmKg * share, dmKg: c.dmKg * share };
+      relevant.push({ id: `@supplement:${k}:${i}`, type: 'supplement.use', schemaVersion: 1, deviceId: '', occurredAt: start, recordedAt, payload });
+    }
   });
   relevant.sort(chronological);
 
   /** @type {Record<string, BatchStock>} */
   const batches = {};
-  /** @type {Record<string, {unbookedFmKg:number, unbooked:{at:string, fmKg:number}[], consumedFmKg:{at:string, fmKg:number, until?:string|null}[]}>} */
+  /** @type {Record<string, {unbookedFmKg:number, unbooked:{at:string, fmKg:number}[], preStockFmKg:number, preStock:{at:string, fmKg:number}[], consumedFmKg:{at:string, fmKg:number, until?:string|null}[]}>} */
   const feedInfo = {};
   /** Entnahmen je Lagerort mit Zeitpunkt (Reichweite, Lagerdichte aus Silomaßen) @type {Record<string, {at:string, fmKg:number, dmKg:number}[]>} */
   const withdrawals = {};
@@ -125,7 +146,23 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const warnings = [];
   /** Inventurdifferenzen mit Zeitpunkt (für Auswertungen) @type {{at:string, batchId:string, feedId:string, diffFmKg:number}[]} */
   const inventoryLog = [];
-  const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [] });
+  const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [], preStockFmKg: 0, preStock: [] });
+  /**
+   * Menge ohne Bestand vermerken. Vor der ersten Charge des Futtermittels ist es Altbestand (Futter, das schon vor
+   * Beginn der Lagerführung da war): zählt für den Verbrauch, ohne Warnung. Danach fehlt eine Einlagerung.
+   * @param {string} feedId @param {number} fmKg @param {string} at @param {boolean} warn
+   */
+  const noStock = (feedId, fmKg, at, warn) => {
+    const info = infoOf(feedId);
+    if (!Object.values(batches).some((b) => b.feedId === feedId)) {
+      info.preStockFmKg += fmKg;
+      info.preStock.push({ at, fmKg });
+      return;
+    }
+    info.unbookedFmKg += fmKg;
+    info.unbooked.push({ at, fmKg });
+    if (warn) warnings.push({ code: blocked(feedId) ? 'blockedBySequence' : 'noStock', feedId, fmKg, at });
+  };
   // Bis wann reicht die Entnahme des gerade verarbeiteten Ereignisses? Fütterung: ihre Stunden (ohne feste Dauer bis
   // zum Stichtag), Zufütterung: ihr Tagesabschnitt, Verwurf: gar nicht. Für den Verbrauch je Tag.
   /** @type {string|null} */
@@ -224,11 +261,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
             if (kg <= EPS || !tracked(c.feedId)) continue;
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, until: coverUntil, kind: 'feeding', eventId: e.id, label: p.groupName });
             const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);
-            if (rest) {
-              infoOf(c.feedId).unbookedFmKg += rest;
-              infoOf(c.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
-              warnings.push({ code: blocked(c.feedId) ? 'blockedBySequence' : 'noStock', feedId: c.feedId, fmKg: rest, at: e.occurredAt });
-            }
+            if (rest) noStock(c.feedId, rest, e.occurredAt, true);
           }
           continue;
         }
@@ -244,11 +277,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
           withdraw(chosen, e.occurredAt, amount, p.feeds?.[feedId]?.dmFraction);
         }
         const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, p.feeds?.[feedId]?.dmFraction, excluded) : 0;
-        if (rest) {
-          infoOf(feedId).unbookedFmKg += rest;
-          infoOf(feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
-          warnings.push({ code: blocked(feedId) ? 'blockedBySequence' : 'noStock', feedId, fmKg: rest, at: e.occurredAt });
-        }
+        if (rest) noStock(feedId, rest, e.occurredAt, true);
       }
     } else if (e.type === 'supplement.use') {
       if (!tracked(p.feedId) || !(p.fmKg > EPS)) continue;
@@ -256,10 +285,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       // Zuerst aus dem Lager der Zufütterung, ein Rest nach FIFO aus anderen Lagerorten
       const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId) : p.fmKg;
       const rest = first > EPS ? take(p.feedId, first, 'fedFmKg', e.occurredAt) : 0;
-      if (rest) {
-        infoOf(p.feedId).unbookedFmKg += rest;
-        infoOf(p.feedId).unbooked.push({ at: e.occurredAt, fmKg: rest });
-      }
+      if (rest) noStock(p.feedId, rest, e.occurredAt, false);
     } else if (e.type === 'discard.recorded') {
       const b = p.batchId ? batches[p.batchId] : undefined;
       if (b) {
@@ -333,7 +359,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     };
   }
 
-  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, usePerDayFmKg:number, useDays:number, daysLeft:number|null, emptyOn:string|null}>} */
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, preStockFmKg:number, recentPreStockFmKg:number, usePerDayFmKg:number, useDays:number, daysLeft:number|null, emptyOn:string|null}>} */
   const byFeed = {};
   for (const feedId of new Set([...Object.values(batches).map((b) => b.feedId), ...Object.keys(feedInfo)])) {
     const list = Object.values(batches).filter((b) => b.feedId === feedId);
@@ -343,6 +369,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
       unbookedFmKg: feedInfo[feedId]?.unbookedFmKg ?? 0,
       recentUnbookedFmKg: (feedInfo[feedId]?.unbooked ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
+      preStockFmKg: feedInfo[feedId]?.preStockFmKg ?? 0,
+      recentPreStockFmKg: (feedInfo[feedId]?.preStock ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
       usePerDayFmKg: use, useDays: useDays(feedInfo[feedId]?.consumedFmKg ?? []), usage: usageOf(feedInfo[feedId]?.consumedFmKg ?? []), ...range(remainingFmKg, use),
     };
   }

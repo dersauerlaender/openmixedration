@@ -75,7 +75,10 @@ test('Verbrauch ohne Bestand wird als „ohne Charge“ geführt, nicht als nega
   const s = computeStock([stored('b1', 1, 'gras', 'fs1', 1000), feeding(2, { gras: 1500, ps: 800 })], { feeds, storages, asOf: day(3) });
   close(s.batches.b1.remainingFmKg, 0);
   close(s.feeds.gras.unbookedFmKg, 500);
-  close(s.feeds.ps.unbookedFmKg, 800);
+  // Pressschnitzel hatten noch nie eine Charge: Altbestand vor Beginn der Lagerführung, ohne Warnung
+  close(s.feeds.ps.unbookedFmKg, 0);
+  close(s.feeds.ps.preStockFmKg, 800);
+  assert.ok(!s.warnings.some((w) => w.feedId === 'ps'));
   assert.ok(s.warnings.some((w) => w.feedId === 'gras' && w.code === 'noStock'));
   close(s.feeds.gras.recentUnbookedFmKg, 500);
   // Ältere Fütterungen ohne Charge (z. B. vor Beginn der Lagerführung) zählen nicht mehr als „aktuell“
@@ -245,7 +248,7 @@ test('Einlagerung zurückdatieren: frühere Fütterungen buchen dann von der Cha
   const asOf = '2026-11-30T00:00:00.000Z';
   let s = computeStock([b, f], { feeds, storages: {}, asOf });
   assert.equal(s.batches.b1.remainingFmKg, 9000);
-  assert.ok(s.warnings.some((w) => w.code === 'noStock'));
+  close(s.feeds.g5.preStockFmKg, 1000);
   const c = mk('c1', EVENT_TYPES.batchCorrected, { batchId: 'b1', storedAt: '2026-11-01T08:00:00.000Z' }, '2026-11-29T11:00:00.000Z');
   s = computeStock([b, f, c], { feeds, storages: {}, asOf });
   assert.equal(s.batches.b1.remainingFmKg, 8000);
@@ -290,4 +293,37 @@ test('Rechnung zur Reichweite: Entnahmen im Zeitraum mit Art, Menge und wie lang
   assert.equal(u.to, '2026-12-01T07:24:00.000Z');
   close(u.totalFmKg, 480);
   close(u.days, s.feeds.gras.useDays);
+});
+
+test('Verbrauch vor der ersten Charge ist Altbestand: zählt für den Verbrauch je Tag, wird aber nicht abgebucht', () => {
+  const events = [feeding(2, { gras: 400 }), stored('b1', 3, 'gras', 'fs1', 5000), feeding(3, { gras: 600 })];
+  const s = computeStock(events, { feeds, storages, asOf: day(4) });
+  close(s.batches.b1.remainingFmKg, 4400);
+  close(s.feeds.gras.preStockFmKg, 400);
+  close(s.feeds.gras.recentPreStockFmKg, 400);
+  close(s.feeds.gras.unbookedFmKg, 0);
+  assert.equal(s.warnings.length, 0);
+  assert.ok(s.feeds.gras.usage.totalFmKg > 999);
+  // Ist das Silo später leer, fehlt wirklich eine Einlagerung: dann bleibt es eine Warnung
+  const empty = computeStock([...events, feeding(4, { gras: 5000 })], { feeds, storages, asOf: day(5) });
+  close(empty.feeds.gras.unbookedFmKg, 600);
+  assert.ok(empty.warnings.some((w) => w.code === 'noStock'));
+});
+
+test('Tagesverbrauch der Zufütterung wird anteilig über den Tag gebucht (Einlagerung und Inventur mitten am Tag)', () => {
+  const mk = (eid, type, at, payload) => makeEvent({ id: eid, type, deviceId: 'd', occurredAt: at, recordedAt: at, payload });
+  const mlf = { mlf: { id: 'mlf', name: 'MLF', dmFraction: 0.88 } };
+  // 29.11. in Berlin: 28.11. 23:00 bis 29.11. 23:00 UTC. Charge um 05:00 UTC (6 h nach Tagesbeginn), Inventur um 17:00 UTC
+  const events = [
+    mk('b1', EVENT_TYPES.batchStored, '2026-11-29T05:00:00.000Z', { feedId: 'mlf', storageId: 'fs1', fmKg: 9000 }),
+    mk('u1', EVENT_TYPES.supplementConsumed, '2026-11-30T07:00:00.000Z', { feedId: 'mlf', from: '2026-11-29', to: '2026-11-29', fmKg: 240 }),
+    mk('i1', EVENT_TYPES.inventoryCounted, '2026-11-29T17:00:00.000Z', { batchId: 'b1', fmKg: 8880 }),
+  ];
+  // Zum Stand der Inventur sind 12 von 24 Stunden mit Charge vergangen: 120 kg, Inventur passt genau
+  const s = computeStock(events, { feeds: mlf, storages, asOf: '2026-11-30T08:00:00.000Z' });
+  close(s.inventoryLog[0].diffFmKg, 0);
+  // 6 h vor der Charge: Altbestand; 6 h nach der Inventur: von der Charge
+  close(s.feeds.mlf.preStockFmKg, 60);
+  close(s.batches.b1.remainingFmKg, 8880 - 60);
+  close(s.feeds.mlf.usage.totalFmKg, 240);
 });
