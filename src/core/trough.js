@@ -10,6 +10,28 @@ import { feedingGroupShares } from './unloading.js';
 
 const EPS = 1e-9;
 
+/** Schnellwahl für Reste in Anteilen des Gefütterten */
+export const REST_PERCENT_STEPS = Object.freeze([0.01, 0.02, 0.03, 0.05]);
+
+/** Unter diesem Anteil des Gefütterten sind Reste nicht mehr essbar (Steine, Erde): zählen als keine Reste */
+export const NEGLIGIBLE_REST_SHARE = 0.01;
+
+/**
+ * Sind die Reste so wenig, dass sie als keine Reste zählen? @param {{fedFmKg?:number}} q @param {number} fmKg
+ */
+export function negligibleRest(q, fmKg) {
+  return (q.fedFmKg ?? 0) > EPS && fmKg < (q.fedFmKg ?? 0) * NEGLIGIBLE_REST_SHARE - EPS;
+}
+
+/** Gefütterte FM der Gruppe bei einer Fütterung (Anteil; Ballen: die ganze Vorlage) @param {any} p @param {string} [groupId] */
+function fedFmOf(p, groupId) {
+  const carried = (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);
+  const total = (p.totals?.actualFmKg ?? 0) + carried;
+  if (!groupId || p.baleFeeding) return total;
+  const sh = feedingGroupShares(p).find((g) => g.groupId === groupId);
+  return total * (sh?.share ?? 1);
+}
+
 export const TROUGH_ACTIONS = /** @type {const} */ (['leave', 'discard', 'store', 'transfer']);
 
 /**
@@ -55,6 +77,7 @@ export function troughQuestion(events, groupId) {
     components: comp.components,
     // Schon bei der letzten Fütterung im Trog gelassen: zweimal hintereinander ist schlecht für die Futterhygiene
     leftLastTime: of(last)?.action === 'leave' && of(last).fmKg > EPS,
+    fedFmKg: fedFmOf(last.payload, groupId),
     ...lastChoice(feedings, of),
   };
 }
@@ -72,7 +95,7 @@ export function baleRestQuestion(events, groupIds) {
   const comp = restComposition(last.payload);
   return {
     previousFeedingId: last.event.id, previousAt: last.payload.completedAt ?? last.occurredAt,
-    dmFraction: comp.dmFraction, components: comp.components, leftLastTime: false,
+    dmFraction: comp.dmFraction, components: comp.components, leftLastTime: false, fedFmKg: fedFmOf(last.payload),
     ...lastChoice(feedings.filter((f) => f.payload.baleFeeding && has(f.payload)), (f) => f.payload.trough),
   };
 }

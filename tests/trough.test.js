@@ -252,3 +252,20 @@ test('Mitgefütterte Reste ins Zwischenlager: Posten „Futterreste Jungrinder�
   assert.equal(lot?.fmKg, 40);
   assert.ok(Object.values(restFeeds([f1, f2], { feedGroup: { 'g-jung': { id: 'g-jung', name: 'Jungrinder' }, 'g-lakt': { id: 'g-lakt', name: 'Laktierende' } }, ration: {} })).some((f) => f.name === 'Futterreste Jungrinder'));
 });
+
+import { negligibleRest, REST_PERCENT_STEPS } from '../src/core/index.js';
+
+test('Reste in % des Gefütterten: Grundlage je Gruppe, unter 1 % zählt als keine Reste', () => {
+  const f1 = coFeeding(27);
+  const fm = f1.payload.totals.actualFmKg;
+  close(troughQuestion([f1], 'g-lakt').fedFmKg, fm * 3000 / 3500);
+  close(troughQuestion([f1], 'g-jung').fedFmKg, fm * 500 / 3500);
+  const q = troughQuestion([feeding(27)], 'g-lakt');
+  close(q.fedFmKg, fm);
+  assert.equal(negligibleRest(q, fm * 0.009), true);
+  assert.equal(negligibleRest(q, fm * 0.01), false);
+  assert.equal(negligibleRest({ fedFmKg: 0 }, 5), false);
+  assert.deepEqual(REST_PERCENT_STEPS, [0.01, 0.02, 0.03, 0.05]);
+  const b = baleRestQuestion([bullFeeding(27)], ['g-bulle']);
+  close(b.fedFmKg, 300);
+});

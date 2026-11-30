@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -105,7 +105,7 @@ export async function saveBaleFeeding() {
   /** @type {any} */
   let trough;
   if (q && r.none === undefined) problems.push('Bitte angeben, ob von der letzten Vorlage Reste da sind.');
-  else if (q && r.none === false) {
+  else if (q && r.none === false && !negligibleRest(q, r.fmKg)) {
     trough = troughEntry(q, { fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId });
     problems.push(...validateTroughEntry(trough, { storages: state.master.storage, groups: state.master.feedGroup, groupId: groups[0]?.groupId }));
     if (trough.action === 'transfer' && d.groupIds.includes(trough.targetGroupId)) problems.push('Die Reste können nicht an eine der gewählten Gruppen gehen.');

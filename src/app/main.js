@@ -47,6 +47,7 @@ import {
   groupFeedingStatus,
   isBaleRation,
   baleRestQuestion,
+  negligibleRest,
   stepTargets,
   masterDataConflicts,
   feedRanges,
@@ -1274,9 +1275,12 @@ function handle(el) {
       let result = null;
       if (!(action === 'trough-none' || (v.draft.fmKg === 0 && !v.draft.action))) {
         const entry = troughEntry(v.question, { fmKg: v.draft.fmKg, weighed: !!v.draft.weighed, action: v.draft.action, storageId: v.draft.storageId, targetGroupId: v.draft.targetGroupId });
-        const problems = validateTroughEntry(entry, { storages: state.master.storage, groups: state.master.feedGroup, groupId: v.groupId });
-        if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-        result = entry.fmKg > 0 ? entry : null;
+        // Unter 1 % des Gefütterten: nichts Essbares mehr, zählt als keine Reste
+        if (!negligibleRest(v.question, v.draft.fmKg)) {
+          const problems = validateTroughEntry(entry, { storages: state.master.storage, groups: state.master.feedGroup, groupId: v.groupId });
+          if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+          result = entry.fmKg > 0 ? entry : null;
+        }
       }
       if (v.groupId === state.setup.groupId) state.setup.trough = result;
       else (state.setup.coTroughs ??= {})[v.groupId] = result ? { groupId: v.groupId, groupName: state.master.feedGroup[v.groupId]?.name, ...result } : null;
@@ -1904,7 +1908,7 @@ function renderView() {
     // Schon gezählte Ballen bleiben sichtbar, auch wenn die Gruppenauswahl sie nicht mehr zulässt
     const batches = v.draft.showAll ? [...shown, ...hidden] : [...shown, ...hidden.filter((b) => (v.draft.counts[b.batchId] ?? 0) > 0)];
     const rq = baleRestQuestion(state.events, v.draft.groupIds);
-    const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt,
+    const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt, fedFmKg: rq.fedFmKg,
       groupName: v.draft.groupIds.map((/** @type {string} */ id) => state.master.feedGroup[id]?.name).filter(Boolean).join(', '),
       targets: activeEntities(state.master.feedGroup).filter((g) => !v.draft.groupIds.includes(g.id)) }) : '';
     return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems, restHtml });
@@ -1919,7 +1923,7 @@ function renderView() {
     return renderSiloCheck(v.draft, siloCheckInfo(v));
   }
   if (v?.kind === 'trough') {
-    return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[v.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, leftLastTime: v.question.leftLastTime,
+    return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[v.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, fedFmKg: v.question.fedFmKg, leftLastTime: v.question.leftLastTime,
       coFed: v.groupId !== state.setup.groupId, temporaryStorages: temporaryStorages(), targets: activeEntities(state.master.feedGroup).filter((g) => g.id !== v.groupId), problems: v.problems });
   }
   if (v?.kind === 'wagon-start') {

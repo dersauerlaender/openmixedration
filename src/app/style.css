@@ -561,3 +561,5 @@ button.mini-row { width: 100%; background: none; border: 0; border-top: 1px soli
 .spark[data-action] { cursor: pointer; }
 .more-groups { margin-top: 6px; }
 .more-groups summary { cursor: pointer; padding: 8px 0; color: var(--muted); }
+.rest-pct button { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.15; }
+.rest-pct button span { opacity: .8; }

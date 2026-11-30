@@ -223,7 +223,8 @@ von Hand gesetzt vor eingelagert ÷ Stückzahl; der TS-Gehalt kommt von der Char
 
 **Futterreste** (Stand 29.11.2026): Beim Start einer Beladung fragt die App nach den Resten seit der letzten
 Mischfütterung dieser Gruppe: „Keine Reste“ oder Menge in kg FM (Schnellwahl 50–300 kg), geschätzt oder gewogen,
-und was damit passiert:
+und was damit passiert. Schnellwahl auch in % der zuletzt gefütterten FM dieser Gruppe (1, 2, 3, 5 %, mit kg);
+unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig sind (Stand 30.11.2026):
 - **Im Trog lassen:** Das Soll der Hauptgruppe wird um die TM der Reste gekürzt, alle Futtermittel anteilig.
   Zweimal hintereinander im Trog gelassen gibt bei der Abfrage eine Warnung (Futterhygiene).
 - **Entnehmen, verwerfen:** zählt als Verlust („Futterreste verworfen“).
