@@ -113,7 +113,7 @@ function renderChart(r, kind, selected, dual) {
 /**
  * @param {any} a Zustand der Analyse
  * @param {{result: ReturnType<typeof import('../core/analysis.js').analysisSeries>|null, problems:string[], metrics: readonly any[], groups:{id:string, name:string}[],
- *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, views:{id:string, name:string}[]}} info
+ *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, scoops?: ReturnType<typeof import('../core/analysis.js').scoopStats>, views:{id:string, name:string}[]}} info
  */
 export function renderAnalysis(a, info) {
   const chip = (/** @type {string} */ action, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
@@ -167,7 +167,27 @@ export function renderAnalysis(a, info) {
       ${table}
       <button class="secondary big" data-action="analysis-csv">CSV exportieren</button>
     </section>` : ''}
-    ${renderLoadingStats(info.stats)}`;
+    ${renderLoadingStats(info.stats)}
+    ${info.scoops ? renderScoopStats(info.scoops) : ''}`;
+}
+
+/** Zeit als m:ss @param {number|null} sec */
+const mmss = (sec) => (sec === null ? '–' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
+
+/** @param {ReturnType<typeof import('../core/analysis.js').scoopStats>} s */
+function renderScoopStats(s) {
+  if (!s.scoops) return '';
+  const kg = (/** @type {number|null} */ x) => (x === null ? '–' : nf(0).format(x));
+  const rows = s.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${f.scoops} Schaufeln · Ø ${nf(1).format(f.scoopsPerLoading)} je Beladung${f.topUps ? ` · ${f.topUps}× nachgelegt` : ''}</span></td>
+      <td class="num">${kg(f.meanFullKg ?? f.meanKg)}<br><span class="muted small">Ø ${kg(f.meanKg)}</span></td>
+      <td class="num">${kg(f.maxKg)}</td>
+      <td class="num">${mmss(f.meanSeconds)}<br><span class="muted small">${f.kgPerMinute === null ? '' : `${kg(f.kgPerMinute)} kg/min`}</span></td></tr>`).join('');
+  return `<section class="card">
+    <h2>Schaufeln</h2>
+    <p class="muted small">${s.scoops} Schaufeln in ${s.feedings} Fütterungen.</p>
+    <table class="summary compact"><thead><tr><th>Futtermittel</th><th class="num">volle kg</th><th class="num">max kg</th><th class="num">Zeit</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted small">„volle kg“: mittleres Gewicht ohne Nachlegen (letzte Schaufel eines Schritts unter der Hälfte der größten), darunter der Mittelwert aller Schaufeln. „Zeit“: im Mittel je Schaufel, gemessen ab der vorigen Eingabe oder Bestätigung; Abstände über 20 Minuten gelten als Pause. Feinwaage zählt nicht.</p>
+  </section>`;
 }
 
 /** @param {ReturnType<typeof import('../core/analysis.js').loadingStats>} s */

@@ -1,7 +1,7 @@
 // Freie Analyse: Werte je Fütterung oder je Tag, Achsen nach Einheit, CSV; Beladestatistik je Futtermittel
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, ANALYSIS_METRICS, analysisSeries, validateAnalysis, analysisCsv, loadingStats } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, ANALYSIS_METRICS, analysisSeries, validateAnalysis, analysisCsv, loadingStats, scoopStats } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -112,4 +112,44 @@ test('Gespeicherte Ansicht: relativer Zeitraum bleibt relativ, feste Daten bleib
   assert.deepEqual(validateAnalysisView({ name: 'Genauigkeit', config: rel }), []);
   assert.equal(validateAnalysisView({ name: ' ', config: rel }).length, 1);
   assert.equal(validateAnalysisView({ name: 'x', config: { ...rel, series: [] } }).length, 1);
+});
+
+test('scoopStats: je Futtermittel Schaufeln, Gewicht (Ø, volle, höchstes) und Zeit je Schaufel', () => {
+  const t = (min, sec = 0) => new Date(Date.parse('2026-11-25T06:00:00.000Z') + (min * 60 + sec) * 1000).toISOString();
+  const r = (at, fmKg, kind = 'scale') => ({ id: id(), at, kind, fmKg });
+  const f = ev(EVENT_TYPES.feedingCompleted, t(40), {
+    groupId: 'kuehe', startedAt: t(0), completedAt: t(40), hours: 24,
+    feeds: { gras: { name: 'Gras' }, ps: { name: 'Schnitzel' }, min: { name: 'Mineral' } },
+    items: [{ itemId: 'i-gras', feedId: 'gras' }, { itemId: 'i-ps', feedId: 'ps' }, { itemId: 'i-min', feedId: 'min' }],
+    steps: [
+      // Anweisung zuerst: die erste Schaufel zählt ab der Bestätigung
+      { stepId: 'a', kind: 'instruction', confirmedAt: t(2) },
+      // Gras: 3 volle Schaufeln und ein Nachlegen (unter der Hälfte der größten)
+      { stepId: 's1', kind: 'load', itemId: 'i-gras', readings: [r(t(5), 860), r(t(8, 20), 925), r(t(11, 25), 860), r(t(12, 25), 35)] },
+      // Feinwaage zählt nicht als Schaufel
+      { stepId: 's2', kind: 'load', itemId: 'i-min', readings: [r(t(14), 3.5, 'direct')] },
+      // Schnitzel: Pause über 20 Minuten zählt nicht als Schaufelzeit
+      { stepId: 's3', kind: 'load', itemId: 'i-ps', readings: [r(t(38), 450), r(t(40), 420)] },
+    ],
+  });
+  const ballen = ev(EVENT_TYPES.feedingCompleted, t(50), { groupId: 'kuehe', baleFeeding: true, openEnded: true, steps: [{ stepId: 'b', kind: 'load', itemId: 'x', readings: [r(t(50), 900, 'direct')] }] });
+  const s = scoopStats([f, ballen], { from: '2026-11-25', to: '2026-11-25' });
+  assert.equal(s.feedings, 1);
+  assert.equal(s.scoops, 6);
+  const gras = s.feeds.find((x) => x.feedId === 'gras');
+  assert.equal(gras.name, 'Gras');
+  assert.equal(gras.scoops, 4);
+  assert.equal(gras.loadings, 1);
+  close(gras.meanKg, (860 + 925 + 860 + 35) / 4);
+  close(gras.meanFullKg, (860 + 925 + 860) / 3);
+  assert.equal(gras.maxKg, 925);
+  assert.equal(gras.topUps, 1);
+  // Zeiten: 3:00 (ab Bestätigung), 3:20, 3:05, 1:00
+  close(gras.meanSeconds, (180 + 200 + 185 + 60) / 4);
+  close(gras.kgPerMinute, 2680 / ((180 + 200 + 185 + 60) / 60));
+  const ps = s.feeds.find((x) => x.feedId === 'ps');
+  assert.equal(ps.scoops, 2);
+  close(ps.meanSeconds, 120); // die erste Schaufel nach der Pause hat keine Zeit
+  assert.equal(ps.timedScoops, 1);
+  assert.ok(!s.feeds.some((x) => x.feedId === 'min'));
 });

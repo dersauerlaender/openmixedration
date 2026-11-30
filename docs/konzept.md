@@ -470,6 +470,11 @@ sind gestrichelt. **Ansichten:** Einstellungen lassen sich unter einem Namen spe
 kommen per Abgleich auf alle Geräte); eine Schnellwahl wie „30 Tage“ bleibt relativ zum Tag des Öffnens.
 **Beladestatistik:** je Futtermittel Anzahl, mittlere Abweichung mit Vorzeichen und als Betrag, Anteil der
 Beladungen höchstens 3 % daneben; mittlere Beladedauer.
+**Schaufeln** (Verlauf → Analyse, unter der Beladestatistik): je Futtermittel Anzahl der Schaufeln und je Beladung,
+mittleres Gewicht als volle Schaufel und über alle, höchstes Gewicht, Zeit je Schaufel und kg je Minute. Eine Schaufel
+ist eine Waagen-Eingabe mit Zunahme (Feinwaage zählt nicht). Die letzte Schaufel eines Schritts unter der Hälfte der
+größten gilt als Nachlegen. Die Zeit läuft ab der vorigen Eingabe, dem Start oder der Bestätigung eines Anweisungs- oder
+Zeitschritts; Abstände über 20 Minuten sind Pause und zählen nicht.
 
 **Festgelegte Details der Auswertung** (Stand 28.11.2026):
 

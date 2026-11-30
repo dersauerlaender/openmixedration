@@ -219,6 +219,70 @@ export function loadingStats(events, { from, to, groupId, grades }) {
   };
 }
 
+/** Längere Abstände zwischen zwei Schaufeln sind eine Pause und zählen nicht als Schaufelzeit */
+export const SCOOP_PAUSE_SECONDS = 20 * 60;
+
+/**
+ * Schaufel-Statistik eines Zeitraums (Fütterungen mit Mischwagen): je Futtermittel Anzahl der Schaufeln, Gewicht im
+ * Mittel, als volle Schaufel und höchstes, Zeit je Schaufel und kg je Minute. Eine Schaufel ist eine Waagen-Eingabe mit
+ * Zunahme; Feinwaage zählt nicht. Die letzte Schaufel eines Schritts unter der Hälfte der größten ist Nachlegen und
+ * zählt nicht als volle Schaufel. Die Zeit einer Schaufel reicht von der vorigen Eingabe, dem Start oder der
+ * Bestätigung eines Anweisungs- oder Zeitschritts davor; über 20 Minuten gilt als Pause.
+ * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string}} options
+ */
+export function scoopStats(events, { from, to, groupId }) {
+  const feedings = effectiveFeedings(events).filter((f) => {
+    const d = localDate(Date.parse(f.occurredAt));
+    return d >= from && d <= to && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded && !f.payload.baleFeeding;
+  });
+  /** @type {Map<string, {feedId:string, name:string, kgs:number[], full:number[], topUps:number, loadings:number, seconds:number[], timedKg:number}>} */
+  const byFeed = new Map();
+  let scoops = 0;
+  for (const f of feedings) {
+    const p = f.payload;
+    const itemFeed = new Map((p.items ?? []).map((/** @type {any} */ i) => [i.itemId, i.feedId]));
+    // Zeitmarken, ab denen die nächste Schaufel zählt: Start, Bestätigung von Anweisungen und Zeitschritten
+    // und Feinwaage-Eingaben
+    const marks = [p.startedAt, ...(p.steps ?? []).flatMap((/** @type {any} */ s) => [s.confirmedAt, s.stoppedAt, ...(s.readings ?? []).filter((/** @type {any} */ r) => r.kind === 'direct').map((/** @type {any} */ r) => r.at)])]
+      .filter(Boolean).map((x) => Date.parse(x));
+    let last = -Infinity;
+    const loads = (p.steps ?? []).filter((/** @type {any} */ s) => s.kind === 'load');
+    for (const s of loads) {
+      const list = (s.readings ?? []).filter((/** @type {any} */ r) => (r.kind ?? 'scale') === 'scale' && r.fmKg > 0 && r.at);
+      if (!list.length) continue;
+      const feedId = list[0].feedId ?? itemFeed.get(s.itemId);
+      if (!feedId || String(feedId).startsWith('@')) continue;
+      const x = byFeed.get(feedId) ?? { feedId, name: p.feeds?.[feedId]?.name ?? feedId, kgs: [], full: [], topUps: 0, loadings: 0, seconds: [], timedKg: 0 };
+      x.loadings += 1;
+      const biggest = Math.max(...list.map((/** @type {any} */ r) => r.fmKg));
+      for (const [i, r] of list.entries()) {
+        const at = Date.parse(r.at);
+        const since = Math.max(last, ...marks.filter((m) => m <= at));
+        const sec = (at - since) / 1000;
+        if (Number.isFinite(sec) && sec > 0 && sec <= SCOOP_PAUSE_SECONDS) { x.seconds.push(sec); x.timedKg += r.fmKg; }
+        last = at;
+        x.kgs.push(r.fmKg);
+        scoops += 1;
+        if (i === list.length - 1 && list.length > 1 && r.fmKg < biggest / 2) x.topUps += 1;
+        else x.full.push(r.fmKg);
+      }
+      byFeed.set(feedId, x);
+    }
+  }
+  const mean = (/** @type {number[]} */ xs) => (xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null);
+  const sum = (/** @type {number[]} */ xs) => xs.reduce((a, v) => a + v, 0);
+  return {
+    feedings: feedings.length,
+    scoops,
+    feeds: [...byFeed.values()].map((x) => ({
+      feedId: x.feedId, name: x.name, scoops: x.kgs.length, loadings: x.loadings, scoopsPerLoading: x.kgs.length / x.loadings,
+      meanKg: /** @type {number} */ (mean(x.kgs)), meanFullKg: mean(x.full), maxKg: Math.max(...x.kgs), topUps: x.topUps,
+      timedScoops: x.seconds.length, meanSeconds: mean(x.seconds),
+      kgPerMinute: x.seconds.length ? x.timedKg / (sum(x.seconds) / 60) : null,
+    })).sort((a, b) => b.scoops - a.scoops || a.name.localeCompare(b.name)),
+  };
+}
+
 /**
  * Einstellungen einer Analyse zum Speichern als Ansicht: Schnellwahl bleibt relativ (z. B. „30 Tage“ bis heute),
  * sonst feste Daten. Auswahl im Diagramm gehört nicht dazu.

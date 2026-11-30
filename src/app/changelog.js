@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.52.0', date: '2026-11-30', items: [
+    'Analyse: neue Auswertung „Schaufeln“ je Futtermittel mit Anzahl, Gewicht (volle Schaufel, Mittel, höchstes), Zeit je Schaufel und kg je Minute.',
+  ] },
   { version: '0.51.0', date: '2026-11-30', items: [
     'Reichweitensimulation im Lager unter „Rechnung · Simulation ›“: Verbrauch in % und/oder kg je Tag ändern und sehen, wie lange es reicht, oder ein Datum wählen und sehen, wie viel je Tag dafür höchstens verbraucht werden darf.',
   ] },
