@@ -230,6 +230,18 @@ und was damit passiert:
 - **Entnehmen ins Zwischenlager:** Posten „Futterreste <Gruppe>“, wie ein Rest aus dem Wagen: in einer Ration als
   Position einsetzen, bei einer Gruppe füttern oder später verwerfen. Ein Rest aus dem Wagen (Teilmischung) trägt
   dagegen den Namen seiner Ration.
+- **An andere Gruppe verfüttern** (Stand 30.11.2026, z. B. Reste der Laktierenden und Kälber an den Bullen, Reste
+  der Rinder jung an die Rinder alt): zählt bei der Herkunftsgruppe als nicht gefressen und bei der Ziel-Gruppe als
+  gefressen, zugerechnet ihrer zu dem Zeitpunkt laufenden Fütterung; kein Verlust und keine Lagerbuchung.
+Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
+gespeichert).
+
+**Reste beim Ballenvorlegen** (Stand 30.11.2026): Gab es für eine der gewählten Gruppen schon eine Vorlage, fragt
+das Formular nach Resten am Futterplatz: „Keine Reste“ oder Menge mit „Am Futterplatz lassen“, „Entnehmen,
+verwerfen“ oder „An andere Gruppe verfüttern“; ohne Angabe lässt es sich nicht speichern. Die Reste gelten für die
+ganze Vorlage (Anteil der Hauptgruppe in der Aufnahme); zweimal liegen gelassen gibt keine Warnung, das ist bei
+Ballen üblich. Das Formular zeigt nur Gruppen mit gültiger Ballen-Ration, die übrigen eingeklappt mit „Ballen-Ration
+anlegen“.
 
 Die Angabe gehört zur neuen Fütterung (`trough`) und wird erst mit ihr gespeichert; wird die Beladung abgebrochen,
 fragt die App beim nächsten Start erneut. TS-Gehalt und Zusammensetzung der Reste sind die der letzten Mischung.

@@ -143,8 +143,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.body.innerText.includes('Futterreste bei Kühe?')", 'Frage nach Futterresten');
     await page.click('[data-action=trough-confirm]');
     await page.waitFor("document.body.innerText.includes('Bitte wählen, was mit den Futterresten passiert.')", 'Entscheidung ist Pflicht');
-    await page.click('[data-action=trough-kg][data-value="200"]');
-    await page.click('[data-action=trough-action][data-value=leave]');
+    await page.click('[data-action=rest-kg][data-value="200"]');
+    await page.click('[data-action=rest-action][data-value=leave]');
     await page.click('[data-action=trough-confirm]');
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'Beladung mit gekürztem Ziel');
     assert.ok((await goal()) < target1, 'Ziel um die Futterreste gekürzt');

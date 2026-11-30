@@ -46,6 +46,7 @@ import {
   periodPreset,
   groupFeedingStatus,
   isBaleRation,
+  baleRestQuestion,
   stepTargets,
   masterDataConflicts,
   feedRanges,
@@ -100,7 +101,7 @@ import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderEntry } from './journal-view.js';
 
-import { renderTroughQuestion } from './trough-view.js';
+import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult } from './silo-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
@@ -1173,7 +1174,7 @@ function handle(el) {
     case 'wagon-save': return saveWagonAction();
     case 'toggle-unload-order': return update(() => { /** @type {any} */ (state).unloadOrderOpen = !(/** @type {any} */ (state).unloadOrderOpen); });
     case 'unload-move': return moveUnloadGroup(el.dataset.group ?? '', /** @type {-1|1} */ (Number(el.dataset.dir)));
-    case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? ''));
+    case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? '', el.dataset.mode === 'bales' ? 'bales' : undefined));
     case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
     case 'save-ration': return saveRation();
     case 'ration-mode': return editDraft((d) => ({ ...d, mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
@@ -1238,7 +1239,8 @@ function handle(el) {
       // Futterreste im Trog seit der letzten Fütterung dieser Gruppe: zuerst fragen (einmal je Start)
       const q = state.setup.groupId ? troughQuestion(state.events, state.setup.groupId) : null;
       if (q && state.setup.trough === undefined && state.view?.kind !== 'trough') {
-        return update(() => openView({ kind: 'trough', question: q, draft: { weighed: false }, problems: [] }));
+        // Vorgabe: was beim letzten Mal mit den Resten dieser Gruppe passiert ist
+        return update(() => openView({ kind: 'trough', question: q, draft: { weighed: false, action: q.lastAction, targetGroupId: q.lastTargetGroupId }, problems: [] }));
       }
       return startAfterTrough();
     }
@@ -1254,15 +1256,19 @@ function handle(el) {
       if (v?.kind !== 'trough') return;
       if (action === 'trough-none' || (v.draft.fmKg === 0 && !v.draft.action)) state.setup.trough = null;
       else {
-        const entry = troughEntry(v.question, { fmKg: v.draft.fmKg, weighed: !!v.draft.weighed, action: v.draft.action, storageId: v.draft.storageId });
-        const problems = validateTroughEntry(entry, { storages: state.master.storage });
+        const entry = troughEntry(v.question, { fmKg: v.draft.fmKg, weighed: !!v.draft.weighed, action: v.draft.action, storageId: v.draft.storageId, targetGroupId: v.draft.targetGroupId });
+        const problems = validateTroughEntry(entry, { storages: state.master.storage, groups: state.master.feedGroup, groupId: state.setup.groupId });
         if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
         state.setup.trough = entry.fmKg > 0 ? entry : null;
       }
       return startAfterTrough();
     }
-    case 'trough-kg': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'trough') v.draft.fmKg = Number(el.dataset.value); });
-    case 'trough-action': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'trough') v.draft.action = el.dataset.value; });
+    // Reste: auf der Trog-Seite im Entwurf selbst, im Ballenformular unter draft.rest
+    case 'rest-kg': return update(() => { const r = restDraft(); if (r) r.fmKg = Number(el.dataset.value); });
+    case 'rest-action': return update(() => { const r = restDraft(); if (r) r.action = el.dataset.value; });
+    case 'rest-target': return update(() => { const r = restDraft(); if (r) r.targetGroupId = el.dataset.value; });
+    case 'rest-none': return update(() => { const r = restDraft(); if (r) r.none = true; });
+    case 'rest-some': return update(() => { const r = restDraft(); if (r) r.none = false; });
   }
 
   const a = state.active;
@@ -1832,6 +1838,14 @@ function siloCheckInfo(v) {
     canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, today: todayLocal() };
 }
 
+/** Entwurf der Reste in der offenen Ansicht (Trog-Seite oder Ballenformular) */
+function restDraft() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind === 'trough') return v.draft;
+  if (v?.kind === 'bales') return (v.draft.rest ??= { weighed: false });
+  return null;
+}
+
 function renderView() {
   const v = state.view;
   // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
@@ -1869,7 +1883,11 @@ function renderView() {
     const { shown, hidden } = baleBatchesFor(v.draft.groupIds);
     // Schon gezählte Ballen bleiben sichtbar, auch wenn die Gruppenauswahl sie nicht mehr zulässt
     const batches = v.draft.showAll ? [...shown, ...hidden] : [...shown, ...hidden.filter((b) => (v.draft.counts[b.batchId] ?? 0) > 0)];
-    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems });
+    const rq = baleRestQuestion(state.events, v.draft.groupIds);
+    const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt,
+      groupName: v.draft.groupIds.map((/** @type {string} */ id) => state.master.feedGroup[id]?.name).filter(Boolean).join(', '),
+      targets: activeEntities(state.master.feedGroup).filter((g) => !v.draft.groupIds.includes(g.id)) }) : '';
+    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems, restHtml });
   }
   if (v?.kind === 'bale-count') {
     const stats = baleStats();
@@ -1882,7 +1900,7 @@ function renderView() {
   }
   if (v?.kind === 'trough') {
     return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[state.setup.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, leftLastTime: v.question.leftLastTime,
-      temporaryStorages: temporaryStorages(), problems: v.problems });
+      temporaryStorages: temporaryStorages(), targets: activeEntities(state.master.feedGroup).filter((g) => g.id !== state.setup.groupId), problems: v.problems });
   }
   if (v?.kind === 'wagon-start') {
     const rests = wagonContents(state.events);

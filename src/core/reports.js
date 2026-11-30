@@ -97,7 +97,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   const severityCounts = { excellent: 0, good: 0, fair: 0, poor: 0, bad: 0, none: 0 };
   // Futterreste im Trog: Aufnahme = Vorlage + im Trog gelassene der vorigen − Reste bei der nächsten (nur Hauptgruppe)
   const intakeOf = feedingIntake(events);
-  const intake = { refusedDmKg: 0, troughInDmKg: 0 };
+  const intake = { refusedDmKg: 0, troughInDmKg: 0, transferredDmKg: 0 };
 
   for (const e of feedings) {
     const p = e.payload;
@@ -158,9 +158,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       g.dmKg += basisDm * sh.share;
       if (sh.hours !== null) { g.animalDays += sh.animalCount * (sh.hours / 24); g.closedFmKg += basisFm * sh.share; g.closedDmKg += basisDm * sh.share; }
       const t = sh.groupId === p.groupId ? intakeOf[e.event.id] : undefined;
-      if (t && (t.refusedDmKg > EPS || t.troughInDmKg > EPS)) {
+      if (t && (t.refusedDmKg > EPS || t.troughInDmKg > EPS || t.transferInDmKg > EPS)) {
         const x = /** @type {any} */ (g);
-        x.troughAdjDmKg = (x.troughAdjDmKg ?? 0) + t.troughInDmKg - t.refusedDmKg;
+        x.troughAdjDmKg = (x.troughAdjDmKg ?? 0) + t.troughInDmKg + t.transferInDmKg - t.refusedDmKg;
         intake.refusedDmKg += t.refusedDmKg;
         intake.troughInDmKg += t.troughInDmKg;
       }
@@ -197,9 +197,10 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     const reason = e.payload.reason || 'ohne Grund';
     losses.byReason[reason] = (losses.byReason[reason] ?? 0) + e.payload.fmKg;
   }
-  // Verworfene Futterreste aus dem Trog
+  // Verworfene Futterreste aus dem Trog; an andere Gruppen gegebene zählen dort als gefressen
   for (const f of effectiveFeedings(events)) {
     const t = f.payload.trough;
+    if (t?.action === 'transfer' && t.dmKg > 0 && inPeriod(f)) intake.transferredDmKg += t.dmKg;
     if (t?.action !== 'discard' || !(t.fmKg > 0) || !inPeriod(f)) continue;
     losses.discardFmKg += t.fmKg;
     losses.byReason['Futterreste verworfen'] = (losses.byReason['Futterreste verworfen'] ?? 0) + t.fmKg;

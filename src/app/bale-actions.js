@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -77,7 +77,10 @@ export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
   const active = new Set(activeEntities(state.master.feedGroup).map((g) => g.id));
   const fromLast = (last?.groups ?? []).map((/** @type {any} */ g) => g.groupId).filter((/** @type {string} */ g) => active.has(g));
   const ids = groupIds ?? (fromLast.length ? fromLast : onDemandGroups().map((g) => g.id));
-  return { groupIds: ids, animals: {}, date: todayLocal(), time: hhmm(), counts: {}, weights: {}, discards: {} };
+  // Reste der letzten Vorlage: Vorgabe wie beim letzten Mal
+  const q = baleRestQuestion(state.events, ids);
+  return { groupIds: ids, animals: {}, date: todayLocal(), time: hhmm(), counts: {}, weights: {}, discards: {},
+    rest: { weighed: false, action: q?.lastAction === 'store' ? undefined : q?.lastAction, targetGroupId: q?.lastTargetGroupId } };
 }
 
 export async function saveBaleFeeding() {
@@ -96,6 +99,18 @@ export async function saveBaleFeeding() {
   const groups = d.groupIds.filter((/** @type {string} */ id) => state.master.feedGroup[id]).map((/** @type {string} */ id) => ({ groupId: id, groupName: state.master.feedGroup[id].name, animalCount: d.animals[id] ?? state.master.feedGroup[id].animalCount }));
   const input = { groups, lines };
   const problems = validateBaleFeeding(input);
+  // Reste der letzten Vorlage dieser Gruppen: Angabe nötig („Keine Reste“ oder Menge mit Entscheidung)
+  const q = baleRestQuestion(state.events, d.groupIds);
+  const r = d.rest ?? {};
+  /** @type {any} */
+  let trough;
+  if (q && r.none === undefined) problems.push('Bitte angeben, ob von der letzten Vorlage Reste da sind.');
+  else if (q && r.none === false) {
+    trough = troughEntry(q, { fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId });
+    problems.push(...validateTroughEntry(trough, { storages: state.master.storage, groups: state.master.feedGroup, groupId: groups[0]?.groupId }));
+    if (trough.action === 'transfer' && d.groupIds.includes(trough.targetGroupId)) problems.push('Die Reste können nicht an eine der gewählten Gruppen gehen.');
+    if (!(trough.fmKg > 0)) trough = undefined;
+  }
   for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(`${b.name}: Es sind nur noch ${String(b.remainingCount).replace('.', ',')} Ballen übrig.`);
   if (lines.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
@@ -112,6 +127,7 @@ export async function saveBaleFeeding() {
     }
     const ration = /** @type {any} */ (d.groupIds.map((/** @type {string} */ id) => rationOfGroup(id)).find(isBaleRation));
     const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7, rationName: ration?.name, rationId: ration && !ration.virtual ? ration.id : undefined });
+    if (trough) payload.trough = trough;
     await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
     for (const l of lines) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
     await reloadEvents();

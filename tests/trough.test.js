@@ -129,3 +129,63 @@ test('Auswertung: TM-Aufnahme je Gruppe mit Futterresten, verworfene Reste als V
   const plain = feedingReport([f1], { from: '2026-11-27', to: '2026-11-28', feeds });
   assert.equal(plain.byGroup['g-lakt'].intakeDmPerAnimalDay, null);
 });
+
+// Weitergabe an eine andere Gruppe (z. B. Reste der Laktierenden an den Bullen), letzte Wahl als Vorgabe,
+// Reste bei Ballen-Vorlagen
+import { baleRestQuestion, buildBaleFeedingPayload } from '../src/core/index.js';
+
+/** Fütterung des Bullen (eigene Vorlage) zur Stunde h am Tag d */
+function bullFeeding(d, h = 5, trough) {
+  const p = buildBaleFeedingPayload({ groups: [{ groupId: 'g-bulle', groupName: 'Bulle', animalCount: 1 }], completedAt: at(d, h), newId: id,
+    lines: [{ batchId: 'b1', feedId: 'heu', name: 'Heu', dmFraction: 0.85, count: 1, kgPerBale: 300 }] });
+  if (trough) p.trough = trough;
+  return makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: at(d, h), recordedAt: at(d, h), payload: p });
+}
+
+test('Futterreste an eine andere Gruppe: Ziel-Gruppe nötig; zählt als gefressen bei der Ziel-Gruppe, nicht als Verlust', async () => {
+  const { feedingReport } = await import('../src/core/index.js');
+  const groups = { 'g-lakt': { id: 'g-lakt', name: 'Laktierende' }, 'g-bulle': { id: 'g-bulle', name: 'Bulle' } };
+  const f1 = feeding(27);
+  const q = troughQuestion([f1], 'g-lakt');
+  const e = troughEntry(q, { fmKg: 100, weighed: false, action: 'transfer', targetGroupId: 'g-bulle' });
+  assert.equal(e.targetGroupId, 'g-bulle');
+  assert.deepEqual(validateTroughEntry(e, { storages, groups, groupId: 'g-lakt' }), []);
+  assert.match(validateTroughEntry({ ...e, targetGroupId: undefined }, { storages, groups, groupId: 'g-lakt' }).join(), /Gruppe/);
+  assert.match(validateTroughEntry({ ...e, targetGroupId: 'g-lakt' }, { storages, groups, groupId: 'g-lakt' }).join(), /andere Gruppe/);
+  const bull = bullFeeding(28, 5);
+  const f2 = feeding(28, e);
+  const r = feedingIntake([f1, bull, f2]);
+  close(r[f1.id].refusedDmKg, e.dmKg); // bei den Laktierenden abgezogen
+  close(r[bull.id].transferInDmKg, e.dmKg); // der laufenden Vorlage des Bullen zugerechnet
+  close(r[bull.id].intakeDmKg, bull.payload.totals.actualDmKg + e.dmKg);
+  const rep = feedingReport([f1, bull, f2], { from: '2026-11-27', to: '2026-11-28', feeds });
+  assert.equal(rep.losses.byReason['Futterreste verworfen'], undefined);
+  close(rep.intake.transferredDmKg, e.dmKg);
+});
+
+test('troughQuestion: letzte Entscheidung und Ziel-Gruppe dieser Gruppe als Vorgabe', () => {
+  const f1 = feeding(27);
+  const q1 = troughQuestion([f1], 'g-lakt');
+  assert.equal(q1.lastAction, undefined);
+  const f2 = feeding(28, troughEntry(q1, { fmKg: 80, weighed: false, action: 'transfer', targetGroupId: 'g-bulle' }));
+  const f3 = feeding(29, null); // keine Reste: ändert die Vorgabe nicht
+  const q = troughQuestion([f1, f2, f3], 'g-lakt');
+  assert.equal(q.lastAction, 'transfer');
+  assert.equal(q.lastTargetGroupId, 'g-bulle');
+});
+
+test('baleRestQuestion: letzte Ballen-Vorlage einer der Gruppen, ohne Warnung bei zweimal gelassen', () => {
+  assert.equal(baleRestQuestion([feeding(27)], ['g-bulle']), null);
+  const b1 = bullFeeding(27);
+  const q = baleRestQuestion([feeding(27), b1], ['g-bulle', 'g-rinder']);
+  assert.equal(q.previousFeedingId, b1.id);
+  close(q.dmFraction, 0.85);
+  const b2 = bullFeeding(28, 5, troughEntry(q, { fmKg: 40, weighed: false, action: 'leave' }));
+  const q2 = baleRestQuestion([b1, b2], ['g-bulle']);
+  assert.equal(q2.leftLastTime, false); // Reste in der Raufe sind bei Ballen normal
+  assert.equal(q2.lastAction, 'leave');
+  // Bei Ballen: im Trog gelassen zählt zur neuen Vorlage, abgezogen von der vorigen
+  const r = feedingIntake([b1, b2]);
+  close(r[b1.id].refusedDmKg, 40 * 0.85);
+  close(r[b2.id].troughInDmKg, 40 * 0.85);
+});

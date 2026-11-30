@@ -9,7 +9,8 @@ import { allFeeds, currentStock, openView, rationOfGroup, state, todayLocal, upd
 import { applyGroupDefaults } from './start-setup.js';
 
 /** @param {string} groupId */
-export function newRationDraft(groupId) {
+/** @param {string} groupId @param {'bales'} [mode] Art vorgeben (z. B. aus dem Ballenformular) */
+export function newRationDraft(groupId, mode) {
   const current = rationOfGroup(groupId);
   /** @type {import('../core/types.js').Ration} */
   const draft = {
@@ -17,7 +18,7 @@ export function newRationDraft(groupId) {
     refusalAllowance: current?.refusalAllowance ?? 0, defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
     // Gruppe bekommt gerade Ballen frei: neue Ration gleicher Art vorschlagen
-    ...(isBaleRation(current) ? { mode: 'bales', baleFeeds: structuredClone(/** @type {any} */ (current).baleFeeds ?? []) } : {}),
+    ...(isBaleRation(current) ? { mode: 'bales', baleFeeds: structuredClone(/** @type {any} */ (current).baleFeeds ?? []) } : mode === 'bales' ? { mode: 'bales', baleFeeds: [] } : {}),
   };
   openView({ kind: 'ration', draft, problems: [] });
 }

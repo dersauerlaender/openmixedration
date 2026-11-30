@@ -19,7 +19,7 @@ const weightText = (/** @type {BaleBatchInfo} */ b) => `≈ ${formatKg(b.kgPerBa
  * Ballen vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf.
  * Keine Stunden: wie lange es reicht, ergibt sich aus der nächsten Vorlage.
  * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>}} draft
- * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, problems:string[]}} info
+ * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, problems:string[], restHtml?:string}} info
  */
 export function renderBaleFeedingForm(draft, info) {
   if (!info.batches.length && !info.hiddenCount) {
@@ -31,14 +31,20 @@ export function renderBaleFeedingForm(draft, info) {
   const disc = info.batches.reduce((s, b) => s + ((draft.counts[b.batchId] ?? 0) > 0 ? draft.discards[b.batchId] ?? 0 : 0), 0);
   const chosen = info.groups.filter((g) => draft.groupIds.includes(g.id));
   const animals = chosen.reduce((s, g) => s + (draft.animals[g.id] ?? g.animalCount), 0);
-  const groupRows = info.groups.map((g) => {
+  const groupRow = (/** @type {any} */ g) => {
     const on = draft.groupIds.includes(g.id);
     const n = draft.animals[g.id] ?? g.animalCount;
     return `<div class="cogroup ${on ? 'on' : ''}">
       <label class="check"><input type="checkbox" data-bale-group="${esc(g.id)}" ${on ? 'checked' : ''}> ${esc(g.name)}${on && animals > 0 ? ` <span class="hint">· ${Math.round((n / animals) * 100)} %</span>` : ''}</label>
       ${on ? `<div class="co-steppers"><span class="co-step"><button data-action="bale-animals-dec" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} verringern">−</button><output>${n}</output><button data-action="bale-animals-inc" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} erhöhen">+</button><span class="hint">Tiere</span></span></div>` : ''}
+      ${!g.onDemand ? `<button class="link small" data-action="new-ration" data-group="${esc(g.id)}" data-mode="bales">Ballen-Ration für ${esc(g.name)} anlegen</button>` : ''}
     </div>`;
-  }).join('');
+  };
+  // Gruppen mit gültiger Ballen-Ration; die übrigen eingeklappt (offen, wenn eine davon gewählt ist)
+  const baleGroups = info.groups.filter((g) => g.onDemand);
+  const others = info.groups.filter((g) => !g.onDemand);
+  const groupRows = (baleGroups.map(groupRow).join('') || '<p class="muted small">Noch keine Gruppe hat eine Ballen-Ration. Lege unten eine an oder wähle eine Gruppe ohne.</p>')
+    + (others.length ? `<details class="more-groups" ${others.some((g) => draft.groupIds.includes(g.id)) || !baleGroups.length ? 'open' : ''}><summary>Weitere Gruppen (ohne Ballen-Ration)</summary>${others.map(groupRow).join('')}</details>` : '');
   const rows = info.batches.map((b) => {
     const n = draft.counts[b.batchId] ?? 0;
     return `<div class="cogroup ${n ? 'on' : ''}">
@@ -56,6 +62,7 @@ export function renderBaleFeedingForm(draft, info) {
     ${problemList(info.problems)}
     <div class="form">
       <div class="field cogroups"><span class="label">Gruppen (verteilt nach Tierzahl)</span>${groupRows}</div>
+      ${info.restHtml ?? ''}
       <div class="field cogroups"><span class="label">Ballen</span>${rows || '<p class="muted small">Die Rationen der gewählten Gruppen erlauben keine der vorhandenen Ballen.</p>'}
         ${info.hiddenCount ? `<button class="link small" data-action="bale-show-all">${info.hiddenCount} weitere Ballen zeigen (nicht in der Ration)</button>` : ''}</div>
       <div class="two">

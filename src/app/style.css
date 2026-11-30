@@ -559,3 +559,5 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .news li { margin: 3px 0; }
 button.mini-row { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 0; }
 .spark[data-action] { cursor: pointer; }
+.more-groups { margin-top: 6px; }
+.more-groups summary { cursor: pointer; padding: 8px 0; color: var(--muted); }

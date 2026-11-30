@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.45.0', date: '2026-11-30', items: [
+    'Ballen vorlegen fragt nach Resten der letzten Vorlage: liegen lassen, verwerfen oder an eine andere Gruppe verfüttern.',
+    'Futterreste lassen sich an eine andere Gruppe verfüttern (z. B. Reste der Laktierenden an den Bullen); zählt dort als gefressen. Die letzte Wahl wird vorgeschlagen.',
+    'Ballen vorlegen zeigt nur Gruppen mit Ballen-Ration; die übrigen eingeklappt, mit „Ballen-Ration anlegen“.',
+  ] },
   { version: '0.44.2', date: '2026-11-29', items: [
     'Die Zurück-Geste in Lager, Verlauf oder Stammdaten führt zur Startseite, statt die App neu zu laden.',
   ] },
