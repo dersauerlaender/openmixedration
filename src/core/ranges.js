@@ -121,7 +121,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const b = baleInfo[feedId];
     const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
     const baleRange = b ? { remainingCount: b.remainingCount, perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } : undefined;
-    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, ...(basis === 'actual' ? { useDays: s?.useDays } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}) };
+    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}) };
   });
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }

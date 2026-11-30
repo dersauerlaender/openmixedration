@@ -76,12 +76,14 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
     const perDay = r.bales?.perDay ?? 0;
     const baleText = r.bales ? `${r.bales.remainingCount} Ballen${perDay > 0 ? ` · ${perDay >= 1 ? `≈ ${num(Math.round(perDay * 10) / 10)} Ballen/Tag` : `≈ 1 Ballen alle ${num(Math.round((r.bales.daysPerBale ?? 0) * 10) / 10)} Tage`}` : ''}` : '';
-    const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, ${r.useDays === 1 ? '1 Tag' : `${r.useDays ?? 7} Tage`}`
+    const ud = Math.round((r.useDays ?? 7) * 10) / 10;
+    const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, über ${ud === 1 ? '1 Tag' : `${num(ud)} Tage`}`
       : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}`
         : 'Verbrauch unbekannt (Kategorie-Position)';
     return `<div class="range-row">
       <span>${esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span>${baleText ? `<br><span class="muted small">${esc(baleText)}</span>` : ''}${supplementFeeds.has(r.feedId) ? `<br><button class="link small" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}</span>
-      <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span></span>
+      <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span>
+        <br><button class="link small" data-action="range-detail" data-feed="${esc(r.feedId)}">Rechnung ›</button></span>
     </div>`;
   }).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}

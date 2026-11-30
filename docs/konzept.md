@@ -410,7 +410,10 @@ sich später ändern, die Kosten rechnen sich dann neu.
   Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.
 - Reichweite je Futtermittel (nicht je Silo, weil ein Silo mehrere Futtermittel enthalten kann): für alle
   Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Verbrauch = Entnahmen der letzten 7 Tage,
-  geteilt durch die Tage seit der ersten Entnahme in diesem Zeitraum (höchstens 7). Ohne Verbrauch gilt der Plan
+  geteilt durch die Zeit, für die sie reichen (Stand 30.11.2026): von der ersten Entnahme bis zum Ende der letzten.
+  Eine Fütterung reicht für ihre Stunden, Ballen nach Bedarf bis jetzt, Zufütterung bis zum Ende ihres
+  Tagesabschnitts; mindestens bis jetzt, höchstens 7 Tage. Verwurf und Inventurdifferenzen zählen nicht als
+  Verbrauch. „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
   aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.
   Daraus „reicht ca. x Tage“ und „leer am“.
 - Stornierte Einlagerungen, Fütterungen und Einträge zählen nicht. Ein Lagerort mit Bestand lässt sich nicht

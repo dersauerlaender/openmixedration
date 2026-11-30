@@ -264,3 +264,30 @@ test('Entnahmen je Lagerort mit TM: TS der Fütterung, sonst der Charge oder des
     ev(EVENT_TYPES.discardRecorded, day(4), { feedId: 'gras', storageId: 'fs1', fmKg: 100, reason: 'Schimmel' })], { feeds, storages, asOf: day(5) });
   assert.deepEqual(s.withdrawals.fs1.map((w) => [w.at, w.fmKg, Math.round(w.dmKg)]), [[day(2, 7), 1000, 350], [day(3, 7), 1000, 300], [day(4), 100, 30]]);
 });
+
+test('Reichweite: eine Fütterung reicht für ihre Stunden – die heutige zählt nicht als schon verbrauchter Tag', () => {
+  const f = (at, hours, kg) => ev(EVENT_TYPES.feedingCompleted, at, { hours, items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: kg }] }], totals: {} });
+  // Wie bei Christian: 29.11. 07:43 für 23 h, 30.11. 07:24 für 24 h, Stand 30.11. 07:27
+  const events = [stored('b1', 1, 'gras', 'fs1', 5000), f('2026-11-29T07:43:00.000Z', 23, 235), f('2026-11-30T07:24:00.000Z', 24, 245)];
+  const s = computeStock(events, { feeds, storages, asOf: '2026-11-30T07:27:00.000Z' });
+  const span = (Date.parse('2026-12-01T07:24:00.000Z') - Date.parse('2026-11-29T07:43:00.000Z')) / 86_400_000;
+  close(s.feeds.gras.usePerDayFmKg, 480 / span);
+  close(s.feeds.gras.useDays, span);
+  close(s.storages.fs1.usePerDayFmKg, 480 / span);
+  // Ballen nach Bedarf (ohne Stunden): reicht bis zum Stichtag
+  const bale = ev(EVENT_TYPES.feedingCompleted, '2026-11-28T10:36:00.000Z', { hours: null, openEnded: true, items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: 950 }] }], totals: {} });
+  const b = computeStock([stored('b1', 1, 'gras', 'fs1', 5000), bale], { feeds, storages, asOf: '2026-11-30T07:27:00.000Z' });
+  close(b.feeds.gras.usePerDayFmKg, 950 / ((Date.parse('2026-11-30T07:27:00.000Z') - Date.parse('2026-11-28T10:36:00.000Z')) / 86_400_000));
+});
+
+test('Rechnung zur Reichweite: Entnahmen im Zeitraum mit Art, Menge und wie lange sie reichen', () => {
+  const f = (at, hours, kg, eid) => ev(EVENT_TYPES.feedingCompleted, at, { hours, groupName: 'Kühe', items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: kg }] }], totals: {} }, eid);
+  const events = [stored('b1', 1, 'gras', 'fs1', 5000), f('2026-11-29T07:43:00.000Z', 23, 235, 'f1'), f('2026-11-30T07:24:00.000Z', 24, 245, 'f2')];
+  const s = computeStock(events, { feeds, storages, asOf: '2026-11-30T07:27:00.000Z' });
+  const u = s.feeds.gras.usage;
+  assert.deepEqual(u.entries.map((x) => [x.kind, x.eventId, x.fmKg, x.until]), [['feeding', 'f1', 235, '2026-11-30T06:43:00.000Z'], ['feeding', 'f2', 245, '2026-12-01T07:24:00.000Z']]);
+  assert.equal(u.from, '2026-11-29T07:43:00.000Z');
+  assert.equal(u.to, '2026-12-01T07:24:00.000Z');
+  close(u.totalFmKg, 480);
+  close(u.days, s.feeds.gras.useDays);
+});

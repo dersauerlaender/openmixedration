@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.46.2', date: '2026-11-30', items: [
+    'Reichweite: Der Verbrauch je Tag rechnet jetzt damit, dass eine Fütterung für ihre Stunden reicht. Vorher zählte die Fütterung von heute früh schon als verbraucht, der Verbrauch war bis doppelt so hoch.',
+    'Zufütterung zählt für ihren ganzen Tag, nicht als angebrochener weiterer Tag.',
+    'Neu im Lager: „Rechnung ›“ je Futtermittel mit allen Entnahmen, Zeitraum, Verbrauch je Tag und Reichweite.',
+  ] },
   { version: '0.46.1', date: '2026-11-30', items: [
     'Reste-Schnellwahl auch in % des Gefütterten (1, 2, 3, 5 %) mit den kg dazu.',
     'Reste unter 1 % des Gefütterten zählen als keine Reste (Steine, Erde).',

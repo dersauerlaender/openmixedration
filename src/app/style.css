@@ -431,7 +431,8 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 .manual-summary { min-height: 84px; }
 .manual-totals td { white-space: nowrap; padding: 6px 4px; font-size: 15px; }
 .range-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-.range-row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.range-row > span:first-child { flex: 1 1 auto; min-width: 0; }
+.range-row .num { text-align: right; font-variant-numeric: tabular-nums; flex: 0 1 auto; max-width: 50%; }
 
 /* TS-Messung */
 .dm-result { padding: 12px; border-radius: 10px; background: var(--bg); font-size: 18px; min-height: 52px; }

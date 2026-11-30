@@ -167,7 +167,12 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Lager: Abbuchung und Reichweite aus einem Tag
     await page.click('[data-tab=stock]');
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Lager');
-    assert.match(await page.evaluate('document.body.innerText'), /verbraucht, 1 Tag/);
+    assert.match(await page.evaluate('document.body.innerText'), /verbraucht, über 1 Tag/);
+    // Rechnung zur Reichweite als Unterseite
+    await page.click('[data-action=range-detail]');
+    await page.waitFor("document.body.innerText.includes('Verbrauch je Tag') && document.body.innerText.includes('Entnahmen der letzten Tage')", 'Rechnung zur Reichweite');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'zurück im Lager');
     assert.ok(!(await page.has('.card', 'Mineral Test')), 'ohne Lagerführung keine Reichweite');
 
     // Freie Analyse: Diagramm und Beladestatistik der Fütterung von heute, zweiter Wert mit eigener Einheit
