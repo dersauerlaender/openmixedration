@@ -3,7 +3,11 @@
 import { formatKg, formatTarget, formatKgRange, formatReading } from './format.js';
 import { localKey } from './settings.js';
 
-const SCALE_STEP = 5;
+import { thresholdsOf, toleranceAbove } from '../core/index.js';
+import { state } from './runtime.js';
+
+/** Waagenschritt der laufenden Beladung, sonst aus den Einstellungen */
+const scaleStep = () => state.active?.session?.scaleStep ?? thresholdsOf(state.master).scaleStepKg;
 const KEY = localKey('barLabel');
 
 /** Was links am Balken steht: 'rest' (Standard) oder 'ist' */
@@ -24,16 +28,17 @@ export function bar(v) {
   const top = Math.max(limit, v.ist) * 1.08 || 1;
   const pct = (/** @type {number} */ x) => `${Math.min(100, (x / top) * 100).toFixed(2)}%`;
   const over = v.ist > limit + 0.5;
-  // Deutlich drüber (mehr als 5 %) wird wie beim Vorschlag als Warnung gezeigt
-  const warn = v.ist > limit * 1.05 + 0.5;
+  // Deutlich drüber (mehr als die obere Toleranz) wird wie beim Vorschlag als Warnung gezeigt
+  const above = toleranceAbove(state.active?.session?.tolerance ?? thresholdsOf(state.master).load);
+  const warn = v.ist > limit * (1 + above) + 0.5;
   const band = v.min !== undefined && v.max !== undefined ? `<span class="bar-band" style="left:${pct(v.min)};width:calc(${pct(v.max)} - ${pct(v.min)})"></span>` : '';
-  const sollLabel = v.min !== undefined && v.max !== undefined ? formatKgRange(v.min, v.max) : formatTarget(v.soll, SCALE_STEP);
+  const sollLabel = v.min !== undefined && v.max !== undefined ? formatKgRange(v.min, v.max) : formatTarget(v.soll, scaleStep());
   const showIst = barLabelMode() === 'ist';
   const left = showIst
-    ? { cap: `Ist ${v.unit}`, val: formatTarget(v.ist, SCALE_STEP), cls: '' }
+    ? { cap: `Ist ${v.unit}`, val: formatTarget(v.ist, scaleStep()), cls: '' }
     : over
-      ? { cap: 'Über Soll', val: `+${formatTarget(v.ist - limit, SCALE_STEP)}`, cls: warn ? 'warn' : '' }
-      : { cap: `Rest ${v.unit}`, val: v.unit === 'FM' && !v.fine ? formatReading(v.rest, SCALE_STEP) : formatTarget(v.rest, SCALE_STEP), cls: '' };
+      ? { cap: 'Über Soll', val: `+${formatTarget(v.ist - limit, scaleStep())}`, cls: warn ? 'warn' : '' }
+      : { cap: `Rest ${v.unit}`, val: v.unit === 'FM' && !v.fine ? formatReading(v.rest, scaleStep()) : formatTarget(v.rest, scaleStep()), cls: '' };
   return `
     <div class="timeline">
       <button class="tl-side ${left.cls}" data-action="toggle-bar-label" aria-label="${showIst ? 'Rest anzeigen' : 'Ist anzeigen'}">

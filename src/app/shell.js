@@ -209,6 +209,11 @@ export function renderSettings(info) {
     ${display}
     ${info.weatherCard ?? ''}
     <section class="card">
+      <h2>Grenzwerte</h2>
+      <p class="muted small">Toleranzen beim Beladen und Entladen, Bewertung der Abweichung, Waagenschritt und Feinwaage.</p>
+      <button class="secondary big" data-action="thresholds-open">Einstellen</button>
+    </section>
+    <section class="card">
       <h2>App</h2>
       <button class="${installed ? 'secondary' : 'primary'} big" data-action="install" ${installed ? 'disabled' : ''}>${installed ? '✓ App ist installiert' : '📲 Als App installieren'}</button>
       <p class="muted small">${esc(inst.text)}</p>

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.47.0', date: '2026-11-30', items: [
+    'Einstellungen → Grenzwerte: Toleranzen beim Beladen und Entladen getrennt unter und über Soll, Bewertung der Abweichung, Waagenschritt und Feinwaage, mit Schiebern. Gilt für alle Geräte.',
+  ] },
   { version: '0.46.2', date: '2026-11-30', items: [
     'Reichweite: Der Verbrauch je Tag rechnet jetzt damit, dass eine Fütterung für ihre Stunden reicht. Vorher zählte die Fütterung von heute früh schon als verbraucht, der Verbrauch war bis doppelt so hoch.',
     'Zufütterung zählt für ihren ganzen Tag, nicht als angebrochener weiterer Tag.',

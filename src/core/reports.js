@@ -5,6 +5,7 @@ import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.
 import { feedingsWithWagon } from './wagon.js';
 import { withOnDemandHours } from './bales.js';
 import { feedingIntake, troughEntries } from './trough.js';
+import { DEFAULT_THRESHOLDS } from './thresholds.js';
 import { effectiveFeedings } from './events.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
@@ -18,15 +19,16 @@ const EPS = 1e-9;
  * Farbstufe einer Abweichung nach Betrag: unter 1 % sehr gut, bis 3 % gut, bis 5 % noch im Rahmen,
  * bis 7 % auffällig, darüber schlecht.
  * @param {number|null|undefined} deviation Anteil, z. B. 0.012
+ * @param {{excellent:number, good:number, fair:number, poor:number}} [grades] Stufen (Einstellung), Standard 1/3/5/7 %
  * @returns {'excellent'|'good'|'fair'|'poor'|'bad'|'none'}
  */
-export function deviationSeverity(deviation) {
+export function deviationSeverity(deviation, grades = DEFAULT_THRESHOLDS.grades) {
   if (deviation === null || deviation === undefined || !Number.isFinite(deviation)) return 'none';
   const a = Math.abs(deviation);
-  if (a < 0.01 - EPS) return 'excellent';
-  if (a <= 0.03 + EPS) return 'good';
-  if (a <= 0.05 + EPS) return 'fair';
-  if (a <= 0.07 + EPS) return 'poor';
+  if (a < grades.excellent - EPS) return 'excellent';
+  if (a <= grades.good + EPS) return 'good';
+  if (a <= grades.fair + EPS) return 'fair';
+  if (a <= grades.poor + EPS) return 'poor';
   return 'bad';
 }
 
@@ -68,9 +70,9 @@ const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : nu
 /**
  * Auswertung eines Zeitraums.
  * @param {OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>}} options from/to als Datum in Europe/Berlin
+ * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>, grades?:{excellent:number, good:number, fair:number, poor:number}}} options from/to als Datum in Europe/Berlin
  */
-export function feedingReport(events, { from, to, groupId, feeds = {} }) {
+export function feedingReport(events, { from, to, groupId, feeds = {}, grades }) {
   const voided = voidedIds(events);
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
@@ -169,7 +171,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
     const t = p.totals ?? {};
     if (Number.isFinite(t.deviationFm)) devFm.push(Math.abs(t.deviationFm));
     if (Number.isFinite(t.deviationDm)) devDm.push(Math.abs(t.deviationDm));
-    severityCounts[deviationSeverity(t.deviationFm)] += 1;
+    severityCounts[deviationSeverity(t.deviationFm, grades)] += 1;
     for (const item of p.items ?? []) {
       if (item.feedId && Number.isFinite(item.deviation)) (devByFeed[item.feedId] ??= []).push(Math.abs(item.deviation));
     }

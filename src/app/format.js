@@ -1,5 +1,10 @@
 import { deviationSeverity } from '../core/reports.js';
 
+/** Bewertungsstufen der Abweichung (aus den Einstellungen; setzt main.js vor dem Zeichnen) */
+let grades;
+/** @param {{excellent:number, good:number, fair:number, poor:number}} g */
+export function setSeverityGrades(g) { grades = g; }
+
 // Anzeige-Formatierung. Gerundet wird nur hier, nie im Rechenkern.
 
 const kgFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -93,6 +98,6 @@ export const formatEuroPerT = (x) => `${new Intl.NumberFormat('de-DE', { maximum
 /** Abweichung als Prozent mit Farbstufe; die Zahl steht immer dabei @param {number|null|undefined} dev @param {boolean} [signed] */
 export function devBadge(dev, signed = true) {
   if (dev === null || dev === undefined || !Number.isFinite(dev)) return '<span class="sev sev-none">–</span>';
-  return `<span class="sev sev-${deviationSeverity(dev)}">${formatPercent(dev, signed)}</span>`;
+  return `<span class="sev sev-${deviationSeverity(dev, grades)}">${formatPercent(dev, signed)}</span>`;
 }
 

@@ -185,9 +185,9 @@ export function analysisCsv(r) {
 /**
  * Beladestatistik eines Zeitraums: je Futtermittel Anzahl der Beladungen, mittlere Abweichung (mit Vorzeichen und
  * als Betrag) und Anteil höchstens 3 % daneben (Stufen „sehr gut“ und „gut“); dazu die mittlere Beladedauer.
- * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string}} options
+ * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string, grades?:any}} options
  */
-export function loadingStats(events, { from, to, groupId }) {
+export function loadingStats(events, { from, to, groupId, grades }) {
   const feedings = effectiveFeedings(events).filter((f) => {
     const d = localDate(Date.parse(f.occurredAt));
     return d >= from && d <= to && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded;
@@ -213,7 +213,7 @@ export function loadingStats(events, { from, to, groupId }) {
       feedId: x.feedId, name: x.name, count: x.deviations.length,
       meanDeviation: /** @type {number} */ (mean(x.deviations)),
       meanAbsDeviation: /** @type {number} */ (mean(x.deviations.map(Math.abs))),
-      withinShare: x.deviations.filter((d) => ['excellent', 'good'].includes(deviationSeverity(d))).length / x.deviations.length,
+      withinShare: x.deviations.filter((d) => ['excellent', 'good'].includes(deviationSeverity(d, grades))).length / x.deviations.length,
       totalDeviation: x.targetFmKg > 0 ? x.actualFmKg / x.targetFmKg - 1 : null,
     })).sort((a, b) => b.meanAbsDeviation - a.meanAbsDeviation),
   };

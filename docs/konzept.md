@@ -122,7 +122,7 @@ knappsten Reichweiten aus dem Lager.
   Futtermittels.
 
 **Rundung und Kleinstmengen:** Zielgewichte werden auf den Anzeigeschritt der Waage gerundet (Standard 5 kg).
-Intern bleibt das genaue Soll. Mengen unter 10 kg werden genau angegeben und als Feinwaage-Position markiert,
+Intern bleibt das genaue Soll. Mengen unter 10 kg (Feinwaage-Grenze, einstellbar) werden genau angegeben und als Feinwaage-Position markiert,
 z. B. Frischhaltekonzentrat mit 1 kg je 1000 kg FM Mischung.
 
 **Tierzahl beim Start:** Eine beim Start geänderte Tierzahl wird auch in die Stammdaten der Gruppe übernommen
@@ -290,7 +290,7 @@ Beispielablauf Laktierende: Grassilage 500–700 kg (geladen 640 kg), Frischhalt
 Futtermittel ist in einer Leiste vorausgewählt. Die Differenz zur letzten Eingabe gehört zu diesem
 Futtermittel. Jede Eingabe hat einen Zeitstempel und lässt sich korrigieren oder rückgängig machen.
 
-**Vorschläge nach jeder Eingabe** (Toleranz 5 %, einstellbar; bei einem Bereich gilt der Bereich als Soll):
+**Vorschläge nach jeder Eingabe** (Toleranz je 5 % unter und über Soll, getrennt einstellbar; bei einem Bereich gilt der Bereich als Soll):
 
 | Stand des Schritts | Vorschlag |
 | --- | --- |
@@ -315,7 +315,7 @@ Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehl
   Höchstmengen haben denselben Bezug wie das Ziel.
 - Ein Rest-Schritt rechnet mit dem Ist der vorherigen Schritte; ist dort noch nichts geladen, mit deren Plan
   (feste Menge oder Mitte des Bereichs).
-- Feinwaage-Mengen (unter 10 kg) werden direkt eingegeben. Die Mischwagenwaage wiegt sie mit, zeigt sie aber nur
+- Feinwaage-Mengen (unter der Feinwaage-Grenze, Vorgabe 10 kg) werden direkt eingegeben. Die Mischwagenwaage wiegt sie mit, zeigt sie aber nur
   in ihren Schritten an (z. B. 5 kg). Bei der einfachen Waage wird der nächste Waagenstand deshalb um die genau
   eingegebene Menge bereinigt; die Rundung der Waage (bei 5-kg-Schritten höchstens ±2,5 kg) steckt ohnehin in
   jeder Schaufel.
@@ -600,3 +600,14 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 
 Lizenz AGPL-3.0. Beiträge anderer später über eine Beitragsvereinbarung, damit zusätzliche Lizenzmodelle möglich
 bleiben. Keine Daten aus geschützten Futterwerttabellen.
+
+## Grenzwerte (Einstellungen)
+
+Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt für alle Geräte):
+
+- Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, 0–30 %).
+- Bewertung der Abweichung: Grenzen für sehr gut / gut / mittel / schlecht (Vorgabe 1 / 3 / 5 / 7 %), aufsteigend.
+- Waagenschritt (Vorgabe 5 kg) und Feinwaage-Grenze (Vorgabe 10 kg, 0 = nie).
+
+Eine laufende Beladung behält die Werte von ihrem Start. Ältere Fütterungen werden mit den aktuellen
+Bewertungsgrenzen eingefärbt; die gespeicherten Ist- und Sollwerte ändern sich dadurch nicht.

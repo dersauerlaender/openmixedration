@@ -1,6 +1,6 @@
 // Freie Analyse: Zustand, Rechnung über den Kern, CSV-Download
 
-import { ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, activeEntities, periodPreset, effectiveFeedings, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
+import { ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, activeEntities, periodPreset, effectiveFeedings, thresholdsOf, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -24,7 +24,7 @@ export function renderAnalysisTab() {
   return renderAnalysis(a, {
     result, problems, metrics: ANALYSIS_METRICS, groups,
     feeds: activeEntities(state.master.feed).sort((x, y) => x.name.localeCompare(y.name, 'de')),
-    stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined }),
+    stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, grades: thresholdsOf(state.master).grades }),
     views: activeEntities(/** @type {any} */ (state.master).analysisView ?? {}),
   });
 }

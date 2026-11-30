@@ -14,7 +14,7 @@ export const JOURNAL_CATEGORIES = /** @type {const} */ ([
   { key: 'masterData', label: 'Stammdaten' },
 ]);
 
-const ENTITY = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', analysisView: 'Ansicht' };
+const ENTITY = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', analysisView: 'Ansicht', setting: 'Einstellung' };
 const FIELD = {
   name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', categoryId: 'Kategorie', animalCount: 'Tierzahl',
   refusalAllowance: 'Restfutter', defaultIntervalHours: 'Stunden', validFrom: 'gültig ab', items: 'Positionen', sequence: 'Beladereihenfolge',

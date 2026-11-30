@@ -9,6 +9,7 @@
 // Feinwaage-Eingaben (kind 'direct') sind direkt eingegebene Mengen, z. B. 3,55 kg Frischhaltekonzentrat.
 // Bei cumulative wird angenommen, dass die Mischwagenwaage sie mitwiegt; sie erhöhen den Bezugsstand.
 
+import { toleranceBelow, toleranceAbove } from './thresholds.js';
 import { fmToDm, dmToFm, assertDmFraction } from './units.js';
 import { stepTargets } from './sequence.js';
 
@@ -50,14 +51,15 @@ export const FINE_SCALE_LIMIT_KG = 10;
 
 /**
  * Neue Beladung.
- * @param {{scaleMode:'cumulative'|'perStep', startReading?:number, tolerance?:number, scaleStep?:number}} options
+ * @param {{scaleMode:'cumulative'|'perStep', startReading?:number, tolerance?:number|{below:number, above:number}, scaleStep?:number, fineScaleLimitKg?:number}} options
  * @returns {LoadingSession}
  */
 export function startLoading(options) {
   const tolerance = options.tolerance ?? 0.05;
-  if (!(tolerance >= 0 && tolerance < 1)) throw new RangeError('Ungültige Toleranz');
+  const ok = (/** @type {number} */ x) => x >= 0 && x < 1;
+  if (!(ok(toleranceBelow(tolerance)) && ok(toleranceAbove(tolerance)))) throw new RangeError('Ungültige Toleranz');
   if (options.scaleMode !== 'cumulative' && options.scaleMode !== 'perStep') throw new RangeError('Unbekannter Waagenmodus');
-  return { scaleMode: options.scaleMode, startReading: options.startReading ?? 0, tolerance, ...(options.scaleStep ? { scaleStep: options.scaleStep } : {}), readings: [], steps: {} };
+  return { scaleMode: options.scaleMode, startReading: options.startReading ?? 0, tolerance, ...(options.scaleStep ? { scaleStep: options.scaleStep } : {}), ...(options.fineScaleLimitKg !== undefined ? { fineScaleLimitKg: options.fineScaleLimitKg } : {}), readings: [], steps: {} };
 }
 
 /**
@@ -328,16 +330,16 @@ export function scaleBase(session, stepId) {
  * Mit Waagenschritt gilt ein Rest unter dem halben Schritt als erreicht: Die Waage kann ihn nicht anzeigen.
  * @param {number} actual
  * @param {{min:number, max:number}} target bei festem Soll min = max
- * @param {number} tolerance
+ * @param {number|{below:number, above:number}} tolerance Anteil; getrennt unter und über Soll möglich
  * @param {number} [scaleStep] Anzeigeschritt der Waage in kg (0 = genau, z. B. Feinwaage)
  * @returns {'continue'|'completeOrTopUp'|'nextOrCorrect'|'overload'}
  */
 export function classify(actual, target, tolerance, scaleStep = 0) {
   const eps = 1e-9;
   if (target.max <= 0) return actual <= eps ? 'nextOrCorrect' : 'overload';
-  if (actual < target.min * (1 - tolerance) - eps) return 'continue';
+  if (actual < target.min * (1 - toleranceBelow(tolerance)) - eps) return 'continue';
   if (actual < target.max - scaleStep / 2 - eps) return 'completeOrTopUp';
-  if (actual <= target.max * (1 + tolerance) + eps) return 'nextOrCorrect';
+  if (actual <= target.max * (1 + toleranceAbove(tolerance)) + eps) return 'nextOrCorrect';
   return 'overload';
 }
 
@@ -425,7 +427,7 @@ export function evaluateLoading(session, ration, feedsById, targets) {
     const actualDmKg = Object.values(byFeed).reduce((s, v) => s + v.dmKg, 0);
     const target = /** @type {ReturnType<typeof stepTargets>[number]} */ (planned.get(step.id));
     const item = ration.items.find((i) => i.id === step.itemId);
-    const fineScale = target.type !== 'range' && (target.fmKg ?? 0) < FINE_SCALE_LIMIT_KG;
+    const fineScale = target.type !== 'range' && (target.fmKg ?? 0) < (session.fineScaleLimitKg ?? FINE_SCALE_LIMIT_KG);
 
     // Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM.
     /** @type {{min:number, max:number}} */
@@ -454,7 +456,7 @@ export function evaluateLoading(session, ration, feedsById, targets) {
         if (limit.max) {
           const maxDm = scale(limit.max);
           if (loaded > maxDm * (1 + 1e-9)) notes.push({ feedId: limit.feedId, code: 'maxExceeded', limitDmKg: maxDm });
-          else if (loaded >= maxDm * (1 - session.tolerance)) notes.push({ feedId: limit.feedId, code: 'maxReached', limitDmKg: maxDm });
+          else if (loaded >= maxDm * (1 - toleranceBelow(session.tolerance))) notes.push({ feedId: limit.feedId, code: 'maxReached', limitDmKg: maxDm });
         }
         if (limit.min) {
           const minDm = scale(limit.min);

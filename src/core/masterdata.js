@@ -9,7 +9,7 @@ import { addDerivedBaleRations } from './balerations.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
-export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage', 'device', 'analysisView']);
+export const MASTER_DATA_ENTITIES = /** @type {const} */ (['feed', 'feedCategory', 'feedGroup', 'ration', 'storage', 'device', 'analysisView', 'setting']);
 
 /** @typedef {typeof MASTER_DATA_ENTITIES[number]} MasterDataEntity */
 

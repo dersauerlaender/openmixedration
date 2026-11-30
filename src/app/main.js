@@ -45,6 +45,10 @@ import {
   feedingReport,
   periodPreset,
   groupFeedingStatus,
+  thresholdsOf,
+  toleranceAbove,
+  normalizeThresholds,
+  validateThresholds,
   isBaleRation,
   baleRestQuestion,
   negligibleRest,
@@ -105,6 +109,7 @@ import { renderEntry } from './journal-view.js';
 import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult } from './silo-view.js';
 import { renderRangeDetail } from './range-view.js';
+import { renderThresholds, sliderText } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -120,7 +125,7 @@ import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSetting
 import { renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
 import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
 import { confirmDialog } from './dialog.js';
-import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge } from './format.js';
+import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge, setSeverityGrades } from './format.js';
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
@@ -169,7 +174,10 @@ const ACTIVE_KEY = localKey('activeLoading');
 const SETUP_KEY = localKey('lastSetup');
 const DEVICE_KEY = 'omr-deviceId';
 const SETUP_BY_GROUP_KEY = localKey('setupByGroup');
-const SCALE_STEP = 5;
+/** Grenzwerte (Einstellungen, für alle Geräte) */
+const limits = () => thresholdsOf(state.master);
+/** Waagenschritt: in einer laufenden Beladung der beim Start gültige, sonst aus den Einstellungen */
+const scaleStep = () => state.active?.session?.scaleStep ?? limits().scaleStepKg;
 const QUICK_HOURS = [24, 36, 48];
 
 const app = /** @type {HTMLElement} */ (document.getElementById('app'));
@@ -265,7 +273,7 @@ function startNewLoading(carriedOver, asRestLoad = false) {
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
   state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
-    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: SCALE_STEP }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}) };
+    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: limits().scaleStepKg, tolerance: limits().load, fineScaleLimitKg: limits().fineScaleLimitKg }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}) };
   // Futterreste der mitgefütterten Gruppen (nur die jetzt dabei sind)
   const coTroughs = groups.slice(1).map((g) => s.coTroughs?.[g.groupId]).filter(Boolean);
   if (coTroughs.length) state.active.coTroughs = coTroughs;
@@ -449,7 +457,7 @@ function beginUnloading(a) {
 function renderUnloadPhase() {
   const a = /** @type {Active} */ (state.active);
   const u = /** @type {import('../core/unloading.js').UnloadSession} */ (a.unload);
-  const evAll = evaluateUnloading(u, 0.05, SCALE_STEP);
+  const evAll = evaluateUnloading(u, limits().unload, scaleStep());
   // Reserven (Rest für andere Gruppen) werden nicht entladen: keine Chips, nur der Hinweis
   const ev = { ...evAll, groups: evAll.groups.filter((g) => !g.reserve) };
   const reserves = evAll.groups.filter((g) => g.reserve);
@@ -543,13 +551,13 @@ function renderSetup() {
   // Ist der letzten Fütterung je Position (gleiche Position oder gleiches Futtermittel)
   const lastActual = (it) => {
     const x = last?.items?.find((i) => i.itemId === it.itemId) ?? (it.feedId ? last?.items?.find((i) => i.feedId === it.feedId) : undefined);
-    return x ? `<br><span class="hint">zuletzt ${formatTarget(x.actualFmKg, SCALE_STEP)}</span>` : '';
+    return x ? `<br><span class="hint">zuletzt ${formatTarget(x.actualFmKg, scaleStep())}</span>` : '';
   };
   // TM je Tier der Hauptgruppe (bei Mitfüttern: Anteil der Hauptgruppe am Soll)
   const mainShare = perGroup ? perGroup.groups[0].targetFmKg / perGroup.total.totalFmKg : 1;
   const perAnimal = (kg) => { const x = perAnimalDay(kg * mainShare, s); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
   const rows = t.items
-    .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, SCALE_STEP)}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
+    .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, scaleStep())}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
     .join('');
   const lastDm = last ? mainGroupDmPerAnimalDay(last) : null;
   return `
@@ -581,11 +589,11 @@ function renderSetup() {
       <table class="targets">
         <thead><tr><th>Zielgewichte</th><th class="num">FM</th><th class="num">TM/Tier</th></tr></thead>
         <tbody>${rows}
-          <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, SCALE_STEP)}${last?.totals ? `<br><span class="hint">zuletzt ${formatTarget(last.totals.actualFmKg, SCALE_STEP)}</span>` : ''}</td>
+          <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, scaleStep())}${last?.totals ? `<br><span class="hint">zuletzt ${formatTarget(last.totals.actualFmKg, scaleStep())}</span>` : ''}</td>
             <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">zuletzt ${formatKg(lastDm)}</span>` : ''}</td></tr>
         </tbody>
       </table>
-      <p class="muted small">TM je Tier und Tag${perGroup ? ` für ${esc(sg[0].groupName)}` : ''}, wie vorgelegt (mit Restfutter-Zuschlag).${perGroup ? ` FM gesamt für alle Gruppen: ${perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, SCALE_STEP)}`).join(', ')}.` : ''}</p>
+      <p class="muted small">TM je Tier und Tag${perGroup ? ` für ${esc(sg[0].groupName)}` : ''}, wie vorgelegt (mit Restfutter-Zuschlag).${perGroup ? ` FM gesamt für alle Gruppen: ${perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, scaleStep())}`).join(', ')}.` : ''}</p>
     </section>
     `;
 }
@@ -707,20 +715,20 @@ function renderLoadStep(e, s, a) {
     goal = formatKg(s.target.fmKg ?? 0);
     barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM', fine: true });
   } else if (isCategory) {
-    goal = formatReading(s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)], SCALE_STEP);
+    goal = formatReading(s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)], scaleStep());
     barHtml = bar({ ist: s.actualDmKg, soll: s.category.targetDmKg, rest: s.category.remainingDmKg, unit: 'TM' });
   } else if (s.target.type === 'range') {
     goalLabel += ' höchstens';
-    goal = formatReading(s.loadUntil.maxFmKg, SCALE_STEP);
+    goal = formatReading(s.loadUntil.maxFmKg, scaleStep());
     barHtml = bar({ ist: s.actualFmKg, soll: s.target.maxFmKg, rest: s.remaining.toMinFmKg > 0 ? s.remaining.toMinFmKg : s.remaining.toMaxFmKg, min: s.target.minFmKg, max: s.target.maxFmKg, unit: 'FM' });
   } else {
-    goal = formatReading(s.loadUntil.fmKg, SCALE_STEP);
+    goal = formatReading(s.loadUntil.fmKg, scaleStep());
     barHtml = bar({ ist: s.actualFmKg, soll: s.target.fmKg ?? 0, rest: s.remaining.fmKg, unit: 'FM' });
   }
 
   const feedPicker = isCategory
     ? `<div class="segmented feeds">${item.feeds
-        .map((f) => `<button data-action="select-feed" data-feed="${f.feedId}" class="${f.feedId === selectedFeedId ? 'on' : ''}">${esc(feeds[f.feedId].name)}<small>${formatTarget(s.category.remainingFmByFeed[f.feedId], SCALE_STEP)}</small></button>`)
+        .map((f) => `<button data-action="select-feed" data-feed="${f.feedId}" class="${f.feedId === selectedFeedId ? 'on' : ''}">${esc(feeds[f.feedId].name)}<small>${formatTarget(s.category.remainingFmByFeed[f.feedId], scaleStep())}</small></button>`)
         .join('')}</div>`
     : '';
 
@@ -868,8 +876,8 @@ function nextPreview(e, s) {
   if (n.kind !== 'load') return `<p class="next-preview">Danach: <strong>${esc(n.kind === 'instruction' ? n.text : n.label)}</strong></p>`;
   const cumulative = state.active?.setup.scaleMode === 'cumulative';
   const goal = n.fineScale ? `Feinwaage ${formatKg(n.target.fmKg ?? 0)}`
-    : n.loadUntil?.fmKg !== undefined ? `${cumulative ? 'Laden bis' : 'Waage bis'} ${formatReading(n.loadUntil.fmKg, SCALE_STEP)}`
-      : n.loadUntil?.maxFmKg !== undefined ? `${cumulative ? 'Laden bis' : 'Waage bis'} höchstens ${formatReading(n.loadUntil.maxFmKg, SCALE_STEP)}` : '';
+    : n.loadUntil?.fmKg !== undefined ? `${cumulative ? 'Laden bis' : 'Waage bis'} ${formatReading(n.loadUntil.fmKg, scaleStep())}`
+      : n.loadUntil?.maxFmKg !== undefined ? `${cumulative ? 'Laden bis' : 'Waage bis'} höchstens ${formatReading(n.loadUntil.maxFmKg, scaleStep())}` : '';
   return `<p class="next-preview">Danach: <strong>${esc(itemLabel(n.itemId))}</strong>${goal ? `<br>${goal}` : ''}</p>`;
 }
 
@@ -887,7 +895,7 @@ function overlay(s, e) {
     buttons = `${nextPreview(e, s)}<button class="primary" data-action="complete-step">Weiter</button>
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>`;
   } else {
-    title = `Mehr als 5 % über Soll${dev}`;
+    title = `Mehr als ${formatPercent(toleranceAbove(state.active?.session?.tolerance ?? limits().load))} über Soll${dev}`;
     const offer = state.active ? currentCompensationOffer(state.active) : null;
     const comp = offer?.stepId === s.stepId ? `<button class="primary" data-action="accept-compensation-next" data-step="${esc(s.stepId)}">Ausgleichen und weiter</button>` : '';
     buttons = `${comp}${s.canReassign ? `<button class="${comp ? 'secondary' : 'primary'}" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>` : ''}
@@ -1014,6 +1022,10 @@ function handle(el) {
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
+    case 'thresholds-open': return update(() => openView({ kind: 'thresholds', draft: structuredClone(limits()), problems: [] }));
+    case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
+    case 'threshold-defaults': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); });
+    case 'threshold-save': return saveThresholds();
     case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed }));
     case 'changelog-seen': return update(() => markChangelogSeen());
     case 'weather-provider': return update(() => { if (state.view?.kind === 'weather') state.view.draft.provider = el.dataset.value; });
@@ -1544,6 +1556,19 @@ app.addEventListener('input', (ev) => {
 
 
 
+// Grenzwerte: Schieber setzen den Wert sofort (ohne Neuzeichnen, damit der Schieber beim Ziehen bleibt)
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'thresholds' || !el.dataset.threshold) return;
+  const raw = Number(el.value);
+  const [a, b] = el.dataset.threshold.split('.');
+  const value = el.dataset.unit === '%' ? Math.round(raw * 10) / 1000 : raw;
+  if (b) v.draft[a][b] = value; else v.draft[a] = value;
+  const out = document.querySelector(`[data-threshold-out="${el.dataset.threshold}"]`);
+  if (out) out.textContent = sliderText(el.dataset.unit ?? '', raw);
+});
+
 // Ration: erlaubte Ballen und ausgeschlossene Chargen
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -1848,7 +1873,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1870,6 +1895,19 @@ function restDraft() {
   if (v?.kind === 'trough') return v.draft;
   if (v?.kind === 'bales') return (v.draft.rest ??= { weighed: false });
   return null;
+}
+
+/** Grenzwerte speichern (Stammdaten, Einstellung „thresholds“) */
+async function saveThresholds() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'thresholds') return;
+  const t = normalizeThresholds(v.draft);
+  v.problems = validateThresholds(t);
+  if (v.problems.length) return update(() => window.scrollTo(0, 0));
+  const before = /** @type {any} */ (state.master).setting?.thresholds;
+  await saveMasterData('setting', before, { ...(before ?? {}), id: 'thresholds', ...t });
+  await reloadEvents();
+  update(() => { state.message = 'Grenzwerte gespeichert.'; goBack(); });
 }
 
 function renderView() {
@@ -1992,6 +2030,7 @@ function renderView() {
     return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), loading: !!state.active });
   }
   if (v?.kind === 'setup') return renderSetup();
+  if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
     const r = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }).find((x) => x.feedId === v.feedId);
     if (!r) return '<section class="card"><p class="muted">Für dieses Futtermittel gibt es gerade keine Reichweite.</p></section>';
@@ -2015,7 +2054,7 @@ function renderHome(history) {
   // Kurve für die Gruppe mit der jüngsten Fütterung (sonst die erste)
   const latest = rows.filter((r) => r.status).sort((x, y) => (/** @type {any} */ (x.status).at < /** @type {any} */ (y.status).at ? 1 : -1))[0];
   const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
-  const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed }).days, main.name, main.id) : '';
+  const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
   const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
   return quick + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true, link: true }) + spark + renderRangeOverview(ranges, state.master.feed);
 }
@@ -2035,7 +2074,7 @@ function renderTab() {
     if (state.historyMode === 'analysis') return updateBar + tabs + renderAnalysisTab();
     const rp = state.report;
     if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
-    const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed });
+    const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed, grades: limits().grades });
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames });
   }
@@ -2180,6 +2219,7 @@ for (const el of [navEl, fabEl]) {
 }
 
 function render() {
+  setSeverityGrades(limits().grades);
   if (!state.active) document.body.classList.remove('with-dock');
   const loading = !!state.active;
   // Während der Beladung ist nur der Verwurf als Unterseite möglich; die Beladung bleibt offen

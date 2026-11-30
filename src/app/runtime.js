@@ -75,6 +75,7 @@ export function setWorking(r, f) {
  *   | {kind:'settings'}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
+ *   | {kind:'thresholds', draft:any, problems:string[]}
  *   | {kind:'range-detail', feedId:string}
  *   | {kind:'weather', draft:any, problems:string[]}
  *   | {kind:'conflicts'}
