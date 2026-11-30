@@ -9,9 +9,10 @@ const KIND = { feeding: 'Fütterung', bales: 'Ballen vorgelegt', supplement: 'Zu
 
 /**
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>[number]} r
- * @param {{name:string, usage:any, plannedText?:string}} info
+ * @param {{name:string, usage:any, plannedText?:string, members?:{name:string, r:any}[], sim?:any, simResult?:string}} info
  */
 export function renderRangeDetail(r, info) {
+  if (info.members) return renderGroupDetail(r, info);
   const u = info.usage;
   // Laufende Vorlage nach Bedarf zählt nicht, solange es fertige gibt
   const skipsRunning = (u?.entries ?? []).some((/** @type {any} */ w) => !w.running) && (u?.entries ?? []).some((/** @type {any} */ w) => w.running);
@@ -36,5 +37,73 @@ export function renderRangeDetail(r, info) {
     <h2>${esc(info.name)}</h2>
     ${rows ? `<h3>Entnahmen der letzten Tage</h3><table class="summary compact"><tbody>${rows}</tbody></table>` : ''}
     ${calc}
+  </section>${renderSimulation(r, info.sim, info.simResult ?? '')}`;
+}
+
+/** Zusammengefasste Reichweite (austauschbare Futtermittel) @param {any} r @param {any} info */
+function renderGroupDetail(r, info) {
+  const rows = info.members.map((/** @type {{name:string, r:any}} */ m) => `<tr><td>${esc(m.name)}<br><span class="muted small">${esc(formatStock(m.r.perDayFmKg))}/Tag</span></td>
+    <td class="num">${esc(formatStock(m.r.remainingFmKg))}<br><button class="link small" data-action="range-detail" data-feed="${esc(m.r.feedId)}">Rechnung ›</button></td></tr>`).join('');
+  return `<section class="card">
+    <h2>${esc(info.name)}</h2>
+    <p class="muted small">Austauschbare Futtermittel: Bestand und Verbrauch zusammen.</p>
+    <table class="summary compact"><tbody>${rows}
+      <tr class="total"><td>Zusammen<br><span class="muted small">${esc(formatStock(r.perDayFmKg))}/Tag</span></td><td class="num">${esc(formatStock(r.remainingFmKg))}</td></tr>
+      <tr><td>Reichweite</td><td class="num">${r.daysLeft === null ? '–' : `${n(r.daysLeft)} Tage`}${r.emptyOn ? `<br><span class="muted small">leer am ${esc(formatDate(r.emptyOn))}</span>` : ''}</td></tr>
+    </tbody></table>
+  </section>${renderSimulation(r, info.sim, info.simResult ?? '')}`;
+}
+
+/** Ballengewicht für die Anzeige in Ballen @param {any} r */
+export const kgPerBaleOf = (r) => (r.bales?.perDay > 0 ? r.perDayFmKg / r.bales.perDay : r.bales?.remainingCount > 0 ? r.remainingFmKg / r.bales.remainingCount : null);
+
+/** kg je Tag, bei Ballen zusätzlich in Ballen @param {number} kg @param {number|null} perBale */
+const perDayText = (kg, perBale) => {
+  const base = `${formatStock(kg)}/Tag`;
+  if (!perBale || !(kg > 0)) return base;
+  const b = kg / perBale;
+  return `${base} (${b >= 1 ? `≈ ${n(b)} Ballen/Tag` : `≈ 1 Ballen alle ${n(1 / b)} Tage`})`;
+};
+const signed = (/** @type {number} */ x, /** @type {string} */ text) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${text}`;
+
+/**
+ * Ergebnis der Simulation (wird beim Schieben ohne Neuzeichnen ersetzt)
+ * @param {{mode:'change'|'date'}} sim @param {any} res simulateRange oder requiredUse @param {any} r @param {string} [date]
+ */
+export function renderSimResult(sim, res, r, date) {
+  const perBale = kgPerBaleOf(r);
+  if (sim.mode === 'change') {
+    return `<table class="summary"><tbody>
+      <tr><td>Verbrauch</td><td class="num">${esc(perDayText(res.perDayFmKg, perBale))}<br><span class="muted small">${esc(signed(res.changeKg, formatStock(Math.abs(res.changeKg))))}/Tag${res.changePercent === null ? '' : ` · ${esc(signed(res.changePercent, `${n(Math.abs(res.changePercent))} %`))}`}</span></td></tr>
+      <tr class="total"><td>Reichweite</td><td class="num">${res.daysLeft === null ? 'unbegrenzt' : `${n(res.daysLeft)} Tage`}${res.emptyOn ? `<br><span class="muted small">leer am ${esc(formatDate(res.emptyOn))}</span>` : ''}</td></tr>
+      ${res.daysLeft !== null && r.daysLeft !== null ? `<tr><td>gegenüber jetzt</td><td class="num">${esc(signed(res.daysLeft - r.daysLeft, `${n(Math.abs(res.daysLeft - r.daysLeft))} Tage`))}</td></tr>` : ''}
+    </tbody></table>`;
+  }
+  if (!date) return '<p class="muted small">Datum wählen.</p>';
+  if (!res) return '<p class="message error">Das Datum muss nach heute liegen (bei einer künftigen Ration nach ihrem Start).</p>';
+  return `<table class="summary"><tbody>
+    <tr><td>Zeitraum</td><td class="num">${n(res.days)} Tage</td></tr>
+    <tr class="total"><td>Verbrauch höchstens</td><td class="num">${esc(perDayText(res.perDayFmKg, perBale))}</td></tr>
+    <tr><td>Anpassung</td><td class="num">${esc(signed(res.changeKg, formatStock(Math.abs(res.changeKg))))}/Tag${res.changePercent === null ? '' : `<br><span class="muted small">${esc(signed(res.changePercent, `${n(Math.abs(res.changePercent))} %`))}</span>`}</td></tr>
+  </tbody></table>
+  <p class="muted small">${res.changeKg < 0 ? 'So viel weniger muss je Tag verbraucht werden, damit es reicht.' : 'So viel mehr darf je Tag verbraucht werden, damit es bis dahin aufgebraucht ist.'}</p>`;
+}
+
+/** @param {any} r @param {{mode:'change'|'date', percent:number, kg:string, date:string}} sim @param {string} result */
+function renderSimulation(r, sim, result) {
+  if (!sim) return '';
+  const tabs = `<div class="segmented"><button data-action="sim-mode" data-value="change" class="${sim.mode === 'change' ? 'on' : ''}">Verbrauch ±</button><button data-action="sim-mode" data-value="date" class="${sim.mode === 'date' ? 'on' : ''}">Reichen bis</button></div>`;
+  const inputs = sim.mode === 'change'
+    ? `<label class="slider"><span class="slider-head"><span>Verbrauch ändern um</span><output id="sim-percent-out">${esc(signed(sim.percent, `${n(Math.abs(sim.percent))} %`))}</output></span>
+        <input type="range" data-sim="percent" min="-50" max="50" step="1" value="${sim.percent}"></label>
+      <label class="input"><span class="label">und/oder je Tag (kg, minus = weniger)</span>
+        <span class="with-unit"><input data-sim="kg" type="text" inputmode="decimal" value="${esc(sim.kg)}" placeholder="0"> kg/Tag</span></label>`
+    : `<label class="input"><span class="label">Soll reichen bis (leer am)</span><input data-sim="date" type="date" value="${esc(sim.date)}"></label>`;
+  return `<section class="card form">
+    <h2>Simulation</h2>
+    ${r.perDayFmKg > 0 ? '' : '<p class="muted small">Ohne bisherigen Verbrauch rechnet „Verbrauch ±“ nur mit kg je Tag.</p>'}
+    ${tabs}${inputs}
+    <div id="sim-result">${result}</div>
+    <p class="muted small">Nur zur Planung, ändert nichts an Rationen oder Lager. Grundlage: ${r.basis === 'actual' ? 'tatsächlicher Verbrauch der letzten Tage' : 'Plan aus der Ration'}.</p>
   </section>`;
 }

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.51.0', date: '2026-11-30', items: [
+    'Reichweitensimulation im Lager unter „Rechnung · Simulation ›“: Verbrauch in % und/oder kg je Tag ändern und sehen, wie lange es reicht, oder ein Datum wählen und sehen, wie viel je Tag dafür höchstens verbraucht werden darf.',
+  ] },
   { version: '0.50.1', date: '2026-11-30', items: [
     'Reichweite bei Ballen nach Bedarf: Eine Vorlage reicht bis zur nächsten derselben Gruppen. Der gerade vorgelegte Ballen zählt erst mit, wenn der nächste kommt, statt den Verbrauch kurz nach dem Vorlegen hochzutreiben.',
   ] },

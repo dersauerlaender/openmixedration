@@ -409,6 +409,13 @@ sich später ändern, die Kosten rechnen sich dann neu.
   Lagerführung da war): Er zählt für den Verbrauch je Tag und die Reichweite, wird aber von keiner Charge abgezogen
   und erzeugt keine Warnung. Die App weist 7 Tage lang darauf hin und bietet an, den Altbestand als Charge mit
   früherem Datum einzutragen. Gab es schon eine Charge und ist das Lager in der App leer, bleibt es „ohne Charge“.
+- **Reichweitensimulation** (in „Rechnung · Simulation ›“, je Futtermittel und je zusammengefasster Reichweite), nur
+  zur Planung, ohne etwas zu speichern:
+  - „Verbrauch ±“: Verbrauch je Tag um −50 bis +50 % und/oder um kg je Tag ändern → neue Reichweite und Leer-Datum.
+  - „Reichen bis“: Datum, an dem es leer sein darf → höchster Verbrauch je Tag und nötige Anpassung in kg und %.
+    Liegt das Datum später als die jetzige Reichweite, ist die Anpassung negativ (sparen), sonst darf mehr verbraucht werden.
+  Grundlage ist der Verbrauch je Tag der Reichweite (tatsächlich oder Plan; bei künftigen Rationen ab deren Start).
+  Bei Ballen steht der Verbrauch zusätzlich in Ballen.
 - **Reichweite zusammenfassen:** Futtermittel, die sich gegenseitig ersetzen (z. B. Ballen 4. und 5. Schnitt), tragen im
   Futtermittel denselben Namen unter „Reichweite zusammen mit“ (`rangeGroup`). Das Lager zeigt sie als eine Reichweite:
   Bestand, Ballenzahl und tatsächlicher Verbrauch werden addiert; gibt es nur einen Plan aus Rationen, zählt der größte

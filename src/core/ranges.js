@@ -6,7 +6,7 @@ import { activeRation, activeEntities } from './masterdata.js';
 import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
 import { localDate } from './stock.js';
-import { plannedSupplementUse, rationSupplements } from './supplements.js';
+import { plannedSupplementUse, rationSupplements, berlinDayStart } from './supplements.js';
 import { balesByFeed } from './bales.js';
 
 const DAY_MS = 86_400_000;
@@ -177,4 +177,36 @@ export function combineRanges(ranges, feeds, asOf) {
     });
   }
   return out.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
+}
+
+/** Ab wann verbraucht wird: jetzt, bei einer künftigen Ration ab ihrem Start @param {{startsOn?:string}} r @param {string} asOf */
+const useStartMs = (r, asOf) => Math.max(Date.parse(asOf), r.startsOn ? berlinDayStart(r.startsOn) : -Infinity);
+
+/**
+ * Reichweitensimulation: Wie lange reicht der Bestand, wenn der Verbrauch je Tag um percent % und zusätzlich um
+ * kgPerDay kg geändert wird?
+ * @param {{remainingFmKg:number, perDayFmKg:number, startsOn?:string}} r
+ * @param {{percent?:number, kgPerDay?:number}} change @param {string} asOf
+ */
+export function simulateRange(r, change, asOf) {
+  const perDayFmKg = Math.max(0, r.perDayFmKg * (1 + (change.percent ?? 0) / 100) + (change.kgPerDay ?? 0));
+  const changeKg = perDayFmKg - r.perDayFmKg;
+  const daysLeft = perDayFmKg > 1e-9 ? r.remainingFmKg / perDayFmKg : null;
+  return {
+    perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null, daysLeft,
+    emptyOn: daysLeft === null ? null : localDate(useStartMs(r, asOf) + daysLeft * DAY_MS),
+  };
+}
+
+/**
+ * Welcher Verbrauch je Tag ist nötig (oder möglich), damit der Bestand bis zum Beginn des Tages `date` reicht?
+ * null, wenn der Tag nicht nach dem Verbrauchsbeginn liegt.
+ * @param {{remainingFmKg:number, perDayFmKg:number, startsOn?:string}} r @param {string} date YYYY-MM-DD @param {string} asOf
+ */
+export function requiredUse(r, date, asOf) {
+  const days = (berlinDayStart(date) - useStartMs(r, asOf)) / DAY_MS;
+  if (!(days > 1e-9)) return null;
+  const perDayFmKg = r.remainingFmKg / days;
+  const changeKg = perDayFmKg - r.perDayFmKg;
+  return { days, perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null };
 }

@@ -85,7 +85,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     return `<div class="range-row${member ? ' member' : ''}">
       <span>${combined ? `${esc(r.name)} <span class="muted small">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span>${baleText ? `<br><span class="muted small">${esc(baleText)}</span>` : ''}${supplementFeeds.has(r.feedId) ? `<br><button class="link small" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}</span>
       <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span>
-        ${combined ? '' : `<br><button class="link small" data-action="range-detail" data-feed="${esc(r.feedId)}">Rechnung ›</button>`}</span>
+        <br>${combined ? `<button class="link small" data-action="range-detail" data-group="${esc(r.name)}">Rechnung · Simulation ›</button>` : `<button class="link small" data-action="range-detail" data-feed="${esc(r.feedId)}">Rechnung · Simulation ›</button>`}</span>
     </div>${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
   };
   const rows = ranges.map((r) => row(r)).join('');

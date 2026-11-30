@@ -47,6 +47,8 @@ import {
   groupFeedingStatus,
   thresholdsOf,
   combineRanges,
+  simulateRange,
+  requiredUse,
   toleranceAbove,
   normalizeThresholds,
   validateThresholds,
@@ -109,7 +111,7 @@ import { renderEntry } from './journal-view.js';
 
 import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult } from './silo-view.js';
-import { renderRangeDetail } from './range-view.js';
+import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { renderThresholds, sliderText } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
@@ -1027,7 +1029,8 @@ function handle(el) {
     case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
     case 'threshold-defaults': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); });
     case 'threshold-save': return saveThresholds();
-    case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed }));
+    case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed, group: el.dataset.group, sim: { mode: 'change', percent: 0, kg: '', date: '' } }));
+    case 'sim-mode': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'range-detail') v.sim.mode = el.dataset.value; });
     case 'changelog-seen': return update(() => markChangelogSeen());
     case 'weather-provider': return update(() => { if (state.view?.kind === 'weather') state.view.draft.provider = el.dataset.value; });
     case 'weather-open': return update(() => openView({ kind: 'weather', draft: { provider: 'open-meteo', ...weatherSettings() }, problems: [] }));
@@ -1557,6 +1560,21 @@ app.addEventListener('input', (ev) => {
 
 
 
+// Reichweitensimulation: Ergebnis sofort, ohne Neuzeichnen (Schieber und Eingabe behalten den Fokus)
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'range-detail' || !el.dataset.sim) return;
+  if (el.dataset.sim === 'percent') {
+    v.sim.percent = Number(el.value);
+    const out = document.getElementById('sim-percent-out');
+    if (out) out.textContent = `${v.sim.percent > 0 ? '+' : v.sim.percent < 0 ? '−' : '±'}${Math.abs(v.sim.percent)} %`;
+  } else v.sim[el.dataset.sim] = el.value;
+  const r = rangeForView(v);
+  const box = document.getElementById('sim-result');
+  if (r && box) box.innerHTML = simResultHtml(v, r);
+});
+
 // Grenzwerte: Schieber setzen den Wert sofort (ohne Neuzeichnen, damit der Schieber beim Ziehen bleibt)
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -2033,14 +2051,35 @@ function renderView() {
   if (v?.kind === 'setup') return renderSetup();
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
-    const r = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }).find((x) => x.feedId === v.feedId);
+    const r = rangeForView(v);
     if (!r) return '<section class="card"><p class="muted">Für dieses Futtermittel gibt es gerade keine Reichweite.</p></section>';
-    return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, plannedText: r.rationNames.join(', ') });
+    const simResult = simResultHtml(v, r);
+    if (r.members) {
+      return renderRangeDetail(r, { name: r.name, usage: null, members: r.members.map((/** @type {any} */ m) => ({ name: allFeeds()[m.feedId]?.name ?? m.feedId, r: m })), sim: v.sim, simResult });
+    }
+    return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, plannedText: r.rationNames.join(', '), sim: v.sim, simResult });
   }
   if (v?.kind === 'changelog') return renderChangelog();
   if (v?.kind === 'weather') return renderWeatherSettings(v.draft, v.problems);
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
+}
+
+/** Reichweite für die Ansicht „Reichweite“: ein Futtermittel oder eine zusammengefasste Gruppe @param {any} v */
+function rangeForView(v) {
+  const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
+  if (v.group) return /** @type {any} */ (combineRanges(ranges, state.master.feed, now()).find((x) => /** @type {any} */ (x).name === v.group));
+  return /** @type {any} */ (ranges.find((x) => x.feedId === v.feedId));
+}
+
+/** Ergebnis der Simulation @param {any} v @param {any} r */
+function simResultHtml(v, r) {
+  const sim = v.sim;
+  if (sim.mode === 'change') {
+    const kg = sim.kg.trim() ? parseInput(sim.kg) : 0;
+    return renderSimResult(sim, simulateRange(r, { percent: sim.percent, kgPerDay: Number.isFinite(kg) ? kg : 0 }, now()), r);
+  }
+  return renderSimResult(sim, sim.date ? requiredUse(r, sim.date, now()) : null, r, sim.date);
 }
 
 const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: now(), eventCount: state.events.length });

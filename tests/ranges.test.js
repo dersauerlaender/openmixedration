@@ -1,7 +1,7 @@
 // Reichweite je Futtermittel aus aktiven und künftigen Rationen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges, simulateRange, requiredUse } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -116,4 +116,42 @@ test('Reichweite zusammenfassen: austauschbare Futtermittel (gleiche Reichweiten
   close(plan[0].perDayFmKg, 300);
   // Ein einzelnes Futtermittel einer Gruppe bleibt eine normale Zeile
   assert.deepEqual(combineRanges([ranges[0], ranges[2]], fs, asOf).map((x) => x.feedId), ['b4', 'gs']);
+});
+
+test('Reichweitensimulation: Verbrauch in % und/oder kg je Tag ändern', () => {
+  const asOf = '2026-11-30T12:00:00.000Z';
+  const base = { remainingFmKg: 30000, perDayFmKg: 1000 };
+  const a = simulateRange(base, { percent: -20 }, asOf);
+  close(a.perDayFmKg, 800);
+  close(a.changeKg, -200);
+  close(a.daysLeft, 37.5);
+  assert.equal(a.emptyOn, '2027-01-07'); // 30.11. 12 Uhr UTC + 37,5 Tage = 07.01. 01 Uhr in Berlin
+  // kg dazu: zusätzlich zur prozentualen Änderung
+  const b = simulateRange(base, { percent: 10, kgPerDay: -50 }, asOf);
+  close(b.perDayFmKg, 1050);
+  close(b.changePercent, 5);
+  // Verbrauch null oder negativ: reicht unbegrenzt
+  assert.equal(simulateRange(base, { percent: -100 }, asOf).daysLeft, null);
+  // Plan einer künftigen Ration: Verbrauch beginnt erst am Start
+  close(simulateRange({ ...base, startsOn: '2026-12-10' }, { percent: 0 }, asOf).daysLeft, 30);
+  assert.equal(simulateRange({ ...base, startsOn: '2026-12-10' }, { percent: 0 }, asOf).emptyOn, '2027-01-09');
+});
+
+test('Reichweitensimulation: nötiger Verbrauch, damit es bis zu einem Datum reicht', () => {
+  const asOf = '2026-11-30T23:00:00.000Z'; // 01.12. 00:00 in Berlin
+  const base = { remainingFmKg: 30000, perDayFmKg: 1000 };
+  // Bis 31.12. (leer am 31.12. um 0 Uhr): 30 Tage, also genau der heutige Verbrauch
+  const same = requiredUse(base, '2026-12-31', asOf);
+  close(same.days, 30);
+  close(same.perDayFmKg, 1000);
+  close(same.changeKg, 0);
+  const longer = requiredUse(base, '2027-01-30', asOf);
+  close(longer.perDayFmKg, 500);
+  close(longer.changePercent, -50);
+  // Mehr verfüttern dürfen, wenn es eher leer sein darf
+  close(requiredUse(base, '2026-12-16', asOf).changePercent, 100);
+  // Datum heute oder vorbei: nicht möglich
+  assert.equal(requiredUse(base, '2026-12-01', asOf), null);
+  // Ohne bisherigen Verbrauch: nur kg je Tag, keine Prozent
+  assert.equal(requiredUse({ remainingFmKg: 3000, perDayFmKg: 0 }, '2026-12-31', asOf).changePercent, null);
 });
