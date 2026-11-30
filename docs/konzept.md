@@ -337,6 +337,17 @@ Festgelegt (Stand 28.11.2026): Verfahren Mikrowelle, Heißluftfritteuse (ca. 100
 der Messung, die Fütterungen selbst bleiben unverändert. Erinnerung je Futtermittel mit eigenem Abstand in Tagen,
 nur für Futtermittel aus aktiven Rationen; ohne eingestellten Abstand keine Erinnerung.
 
+**TS der Mischung** (Stand 30.11.2026): Jede Fütterung mit Mischwagen zeigt den berechneten TS-Gehalt der Mischung
+(TM ÷ FM der geladenen Mengen, mit Rest aus dem Wagen), in der Fütterung und im Verlauf. Eine Probe vom Futtertisch
+lässt sich messen, in der TS-Messung unter „Mischung“ (Auswahl der Fütterungen der letzten 7 Tage) oder direkt an der
+Fütterung (Ereignis `mix.dmMeasured` mit `feedingId`, Verfahren wie bei Futtermitteln ohne Schätzung). Die Messung
+dient nur dem Vergleich: Die Fütterung bleibt mit den TS-Gehalten der Futtermittel gerechnet. Weicht sie um mehr als
+die eingestellte Schwelle ab (Vorgabe 2 Prozentpunkte), erinnert die App, die Futtermittel dieser Fütterung mit einem
+TS-Gehalt unter der eingestellten Grenze (Vorgabe 60 %; Kraftfutter, Heu, Stroh ändern sich kaum) zu messen. Je
+Futtermittel zählt die neueste Mischungsmessung einer Fütterung mit ihm; die Erinnerung endet mit einer Messung des
+Futtermittels (keine Schätzung) oder einer späteren Mischungsmessung im Rahmen. Schwelle und Grenze stehen unter
+Einstellungen → Grenzwerte.
+
 **TS schätzen und im Lager anzeigen** (Stand 29.11.2026): Ohne Messung lässt sich der TS-Gehalt schätzen
 (Verfahren „Schätzung“): neuer Wert direkt in Prozent, Schnellknöpfe ±1 und ±2 Prozentpunkte, Grund ist Pflicht
 (Regen, Sonne oder ein anderer Grund mit Text). Eine Schätzung wirkt wie eine Messung: Sie wird zum TS-Gehalt des

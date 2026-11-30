@@ -5,6 +5,7 @@
 
 import { voidedIds, localDate } from './stock.js';
 import { activeRation, activeEntities } from './masterdata.js';
+import { mixDmAlerts } from './mixdm.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -76,11 +77,13 @@ const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.pa
 
 /**
  * Fällige TS-Messungen: Futtermittel aus aktiven Rationen mit eingestelltem Abstand (dmIntervalDays), deren letzte
- * Messung so alt oder älter ist oder die noch nie gemessen wurden. Älteste zuerst.
- * @param {{events: OmrEvent[], master: import('./masterdata.js').MasterData, today: string}} input
- * @returns {{feedId:string, days:number|null, intervalDays:number}[]}
+ * Messung so alt oder älter ist oder die noch nie gemessen wurden. Älteste zuerst. Mit Grenzwerten zuerst die
+ * Futtermittel, deren Mischung stark abweichend gemessen wurde (reason 'mix').
+ * @param {{events: OmrEvent[], master: import('./masterdata.js').MasterData, today: string, thresholds?: {mixDm:{diff:number, feedLimit:number}}}} input
+ * @returns {{feedId:string, days:number|null, intervalDays?:number, reason?:'mix', mix?:{measured:number, computed:number, at:string}}[]}
  */
-export function dmReminders({ events, master, today }) {
+export function dmReminders({ events, master, today, thresholds }) {
+  const mix = thresholds ? mixDmAlerts(events, thresholds).filter((a) => master.feed[a.feedId] && !master.feed[a.feedId].archived) : [];
   const inRations = new Set();
   for (const g of activeEntities(master.feedGroup)) {
     const r = activeRation(master.ration, g.id, today);
@@ -96,9 +99,13 @@ export function dmReminders({ events, master, today }) {
     if (!feed || feed.archived || !(interval > 0)) continue;
     const last = dmHistory(events, feedId)[0];
     const days = last ? daysBetween(localDate(Date.parse(last.payload.validFrom)), today) : null;
-    if (days === null || days >= interval) due.push({ feedId, days, intervalDays: interval });
+    if ((days === null || days >= interval) && !mix.some((m) => m.feedId === feedId)) due.push({ feedId, days, intervalDays: interval });
   }
-  return due.sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity));
+  const lastDays = (/** @type {string} */ feedId) => { const l = dmHistory(events, feedId)[0]; return l ? daysBetween(localDate(Date.parse(l.payload.validFrom)), today) : null; };
+  return [
+    ...mix.map((m) => ({ feedId: m.feedId, days: lastDays(m.feedId), reason: /** @type {const} */ ('mix'), mix: { measured: m.measured, computed: m.computed, at: m.at } })),
+    ...due.sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity)),
+  ];
 }
 
 /**

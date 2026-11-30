@@ -1,7 +1,7 @@
 // TS-Messung und eingetragener Verbrauch der Zufütterung: Entwürfe, Vorschau und Speichern.
 // Der TS-Gehalt und die Schätzung kommen aus dem Kern.
 
-import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading } from '../core/index.js';
+import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement } from '../core/index.js';
 import { formatPercent, formatStock } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -64,10 +64,45 @@ export async function saveSupplementReading() {
   }
 }
 
-/** @param {string} [feedId] */
-/** @param {string} [feedId] @param {string} [storageId] Lager, aus dem die Probe stammt (z. B. aus der Lagerübersicht) */
-export function newDmDraft(feedId, storageId) {
-  return { feedId: feedId ?? '', storageId: storageId || undefined, method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
+/**
+ * @param {string} [feedId] @param {string} [storageId] Lager, aus dem die Probe stammt (z. B. aus der Lagerübersicht)
+ * @param {string} [feedingId] Probe der Mischung dieser Fütterung
+ */
+export function newDmDraft(feedId, storageId, feedingId) {
+  return { target: feedingId ? 'mix' : 'feed', feedingId: feedingId ?? '', feedId: feedId ?? '', storageId: storageId || undefined, method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
+}
+
+/** Fütterungen mit Mischwagen der letzten 7 Tage zur Auswahl einer Mischungsprobe, neueste zuerst */
+export function mixFeedingOptions() {
+  const since = Date.parse(now()) - 7 * 86_400_000;
+  return effectiveFeedings(state.events)
+    .filter((f) => !f.payload.baleFeeding && !f.payload.openEnded && Date.parse(f.occurredAt) > since && mixDmFraction(f.payload) !== null)
+    .sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : -1))
+    .map((f) => ({ id: f.event.id, at: f.occurredAt, groupName: f.payload.groupName ?? '', rationName: f.payload.rationName ?? '', computed: /** @type {number} */ (mixDmFraction(f.payload)) }));
+}
+
+/** Berechneter TS-Gehalt der Mischung einer Fütterung @param {string} feedingId */
+export function computedMixDm(feedingId) {
+  const f = effectiveFeedings(state.events).find((x) => x.event.id === feedingId);
+  return f ? mixDmFraction(f.payload) ?? undefined : undefined;
+}
+
+/** Messung der Mischung speichern (nur Vergleich, ändert keine Fütterung) @param {any} v */
+async function saveMixDm(v) {
+  const d = v.draft;
+  const measuredAt = /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '') ? new Date(`${d.date}T${d.time}:00`).toISOString() : '';
+  const lab = d.method === 'lab';
+  const m = {
+    feedingId: d.feedingId, method: d.method, measuredAt, note: d.note?.trim() || undefined,
+    ...(lab ? { dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : NaN } : { wetG: d.wetG, dryG: d.dryG, tareG: Number.isFinite(d.tareG) ? d.tareG : undefined }),
+  };
+  const problems = validateMixDmMeasurement(m, { events: state.events, now: now() });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  const dmFraction = /** @type {number} */ (draftDm(d));
+  const { measuredAt: at, ...payload } = m;
+  await recordEvent(EVENT_TYPES.mixDmMeasured, { ...payload, dmFraction, computedDmFraction: computedMixDm(d.feedingId) }, at);
+  state.message = `TS der Mischung gespeichert: ${formatPercent(dmFraction)}.`;
+  goBack();
 }
 
 /** TS-Gehalt aus dem Entwurf (rechnet der Kern), null wenn unvollständig @param {any} d */
@@ -80,6 +115,7 @@ export function draftDm(d) {
 export async function saveDm() {
   const v = state.view;
   if (v?.kind !== 'dm') return;
+  if (/** @type {any} */ (v.draft).target === 'mix') return saveMixDm(v);
   const d = v.draft;
   const validFrom = /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '') ? new Date(`${d.date}T${d.time}:00`).toISOString() : '';
   const lab = d.method === 'lab' || d.method === 'estimate';

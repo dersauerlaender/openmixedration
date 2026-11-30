@@ -29,9 +29,11 @@ const problemList = (problems) => (problems?.length ? `<div class="message"><str
 
 /**
  * @param {any} draft {feedId, method, tareG, wetG, dryG, dmPercent, date, time, retroactive, note}
- * @param {{master: import('../core/masterdata.js').MasterData, problems: string[], result: string, current?: number, feedOrder: string[], exposedIn?: string[]}} info
+ * @param {{master: import('../core/masterdata.js').MasterData, problems: string[], result: string, current?: number, feedOrder: string[], exposedIn?: string[],
+ *   mixOptions?: {id:string, at:string, groupName:string, rationName:string, computed:number}[], computed?: number}} info
  */
 export function renderDmForm(draft, info) {
+  if (draft.target === 'mix') return renderMixDmForm(draft, info);
   const feeds = activeEntities(info.master.feed);
   const ordered = [...info.feedOrder.map((id) => info.master.feed[id]).filter(Boolean), ...feeds.filter((f) => !info.feedOrder.includes(f.id))];
   const lab = draft.method === 'lab';
@@ -44,6 +46,7 @@ export function renderDmForm(draft, info) {
       <h2>${estimate ? 'TS schätzen' : 'TS messen'}</h2>
       ${problemList(info.problems)}
       <div class="form">
+        ${targetToggle(draft)}
         <label class="input"><span class="label">Futtermittel</span>
           <select data-bind="feedId" data-rerender><option value="">wählen …</option>${ordered.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
         ${info.current !== undefined ? `<p class="muted small">Bisher: TS ${formatPercent(info.current)}</p>` : ''}
@@ -76,12 +79,60 @@ export function renderDmForm(draft, info) {
     </section>`;
 }
 
-/** Ergebnis-Anzeige im Formular @param {number|null} dmFraction @param {number|undefined} current */
-export function dmResultText(dmFraction, current) {
-  if (dmFraction === null || !Number.isFinite(dmFraction) || dmFraction <= 0 || dmFraction > 1) return '<span class="muted">TS-Gehalt: –</span>';
+/** Umschalter: Futtermittel oder Mischung einer Fütterung @param {any} draft */
+const targetToggle = (draft) => `<div class="segmented"><button data-action="dm-target" data-value="feed" class="${draft.target !== 'mix' ? 'on' : ''}">Futtermittel</button><button data-action="dm-target" data-value="mix" class="${draft.target === 'mix' ? 'on' : ''}">Mischung</button></div>`;
+
+const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
+/** Probe der gefütterten Mischung: nur zum Vergleich mit dem berechneten Wert @param {any} draft @param {any} info */
+function renderMixDmForm(draft, info) {
+  const options = info.mixOptions ?? [];
+  const lab = draft.method === 'lab';
+  const seg = Object.entries(METHOD_LABELS).filter(([k]) => k !== 'estimate').map(([k, label]) => `<button data-action="dm-method" data-value="${k}" class="${draft.method === k ? 'on' : ''}">${label}</button>`).join('');
+  return `
+    <section class="card">
+      <h2>TS der Mischung messen</h2>
+      ${problemList(info.problems)}
+      <div class="form">
+        ${targetToggle(draft)}
+        ${options.length
+          ? `<label class="input"><span class="label">Fütterung</span>
+            <select data-bind="feedingId" data-rerender>${options.map((o) => `<option value="${esc(o.id)}" ${o.id === draft.feedingId ? 'selected' : ''}>${esc(`${o.groupName} · ${when(o.at)} · berechnet ${formatPercent(o.computed)}`)}</option>`).join('')}</select></label>`
+          : '<p class="message">Keine Fütterung mit Mischwagen in den letzten 7 Tagen.</p>'}
+        <div class="input"><span class="label">Verfahren</span><div class="segmented pairs">${seg}</div></div>
+        <p class="muted small">${esc(HELP[/** @type {keyof typeof HELP} */ (draft.method)] ?? '')} Probe aus mehreren Stellen am Futtertisch nehmen.</p>
+        ${lab
+          ? `<label class="input"><span class="label">TS-Gehalt</span><span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.dmPercent)}"> %</span></label>`
+          : `<div class="three">
+              <label class="input"><span class="label">Schale (optional)</span><span class="with-unit"><input data-bind="tareG" data-type="number" type="text" inputmode="decimal" value="${num(draft.tareG)}" placeholder="0"> g</span></label>
+              <label class="input"><span class="label">nass</span><span class="with-unit"><input data-bind="wetG" data-type="number" type="text" inputmode="decimal" value="${num(draft.wetG)}"> g</span></label>
+              <label class="input"><span class="label">trocken</span><span class="with-unit"><input data-bind="dryG" data-type="number" type="text" inputmode="decimal" value="${num(draft.dryG)}"> g</span></label>
+            </div>`}
+        <div class="dm-result" id="dm-result">${info.result}</div>
+        <div class="two">
+          <label class="input"><span class="label">Gemessen am</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
+          <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label>
+        </div>
+        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Probe von 5 Stellen am Futtertisch"></label>
+      </div>
+      <button class="primary big" data-action="save-dm" ${options.length ? '' : 'disabled'}>Messung speichern</button>
+      <p class="muted small">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Grenzwerte), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
+    </section>`;
+}
+
+/**
+ * Ergebnis-Anzeige im Formular
+ * @param {number|null} dmFraction @param {number|undefined} current bisheriger Wert bzw. berechneter TS der Mischung @param {boolean} [mix]
+ */
+export function dmResultText(dmFraction, current, mix = false) {
+  if (dmFraction === null || !Number.isFinite(dmFraction) || dmFraction <= 0 || dmFraction > 1) return `<span class="muted">TS-Gehalt: –${mix && current !== undefined ? ` · berechnet ${formatPercent(current)}` : ''}</span>`;
+  if (mix && current !== undefined) return `TS-Gehalt: <strong>${formatPercent(dmFraction)}</strong> <span class="muted small">(berechnet ${formatPercent(current)}, ${ppText(dmFraction - current)})</span>`;
   const diff = current !== undefined ? ` <span class="muted small">(bisher ${formatPercent(current)})</span>` : '';
   return `TS-Gehalt: <strong>${formatPercent(dmFraction)}</strong>${diff}`;
 }
+
+/** Abweichung in Prozentpunkten mit Vorzeichen @param {number} d Anteil */
+export const ppText = (d) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(Math.abs(d) * 100)} Prozentpunkte`;
 
 /** Verlauf der Messungen eines Futtermittels (für die Futtermittel-Ansicht) @param {any[]} history */
 export function renderDmHistory(history, feedId) {

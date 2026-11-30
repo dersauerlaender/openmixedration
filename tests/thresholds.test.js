@@ -6,10 +6,11 @@ import {
   DEFAULT_THRESHOLDS, normalizeThresholds, validateThresholds, classify, deviationSeverity, startLoading, makeEvent, EVENT_TYPES, projectMasterData, thresholdsOf,
 } from '../src/core/index.js';
 
-test('Vorgaben wie bisher: 5 % unten und oben, Bewertung 1/3/5/7 %, Waage 5 kg, Feinwaage unter 10 kg', () => {
+test('Vorgaben wie bisher: 5 % unten und oben, Bewertung 1/3/5/7 %, Waage 5 kg, Feinwaage unter 10 kg; TS der Mischung 2 Prozentpunkte, Futtermittel unter 60 %', () => {
   assert.deepEqual(DEFAULT_THRESHOLDS, {
     load: { below: 0.05, above: 0.05 }, unload: { below: 0.05, above: 0.05 },
     grades: { excellent: 0.01, good: 0.03, fair: 0.05, poor: 0.07 }, scaleStepKg: 5, fineScaleLimitKg: 10,
+    mixDm: { diff: 0.02, feedLimit: 0.6 },
   });
   // Fehlende Angaben aus den Vorgaben
   assert.deepEqual(normalizeThresholds({ load: { above: 0.08 } }).load, { below: 0.05, above: 0.08 });

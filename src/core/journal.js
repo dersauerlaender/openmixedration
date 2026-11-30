@@ -9,7 +9,7 @@ import { localDate } from './stock.js';
 function categoryOf(type) {
   if (type.startsWith('feeding.') || type.startsWith('wagon.')) return 'feeding';
   if (/^(batch\.|discard\.|inventory\.|bales\.|supplement\.|silo\.)/.test(type)) return 'stock';
-  if (type.startsWith('dm.')) return 'dm';
+  if (type.startsWith('dm.') || type === 'mix.dmMeasured') return 'dm';
   if (type.startsWith('masterdata.')) return 'masterData';
   return 'other';
 }

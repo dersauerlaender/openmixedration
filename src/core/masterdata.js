@@ -330,7 +330,7 @@ export function archivedEntities(master) {
   return out;
 }
 
-const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged', 'batch.moved', 'batch.corrected', 'supplement.consumed', 'silo.measured']);
+const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged', 'batch.moved', 'batch.corrected', 'supplement.consumed', 'silo.measured', 'mix.dmMeasured']);
 
 /**
  * Kann dieser Eintrag storniert werden? Nicht doppelt, kein Storno eines Stornos, Gerätenamen nicht.

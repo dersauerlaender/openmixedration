@@ -48,6 +48,8 @@ import {
   thresholdsOf,
   combineRanges,
   simulateRange,
+  mixDmFraction,
+  mixDmMeasurements,
   requiredUse,
   toleranceAbove,
   normalizeThresholds,
@@ -164,7 +166,7 @@ import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, 
 import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
-import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
+import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
 import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
@@ -1058,7 +1060,19 @@ function handle(el) {
     });
     case 'journal-more': return update(() => { state.journal.limit += 300; });
     case 'confirm-withdrawal': return confirmWithdrawal();
-    case 'new-dm': return update(() => openView({ kind: 'dm', draft: newDmDraft(el.dataset.feed, el.dataset.storage), problems: [] }));
+    case 'new-dm': return update(() => {
+      const draft = newDmDraft(el.dataset.feed, el.dataset.storage, el.dataset.feeding);
+      openView({ kind: 'dm', draft, problems: [] });
+    });
+    case 'dm-target': return update(() => {
+      const v = /** @type {any} */ (state.view);
+      if (v?.kind !== 'dm') return;
+      v.draft.target = el.dataset.value;
+      if (v.draft.target === 'mix') {
+        if (v.draft.method === 'estimate') v.draft.method = 'microwave';
+        if (!v.draft.feedingId) v.draft.feedingId = mixFeedingOptions()[0]?.id ?? '';
+      }
+    });
     case 'dm-method': return update(() => {
       const v = state.view;
       if (v?.kind !== 'dm') return;
@@ -1582,7 +1596,7 @@ app.addEventListener('input', (ev) => {
   if (v?.kind !== 'thresholds' || !el.dataset.threshold) return;
   const raw = Number(el.value);
   const [a, b] = el.dataset.threshold.split('.');
-  const value = el.dataset.unit === '%' ? Math.round(raw * 10) / 1000 : raw;
+  const value = el.dataset.unit === 'kg' ? raw : Math.round(raw * 10) / 1000;
   if (b) v.draft[a][b] = value; else v.draft[a] = value;
   const out = document.querySelector(`[data-threshold-out="${el.dataset.threshold}"]`);
   if (out) out.textContent = sliderText(el.dataset.unit ?? '', raw);
@@ -1769,7 +1783,7 @@ app.addEventListener('input', (ev) => {
     if (v.kind === 'manual') refreshManual(v.draft);
     if (v.kind === 'dm') {
       const box = document.getElementById('dm-result');
-      if (box) box.innerHTML = dmResultText(draftDm(v.draft), state.master.feed[v.draft.feedId]?.dmFraction);
+      if (box) box.innerHTML = v.draft.target === 'mix' ? dmResultText(draftDm(v.draft), computedMixDm(v.draft.feedingId), true) : dmResultText(draftDm(v.draft), state.master.feed[v.draft.feedId]?.dmFraction);
     }
     if (v.kind === 'silo-check') {
       const box = document.getElementById('silo-result');
@@ -1935,7 +1949,10 @@ function renderView() {
   const history = withOnDemandHours(feedingHistory(state.events), state.events);
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
-    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId) }) : '<p class="muted">Nicht gefunden.</p>';
+    const mixDm = entry && !entry.payload.baleFeeding && !entry.payload.openEnded
+      ? { computed: mixDmFraction(entry.payload), measurements: mixDmMeasurements(state.events, limits()).filter((m) => m.feedingId === entry.event.id), limitPp: limits().mixDm.diff }
+      : undefined;
+    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm }) : '<p class="muted">Nicht gefunden.</p>';
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
@@ -2003,6 +2020,10 @@ function renderView() {
   }
   if (v?.kind === 'supplement-reading') {
     return renderSupplementReadingForm(v.draft, { master: state.master, problems: v.problems, feedIds: supplementFeedIds(), estimateFmKg: supplementEstimate(v.draft), last: v.draft.feedId ? lastSupplementReading(v.draft.feedId) : undefined });
+  }
+  if (v?.kind === 'dm' && v.draft.target === 'mix') {
+    const computed = computedMixDm(v.draft.feedingId);
+    return renderDmForm(v.draft, { master: state.master, problems: v.problems, result: dmResultText(draftDm(v.draft), computed, true), feedOrder: [], mixOptions: mixFeedingOptions(), computed });
   }
   if (v?.kind === 'dm') {
     const current = state.master.feed[v.draft.feedId]?.dmFraction;
@@ -2137,9 +2158,9 @@ function renderTab() {
   const conflictBar = conflicts
     ? `<div class="message reminder"><span>Nach dem Abgleich: ${conflicts} ${conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>`
     : '';
-  const dmDue = dmReminders({ events: state.events, master: state.master, today: todayLocal() });
+  const dmDue = dmReminders({ events: state.events, master: state.master, today: todayLocal(), thresholds: limits() });
   const dmBar = dmDue.length
-    ? `<div class="message reminder"><span>TS messen: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.days === null ? 'noch nie' : `vor ${d.days} Tagen`})`).join(', ')}</span>
+    ? `<div class="message reminder"><span>TS messen: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.reason === 'mix' && d.mix ? `Mischung gemessen ${formatPercent(d.mix.measured)} statt ${formatPercent(d.mix.computed)}` : d.days === null ? 'noch nie' : `vor ${d.days} Tagen`})`).join(', ')}</span>
         <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">Messen</button></div>`
     : '';
   const folderBar = folder.handle && folder.permission && folder.permission !== 'granted'

@@ -1,7 +1,7 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { formatKg, formatPercent, devBadge } from './format.js';
-import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay } from '../core/index.js';
+import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
 const hoursText = (p) => (p.hours === null ? 'Dauer offen' : `${Math.round(p.hours)} h`);
@@ -47,7 +47,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
+      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · ${dmPerAnimal(p)}${!p.baleFeeding && mixDmFraction(p) !== null ? ` · TS ${formatPercent(/** @type {number} */ (mixDmFraction(p)))}` : ''}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
       <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
@@ -57,8 +57,24 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
 }
 
 /**
+ * TS der Mischung: berechnet und gemessen
+ * @param {{computed:number|null, measurements:{at:string, measured:number, diff:number|null, exceeds:boolean, method:string}[], limitPp:number}} m @param {string} feedingId @param {boolean} voided
+ */
+function renderMixDm(m, feedingId, voided) {
+  const pp = (/** @type {number} */ d) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(Math.abs(d) * 100)} Prozentpunkte`;
+  const rows = m.measurements.map((x) => `<div class="totals-row"><span class="label">gemessen</span><span class="num">${formatPercent(x.measured)}</span><strong>${x.exceeds ? '<span class="sev sev-poor">⚠</span>' : ''}</strong>
+      <span class="sub">${esc(dateTime(x.at))}${x.diff === null ? '' : ` · ${pp(x.diff)}${x.exceeds ? ` · mehr als ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(m.limitPp * 100)} Prozentpunkte daneben: Futtermittel messen` : ''}`}</span></div>`).join('');
+  return `<h3>TS der Mischung</h3>
+    <div class="totals">
+      <div class="totals-row"><span class="label">berechnet</span><span class="num">${m.computed === null ? '–' : formatPercent(m.computed)}</span><strong></strong><span class="sub">aus den TS-Gehalten der geladenen Futtermittel</span></div>
+      ${rows}
+    </div>
+    ${voided ? '' : `<button class="secondary" data-action="new-dm" data-feeding="${esc(feedingId)}">TS der Mischung messen</button>`}`;
+}
+
+/**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>[number]} entry
- * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string}} [ui]
+ * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any}} [ui]
  */
 export function renderFeedingDetail(entry, ui = {}) {
   const { event, voided, corrections } = entry;
@@ -103,6 +119,7 @@ export function renderFeedingDetail(entry, ui = {}) {
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
+      ${ui.mixDm ? renderMixDm(ui.mixDm, event.id, !!voided) : ''}
       ${p.carriedOver?.length ? `<p class="muted small">Dazu ${p.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}.</p>` : ''}
       ${groupsHtml}
       ${voided ? '' : `${ui.canCorrect ? `<button class="secondary big" data-action="correct-feeding" data-id="${esc(event.id)}">Korrigieren</button>` : ''}

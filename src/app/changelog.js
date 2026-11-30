@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.54.0', date: '2026-11-30', items: [
+    'TS der Mischung: Jede Fütterung zeigt den berechneten TS-Gehalt der Mischung, in der Fütterung und im Verlauf.',
+    'Eine Probe der Mischung lässt sich messen (TS-Messung → Mischung oder direkt an der Fütterung) und wird mit dem berechneten Wert verglichen. Weicht sie stark ab, erinnert die App, die Silagen und anderen feuchten Futtermittel dieser Fütterung zu messen. Schwelle und TS-Grenze unter Einstellungen → Grenzwerte.',
+  ] },
   { version: '0.53.0', date: '2026-11-30', items: [
     'Freie Analyse: Schaufelwerte je Futtermittel als Kurve: volle Schaufel, schwerste Schaufel, Zeit je Schaufel und Anzahl, je Fütterung oder je Tag.',
   ] },
