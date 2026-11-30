@@ -327,3 +327,22 @@ test('Tagesverbrauch der Zufütterung wird anteilig über den Tag gebucht (Einla
   close(s.batches.b1.remainingFmKg, 8880 - 60);
   close(s.feeds.mlf.usage.totalFmKg, 240);
 });
+
+test('Ballen nach Bedarf: eine Vorlage reicht bis zur nächsten derselben Gruppe; die gerade laufende zählt noch nicht', () => {
+  const bale = (at, kg, eid, groups = ['bulle', 'rinder']) => ev(EVENT_TYPES.feedingCompleted, at, { hours: null, openEnded: true, baleFeeding: true, groupId: groups[0], groups: groups.map((groupId) => ({ groupId })),
+    items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: kg }] }], totals: {} }, eid);
+  // Samstag Mittag ein Ballen, Montag Nachmittag der nächste: der erste hat 52 Stunden gereicht
+  const events = [stored('b1', 1, 'gras', 'fs1', 50000), bale('2026-11-28T11:00:00.000Z', 700, 'v1'), bale('2026-11-30T15:00:00.000Z', 700, 'v2')];
+  const s = computeStock(events, { feeds, storages, asOf: '2026-11-30T16:00:00.000Z' });
+  close(s.feeds.gras.useDays, 52 / 24);
+  close(s.feeds.gras.usePerDayFmKg, 700 / (52 / 24));
+  const u = s.feeds.gras.usage;
+  assert.equal(u.entries.find((x) => x.eventId === 'v1').until, '2026-11-30T15:00:00.000Z');
+  assert.equal(u.entries.find((x) => x.eventId === 'v2').running, true);
+  close(u.totalFmKg, 700);
+  // Vom Bestand ist der laufende Ballen natürlich schon abgebucht
+  close(s.batches.b1.remainingFmKg, 48600);
+  // Mehrere Gruppen: reicht bis die letzte Gruppe wieder etwas bekommt
+  const split = computeStock([...events.slice(0, 2), bale('2026-11-29T11:00:00.000Z', 300, 'v3', ['bulle']), events[2]], { feeds, storages, asOf: '2026-11-30T16:00:00.000Z' });
+  assert.equal(split.feeds.gras.usage.entries.find((x) => x.eventId === 'v1').until, '2026-11-30T15:00:00.000Z');
+});

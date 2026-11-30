@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.50.1', date: '2026-11-30', items: [
+    'Reichweite bei Ballen nach Bedarf: Eine Vorlage reicht bis zur nächsten derselben Gruppen. Der gerade vorgelegte Ballen zählt erst mit, wenn der nächste kommt, statt den Verbrauch kurz nach dem Vorlegen hochzutreiben.',
+  ] },
   { version: '0.50.0', date: '2026-11-30', items: [
     'Inventur bei Ballen in Stück: Die gezählte Anzahl ersetzt die berechnete, der Bestand in kg ergibt sich über das Ballengewicht.',
   ] },

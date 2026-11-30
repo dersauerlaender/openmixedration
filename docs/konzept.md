@@ -426,8 +426,10 @@ sich später ändern, die Kosten rechnen sich dann neu.
 - Reichweite je Futtermittel (nicht je Silo, weil ein Silo mehrere Futtermittel enthalten kann): für alle
   Futtermittel aus aktiven und künftigen Rationen, über alle Lagerorte. Verbrauch = Entnahmen der letzten 7 Tage,
   geteilt durch die Zeit, für die sie reichen (Stand 30.11.2026): von der ersten Entnahme bis zum Ende der letzten.
-  Eine Fütterung reicht für ihre Stunden, Ballen nach Bedarf bis jetzt, Zufütterung bis zum Ende ihres
-  Tagesabschnitts; mindestens bis jetzt, höchstens 7 Tage. Verwurf und Inventurdifferenzen zählen nicht als
+  Eine Fütterung reicht für ihre Stunden, Zufütterung bis zum Ende ihres Tagesabschnitts, Ballen nach Bedarf bis
+  zur nächsten Vorlage derselben Gruppen (bei mehreren Gruppen bis die letzte wieder etwas bekommt). Eine noch
+  laufende Vorlage nach Bedarf zählt nicht mit, der Zeitraum endet dann an ihrem Beginn; gibt es nur laufende, reichen
+  sie bis jetzt. Sonst mindestens bis jetzt, höchstens 7 Tage. Verwurf und Inventurdifferenzen zählen nicht als
   Verbrauch. „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
   aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.
   Daraus „reicht ca. x Tage“ und „leer am“.
