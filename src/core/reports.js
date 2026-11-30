@@ -4,7 +4,7 @@
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { feedingsWithWagon } from './wagon.js';
 import { withOnDemandHours } from './bales.js';
-import { feedingIntake } from './trough.js';
+import { feedingIntake, troughEntries } from './trough.js';
 import { effectiveFeedings } from './events.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
@@ -157,7 +157,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
       g.fmKg += basisFm * sh.share;
       g.dmKg += basisDm * sh.share;
       if (sh.hours !== null) { g.animalDays += sh.animalCount * (sh.hours / 24); g.closedFmKg += basisFm * sh.share; g.closedDmKg += basisDm * sh.share; }
-      const t = sh.groupId === p.groupId ? intakeOf[e.event.id] : undefined;
+      const t = intakeOf[e.event.id]?.byGroup[/** @type {string} */ (sh.groupId)];
       if (t && (t.refusedDmKg > EPS || t.troughInDmKg > EPS || t.transferInDmKg > EPS)) {
         const x = /** @type {any} */ (g);
         x.troughAdjDmKg = (x.troughAdjDmKg ?? 0) + t.troughInDmKg + t.transferInDmKg - t.refusedDmKg;
@@ -199,11 +199,13 @@ export function feedingReport(events, { from, to, groupId, feeds = {} }) {
   }
   // Verworfene Futterreste aus dem Trog; an andere Gruppen gegebene zählen dort als gefressen
   for (const f of effectiveFeedings(events)) {
-    const t = f.payload.trough;
-    if (t?.action === 'transfer' && t.dmKg > 0 && inPeriod(f)) intake.transferredDmKg += t.dmKg;
-    if (t?.action !== 'discard' || !(t.fmKg > 0) || !inPeriod(f)) continue;
-    losses.discardFmKg += t.fmKg;
-    losses.byReason['Futterreste verworfen'] = (losses.byReason['Futterreste verworfen'] ?? 0) + t.fmKg;
+    if (!inPeriod(f)) continue;
+    for (const t of troughEntries(f.payload)) {
+      if (t.action === 'transfer' && t.dmKg > 0) intake.transferredDmKg += t.dmKg;
+      if (t.action !== 'discard' || !(t.fmKg > 0)) continue;
+      losses.discardFmKg += t.fmKg;
+      losses.byReason['Futterreste verworfen'] = (losses.byReason['Futterreste verworfen'] ?? 0) + t.fmKg;
+    }
   }
   // Verworfener Rest im Wagen
   for (const e of events) {

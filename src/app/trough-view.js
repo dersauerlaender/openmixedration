@@ -39,18 +39,19 @@ const whenText = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE',
 /**
  * Seite vor der Beladung
  * @param {any} draft {fmKg, weighed, action, storageId, targetGroupId}
- * @param {{groupName:string, previousAt:string, leftLastTime:boolean, temporaryStorages:{id:string, name:string}[], targets:{id:string, name:string}[], problems:string[]}} info
+ * @param {{groupName:string, previousAt:string, leftLastTime:boolean, coFed?:boolean, temporaryStorages:{id:string, name:string}[], targets:{id:string, name:string}[], problems:string[]}} info
  */
 export function renderTroughQuestion(draft, info) {
   const warn = info.leftLastTime ? `<div class="message warn"><strong>Schon bei der letzten Fütterung im Trog gelassen.</strong> Zweimal hintereinander ist schlecht für die Futterhygiene: Reste besser entnehmen.</div>` : '';
   return `<section class="card">
     <h2>Futterreste bei ${esc(info.groupName)}?</h2>
+    ${info.coFed ? '<p class="muted small">Mitgefütterte Gruppe: eigener Trog, eigene Reste.</p>' : ''}
     <p class="muted">Seit der letzten Fütterung (${esc(whenText(info.previousAt))}).</p>
     ${warn}
     ${info.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
     <button class="primary big" data-action="trough-none">Keine Reste</button>
     ${renderRestFields(draft, { prefix: '', place: 'im Trog', actions: ['leave', 'discard', 'store', 'transfer'], leftLastTime: info.leftLastTime, groupName: info.groupName,
-      targets: info.targets, temporaryStorages: info.temporaryStorages, hint: 'Die neue Fütterung wird um diese Menge gekürzt, alle Futtermittel anteilig.' })}
+      targets: info.targets, temporaryStorages: info.temporaryStorages, hint: `Die neue Fütterung für ${info.groupName} wird um diese Menge gekürzt, alle Futtermittel anteilig.` })}
     <button class="primary big" data-action="trough-confirm">Weiter zur Beladung</button>
   </section>`;
 }

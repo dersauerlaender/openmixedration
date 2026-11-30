@@ -2,6 +2,7 @@
 // Fütterungen und den späteren Aktionen am Rest berechnet (später entladen, verwerfen, in die nächste Mischung
 // übernehmen). Der Rest ist bei seiner Fütterung schon vom Lager abgebucht.
 
+import { troughEntries } from './trough.js';
 import { effectiveFeedings } from './events.js';
 import { voidedIds } from './stock.js';
 
@@ -107,13 +108,16 @@ function restLedger(events) {
     if (x.f) {
       const p = x.f.payload;
       for (const c of p.carriedOver ?? []) src(c.sourceFeedingId).carriedAwayFmKg += take(keyOf(c.sourceFeedingId), c.fmKg);
-      // Futterreste aus dem Trog, entnommen ins Zwischenlager: ein eigener Posten dieser Fütterung
-      const t = p.trough;
-      if (t?.action === 'store' && t.storageId && t.fmKg > MIN_REST_KG) {
-        const sourceId = `${x.f.event.id}#trough`;
+      // Futterreste aus dem Trog (je Gruppe), entnommen ins Zwischenlager: ein eigener Posten je Gruppe
+      for (const t of troughEntries(p)) {
+        if (t.action !== 'store' || !t.storageId || !(t.fmKg > MIN_REST_KG)) continue;
+        const main = t.groupId === p.groupId || t.groupId === '*';
+        const groupId = main ? p.groupId : t.groupId;
+        const sourceId = main ? `${x.f.event.id}#trough` : `${x.f.event.id}#trough:${groupId}`;
+        const groupName = main ? p.groupName : t.groupName ?? (p.groups ?? []).find((/** @type {any} */ g) => g.groupId === groupId)?.groupName;
         lots.set(keyOf(sourceId, t.storageId), {
           sourceFeedingId: sourceId, kind: 'refusal', location: 'storage', storageId: t.storageId, fmKg: t.fmKg, occurredAt: x.f.occurredAt,
-          groupId: p.groupId, groupName: p.groupName, hours: 24, components: t.components ?? [], dmFraction: t.dmFraction ?? 0,
+          groupId, groupName, hours: 24, components: t.components ?? [], dmFraction: t.dmFraction ?? 0,
         });
       }
       for (const [feedId, kg] of Object.entries(feedingConsumptionByFeed(p))) {

@@ -246,7 +246,12 @@ anlegen“.
 Die Angabe gehört zur neuen Fütterung (`trough`) und wird erst mit ihr gespeichert; wird die Beladung abgebrochen,
 fragt die App beim nächsten Start erneut. TS-Gehalt und Zusammensetzung der Reste sind die der letzten Mischung.
 Die Auswertung zeigt neben „vorgelegt“ auch „gefressen“: Reste werden von der vorigen Fütterung abgezogen, im Trog
-gelassene der nächsten zugerechnet. Futterreste mitgefütterter Gruppen werden noch nicht abgefragt.
+gelassene der nächsten zugerechnet. Mitgefütterte Gruppen (Stand 30.11.2026) haben einen eigenen Trog: Nach der
+Hauptgruppe fragt die App jede mitgefütterte Gruppe ab, deren letzte Mischfütterung bekannt ist (als Haupt- oder
+mitgefütterte Gruppe), gespeichert unter `coTroughs` mit Gruppe. Im Trog gelassene Reste kürzen das Soll dieser
+Gruppe; Aufnahme, Verlust und Weitergabe rechnen je Gruppe.
+**Geplant – Alter der Tiere:** Gruppen mit unterschiedlich alten Tieren (z. B. Jungrinder) haben je Tier einen
+anderen Bedarf; später ein Modell für den Bedarf je Einzeltier statt gleicher Verteilung nach Tierzahl.
 Später: Austauschfaktor gegen ein Ausweichfuttermittel.
 
 **Freie Beladung:** ergibt sich aus einer Kategorie-Position mit der Reihenfolge „frei“, z. B. Rinder:

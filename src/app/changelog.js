@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.46.0', date: '2026-11-30', items: [
+    'Futterreste werden beim Beladestart für jede Gruppe abgefragt, auch für mitgefütterte; jede Gruppe hat ihren eigenen Trog.',
+    'Im Trog gelassene Reste einer mitgefütterten Gruppe kürzen deren Anteil, die Auswertung zeigt „gefressen“ auch für sie.',
+  ] },
   { version: '0.45.0', date: '2026-11-30', items: [
     'Ballen vorlegen fragt nach Resten der letzten Vorlage: liegen lassen, verwerfen oder an eine andere Gruppe verfüttern.',
     'Futterreste lassen sich an eine andere Gruppe verfüttern (z. B. Reste der Laktierenden an den Bullen); zählt dort als gefressen. Die letzte Wahl wird vorgeschlagen.',

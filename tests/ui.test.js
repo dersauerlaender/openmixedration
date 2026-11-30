@@ -146,6 +146,13 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=rest-kg][data-value="200"]');
     await page.click('[data-action=rest-action][data-value=leave]');
     await page.click('[data-action=trough-confirm]');
+    // Danach die mitgefütterte Gruppe mit eigenem Trog; an eine andere Gruppe verfüttern braucht die Ziel-Gruppe
+    await page.waitFor("document.body.innerText.includes('Futterreste bei Jungrinder?')", 'Frage für die mitgefütterte Gruppe');
+    await page.click('[data-action=rest-kg][data-value="50"]');
+    await page.click('[data-action=rest-action][data-value=transfer]');
+    await page.click('[data-action=trough-confirm]');
+    await page.waitFor("document.body.innerText.includes('Bitte die Gruppe wählen, die die Futterreste bekommt.')", 'Ziel-Gruppe ist Pflicht');
+    await page.click('[data-action=trough-none]');
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'Beladung mit gekürztem Ziel');
     assert.ok((await goal()) < target1, 'Ziel um die Futterreste gekürzt');
     await page.click('[data-action=cancel]');

@@ -69,6 +69,10 @@ test('reduceTargets: im Trog gelassene Reste kürzen alle Futtermittel anteilig 
   const b = groupTargets(ration, feeds, [g[0], withCo[1]], 24);
   close(a.total.totalDmKg, b.total.totalDmKg - 200);
   close(a.groups[1].targetDmKg, b.groups[1].targetDmKg);
+  // Rest bei der mitgefütterten Gruppe: nur deren Anteil wird gekürzt
+  const c = groupTargets(ration, feeds, [g[0], { ...withCo[1], troughDmKg: 30 }], 24);
+  close(c.groups[1].targetDmKg, b.groups[1].targetDmKg - 30);
+  close(c.groups[0].targetDmKg, b.groups[0].targetDmKg);
   // Mehr Rest als Soll: Soll 0, nie negativ
   close(reduceTargets(full, full.totalDmKg * 2).totalDmKg, 0);
 });
@@ -188,4 +192,63 @@ test('baleRestQuestion: letzte Ballen-Vorlage einer der Gruppen, ohne Warnung be
   const r = feedingIntake([b1, b2]);
   close(r[b1.id].refusedDmKg, 40 * 0.85);
   close(r[b2.id].troughInDmKg, 40 * 0.85);
+});
+
+// Futterreste auch bei mitgefütterten Gruppen: eigene Angabe je Gruppe (payload.coTroughs)
+import { troughEntries } from '../src/core/index.js';
+
+/** Fütterung der Laktierenden mit 10 mitgefütterten Jungrindern (je nach Tierzahl aufgeteilt) */
+function coFeeding(d, { trough, coTroughs } = {}) {
+  const e = feeding(d, trough);
+  e.payload.groups = [{ groupId: 'g-lakt', groupName: 'Laktierende', animalCount: 60, targetFmKg: 3000 }, { groupId: 'g-jung', groupName: 'Jungrinder', animalCount: 10, targetFmKg: 500 }];
+  if (coTroughs) e.payload.coTroughs = coTroughs;
+  return e;
+}
+
+test('troughQuestion für eine mitgefütterte Gruppe: letzte Fütterung, bei der sie dabei war', () => {
+  const f1 = coFeeding(27);
+  const q = troughQuestion([f1], 'g-jung');
+  assert.equal(q.previousFeedingId, f1.id);
+  const f2 = coFeeding(28, { coTroughs: [{ groupId: 'g-jung', ...troughEntry(q, { fmKg: 30, weighed: false, action: 'leave' }) }] });
+  const q2 = troughQuestion([f1, f2], 'g-jung');
+  assert.equal(q2.leftLastTime, true); // Warnung je Gruppe
+  assert.equal(q2.lastAction, 'leave');
+  assert.equal(troughQuestion([f1, f2], 'g-lakt').leftLastTime, false);
+  assert.deepEqual(troughEntries(f2.payload).map((x) => [x.groupId, x.fmKg]), [['g-jung', 30]]);
+});
+
+test('feedingIntake je Gruppe: Reste der Mitgefütterten werden ihrem Anteil abgezogen bzw. zugerechnet', () => {
+  const f1 = coFeeding(27);
+  const qL = troughQuestion([f1], 'g-lakt');
+  const qJ = troughQuestion([f1], 'g-jung');
+  const f2 = coFeeding(28, { trough: troughEntry(qL, { fmKg: 100, weighed: false, action: 'discard' }), coTroughs: [{ groupId: 'g-jung', ...troughEntry(qJ, { fmKg: 20, weighed: false, action: 'leave' }) }] });
+  const r = feedingIntake([f1, f2]);
+  const shares = { lakt: 3000 / 3500, jung: 500 / 3500 };
+  const fed = f1.payload.totals.actualDmKg;
+  close(r[f1.id].byGroup['g-lakt'].intakeDmKg, fed * shares.lakt - 100 * qL.dmFraction);
+  close(r[f1.id].byGroup['g-jung'].intakeDmKg, fed * shares.jung - 20 * qJ.dmFraction);
+  close(r[f2.id].byGroup['g-jung'].troughInDmKg, 20 * qJ.dmFraction);
+  // Oben: weiterhin die Hauptgruppe
+  close(r[f1.id].intakeDmKg, r[f1.id].byGroup['g-lakt'].intakeDmKg);
+});
+
+test('Auswertung: Aufnahme auch für mitgefütterte Gruppen mit Resten, verworfene Reste aller Gruppen als Verlust', async () => {
+  const { feedingReport } = await import('../src/core/index.js');
+  const f1 = coFeeding(27);
+  const qJ = troughQuestion([f1], 'g-jung');
+  const f2 = coFeeding(28, { trough: null, coTroughs: [{ groupId: 'g-jung', ...troughEntry(qJ, { fmKg: 20, weighed: false, action: 'discard' }) }] });
+  const r = feedingReport([f1, f2], { from: '2026-11-27', to: '2026-11-28', feeds });
+  assert.notEqual(r.byGroup['g-jung'].intakeDmPerAnimalDay, null);
+  close(r.losses.byReason['Futterreste verworfen'], 20);
+});
+
+test('Mitgefütterte Reste ins Zwischenlager: Posten „Futterreste Jungrinder“', () => {
+  const f1 = coFeeding(27);
+  const qJ = troughQuestion([f1], 'g-jung');
+  const f2 = coFeeding(28, { coTroughs: [{ groupId: 'g-jung', groupName: 'Jungrinder', ...troughEntry(qJ, { fmKg: 40, weighed: false, action: 'store', storageId: 'zw' }) }] });
+  const lots = restLots([f1, f2]);
+  const lot = lots.find((l) => l.kind === 'refusal');
+  assert.equal(lot?.groupId, 'g-jung');
+  assert.equal(lot?.fmKg, 40);
+  assert.ok(Object.values(restFeeds([f1, f2], { feedGroup: { 'g-jung': { id: 'g-jung', name: 'Jungrinder' }, 'g-lakt': { id: 'g-lakt', name: 'Laktierende' } }, ration: {} })).some((f) => f.name === 'Futterreste Jungrinder'));
 });
