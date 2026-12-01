@@ -458,6 +458,11 @@ function beginUnloading(a) {
     a.unload = startUnloading({ scaleMode: a.setup.scaleMode, startReading: a.setup.scaleMode === 'cumulative' ? scaleAfterLoading(a) : 0, loadedFmKg: sum.total.actualFmKg + carried,
       groups: [...inUnloadOrder(gt.groups.filter((g) => !g.reserve)), ...gt.groups.filter((g) => g.reserve)].map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg, ...(g.reserve ? { reserve: true } : {}) })) });
     a.groups = groups;
+  } else {
+    // Zurück zur Beladung und die Reihenfolge geändert: die begonnene Entladung folgt ihr (Eingaben bleiben)
+    const ids = orderGroups(a.unload.groups.filter((g) => !g.reserve).map((g) => g.groupId), state.master.feedGroup[a.groups?.[0]?.groupId ?? '']?.unloadOrder);
+    const byId = new Map(a.unload.groups.map((g) => [g.groupId, g]));
+    a.unload = { ...a.unload, groups: [...ids.map((id) => /** @type {any} */ (byId.get(id))), ...a.unload.groups.filter((g) => g.reserve)] };
   }
   a.phase = 'unload';
   a.ui = { input: '' };

@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.57.1', date: '2026-12-01', items: [
+    'Entladen: Wer nach dem Start des Entladens zurückgeht und die Reihenfolge ändert, entlädt jetzt auch in der neuen Reihenfolge. Bisher blieb die alte.',
+    'Ballen vorlegen: Die Schätzung im Formular rechnet die angegebenen Reste nur der Vorlage zu, nach der gefragt wurde. Das betraf nur Vorlagen mit wechselnden Gruppen.',
+  ] },
   { version: '0.57.0', date: '2026-12-01', items: [
     'Entladen: Bekommt eine Gruppe mehr oder weniger als ihr Soll, passt sich das Soll aller folgenden Gruppen anteilig an. Bisher musste die letzte Gruppe den Unterschied allein tragen. Bei der Gruppe steht dann „Soll angepasst (Plan …)“.',
     'Vor dem Entladen („Jetzt entladen?“) steht die Entladereihenfolge und lässt sich mit den Pfeilen ändern. Sie gilt wie auf dem Startbildschirm als Standard für die Hauptgruppe.',

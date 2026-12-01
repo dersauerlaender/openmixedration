@@ -359,3 +359,17 @@ test('Haltedauer live beim Planen: laufende Vorlage zählt mit den jetzt gefunde
   // mehr Reste als vorgelegt gibt keine Schätzung
   assert.equal(baleHoldPlan([a], { ...plan, trough: { dmKg: 400, action: 'discard' } }, at(12, 8)), null);
 });
+
+test('Haltedauer live: die Reste gelten nur für die Vorlage, nach der gefragt wurde', async () => {
+  const { baleHoldPlan } = await import('../src/core/index.js');
+  const mk = (d, h, groups) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups, completedAt: at(d, h), newId: id,
+    lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale: 800 }] }), at(d, h));
+  // a: Jungvieh und Rinder, noch offen für Rinder; b: später nur Jungvieh, die Restfrage bezieht sich auf b
+  const both = [{ groupId: 'jv', animalCount: 10 }, { groupId: 'r', animalCount: 10 }];
+  const a = mk(10, 8, both);
+  const b = mk(11, 8, [{ groupId: 'r', animalCount: 10 }]);
+  // geplant für beide Gruppen, Reste von b angegeben: a ist nicht die gefragte Vorlage, ihre Reste gelten nicht für a
+  assert.equal(baleHoldPlan([a, b], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: b.id }, at(12, 8)), null);
+  // gilt die Frage a, zählt a mit
+  assert.ok(baleHoldPlan([a], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: a.id }, at(12, 8)));
+});

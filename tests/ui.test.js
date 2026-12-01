@@ -131,6 +131,21 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Entladen: Gruppe für Gruppe, die letzte mit „Komplett leer“
     await page.click('[data-action=start-unload]');
     await page.waitFor("document.querySelector('.topbar')?.innerText.includes('Entladen')", 'Kopfleiste Entladen');
+    // Zurück, Reihenfolge tauschen, weiter: die begonnene Entladung folgt der neuen Reihenfolge
+    const firstGroup = "document.querySelector('.step .feed')?.innerText";
+    const firstBefore = await page.evaluate(firstGroup);
+    await page.click('[data-action=back-to-load]');
+    await page.waitFor("document.querySelector('.unload-order .order-list')", 'Reihenfolge vor dem Entladen');
+    await page.click('.unload-order .order-list li:first-child [data-dir="1"]');
+    await page.waitFor(`${firstOfOrder} !== ${JSON.stringify(before)}`, 'Reihenfolge geändert');
+    await page.click('[data-action=start-unload]');
+    await page.waitFor(`${firstGroup} && ${firstGroup} !== ${JSON.stringify(firstBefore)}`, 'andere Gruppe zuerst');
+    await page.click('[data-action=back-to-load]');
+    await page.waitFor("document.querySelector('.unload-order .order-list')", 'Reihenfolge vor dem Entladen');
+    await page.click('.unload-order .order-list li:nth-child(2) [data-dir="-1"]');
+    await page.waitFor(`${firstOfOrder} === ${JSON.stringify(before)}`, 'Reihenfolge zurück');
+    await page.click('[data-action=start-unload]');
+    await page.waitFor(`${firstGroup} === ${JSON.stringify(firstBefore)}`, 'wieder die erste Gruppe');
     await type(await goal());
     await page.click('.overlay [data-action=complete-unload-group]');
     await page.click('[data-action=empty-wagon]');

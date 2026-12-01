@@ -127,7 +127,7 @@ export function baleLivePlan(d) {
     else if (r.none === undefined || !(r.fmKg > 0) || !r.action) trough = undefined;
     else { const t = troughEntry(q, { fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId }); trough = { dmKg: t.dmKg, action: t.action }; }
   }
-  const input = { groups, fedDmKg: payload.totals.actualDmKg, at, trough };
+  const input = { groups, fedDmKg: payload.totals.actualDmKg, at, trough, previousFeedingId: q?.previousFeedingId };
   const nowIso = new Date().toISOString();
   const estimate = baleHoldPlan(state.events, input, nowIso);
   if (estimate) return { estimate };
