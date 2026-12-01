@@ -212,3 +212,71 @@ test('unloadedShare: Anteil einer Gruppe an der geladenen Menge nach dem Entlade
   close(unloadedShare(ev, 'lakt'), 3395 / 3650); // 150 kg sind noch im Wagen und zählen zur geladenen Menge
   assert.equal(unloadedShare(ev, 'weg'), null);
 });
+
+import { completeUnloadGroup, reopenUnloadGroup } from '../src/core/index.js';
+// Soll der noch offenen Gruppen passt sich nach jeder abgeschlossenen Gruppe an das an, was im Wagen ist
+const mkUnload = (groups, loadedFmKg = groups.reduce((s, g) => s + g.targetFmKg, 0)) => startUnloading({ scaleMode: 'perStep', startReading: 0, loadedFmKg, groups });
+const doUnload = (s, groupId, kg, t, done = true) => {
+  const r = addUnloadReading(s, { id: id(), groupId, value: kg, at: at(t) });
+  return done ? completeUnloadGroup(r, groupId, at(t + 1)) : r;
+};
+const tgt = (s, groupId) => evaluateUnloading(s).groups.find((g) => g.groupId === groupId).targetFmKg;
+
+test('Entladen: Mehr bei der ersten Gruppe kürzt alle folgenden anteilig, nicht nur die letzte', () => {
+  const base = [{ groupId: 'k', targetFmKg: 110 }, { groupId: 'l', targetFmKg: 3530 }, { groupId: 'j', targetFmKg: 155 }];
+  let s = mkUnload(base);
+  // vor dem Entladen unverändert
+  close(tgt(s, 'l'), 3530);
+  s = doUnload(s, 'k', 130, 1); // 20 kg mehr
+  // 3665 kg bleiben für 3530 : 155
+  close(tgt(s, 'k'), 110);
+  close(tgt(s, 'l'), (3665 * 3530) / 3685);
+  close(tgt(s, 'j'), (3665 * 155) / 3685);
+  close(tgt(s, 'l') + tgt(s, 'j'), 3665);
+  // Laktierende bekommen genau ihr angepasstes Soll: die letzte Gruppe bekommt ihres, ohne dass sie alles ausbaden muss
+  s = doUnload(s, 'l', (3665 * 3530) / 3685, 3);
+  close(tgt(s, 'j'), (3665 * 155) / 3685);
+  const ev = evaluateUnloading(s);
+  close(ev.groups.find((g) => g.groupId === 'l').deviation, 0);
+  close(ev.groups.find((g) => g.groupId === 'k').deviation, 130 / 110 - 1);
+});
+
+test('Entladen: weniger als das Soll gibt den folgenden Gruppen mehr; eine begonnene Gruppe ändert nichts', () => {
+  const base = [{ groupId: 'a', targetFmKg: 100 }, { groupId: 'b', targetFmKg: 300 }, { groupId: 'c', targetFmKg: 600 }];
+  let s = doUnload(mkUnload(base), 'a', 80, 1); // 20 weniger
+  close(tgt(s, 'b'), 920 / 3);
+  close(tgt(s, 'c'), (920 * 2) / 3);
+  // eine begonnene, noch nicht abgeschlossene Gruppe ändert das Soll der anderen nicht
+  s = doUnload(s, 'b', 100, 3, false);
+  close(tgt(s, 'b'), 920 / 3);
+  close(tgt(s, 'c'), (920 * 2) / 3);
+  // abgeschlossen mit 250: der Rest geht an die letzte
+  s = completeUnloadGroup(addUnloadReading(s, { id: id(), groupId: 'b', value: 250, at: at(5) }), 'b', at(6));
+  close(tgt(s, 'c'), 670);
+});
+
+test('Entladen: Reihenfolge des Abschließens zählt, Wiederöffnen stellt das Soll zurück', () => {
+  const base = [{ groupId: 'a', targetFmKg: 100 }, { groupId: 'b', targetFmKg: 900 }];
+  let s = doUnload(mkUnload(base), 'b', 950, 1); // die zweite zuerst
+  close(tgt(s, 'a'), 50);
+  s = reopenUnloadGroup(s, 'b');
+  close(tgt(s, 'a'), 100);
+  close(tgt(s, 'b'), 900);
+});
+
+test('Entladen: Reserve bleibt im Wagen, geladene Menge weicht vom Plan ab', () => {
+  // Plan 1000 (900 für Gruppen, 100 Reserve), geladen 1100: alles Soll × 1,1
+  const base = [{ groupId: 'a', targetFmKg: 300 }, { groupId: 'b', targetFmKg: 600 }, { groupId: 'r', targetFmKg: 100, reserve: true }];
+  let s = mkUnload(base, 1100);
+  close(tgt(s, 'a'), 330);
+  close(tgt(s, 'b'), 660);
+  close(tgt(s, 'r'), 110);
+  s = doUnload(s, 'a', 350, 1); // 20 mehr: Rest 750 minus Reserve 110 = 640 für b
+  close(tgt(s, 'b'), 640);
+  close(tgt(s, 'r'), 110);
+});
+
+test('Entladen: mehr entladen als da ist gibt kein negatives Soll', () => {
+  const s = doUnload(mkUnload([{ groupId: 'a', targetFmKg: 100 }, { groupId: 'b', targetFmKg: 100 }], 150), 'a', 200, 1);
+  assert.equal(tgt(s, 'b'), 0);
+});

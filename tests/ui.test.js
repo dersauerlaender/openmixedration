@@ -119,6 +119,15 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('.overlay [data-action=complete-step]');
     await page.click('[data-action=confirm-instruction]');
 
+    // Vor dem Entladen steht die Entladereihenfolge und lässt sich ändern (hier hin und zurück)
+    assert.equal(await page.evaluate("document.querySelectorAll('.unload-order .order-list li').length"), 2);
+    const firstOfOrder = "document.querySelector('.unload-order .order-list li span').innerText";
+    const before = await page.evaluate(firstOfOrder);
+    await page.click('.unload-order .order-list li:first-child [data-dir="1"]');
+    await page.waitFor(`${firstOfOrder} !== ${JSON.stringify(before)}`, 'Reihenfolge geändert');
+    await page.click('.unload-order .order-list li:nth-child(2) [data-dir="-1"]');
+    await page.waitFor(`${firstOfOrder} === ${JSON.stringify(before)}`, 'Reihenfolge zurück');
+
     // Entladen: Gruppe für Gruppe, die letzte mit „Komplett leer“
     await page.click('[data-action=start-unload]');
     await page.waitFor("document.querySelector('.topbar')?.innerText.includes('Entladen')", 'Kopfleiste Entladen');

@@ -6,6 +6,9 @@ import { perAnimalDay } from '../core/index.js';
 
 const SCALE_STEP = 5;
 
+/** Weicht das angepasste Soll in der Anzeige vom Plan ab? @param {{targetFmKg:number, plannedFmKg:number}} g */
+const changed = (g) => formatTarget(g.targetFmKg, SCALE_STEP) !== formatTarget(g.plannedFmKg, SCALE_STEP);
+
 /**
  * Entladeschritt, aufgebaut wie ein Ladeschritt: Kopf mit Nummer und „Danach“, Gruppe, Ziel, Zeitstrahl,
  * letzte Eingabe groß, ältere klein; im Dock Anzeige, Aktionen und Ziffernblock, Vorschlag als Überlagerung.
@@ -37,6 +40,7 @@ export function renderUnload(ev, info) {
       <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
       <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatReading(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
       ${info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
+      ${!g.done && changed(g) ? `<p class="muted small">Soll angepasst (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)}): ${g.targetFmKg < g.plannedFmKg ? 'Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.' : 'Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.'}</p>` : ''}
       ${(() => {
         const reserve = (info.reserves ?? []).reduce((x, r) => x + r.fmKg, 0);
         const rest = ev.wagonFmKg - reserve;
@@ -96,7 +100,7 @@ export function renderUnloadSummary(ev, info) {
   const rows = ev.groups.map((g) => {
     const gi = info.groups[g.groupId];
     const dm = perAnimalDay(g.unloadedFmKg * info.dmFraction, { animalCount: gi?.animalCount ?? 0, hours: info.hours });
-    return `<tr><td>${esc(gi?.groupName ?? g.groupId)}<br><span class="muted small">Soll ${formatTarget(g.targetFmKg, SCALE_STEP)}</span></td>
+    return `<tr><td>${esc(gi?.groupName ?? g.groupId)}<br><span class="muted small">Soll ${formatTarget(g.targetFmKg, SCALE_STEP)}${changed(g) ? ` (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)})` : ''}</span></td>
       <td class="num">${formatKg(g.unloadedFmKg)}<br>${devBadge(g.deviation)}</td><td class="num">${dm === null ? '–' : formatKg(dm)}</td></tr>`;
   }).join('');
   return `

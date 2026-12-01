@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.57.0', date: '2026-12-01', items: [
+    'Entladen: Bekommt eine Gruppe mehr oder weniger als ihr Soll, passt sich das Soll aller folgenden Gruppen anteilig an. Bisher musste die letzte Gruppe den Unterschied allein tragen. Bei der Gruppe steht dann „Soll angepasst (Plan …)“.',
+    'Vor dem Entladen („Jetzt entladen?“) steht die Entladereihenfolge und lässt sich mit den Pfeilen ändern. Sie gilt wie auf dem Startbildschirm als Standard für die Hauptgruppe.',
+  ] },
   { version: '0.56.0', date: '2026-12-01', items: [
     'Ballen vorlegen: Schon beim Eintippen der Ballen steht unter „Vorgelegt“, wie lange die Vorlage wahrscheinlich reicht und wann wieder gefüttert werden muss. Sobald die Reste der letzten Vorlage angegeben sind, zählt auch diese letzte Vorlage mit.',
     'Die Schätzung nimmt jetzt das Mittel der letzten bis zu 3 abgeschlossenen Vorlagen derselben Gruppen statt nur der letzten.',

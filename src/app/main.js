@@ -329,16 +329,21 @@ function unloadOrderHtml(sg) {
   const open = /** @type {any} */ (state).unloadOrderOpen;
   const summary = ordered.map((g) => esc(g.groupName)).join(' → ');
   if (!open) return `<button class="link unload-order" data-action="toggle-unload-order">Entladen: ${summary} <span aria-hidden="true">▾</span></button>`;
-  const rows = ordered.map((g, i) => `<li><span>${i + 1}. ${esc(g.groupName)}</span>
+  return `<div class="field unload-order"><button class="link" data-action="toggle-unload-order">Entladereihenfolge <span aria-hidden="true">▴</span></button>
+    <ol class="order-list">${unloadOrderRows(ordered)}</ol><p class="muted small">Gilt als Standard für ${esc(sg[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen.</p></div>`;
+}
+
+/** Zeilen der Entladereihenfolge mit Pfeilen @param {{groupId:string, groupName:string}[]} ordered */
+function unloadOrderRows(ordered) {
+  return ordered.map((g, i) => `<li><span>${i + 1}. ${esc(g.groupName)}</span>
       <span class="order-btns"><button data-action="unload-move" data-group="${esc(g.groupId)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(g.groupName)} früher">↑</button>
       <button data-action="unload-move" data-group="${esc(g.groupId)}" data-dir="1" ${i === ordered.length - 1 ? 'disabled' : ''} aria-label="${esc(g.groupName)} später">↓</button></span></li>`).join('');
-  return `<div class="field unload-order"><button class="link" data-action="toggle-unload-order">Entladereihenfolge <span aria-hidden="true">▴</span></button>
-    <ol class="order-list">${rows}</ol><p class="muted small">Gilt als Standard für ${esc(sg[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen.</p></div>`;
 }
 
 /** Neue Entladereihenfolge bei der Hauptgruppe speichern @param {string} groupId @param {-1|1} dir */
 function moveUnloadGroup(groupId, dir) {
-  const sg = setupGroups().filter((g) => !(/** @type {any} */ (g).reserve));
+  // Vor dem Entladen („Jetzt entladen?“) gelten die Gruppen der laufenden Fütterung, sonst die des Startbildschirms
+  const sg = (state.active?.groups?.length ? state.active.groups : setupGroups()).filter((g) => !(/** @type {any} */ (g).reserve));
   const order = moveInOrder(inUnloadOrder(sg).map((g) => g.groupId), groupId, dir);
   const main = state.master.feedGroup[sg[0].groupId];
   if (!main) return;
@@ -956,7 +961,10 @@ function renderUnloadQuestion(e, targets) {
       ${(/** @type {any} */ (targets).adjustment?.extraFmKg ?? 0) > 0.5 ? `<p>Ausgeglichen: <strong>+${formatKg(/** @type {any} */ (targets).adjustment.extraFmKg)}</strong> mehr als geplant. Wohin damit?</p>
         <div class="segmented"><button data-action="compensation-mode" data-value="main" class="${/** @type {any} */ (a.session).adjust?.unloadMode !== 'rest' ? 'on' : ''}">an ${esc(groups[0]?.groupName ?? a.groupName ?? 'Hauptgruppe')}</button>
         <button data-action="compensation-mode" data-value="rest" class="${/** @type {any} */ (a.session).adjust?.unloadMode === 'rest' ? 'on' : ''}">als Rest im Wagen</button></div>` : ''}
-      <p class="muted">Jetzt entladen?${multi ? ` Gruppen: ${groups.map((g) => esc(g.groupName)).join(', ')}.` : ''} Danach kommt die Übersicht von Beladen und Entladen.</p>
+      <p class="muted">Jetzt entladen? Danach kommt die Übersicht von Beladen und Entladen.</p>
+      ${multi ? `<div class="field unload-order"><span class="label">Entladereihenfolge</span>
+        <ol class="order-list">${unloadOrderRows(inUnloadOrder(groups))}</ol>
+        <p class="muted small">Gilt auch als Standard für ${esc(groups[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen. Weicht eine Gruppe vom Soll ab, passt sich das Soll der folgenden Gruppen anteilig an.</p></div>` : ''}
       <button class="primary big" data-action="start-unload">Entladen</button>
       <button class="secondary big" data-action="decline-unload">Nicht entladen, zur Übersicht</button>
     </section>`;

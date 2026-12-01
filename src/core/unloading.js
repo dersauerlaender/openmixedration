@@ -143,23 +143,53 @@ export function unloadAmounts(s) {
 }
 
 /**
+ * Soll je Gruppe beim Entladen. Ohne abgeschlossene Gruppe ist es der Anteil am Plan, umgerechnet auf die tatsächlich
+ * geladene Menge. Nach jeder abgeschlossenen Gruppe (in der Reihenfolge des Abschließens) wird das, was im Wagen
+ * bleibt (ohne Reserve), neu auf die noch offenen Gruppen verteilt, im Verhältnis ihres Plans: Bekam eine Gruppe mehr,
+ * tragen alle folgenden das anteilig mit, nicht nur die letzte. Die abgeschlossene Gruppe behält das Soll, das bei
+ * ihrem Abschluss galt. Eine begonnene, aber nicht abgeschlossene Gruppe ändert noch nichts.
+ * @param {UnloadSession} s @param {Map<string, number>} amounts entladene Menge je Eingabe
+ * @returns {Map<string, number>}
+ */
+function unloadTargets(s, amounts) {
+  const planned = s.groups.reduce((x, g) => x + g.targetFmKg, 0);
+  const scale = planned > EPS ? s.loadedFmKg / planned : 1;
+  const out = new Map(s.groups.map((g) => [g.groupId, g.targetFmKg * scale]));
+  const sharing = s.groups.filter((g) => !g.reserve);
+  let pool = s.loadedFmKg - s.groups.filter((g) => g.reserve).reduce((x, g) => x + g.targetFmKg * scale, 0);
+  let weight = sharing.reduce((x, g) => x + g.targetFmKg, 0);
+  if (!(weight > EPS)) return out;
+  const doneOrder = sharing.filter((g) => s.done?.[g.groupId]).sort((a, b) => ((s.done?.[a.groupId]?.doneAt ?? '') < (s.done?.[b.groupId]?.doneAt ?? '') ? -1 : (s.done?.[a.groupId]?.doneAt ?? '') > (s.done?.[b.groupId]?.doneAt ?? '') ? 1 : 0));
+  const unloadedOf = (/** @type {string} */ groupId) => s.readings.filter((r) => r.groupId === groupId).reduce((x, r) => x + (amounts.get(r.id) ?? 0), 0);
+  for (const g of doneOrder) {
+    out.set(g.groupId, Math.max(0, (pool * g.targetFmKg) / weight));
+    pool -= unloadedOf(g.groupId);
+    weight -= g.targetFmKg;
+  }
+  if (weight > EPS) for (const g of sharing) if (!s.done?.[g.groupId]) out.set(g.groupId, Math.max(0, (pool * g.targetFmKg) / weight));
+  return out;
+}
+
+/**
  * Stand des Entladens je Gruppe mit Vorschlag (wie beim Laden, Rest unter dem halben Waagenschritt gilt als erreicht).
+ * targetFmKg ist das angepasste Soll (siehe unloadTargets), plannedFmKg das ursprüngliche.
  * @param {UnloadSession} s @param {number} [tolerance] @param {number} [scaleStep] Anzeigeschritt der Waage in kg
  */
 export function evaluateUnloading(s, tolerance = 0.05, scaleStep = 0) {
   const amounts = unloadAmounts(s);
   const planned = s.groups.reduce((x, g) => x + g.targetFmKg, 0);
   const scale = planned > EPS ? s.loadedFmKg / planned : 1;
+  const targets = unloadTargets(s, amounts);
   const unloadedFmKg = [...amounts.values()].reduce((x, v) => x + v, 0);
   const currentScale = s.scaleMode === 'cumulative' ? (s.readings.at(-1)?.value ?? s.startReading) : 0;
   const groups = s.groups.map((g) => {
     const ids = s.readings.filter((r) => r.groupId === g.groupId).map((r) => r.id);
     const unloaded = ids.reduce((x, rid) => x + (amounts.get(rid) ?? 0), 0);
-    const targetFmKg = g.targetFmKg * scale;
+    const targetFmKg = targets.get(g.groupId) ?? g.targetFmKg * scale;
     const open = targetFmKg - unloaded;
     const lastReading = [...s.readings].reverse().find((r) => r.groupId === g.groupId);
     return {
-      groupId: g.groupId, done: !!s.done?.[g.groupId], ...(g.reserve ? { reserve: true } : {}), targetFmKg, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
+      groupId: g.groupId, done: !!s.done?.[g.groupId], ...(g.reserve ? { reserve: true } : {}), targetFmKg, plannedFmKg: g.targetFmKg * scale, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
       // Einfache Waage: Stand, bei dem das Soll der Gruppe erreicht ist; Additionswaage: Anzeige seit dem Nullstellen
       unloadUntil: s.scaleMode === 'cumulative' ? currentScale - open : (lastReading?.value ?? 0) + open,
       suggestion: ids.length ? classify(unloaded, { min: targetFmKg, max: targetFmKg }, tolerance, scaleStep) : undefined,

@@ -140,7 +140,8 @@ Summe aller Gruppen. TM je Tier auf dem Startbildschirm und in der Übersicht gi
 0.18.0 (nur `groupIds`) gelten weiter: gleiche Menge je Tier wie die Hauptgruppe, allein fütterbar.
 
 **Entladereihenfolge:** Standard je Hauptgruppe (`unloadOrder`, Stammdaten), einstellbar auf dem Startbildschirm
-unter „Entladen: …“, sobald Gruppen mitgefüttert werden. Neue Gruppen kommen ans Ende.
+unter „Entladen: …“, sobald Gruppen mitgefüttert werden. Neue Gruppen kommen ans Ende. Vor dem Entladen („Jetzt entladen?“) steht sie noch einmal
+und lässt sich dort mit denselben Pfeilen ändern (gilt ebenfalls als Standard der Hauptgruppe).
 
 **Nach der Beladung:** Ist der letzte Schritt abgeschlossen, fragt die App zuerst „Jetzt entladen?“. Ja → Entladen,
 danach eine gemeinsame Übersicht von Beladen und Entladen mit „Fütterung speichern“. Nein → Übersicht der Beladung
@@ -151,7 +152,12 @@ Entladereihenfolge und Σ, „Gruppe 1/3 · Danach: …“, „Entladen bis“, 
 Vorschlag als Überlagerung (fast am Ziel, erreicht, mehr als 5 % drüber) und „Gruppe abschließen“; danach kommt die
 nächste offene Gruppe. Jede Gruppe kann man antippen und wieder öffnen. Einfache Waage: entladen = vorheriger Stand
 − neuer Stand (Start ist der Stand nach dem Laden); Additionswaage: Anzeige seit dem Nullstellen je Gruppe. Das Soll
-je Gruppe ist ihr Anteil am Plan, umgerechnet auf die tatsächlich geladene Menge. Ohne mitgefütterte Gruppen ist
+je Gruppe ist ihr Anteil am Plan, umgerechnet auf die tatsächlich geladene Menge. Nach jeder abgeschlossenen Gruppe
+(in der Reihenfolge des Abschließens) wird das, was im Wagen bleibt (ohne Reserve), neu auf die noch offenen Gruppen
+verteilt, im Verhältnis ihres Plans (Stand 01.12.2026): Bekam eine Gruppe mehr oder weniger als ihr Soll, tragen alle
+folgenden das anteilig mit, nicht nur die letzte. Eine abgeschlossene Gruppe behält das Soll, das bei ihrem Abschluss galt,
+eine begonnene, noch nicht abgeschlossene ändert nichts; Wiederöffnen stellt das Soll zurück. Ist das Soll angepasst, steht
+bei der Gruppe „Soll angepasst (Plan …)“. Gespeichert werden weiter nur die Eingaben. Ohne mitgefütterte Gruppen ist
 Entladen freiwillig. Was nicht entladen wird, bleibt virtuell im Wagen und wird mit der Fütterung gespeichert.
 Auswertungen verteilen eine Fütterung auf die Gruppen nach den entladenen Mengen, ohne erfasstes Entladen nach dem
 Soll der Gruppen. Eine Korrektur behält Gruppen und Entladungen; der Rest im Wagen folgt aus der korrigierten Menge.
