@@ -248,3 +248,74 @@ test('Inventur in Stück: gezählte Ballen ersetzen die berechnete Anzahl, spät
   const st = computeStock([...events, inv], { feeds, storages: { ballen: { id: 'ballen', name: 'Ballen' } }, asOf: at(7) });
   close(st.batches[b4.id].remainingFmKg, 15500);
 });
+
+// Schätzung: wie lange hält die laufende Vorlage (ab der zweiten Vorlage derselben Gruppen)
+test('Haltedauer: Verbrauch der letzten abgeschlossenen Vorlage rechnet die laufende hoch', async () => {
+  const { baleHoldEstimate } = await import('../src/core/index.js');
+  const mk = (d, h, kgPerBale, groups = [{ groupId: 'jv', groupName: 'Jungvieh', animalCount: 10 }], extra = {}) => {
+    const p = buildBaleFeedingPayload({ groups, completedAt: at(d, h), newId: id,
+      lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale }] });
+    return ev(EVENT_TYPES.feedingCompleted, { ...p, ...extra }, at(d, h));
+  };
+  const f1 = mk(10, 8, 800);
+  const f2 = mk(12, 8, 800); // f1 hielt 48 Stunden: 400 kg TM, 10 Tiere
+  const f3 = mk(14, 8, 600); // 300 kg TM
+  // erste Vorlage: keine Grundlage
+  assert.equal(baleHoldEstimate([f1], f1.id, at(10, 9)), null);
+  // zweite Vorlage, läuft noch: 400 kg TM in 48 h gefressen, die neue hat auch 400 kg TM
+  const e = baleHoldEstimate([f1, f2], f2.id, at(12, 20));
+  assert.equal(e.basedOnFeedingId, f1.id);
+  close(e.dmPerAnimalHour, 400 / 10 / 48);
+  close(e.dmPerAnimalDay, 400 / 10 / 2);
+  close(e.availableDmKg, 400);
+  close(e.hours, 48);
+  assert.equal(e.emptyAt, at(14, 8));
+  close(e.remainingHours, 36);
+  assert.equal(e.overdue, false);
+  // andere Menge: 300 kg TM halten 36 Stunden, Grundlage ist die letzte abgeschlossene (f2: 48 h, 400 kg TM)
+  const e3 = baleHoldEstimate([f1, f2, f3], f3.id, at(14, 9));
+  assert.equal(e3.basedOnFeedingId, f2.id);
+  close(e3.hours, 36);
+  assert.equal(e3.emptyAt, at(15, 20));
+  // eine abgeschlossene Vorlage hat keine Schätzung mehr
+  assert.equal(baleHoldEstimate([f1, f2, f3], f2.id, at(14, 9)), null);
+  // überfällig: die Zeit ist vorbei
+  const late = baleHoldEstimate([f1, f2], f2.id, at(14, 12));
+  assert.equal(late.overdue, true);
+  close(late.remainingHours, -4);
+});
+
+test('Haltedauer: nur gleiche Gruppen zählen, Tierzahl wird umgerechnet, Reste im Trog zählen mit', async () => {
+  const { baleHoldEstimate } = await import('../src/core/index.js');
+  const jv = (n) => [{ groupId: 'jv', groupName: 'Jungvieh', animalCount: n }];
+  const mk = (d, h, groups, extra = {}) => {
+    const p = buildBaleFeedingPayload({ groups, completedAt: at(d, h), newId: id,
+      lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale: 800 }] });
+    return ev(EVENT_TYPES.feedingCompleted, { ...p, ...extra }, at(d, h));
+  };
+  // andere Gruppe zuvor: keine Grundlage
+  const other = mk(10, 8, [{ groupId: 'tro', animalCount: 10 }]);
+  const a = mk(11, 8, jv(10));
+  assert.equal(baleHoldEstimate([other, a], a.id, at(11, 9)), null);
+  // weniger Tiere: je Tier gerechnet, 5 Tiere statt 10 halten doppelt so lange
+  const first = mk(10, 8, jv(10));
+  const fewer = mk(12, 8, jv(5));
+  close(baleHoldEstimate([first, fewer], fewer.id, at(12, 9)).hours, 96);
+  // Reste im Trog: 100 kg TM blieben liegen und zählen zur neuen Vorlage, nicht zur alten
+  const rest = mk(12, 8, jv(10), { trough: { action: 'leave', fmKg: 200, dmKg: 100, previousFeedingId: first.id } });
+  const e = baleHoldEstimate([first, rest], rest.id, at(12, 9));
+  close(e.availableDmKg, 500);
+  close(e.dmPerAnimalHour, 300 / 10 / 48);
+  close(e.hours, 80);
+});
+
+test('Haltedauer: zu kurze Vorlage ist keine Grundlage, die davor gilt', async () => {
+  const { baleHoldEstimate } = await import('../src/core/index.js');
+  const mk = (d, h, m = 0) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups: [{ groupId: 'jv', animalCount: 10 }], completedAt: `2026-11-${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`, newId: id,
+    lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale: 800 }] }), `2026-11-${d}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`);
+  const a = mk(10, 8);
+  const b = mk(12, 8); // a: 48 h
+  const c = mk(12, 8, 20); // b: 20 Minuten, keine Grundlage
+  const e = baleHoldEstimate([a, b, c], c.id, at(12, 9));
+  assert.equal(e.basedOnFeedingId, a.id);
+});

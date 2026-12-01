@@ -4,6 +4,7 @@
 
 import { effectiveFeedings } from './events.js';
 import { voidedIds } from './stock.js';
+import { feedingIntake } from './trough.js';
 
 const EPS = 1e-9;
 
@@ -188,6 +189,51 @@ export function onDemandHours(events) {
     out.set(f.event.id, per);
   }
   return out;
+}
+
+/** Kürzere Vorlagen sind keine Grundlage für eine Hochrechnung (z. B. eine nachgetragene Korrektur kurz danach) */
+export const MIN_ESTIMATE_BASIS_HOURS = 1;
+
+/**
+ * Wie lange hält eine laufende Ballen-Vorlage? Grundlage ist der tatsächliche Verbrauch der letzten abgeschlossenen
+ * Vorlage derselben Gruppen: aufgenommene TM (vorgelegt plus Reste aus dem Trog minus später gefundene Reste) je Tier
+ * und Stunde. Die laufende Vorlage (vorgelegte TM plus Reste, die im Trog blieben) wird damit hochgerechnet, bis sie
+ * als aufgefressen gilt. Ohne frühere abgeschlossene Vorlage derselben Gruppen gibt es keine Schätzung (null).
+ * @param {OmrEvent[]} events @param {string} feedingId laufende Vorlage @param {string} nowIso
+ * @returns {{basedOnFeedingId:string, dmPerAnimalHour:number, dmPerAnimalDay:number, availableDmKg:number, animals:number, hours:number,
+ *   emptyAt:string, remainingHours:number, overdue:boolean}|null}
+ */
+export function baleHoldEstimate(events, feedingId, nowIso) {
+  const feedings = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
+  const index = feedings.findIndex((f) => f.event.id === feedingId);
+  if (index < 0) return null;
+  const current = feedings[index];
+  const groupIds = (/** @type {any} */ p) => (p.groups?.length ? p.groups.map((/** @type {any} */ g) => g.groupId) : [p.groupId]).sort();
+  const animalsOf = (/** @type {any} */ p) => (p.groups?.length ? p.groups.reduce((/** @type {number} */ s, /** @type {any} */ g) => s + (g.animalCount ?? 0), 0) : p.animalCount ?? 0);
+  const key = groupIds(current.payload).join('|');
+  const durations = onDemandHours(events);
+  // Nur eine laufende Vorlage: ohne Dauer, keine spätere Fütterung derselben Gruppen
+  if (!current.payload.openEnded || !(animalsOf(current.payload) > 0)) return null;
+  if ([...(durations.get(feedingId)?.values() ?? [])].some((h) => h !== null)) return null;
+  const intake = feedingIntake(events);
+  const dmOf = (/** @type {string} */ id) => Object.values(intake[id]?.byGroup ?? {}).reduce((s, g) => s + g.intakeDmKg, 0);
+  for (let i = index - 1; i >= 0; i--) {
+    const prev = feedings[i];
+    if (!prev.payload.openEnded || groupIds(prev.payload).join('|') !== key) continue;
+    const hours = durations.get(prev.event.id)?.get(groupIds(prev.payload)[0]);
+    const eaten = dmOf(prev.event.id);
+    const animals = animalsOf(prev.payload);
+    if (hours === null || hours === undefined || !(hours >= MIN_ESTIMATE_BASIS_HOURS) || !(eaten > EPS) || !(animals > 0)) continue;
+    const rate = eaten / animals / hours;
+    const availableDmKg = dmOf(feedingId);
+    const currentAnimals = animalsOf(current.payload);
+    const total = availableDmKg / (rate * currentAnimals);
+    if (!(total > 0) || !Number.isFinite(total)) return null;
+    const emptyAt = new Date(Date.parse(current.occurredAt) + total * 3600_000).toISOString();
+    const remainingHours = (Date.parse(emptyAt) - Date.parse(nowIso)) / 3600_000;
+    return { basedOnFeedingId: prev.event.id, dmPerAnimalHour: rate, dmPerAnimalDay: rate * 24, availableDmKg, animals: currentAnimals, hours: total, emptyAt, remainingHours, overdue: remainingHours < 0 };
+  }
+  return null;
 }
 
 /**

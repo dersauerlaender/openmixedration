@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.55.0', date: '2026-12-01', items: [
+    'Ballen vorlegen: Ab der zweiten Vorlage derselben Gruppen zeigt die laufende Vorlage in der Fütterung „Wahrscheinlich leer in x Stunden um y Uhr (Datum)“. Grundlage ist, wie viel die Tiere bei der letzten Vorlage tatsächlich gefressen haben (TM je Tier und Stunde, Reste im Trog eingerechnet).',
+  ] },
   { version: '0.54.0', date: '2026-11-30', items: [
     'TS der Mischung: Jede Fütterung zeigt den berechneten TS-Gehalt der Mischung, in der Fütterung und im Verlauf.',
     'Eine Probe der Mischung lässt sich messen (TS-Messung → Mischung oder direkt an der Fütterung) und wird mit dem berechneten Wert verglichen. Weicht sie stark ab, erinnert die App, die Silagen und anderen feuchten Futtermittel dieser Fütterung zu messen. Schwelle und TS-Grenze unter Einstellungen → Grenzwerte.',

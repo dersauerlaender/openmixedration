@@ -210,6 +210,14 @@ die Zeit bis zur nächsten Fütterung derselben Gruppe. Solange keine nächste d
 in der Menge, aber nicht in kg TM je Tier und Tag. Ballengewicht je Charge: gewogen (aus gezählten Beladungen) vor
 von Hand gesetzt vor eingelagert ÷ Stückzahl; der TS-Gehalt kommt von der Charge bzw. dem Futtermittel.
 
+**Haltedauer einer laufenden Vorlage** (Stand 01.12.2026): Ist eine Ballen-Vorlage noch offen, zeigt ihre Fütterung
+„Wahrscheinlich leer in x Stunden um y Uhr (Datum)“, nach Ablauf „seit y Uhr leer“ (`baleHoldEstimate`). Grundlage ist
+die letzte abgeschlossene Vorlage genau derselben Gruppen: aufgenommene TM (vorgelegt plus im Trog gelassene Reste minus
+später gefundene Reste, wie bei der TM-Aufnahme) je Tier und Stunde. Die laufende Vorlage (vorgelegte TM plus Reste, die
+im Trog blieben) wird mit dieser Rate und ihrer Tierzahl hochgerechnet; Ballen verschiedener TS-Gehalte gehen so über die
+TM. Vorlagen unter 1 Stunde Dauer sind keine Grundlage, dann gilt die davor. Ohne frühere abgeschlossene Vorlage derselben
+Gruppen gibt es keine Schätzung. Es wird nichts gespeichert, die Schätzung wird jedes Mal aus den Ereignissen gerechnet.
+
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
 - Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppe, Tierzahl,
   „reicht für“ Stunden (Vorschlag: Zeit seit der letzten Fütterung der Gruppe, mindestens 12 h, sonst 24 h),

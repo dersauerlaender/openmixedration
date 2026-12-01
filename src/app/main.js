@@ -88,6 +88,7 @@ import {
   evaluateUnloading,
   unloadAmounts,
   withOnDemandHours,
+  baleHoldEstimate,
   canVoidEntry,
   restConsumers,
   baleBatchesOfFeeding,
@@ -1952,7 +1953,10 @@ function renderView() {
     const mixDm = entry && !entry.payload.baleFeeding && !entry.payload.openEnded
       ? { computed: mixDmFraction(entry.payload), measurements: mixDmMeasurements(state.events, limits()).filter((m) => m.feedingId === entry.event.id), limitPp: limits().mixDm.diff }
       : undefined;
-    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm }) : '<p class="muted">Nicht gefunden.</p>';
+    // Laufende Ballen-Vorlage: wie lange hält sie, nach dem Verbrauch der letzten abgeschlossenen
+    const estimate = entry && !entry.voided && entry.payload.openEnded && entry.payload.hours === null ? baleHoldEstimate(state.events, entry.event.id, new Date().toISOString()) : null;
+    const holdEstimate = estimate ? { estimate, basisAt: history.find((h) => h.event.id === estimate.basedOnFeedingId)?.occurredAt ?? '' } : undefined;
+    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate }) : '<p class="muted">Nicht gefunden.</p>';
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
