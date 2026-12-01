@@ -1,6 +1,7 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { formatKg, formatPercent, devBadge } from './format.js';
+import { holdSentence, holdBasisText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
@@ -74,22 +75,16 @@ function renderMixDm(m, feedingId, voided) {
 
 /**
  * Wie lange hält die laufende Ballen-Vorlage (Schätzung aus dem Verbrauch der letzten abgeschlossenen)
- * @param {NonNullable<ReturnType<typeof import('../core/bales.js').baleHoldEstimate>>} e @param {string} basisAt
+ * @param {NonNullable<ReturnType<typeof import('../core/bales.js').baleHoldEstimate>>} e
  */
-function renderHoldEstimate(e, basisAt) {
-  const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(e.emptyAt));
-  const day = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(e.emptyAt));
-  const hoursWord = (/** @type {number} */ h) => (h < 1 ? 'unter 1 Stunde' : `${Math.round(h)} ${Math.round(h) === 1 ? 'Stunde' : 'Stunden'}`);
-  const text = e.overdue
-    ? `Wahrscheinlich seit ${clock} Uhr (${day}) leer, vor ${hoursWord(-e.remainingHours)}`
-    : `Wahrscheinlich leer in ${hoursWord(e.remainingHours)} um ${clock} Uhr (${day})`;
+function renderHoldEstimate(e) {
   return `<h3>Wie lange hält die Vorlage?</h3>
-    <p><strong>${esc(text)}</strong><br><span class="muted small">Geschätzt aus dem Verbrauch der Vorlage vom ${esc(dateTime(basisAt))}: ${esc(formatKg(e.dmPerAnimalDay))} TM je Tier und Tag; hier ${esc(formatKg(e.availableDmKg))} TM für ${e.animals} Tiere.</span></p>`;
+    <p><strong>${esc(holdSentence(e))}</strong><br><span class="muted small">Geschätzt aus ${esc(holdBasisText(e, formatKg))}; hier ${esc(formatKg(e.availableDmKg))} TM für ${e.animals} Tiere.</span></p>`;
 }
 
 /**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>[number]} entry
- * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any, holdEstimate?: {estimate:any, basisAt:string}}} [ui]
+ * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any, holdEstimate?: any}} [ui]
  */
 export function renderFeedingDetail(entry, ui = {}) {
   const { event, voided, corrections } = entry;
@@ -134,7 +129,7 @@ export function renderFeedingDetail(entry, ui = {}) {
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
-      ${ui.holdEstimate && !voided ? renderHoldEstimate(ui.holdEstimate.estimate, ui.holdEstimate.basisAt) : ''}
+      ${ui.holdEstimate && !voided ? renderHoldEstimate(ui.holdEstimate) : ''}
       ${ui.mixDm ? renderMixDm(ui.mixDm, event.id, !!voided) : ''}
       ${p.carriedOver?.length ? `<p class="muted small">Dazu ${p.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}.</p>` : ''}
       ${groupsHtml}

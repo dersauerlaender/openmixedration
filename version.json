@@ -1,5 +1,5 @@
 {
- "version": "0.55.0",
+ "version": "0.56.0",
  "assets": [
   "./",
   "index.html",
@@ -88,7 +88,8 @@
   "src/app/range-view.js",
   "src/core/thresholds.js",
   "src/app/thresholds-view.js",
-  "src/core/mixdm.js"
+  "src/core/mixdm.js",
+  "src/app/hold-text.js"
  ],
  "hashes": {
   "./": "86d71d6708ed43d2",
@@ -98,13 +99,13 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "0c3c7ccf46429a7a",
-  "src/app/main.js": "8f6982288c8650fc",
+  "src/app/main.js": "8e09682198d85c0c",
   "src/app/format.js": "2b4723b93cc2d272",
   "src/app/demo-data.js": "7f3633c47f5c509d",
   "src/app/ids.js": "e58f75f4605b3b81",
   "src/app/store.js": "29b2223d854e0dee",
   "src/app/wakelock.js": "f5b97166a8137fb3",
-  "src/app/home.js": "ac79792797124e86",
+  "src/app/home.js": "8f38d6d3032c1e33",
   "src/app/masterdata-view.js": "6d1547fb6bef2085",
   "src/app/ration-view.js": "45f913772a121497",
   "src/core/index.js": "f9b258fd037b7286",
@@ -116,7 +117,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "c96d05c42c86c3e0",
   "src/core/rationedit.js": "4d3bb1dc2dcbf1c7",
-  "src/app/version.js": "b96e5eeaace56bb1",
+  "src/app/version.js": "6d3929039f94cd86",
   "src/app/shell.js": "78963f9442455867",
   "src/core/stock.js": "5ec862a9c095b1a2",
   "src/app/stock-view.js": "acbcf80f39a67b2b",
@@ -137,8 +138,8 @@
   "src/app/bar.js": "d077766a00318657",
   "src/core/wagon.js": "a9b6a49d83a8ee12",
   "src/app/wagon-view.js": "4494ca79c88b8618",
-  "src/core/bales.js": "7c38168c2df6753c",
-  "src/app/bale-view.js": "0167baaadce8c884",
+  "src/core/bales.js": "21d298626bdcd7f0",
+  "src/app/bale-view.js": "90b00467df1c9171",
   "src/core/foldersync.js": "489df83e892ba7b2",
   "src/app/folder-sync.js": "dddfb2b772e884b3",
   "src/core/supplements.js": "2843e2beb6350878",
@@ -157,7 +158,7 @@
   "src/app/folder-actions.js": "3dd7e7cfd850a564",
   "src/app/sync-actions.js": "de5bbb595458da9d",
   "src/app/feeding-actions.js": "f252debb39247606",
-  "src/app/bale-actions.js": "c8c7566f03520296",
+  "src/app/bale-actions.js": "085d468d25ac2def",
   "src/app/wagon-actions.js": "e3bd288f65ab719c",
   "src/app/journal-actions.js": "7645e29977366f99",
   "src/core/trough.js": "50e2711ec4c0a761",
@@ -173,11 +174,12 @@
   "src/app/analysis-view.js": "0d3414133f2eac17",
   "src/app/analysis-actions.js": "953217429cf04075",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "75990aac966b4cc2",
+  "src/app/changelog.js": "cbff47910689c8bf",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "42cab949b299b70e",
   "src/core/thresholds.js": "96ccb678c6bcab76",
   "src/app/thresholds-view.js": "22f223c731d7f035",
-  "src/core/mixdm.js": "ca63c050eb58e6a6"
+  "src/core/mixdm.js": "ca63c050eb58e6a6",
+  "src/app/hold-text.js": "419da623f14798ec"
  }
 }

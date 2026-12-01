@@ -159,7 +159,7 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, newBaleDraft, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, newBaleDraft, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -1954,9 +1954,8 @@ function renderView() {
       ? { computed: mixDmFraction(entry.payload), measurements: mixDmMeasurements(state.events, limits()).filter((m) => m.feedingId === entry.event.id), limitPp: limits().mixDm.diff }
       : undefined;
     // Laufende Ballen-Vorlage: wie lange hält sie, nach dem Verbrauch der letzten abgeschlossenen
-    const estimate = entry && !entry.voided && entry.payload.openEnded && entry.payload.hours === null ? baleHoldEstimate(state.events, entry.event.id, new Date().toISOString()) : null;
-    const holdEstimate = estimate ? { estimate, basisAt: history.find((h) => h.event.id === estimate.basedOnFeedingId)?.occurredAt ?? '' } : undefined;
-    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate }) : '<p class="muted">Nicht gefunden.</p>';
+    const holdEstimate = entry && !entry.voided && entry.payload.openEnded && entry.payload.hours === null ? baleHoldEstimate(state.events, entry.event.id, new Date().toISOString()) : null;
+    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate: holdEstimate ?? undefined }) : '<p class="muted">Nicht gefunden.</p>';
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
@@ -1991,7 +1990,7 @@ function renderView() {
     const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt, fedFmKg: rq.fedFmKg,
       groupName: v.draft.groupIds.map((/** @type {string} */ id) => state.master.feedGroup[id]?.name).filter(Boolean).join(', '),
       targets: activeEntities(state.master.feedGroup).filter((g) => !v.draft.groupIds.includes(g.id)) }) : '';
-    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems, restHtml });
+    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems, restHtml, hold: baleLivePlan(v.draft) });
   }
   if (v?.kind === 'bale-count') {
     const stats = baleStats();

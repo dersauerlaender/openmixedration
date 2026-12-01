@@ -1,7 +1,8 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan } from '../core/index.js';
+import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
 import { uuidv7 } from './ids.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -44,7 +45,12 @@ export function onDemandSummary() {
     x.names.push(g.name);
     byLast.set(key, x);
   }
-  const parts = [...byLast.values()].map(({ last, names }) => `${byLast.size > 1 ? `${names.join(', ')} ` : ''}${last ? `seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h` : 'noch keine Vorlage'}`);
+  const nowIso = new Date().toISOString();
+  const parts = [...byLast.values()].map(({ last, names }) => {
+    // Läuft die Vorlage noch, dazu die Schätzung, wann sie leer ist
+    const est = last?.payload.openEnded ? baleHoldEstimate(state.events, last.event.id, nowIso) : null;
+    return `${byLast.size > 1 ? `${names.join(', ')} ` : ''}${last ? `seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h${est ? ` · ${holdShort(est)}` : ''}` : 'noch keine Vorlage'}`;
+  });
   return { names: groups.map((g) => g.name).join(', '), sinceText: parts.join('; ') };
 }
 
@@ -83,20 +89,59 @@ export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
     rest: { weighed: false, action: q?.lastAction === 'store' ? undefined : q?.lastAction, targetGroupId: q?.lastTargetGroupId } };
 }
 
+/** Vorgelegte Chargen aus der Eingabe: Ballen, Gewicht (ggf. geändert) und Verwurf @param {any} d */
+function baleLinesOf(d) {
+  const stock = currentStock();
+  const feedOf = (/** @type {string} */ id) => stock.batches[id]?.feedId ?? '';
+  const kgOf = (/** @type {any} */ b) => d.weights[b.batchId] ?? b.kgPerBale;
+  return baleBatchInfos().filter((b) => (d.counts[b.batchId] ?? 0) > 0).map((b) => {
+    const feed = state.master.feed[feedOf(b.batchId)];
+    return { batchId: b.batchId, feedId: feedOf(b.batchId), name: feed?.name ?? '', dmFraction: stock.batches[b.batchId]?.dmFraction ?? feed?.dmFraction ?? 0,
+      count: d.counts[b.batchId], kgPerBale: kgOf(b), discardFmKg: d.discards[b.batchId] ?? 0 };
+  });
+}
+
+/** Gewählte Gruppen mit Tierzahl @param {any} d */
+function baleGroupsOf(d) {
+  return d.groupIds.filter((/** @type {string} */ id) => state.master.feedGroup[id]).map((/** @type {string} */ id) => ({ groupId: id, groupName: state.master.feedGroup[id].name, animalCount: d.animals[id] ?? state.master.feedGroup[id].animalCount }));
+}
+
+/**
+ * Live beim Vorlegen: wie lange reicht die geplante Vorlage? estimate, sonst hint, wenn nur die Angabe zu den Resten fehlt.
+ * @param {any} d
+ * @returns {{estimate?: NonNullable<ReturnType<typeof baleHoldPlan>>, hint?: string}}
+ */
+export function baleLivePlan(d) {
+  const lines = baleLinesOf(d);
+  const groups = baleGroupsOf(d);
+  if (!lines.length || !groups.length || validateBaleFeeding({ groups, lines }).length || !/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) return {};
+  const at = new Date(`${d.date}T${d.time}:00`).toISOString();
+  const payload = buildBaleFeedingPayload({ groups, lines, completedAt: at, newId: uuidv7 });
+  // Reste der letzten Vorlage: null = keine, undefined = noch nicht angegeben
+  const q = baleRestQuestion(state.events, d.groupIds);
+  const r = d.rest ?? {};
+  /** @type {{dmKg:number, action:string}|null|undefined} */
+  let trough = null;
+  if (q) {
+    if (r.none === true || (r.none === false && negligibleRest(q, r.fmKg))) trough = null;
+    else if (r.none === undefined || !(r.fmKg > 0) || !r.action) trough = undefined;
+    else { const t = troughEntry(q, { fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId }); trough = { dmKg: t.dmKg, action: t.action }; }
+  }
+  const input = { groups, fedDmKg: payload.totals.actualDmKg, at, trough };
+  const nowIso = new Date().toISOString();
+  const estimate = baleHoldPlan(state.events, input, nowIso);
+  if (estimate) return { estimate };
+  if (trough === undefined && baleHoldPlan(state.events, { ...input, trough: null }, nowIso)) return { hint: 'Sobald du die Reste der letzten Vorlage angegeben hast, erscheint hier eine Schätzung, wie lange die Ballen reichen.' };
+  return {};
+}
+
 export async function saveBaleFeeding() {
   const v = state.view;
   if (v?.kind !== 'bales') return;
   const d = v.draft;
   const infos = baleBatchInfos();
-  const stock = currentStock();
-  const feedOf = (/** @type {string} */ id) => stock.batches[id]?.feedId ?? '';
-  const kgOf = (/** @type {any} */ b) => d.weights[b.batchId] ?? b.kgPerBale;
-  const lines = infos.filter((b) => (d.counts[b.batchId] ?? 0) > 0).map((b) => {
-    const feed = state.master.feed[feedOf(b.batchId)];
-    return { batchId: b.batchId, feedId: feedOf(b.batchId), name: feed?.name ?? '', dmFraction: stock.batches[b.batchId]?.dmFraction ?? feed?.dmFraction ?? 0,
-      count: d.counts[b.batchId], kgPerBale: kgOf(b), discardFmKg: d.discards[b.batchId] ?? 0 };
-  });
-  const groups = d.groupIds.filter((/** @type {string} */ id) => state.master.feedGroup[id]).map((/** @type {string} */ id) => ({ groupId: id, groupName: state.master.feedGroup[id].name, animalCount: d.animals[id] ?? state.master.feedGroup[id].animalCount }));
+  const lines = baleLinesOf(d);
+  const groups = baleGroupsOf(d);
   const input = { groups, lines };
   const problems = validateBaleFeeding(input);
   // Reste der letzten Vorlage dieser Gruppen: Angabe nötig („Keine Reste“ oder Menge mit Entscheidung)

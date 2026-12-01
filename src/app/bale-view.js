@@ -2,6 +2,7 @@
 
 import { esc } from './home.js';
 import { formatKg } from './format.js';
+import { holdPlanSentence, holdBasisText } from './hold-text.js';
 
 const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '');
 const problemList = (/** @type {string[]} */ p) => (p.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${p.map(esc).join('<br>')}</div>` : '');
@@ -19,7 +20,7 @@ const weightText = (/** @type {BaleBatchInfo} */ b) => `≈ ${formatKg(b.kgPerBa
  * Ballen vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf.
  * Keine Stunden: wie lange es reicht, ergibt sich aus der nächsten Vorlage.
  * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>}} draft
- * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, problems:string[], restHtml?:string}} info
+ * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, problems:string[], restHtml?:string, hold?:{estimate?:any, hint?:string}}} info
  */
 export function renderBaleFeedingForm(draft, info) {
   if (!info.batches.length && !info.hiddenCount) {
@@ -70,9 +71,10 @@ export function renderBaleFeedingForm(draft, info) {
         <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label>
       </div>
       <p class="muted">Vorgelegt ≈ <strong>${formatKg(gross)}</strong> FM${disc > 0 ? `, davon ${formatKg(disc)} Verwurf` : ''}${animals > 0 && gross > 0 ? ` · ≈ ${formatKg((gross - disc) / animals)} FM je Tier` : ''}.</p>
+      ${info.hold?.estimate ? `<div class="message ok"><strong>${esc(holdPlanSentence(info.hold.estimate))}</strong><br><span class="small">Geschätzt aus ${esc(holdBasisText(info.hold.estimate, formatKg))}; ${esc(formatKg(info.hold.estimate.availableDmKg))} TM für ${info.hold.estimate.animals} Tiere. Dann wieder füttern.</span></div>` : info.hold?.hint ? `<p class="muted small">${esc(info.hold.hint)}</p>` : ''}
       <button class="primary big" data-action="bale-save">Vorlage speichern</button>
     </div>
-    <p class="muted small">Wie lange die Ballen reichen, musst du nicht schätzen: Mit der nächsten Vorlage für diese Gruppen steht fest, wie viel TM je Tier und Tag es waren. Bis dahin ist die Vorlage offen.</p>
+    <p class="muted small">Du gibst keine Stunden ein: Mit der nächsten Vorlage für diese Gruppen steht fest, wie viel TM je Tier und Tag es waren. Bis dahin ist die Vorlage offen.</p>
   </section>`;
 }
 

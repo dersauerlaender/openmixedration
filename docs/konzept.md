@@ -210,13 +210,17 @@ die Zeit bis zur nächsten Fütterung derselben Gruppe. Solange keine nächste d
 in der Menge, aber nicht in kg TM je Tier und Tag. Ballengewicht je Charge: gewogen (aus gezählten Beladungen) vor
 von Hand gesetzt vor eingelagert ÷ Stückzahl; der TS-Gehalt kommt von der Charge bzw. dem Futtermittel.
 
-**Haltedauer einer laufenden Vorlage** (Stand 01.12.2026): Ist eine Ballen-Vorlage noch offen, zeigt ihre Fütterung
-„Wahrscheinlich leer in x Stunden um y Uhr (Datum)“, nach Ablauf „seit y Uhr leer“ (`baleHoldEstimate`). Grundlage ist
-die letzte abgeschlossene Vorlage genau derselben Gruppen: aufgenommene TM (vorgelegt plus im Trog gelassene Reste minus
-später gefundene Reste, wie bei der TM-Aufnahme) je Tier und Stunde. Die laufende Vorlage (vorgelegte TM plus Reste, die
-im Trog blieben) wird mit dieser Rate und ihrer Tierzahl hochgerechnet; Ballen verschiedener TS-Gehalte gehen so über die
-TM. Vorlagen unter 1 Stunde Dauer sind keine Grundlage, dann gilt die davor. Ohne frühere abgeschlossene Vorlage derselben
-Gruppen gibt es keine Schätzung. Es wird nichts gespeichert, die Schätzung wird jedes Mal aus den Ereignissen gerechnet.
+**Haltedauer von Ballen-Vorlagen** (Stand 01.12.2026): Die Schätzung zeigt, wann Ballen wahrscheinlich leer sind,
+an drei Stellen: in der Fütterung einer offenen Vorlage („Wahrscheinlich leer in x Stunden um y Uhr (Datum)“, nach Ablauf
+„seit y Uhr leer“, `baleHoldEstimate`), auf der Startseite bei „Ballen vorlegen“ neben „seit x h“ und live im Formular
+„Ballen vorlegen“ unter „Vorgelegt“ („Reicht wahrscheinlich x Stunden, bis y Uhr“, `baleHoldPlan`). Grundlage ist der Verbrauch
+der letzten bis zu 3 abgeschlossenen Vorlagen genau derselben Gruppen (`ESTIMATE_BASIS_COUNT`): aufgenommene TM (vorgelegt
+plus im Trog gelassene Reste minus später gefundene Reste, wie bei der TM-Aufnahme), gemittelt über Tier-Stunden (Summe TM ÷
+Summe Tier × Stunden). Die zu schätzende Vorlage (vorgelegte TM plus Reste, die im Trog bleiben) wird mit dieser Rate und ihrer
+Tierzahl hochgerechnet; Ballen verschiedener TS-Gehalte gehen so über die TM. Vorlagen unter 1 Stunde Dauer sind keine Grundlage.
+Im Formular zählt zusätzlich die zuletzt noch offene Vorlage mit, als wäre sie zum geplanten Zeitpunkt abgeschlossen, mit den
+dort angegebenen Resten; solange die Reste nicht angegeben sind, zählt sie nicht (Hinweis im Formular). Ohne frühere
+abgeschlossene Vorlage derselben Gruppen gibt es keine Schätzung. Es wird nichts gespeichert.
 
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
 - Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppe, Tierzahl,

@@ -319,3 +319,43 @@ test('Haltedauer: zu kurze Vorlage ist keine Grundlage, die davor gilt', async (
   const e = baleHoldEstimate([a, b, c], c.id, at(12, 9));
   assert.equal(e.basedOnFeedingId, a.id);
 });
+
+test('Haltedauer: Mittel der letzten drei Vorlagen über Tier-Stunden, ältere zählen nicht', async () => {
+  const { baleHoldEstimate } = await import('../src/core/index.js');
+  const mk = (d, kgPerBale) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups: [{ groupId: 'jv', animalCount: 10 }], completedAt: at(d, 8), newId: id,
+    lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale }] }), at(d, 8));
+  // je 24 Stunden Abstand: gefressen 1000, 400, 200, 600 kg TM (FM 2000, 800, 400, 1200), dann die laufende
+  const list = [mk(1, 2000), mk(2, 800), mk(3, 400), mk(4, 1200), mk(5, 800)];
+  // letzte drei abgeschlossene (Tag 2 bis 4 gefüttert): (400 + 200 + 600) / (3 × 10 Tiere × 24 h); die erste (1000 kg) zählt nicht
+  const e = baleHoldEstimate(list, list[4].id, at(5, 9));
+  assert.equal(e.basisCount, 3);
+  close(e.dmPerAnimalHour, 1200 / (3 * 10 * 24));
+  assert.equal(e.basedOnFeedingId, list[3].id);
+  // 400 kg TM der laufenden: 400 / (1200 / 720 × 10) = 24 Stunden
+  close(e.hours, 24);
+});
+
+test('Haltedauer live beim Planen: laufende Vorlage zählt mit den jetzt gefundenen Resten, ohne Angabe nicht', async () => {
+  const { baleHoldPlan } = await import('../src/core/index.js');
+  const mk = (d, h) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups: [{ groupId: 'jv', animalCount: 10 }], completedAt: at(d, h), newId: id,
+    lines: [{ batchId: 'b', feedId: 'g4', name: '', dmFraction: 0.5, count: 1, kgPerBale: 800 }] }), at(d, h));
+  const a = mk(10, 8); // läuft noch, 400 kg TM
+  const plan = { groups: [{ groupId: 'jv', animalCount: 10 }], fedDmKg: 400, at: at(12, 8) };
+  // ohne weitere abgeschlossene Vorlage und ohne Angabe zu den Resten: keine Schätzung
+  assert.equal(baleHoldPlan([a], plan, at(12, 8)), null);
+  // keine Reste: 400 kg TM in 48 h von 10 Tieren, die neue hat wieder 400 kg TM: 48 Stunden
+  const e = baleHoldPlan([a], { ...plan, trough: null }, at(12, 8));
+  close(e.hours, 48);
+  assert.equal(e.emptyAt, at(14, 8));
+  assert.equal(e.basedOnFeedingId, a.id);
+  // 100 kg TM Reste entnommen: gefressen 300 kg, die neue Vorlage hat 400 kg TM: 64 Stunden
+  close(baleHoldPlan([a], { ...plan, trough: { dmKg: 100, action: 'discard' } }, at(12, 8)).hours, 64);
+  // 100 kg TM bleiben im Trog: sie zählen zur neuen Vorlage, 500 kg TM bei 300/48 h: 80 Stunden
+  close(baleHoldPlan([a], { ...plan, trough: { dmKg: 100, action: 'leave' } }, at(12, 8)).hours, 80);
+  // andere Gruppen: keine Grundlage
+  assert.equal(baleHoldPlan([a], { ...plan, groups: [{ groupId: 'x', animalCount: 10 }], trough: null }, at(12, 8)), null);
+  // früher geplant als die Vorlage: nur Vorlagen davor zählen
+  assert.equal(baleHoldPlan([a], { ...plan, at: at(10, 8), trough: null }, at(12, 8)), null);
+  // mehr Reste als vorgelegt gibt keine Schätzung
+  assert.equal(baleHoldPlan([a], { ...plan, trough: { dmKg: 400, action: 'discard' } }, at(12, 8)), null);
+});

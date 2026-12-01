@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.56.0', date: '2026-12-01', items: [
+    'Ballen vorlegen: Schon beim Eintippen der Ballen steht unter „Vorgelegt“, wie lange die Vorlage wahrscheinlich reicht und wann wieder gefüttert werden muss. Sobald die Reste der letzten Vorlage angegeben sind, zählt auch diese letzte Vorlage mit.',
+    'Die Schätzung nimmt jetzt das Mittel der letzten bis zu 3 abgeschlossenen Vorlagen derselben Gruppen statt nur der letzten.',
+    'Startseite: Bei „Ballen vorlegen“ steht neben „seit x h“ auch, wann die laufende Vorlage wahrscheinlich leer ist.',
+  ] },
   { version: '0.55.0', date: '2026-12-01', items: [
     'Ballen vorlegen: Ab der zweiten Vorlage derselben Gruppen zeigt die laufende Vorlage in der Fütterung „Wahrscheinlich leer in x Stunden um y Uhr (Datum)“. Grundlage ist, wie viel die Tiere bei der letzten Vorlage tatsächlich gefressen haben (TM je Tier und Stunde, Reste im Trog eingerechnet).',
   ] },
