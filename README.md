@@ -27,8 +27,8 @@ Zum Ausprobieren gibt es in den Einstellungen einen Demo-Modus mit Beispieldaten
 - Auswertungen in FM und TM: TM je Tier und Tag, Mischgenauigkeit, Verluste
 - Sicherung als Datei, Abgleich per Sync-Datei und automatisch über einen gemeinsamen Ordner
 
-Noch offen sind unter anderem WebDAV-Abgleich, Rückwiegen, Rationsübergang, Weide wirkt auf die
-Ration, CSV-Import für Futtermittel und der Hof-Server. Die Ausbaustufen stehen im
+Noch offen sind unter anderem Restfutter-Regelung, Rationsübergang, WebDAV-Abgleich, Weide wirkt auf
+die Ration und der Hof-Server. Die Ausbaustufen stehen im
 [Konzept](docs/konzept.md#ausbaustufen).
 
 ## Entwicklung

@@ -255,6 +255,21 @@ unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig si
 Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
 gespeichert).
 
+**Geplant – Restfutter-Regelung** (Stand 01.12.2026): Der Restfutter-Zuschlag der Ration ist das Ziel (z. B. 2 %).
+Ist in der Ration „Zuschlag nach Resten anpassen“ eingeschaltet (Vorgabe aus), passt die App den Zuschlag beim
+Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert sich nicht.
+- Grundlage sind die letzten N Mischfütterungen der Gruppe mit erfasster Reste-Angabe (geschätzt oder gewogen,
+  „Keine Reste“ zählt als 0). Je Fütterung: Anteil gefressen = gefressen (wie in der Auswertung) ÷ Basis-Soll
+  (Soll ohne Zuschlag). Die Anteile werden gemittelt.
+- Neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den eingestellten Schritt anders als der Zuschlag der
+  letzten Fütterung. Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
+  automatisch, höchstens um den Schritt.
+- Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog.
+- Beim Beladen steht z. B. „Zuschlag 0 % (Ziel 2 %, angepasst nach Resten)“. Der verwendete Zuschlag wird mit der
+  Fütterung gespeichert.
+- Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die
+  App vor, die Ration um diesen Wert anzupassen.
+
 **Reste beim Ballenvorlegen** (Stand 30.11.2026): Gab es für eine der gewählten Gruppen schon eine Vorlage, fragt
 das Formular nach Resten am Futterplatz: „Keine Reste“ oder Menge mit „Am Futterplatz lassen“, „Entnehmen,
 verwerfen“ oder „An andere Gruppe verfüttern“; ohne Angabe lässt es sich nicht speichern. Die Reste gelten für die
@@ -657,9 +672,9 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang, Silomaße.
    Stand 01.12.2026: erledigt sind kombinierte Fütterung, Ration als Baustein (über Reste von Mischrationen),
    Futterreste (höchstens Details offen), Beladestatistik (erste Version), Kraftfutterstation, einfache Weide und
-   Silomaße. Offen: Rückwiegen, Rationsübergang über N Tage, Weide wirkt auf die Ration, Austauschfaktor,
-   Bedarf nach Alter der Tiere.
-5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel.
+   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Restfutter-Regelung, Rationsübergang über N Tage, Weide
+   wirkt auf die Ration, Austauschfaktor, Bedarf nach Alter der Tiere.
+5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel (nachrangig).
 6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
    Community-Datenbank, Rationskosten, eigene Domain, EU-Cloud, Waagenanbindung.
 
@@ -675,6 +690,9 @@ Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt 
 - Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, 0–30 %).
 - Bewertung der Abweichung: Grenzen für sehr gut / gut / mittel / schlecht (Vorgabe 1 / 3 / 5 / 7 %), aufsteigend.
 - Waagenschritt (Vorgabe 5 kg) und Feinwaage-Grenze (Vorgabe 10 kg, 0 = nie).
+- Geplant – Restfutter-Regelung: Anzahl Fütterungen für das Mittel N (Vorgabe 3), größte Änderung des Zuschlags je
+  Fütterung (Vorgabe 2 Prozentpunkte), Vorschlag zur Rationsanpassung ab X Prozentpunkten Abweichung vom Ziel
+  (Vorgabe 5) bei M Fütterungen in Folge (Vorgabe 3).
 
 Eine laufende Beladung behält die Werte von ihrem Start. Ältere Fütterungen werden mit den aktuellen
 Bewertungsgrenzen eingefärbt; die gespeicherten Ist- und Sollwerte ändern sich dadurch nicht.
