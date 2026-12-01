@@ -1,2 +1,2 @@
 // Version der App. Muss mit version.json und sw.js übereinstimmen (prüft tests/release.test.js).
-export const APP_VERSION = '0.57.1';
+export const APP_VERSION = '0.58.0';

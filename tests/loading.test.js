@@ -15,6 +15,7 @@ import {
   currentStepId,
   classify,
   summarizeLoading,
+  loadingEndedAt,
 } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation, heiferGrassItem } from './fixtures.js';
 
@@ -402,4 +403,23 @@ test('Zusammenfassung: Kategorie-Positionen werden in TM bewertet, feste Futterm
   close(cat.deviation, 0);
   assert.equal(cat.basis, 'dm');
   assert.equal(sum.items.find((i) => i.itemId === 'i-stroh').basis, 'fm');
+});
+
+test('Ende des Beladens: Zeitpunkt des zuletzt abgeschlossenen Ladeschritts, unabhängig vom Speichern', () => {
+  const { ration, session: empty } = setup('perStep');
+  assert.equal(loadingEndedAt(empty), undefined);
+  let session = addReading(empty, ration, { id: id(), value: 640, at: at() });
+  assert.equal(loadingEndedAt(session), undefined); // Eingabe ohne abgeschlossenen Schritt
+  session = completeStep(session, ration, 's1', '2026-10-09T06:10:00.000Z');
+  session = addReading(session, ration, { id: id(), kind: 'direct', value: 3.55, at: at() });
+  session = completeStep(session, ration, 's2', '2026-10-09T06:12:00.000Z');
+  assert.equal(loadingEndedAt(session), '2026-10-09T06:12:00.000Z');
+  // Schritt wieder öffnen und später neu abschließen: der letzte Abschluss gilt
+  session = reopenStep(session, 's2');
+  assert.equal(loadingEndedAt(session), '2026-10-09T06:10:00.000Z');
+  session = completeStep(session, ration, 's2', '2026-10-09T06:20:00.000Z');
+  assert.equal(loadingEndedAt(session), '2026-10-09T06:20:00.000Z');
+  // Anweisungen und Zeitschritte zählen nicht als Beladen
+  session = { ...session, steps: { ...session.steps, x: { confirmedAt: '2026-10-09T09:00:00.000Z', stoppedAt: '2026-10-09T09:05:00.000Z' } } };
+  assert.equal(loadingEndedAt(session), '2026-10-09T06:20:00.000Z');
 });

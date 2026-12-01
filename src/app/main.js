@@ -23,6 +23,7 @@ import {
   summarizeLoading,
   makeEvent,
   buildFeedingCompletedPayload,
+  loadingEndedAt,
   feedingHistory,
   EVENT_TYPES,
   backupStatus,
@@ -1879,7 +1880,9 @@ async function finishFeeding() {
   const a = state.active;
   if (!a) return;
   try {
-    const completedAt = now();
+    const savedAt = now();
+    // Uhrzeit der Fütterung = Ende des Beladens, nicht der Zeitpunkt des Speicherns
+    const completedAt = loadingEndedAt(a.session) ?? savedAt;
     a.feedingId ??= uuidv7();
     const payload = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: a.groupName, setup: a.setup, session: a.session, startedAt: a.startedAt, completedAt,
       ...(a.groups && a.groups.length > 1 ? { groups: a.groups } : {}),
@@ -1887,7 +1890,7 @@ async function finishFeeding() {
       ...(a.carriedOver?.length ? { carriedOver: a.carriedOver } : {}) });
     if (a.trough) payload.trough = a.trough;
     if (a.coTroughs?.length) payload.coTroughs = a.coTroughs;
-    const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: completedAt, payload });
+    const event = makeEvent({ id: a.feedingId, type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: savedAt, payload });
     // Erst sicher speichern, dann die laufende Beladung beenden. Wird die App dazwischen beendet,
     // bleibt die Beladung offen und das erneute Speichern legt wegen der festen ID kein Duplikat an.
     await store.addEvent(event);

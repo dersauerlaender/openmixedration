@@ -237,6 +237,19 @@ export function completeStep(session, ration, stepId, at) {
 }
 
 /**
+ * Ende des Beladens: Zeitpunkt des zuletzt abgeschlossenen Ladeschritts. Gilt als Uhrzeit der Fütterung,
+ * unabhängig davon, wann sie gespeichert wird. Ohne abgeschlossenen Ladeschritt undefined.
+ * @param {LoadingSession} session
+ * @returns {string|undefined}
+ */
+export function loadingEndedAt(session) {
+  /** @type {string|undefined} */
+  let last;
+  for (const s of Object.values(session.steps)) if (s.completedAt && (!last || s.completedAt > last)) last = s.completedAt;
+  return last;
+}
+
+/**
  * Ladeschritt wieder öffnen, z. B. zum Nachladen.
  * @param {LoadingSession} session
  * @param {string} stepId

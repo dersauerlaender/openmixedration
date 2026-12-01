@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.58.0', date: '2026-12-01', items: [
+    'Die Uhrzeit einer Fütterung ist jetzt das Ende des Beladens, nicht mehr der Moment, in dem auf „Speichern“ gedrückt wird. Wer erst später speichert, muss die Uhrzeit nicht mehr korrigieren.',
+  ] },
   { version: '0.57.1', date: '2026-12-01', items: [
     'Entladen: Wer nach dem Start des Entladens zurückgeht und die Reihenfolge ändert, entlädt jetzt auch in der neuen Reihenfolge. Bisher blieb die alte.',
     'Ballen vorlegen: Die Schätzung im Formular rechnet die angegebenen Reste nur der Vorlage zu, nach der gefragt wurde. Das betraf nur Vorlagen mit wechselnden Gruppen.',
