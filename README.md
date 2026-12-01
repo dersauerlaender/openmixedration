@@ -40,8 +40,9 @@ npm test        # alle Tests, mit Klicktest im Browser, wenn Chrome da ist
 npm run dev     # lokaler Testserver auf http://localhost:8080
 ```
 
-Das fachliche Konzept steht in [`docs/konzept.md`](docs/konzept.md), die Arbeitsregeln in
-[`CLAUDE.md`](CLAUDE.md).
+Das fachliche Konzept steht in [`docs/konzept.md`](docs/konzept.md), die technischen Regeln in
+[`CLAUDE.md`](CLAUDE.md), Glossar, Testdaten und Release-Schritte in
+[`docs/agent-referenz.md`](docs/agent-referenz.md).
 
 ## Lizenz
 

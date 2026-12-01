@@ -1,4 +1,4 @@
-// Testdaten. Referenz-Testfall: Laktierende, Fütterung 09.10.26 (siehe CLAUDE.md).
+// Testdaten. Referenz-Testfall: Laktierende, Fütterung 09.10.26 (siehe docs/agent-referenz.md).
 // TS-Gehalte außer Gras 2. Schnitt (28,5 %) sind für die Tests angenommen.
 
 /** @type {Record<string, import('../src/core/types.js').Feed>} */

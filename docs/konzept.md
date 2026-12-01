@@ -569,8 +569,9 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
 Die App ist eine installierbare Web-App (PWA), die komplett offline läuft und über GitHub Pages ausgeliefert
 wird, später unter eigener Domain.
 
-- **Rechenkern** in `src/core`: reine Funktionen, ohne Abhängigkeiten, mit automatischen Tests.
-- **Daten** im Browserspeicher (IndexedDB) mit dauerhaftem Speicher und Namen mit Präfix `omr-`.
+- **Rechenkern, Speicher, Ereignisform, Einheiten:** technische Regeln stehen in `CLAUDE.md`.
+- **Daten:** Beim Start fordert die App dauerhaften Speicher an (`navigator.storage.persist()`). Während einer
+  Fütterung bleibt der Bildschirm an (Wake Lock), wo der Browser es kann.
 - **Updates** (Stand 29.11.2026): `version.json` und `sw.js` tragen je Datei einen Prüfwert (SHA-256, erzeugt von
   `tools/bump.py`, geprüft von `tests/release.test.js`). Der Service Worker übernimmt beim Installieren einer neuen
   Version unveränderte Dateien aus dem bisherigen Cache und lädt nur geänderte, mehrere gleichzeitig, und prüft sie
@@ -592,7 +593,8 @@ wird, später unter eigener Domain.
   und zeigt „DEMO“.
 - **Darstellung:** hell, dunkel oder wie das System, je Gerät. Die App ist nicht zoombar (Bedienung mit
   Handschuhen und groben Fingern im Stall); Eingabefelder haben mindestens 16 px, damit iOS nicht hineinzoomt.
-- **Datensicherung:** vollständige Sicherung als Datei mit Erinnerung; sie ist auch der Weg für den Umzug auf
+- **Datensicherung:** vollständige Sicherung als Datei ist Pflicht; die App zeigt das Alter der letzten Sicherung
+  und erinnert daran. Die Sicherung ist auch der Weg für den Umzug auf
   eine neue Adresse, weil die Daten an der Adresse der App hängen.
 
 **Abgleich per Datei** (Stand 28.11.2026): Die Sync-Datei ist die vollständige Sicherung (alle Ereignisse,
@@ -658,8 +660,8 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 
 ## Open Source
 
-Lizenz AGPL-3.0. Beiträge anderer später über eine Beitragsvereinbarung, damit zusätzliche Lizenzmodelle möglich
-bleiben. Keine Daten aus geschützten Futterwerttabellen.
+Lizenz und Datenquellen: siehe `CLAUDE.md`. Beiträge anderer später über eine Beitragsvereinbarung, damit
+zusätzliche Lizenzmodelle möglich bleiben.
 
 ## Grenzwerte (Einstellungen)
 
