@@ -250,6 +250,20 @@ export function loadingEndedAt(session) {
 }
 
 /**
+ * Hinweis auf eine ungespeicherte Fütterung: Es gab seit mindestens `minIdleMinutes` keine Eingabe mehr
+ * (Beladen, Schritte, Entladen). feedingAt ist die Uhrzeit, die die Fütterung beim Speichern bekäme.
+ * @param {{session: LoadingSession, unloadReadings: {at:string}[], startedAt: string, now: string, minIdleMinutes?: number}} input
+ * @returns {{feedingAt:string, idleMinutes:number}|undefined}
+ */
+export function openDraftHint({ session, unloadReadings, startedAt, now, minIdleMinutes = 30 }) {
+  const times = [startedAt, ...session.readings.map((r) => r.at), ...unloadReadings.map((r) => r.at),
+    ...Object.values(session.steps).flatMap((s) => [s.completedAt, s.confirmedAt, s.startedAt, s.stoppedAt])];
+  const last = Math.max(...times.filter((t) => !!t).map((t) => Date.parse(/** @type {string} */ (t))));
+  const idleMinutes = Math.floor((Date.parse(now) - last) / 60_000);
+  return idleMinutes >= minIdleMinutes ? { feedingAt: loadingEndedAt(session) ?? startedAt, idleMinutes } : undefined;
+}
+
+/**
  * Ladeschritt wieder öffnen, z. B. zum Nachladen.
  * @param {LoadingSession} session
  * @param {string} stepId

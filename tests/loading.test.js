@@ -16,6 +16,7 @@ import {
   classify,
   summarizeLoading,
   loadingEndedAt,
+  openDraftHint,
 } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation, heiferGrassItem } from './fixtures.js';
 
@@ -422,4 +423,19 @@ test('Ende des Beladens: Zeitpunkt des zuletzt abgeschlossenen Ladeschritts, una
   // Anweisungen und Zeitschritte zählen nicht als Beladen
   session = { ...session, steps: { ...session.steps, x: { confirmedAt: '2026-10-09T09:00:00.000Z', stoppedAt: '2026-10-09T09:05:00.000Z' } } };
   assert.equal(loadingEndedAt(session), '2026-10-09T06:20:00.000Z');
+});
+
+test('Hinweis auf offenen Entwurf: erst nach 30 Minuten ohne Eingabe, Uhrzeit = Ende des Beladens', () => {
+  const { ration, session: empty } = setup('perStep');
+  const startedAt = '2026-10-09T06:00:00.000Z';
+  let session = addReading(empty, ration, { id: id(), value: 640, at: '2026-10-09T06:05:00.000Z' });
+  session = completeStep(session, ration, 's1', '2026-10-09T06:06:00.000Z');
+  const hint = (nowIso, unloadReadings = []) => openDraftHint({ session, unloadReadings, startedAt, now: nowIso });
+  assert.equal(hint('2026-10-09T06:30:00.000Z'), undefined);            // 24 Minuten: noch aktiv
+  assert.deepEqual(hint('2026-10-09T06:36:00.000Z'), { feedingAt: '2026-10-09T06:06:00.000Z', idleMinutes: 30 });
+  // Entladen zählt als Eingabe
+  assert.equal(hint('2026-10-09T06:36:00.000Z', [{ at: '2026-10-09T06:20:00.000Z' }]), undefined);
+  // Ohne abgeschlossenen Ladeschritt gilt der Start
+  const fresh = openDraftHint({ session: empty, unloadReadings: [], startedAt, now: '2026-10-09T07:00:00.000Z' });
+  assert.deepEqual(fresh, { feedingAt: startedAt, idleMinutes: 60 });
 });

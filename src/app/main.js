@@ -24,6 +24,7 @@ import {
   makeEvent,
   buildFeedingCompletedPayload,
   loadingEndedAt,
+  openDraftHint,
   feedingHistory,
   EVENT_TYPES,
   backupStatus,
@@ -1931,6 +1932,16 @@ function messageHtml() {
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
+/** Hinweis, wenn eine Beladung/Entladung schon länger ohne Eingabe offen und noch nicht gespeichert ist */
+function openDraftHtml() {
+  const a = state.active;
+  if (!a) return '';
+  const hint = openDraftHint({ session: a.session, unloadReadings: a.unload?.readings ?? [], startedAt: a.startedAt, now: now() });
+  if (!hint) return '';
+  const fmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+  return `<p class="message">Fütterung von ${esc(fmt.format(new Date(hint.feedingAt)))} Uhr noch nicht gespeichert.</p>`;
+}
+
 /** Daten der Restmengen-Prüfung @param {any} v */
 function siloCheckInfo(v) {
   const { st, stock, measurements, density } = siloInfo(v.id);
@@ -2324,7 +2335,7 @@ function render() {
   navEl.innerHTML = loading || sub ? '' : renderNav(state.tab);
   fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
 
-  app.innerHTML = sub ? messageHtml() + renderView() : loading ? renderLoading() : messageHtml() + renderTab();
+  app.innerHTML = sub ? messageHtml() + renderView() : loading ? openDraftHtml() + renderLoading() : messageHtml() + renderTab();
   // Feste Knopfleiste unten (z. B. „Fütterung speichern“): Platz am Seitenende freihalten
   document.body.classList.toggle('with-actionbar', !!app.querySelector('.action-bar'));
   // Gewählte Gruppe in der waagerecht scrollbaren Gruppenleiste sichtbar machen (z. B. nach dem Sprung von der Startseite)

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.58.1', date: '2026-12-01', items: [
+    'Eine Beladung oder Entladung, die seit über 30 Minuten ohne Eingabe offen ist, zeigt oben „Fütterung von … Uhr noch nicht gespeichert“.',
+  ] },
   { version: '0.58.0', date: '2026-12-01', items: [
     'Die Uhrzeit einer Fütterung ist jetzt das Ende des Beladens, nicht mehr der Moment, in dem auf „Speichern“ gedrückt wird. Wer erst später speichert, muss die Uhrzeit nicht mehr korrigieren.',
   ] },
