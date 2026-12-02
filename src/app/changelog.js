@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.65.0', date: '2026-12-02', items: [
+    'Zuschlag nach Resten: Wird der Zuschlag von Hand um mehr als den größten Schritt der Regelung geändert (Vorgabe 2 Punkte), kommt ein Hinweis: für einmalig mehr oder weniger lieber die Fütterungszeit anpassen (z. B. 26 h statt 24 h), für dauerhaft die Ration.',
+  ] },
   { version: '0.64.1', date: '2026-12-02', items: [
     'Zuschlag nach Resten: Der angepasste Zuschlag wird auf ganze Prozent gerundet. Geladen wird mit genau dem Wert, der angezeigt wird.',
     'Korrigiert: − und + beim Zuschlag sprangen bei Kommawerten auf die nächste ganze Zahl, das Ziel wurde dadurch krumm (z. B. 4,4 %). Jetzt verschiebt jeder Tipp Zuschlag und Ziel um genau einen Punkt.',

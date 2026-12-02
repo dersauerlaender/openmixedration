@@ -117,6 +117,15 @@ export function adjustedAllowance(events, { groupId, target, settings, pending, 
 }
 
 /**
+ * Große Änderung von Hand: Verschiebung des Ziels um mehr als den größten Schritt der Regelung. Dann weist die App
+ * darauf hin, für einmalig mehr bzw. weniger die Fütterungszeit und für dauerhaft die Ration anzupassen.
+ * @param {number|undefined} offset Änderung von Hand @param {{maxStep:number}} settings
+ */
+export function largeManualChange(offset, settings) {
+  return Math.abs(offset ?? 0) > settings.maxStep + EPS;
+}
+
+/**
  * Zuschlag einer mitgefütterten Gruppe beim Start. Ziel ist der Zuschlag der Gruppe in der Ration (Vorgabe 0).
  * Mit „Zuschlag nach Resten anpassen“ in der Ration wie bei der Hauptgruppe (Änderung von Hand verschiebt das Ziel),
  * sonst wird er mitgeschleift: von Hand geändert, sonst der der letzten Fütterung der Gruppe, sonst das Ziel.

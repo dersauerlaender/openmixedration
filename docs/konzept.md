@@ -292,6 +292,9 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
 - Den Zuschlag beim Start von Hand ändern verschiebt das Ziel für diese Fütterung um den Wert; die Anpassung bleibt
   an und kommt dazu (z. B. angepasst 0 %, von Hand +5 → 5 %, Ziel 7 %). Jedes − oder + verschiebt um genau einen
   Punkt. Untergrenze wie bei der Eingabe −50 %.
+- Verschiebt die Änderung von Hand das Ziel um mehr als den größten Schritt, weist die App (Startbildschirm und
+  Zuschlag-Seite) darauf hin: für einmalig mehr oder weniger lieber die Fütterungszeit anpassen (z. B. 26 h statt
+  24 h), für dauerhaft die Ration.
 - Nach den Futterresten zeigt die App die Zuschläge aller Gruppen gesammelt; dort lassen sie sich noch ändern. Der
   verwendete Zuschlag wird mit der Fütterung gespeichert.
 - Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die

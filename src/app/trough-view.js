@@ -76,9 +76,12 @@ export function renderBaleRest(rest, info) {
 
 const TROUGH_ACTION = { leave: 'im Trog gelassen', discard: 'entnommen, verworfen', store: 'ins Zwischenlager', transfer: 'an andere Gruppe verfüttert' };
 
+/** Hinweis bei großer Änderung des Zuschlags von Hand (Regel in largeManualChange) */
+export const LARGE_CHANGE_HINT = '<p class="message small">Größere Änderung? Für einmalig mehr oder weniger lieber die Fütterungszeit anpassen (z. B. 26 h statt 24 h), für dauerhaft die Ration.</p>';
+
 /**
  * Seite „Zuschlag“ nach den Futterresten: je Gruppe der Zuschlag (änderbar) und das Soll der Fütterung.
- * @param {{groupId:string, groupName:string, main:boolean, allowance:number, adjusted:boolean, target:number, feedings:number, trough?:any}[]} rows
+ * @param {{groupId:string, groupName:string, main:boolean, allowance:number, adjusted:boolean, target:number, feedings:number, trough?:any, largeChange?:boolean}[]} rows
  * @param {number} totalFmKg Soll FM der Fütterung gesamt (inkl. Kürzung durch im Trog gelassene Reste)
  */
 export function renderAllowancePage(rows, totalFmKg) {
@@ -92,7 +95,7 @@ export function renderAllowancePage(rows, totalFmKg) {
     const g = r.main ? '' : ` data-group="${esc(r.groupId)}"`;
     return `<div class="cogroup on"><strong>${esc(r.groupName)}</strong>
       <div class="co-steppers"><span class="co-step"><button data-action="${prefix(r.main)}-dec"${g} aria-label="Zuschlag ${esc(r.groupName)} verringern">−</button><output>${formatPercent(r.allowance)}</output><button data-action="${prefix(r.main)}-inc"${g} aria-label="Zuschlag ${esc(r.groupName)} erhöhen">+</button><span class="hint">Zuschlag</span></span></div>
-      <p class="muted small">${esc(sub)}</p>${rest ? `<p class="muted small">${esc(rest)}</p>` : ''}</div>`;
+      <p class="muted small">${esc(sub)}</p>${rest ? `<p class="muted small">${esc(rest)}</p>` : ''}${r.largeChange ? LARGE_CHANGE_HINT : ''}</div>`;
   };
   return `<section class="card">
     <h2>Zuschlag</h2>

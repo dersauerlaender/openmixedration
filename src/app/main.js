@@ -49,6 +49,7 @@ import {
   groupFeedingStatus,
   thresholdsOf,
   allowanceSuggestion,
+  largeManualChange,
   combineRanges,
   simulateRange,
   mixDmFraction,
@@ -117,7 +118,7 @@ import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderEntry } from './journal-view.js';
 
-import { renderTroughQuestion, renderBaleRest, renderAllowancePage } from './trough-view.js';
+import { renderTroughQuestion, renderBaleRest, renderAllowancePage, LARGE_CHANGE_HINT } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.js';
 import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { renderThresholds, sliderText } from './thresholds-view.js';
@@ -406,6 +407,20 @@ function coGroupValues(groupId) {
   };
 }
 
+/** Änderung von Hand am Zuschlag einer Gruppe (verschiebt das Ziel) @param {string} groupId @param {boolean} main */
+function manualOffset(groupId, main) {
+  return main ? state.setup.refusalOffset : state.setupByGroup[groupId]?.refusalOffset;
+}
+
+/** Hinweis auf dem Startbildschirm, wenn eine Gruppe mit Restfutter-Regelung von Hand stark geändert wurde */
+function largeChangeHintHtml() {
+  const rc = thresholdsOf(state.master).refusalControl;
+  const mainLarge = !!ration?.adjustAllowance && largeManualChange(state.setup.refusalOffset, rc);
+  const coLarge = setupGroups().slice(1).filter((g) => !(/** @type {any} */ (g).reserve))
+    .some((g) => coGroupAllowanceFor(ration, g.groupId).adjusted && largeManualChange(manualOffset(g.groupId, false), rc));
+  return mainLarge || coLarge ? LARGE_CHANGE_HINT : '';
+}
+
 /** Seite „Zuschlag“ nach den Futterresten: je Gruppe der Zuschlag, wie ihn die Beladung gleich übernimmt */
 function allowancePageHtml() {
   const s = state.setup;
@@ -418,7 +433,7 @@ function allowancePageHtml() {
       : coGroupAllowanceFor(ration, g.groupId);
     const adjusted = main ? !!ration?.adjustAllowance : info.adjusted;
     return { groupId: g.groupId, groupName: g.groupName, main, allowance: g.refusalAllowance, adjusted, target: info.target, feedings: /** @type {any} */ (info).feedings ?? 0,
-      trough: main ? s.trough : s.coTroughs?.[g.groupId] };
+      trough: main ? s.trough : s.coTroughs?.[g.groupId], largeChange: adjusted && largeManualChange(manualOffset(g.groupId, main), thresholdsOf(state.master).refusalControl) };
   });
   return renderAllowancePage(rows, targetsFor(s, groups).totalFmKg);
 }
@@ -632,6 +647,7 @@ function renderSetup() {
       ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', ration.adjustAllowance ? `Ziel ${formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0))}, beim Start nach Resten angepasst` : last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
       ${allowanceSuggestionHtml()}
       ${coHtml}
+      ${largeChangeHintHtml()}
       ${sg.filter((g) => !(/** @type {any} */ (g).reserve)).length > 1 ? unloadOrderHtml(sg) : ''}
       <div class="field">
         <span class="label">Fütterung für</span>

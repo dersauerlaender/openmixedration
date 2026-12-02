@@ -1,7 +1,7 @@
 // Restfutter-Regelung: Zuschlag beim Start aus den Resten der letzten Mischfütterungen der Gruppe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry, coGroupAllowance, lastFeedingAllowance } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry, coGroupAllowance, lastFeedingAllowance, largeManualChange } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -193,4 +193,13 @@ test('Zuschlag auf ganze Punkte gerundet, Änderung von Hand verschiebt um genau
   close(a(0.02).allowance, 0.09);
   // Mitgefütterte Gruppe mit Regelung ebenso
   close(coGroupAllowance([f1], { groupId: 'g-lakt', coGroup: { refusalAllowance: 0.02, adjustAllowance: true }, settings, pending }).allowance, 0.07);
+});
+
+test('Hinweis bei großer Änderung von Hand: mehr als der größte Schritt der Regelung', () => {
+  assert.equal(largeManualChange(0, settings), false);
+  assert.equal(largeManualChange(0.02, settings), false);
+  assert.equal(largeManualChange(-0.02, settings), false);
+  assert.equal(largeManualChange(0.03, settings), true);
+  assert.equal(largeManualChange(-0.03, settings), true);
+  assert.equal(largeManualChange(undefined, settings), false);
 });
