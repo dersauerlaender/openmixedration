@@ -11,6 +11,8 @@ Der Nutzer arbeitet per Vibe Coding über die App und bearbeitet keinen Code sel
 - Änderungen auf das Nötigste begrenzen, ein Ziel pro Schritt und Commit, keine unbeteiligten Dateien anfassen,
   keine größeren Umbauten ohne Rückfrage.
 - Bei Mehrdeutigkeit kurz nachfragen.
+- Direkt auf `main` committen und pushen, keine Branches oder PRs, außer auf ausdrücklichen Wunsch. Vor dem Push
+  die neuen Commits von `main` holen und `npm test` grün.
 - Antworten extrem knapp: geänderte Dateien, Kernentscheidung, Teststatus. Keine langen Erklärungen.
 
 ## Aufbau
