@@ -18,6 +18,7 @@ Releases.
 | Waagenstand je Schaufel | `ScaleReading` |
 | Fütterung | `Feeding` |
 | Restfutter-Zuschlag | `refusalAllowance` |
+| Zuschlag nach Resten anpassen (Restfutter-Regelung) | `adjustAllowance`, Grenzwerte `refusalControl` |
 | Trockenmasse (TM) | `dryMatter` / `dmKg` |
 | Frischmasse (FM) | `freshMatter` / `fmKg` |
 | TS-Gehalt | `dmFraction` |

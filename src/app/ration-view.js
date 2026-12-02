@@ -235,6 +235,8 @@ export function renderRationForm(draft, info) {
           <label class="input"><span class="label">Fütterung für</span>
             <span class="with-unit"><input data-bind="defaultIntervalHours" data-type="number" type="text" inputmode="decimal" value="${num(draft.defaultIntervalHours ?? 24)}"> h</span></label>
         </div>
+        <label class="check small"><input type="checkbox" data-bind="adjustAllowance" data-type="check" data-rerender ${draft.adjustAllowance ? 'checked' : ''}> Zuschlag nach Resten anpassen</label>
+        ${draft.adjustAllowance ? '<p class="muted small">Der Zuschlag oben ist das Ziel. Beim Start passt die App ihn an die Reste der letzten Fütterungen an; die Ration ändert sich nicht.</p>' : ''}
       </div>
 
       <h3>Futtermittel</h3>
