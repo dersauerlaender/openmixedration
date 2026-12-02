@@ -48,6 +48,7 @@ import {
   periodPreset,
   groupFeedingStatus,
   thresholdsOf,
+  allowanceSuggestion,
   combineRanges,
   simulateRange,
   mixDmFraction,
@@ -167,7 +168,7 @@ import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates } from './ration-actions.js';
-import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf } from './start-setup.js';
+import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
@@ -278,11 +279,15 @@ function startNewLoading(carriedOver, asRestLoad = false) {
   const s = state.setup;
   if (!ration) throw new Error('Keine gültige Ration');
   window.scrollTo(0, 0);
+  // Restfutter-Regelung: Zuschlag jetzt mit den gerade erfassten Resten bestimmen (außer von Hand geändert)
+  const adjust = ration.adjustAllowance && !s.refusalManual && s.groupId;
+  if (adjust) s.refusalAllowance = allowanceFor(/** @type {string} */ (s.groupId), ration.refusalAllowance, s.trough ? [s.trough] : []);
   const groups = setupGroups();
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
   state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
-    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: limits().scaleStepKg, tolerance: limits().load, fineScaleLimitKg: limits().fineScaleLimitKg }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}) };
+    session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: limits().scaleStepKg, tolerance: limits().load, fineScaleLimitKg: limits().fineScaleLimitKg }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}),
+    ...(adjust ? { allowanceAdjusted: { target: ration.refusalAllowance } } : {}) };
   // Futterreste der mitgefütterten Gruppen (nur die jetzt dabei sind)
   const coTroughs = groups.slice(1).map((g) => s.coTroughs?.[g.groupId]).filter(Boolean);
   if (coTroughs.length) state.active.coTroughs = coTroughs;
@@ -585,7 +590,8 @@ function renderSetup() {
       <p class="muted">Ration: ${esc(ration.name)}</p>
       <button class="primary big start-top" data-action="start">Beladung starten</button>
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
-      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
+      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', ration.adjustAllowance && !s.refusalManual ? `Ziel ${formatPercent(ration.refusalAllowance)}, beim Start nach Resten angepasst` : last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
+      ${allowanceSuggestionHtml()}
       ${coHtml}
       ${sg.filter((g) => !(/** @type {any} */ (g).reserve)).length > 1 ? unloadOrderHtml(sg) : ''}
       <div class="field">
@@ -695,9 +701,12 @@ function renderLoading() {
   else if (shown.kind === 'timer') ({ body, dock } = renderTimer(shown));
   else ({ body, dock } = renderLoadStep(e, shown, a));
 
+  const adj = a.allowanceAdjusted
+    ? `<p class="muted small">Zuschlag ${formatPercent(a.setup.refusalAllowance)} (Ziel ${formatPercent(a.allowanceAdjusted.target)}, angepasst nach Resten)</p>` : '';
   return `
     <nav class="chips">${chips}${summaryChip}</nav>
     ${state.message ? `<p class="message">${esc(state.message)}</p>` : ''}
+    ${adj}
     ${body}
     ${dock}`;
 }
@@ -1249,6 +1258,7 @@ function handle(el) {
     case 'toggle-unload-order': return update(() => { /** @type {any} */ (state).unloadOrderOpen = !(/** @type {any} */ (state).unloadOrderOpen); });
     case 'unload-move': return moveUnloadGroup(el.dataset.group ?? '', /** @type {-1|1} */ (Number(el.dataset.dir)));
     case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? '', el.dataset.mode === 'bales' ? 'bales' : undefined));
+    case 'ration-apply-allowance': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: { ...structuredClone(state.master.ration[el.dataset.id ?? '']), refusalAllowance: Number(el.dataset.value) }, problems: [] }));
     case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
     case 'save-ration': return saveRation();
     case 'ration-mode': return editDraft((d) => ({ ...d, mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
@@ -1296,8 +1306,8 @@ function handle(el) {
     case 'backup-load': return document.getElementById('backup-file')?.click();
     case 'animals-dec': return update(() => { s.animalCount = Math.max(0, s.animalCount - 1); });
     case 'animals-inc': return update(() => { s.animalCount += 1; });
-    case 'refusal-dec': return update(() => { s.refusalAllowance = Math.max(-0.5, Math.round((s.refusalAllowance - 0.01) * 100) / 100); });
-    case 'refusal-inc': return update(() => { s.refusalAllowance = Math.round((s.refusalAllowance + 0.01) * 100) / 100; });
+    case 'refusal-dec': return update(() => { s.refusalAllowance = Math.max(-0.5, Math.round((s.refusalAllowance - 0.01) * 100) / 100); s.refusalManual = true; });
+    case 'refusal-inc': return update(() => { s.refusalAllowance = Math.round((s.refusalAllowance + 0.01) * 100) / 100; s.refusalManual = true; });
     case 'hours': return update(() => { s.hours = Number(el.dataset.value); });
     case 'co-animals-dec': case 'co-animals-inc': case 'co-refusal-dec': case 'co-refusal-inc': return update(() => {
       const g = el.dataset.group ?? '';
@@ -1932,6 +1942,18 @@ function messageHtml() {
   if (!state.message) return '';
   const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
+}
+
+/** Restfutter-Regelung: Vorschlag, den Zuschlag der Ration anzupassen (Regeln in allowanceSuggestion im Kern) */
+function allowanceSuggestionHtml() {
+  const s = state.setup;
+  if (!ration?.adjustAllowance || !s.groupId) return '';
+  const rc = limits().refusalControl;
+  const sug = allowanceSuggestion(state.events, { groupId: s.groupId, target: ration.refusalAllowance, settings: rc });
+  if (!sug) return '';
+  return `<div class="message small"><span>Der Zuschlag lag ${rc.suggestAfter} Fütterungen in Folge mehr als ${formatPercent(rc.suggestAbove)} ${sug.deviation < 0 ? 'unter' : 'über'} dem Ziel ${formatPercent(ration.refusalAllowance)}.
+    Zuschlag der Ration auf ${formatPercent(sug.allowance)} ändern?</span>
+    <button class="secondary" data-action="ration-apply-allowance" data-id="${esc(ration.id)}" data-value="${sug.allowance}">Ration anpassen</button></div>`;
 }
 
 /** Hinweis, wenn eine Beladung/Entladung schon länger ohne Eingabe offen und noch nicht gespeichert ist */
