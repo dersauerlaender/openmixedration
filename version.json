@@ -100,7 +100,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "0c3c7ccf46429a7a",
-  "src/app/main.js": "0f5de121b3fb01cf",
+  "src/app/main.js": "5b272c216e0329b6",
   "src/app/format.js": "2b4723b93cc2d272",
   "src/app/demo-data.js": "7f3633c47f5c509d",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -146,15 +146,15 @@
   "src/core/supplements.js": "2843e2beb6350878",
   "src/app/supplement-view.js": "76e9a5e9d415313d",
   "src/core/compensation.js": "d3b294e3788fa696",
-  "src/core/setup.js": "5d1b3d7f0c75c7a2",
+  "src/core/setup.js": "37ab1788561c8518",
   "src/app/dialog.js": "0667bc1c23fa1113",
-  "src/app/runtime.js": "c48e6ae7d5a1d777",
+  "src/app/runtime.js": "4566bd7dec5555f1",
   "src/app/masterdata-actions.js": "01311f58b7718a92",
   "src/app/stock-actions.js": "0979fc32844d07ca",
   "src/app/dm-actions.js": "bf4f8cd8388b5114",
   "src/app/manual-actions.js": "b85582945cb43493",
   "src/app/category-actions.js": "9c77a89bb50c8aef",
-  "src/app/start-setup.js": "762fe1da3c60937d",
+  "src/app/start-setup.js": "814e23c25fa15d9f",
   "src/app/ration-actions.js": "21050390eb4ffc95",
   "src/app/folder-actions.js": "3dd7e7cfd850a564",
   "src/app/sync-actions.js": "de5bbb595458da9d",
@@ -182,6 +182,6 @@
   "src/app/thresholds-view.js": "ee7cf82b9171bf4f",
   "src/core/mixdm.js": "ca63c050eb58e6a6",
   "src/app/hold-text.js": "419da623f14798ec",
-  "src/core/refusalcontrol.js": "d057ee2def2a7520"
+  "src/core/refusalcontrol.js": "b1d5f38c0367e459"
  }
 }

@@ -43,6 +43,7 @@ export function setWorking(r, f) {
  * @property {string} [groupId]
  * @property {string[]} [coGroups] eingeschaltete mitgefütterte Gruppen
  * @property {string[]} [reserves] Gruppen, für die ein Rest mitgeladen wird (Restbeladung)
+ * @property {boolean} [refusalManual] Zuschlag von Hand geändert: die Restfutter-Regelung überschreibt ihn beim Start nicht
  */
 
 /**
@@ -57,6 +58,7 @@ export function setWorking(r, f) {
  * @property {'load'|'unload'|'unloadDone'} [phase]
  * @property {import('../core/unloading.js').UnloadSession} [unload]
  * @property {ReturnType<typeof import('../core/wagon.js').carriedOverEntry>[]} [carriedOver] aus dem Wagen übernommener Rest
+ * @property {{target:number}} [allowanceAdjusted] Zuschlag beim Start nach Resten angepasst (Ziel aus der Ration)
  * @property {boolean} [unloadDeclined] Frage „Jetzt entladen?“ mit Nein beantwortet
  * @property {import('../core/loading.js').LoadingSession} session
  * @property {{input:string, dismissedCompensation?:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
