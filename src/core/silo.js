@@ -419,3 +419,33 @@ export function siloDraftOf(g) {
   if (!draft.heights?.length) draft.heights = [{ fromM: 0 }];
   return draft;
 }
+
+/**
+ * Höhenprofil entlang der Länge zum Zeichnen (nur Darstellung): Höhe an Wand bzw. Schulter an steps + 1 Stellen. Beim
+ * Schlauch die Höhe des Schlauchs (sonst der Durchmesser), bei „Fläche direkt“ eine aus der Fläche abgeleitete Höhe.
+ * @param {SiloGeometry} g @param {number} [steps]
+ * @returns {{atM:number, heightM:number}[]}
+ */
+export function siloProfile(g, steps = 40) {
+  const section = sectionOf(g);
+  const flat = section === 'bag' ? (g.bagHeightM ?? g.diameterM ?? 0) : section === 'area' ? Math.sqrt(g.areaM2 ?? 0) : null;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const atM = (g.lengthM * i) / steps;
+    return { atM, heightM: flat ?? heightAt(g, atM) };
+  });
+}
+
+/**
+ * Alles zum aktuellen Silostock eines Lagerorts auf einmal: gültige Maße, Messungen seit dem Beginn, Dichte aus dem
+ * Verbrauch, virtuelle Anschnittkante samt Vorschub und das Profil zum Zeichnen. null ohne Silostock oder ohne Maße.
+ * @param {{events:import('./events.js').OmrEvent[], stock:any, storage:{id:string, geometry?:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>}} input
+ */
+export function siloStatus({ events, stock, storage, feeds }) {
+  const current = currentSiloGeometry({ events, stock, storage });
+  const geometry = current?.geometry;
+  if (!current || !geometry) return null;
+  const measurements = siloMeasurements(events, storage.id, current.startAt);
+  const density = siloDensity({ geometry, measurements, withdrawals: stock.withdrawals?.[storage.id] ?? [] });
+  const face = siloFaceFor({ stock, storage: { id: storage.id, geometry }, feeds, measurements, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds: current.batchIds });
+  return { geometry, startAt: current.startAt, batchIds: current.batchIds, measurements, density, face, profile: siloProfile(geometry) };
+}

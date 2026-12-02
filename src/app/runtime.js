@@ -230,6 +230,11 @@ export function goBackTimes(n) {
   if (steps) history.go(-steps);
 }
 
+/** Einmal ausführen, wenn die nächste Rückwärts-Navigation fertig ist (nach goBack/goBackTimes, z. B. um eine Nachfrage zu öffnen) @param {() => void} fn */
+export function afterPop(fn) {
+  window.addEventListener('popstate', () => setTimeout(fn, 0), { once: true });
+}
+
 window.addEventListener('popstate', () => {
   state.fabOpen = false;
   if (state.view) state.view = viewStack.pop() ?? null;

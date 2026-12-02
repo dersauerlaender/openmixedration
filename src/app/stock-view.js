@@ -2,6 +2,7 @@
 // Bestände rechnet der Kern (computeStock).
 
 import { activeEntities, withdrawalMode, isSiloKind } from '../core/index.js';
+import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
 
@@ -95,7 +96,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, siloIds = new Set()) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({})) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -133,12 +134,12 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
       ${dmLines(batches, st, master, dmInfo)}
-      ${isSiloKind(st.kind) ? `<button class="link" data-action="silo-dims" data-id="${esc(st.id)}">${siloIds.has(st.id) ? 'Silomaße ändern' : 'Silomaße eintragen'}</button>` : ''}
-      ${siloIds.has(st.id) ? `<button class="link" data-action="silo-check" data-id="${esc(st.id)}">Restmenge aus Restlänge prüfen</button>` : ''}
+      ${silos[st.id] ? `<button class="silo-profile" data-action="silo-check" data-id="${esc(st.id)}" aria-label="Restlänge nachmessen">${renderSiloProfile(silos[st.id], { id: `p-${st.id}` })}<span>${renderSiloLine(silos[st.id])}<br><span class="link small">Nachmessen ›</span></span></button>` : ''}
+      ${isSiloKind(st.kind) ? `<button class="link" data-action="silo-dims" data-id="${esc(st.id)}">${silos[st.id] ? 'Silomaße ändern' : 'Silomaße eintragen'}</button>` : ''}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${cards.join('')}${emptyCard}
+  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${emptyCard}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 

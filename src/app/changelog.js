@@ -3,6 +3,12 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.62.0', date: '2026-12-02', items: [
+    'Beim Silo steht jetzt ein Längsschnitt: der Rest gefüllt, der schon entnommene Teil hell, die Anschnittkante laut Bestand gestrichelt („Rest 22 m (berechnet)“) und die zuletzt gemessene Kante als durchgezogene Linie mit Datum. Darunter: Kante bei x m, Restlänge und Vorschub in cm pro Tag. Antippen öffnet „Nachmessen“.',
+    'Beim Nachmessen siehst du die Kante laut App und deine Eingabe im Längsschnitt und die Abweichung in Metern, zusätzlich zur Abweichung in kg.',
+    'Lager: neue Karte „Silos: Restlänge und Vorschub“ unter der Reichweite.',
+    'Wird in ein teilgefülltes Silo mit Maßen eingelagert, fragt die App jetzt in jedem Fall nach, ob die Maße angepasst werden sollen, auch wenn vorher die Entnahme im Lager abgefragt wurde.',
+  ] },
   { version: '0.61.0', date: '2026-12-02', items: [
     'Silomaße trägst du jetzt unter Lager beim Silo ein („Silomaße eintragen“), nicht mehr beim Lagerort. Der Querschnitt wird mit kleinen Grafiken gewählt: Kammer, freier Haufen, überfüllte Kammer, Siloschlauch oder Fläche direkt. Eine Skizze zeigt, was wo gemessen wird; die Höhe misst du an der Wand bzw. Schulter, die Wölbung (in cm) kommt obendrauf.',
     'Wird in ein Silo mit Maßen eingelagert, fragt die App direkt danach, ob die Maße angepasst werden sollen (das Silo wird länger oder höher).',

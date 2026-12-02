@@ -324,3 +324,40 @@ test('siloDraftOf: Entwurf aus gespeicherten Maßen, alte Maße ohne Querschnitt
   assert.equal(g.heights[0].heightM, 2.5); // tiefe Kopie
   assert.equal(siloDraftOf({ lengthM: 10, widthM: 5, heights: [{ atM: 2, heightM: 1 }] }).mode, 'points');
 });
+
+import { siloProfile, siloStatus } from '../src/core/index.js';
+
+test('siloProfile: Höhen entlang der Länge, Schlauch und Fläche gleichbleibend', () => {
+  const p = siloProfile({ lengthM: 40, widthM: 10, heights: [{ fromM: 0, toM: 10, heightM: 1.5 }, { fromM: 10, toM: 40, heightM: 3 }] }, 40);
+  assert.equal(p.length, 41);
+  assert.equal(p[0].atM, 0);
+  assert.equal(p[40].atM, 40);
+  close(p[2].heightM, 1.5);
+  close(p[30].heightM, 3);
+  assert.equal(siloProfile({ lengthM: 60, section: 'bag', diameterM: 2.7, bagHeightM: 2.2 }, 4)[2].heightM, 2.2);
+  assert.equal(siloProfile({ lengthM: 60, section: 'bag', diameterM: 2.7 }, 4)[2].heightM, 2.7);
+});
+
+test('siloStatus: Maße, Messungen des Silostocks, Dichte und Kante; null ohne Silostock oder Maße', () => {
+  const storage = { id: 's1', geometry: undefined };
+  const stock = {
+    storages: { s1: { remainingFmKg: 200000, remainingDmKg: 60000, usePerDayDmKg: 2500 } },
+    withdrawals: { s1: [{ at: '2026-10-10T07:00:00.000Z', fmKg: 1, dmKg: 20000 }, { at: '2026-11-01T07:00:00.000Z', fmKg: 1, dmKg: 25000 }] },
+    batches: { b1: { storageId: 's1', feedId: 'gras', storedAt: '2026-05-20T08:00:00.000Z', storedFmKg: 500000, remainingFmKg: 200000, empty: false } },
+  };
+  const events = [
+    ev('d', 'silo.dimensioned', '2026-05-20T09:00:00.000Z', { storageId: 's1', geometry: geo(40) }),
+    ev('m1', 'silo.measured', '2026-10-01T08:00:00.000Z', { storageId: 's1', remainingLengthM: 40 }),
+    ev('m2', 'silo.measured', '2026-10-21T08:00:00.000Z', { storageId: 's1', remainingLengthM: 36 }),
+    ev('m3', 'silo.measured', '2026-11-10T08:00:00.000Z', { storageId: 's1', remainingLengthM: 32 }),
+  ];
+  const s = siloStatus({ events, stock, storage, feeds: { gras: { dmFraction: 0.3 } } });
+  assert.equal(s?.measurements.length, 3);
+  close(s?.density.overall?.densityKgDmPerM3 ?? 0, 225); // 45 t TM aus 200 m³
+  assert.equal(s?.face.densitySource, 'measured');
+  assert.equal(s?.face.estimated, false);
+  close(s?.face.remainingLengthM ?? 0, 60000 / 225 / 25); // 10,67 m
+  assert.equal(s?.profile.length, 41);
+  assert.equal(siloStatus({ events: [], stock, storage, feeds: {} }), null); // keine Maße
+  assert.equal(siloStatus({ events, stock: { ...stock, batches: {} }, storage, feeds: {} }), null); // leeres Lager
+});

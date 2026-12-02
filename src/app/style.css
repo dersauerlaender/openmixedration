@@ -515,6 +515,16 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 /* Silomaße */
 .silo-row { display: flex; gap: 8px; align-items: flex-end; }
 .silo-row .input { flex: 1; }
+/* Längsschnitt des Silostocks mit virtueller und gemessener Anschnittkante */
+.silo-profile { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink); font: inherit; }
+.silo-profile-svg { width: 100%; height: auto; display: block; }
+.silo-profile-svg .rest { fill: var(--accent); fill-opacity: .4; }
+.silo-profile-svg .gone { fill: var(--muted); fill-opacity: .08; }
+.silo-profile-svg .outline { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.silo-profile-svg .vface { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.silo-profile-svg .mface { stroke: var(--ink); stroke-width: 2; }
+.silo-profile-svg .eface { stroke: var(--accent); stroke-width: 2.5; }
+.silo-profile-svg text { fill: var(--muted); font-size: 8px; }
 /* Querschnitte der Silomaße: Auswahl mit kleinen Grafiken und Bemaßungsskizze */
 .section-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .section-picker button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; background: var(--surface); border: 2px solid var(--line); border-radius: 10px; color: var(--ink); font: inherit; text-align: center; }

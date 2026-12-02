@@ -107,7 +107,6 @@ import {
   compensationOffer,
   compensatedGroupTargets,
   rationSupplements,
-  currentSiloGeometry,
   sectionsForKind,
 } from '../core/index.js';
 import { renderSupplementReadingForm } from './supplement-view.js';
@@ -174,7 +173,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, co
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
-import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1987,9 +1986,9 @@ function openDraftHtml() {
 
 /** Daten der Restmengen-Prüfung @param {any} v */
 function siloCheckInfo(v) {
-  const { st, stock, measurements, density, geometry } = siloInfo(v.id);
+  const { st, stock, measurements, density, geometry, status } = siloInfo(v.id);
   const check = siloCheckOf(v);
-  return { storageName: st.name, lengthM: geometry?.lengthM, check, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
+  return { storageName: st.name, lengthM: geometry?.lengthM, check, status, face: status?.face, enteredLengthM: v.draft.remainingLengthM, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
     canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, today: todayLocal() };
 }
 
@@ -2221,7 +2220,7 @@ function renderTab() {
     const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
       Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])),
-      new Set(activeEntities(state.master.storage).filter((st) => currentSiloGeometry({ events: state.events, stock, storage: /** @type {any} */ (st) })?.geometry).map((st) => st.id)));
+      siloStatuses());
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;

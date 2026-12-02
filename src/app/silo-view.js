@@ -99,6 +99,62 @@ export function renderSiloDims(draft, info) {
   </section>`;
 }
 
+const DENSITY_NOTE = { measured: 'Dichte aus dem Verbrauch', given: 'Dichte eingetragen', stored: 'Dichte aus der Einlagerung' };
+
+/**
+ * Längsschnitt des Silostocks (SVG): Profil entlang der Länge, Rest gefüllt, entnommener Teil hell, virtuelle Kante
+ * gestrichelt mit Restlänge, zuletzt gemessene Kante durchgezogen mit Datum, Anschnittseite markiert.
+ * @param {any} status Ergebnis von siloStatus @param {{id?:string, entered?:number}} [opts] entered: gerade eingegebene Restlänge
+ */
+export function renderSiloProfile(status, { id = 'p', entered } = {}) {
+  const g = status.geometry; const face = status.face; const L = g.lengthM;
+  const W = 304; const X0 = 8; const base = 70;
+  const maxH = Math.max(0.1, ...status.profile.map((/** @type {any} */ p) => p.heightM));
+  const sx = W / L; const sy = 50 / maxH;
+  const pts = status.profile.map((/** @type {any} */ p) => `${(X0 + p.atM * sx).toFixed(1)},${(base - p.heightM * sy).toFixed(1)}`);
+  const outline = `M${X0},${base} L${pts.join(' L')} L${X0 + W},${base} Z`;
+  const xAt = (/** @type {number} */ m) => X0 + m * sx;
+  const start = g.faceAt === 'end';
+  /** Bereich von–bis in m des Rests (zwischen Kante und dem Ende, das zuletzt angeschnitten wird) */
+  const rest = face.faceAtM === null ? null : start ? [0, face.faceAtM] : [face.faceAtM, L];
+  const gone = face.faceAtM === null ? null : start ? [face.faceAtM, L] : [0, face.faceAtM];
+  const clip = (/** @type {string} */ name, /** @type {number[]|null} */ r) => (r ? `<clipPath id="${id}-${name}"><rect x="${xAt(r[0]).toFixed(1)}" y="0" width="${Math.max(0, (r[1] - r[0]) * sx).toFixed(1)}" height="${base + 2}"/></clipPath>` : '');
+  const line = (/** @type {number} */ m, /** @type {string} */ cls) => `<line class="${cls}" x1="${xAt(m).toFixed(1)}" y1="14" x2="${xAt(m).toFixed(1)}" y2="${base + 4}"/>`;
+  const anchor = (/** @type {number} */ m) => (xAt(m) < 70 ? 'start' : xAt(m) > W - 60 ? 'end' : 'middle');
+  const virtual = face.faceAtM === null ? '' : `${line(face.faceAtM, 'vface')}<text x="${xAt(face.faceAtM).toFixed(1)}" y="9" text-anchor="${anchor(face.faceAtM)}">Rest ${num(face.remainingLengthM)} m${face.estimated ? ' (berechnet)' : ''}</text>`;
+  const last = face.lastMeasured;
+  const measured = last ? `${line(last.faceAtM, 'mface')}<text x="${xAt(last.faceAtM).toFixed(1)}" y="${base + 24}" text-anchor="${anchor(last.faceAtM)}">gemessen ${day(last.at)}: ${num(last.remainingLengthM)} m</text>` : '';
+  const typed = Number.isFinite(entered) && /** @type {number} */ (entered) >= 0 && /** @type {number} */ (entered) <= L
+    ? `${line(g.faceAt === 'end' ? /** @type {number} */ (entered) : L - /** @type {number} */ (entered), 'eface')}` : '';
+  const axis = `<text x="${X0}" y="${base + 13}" text-anchor="start">${start ? '0 m' : '0 m · Anschnitt ▸'}</text><text x="${X0 + W}" y="${base + 13}" text-anchor="end">${start ? '◂ Anschnitt · ' : ''}${num(L)} m</text>`;
+  return `<svg class="silo-profile-svg" viewBox="0 0 320 ${base + 30}" role="img" aria-label="Längsschnitt des Silos">
+    <defs>${clip('rest', rest)}${clip('gone', gone)}</defs>
+    <path class="gone" d="${outline}" ${gone ? `clip-path="url(#${id}-gone)"` : ''}/>
+    <path class="rest" d="${outline}" ${rest ? `clip-path="url(#${id}-rest)"` : ''}/>
+    <path class="outline" d="${outline}"/>
+    ${virtual}${measured}${typed}${axis}
+  </svg>`;
+}
+
+/** Zeile unter dem Längsschnitt: Kante, Restlänge, Vorschub und Herkunft @param {any} status */
+export function renderSiloLine(status) {
+  const f = status.face;
+  if (f.faceAtM === null) return '<span class="muted small">Für die Anschnittkante fehlt die Lagerdichte. Bei den Silomaßen eintragen oder eine Restlänge messen.</span>';
+  const adv = f.advanceCmPerDay === null ? '' : ` · Vorschub ${Math.round(f.advanceCmPerDay)} cm/Tag`;
+  const how = f.estimated ? `geschätzt, ${DENSITY_NOTE[/** @type {keyof typeof DENSITY_NOTE} */ (f.densitySource)] ?? ''}` : `Dichte ${f.densitySource === 'measured' ? 'aus dem Verbrauch' : DENSITY_NOTE[/** @type {keyof typeof DENSITY_NOTE} */ (f.densitySource)]?.replace('Dichte ', '')}`;
+  return `<span class="small"><strong>Kante bei ${num(f.faceAtM)} m</strong> · Rest ${num(f.remainingLengthM)} m${adv}</span><br><span class="muted small">${esc(how)}${f.clamped ? ' · mehr als das Silo fasst, Dichte prüfen' : ''}</span>`;
+}
+
+/** Karte „Silos“ in der Reichweite: Restlänge und Vorschub je Silo mit Maßen @param {{name:string, status:any}[]} silos */
+export function renderSiloRanges(silos) {
+  const rows = silos.filter((x) => x.status.face.remainingLengthM !== null).map((x) => {
+    const f = x.status.face;
+    return `<div class="range-row"><span>${esc(x.name)}<br><span class="muted small">${f.estimated ? 'berechnet' : 'berechnet, zuletzt gemessen ' + day(f.lastMeasured.at)}</span></span>
+      <span class="num"><strong>${num(f.remainingLengthM)} m</strong><br><span class="muted small">${f.advanceCmPerDay === null ? 'Vorschub unbekannt' : `${Math.round(f.advanceCmPerDay)} cm/Tag`}</span></span></div>`;
+  }).join('');
+  return rows ? `<section class="card"><h2>Silos: Restlänge und Vorschub</h2>${rows}</section>` : '';
+}
+
 const m3 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(x);
 const day = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const DENSITY_SOURCE = { measured: '(aus Verbrauch)', given: '(eingetragen)', stored: '(aus Einlagerung)' };
@@ -135,6 +191,7 @@ export function renderSiloResult(info) {
         <tr><td>Lagerdichte ${DENSITY_SOURCE[/** @type {keyof typeof DENSITY_SOURCE} */ (c.densitySource)] ?? ''}</td><td class="num">${Math.round(/** @type {number} */ (c.densityKgDmPerM3))} kg TM/m³</td></tr>
         <tr><td><strong>Restmenge laut Maß</strong></td><td class="num"><strong>${formatStock(c.estimatedFmKg)}</strong></td></tr>
         <tr><td>Bestand laut App</td><td class="num">${formatStock(info.stockFmKg)}</td></tr>
+        ${info.face && info.face.remainingLengthM !== null && Number.isFinite(info.enteredLengthM) ? `<tr><td>Restlänge laut App</td><td class="num">${num(info.face.remainingLengthM)} m (${info.enteredLengthM - info.face.remainingLengthM > 0 ? '+' : ''}${num(info.enteredLengthM - info.face.remainingLengthM)} m)</td></tr>` : ''}
         <tr class="total"><td>Abweichung</td><td class="num">${(c.diffFmKg ?? 0) > 0 ? '+' : ''}${formatStock(/** @type {number} */ (c.diffFmKg))} (${formatPercent(/** @type {number} */ (c.diffShare), true)})</td></tr>
       </tbody></table>
       ${info.canInventory ? `<button class="secondary big" data-action="silo-inventory">Restmenge als Inventur übernehmen</button>` : '<p class="muted small">Mehrere Chargen im Silo: eine Inventur bitte je Charge eintragen.</p>'}`;
@@ -154,7 +211,8 @@ export function renderSiloCheck(draft, info) {
     <div class="form"><label class="input"><span class="label">Restlänge vom Anschnitt bis zum Siloende</span>
       <span class="with-unit"><input data-bind="remainingLengthM" data-type="number" type="text" inputmode="decimal" value="${num(draft.remainingLengthM)}"> m</span></label>
       <label class="input"><span class="label">Gemessen am</span><input type="date" data-bind="date" max="${esc(info.today)}" value="${esc(draft.date ?? '')}"></label></div>
-    <p class="muted small">Silo ${num(info.lengthM)} m lang. Die Restmenge erscheint nach der Eingabe.</p>
+    ${info.status ? renderSiloProfile(info.status, { id: 'chk', entered: draft.remainingLengthM }) : ''}
+    <p class="muted small">Silo ${num(info.lengthM)} m lang. Die Restmenge erscheint nach der Eingabe.${info.status ? ' Gestrichelt: Kante laut Bestand der App, grün: deine Eingabe.' : ''}</p>
     <div id="silo-result">${renderSiloResult(info)}</div>
     <button class="secondary big" data-action="silo-measure">Messung speichern</button>
     ${renderDensity(info.measurements, info.density)}

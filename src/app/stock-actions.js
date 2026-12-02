@@ -1,12 +1,12 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { currentStock, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { afterPop, currentStock, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 import { baleStats } from './bale-actions.js';
 
@@ -41,8 +41,8 @@ export async function saveBatch() {
     const hadDims = isSiloKind(st?.kind) && !!currentSiloGeometry({ events: state.events, stock: currentStock(), storage: st })?.geometry;
     await recordEvent(EVENT_TYPES.batchStored, payload, occurredOn(date));
     state.message = `${state.master.feed[batch.feedId].name} eingelagert.`;
-    if (hadDims) openSiloDims(batch.storageId, { replace: true, prompt: true });
-    else goBack();
+    goBack();
+    if (hadDims) afterPop(() => openSiloDims(batch.storageId, { prompt: true }));
   } catch (err) {
     update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
   }
@@ -55,10 +55,13 @@ export async function confirmWithdrawal() {
   try {
     const before = state.master.storage[v.storageId];
     const { mixed, ...rest } = /** @type {any} */ (before);
+    // Teilgefülltes Silo mit Maßen: nach dem Einlagern nachfragen, ob die Maße angepasst werden sollen
+    const hadDims = isSiloKind(before.kind) && !!currentSiloGeometry({ events: state.events, stock: currentStock(), storage: /** @type {any} */ (before) })?.geometry;
     await saveMasterData('storage', before, { ...rest, withdrawal: v.draft.choice });
     await recordEvent(EVENT_TYPES.batchStored, v.pending.payload, v.pending.occurredAt);
     state.message = `${state.master.feed[v.pending.payload.feedId]?.name ?? ''} eingelagert.`;
     goBackTimes(2);
+    if (hadDims) afterPop(() => openSiloDims(v.storageId, { prompt: true }));
   } catch (err) {
     update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
   }
@@ -188,11 +191,21 @@ export async function saveStorage() {
 export function siloInfo(storageId) {
   const st = /** @type {any} */ (state.master.storage[storageId]);
   const stock = currentStock();
-  const current = currentSiloGeometry({ events: state.events, stock, storage: st });
-  const geometry = current?.geometry ?? null;
-  const measurements = geometry ? siloMeasurements(state.events, storageId, current?.startAt) : [];
-  const density = geometry ? siloDensity({ geometry, measurements, withdrawals: stock.withdrawals[storageId] ?? [] }) : { sections: [], overall: null };
-  return { st, stock, measurements, density, geometry, batchIds: current?.batchIds ?? [] };
+  const status = siloStatus({ events: state.events, stock, storage: st, feeds: state.master.feed });
+  return { st, stock, status, measurements: status?.measurements ?? [], density: status?.density ?? { sections: [], overall: null }, geometry: status?.geometry ?? null, batchIds: status?.batchIds ?? [] };
+}
+
+/** Silostatus aller Silos mit Maßen und Bestand (Kante, Vorschub, Profil), nach Lagerort */
+export function siloStatuses() {
+  const stock = currentStock();
+  /** @type {Record<string, NonNullable<ReturnType<typeof siloStatus>>>} */
+  const out = {};
+  for (const st of activeEntities(state.master.storage)) {
+    if (!isSiloKind(st.kind)) continue;
+    const status = siloStatus({ events: state.events, stock, storage: /** @type {any} */ (st), feeds: state.master.feed });
+    if (status) out[st.id] = status;
+  }
+  return out;
 }
 
 /** Restlängen-Prüfung für die Ansicht @param {any} v */
@@ -245,10 +258,9 @@ function siloDimsDraft(storageId) {
   return { date: todayLocal(), geometry: current?.geometry ? siloDraftOf(current.geometry) : newSiloDraft(sectionsForKind(st.kind)[0], st) };
 }
 
-/** Silomaße des Lagerorts öffnen @param {string} storageId @param {{replace?:boolean, prompt?:boolean}} [opts] */
-export function openSiloDims(storageId, { replace = false, prompt = false } = {}) {
-  const view = /** @type {any} */ ({ kind: 'silo-dims', id: storageId, draft: siloDimsDraft(storageId), prompt, problems: [] });
-  update(() => { if (replace) { state.view = view; window.scrollTo(0, 0); } else openView(view); });
+/** Silomaße des Lagerorts öffnen @param {string} storageId @param {{prompt?:boolean}} [opts] */
+export function openSiloDims(storageId, { prompt = false } = {}) {
+  update(() => openView({ kind: 'silo-dims', id: storageId, draft: siloDimsDraft(storageId), prompt, problems: [] }));
 }
 
 /** Querschnitt wechseln @param {string} section */
