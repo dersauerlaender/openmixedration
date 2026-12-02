@@ -27,8 +27,26 @@ Fütterungszeitraum erhalten.
 **Futtergruppe:** Name, aktuelle Tierzahl. Später Tierkategorie und Leistungsstufe.
 
 **Ration:** gehört zu einer Gruppe, hat Startdatum (auch in der Zukunft) und Enddatum. Wird eine neue Ration mit
-Start angelegt, endet die bisherige automatisch am Vortag. Später: Übergangsphase über N Tage, in der die
-Ladeliste anteilig aus Ration A und B gemischt wird.
+Start angelegt, endet die bisherige automatisch am Vortag.
+
+**Geplant – Rationsübergang** (Stand 02.12.2026): Eine neue Ration B kann „Übergang über N Tage“ haben (Vorgabe 0 =
+sofort). Dann wird die Mischration in den ersten N Tagen ab Start von B anteilig aus der vorherigen Ration A derselben
+Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
+- Anteil B in Stufen je Kalendertag (Europe/Berlin): Tag k von N bekommt k ÷ (N + 1), ab Tag N + 1 voll B. Beispiel
+  N = 4: 20 / 40 / 60 / 80 %, dann 100 %. Der Anteil gilt für alle Fütterungen des Tages; maßgeblich ist der Start
+  der Beladung.
+- Nur geänderte Positionen werden gemischt: Positionen mit gleichem Futtermittel, gleicher Kategorie (gleiche
+  aktive Futtermittel, Min/Max) oder gleicher Baustein-Ration und gleicher Menge bleiben wie in B. Bei abweichender
+  Menge oder Positionen nur in A oder nur in B gilt Menge = (1 − Anteil) × A + Anteil × B (fehlende Position = 0),
+  verglichen in kg TM je Tier und Tag.
+- Beladereihenfolge aus B; Futtermittel nur aus A folgen direkt auf ihren Vorgänger aus A, sonst ans Ende.
+- Zufütterung (Kraftfutterstation, von Hand), Weide, Restfutter-Zuschlag, Standardabstand und Fütterungszeiten
+  gelten sofort aus B.
+- Beim Beladen steht z. B. „Übergang Tag 2 von 4: 40 % neue Ration“. Die Fütterung speichert Anteil und beide
+  Rationen.
+- Soll, Reichweite und Lagerprognose rechnen in den Übergangstagen mit der gemischten Menge.
+- Ein laufender Übergang lässt sich abbrechen (sofort voll B) oder in der Tageszahl ändern, als Korrektur der
+  Ration B. Schon gespeicherte Fütterungen bleiben unverändert.
 
 **Kategorie-Position:** Eine Rationsposition kann statt eines Futtermittels eine Futtermittelkategorie mit
 Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgelegten aktiven Futtermitteln
@@ -254,6 +272,21 @@ unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig si
   gefressen, zugerechnet ihrer zu dem Zeitpunkt laufenden Fütterung; kein Verlust und keine Lagerbuchung.
 Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
 gespeichert).
+
+**Geplant – Restfutter-Regelung** (Stand 01.12.2026): Der Restfutter-Zuschlag der Ration ist das Ziel (z. B. 2 %).
+Ist in der Ration „Zuschlag nach Resten anpassen“ eingeschaltet (Vorgabe aus), passt die App den Zuschlag beim
+Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert sich nicht.
+- Grundlage sind die letzten N Mischfütterungen der Gruppe mit erfasster Reste-Angabe (geschätzt oder gewogen,
+  „Keine Reste“ zählt als 0). Je Fütterung: Anteil gefressen = gefressen (wie in der Auswertung) ÷ Basis-Soll
+  (Soll ohne Zuschlag). Die Anteile werden gemittelt.
+- Neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den eingestellten Schritt anders als der Zuschlag der
+  letzten Fütterung. Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
+  automatisch, höchstens um den Schritt.
+- Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog.
+- Beim Beladen steht z. B. „Zuschlag 0 % (Ziel 2 %, angepasst nach Resten)“. Der verwendete Zuschlag wird mit der
+  Fütterung gespeichert.
+- Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die
+  App vor, die Ration um diesen Wert anzupassen.
 
 **Reste beim Ballenvorlegen** (Stand 30.11.2026): Gab es für eine der gewählten Gruppen schon eine Vorlage, fragt
 das Formular nach Resten am Futterplatz: „Keine Reste“ oder Menge mit „Am Futterplatz lassen“, „Entnehmen,
@@ -630,7 +663,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 | Futtergruppe | Stammdaten | Name, Tierzahl |
 | Futtermittel | Stammdaten | Name, Kategorie, TS-Gehalt, Lagerführung, Standardpreis |
 | Futtermittelkategorie | Stammdaten | Name, übergeordnete Kategorie |
-| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge |
+| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge, Übergang in Tagen |
 | Rationsposition | Stammdaten | Futtermittel, Kategorie mit aktiven Futtermitteln und Min/Max, oder Ration als Baustein; Menge mit Bezug |
 | Beladeschritt | Stammdaten | Position, Art (Laden, Anweisung, Zeit), Menge (fest, Bereich, Rest), Text, Zeitziele |
 | Silo | Stammdaten | Name, Art, Kapazität, wetteroffen, optional Maße (Länge, Breite, Höhen, Anschnitt, Dichte) |
@@ -652,9 +685,14 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
    Fütterung, Nachbuchung, Silos, Chargen mit Preis, FIFO, Verwurf, Auswertungen in FM und TM, Reichweite,
    Sicherung als Datei mit Erinnerung.
 3. **Stufe 2 – Mehrere Geräte und TS:** Abgleich per Sync-Datei, Ordner, WebDAV; TS-Messung mit Erinnerung.
+   Stand 01.12.2026: erledigt bis auf WebDAV.
 4. **Stufe 3 – Erweiterte Fütterung:** kombinierte Fütterung, Ration als Baustein, Futterreste mit Austausch,
-   Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang.
-5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel.
+   Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang, Silomaße.
+   Stand 01.12.2026: erledigt sind kombinierte Fütterung, Ration als Baustein (über Reste von Mischrationen),
+   Futterreste (höchstens Details offen), Beladestatistik (erste Version), Kraftfutterstation, einfache Weide und
+   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Restfutter-Regelung, Rationsübergang über N Tage, Weide
+   wirkt auf die Ration, Austauschfaktor, Bedarf nach Alter der Tiere.
+5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel (nachrangig).
 6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
    Community-Datenbank, Rationskosten, eigene Domain, EU-Cloud, Waagenanbindung.
 
@@ -670,6 +708,9 @@ Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt 
 - Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, 0–30 %).
 - Bewertung der Abweichung: Grenzen für sehr gut / gut / mittel / schlecht (Vorgabe 1 / 3 / 5 / 7 %), aufsteigend.
 - Waagenschritt (Vorgabe 5 kg) und Feinwaage-Grenze (Vorgabe 10 kg, 0 = nie).
+- Geplant – Restfutter-Regelung: Anzahl Fütterungen für das Mittel N (Vorgabe 3), größte Änderung des Zuschlags je
+  Fütterung (Vorgabe 2 Prozentpunkte), Vorschlag zur Rationsanpassung ab X Prozentpunkten Abweichung vom Ziel
+  (Vorgabe 5) bei M Fütterungen in Folge (Vorgabe 3).
 
 Eine laufende Beladung behält die Werte von ihrem Start. Ältere Fütterungen werden mit den aktuellen
 Bewertungsgrenzen eingefärbt; die gespeicherten Ist- und Sollwerte ändern sich dadurch nicht.
