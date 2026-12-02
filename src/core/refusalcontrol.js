@@ -1,0 +1,117 @@
+// Restfutter-Regelung: Der Restfutter-Zuschlag der Ration ist das Ziel. Ist in der Ration „Zuschlag nach Resten
+// anpassen“ eingeschaltet, wird der Zuschlag beim Start einer Beladung aus den Resten der letzten Mischfütterungen
+// der Gruppe berechnet; die Ration selbst ändert sich nicht. Alles wird aus den Ereignissen berechnet.
+
+import { effectiveFeedings } from './events.js';
+import { troughEntries, feedingIntake } from './trough.js';
+
+const EPS = 1e-9;
+
+/** War die Gruppe an der Fütterung beteiligt (Haupt- oder mitgefütterte Gruppe)? @param {any} p @param {string} g */
+const involves = (p, g) => p.groupId === g || (p.groups ?? []).some((/** @type {any} */ x) => x.groupId === g && !x.reserve);
+
+/**
+ * Bei einer Fütterung verwendeter Zuschlag der Gruppe.
+ * @param {any} p payload @param {string} groupId
+ */
+export function feedingAllowance(p, groupId) {
+  const g = (p.groups ?? []).find((/** @type {any} */ x) => x.groupId === groupId && !x.reserve);
+  if (g && typeof g.refusalAllowance === 'number') return g.refusalAllowance;
+  return groupId === p.groupId ? (p.refusalAllowance ?? 0) : 0;
+}
+
+/**
+ * Basis-Soll der Gruppe in kg TM: Soll ohne Restfutter-Zuschlag, ohne Kürzung durch im Trog gelassene Reste und ohne
+ * Ausgleich einer Fehlbeladung. Aus der gespeicherten Fütterung zurückgerechnet; 0, wenn nicht bestimmbar.
+ * @param {any} p payload @param {string} groupId
+ */
+export function feedingBaseDmKg(p, groupId) {
+  const t = p.totals ?? {};
+  if (!(t.targetFmKg > EPS) || !(t.targetDmKg > 0)) return 0;
+  const dmPerFm = t.targetDmKg / t.targetFmKg;
+  const groups = (p.groups ?? []).filter((/** @type {any} */ g) => !g.reserve);
+  const adj = p.adjustment;
+  let dm;
+  if (groups.length) {
+    const i = groups.findIndex((/** @type {any} */ g) => g.groupId === groupId);
+    if (i < 0) return 0;
+    // Das Mehr eines Ausgleichs gehört (Modus „main“) zur Hauptgruppe, sonst als Rest in den Wagen
+    const extra = i === 0 && adj && adj.unloadMode !== 'rest' ? adj.extraFmKg ?? 0 : 0;
+    dm = ((groups[i].targetFmKg ?? 0) - extra) * dmPerFm;
+  } else {
+    if (groupId !== p.groupId) return 0;
+    dm = t.targetDmKg - (adj?.extraDmKg ?? 0);
+  }
+  // Im Trog gelassene Reste haben das Soll gekürzt
+  const left = troughEntries(p).filter((e) => e.groupId === groupId && e.action === 'leave').reduce((s, e) => s + (e.dmKg ?? 0), 0);
+  const base = (dm + left) / (1 + feedingAllowance(p, groupId));
+  return base > EPS ? base : 0;
+}
+
+/**
+ * Mischfütterungen der Gruppe mit erfasster Reste-Angabe (bei der Folgefütterung geschätzt, gewogen oder „Keine
+ * Reste“), älteste zuerst, je mit Anteil gefressen = gefressen (TM-Aufnahme wie in der Auswertung) ÷ Basis-Soll.
+ * @param {import('./events.js').OmrEvent[]} events @param {string} groupId
+ * @returns {{feedingId:string, at:string, eatenShare:number}[]}
+ */
+export function residueRecords(events, groupId) {
+  const feedings = effectiveFeedings(events).filter((f) => !f.payload.baleFeeding);
+  /** Fütterungen, zu deren Resten diese Gruppe eine Angabe hat */
+  const answered = new Set();
+  for (const f of feedings) {
+    for (const e of troughEntries(f.payload)) if (e.groupId === groupId && e.previousFeedingId) answered.add(e.previousFeedingId);
+  }
+  const intake = feedingIntake(events);
+  /** @type {{feedingId:string, at:string, eatenShare:number}[]} */
+  const out = [];
+  for (const f of feedings) {
+    if (!answered.has(f.event.id) || !involves(f.payload, groupId)) continue;
+    const base = feedingBaseDmKg(f.payload, groupId);
+    const eaten = intake[f.event.id]?.byGroup[groupId]?.intakeDmKg;
+    if (!(base > 0) || eaten === undefined) continue;
+    out.push({ feedingId: f.event.id, at: f.occurredAt, eatenShare: eaten / base });
+  }
+  return out;
+}
+
+/**
+ * Zuschlag für die nächste Beladung der Gruppe. Mittel des Anteils gefressen der letzten N Fütterungen mit
+ * Reste-Angabe; neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den Schritt anders als der Zuschlag der
+ * letzten Fütterung der Gruppe. Ohne Fütterung mit Reste-Angabe gilt das Ziel.
+ * @param {import('./events.js').OmrEvent[]} events
+ * @param {{groupId:string, target:number, settings:{feedings:number, maxStep:number}}} input
+ * @returns {{allowance:number, target:number, adjusted:boolean, feedings:number}}
+ */
+export function adjustedAllowance(events, { groupId, target, settings }) {
+  const records = residueRecords(events, groupId).slice(-Math.max(1, Math.floor(settings.feedings)));
+  if (!records.length) return { allowance: target, target, adjusted: false, feedings: 0 };
+  const mean = records.reduce((s, r) => s + r.eatenShare, 0) / records.length;
+  let allowance = mean * (1 + target) - 1;
+  const last = [...effectiveFeedings(events)].reverse().find((f) => !f.payload.baleFeeding && involves(f.payload, groupId));
+  if (last) {
+    const prev = feedingAllowance(last.payload, groupId);
+    allowance = Math.min(prev + settings.maxStep, Math.max(prev - settings.maxStep, allowance));
+  }
+  // Untergrenze wie bei der Eingabe auf dem Startbildschirm
+  allowance = Math.max(-0.5, allowance);
+  return { allowance, target, adjusted: true, feedings: records.length };
+}
+
+/**
+ * Vorschlag, den Zuschlag der Ration anzupassen: Wich der verwendete Zuschlag bei den letzten M Mischfütterungen der
+ * Gruppe in Folge um mehr als X Prozentpunkte in dieselbe Richtung vom Ziel ab, wird der zuletzt verwendete Zuschlag
+ * vorgeschlagen. Sonst null.
+ * @param {import('./events.js').OmrEvent[]} events
+ * @param {{groupId:string, target:number, settings:{suggestAbove:number, suggestAfter:number}}} input
+ * @returns {{allowance:number, deviation:number}|null}
+ */
+export function allowanceSuggestion(events, { groupId, target, settings }) {
+  const m = Math.max(1, Math.floor(settings.suggestAfter));
+  const recent = effectiveFeedings(events).filter((f) => !f.payload.baleFeeding && involves(f.payload, groupId)).slice(-m);
+  if (recent.length < m) return null;
+  const devs = recent.map((f) => feedingAllowance(f.payload, groupId) - target);
+  const sameSide = devs.every((d) => d > settings.suggestAbove + EPS) || devs.every((d) => d < -settings.suggestAbove - EPS);
+  if (!sameSide) return null;
+  const allowance = target + devs[devs.length - 1];
+  return { allowance, deviation: devs[devs.length - 1] };
+}

@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '8f38d6d3032c1e33',
   'src/app/masterdata-view.js': '6d1547fb6bef2085',
   'src/app/ration-view.js': '45f913772a121497',
-  'src/core/index.js': 'f9b258fd037b7286',
+  'src/core/index.js': 'c662e42ea572a163',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '598b5170aaffb46e',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -105,10 +105,11 @@ const HASHES = {
   'src/app/changelog.js': '8336569a546f62b6',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '42cab949b299b70e',
-  'src/core/thresholds.js': '96ccb678c6bcab76',
+  'src/core/thresholds.js': '1b4c9d869131d846',
   'src/app/thresholds-view.js': '22f223c731d7f035',
   'src/core/mixdm.js': 'ca63c050eb58e6a6',
   'src/app/hold-text.js': '419da623f14798ec',
+  'src/core/refusalcontrol.js': 'd057ee2def2a7520',
 };
 
 const SHELL = [
@@ -201,6 +202,7 @@ const SHELL = [
   'src/app/thresholds-view.js',
   'src/core/mixdm.js',
   'src/app/hold-text.js',
+  'src/core/refusalcontrol.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';
