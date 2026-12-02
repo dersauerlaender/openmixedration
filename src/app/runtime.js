@@ -92,6 +92,7 @@ export function setWorking(r, f) {
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
  *   | {kind:'discard', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
+ *   | {kind:'allowance'}
  *   | {kind:'trough', groupId:string, draft:any, question:any, problems:string[]}
  *   | {kind:'silo-check', id:string, draft:any, problems:string[]}
  *   | {kind:'silo-dims', id:string, draft:any, prompt?:boolean, problems:string[]}

@@ -2,7 +2,7 @@
 // oder gewogen) und was damit passiert, auch: an eine andere Gruppe verfüttern. Nur Darstellung.
 
 import { esc } from './home.js';
-import { formatKg } from './format.js';
+import { formatKg, formatPercent } from './format.js';
 import { REST_PERCENT_STEPS, NEGLIGIBLE_REST_SHARE } from '../core/index.js';
 
 /** @param {number|undefined} x */
@@ -72,4 +72,32 @@ export function renderBaleRest(rest, info) {
     ${rest.none === false ? renderRestFields(rest, { prefix: 'rest.', place: 'am Futterplatz', fedFmKg: info.fedFmKg, actions: ['leave', 'discard', 'transfer'], leftLastTime: false, groupName: info.groupName,
       targets: info.targets, temporaryStorages: [], hint: 'Bleiben liegen und zählen zur neuen Vorlage.' }) : ''}
   </div>`;
+}
+
+const TROUGH_ACTION = { leave: 'im Trog gelassen', discard: 'entnommen, verworfen', store: 'ins Zwischenlager', transfer: 'an andere Gruppe verfüttert' };
+
+/**
+ * Seite „Zuschlag“ nach den Futterresten: je Gruppe der Zuschlag (änderbar) und das Soll der Fütterung.
+ * @param {{groupId:string, groupName:string, main:boolean, allowance:number, adjusted:boolean, target:number, feedings:number, trough?:any}[]} rows
+ * @param {number} totalFmKg Soll FM der Fütterung gesamt (inkl. Kürzung durch im Trog gelassene Reste)
+ */
+export function renderAllowancePage(rows, totalFmKg) {
+  const prefix = (/** @type {boolean} */ main) => (main ? 'refusal' : 'co-refusal');
+  const card = (/** @type {typeof rows[number]} */ r) => {
+    const sub = r.adjusted
+      ? `Ziel ${formatPercent(r.target)} · ${r.feedings ? `angepasst nach Resten der letzten ${r.feedings === 1 ? 'Fütterung' : `${r.feedings} Fütterungen`}` : 'noch keine Angaben zu Resten'}`
+      : `Zuschlag ${formatPercent(r.allowance)}`;
+    const t = r.trough;
+    const rest = t ? (t.none || !(t.fmKg > 0) ? 'Keine Reste' : `Reste heute: ${formatKg(t.fmKg)}, ${TROUGH_ACTION[/** @type {keyof typeof TROUGH_ACTION} */ (t.action)] ?? ''}`) : '';
+    const g = r.main ? '' : ` data-group="${esc(r.groupId)}"`;
+    return `<div class="cogroup on"><strong>${esc(r.groupName)}</strong>
+      <div class="co-steppers"><span class="co-step"><button data-action="${prefix(r.main)}-dec"${g} aria-label="Zuschlag ${esc(r.groupName)} verringern">−</button><output>${formatPercent(r.allowance)}</output><button data-action="${prefix(r.main)}-inc"${g} aria-label="Zuschlag ${esc(r.groupName)} erhöhen">+</button><span class="hint">Zuschlag</span></span></div>
+      <p class="muted small">${esc(sub)}</p>${rest ? `<p class="muted small">${esc(rest)}</p>` : ''}</div>`;
+  };
+  return `<section class="card">
+    <h2>Zuschlag</h2>
+    ${rows.map(card).join('')}
+    <p class="muted">Soll der Fütterung: <strong>${formatKg(totalFmKg)} FM</strong></p>
+    <button class="primary big" data-action="allowance-start">Beladung starten</button>
+  </section>`;
 }

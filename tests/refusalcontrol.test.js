@@ -148,7 +148,7 @@ test('Mitgefütterte Gruppe: eigenes Ziel, ohne Regelung wird der Zuschlag mitge
   assert.equal(lastFeedingAllowance([f1], 'g-kalb'), 0.05);
   assert.equal(lastFeedingAllowance([], 'g-kalb'), undefined);
   // Ohne Fütterung: Ziel aus der Ration (Vorgabe 0)
-  assert.deepEqual(coGroupAllowance([], { groupId: 'g-kalb', coGroup: {}, settings }), { allowance: 0, target: 0, adjusted: false });
+  assert.deepEqual(coGroupAllowance([], { groupId: 'g-kalb', coGroup: {}, settings }), { allowance: 0, target: 0, adjusted: false, feedings: 0 });
   assert.equal(coGroupAllowance([], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0.03 }, settings }).allowance, 0.03);
   // Gestern um 5 % erhöht: steht heute wieder; von Hand geändert gilt das
   assert.equal(coGroupAllowance([f1], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0 }, settings }).allowance, 0.05);
@@ -158,4 +158,26 @@ test('Mitgefütterte Gruppe: eigenes Ziel, ohne Regelung wird der Zuschlag mitge
   assert.equal(r.adjusted, true);
   close(r.allowance, 0.05);
   close(coGroupAllowance([f1], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0, adjustAllowance: true }, saved: { refusalOffset: 0.01 }, settings, pending: [rest(f1, 0)] }).allowance, 0.06);
+});
+
+test('Zuschlag-Seite = Beladung: gleiche Eingaben (gerade erfasste Reste + Verschiebung) ergeben denselben Zuschlag', () => {
+  const f1 = feeding(1, 0.02);
+  const f2 = feeding(2, 0.02, { payload: { trough: rest(f1, 40) } });
+  const pending = [rest(f2, 0)];
+  const page = (offset) => adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings, pending, offset });
+  const start = (offset) => adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings, pending, offset });
+  assert.deepEqual(page(0), start(0));
+  // Jeder Schritt (1 %) auf der Seite verschiebt Zuschlag und Ziel um genau 1 Punkt
+  close(page(0.01).allowance - page(0).allowance, 0.01);
+  close(page(0.01).target - page(0).target, 0.01);
+  assert.deepEqual(page(-0.03), start(-0.03));
+  // Untergrenze −50 %
+  assert.equal(page(-1).allowance, -0.5);
+  assert.equal(page(0).feedings, 2);
+});
+
+test('coGroupAllowance meldet die Zahl der Fütterungen hinter der Anpassung', () => {
+  const f1 = feeding(1, 0.02);
+  assert.equal(coGroupAllowance([f1], { groupId: 'g-lakt', coGroup: { refusalAllowance: 0, adjustAllowance: true }, settings, pending: [rest(f1, 0)] }).feedings, 1);
+  assert.equal(coGroupAllowance([f1], { groupId: 'g-lakt', coGroup: { refusalAllowance: 0 }, settings }).feedings, 0);
 });

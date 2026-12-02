@@ -25,7 +25,13 @@ export function applyGroupDefaults(groupId) {
  * @param {number} [offset] Änderung von Hand (verschiebt das Ziel)
  */
 export function allowanceFor(groupId, target, pending, offset) {
-  return adjustedAllowance(state.events, { groupId, target, settings: thresholdsOf(state.master).refusalControl, pending, offset }).allowance;
+  return allowanceDetails(groupId, target, pending, offset).allowance;
+}
+
+/** Wie allowanceFor, mit Ziel (inkl. Verschiebung), Anpassung an/aus und Zahl der Fütterungen dahinter
+ * @param {string} groupId @param {number} target @param {any[]} [pending] @param {number} [offset] */
+export function allowanceDetails(groupId, target, pending, offset) {
+  return adjustedAllowance(state.events, { groupId, target, settings: thresholdsOf(state.master).refusalControl, pending, offset });
 }
 
 /**

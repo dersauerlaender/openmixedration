@@ -117,7 +117,7 @@ import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStoredRests } from './wagon-view.js';
 import { renderEntry } from './journal-view.js';
 
-import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
+import { renderTroughQuestion, renderBaleRest, renderAllowancePage } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.js';
 import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { renderThresholds, sliderText } from './thresholds-view.js';
@@ -169,7 +169,7 @@ import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates } from './ration-actions.js';
-import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
+import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
@@ -260,13 +260,35 @@ function askNextTrough() {
     const view = { kind: 'trough', groupId: id, question: q, draft: { weighed: false, action: q.lastAction, targetGroupId: q.lastTargetGroupId }, problems: [] };
     return update(() => { if (state.view?.kind === 'trough') state.view = /** @type {any} */ (view); else openView(/** @type {any} */ (view)); window.scrollTo(0, 0); });
   }
-  return startAfterTrough();
+  return showAllowance();
+}
+
+/** Zuschlag der Hauptgruppe nach Restfutter-Regelung bestimmen (gerade erfasste Reste + Änderung von Hand); true, wenn angepasst wird */
+function syncMainAllowance() {
+  const s = state.setup;
+  const adjust = !!(ration?.adjustAllowance && s.groupId);
+  if (adjust) s.refusalAllowance = allowanceFor(/** @type {string} */ (s.groupId), /** @type {any} */ (ration).refusalAllowance, s.trough ? [s.trough] : [], s.refusalOffset ?? 0);
+  return adjust;
+}
+
+/**
+ * Nach den Futterresten: Zuschläge aller Gruppen gesammelt zeigen, wenn mindestens eine nach Resten angepasst wird
+ * (sonst gleich weiter). Ersetzt wie die Reste-Fragen die vorige Seite.
+ */
+function showAllowance() {
+  const coAdjusted = setupGroups().slice(1).filter((g) => !(/** @type {any} */ (g).reserve)).some((g) => coGroupAllowanceFor(ration, g.groupId).adjusted);
+  if (!ration?.adjustAllowance && !coAdjusted) return startAfterTrough();
+  return update(() => {
+    syncMainAllowance();
+    if (state.view?.kind === 'trough') state.view = { kind: 'allowance' }; else openView({ kind: 'allowance' });
+    window.scrollTo(0, 0);
+  });
 }
 
 function startAfterTrough() {
   if (wagonContents(state.events).length && state.view?.kind !== 'wagon-start') {
-    // Die Frage nach Futterresten durch die Frage zum Wagen ersetzen (kein weiterer Schritt im Verlauf)
-    return update(() => { if (state.view?.kind === 'trough') state.view = { kind: 'wagon-start' }; else openView({ kind: 'wagon-start' }); });
+    // Die Frage nach Futterresten bzw. die Zuschlag-Seite durch die Frage zum Wagen ersetzen (kein weiterer Schritt im Verlauf)
+    return update(() => { if (state.view?.kind === 'trough' || state.view?.kind === 'allowance') state.view = { kind: 'wagon-start' }; else openView({ kind: 'wagon-start' }); });
   }
   return update(() => { startNewLoading([]); closeViews(); });
 }
@@ -281,8 +303,7 @@ function startNewLoading(carriedOver, asRestLoad = false) {
   if (!ration) throw new Error('Keine gültige Ration');
   window.scrollTo(0, 0);
   // Restfutter-Regelung: Zuschlag jetzt mit den gerade erfassten Resten bestimmen (außer von Hand geändert)
-  const adjust = ration.adjustAllowance && s.groupId;
-  if (adjust) s.refusalAllowance = allowanceFor(/** @type {string} */ (s.groupId), ration.refusalAllowance, s.trough ? [s.trough] : [], s.refusalOffset ?? 0);
+  const adjust = syncMainAllowance();
   const groups = setupGroups();
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
@@ -383,6 +404,23 @@ function coGroupValues(groupId) {
     // Eigenes Ziel aus der Ration (Vorgabe 0, die Menge ist schon die vorgelegte), mitgeschleift oder nach Resten angepasst
     refusalAllowance: coGroupAllowanceFor(ration, groupId).allowance,
   };
+}
+
+/** Seite „Zuschlag“ nach den Futterresten: je Gruppe der Zuschlag, wie ihn die Beladung gleich übernimmt */
+function allowancePageHtml() {
+  const s = state.setup;
+  syncMainAllowance(); // nach jeder Änderung neu, damit Seite und Beladung dieselben Eingaben nutzen
+  const groups = setupGroups();
+  const rows = groups.filter((g) => !(/** @type {any} */ (g).reserve)).map((g, i) => {
+    const main = i === 0;
+    const info = main
+      ? (ration?.adjustAllowance ? allowanceDetails(g.groupId, ration?.refusalAllowance ?? 0, s.trough ? [s.trough] : [], s.refusalOffset ?? 0) : { adjusted: false, target: g.refusalAllowance, feedings: 0 })
+      : coGroupAllowanceFor(ration, g.groupId);
+    const adjusted = main ? !!ration?.adjustAllowance : info.adjusted;
+    return { groupId: g.groupId, groupName: g.groupName, main, allowance: g.refusalAllowance, adjusted, target: info.target, feedings: /** @type {any} */ (info).feedings ?? 0,
+      trough: main ? s.trough : s.coTroughs?.[g.groupId] };
+  });
+  return renderAllowancePage(rows, targetsFor(s, groups).totalFmKg);
 }
 
 /** Hauptgruppe und eingeschaltete mitgefütterte Gruppen für die nächste Beladung */
@@ -709,12 +747,9 @@ function renderLoading() {
   else if (shown.kind === 'timer') ({ body, dock } = renderTimer(shown));
   else ({ body, dock } = renderLoadStep(e, shown, a));
 
-  const adj = a.allowanceAdjusted
-    ? `<p class="muted small">Zuschlag ${formatPercent(a.setup.refusalAllowance)} (Ziel ${formatPercent(a.allowanceAdjusted.target)}, angepasst nach Resten)</p>` : '';
   return `
     <nav class="chips">${chips}${summaryChip}</nav>
     ${state.message ? `<p class="message">${esc(state.message)}</p>` : ''}
-    ${adj}
     ${body}
     ${dock}`;
 }
@@ -1335,6 +1370,7 @@ function handle(el) {
     });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start': return askNextTrough();
+    case 'allowance-start': return startAfterTrough();
     case 'wagon-start-restload':
       return update(() => { startNewLoading([], true); closeViews(); });
     case 'wagon-start-carry':
@@ -1973,7 +2009,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2097,6 +2133,7 @@ function renderView() {
     return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[v.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, fedFmKg: v.question.fedFmKg, leftLastTime: v.question.leftLastTime,
       coFed: v.groupId !== state.setup.groupId, temporaryStorages: temporaryStorages(), targets: activeEntities(state.master.feedGroup).filter((g) => g.id !== v.groupId), problems: v.problems });
   }
+  if (v?.kind === 'allowance') return allowancePageHtml();
   if (v?.kind === 'wagon-start') {
     const rests = wagonContents(state.events);
     const restLoad = !!ration && rests.some((w) => ration.items.some((i) => i.kind === 'feed' && i.feedId === restFeedId(w.groupId ?? '')));

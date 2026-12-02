@@ -120,15 +120,15 @@ export function adjustedAllowance(events, { groupId, target, settings, pending, 
  * @param {import('./events.js').OmrEvent[]} events
  * @param {{groupId:string, coGroup?:{refusalAllowance?:number, adjustAllowance?:boolean}, saved?:{refusalAllowance?:number, refusalOffset?:number},
  *   settings:{feedings:number, maxStep:number}, pending?:{previousFeedingId?:string, dmKg?:number}[]}} input
- * @returns {{allowance:number, target:number, adjusted:boolean}}
+ * @returns {{allowance:number, target:number, adjusted:boolean, feedings:number}} feedings: Zahl der Fütterungen, auf denen die Anpassung beruht
  */
 export function coGroupAllowance(events, { groupId, coGroup, saved, settings, pending }) {
   const target = coGroup?.refusalAllowance ?? 0;
   if (coGroup?.adjustAllowance) {
     const a = adjustedAllowance(events, { groupId, target, settings, pending, offset: saved?.refusalOffset ?? 0 });
-    return { allowance: a.allowance, target: a.target, adjusted: true };
+    return { allowance: a.allowance, target: a.target, adjusted: true, feedings: a.feedings };
   }
-  return { allowance: saved?.refusalAllowance ?? lastFeedingAllowance(events, groupId) ?? target, target, adjusted: false };
+  return { allowance: saved?.refusalAllowance ?? lastFeedingAllowance(events, groupId) ?? target, target, adjusted: false, feedings: 0 };
 }
 
 /**

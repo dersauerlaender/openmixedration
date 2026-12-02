@@ -291,8 +291,8 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
   Kürzung durch im Trog gelassene Reste und ohne Ausgleich einer Fehlbeladung.
 - Den Zuschlag beim Start von Hand ändern verschiebt das Ziel für diese Fütterung um den Wert; die Anpassung bleibt
   an und kommt dazu (z. B. angepasst 0 %, von Hand +5 → 5 %, Ziel 7 %). Untergrenze wie bei der Eingabe −50 %.
-- Beim Beladen steht z. B. „Zuschlag 0 % (Ziel 2 %, angepasst nach Resten)“. Der verwendete Zuschlag wird mit der
-  Fütterung gespeichert.
+- Nach den Futterresten zeigt die App die Zuschläge aller Gruppen gesammelt; dort lassen sie sich noch ändern. Der
+  verwendete Zuschlag wird mit der Fütterung gespeichert.
 - Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die
   App vor, die Ration um diesen Wert anzupassen (alle in dieselbe Richtung; vorgeschlagen wird der zuletzt
   verwendete Zuschlag, auf dem Startbildschirm mit „Ration anpassen“).

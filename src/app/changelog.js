@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.64.0', date: '2026-12-02', items: [
+    'Neue Seite „Zuschlag“ nach den Futterresten: Sie zeigt den Zuschlag aller Gruppen gesammelt, mit Ziel, den Resten von heute und dem Soll der Fütterung. Dort lässt er sich mit − und + noch ändern, bevor die Beladung startet. Die Seite kommt nur, wenn bei mindestens einer Gruppe „Zuschlag nach Resten anpassen“ eingeschaltet ist.',
+    'In der Beladung steht die Zeile mit dem Zuschlag nicht mehr über den Schritten.',
+  ] },
   { version: '0.63.1', date: '2026-12-02', items: [
     'Fehlbeladung ausgleichen: Bei zu viel gilt jetzt dasselbe wie bei zu wenig. Beim Überladen fragt „Übernehmen und weiter“ erst, ob die folgenden Futtermittel erhöht werden sollen („Ausgleichen und weiter“, „Ohne Ausgleich weiter“, „Zurück zum Laden“).',
     'Korrigiert: Der Ausgleich wurde schon bei kleinen Abweichungen innerhalb der Ladetoleranz angeboten. Jetzt fragt die App nur außerhalb der Toleranz, getrennt nach unter und über Soll.',
