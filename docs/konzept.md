@@ -620,10 +620,14 @@ gleichwertiges Ziel neben dem Ordner.
 
 **Fehlbeladung ausgleichen:** In der Beladereihenfolge lässt sich für einen Ladeschritt „Fehlbeladung
 ausgleichen“ einschalten (nur Futtermittel-Position mit fester Menge, nicht der letzte Ladeschritt). Liegt der
-Schritt außerhalb der Toleranz, bietet die App an, die Futtermittel ab diesem Schritt im gleichen Verhältnis
-anzupassen (Faktor = Ist ÷ Soll des Schritts, mehr oder weniger), solange danach noch nichts geladen ist; beim
-Überladen direkt im Hinweis „Ausgleichen und weiter“. Schon vorher fertig geladene Positionen bleiben unverändert.
-Der Ausgleich lässt sich zurücknehmen. Vor dem Entladen fragt die App bei einem Mehr, ob es an die Hauptgruppe geht
+Schritt beim Abschließen außerhalb der Toleranz, fragt die App im Hinweis über dem Ziffernblock, ob die
+Futtermittel ab diesem Schritt im gleichen Verhältnis angepasst werden sollen (Faktor = Ist ÷ Soll des Schritts,
+mehr oder weniger), solange danach noch nichts geladen ist: „Ausgleichen und weiter“, „Ohne Ausgleich weiter“ oder
+„Zurück zum Laden“. Während des Ladens (Zwischenwägungen) fragt sie nicht. Beim Überladen steht „Ausgleichen und
+weiter“ direkt im Hinweis „Mehr als … über Soll“; „Übernehmen und weiter“ schließt dort ohne Ausgleich ab. Wird der
+Schritt wieder geöffnet, fragt die App beim erneuten Abschließen wieder. Schon vorher fertig geladene Positionen
+bleiben unverändert. Der Ausgleich steht in der Übersicht (Σ) und im Ausgleich-Schritt und lässt sich dort
+zurücknehmen. Vor dem Entladen fragt die App bei einem Mehr, ob es an die Hauptgruppe geht
 oder als Rest im Wagen bleibt (dann als Reserve, wie beim Rest im Wagen); ein Weniger geht zu Lasten der
 Hauptgruppe. Die Fütterung speichert das angepasste Soll und den Ausgleich (`adjustment`: Schritt, Faktor,
 Mehrmenge, Ziel des Mehrs); die Abweichungen beziehen sich auf das angepasste Soll.

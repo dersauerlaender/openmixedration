@@ -642,28 +642,35 @@ function loadTargets(a) {
   return loadingTargets(a.session, ration, feeds, targetsFor(a.setup, a.groups));
 }
 
-/** Angebot, eine Fehlbeladung auszugleichen (erster Schritt mit Angebot) @param {Active} a */
-function currentCompensationOffer(a) {
-  const base = targetsFor(a.setup, a.groups);
-  return ration.sequence.steps.map((st) => compensationOffer(a.session, ration, feeds, base, st.id)).find((o) => o && o.stepId !== a.ui.dismissedCompensation) ?? null;
+/** Angebot, die Fehlbeladung dieses Schritts auszugleichen (nicht, wenn „Ohne Ausgleich“ gewählt) @param {Active} a @param {string} stepId */
+function stepCompensationOffer(a, stepId) {
+  if (a.ui.dismissedCompensation === stepId) return null;
+  return compensationOffer(a.session, ration, feeds, targetsFor(a.setup, a.groups), stepId);
 }
 
-/** Hinweis zum Ausgleich: Angebot oder angenommener Ausgleich @param {Active} a @param {any} targets */
-function compensationBox(a, targets) {
-  const name = (/** @type {string} */ stepId) => itemLabel(/** @type {any} */ (ration.sequence.steps.find((x) => x.id === stepId)).itemId);
+/** Name eines Schritts der Beladereihenfolge @param {string} stepId */
+const stepName = (stepId) => itemLabel(/** @type {any} */ (ration.sequence.steps.find((x) => x.id === stepId)).itemId);
+
+/**
+ * Angenommener Ausgleich mit „Zurücknehmen“; nur in der Übersicht und im Ausgleich-Schritt
+ * @param {any} targets @param {string} [stepId] gezeigter Schritt, ohne: Übersicht
+ */
+function compensationBox(targets, stepId) {
   const adj = targets.adjustment;
-  if (adj) {
-    return `<div class="message small compensation"><span>Ausgleich nach ${esc(name(adj.stepId))}: folgende Futtermittel ${formatPercent(adj.factor - 1, true)} (${adj.extraFmKg >= 0 ? '+' : ''}${formatKg(adj.extraFmKg)} gesamt).</span>
+  if (!adj || (stepId !== undefined && stepId !== adj.stepId)) return '';
+  return `<div class="message small compensation"><span>Ausgleich nach ${esc(stepName(adj.stepId))}: folgende Futtermittel ${formatPercent(adj.factor - 1, true)} (${adj.extraFmKg >= 0 ? '+' : ''}${formatKg(adj.extraFmKg)} gesamt).</span>
       <button class="link small" data-action="undo-compensation">Zurücknehmen</button></div>`;
-  }
-  const offer = currentCompensationOffer(a);
-  if (!offer) return '';
+}
+
+/** Frage beim Abschließen: Fehlbeladung ausgleichen? Überlagerung über dem Ziffernblock @param {any} offer */
+function compensationOverlay(offer) {
   const more = offer.deviation > 0;
-  return `<div class="message compensation">
-      <p><strong>${esc(name(offer.stepId))}: ${formatPercent(Math.abs(offer.deviation))} zu ${more ? 'viel' : 'wenig'} geladen.</strong>
-      Folgende Futtermittel um ${formatPercent(Math.abs(offer.deviation))} ${more ? 'erhöhen' : 'verringern'}? Dann entsteht dieselbe Mischung mit ${more ? '+' : ''}${formatKg(offer.extraFmKg)} insgesamt.</p>
-      <div class="row"><button class="primary" data-action="accept-compensation" data-step="${esc(offer.stepId)}">Ausgleichen</button>
-      <button class="secondary" data-action="dismiss-compensation" data-step="${esc(offer.stepId)}">Nein</button></div></div>`;
+  const pct = formatPercent(Math.abs(offer.deviation));
+  return `<div class="overlay compensation"><p>${esc(stepName(offer.stepId))}: ${pct} zu ${more ? 'viel' : 'wenig'} geladen</p>
+      <p class="next-preview">Folgende Futtermittel um ${pct} ${more ? 'erhöhen' : 'verringern'}? Dann entsteht dieselbe Mischung mit ${formatKg(Math.abs(offer.extraFmKg))} ${more ? 'mehr' : 'weniger'}.</p>
+      <button class="primary" data-action="accept-compensation-next" data-step="${esc(offer.stepId)}">Ausgleichen und weiter</button>
+      <button class="secondary" data-action="complete-without-compensation" data-step="${esc(offer.stepId)}">Ohne Ausgleich weiter</button>
+      <button class="secondary" data-action="back-to-loading">Zurück zum Laden</button></div>`;
 }
 
 /** @param {Active} a */
@@ -806,7 +813,7 @@ function renderLoadStep(e, s, a) {
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
       ${barHtml}
       ${warning}
-      ${compensationBox(a, loadTargets(a))}
+      ${compensationBox(loadTargets(a), s.stepId)}
       ${categoryNotes(s)}
       ${lastHtml}
       ${olderHtml}
@@ -823,6 +830,7 @@ function renderLoadStep(e, s, a) {
   const lastId = ids.at(-1);
   const overlayOpen = !s.done && lastId && lastId !== a.ui.dismissedReadingId && !a.ui.editingReadingId && !editingDm
     && ['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(s.suggestion);
+  const confirmOffer = !s.done && a.ui.confirmCompensation === s.stepId ? stepCompensationOffer(a, s.stepId) : null;
 
   const dock = s.done
     ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-step">Schritt wieder öffnen</button>
@@ -839,7 +847,7 @@ function renderLoadStep(e, s, a) {
           <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
           <button class="ok" data-action="ok" ${input ? '' : 'disabled'}>OK</button>
         </div>
-        ${overlayOpen ? overlay(s, e) : ''}
+        ${confirmOffer ? compensationOverlay(confirmOffer) : overlayOpen ? overlay(s, e) : ''}
       </div>
     </div>`;
   return { body, dock };
@@ -925,11 +933,11 @@ function overlay(s, e) {
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>`;
   } else {
     title = `Mehr als ${formatPercent(toleranceAbove(state.active?.session?.tolerance ?? limits().load))} über Soll${dev}`;
-    const offer = state.active ? currentCompensationOffer(state.active) : null;
-    const comp = offer?.stepId === s.stepId ? `<button class="primary" data-action="accept-compensation-next" data-step="${esc(s.stepId)}">Ausgleichen und weiter</button>` : '';
+    const offer = state.active ? stepCompensationOffer(state.active, s.stepId) : null;
+    const comp = offer ? `<button class="primary" data-action="accept-compensation-next" data-step="${esc(s.stepId)}">Ausgleichen und weiter</button>` : '';
     buttons = `${comp}${s.canReassign ? `<button class="${comp ? 'secondary' : 'primary'}" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>` : ''}
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>
-      <button class="secondary" data-action="complete-step">Übernehmen und weiter</button>`;
+      <button class="secondary" data-action="complete-step" data-compensation="skip">Übernehmen und weiter</button>`;
   }
   return `<div class="overlay ${s.suggestion}"><p>${title}</p>${buttons}</div>`;
 }
@@ -1015,6 +1023,7 @@ function renderSummary(e, targets, opts = {}) {
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${opts.buttons !== false ? compensationBox(targets) : ''}
       ${act?.carriedOver?.length ? `<p class="muted small">Dazu ${act.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}, nicht in den Zahlen oben.</p>` : ''}
       ${[...(act?.trough ? [{ ...act.trough, groupName: act.groupName }] : []), ...(act?.coTroughs ?? [])].filter((/** @type {any} */ t) => t.fmKg > 0).map((/** @type {any} */ t) => `<p class="muted small">Futterreste ${esc(t.groupName ?? '')}: ${formatKg(t.fmKg)} ${t.weighed ? 'gewogen' : 'geschätzt'}, ${t.action === 'leave' ? 'im Trog gelassen; das Soll ist anteilig gekürzt' : t.action === 'store' ? 'ins Zwischenlager' : t.action === 'transfer' ? `an ${esc(state.master.feedGroup[t.targetGroupId]?.name ?? 'andere Gruppe')}` : 'verworfen'}.</p>`).join('')}
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
@@ -1426,13 +1435,17 @@ function handle(el) {
 
   switch (action) {
     case 'start-unload': return update(() => { a.unloadDeclined = false; beginUnloading(a); });
-    case 'accept-compensation': return update(() => { /** @type {any} */ (a.session).adjust = { stepId: el.dataset.step, at: now() }; });
     case 'accept-compensation-next': return update(() => {
       /** @type {any} */ (a.session).adjust = { stepId: el.dataset.step, at: now() };
       a.session = completeStep(a.session, ration, /** @type {string} */ (el.dataset.step), now());
       a.ui = { input: '' };
     });
-    case 'dismiss-compensation': return update(() => { a.ui.dismissedCompensation = el.dataset.step; });
+    case 'complete-without-compensation': return update(() => {
+      const stepId = /** @type {string} */ (el.dataset.step);
+      a.session = completeStep(a.session, ration, stepId, now());
+      a.ui = { input: '', dismissedCompensation: stepId };
+    });
+    case 'back-to-loading': return update(() => { a.ui.confirmCompensation = undefined; a.ui.dismissedReadingId = lastId; });
     case 'undo-compensation': return update(() => { delete (/** @type {any} */ (a.session).adjust); a.ui.dismissedCompensation = undefined; });
     case 'compensation-mode': return update(() => { const adj = /** @type {any} */ (a.session).adjust; if (adj) adj.unloadMode = el.dataset.value; });
     case 'decline-unload': return update(() => { a.unloadDeclined = true; window.scrollTo(0, 0); });
@@ -1480,7 +1493,14 @@ function handle(el) {
     case 'dismiss': return update(() => { a.ui.dismissedReadingId = lastId; });
     case 'complete-step':
       return update(() => {
-        if (shown) a.session = completeStep(a.session, ration, shown.stepId, now());
+        if (!shown) return;
+        // Außerhalb der Toleranz mit Ausgleich: erst fragen (Überlagerung), noch nicht abschließen
+        if (el.dataset.compensation !== 'skip' && stepCompensationOffer(a, shown.stepId)) {
+          a.ui.confirmCompensation = shown.stepId;
+          a.ui.input = '';
+          return;
+        }
+        a.session = completeStep(a.session, ration, shown.stepId, now());
         a.ui = { input: '' };
       });
     case 'reopen-step':

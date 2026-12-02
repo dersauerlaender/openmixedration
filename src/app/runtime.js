@@ -61,7 +61,7 @@ export function setWorking(r, f) {
  * @property {{target:number}} [allowanceAdjusted] Zuschlag beim Start nach Resten angepasst (Ziel aus der Ration)
  * @property {boolean} [unloadDeclined] Frage „Jetzt entladen?“ mit Nein beantwortet
  * @property {import('../core/loading.js').LoadingSession} session
- * @property {{input:string, dismissedCompensation?:string, viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
+ * @property {{input:string, dismissedCompensation?:string, confirmCompensation?:string,viewStepId?:string, editingReadingId?:string, editingDmFeedId?:string, selectedFeedId?:string, dismissedReadingId?:string, viewUnloadId?:string, editingUnloadId?:string, dismissedUnloadId?:string}} ui
  */
 
 /**

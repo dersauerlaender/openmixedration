@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.63.0', date: '2026-12-02', items: [
+    'Fehlbeladung ausgleichen: Die App fragt nicht mehr bei jeder Zwischenwägung, sondern erst beim Abschließen des Schritts, im Hinweis über dem Ziffernblock („… zu wenig geladen“): „Ausgleichen und weiter“, „Ohne Ausgleich weiter“ oder „Zurück zum Laden“. Ziel und letzte Eingaben bleiben dabei an ihrem Platz.',
+    'Der Text nennt jetzt klar, wie viel weniger bzw. mehr insgesamt entsteht (z. B. „mit 1.246,7 kg weniger“).',
+    'Ein angenommener Ausgleich steht nur noch in der Übersicht (Σ) und im Ausgleich-Schritt, dort lässt er sich zurücknehmen. Wird der Schritt wieder geöffnet, fragt die App beim Abschließen erneut.',
+  ] },
   { version: '0.62.0', date: '2026-12-02', items: [
     'Beim Silo steht jetzt ein Längsschnitt: der Rest gefüllt, der schon entnommene Teil hell, die Anschnittkante laut Bestand gestrichelt („Rest 22 m (berechnet)“) und die zuletzt gemessene Kante als durchgezogene Linie mit Datum. Darunter: Kante bei x m, Restlänge und Vorschub in cm pro Tag. Antippen öffnet „Nachmessen“.',
     'Beim Nachmessen siehst du die Kante laut App und deine Eingabe im Längsschnitt und die Abweichung in Metern, zusätzlich zur Abweichung in kg.',

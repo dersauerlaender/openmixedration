@@ -22,7 +22,7 @@ const freePort = () => new Promise((resolve) => {
 });
 
 /** Erfundener Betrieb: Kühe mit mitgefütterten Jungrindern, zwei Silos, eine Ration mit Feinwaage und Anweisung */
-function fixtureBackup() {
+function fixtureBackup({ compensate = false } = {}) {
   const dev = '0193d000-0000-7000-8000-00000000d001';
   let n = 0;
   const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
@@ -48,7 +48,7 @@ function fixtureBackup() {
         { kind: 'feed', id: 'i-ps', feedId: ids.ps, amount: { value: 3, basis: 'dm', per: 'animal' } },
       ],
       sequence: { free: false, timing: false, steps: [
-        { kind: 'load', id: 'st-gras', itemId: 'i-gras', quantity: { type: 'fixed' } },
+        { kind: 'load', id: 'st-gras', itemId: 'i-gras', quantity: { type: 'fixed' }, ...(compensate ? { compensate: true } : {}) },
         { kind: 'load', id: 'st-min', itemId: 'i-min', quantity: { type: 'fixed' } },
         { kind: 'load', id: 'st-ps', itemId: 'i-ps', quantity: { type: 'fixed' } },
         { kind: 'instruction', id: 'st-mix', text: 'Mischschnecke an' },
@@ -357,6 +357,67 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.match(await page.evaluate('document.body.innerText'), /gesichert: heute/);
 
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Klicktest: Fehlbeladung ausgleichen erst beim Abschließen des Schritts', { skip: !chrome && 'Chrome nicht gefunden (CHROME_PATH setzen)', timeout: 60_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup({ compensate: true })));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    const type = async (/** @type {number} */ value) => {
+      for (const c of String(value).replace('.', ',')) await page.click(`[data-action=key][data-key="${c}"]`);
+      await page.click('[data-action=ok]');
+    };
+    const goal = async () => Number((await page.text('.goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
+    const exists = (/** @type {string} */ sel) => page.evaluate(`!!document.querySelector(${JSON.stringify(sel)})`);
+
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
+    await page.click('[data-action=start]');
+    await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
+
+    // Zwischenwägung weit unter Soll: kein Angebot, weder im Schritt noch als Hinweis
+    await type(Math.round((await goal()) / 2));
+    assert.equal(await exists('.compensation'), false, 'kein Angebot bei Zwischenwägung');
+    assert.equal(await exists('.overlay'), false);
+
+    // Schritt abschließen: erst die Frage, Schritt bleibt offen
+    await page.click('.dockrow [data-action=complete-step]');
+    await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
+    assert.match(await page.text('.overlay.compensation'), /Grassilage Test: .* zu wenig geladen/);
+    assert.match(await page.text('.overlay.compensation'), /verringern\? Dann entsteht dieselbe Mischung mit .* weniger\./);
+    assert.ok(await exists('.overlay [data-action=complete-without-compensation]'));
+
+    // Zurück zum Laden: Hinweis weg, Schritt offen
+    await page.click('.overlay [data-action=back-to-loading]');
+    await page.waitFor("!document.querySelector('.overlay')", 'Hinweis geschlossen');
+    assert.match(await page.text('.feed'), /Grassilage Test/);
+
+    // Erneut abschließen, ausgleichen und weiter
+    await page.click('.dockrow [data-action=complete-step]');
+    await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
+    await page.click('.overlay [data-action=accept-compensation-next]');
+    await page.waitFor("document.body.innerText.includes('Feinwaage')", 'nächster Schritt');
+    assert.equal(await exists('.compensation'), false, 'Ausgleich-Zeile nicht im nächsten Schritt');
+
+    // Ausgleich steht in der Übersicht und lässt sich dort zurücknehmen
+    await page.click('[data-action=view-step][data-step="Σ"]');
+    await page.waitFor("document.querySelector('.compensation')", 'Ausgleich in der Übersicht');
+    assert.match(await page.text('.compensation'), /Ausgleich nach Grassilage Test/);
+    assert.ok(await exists('.compensation [data-action=undo-compensation]'));
   } finally {
     await cdp.close();
     server.kill();
