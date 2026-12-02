@@ -15,7 +15,7 @@ export function newRationDraft(groupId, mode) {
   /** @type {import('../core/types.js').Ration} */
   const draft = {
     id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
-    refusalAllowance: current?.refusalAllowance ?? 0, defaultIntervalHours: current?.defaultIntervalHours ?? 24,
+    refusalAllowance: current?.refusalAllowance ?? 0, ...(current?.adjustAllowance ? { adjustAllowance: true } : {}), defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
     // Gruppe bekommt gerade Ballen frei: neue Ration gleicher Art vorschlagen
     ...(isBaleRation(current) ? { mode: 'bales', baleFeeds: structuredClone(/** @type {any} */ (current).baleFeeds ?? []) } : mode === 'bales' ? { mode: 'bales', baleFeeds: [] } : {}),
@@ -50,7 +50,7 @@ export async function saveRation() {
   draft.excludedBatchIds = draft.excludedBatchIds?.length ? draft.excludedBatchIds : undefined;
   if (isBaleRation(draft)) {
     // Ballen frei: keine Positionen, keine Beladung, kein Restfutter-Zuschlag
-    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined });
+    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, adjustAllowance: undefined, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined });
     draft.baleFeeds = (draft.baleFeeds ?? []).filter((/** @type {any} */ x) => x.feedId || x.categoryId);
     const problems = validateRation(draft, allFeeds(), state.master.feedGroup, state.master.feedCategory);
     if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
