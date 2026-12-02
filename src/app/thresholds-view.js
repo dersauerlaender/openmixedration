@@ -7,10 +7,10 @@ const pp = (/** @type {number} */ x) => `${new Intl.NumberFormat('de-DE', { maxi
 
 /**
  * Schieber; data-threshold ist der Pfad im Entwurf, data-unit wie der Wert gezeigt wird
- * @param {string} path @param {string} label @param {number} value @param {{min:number, max:number, step:number, unit:'%'|'pp'|'kg', hint?:string}} o
+ * @param {string} path @param {string} label @param {number} value @param {{min:number, max:number, step:number, unit:'%'|'pp'|'kg'|'count', hint?:string}} o
  */
 function slider(path, label, value, o) {
-  const shown = o.unit === 'kg' ? value : Math.round(value * 1000) / 10;
+  const shown = o.unit === 'kg' || o.unit === 'count' ? value : Math.round(value * 1000) / 10;
   return `<label class="slider">
     <span class="slider-head"><span>${esc(label)}</span><output data-threshold-out="${path}">${sliderText(o.unit, shown)}</output></span>
     <input type="range" data-threshold="${path}" data-unit="${o.unit}" min="${o.min}" max="${o.max}" step="${o.step}" value="${shown}">
@@ -19,7 +19,7 @@ function slider(path, label, value, o) {
 }
 
 /** Wert für die Anzeige neben dem Schieber @param {string} unit @param {number} raw */
-export function sliderText(unit, raw) { return unit === '%' ? pct(raw / 100) : unit === 'pp' ? pp(raw / 100) : `${raw} kg`; }
+export function sliderText(unit, raw) { return unit === '%' ? pct(raw / 100) : unit === 'pp' ? pp(raw / 100) : unit === 'count' ? `${raw} Fütterungen` : `${raw} kg`; }
 
 /** @param {import('../core/thresholds.js').Thresholds} d @param {string[]} problems */
 export function renderThresholds(d, problems) {
@@ -40,6 +40,12 @@ export function renderThresholds(d, problems) {
     <h2>TS der Mischung</h2>
     ${slider('mixDm.diff', 'Messerinnerung ab Abweichung', d.mixDm.diff, { min: 0.5, max: 10, step: 0.5, unit: 'pp', hint: 'Weicht die gemessene TS der Mischung um mehr als diesen Wert von der berechneten ab, erinnert die App, die Futtermittel der Fütterung zu messen.' })}
     ${slider('mixDm.feedLimit', 'Nur Futtermittel mit TS unter', d.mixDm.feedLimit, { min: 20, max: 95, step: 5, unit: '%', hint: 'Futtermittel darüber (Kraftfutter, Heu, Stroh) ändern sich kaum und werden nicht erinnert.' })}
+    <h2>Restfutter-Regelung</h2>
+    <p class="muted small">Für Rationen mit „Zuschlag nach Resten anpassen“.</p>
+    ${slider('refusalControl.feedings', 'Mittel über die letzten', d.refusalControl.feedings, { min: 1, max: 10, step: 1, unit: 'count', hint: 'Fütterungen der Gruppe mit Angabe zu den Resten.' })}
+    ${slider('refusalControl.maxStep', 'Größte Änderung je Fütterung', d.refusalControl.maxStep, { min: 0.5, max: 10, step: 0.5, unit: 'pp' })}
+    ${slider('refusalControl.suggestAbove', 'Ration anpassen vorschlagen ab', d.refusalControl.suggestAbove, { min: 1, max: 20, step: 0.5, unit: 'pp', hint: 'Abweichung des angepassten Zuschlags vom Ziel.' })}
+    ${slider('refusalControl.suggestAfter', 'bei so vielen Fütterungen in Folge', d.refusalControl.suggestAfter, { min: 1, max: 10, step: 1, unit: 'count' })}
     <h2>Bewertung der Abweichung</h2>
     <p class="muted small">Farben in Verlauf, Auswertung und Beladestatistik.</p>
     ${slider('grades.excellent', 'Sehr gut unter', d.grades.excellent, { min: 0, max: 10, step: 0.5, unit: '%' })}

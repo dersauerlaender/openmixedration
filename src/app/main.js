@@ -1614,7 +1614,7 @@ app.addEventListener('input', (ev) => {
   if (v?.kind !== 'thresholds' || !el.dataset.threshold) return;
   const raw = Number(el.value);
   const [a, b] = el.dataset.threshold.split('.');
-  const value = el.dataset.unit === 'kg' ? raw : Math.round(raw * 10) / 1000;
+  const value = el.dataset.unit === 'kg' || el.dataset.unit === 'count' ? raw : Math.round(raw * 10) / 1000;
   if (b) v.draft[a][b] = value; else v.draft[a] = value;
   const out = document.querySelector(`[data-threshold-out="${el.dataset.threshold}"]`);
   if (out) out.textContent = sliderText(el.dataset.unit ?? '', raw);
