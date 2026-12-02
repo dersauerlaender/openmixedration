@@ -273,7 +273,7 @@ unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig si
 Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
 gespeichert).
 
-**Geplant – Restfutter-Regelung** (Stand 01.12.2026): Der Restfutter-Zuschlag der Ration ist das Ziel (z. B. 2 %).
+**Restfutter-Regelung** (Stand 02.12.2026): Der Restfutter-Zuschlag der Ration ist das Ziel (z. B. 2 %).
 Ist in der Ration „Zuschlag nach Resten anpassen“ eingeschaltet (Vorgabe aus), passt die App den Zuschlag beim
 Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert sich nicht.
 - Grundlage sind die letzten N Mischfütterungen der Gruppe mit erfasster Reste-Angabe (geschätzt oder gewogen,
@@ -282,11 +282,17 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
 - Neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den eingestellten Schritt anders als der Zuschlag der
   letzten Fütterung. Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
   automatisch, höchstens um den Schritt.
-- Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog.
+- Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog (noch offen: umgesetzt
+  ist bisher nur die Hauptgruppe).
+- „Keine Reste“ wird mit der neuen Fütterung gespeichert, damit es als Angabe zählt; ältere Fütterungen ohne diese
+  Angabe zählen nicht. Die beim Start gerade erfassten Reste zählen schon mit. Basis-Soll: Soll ohne Zuschlag, ohne
+  Kürzung durch im Trog gelassene Reste und ohne Ausgleich einer Fehlbeladung.
+- Den Zuschlag von Hand ändern geht weiter; dann bleibt er beim Start so. Untergrenze wie bei der Eingabe −50 %.
 - Beim Beladen steht z. B. „Zuschlag 0 % (Ziel 2 %, angepasst nach Resten)“. Der verwendete Zuschlag wird mit der
   Fütterung gespeichert.
 - Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die
-  App vor, die Ration um diesen Wert anzupassen.
+  App vor, die Ration um diesen Wert anzupassen (alle in dieselbe Richtung; vorgeschlagen wird der zuletzt
+  verwendete Zuschlag, auf dem Startbildschirm mit „Ration anpassen“).
 
 **Reste beim Ballenvorlegen** (Stand 30.11.2026): Gab es für eine der gewählten Gruppen schon eine Vorlage, fragt
 das Formular nach Resten am Futterplatz: „Keine Reste“ oder Menge mit „Am Futterplatz lassen“, „Entnehmen,
@@ -690,7 +696,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang, Silomaße.
    Stand 01.12.2026: erledigt sind kombinierte Fütterung, Ration als Baustein (über Reste von Mischrationen),
    Futterreste (höchstens Details offen), Beladestatistik (erste Version), Kraftfutterstation, einfache Weide und
-   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Restfutter-Regelung, Rationsübergang über N Tage, Weide
+   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Restfutter-Regelung für mitgefütterte Gruppen, Rationsübergang über N Tage, Weide
    wirkt auf die Ration, Austauschfaktor, Bedarf nach Alter der Tiere.
 5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel (nachrangig).
 6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
@@ -708,7 +714,7 @@ Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt 
 - Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, 0–30 %).
 - Bewertung der Abweichung: Grenzen für sehr gut / gut / mittel / schlecht (Vorgabe 1 / 3 / 5 / 7 %), aufsteigend.
 - Waagenschritt (Vorgabe 5 kg) und Feinwaage-Grenze (Vorgabe 10 kg, 0 = nie).
-- Geplant – Restfutter-Regelung: Anzahl Fütterungen für das Mittel N (Vorgabe 3), größte Änderung des Zuschlags je
+- Restfutter-Regelung: Anzahl Fütterungen für das Mittel N (Vorgabe 3), größte Änderung des Zuschlags je
   Fütterung (Vorgabe 2 Prozentpunkte), Vorschlag zur Rationsanpassung ab X Prozentpunkten Abweichung vom Ziel
   (Vorgabe 5) bei M Fütterungen in Folge (Vorgabe 3).
 
