@@ -280,7 +280,7 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
   „Keine Reste“ zählt als 0). Je Fütterung: Anteil gefressen = gefressen (wie in der Auswertung) ÷ Basis-Soll
   (Soll ohne Zuschlag). Die Anteile werden gemittelt.
 - Neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den eingestellten Schritt anders als der Zuschlag der
-  letzten Fütterung. Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
+  letzten Fütterung, auf ganze Prozentpunkte gerundet (Stand 02.12.2026; geladen und angezeigt wird derselbe Wert). Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
   automatisch, höchstens um den Schritt.
 - Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog.
 - Mitgefütterte Gruppen haben in der Ration ein eigenes Ziel (Vorgabe 0 %) und je Gruppe „nach Resten anpassen“
@@ -290,7 +290,8 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
   Angabe zählen nicht. Die beim Start gerade erfassten Reste zählen schon mit. Basis-Soll: Soll ohne Zuschlag, ohne
   Kürzung durch im Trog gelassene Reste und ohne Ausgleich einer Fehlbeladung.
 - Den Zuschlag beim Start von Hand ändern verschiebt das Ziel für diese Fütterung um den Wert; die Anpassung bleibt
-  an und kommt dazu (z. B. angepasst 0 %, von Hand +5 → 5 %, Ziel 7 %). Untergrenze wie bei der Eingabe −50 %.
+  an und kommt dazu (z. B. angepasst 0 %, von Hand +5 → 5 %, Ziel 7 %). Jedes − oder + verschiebt um genau einen
+  Punkt. Untergrenze wie bei der Eingabe −50 %.
 - Nach den Futterresten zeigt die App die Zuschläge aller Gruppen gesammelt; dort lassen sie sich noch ändern. Der
   verwendete Zuschlag wird mit der Fütterung gespeichert.
 - Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die

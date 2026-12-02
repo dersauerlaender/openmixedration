@@ -50,8 +50,8 @@ test('„Keine Reste“ zählt als 0: der Zuschlag steigt, höchstens um den Sch
   const f2 = feeding(2, 0.02, { payload: { trough: rest(f1, 0) } });
   close(residueRecords([f1, f2], 'g-lakt')[0].eatenShare, 1.02);
   close(adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings }).allowance, 0.04); // 1,02 × 1,02 − 1 = 4,04 % → 4 %
-  // Ohne Begrenzung genau nach Formel
-  close(adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 } }).allowance, 1.02 * 1.02 - 1);
+  // Ohne Begrenzung nach Formel, auf ganze Punkte gerundet: 4,04 % → 4 %
+  close(adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 } }).allowance, 0.04);
 });
 
 test('Mittel über die letzten N Fütterungen mit Reste-Angabe', () => {
@@ -64,7 +64,7 @@ test('Mittel über die letzten N Fütterungen mit Reste-Angabe', () => {
   assert.equal(a.feedings, 3);
   close(a.allowance, 1.0 * 1.02 - 1);
   const one = adjustedAllowance([f1, f2, f3, f4, f5], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, feedings: 1, maxStep: 0.2 } });
-  close(one.allowance, 1.02 * 1.02 - 1);
+  close(one.allowance, 0.04); // 1,02 × 1,02 − 1 = 4,04 % → 4 %
 });
 
 test('Gerade erfasste, noch nicht gespeicherte Angaben zählen mit', () => {
@@ -76,7 +76,7 @@ test('Gerade erfasste, noch nicht gespeicherte Angaben zählen mit', () => {
   assert.equal(r.length, 2);
   close(r[1].eatenShare, 0.96);
   const a = adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 }, pending });
-  close(a.allowance, 0.97 * 1.02 - 1);
+  close(a.allowance, -0.01); // 0,97 × 1,02 − 1 = −1,06 % → −1 %
   // „Keine Reste“ gerade erfasst
   close(residueRecords([f1, f2], 'g-lakt', [rest(f2, 0)])[1].eatenShare, 1.02);
 });
@@ -180,4 +180,17 @@ test('coGroupAllowance meldet die Zahl der Fütterungen hinter der Anpassung', (
   const f1 = feeding(1, 0.02);
   assert.equal(coGroupAllowance([f1], { groupId: 'g-lakt', coGroup: { refusalAllowance: 0, adjustAllowance: true }, settings, pending: [rest(f1, 0)] }).feedings, 1);
   assert.equal(coGroupAllowance([f1], { groupId: 'g-lakt', coGroup: { refusalAllowance: 0 }, settings }).feedings, 0);
+});
+
+test('Zuschlag auf ganze Punkte gerundet, Änderung von Hand verschiebt um genau einen Punkt', () => {
+  const f1 = feeding(1, 0.05);
+  // Gerade erfasst: 2 kg TM Rest → gefressen 1,048 → 1,048 × 1,02 − 1 = 6,896 % → 7 %
+  const pending = [rest(f1, 2)];
+  const a = (offset) => adjustedAllowance([f1], { groupId: 'g-lakt', target: 0.02, settings, pending, offset });
+  close(a(0).allowance, 0.07);
+  close(a(-0.01).allowance, 0.06);
+  close(a(-0.01).target, 0.01);
+  close(a(0.02).allowance, 0.09);
+  // Mitgefütterte Gruppe mit Regelung ebenso
+  close(coGroupAllowance([f1], { groupId: 'g-lakt', coGroup: { refusalAllowance: 0.02, adjustAllowance: true }, settings, pending }).allowance, 0.07);
 });

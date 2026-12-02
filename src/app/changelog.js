@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.64.1', date: '2026-12-02', items: [
+    'Zuschlag nach Resten: Der angepasste Zuschlag wird auf ganze Prozent gerundet. Geladen wird mit genau dem Wert, der angezeigt wird.',
+    'Korrigiert: − und + beim Zuschlag sprangen bei Kommawerten auf die nächste ganze Zahl, das Ziel wurde dadurch krumm (z. B. 4,4 %). Jetzt verschiebt jeder Tipp Zuschlag und Ziel um genau einen Punkt.',
+  ] },
   { version: '0.64.0', date: '2026-12-02', items: [
     'Neue Seite „Zuschlag“ nach den Futterresten: Sie zeigt den Zuschlag aller Gruppen gesammelt, mit Ziel, den Resten von heute und dem Soll der Fütterung. Dort lässt er sich mit − und + noch ändern, bevor die Beladung startet. Die Seite kommt nur, wenn bei mindestens einer Gruppe „Zuschlag nach Resten anpassen“ eingeschaltet ist.',
     'In der Beladung steht die Zeile mit dem Zuschlag nicht mehr über den Schritten.',

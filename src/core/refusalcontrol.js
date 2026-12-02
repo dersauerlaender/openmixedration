@@ -84,6 +84,9 @@ export function residueRecords(events, groupId, pending = []) {
   return out;
 }
 
+/** Auf ganze Prozentpunkte runden @param {number} x */
+const wholePoints = (x) => Math.round(x * 100 + EPS) / 100;
+
 /** Zuletzt verwendeter Zuschlag der Gruppe (letzte Mischfütterung, an der sie beteiligt war), sonst undefined
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId */
 export function lastFeedingAllowance(events, groupId) {
@@ -94,7 +97,7 @@ export function lastFeedingAllowance(events, groupId) {
 /**
  * Zuschlag für die nächste Beladung der Gruppe. Mittel des Anteils gefressen der letzten N Fütterungen mit
  * Reste-Angabe; neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den Schritt anders als der Zuschlag der
- * letzten Fütterung der Gruppe. Ohne Fütterung mit Reste-Angabe gilt das Ziel. Eine Änderung von Hand beim Start
+ * letzten Fütterung der Gruppe, auf ganze Prozentpunkte gerundet. Ohne Fütterung mit Reste-Angabe gilt das Ziel. Eine Änderung von Hand beim Start
  * (offset) verschiebt das Ziel für diese Fütterung: Sie kommt zum angepassten Zuschlag dazu, die Regelung bleibt an.
  * @param {import('./events.js').OmrEvent[]} events
  * @param {{groupId:string, target:number, settings:{feedings:number, maxStep:number}, pending?:{previousFeedingId?:string, dmKg?:number}[], offset?:number}} input
@@ -108,8 +111,8 @@ export function adjustedAllowance(events, { groupId, target, settings, pending, 
   let allowance = mean * (1 + target) - 1;
   const prev = lastFeedingAllowance(events, groupId);
   if (prev !== undefined) allowance = Math.min(prev + settings.maxStep, Math.max(prev - settings.maxStep, allowance));
-  // Untergrenze wie bei der Eingabe auf dem Startbildschirm
-  allowance = Math.max(-0.5, allowance + offset);
+  // Auf ganze Punkte gerundet (Beladung und Anzeige gleich); Untergrenze wie bei der Eingabe auf dem Startbildschirm
+  allowance = Math.max(-0.5, wholePoints(allowance + offset));
   return { allowance, target: target + offset, adjusted: true, feedings: records.length };
 }
 

@@ -1349,9 +1349,13 @@ function handle(el) {
     case 'animals-inc': return update(() => { s.animalCount += 1; });
     case 'refusal-dec': case 'refusal-inc': return update(() => {
       const before = s.refusalAllowance;
-      s.refusalAllowance = action === 'refusal-dec' ? Math.max(-0.5, Math.round((before - 0.01) * 100) / 100) : Math.round((before + 0.01) * 100) / 100;
-      // Restfutter-Regelung: die Änderung verschiebt das Ziel, die Anpassung bleibt an
-      if (ration?.adjustAllowance) s.refusalOffset = (s.refusalOffset ?? 0) + s.refusalAllowance - before;
+      const step = action === 'refusal-dec' ? -0.01 : 0.01;
+      // Restfutter-Regelung: die Änderung verschiebt das Ziel um genau einen Punkt, die Anpassung bleibt an
+      if (ration?.adjustAllowance && s.groupId) {
+        if (step < 0 && before <= -0.5) return;
+        s.refusalOffset = Math.round(((s.refusalOffset ?? 0) + step) * 100) / 100;
+        syncMainAllowance();
+      } else s.refusalAllowance = step < 0 ? Math.max(-0.5, Math.round((before - 0.01) * 100) / 100) : Math.round((before + 0.01) * 100) / 100;
     });
     case 'hours': return update(() => { s.hours = Number(el.dataset.value); });
     case 'co-animals-dec': case 'co-animals-inc': case 'co-refusal-dec': case 'co-refusal-inc': return update(() => {
@@ -1359,13 +1363,12 @@ function handle(el) {
       const v = coGroupValues(g);
       if (action === 'co-animals-dec') v.animalCount = Math.max(0, v.animalCount - 1);
       if (action === 'co-animals-inc') v.animalCount += 1;
-      const before = v.refusalAllowance;
-      if (action === 'co-refusal-dec') v.refusalAllowance = Math.max(-0.5, Math.round((v.refusalAllowance - 0.01) * 100) / 100);
-      if (action === 'co-refusal-inc') v.refusalAllowance = Math.round((v.refusalAllowance + 0.01) * 100) / 100;
+      const step = action === 'co-refusal-dec' ? -0.01 : action === 'co-refusal-inc' ? 0.01 : 0;
+      const atFloor = step < 0 && v.refusalAllowance <= -0.5;
       const saved = { ...(state.setupByGroup[g] ?? { hours: s.hours, scaleMode: s.scaleMode }), animalCount: v.animalCount };
-      // Mit Restfutter-Regelung verschiebt die Änderung das Ziel, sonst gilt der Wert (und wird mitgeschleift)
-      if (coGroupAllowanceFor(ration, g).adjusted) saved.refusalOffset = (saved.refusalOffset ?? 0) + v.refusalAllowance - before;
-      else saved.refusalAllowance = v.refusalAllowance;
+      // Mit Restfutter-Regelung verschiebt die Änderung das Ziel um genau einen Punkt, sonst gilt der Wert (und wird mitgeschleift)
+      if (coGroupAllowanceFor(ration, g).adjusted) { if (step && !atFloor) saved.refusalOffset = Math.round(((saved.refusalOffset ?? 0) + step) * 100) / 100; }
+      else saved.refusalAllowance = step ? Math.max(-0.5, Math.round((v.refusalAllowance + step) * 100) / 100) : v.refusalAllowance;
       state.setupByGroup[g] = saved;
     });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
