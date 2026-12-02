@@ -1,18 +1,77 @@
-// Silomaße und Restmenge: Fahrsilo mit Länge, Breite und Höhenprofil. Höhen als Abschnitte (von–bis, Höhe gilt als
-// Mittelwert) oder als Messpunkte (bei x m, dazwischen linear, davor und danach gleichbleibend). Aus der gemessenen
-// Restlänge und der Lagerdichte ergibt sich die Restmenge, zum Abgleich mit dem Bestand aus den Ereignissen.
+// Silomaße und Restmenge: Silostock mit Länge, Querschnitt und Höhenprofil. Höhen (an der Wand bzw. Schulter) als
+// Abschnitte (von–bis, Höhe gilt als Mittelwert) oder als Messpunkte (bei x m, dazwischen linear, davor und danach
+// gleichbleibend). Aus der gemessenen Restlänge und der Lagerdichte ergibt sich die Restmenge, zum Abgleich mit dem
+// Bestand aus den Ereignissen. Die Maße gehören zum Silostock (Ereignis silo.dimensioned), nicht zum Lagerort.
 
 const EPS = 1e-9;
 const STEPS = 4000;
+const DAY_MS = 86_400_000;
+/** Wölbung als Parabelsegment: ⅔ × Breite × Stich */
+const PARABOLA = 2 / 3;
+
+/** Querschnitte: Kammer (Standard), freier Haufen, Kammer überfüllt, Siloschlauch, Fläche direkt */
+export const SILO_SECTIONS = /** @type {const} */ (['chamber', 'heap', 'overfilled', 'bag', 'area']);
 
 /** @typedef {{fromM:number, toM:number, heightM:number} | {atM:number, heightM:number}} HeightEntry */
-/** @typedef {{lengthM:number, widthM:number, heights:HeightEntry[], faceAt?:'start'|'end', densityKgDmPerM3?:number}} SiloGeometry */
+/**
+ * Maße eines Silostocks. widthM ist die Breite (Kammer) bzw. Breite unten (Haufen, überfüllt); topWidthM die Breite
+ * oben an der Schulter; crownM die Wölbung über der Höhe an Wand/Schulter; wallHeightM die Wandhöhe (überfüllt);
+ * diameterM und bagHeightM beim Schlauch; areaM2 bei „Fläche direkt“. Ohne section gilt „Kammer“.
+ * @typedef {{lengthM:number, section?:typeof SILO_SECTIONS[number], widthM?:number, topWidthM?:number, crownM?:number, wallHeightM?:number,
+ *   diameterM?:number, bagHeightM?:number, areaM2?:number, heights?:HeightEntry[], faceAt?:'start'|'end', densityKgDmPerM3?:number}} SiloGeometry
+ */
+
+const sectionOf = (/** @type {SiloGeometry} */ g) => g.section ?? 'chamber';
+/** Querschnitt ohne Höhenprofil (gleich über die ganze Länge) */
+const constantSection = (/** @type {SiloGeometry} */ g) => sectionOf(g) === 'bag' || sectionOf(g) === 'area';
+
+/** Umfang einer Ellipse mit den Achsen a und b (Näherung nach Ramanujan) */
+function ellipsePerimeter(/** @type {number} */ a, /** @type {number} */ b) {
+  const x = a / 2; const y = b / 2;
+  return Math.PI * (3 * (x + y) - Math.sqrt((3 * x + y) * (x + 3 * y)));
+}
+
+/**
+ * Querschnitt des liegenden Siloschlauchs: Ellipse mit der gemessenen Höhe und dem Umfang des Schlauchs
+ * (π × Nenndurchmesser); ohne Höhe (oder Höhe ≥ Durchmesser) als Kreis.
+ * @param {number} diameterM @param {number} [heightM]
+ */
+export function bagSectionArea(diameterM, heightM) {
+  if (!(diameterM > 0)) return 0;
+  if (!(heightM !== undefined && heightM > 0 && heightM < diameterM)) return (Math.PI * diameterM * diameterM) / 4;
+  const perimeter = Math.PI * diameterM;
+  let lo = diameterM; let hi = perimeter / 2;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (ellipsePerimeter(mid, heightM) < perimeter) lo = mid; else hi = mid;
+  }
+  return (Math.PI * ((lo + hi) / 2) * heightM) / 4;
+}
+
+/**
+ * Querschnittsfläche in m² bei der Höhe h (an Wand bzw. Schulter). Wölbung als Parabelsegment über der Breite oben.
+ * @param {SiloGeometry} g @param {number} h
+ */
+export function sectionArea(g, h) {
+  const section = sectionOf(g);
+  if (section === 'bag') return bagSectionArea(/** @type {number} */ (g.diameterM), g.bagHeightM);
+  if (section === 'area') return g.areaM2 ?? 0;
+  if (!(h > EPS)) return 0;
+  const w = g.widthM ?? 0; const top = g.topWidthM ?? 0; const crown = g.crownM ?? 0;
+  if (section === 'heap') return ((w + top) / 2) * h + PARABOLA * top * crown;
+  if (section === 'overfilled') {
+    const wall = g.wallHeightM ?? 0;
+    if (h <= wall) return w * h + PARABOLA * w * crown;
+    return w * wall + ((w + top) / 2) * (h - wall) + PARABOLA * top * crown;
+  }
+  return w * h + PARABOLA * w * crown;
+}
 
 const isSection = (/** @type {any} */ h) => h.fromM !== undefined;
 
 /** Höhe an Stelle x @param {SiloGeometry} g @param {number} x */
 function heightAt(g, x) {
-  const hs = /** @type {any[]} */ (g.heights);
+  const hs = /** @type {any[]} */ (g.heights ?? []);
   if (hs.some(isSection)) return hs.find((h) => x >= h.fromM - EPS && x <= h.toM + EPS)?.heightM ?? 0;
   const pts = [...hs].sort((a, b) => a.atM - b.atM);
   if (!pts.length) return 0;
@@ -34,17 +93,32 @@ function heightAt(g, x) {
 export function siloVolume(g, fromM = 0, toM = g.lengthM) {
   const a = Math.max(0, Math.min(fromM, toM)); const b = Math.min(g.lengthM, Math.max(fromM, toM));
   if (!(b - a > EPS)) return 0;
+  if (constantSection(g)) return sectionArea(g, 0) * (b - a);
   const dx = (b - a) / STEPS;
-  let area = 0;
-  for (let i = 0; i < STEPS; i++) area += heightAt(g, a + (i + 0.5) * dx) * dx;
-  return area * g.widthM;
+  let volume = 0;
+  for (let i = 0; i < STEPS; i++) volume += sectionArea(g, heightAt(g, a + (i + 0.5) * dx)) * dx;
+  return volume;
 }
 
 /** Prüft die Maße. Leere Liste = in Ordnung. @param {any} g */
 export function validateSiloGeometry(g) {
   const problems = [];
   if (!(g.lengthM > 0)) problems.push('Bitte die Länge des Silos in m eingeben.');
-  if (!(g.widthM > 0)) problems.push('Bitte die Breite des Silos in m eingeben.');
+  const section = g.section ?? 'chamber';
+  if (!SILO_SECTIONS.includes(section)) { problems.push('Bitte einen Querschnitt wählen.'); return problems; }
+  if (section === 'bag') {
+    if (!(g.diameterM > 0)) problems.push('Bitte den Durchmesser des Schlauchs in m eingeben.');
+    if (g.bagHeightM !== undefined && !(g.bagHeightM > 0 && g.bagHeightM <= g.diameterM)) problems.push('Die Höhe des Schlauchs muss größer als 0 und höchstens so groß wie der Durchmesser sein.');
+    return problems;
+  }
+  if (section === 'area') {
+    if (!(g.areaM2 > 0)) problems.push('Bitte die Querschnittsfläche in m² eingeben.');
+    return problems;
+  }
+  if (!(g.widthM > 0)) problems.push(section === 'chamber' ? 'Bitte die Breite des Silos in m eingeben.' : 'Bitte die Breite unten in m eingeben.');
+  if (section !== 'chamber' && !(g.topWidthM > 0 && g.topWidthM <= g.widthM)) problems.push('Die Breite oben muss größer als 0 und höchstens so groß wie die Breite unten sein.');
+  if (section === 'overfilled' && !(g.wallHeightM > 0)) problems.push('Bitte die Wandhöhe in m eingeben.');
+  if (g.crownM !== undefined && !(g.crownM >= 0)) problems.push('Die Wölbung darf nicht negativ sein.');
   const hs = g.heights ?? [];
   if (!hs.length) { problems.push('Bitte mindestens eine Höhe eingeben.'); return problems; }
   if (hs.some((/** @type {any} */ h) => !(h.heightM > 0))) problems.push('Jede Höhe muss größer als 0 m sein.');
@@ -90,12 +164,13 @@ export function siloCheck({ geometry: g, remainingLengthM, stockFmKg, stockDmKg,
 
 /**
  * siloCheck für einen Lagerort aus der Bestandsrechnung: Bestand, eingelagerte TM der Chargen (TS der Charge, sonst
- * des Futtermittels) und die Chargen mit Bestand.
- * @param {{stock:any, storage:{id:string, geometry:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>, remainingLengthM:number, measuredDensityKgDmPerM3?:number|null}} input
+ * des Futtermittels) und die Chargen mit Bestand. Mit batchIds zählen nur diese Chargen (der aktuelle Silostock).
+ * @param {{stock:any, storage:{id:string, geometry:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>, remainingLengthM:number, measuredDensityKgDmPerM3?:number|null, batchIds?:string[]}} input
  */
-export function siloCheckFor({ stock, storage, feeds, remainingLengthM, measuredDensityKgDmPerM3 }) {
+export function siloCheckFor({ stock, storage, feeds, remainingLengthM, measuredDensityKgDmPerM3, batchIds }) {
   const s = stock.storages[storage.id] ?? { remainingFmKg: 0, remainingDmKg: 0 };
-  const batches = Object.entries(stock.batches).filter(([, b]) => /** @type {any} */ (b).storageId === storage.id);
+  const only = batchIds ? new Set(batchIds) : null;
+  const batches = Object.entries(stock.batches).filter(([id, b]) => /** @type {any} */ (b).storageId === storage.id && (!only || only.has(id)));
   const storedDmKg = batches.reduce((x, [, b]) => x + /** @type {any} */ (b).storedFmKg * (/** @type {any} */ (b).dmFraction ?? feeds[/** @type {any} */ (b).feedId]?.dmFraction ?? 0), 0);
   return {
     ...siloCheck({ geometry: storage.geometry, remainingLengthM, stockFmKg: s.remainingFmKg, stockDmKg: s.remainingDmKg, storedDmKg, measuredDensityKgDmPerM3 }),
@@ -110,13 +185,14 @@ export function remainingVolume(g, remainingLengthM) {
 }
 
 /**
- * Gespeicherte Restlängen-Messungen eines Silos (Ereignis silo.measured), ohne stornierte, zeitlich sortiert.
- * @param {import('./events.js').OmrEvent[]} events @param {string} storageId
+ * Gespeicherte Restlängen-Messungen eines Silos (Ereignis silo.measured), ohne stornierte, zeitlich sortiert. Mit
+ * sinceAt (Beginn des Silostocks) nur Messungen des aktuellen Silostocks (bis einen Tag vor dem Beginn).
+ * @param {import('./events.js').OmrEvent[]} events @param {string} storageId @param {string} [sinceAt]
  */
-export function siloMeasurements(events, storageId) {
+export function siloMeasurements(events, storageId, sinceAt) {
   const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
   return events
-    .filter((e) => e.type === 'silo.measured' && e.payload.storageId === storageId && !voided.has(e.id))
+    .filter((e) => e.type === 'silo.measured' && e.payload.storageId === storageId && !voided.has(e.id) && inStock(e.occurredAt, sinceAt))
     .map((e) => ({ id: e.id, at: e.occurredAt, remainingLengthM: /** @type {number} */ (e.payload.remainingLengthM) }))
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
@@ -148,4 +224,55 @@ export function validateSiloMeasurement({ remainingLengthM, lengthM, date, today
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) problems.push('Bitte das Datum der Messung angeben.');
   else if (date > today) problems.push('Eine Messung kann nicht in der Zukunft liegen.');
   return problems;
+}
+
+/** Liegt der Zeitpunkt im Silostock ab sinceAt? Einen Tag Spielraum für am Vortag erfasste Maße oder Messungen. */
+function inStock(/** @type {string} */ at, /** @type {string|undefined} */ sinceAt) {
+  return !sinceAt || Date.parse(at) >= Date.parse(sinceAt) - DAY_MS;
+}
+
+/**
+ * Silostock eines Lagerorts: alle Chargen mit Bestand. Er beginnt mit der Einlagerung der ältesten davon (dem ersten
+ * Einlagern in das leere Lager); ist das Lager leer, gibt es keinen Silostock.
+ * @param {{batches:Record<string, any>}} stock @param {string} storageId
+ * @returns {{startAt:string, batchIds:string[]}|null}
+ */
+export function siloStock(stock, storageId) {
+  const batches = Object.entries(stock.batches)
+    .filter(([, b]) => b.storageId === storageId && !b.empty && b.remainingFmKg > 0.5)
+    .sort(([, a], [, b]) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : 0));
+  if (!batches.length) return null;
+  return { startAt: batches[0][1].storedAt, batchIds: batches.map(([id]) => id) };
+}
+
+/**
+ * Gespeicherte Maße eines Lagerorts (Ereignis silo.dimensioned), ohne stornierte, zeitlich sortiert.
+ * @param {import('./events.js').OmrEvent[]} events @param {string} storageId
+ * @returns {{id:string, at:string, geometry:SiloGeometry}[]}
+ */
+export function siloDimensions(events, storageId) {
+  const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  return events
+    .filter((e) => e.type === 'silo.dimensioned' && e.payload.storageId === storageId && !voided.has(e.id))
+    .map((e) => ({ id: e.id, at: e.occurredAt, recordedAt: e.recordedAt, geometry: /** @type {SiloGeometry} */ (e.payload.geometry) }))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.recordedAt < b.recordedAt ? -1 : 1))
+    .map(({ id, at, geometry }) => ({ id, at, geometry }));
+}
+
+/**
+ * Gültige Maße des aktuellen Silostocks: die neuesten Maße seit dem Beginn des Silostocks (einen Tag Spielraum).
+ * Ist das Lager leer, laufen die Maße aus. Umstellung: Gibt es für den Lagerort noch keine Maße als Ereignis, gelten
+ * die alten Maße am Lagerort (storage.geometry) ab dem Beginn des Silostocks.
+ * @param {{events:import('./events.js').OmrEvent[], stock:{batches:Record<string, any>}, storage:{id:string, geometry?:SiloGeometry}}} input
+ * @returns {{startAt:string, batchIds:string[], geometry:SiloGeometry|null, dimensionId:string|null, validFrom:string|null}|null}
+ */
+export function currentSiloGeometry({ events, stock, storage }) {
+  const s = siloStock(stock, storage.id);
+  if (!s) return null;
+  const dims = siloDimensions(events, storage.id);
+  if (!dims.length) {
+    return storage.geometry ? { ...s, geometry: storage.geometry, dimensionId: null, validFrom: s.startAt } : { ...s, geometry: null, dimensionId: null, validFrom: null };
+  }
+  const d = dims.filter((x) => inStock(x.at, s.startAt)).at(-1);
+  return d ? { ...s, geometry: d.geometry, dimensionId: d.id, validFrom: d.at } : { ...s, geometry: null, dimensionId: null, validFrom: null };
 }

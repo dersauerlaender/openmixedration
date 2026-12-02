@@ -20,8 +20,12 @@
  * @typedef {Object} Storage Silo / Lagerort
  * @property {string} id
  * @property {string} name
- * @property {string} [kind] z. B. 'bunker' (Fahrsilo), 'bales' (Ballenlager), 'tower' (Hochsilo), 'hall', 'tank', 'other'
+ * @property {string} [kind] z. B. 'bunker' (Fahrsilo), 'heap' (freier Haufen), 'bag' (Siloschlauch), 'bales' (Ballenlager), 'tower' (Hochsilo), 'hall', 'tank', 'other'
  * @property {number} [capacityFmKg]
+ * @property {number} [chamberWidthM] Kammerbreite (Vorschlag für die Maße des Silostocks)
+ * @property {number} [wallHeightM] Wandhöhe (Vorschlag für die Maße bei „Kammer überfüllt“)
+ * @property {import('./silo.js').SiloGeometry} [geometry] alte Maße am Lagerort (vor silo.dimensioned), gelten bis
+ *   zu den ersten Maßen als Ereignis
  * @property {boolean} [weatherExposed] wetteroffen
  * @property {boolean} [mixed] Mischlager: Futtermittel werden gemeinsam im Verhältnis der eingelagerten Mengen
  *   entnommen (z. B. Gras mit Mais obendrauf); kann dann als Position in einer Ration stehen

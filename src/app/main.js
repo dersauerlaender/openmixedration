@@ -107,6 +107,7 @@ import {
   compensationOffer,
   compensatedGroupTargets,
   rationSupplements,
+  currentSiloGeometry,
 } from '../core/index.js';
 import { renderSupplementReadingForm } from './supplement-view.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
@@ -1982,9 +1983,9 @@ function openDraftHtml() {
 
 /** Daten der Restmengen-Prüfung @param {any} v */
 function siloCheckInfo(v) {
-  const { st, stock, measurements, density } = siloInfo(v.id);
+  const { st, stock, measurements, density, geometry } = siloInfo(v.id);
   const check = siloCheckOf(v);
-  return { storageName: st.name, lengthM: st.geometry.lengthM, check, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
+  return { storageName: st.name, lengthM: geometry?.lengthM, check, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
     canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, today: todayLocal() };
 }
 
@@ -2211,7 +2212,8 @@ function renderTab() {
     const stock = currentStock();
     const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
-      Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])));
+      Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])),
+      new Set(activeEntities(state.master.storage).filter((st) => currentSiloGeometry({ events: state.events, stock, storage: /** @type {any} */ (st) })?.geometry).map((st) => st.id)));
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;

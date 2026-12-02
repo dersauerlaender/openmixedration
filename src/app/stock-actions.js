@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -191,23 +191,25 @@ function cleanGeometry(g) {
 export function siloInfo(storageId) {
   const st = /** @type {any} */ (state.master.storage[storageId]);
   const stock = currentStock();
-  const measurements = siloMeasurements(state.events, storageId);
-  const density = siloDensity({ geometry: st.geometry, measurements, withdrawals: stock.withdrawals[storageId] ?? [] });
-  return { st, stock, measurements, density };
+  const current = currentSiloGeometry({ events: state.events, stock, storage: st });
+  const geometry = current?.geometry ?? null;
+  const measurements = geometry ? siloMeasurements(state.events, storageId, current?.startAt) : [];
+  const density = geometry ? siloDensity({ geometry, measurements, withdrawals: stock.withdrawals[storageId] ?? [] }) : { sections: [], overall: null };
+  return { st, stock, measurements, density, geometry, batchIds: current?.batchIds ?? [] };
 }
 
 /** Restlängen-Prüfung für die Ansicht @param {any} v */
 export function siloCheckOf(v) {
-  const { st, stock, density } = siloInfo(v.id);
-  return Number.isFinite(v.draft.remainingLengthM)
-    ? siloCheckFor({ stock, storage: st, feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3 })
+  const { st, stock, density, geometry, batchIds } = siloInfo(v.id);
+  return geometry && Number.isFinite(v.draft.remainingLengthM)
+    ? siloCheckFor({ stock, storage: { id: st.id, geometry }, feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds })
     : null;
 }
 
 /** Restlänge als Messung speichern (Grundlage der Lagerdichte aus dem Verbrauch) @returns {Promise<boolean>} */
 async function recordSiloMeasurement(/** @type {any} */ v) {
-  const st = /** @type {any} */ (state.master.storage[v.id]);
-  v.problems = validateSiloMeasurement({ remainingLengthM: v.draft.remainingLengthM, lengthM: st.geometry.lengthM, date: v.draft.date, today: todayLocal() });
+  const { geometry } = siloInfo(v.id);
+  v.problems = validateSiloMeasurement({ remainingLengthM: v.draft.remainingLengthM, lengthM: geometry?.lengthM ?? 0, date: v.draft.date, today: todayLocal() });
   if (v.problems.length) { update(() => {}); return false; }
   await recordEvent(EVENT_TYPES.siloMeasured, { storageId: v.id, remainingLengthM: v.draft.remainingLengthM }, occurredOn(v.draft.date));
   return true;

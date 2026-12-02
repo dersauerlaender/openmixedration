@@ -455,7 +455,8 @@ mehreren Futtermitteln). Ein eigenes Stock-Objekt gibt es nicht.
 - Stammdaten des Lagerorts: optional Kammerbreite und Wandhöhe (Vorschläge für die Maße). Maße möglich bei Fahrsilo,
   freiem Haufen und Siloschlauch (Arten des Lagerorts).
 - Maße sind ein Ereignis `silo.dimensioned` (Lagerort, „gilt ab“, Querschnitt, Länge, Höhenprofil, Anschnittseite,
-  optional Lagerdichte), stornierbar; das neueste gilt. Ist der Lagerort leer, laufen die Maße aus.
+  optional Lagerdichte), stornierbar; das neueste gilt. Ist der Lagerort leer, laufen die Maße aus. Der Silostock
+  beginnt mit der Einlagerung der ältesten Charge mit Bestand; Maße und Messungen zählen ab einem Tag davor.
 - Beim Einlagern in einen Lagerort mit gültigen Maßen fragt die App „Maße anpassen?“ (Stock wird länger oder höher).
 - Umstellung: Maße am Lagerort werden zu `silo.dimensioned`, gültig ab der ältesten Charge mit Bestand; gespeicherte
   Messungen bleiben am Lagerort.

@@ -103,3 +103,102 @@ test('validateSiloMeasurement: Restlänge zwischen 0 und Silolänge, Datum nicht
   assert.equal(validateSiloMeasurement({ remainingLengthM: undefined, lengthM: 45, date: '2026-11-29', today: '2026-11-29' }).length, 1);
   assert.equal(validateSiloMeasurement({ remainingLengthM: 30, lengthM: 45, date: '2026-11-30', today: '2026-11-29' }).length, 1);
 });
+
+import { sectionArea, bagSectionArea, siloStock, siloDimensions, currentSiloGeometry } from '../src/core/index.js';
+
+test('Querschnitte: Kammer, Haufen, überfüllt, Schlauch, Fläche; Wölbung als Parabelsegment', () => {
+  // Kammer 10 m breit, 2,5 m an der Wand, 30 cm Wölbung
+  close(sectionArea({ lengthM: 1, widthM: 10, crownM: 0.3 }, 2.5), 25 + (2 / 3) * 10 * 0.3);
+  close(sectionArea({ lengthM: 1, section: 'chamber', widthM: 10 }, 0), 0);
+  // Freier Haufen: unten 12 m, oben 6 m, 2 m an der Schulter, 50 cm Wölbung
+  close(sectionArea({ lengthM: 1, section: 'heap', widthM: 12, topWidthM: 6, crownM: 0.5 }, 2), 18 + 2);
+  // Überfüllt: Wand 2 m, Kammer 10 m, oben 8 m bei 3 m Schulterhöhe, 40 cm Wölbung
+  const over = { lengthM: 1, section: 'overfilled', widthM: 10, wallHeightM: 2, topWidthM: 8, crownM: 0.4 };
+  close(sectionArea(over, 3), 20 + 9 + (2 / 3) * 8 * 0.4);
+  close(sectionArea(over, 1.5), 15 + (2 / 3) * 10 * 0.4); // unter der Wandhöhe wie Kammer
+  // Schlauch: ohne Höhe Kreis; flach liegend Ellipse mit gleichem Umfang (kleinere Fläche, breiter)
+  close(bagSectionArea(2.7), Math.PI * 2.7 * 2.7 / 4);
+  const flat = bagSectionArea(2.7, 2.2);
+  assert.ok(flat < Math.PI * 2.7 * 2.7 / 4 && flat > 4.5, `Ellipse ${flat}`);
+  close(sectionArea({ lengthM: 1, section: 'bag', diameterM: 2.7, bagHeightM: 2.2 }, 0), flat);
+  close(sectionArea({ lengthM: 1, section: 'area', areaM2: 7.5 }, 0), 7.5);
+});
+
+test('siloVolume mit Querschnitt: Schlauch und Fläche gleich über die Länge, Haufen über das Höhenprofil', () => {
+  close(siloVolume({ lengthM: 60, section: 'bag', diameterM: 2.7 }), 60 * Math.PI * 2.7 * 2.7 / 4);
+  close(siloVolume({ lengthM: 60, section: 'area', areaM2: 5, faceAt: 'start' }, 50, 60), 50);
+  close(siloVolume({ lengthM: 20, section: 'heap', widthM: 12, topWidthM: 6, crownM: 0.5, heights: [{ fromM: 0, toM: 20, heightM: 2 }] }), 20 * 20);
+});
+
+test('validateSiloGeometry je Querschnitt', () => {
+  assert.deepEqual(validateSiloGeometry({ lengthM: 60, section: 'bag', diameterM: 2.7 }), []);
+  assert.match(validateSiloGeometry({ lengthM: 60, section: 'bag' }).join(), /Durchmesser/);
+  assert.match(validateSiloGeometry({ lengthM: 60, section: 'bag', diameterM: 2.7, bagHeightM: 3 }).join(), /Höhe des Schlauchs/);
+  assert.match(validateSiloGeometry({ lengthM: 60, section: 'area' }).join(), /Querschnittsfläche/);
+  const heights = [{ fromM: 0, toM: 20, heightM: 2 }];
+  assert.deepEqual(validateSiloGeometry({ lengthM: 20, section: 'heap', widthM: 12, topWidthM: 6, crownM: 0.5, heights }), []);
+  assert.match(validateSiloGeometry({ lengthM: 20, section: 'heap', widthM: 12, topWidthM: 14, heights }).join(), /Breite oben/);
+  assert.match(validateSiloGeometry({ lengthM: 20, section: 'overfilled', widthM: 10, topWidthM: 8, heights }).join(), /Wandhöhe/);
+  assert.match(validateSiloGeometry({ lengthM: 20, widthM: 10, crownM: -0.1, heights }).join(), /Wölbung/);
+  assert.match(validateSiloGeometry({ lengthM: 20, section: 'egg', heights }).join(), /Querschnitt/);
+});
+
+const ev = (id, type, at, payload, recordedAt = at) => makeEvent({ id, type, deviceId: 'd', occurredAt: at, recordedAt, payload });
+const geo = (lengthM) => ({ lengthM, widthM: 10, heights: [{ fromM: 0, toM: lengthM, heightM: 2.5 }] });
+
+test('siloStock: Chargen mit Bestand, Beginn mit der ältesten; leeres Lager ohne Silostock', () => {
+  const stock = { batches: {
+    rest: { storageId: 's1', storedAt: '2025-06-01T08:00:00.000Z', remainingFmKg: 20000, empty: false },
+    neu: { storageId: 's1', storedAt: '2026-05-20T08:00:00.000Z', remainingFmKg: 400000, empty: false },
+    alt: { storageId: 's1', storedAt: '2024-06-01T08:00:00.000Z', remainingFmKg: 0, empty: true },
+    anders: { storageId: 's2', storedAt: '2023-01-01T08:00:00.000Z', remainingFmKg: 9000, empty: false },
+  } };
+  assert.deepEqual(siloStock(stock, 's1'), { startAt: '2025-06-01T08:00:00.000Z', batchIds: ['rest', 'neu'] });
+  assert.equal(siloStock(stock, 's3'), null);
+});
+
+test('currentSiloGeometry: neueste Maße seit Beginn des Silostocks, laufen aus, wenn das Lager leer war; alte Maße als Umstellung', () => {
+  const storage = { id: 's1', geometry: geo(30) };
+  const full = { batches: { b1: { storageId: 's1', storedAt: '2026-05-20T08:00:00.000Z', remainingFmKg: 400000, empty: false } } };
+  // Ohne Ereignis gelten die alten Maße am Lagerort ab dem Beginn des Silostocks
+  const legacy = currentSiloGeometry({ events: [], stock: full, storage });
+  assert.equal(legacy?.geometry?.lengthM, 30);
+  assert.equal(legacy?.validFrom, '2026-05-20T08:00:00.000Z');
+  // Maße als Ereignis gehen vor; das neueste gilt, stornierte nicht; am Vortag erfasst zählt mit
+  const events = [
+    ev('d0', 'silo.dimensioned', '2025-05-01T08:00:00.000Z', { storageId: 's1', geometry: geo(10) }), // voriger Silostock
+    ev('d1', 'silo.dimensioned', '2026-05-19T18:00:00.000Z', { storageId: 's1', geometry: geo(40) }),
+    ev('d2', 'silo.dimensioned', '2026-06-01T08:00:00.000Z', { storageId: 's1', geometry: geo(42) }),
+    ev('v', 'entry.voided', '2026-06-02T08:00:00.000Z', { eventId: 'd2' }),
+    ev('x', 'silo.dimensioned', '2026-07-01T08:00:00.000Z', { storageId: 's2', geometry: geo(5) }),
+  ];
+  assert.deepEqual(siloDimensions(events, 's1').map((d) => d.id), ['d0', 'd1']);
+  const c = currentSiloGeometry({ events, stock: full, storage });
+  assert.equal(c?.geometry?.lengthM, 40);
+  assert.equal(c?.dimensionId, 'd1');
+  assert.deepEqual(c?.batchIds, ['b1']);
+  // Nur Maße eines früheren Silostocks: keine gültigen Maße, auch nicht die alten am Lagerort
+  const none = currentSiloGeometry({ events: events.slice(0, 1), stock: full, storage });
+  assert.equal(none?.geometry, null);
+  // Leeres Lager: kein Silostock
+  assert.equal(currentSiloGeometry({ events, stock: { batches: {} }, storage }), null);
+});
+
+test('siloMeasurements mit Beginn des Silostocks: nur Messungen des aktuellen Silostocks', () => {
+  const m = (id, at) => ev(id, 'silo.measured', at, { storageId: 's1', remainingLengthM: 10 });
+  const events = [m('alt', '2026-03-01T08:00:00.000Z'), m('vortag', '2026-05-19T18:00:00.000Z'), m('neu', '2026-06-01T08:00:00.000Z')];
+  assert.deepEqual(siloMeasurements(events, 's1', '2026-05-20T08:00:00.000Z').map((x) => x.id), ['vortag', 'neu']);
+});
+
+test('siloCheckFor mit batchIds: eingelagerte TM nur aus dem aktuellen Silostock', async () => {
+  const { siloCheckFor } = await import('../src/core/index.js');
+  const storage = { id: 's1', geometry: geo(40) };
+  const stock = {
+    storages: { s1: { remainingFmKg: 200000, remainingDmKg: 60000 } },
+    batches: { b1: { storageId: 's1', feedId: 'gras', storedFmKg: 500000, remainingFmKg: 200000 }, alt: { storageId: 's1', feedId: 'gras', storedFmKg: 300000, remainingFmKg: 0 } },
+  };
+  const all = siloCheckFor({ stock, storage, feeds: { gras: { dmFraction: 0.3 } }, remainingLengthM: 20 });
+  close(all.densityKgDmPerM3, 240);
+  const cur = siloCheckFor({ stock, storage, feeds: { gras: { dmFraction: 0.3 } }, remainingLengthM: 20, batchIds: ['b1'] });
+  close(cur.densityKgDmPerM3, 150);
+});

@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.60.0', date: '2026-12-02', items: [
+    'Silomaße gehören jetzt zum Silostock, nicht mehr zum Lagerort: Sie gelten für alles, was gerade im Silo liegt, und laufen aus, wenn das Silo leer ist. Vorhandene Maße gelten weiter für den jetzigen Inhalt.',
+    'Neue Lagerarten „Freier Haufen“ und „Siloschlauch“. Die Eingabe der Maße mit Querschnitt (Kammer, Haufen, überfüllte Kammer, Schlauch) folgt im nächsten Schritt.',
+    'Die Lagerdichte aus dem Verbrauch rechnet nur noch mit Messungen des jetzigen Silostocks.',
+  ] },
   { version: '0.59.0', date: '2026-12-02', items: [
     'Restfutter-Regelung: In der Ration lässt sich „Zuschlag nach Resten anpassen“ einschalten. Der Zuschlag der Ration ist dann das Ziel; beim Start passt die App ihn an die Reste der letzten Fütterungen an (z. B. Ziel 2 %, 4 % Rest → Zuschlag 0 %). Beim Beladen steht „Zuschlag … (Ziel …, angepasst nach Resten)“.',
     'Wer den Zuschlag beim Start von Hand ändert, verschiebt damit das Ziel für diese Fütterung; die Anpassung bleibt an.',

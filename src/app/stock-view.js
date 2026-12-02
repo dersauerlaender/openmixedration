@@ -11,6 +11,8 @@ import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format
 
 export const STORAGE_KINDS = /** @type {const} */ ([
   { key: 'bunker', label: 'Fahrsilo' },
+  { key: 'heap', label: 'Freier Haufen' },
+  { key: 'bag', label: 'Siloschlauch' },
   { key: 'bales', label: 'Ballenlager' },
   { key: 'tower', label: 'Hochsilo' },
   { key: 'hall', label: 'Halle / Flachlager' },
@@ -94,7 +96,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, siloIds = new Set()) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -132,7 +134,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
       ${dmLines(batches, st, master, dmInfo)}
-      ${st.geometry ? `<button class="link" data-action="silo-check" data-id="${esc(st.id)}">Restmenge aus Restlänge prüfen</button>` : ''}
+      ${siloIds.has(st.id) ? `<button class="link" data-action="silo-check" data-id="${esc(st.id)}">Restmenge aus Restlänge prüfen</button>` : ''}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
