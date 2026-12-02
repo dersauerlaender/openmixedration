@@ -3,6 +3,14 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.59.0', date: '2026-12-02', items: [
+    'Restfutter-Regelung: In der Ration lässt sich „Zuschlag nach Resten anpassen“ einschalten. Der Zuschlag der Ration ist dann das Ziel; beim Start passt die App ihn an die Reste der letzten Fütterungen an (z. B. Ziel 2 %, 4 % Rest → Zuschlag 0 %). Beim Beladen steht „Zuschlag … (Ziel …, angepasst nach Resten)“.',
+    'Wer den Zuschlag beim Start von Hand ändert, verschiebt damit das Ziel für diese Fütterung; die Anpassung bleibt an.',
+    'Liegt der angepasste Zuschlag mehrere Fütterungen in Folge deutlich neben dem Ziel, schlägt der Startbildschirm vor, die Ration anzupassen.',
+    'Mitgefütterte Gruppen haben in der Ration einen eigenen Restfutter-Zuschlag und können ihn ebenfalls nach Resten anpassen. Ohne Anpassung steht beim nächsten Start wieder der zuletzt gefütterte Zuschlag.',
+    '„Keine Reste“ wird jetzt mit der Fütterung gespeichert.',
+    'Einstellungen → Grenzwerte: neuer Abschnitt Restfutter-Regelung (Fütterungen für das Mittel, größte Änderung je Fütterung, wann eine Rationsanpassung vorgeschlagen wird).',
+  ] },
   { version: '0.58.1', date: '2026-12-01', items: [
     'Eine Beladung oder Entladung, die seit über 30 Minuten ohne Eingabe offen ist, zeigt oben „Fütterung von … Uhr noch nicht gespeichert“.',
   ] },
