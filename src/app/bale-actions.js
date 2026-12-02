@@ -4,6 +4,7 @@
 import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan } from '../core/index.js';
 import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
+import { saveMasterData } from './masterdata-actions.js';
 import { uuidv7 } from './ids.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
@@ -175,6 +176,11 @@ export async function saveBaleFeeding() {
     if (trough) payload.trough = trough;
     await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
     for (const l of lines) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
+    // Geänderte Tierzahl in die Stammdaten der Gruppe übernehmen (wie bei der Mischration)
+    for (const g of groups) {
+      const before = state.master.feedGroup[g.groupId];
+      if (before && Number.isFinite(g.animalCount) && before.animalCount !== g.animalCount) await saveMasterData('feedGroup', before, { ...before, animalCount: g.animalCount });
+    }
     await reloadEvents();
     const fed = lines.reduce((x, l) => x + l.count, 0);
     update(() => { state.message = `${String(fed).replace('.', ',')} Ballen vorgelegt (${groups.map((g) => g.groupName).join(', ')}).`; goBack(); });

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.65.1', date: '2026-12-02', items: [
+    'Korrigiert: Eine geänderte Tierzahl bei der Ballenvorlage wird jetzt wie bei der Mischration für die Gruppe gespeichert und beim nächsten Mal vorgeschlagen.',
+  ] },
   { version: '0.65.0', date: '2026-12-02', items: [
     'Zuschlag nach Resten: Wird der Zuschlag von Hand um mehr als den größten Schritt der Regelung geändert (Vorgabe 2 Punkte), kommt ein Hinweis: für einmalig mehr oder weniger lieber die Fütterungszeit anpassen (z. B. 26 h statt 24 h), für dauerhaft die Ration.',
   ] },
