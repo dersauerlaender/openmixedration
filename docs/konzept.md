@@ -445,19 +445,55 @@ Hinweis: ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung�
 6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Keine automatische Änderung des
 TS-Gehalts. Später: eigene Station (Ecowitt, AWEKAS, Weather Underground), einstellbare Schwellen, Vorschläge.
 
-**Silomaße und Restmenge** (Stand 29.11.2026): Fahrsilos optional mit Länge, Breite und Höhen, entweder als
-Abschnitte (von–bis ab Siloanfang, die Höhe gilt im Abschnitt als Mittelwert; lückenlos von 0 bis zur Länge) oder
-als Messpunkte (bei x m; dazwischen linear, vor dem ersten und nach dem letzten Punkt gleichbleibend). Dazu die
-Anschnittseite (Anfang oder Ende) und optional die Lagerdichte in kg TM/m³; ohne Angabe gilt eingelagerte TM ÷
-Volumen des ganzen Silos (nur richtig, wenn voll eingelagert). „Restmenge aus Restlänge prüfen“: Restlänge vom
-Anschnitt bis zum Siloende messen → Restvolumen × Dichte = Rest-TM, über den TS-Gehalt des Bestands in FM, mit
-Abweichung zum Bestand der App. Bei einer Charge im Silo lässt sich das Ergebnis als Inventur übernehmen.
-Messungen lassen sich mit Datum speichern (Ereignis `silo.measured`, stornierbar). Zwischen zwei Messungen ergibt
-die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der Lagerrechnung; Inventuren zählen nicht)
-geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt und gesamt von der ersten bis zur
-letzten Messung. Als Anfang dient z. B. die ganze Silolänge am Tag des Anschnitts. Reihenfolge der Dichte für die
-Restmenge: aus dem Verbrauch (gesamt), sonst eingetragen, sonst aus der Einlagerung.
-Später: Vorschub (cm/Tag), Darstellung z. B. auf einem Luftbild.
+**Silomaße und Restmenge** (Stand 02.12.2026, ersetzt den Stand vom 29.11.2026)
+
+*Silostock statt Maße am Lagerort.* Fest ist bei einer Kammer nur die Breite, bei freien Haufen nicht einmal die.
+Die Maße gehören deshalb nicht in die Stammdaten, sondern zum **Silostock**: allem, was ab dem ersten Einlagern in
+den leeren Lagerort darin liegt, bis er wieder leer ist. Jede Kammer gibt es nur einmal; ein Rest und neue Silage
+darauf oder davor sind ein Haufen. Die Maße gelten für alle Chargen mit Bestand im Lagerort zusammen (auch bei
+mehreren Futtermitteln). Ein eigenes Stock-Objekt gibt es nicht.
+- Stammdaten des Lagerorts: optional Kammerbreite und Wandhöhe (Vorschläge für die Maße). Maße möglich bei Fahrsilo,
+  freiem Haufen und Siloschlauch (Arten des Lagerorts).
+- Maße sind ein Ereignis `silo.dimensioned` (Lagerort, „gilt ab“, Querschnitt, Länge, Höhenprofil, Anschnittseite,
+  optional Lagerdichte), stornierbar; das neueste gilt. Ist der Lagerort leer, laufen die Maße aus.
+- Beim Einlagern in einen Lagerort mit gültigen Maßen fragt die App „Maße anpassen?“ (Stock wird länger oder höher).
+- Umstellung: Maße am Lagerort werden zu `silo.dimensioned`, gültig ab der ältesten Charge mit Bestand; gespeicherte
+  Messungen bleiben am Lagerort.
+
+*Länge und Höhenprofil* wie bisher: Abschnitte (von–bis ab Siloanfang, die Höhe gilt im Abschnitt als Mittelwert;
+lückenlos von 0 bis zur Länge) oder Messpunkte (bei x m; dazwischen linear, vor dem ersten und nach dem letzten Punkt
+gleichbleibend). Gemessen wird die Höhe an der Wand bzw. der Schulter; die Wölbung kommt als ein Wert für den ganzen
+Stock obendrauf.
+
+*Querschnitte* (Auswahl über kleine 2D-Grafiken; im Formular eine Bemaßungsskizze mit den Feldern). Fläche je Stelle
+aus Rechteck bzw. Trapez plus Wölbung als Parabelsegment (⅔ × Breite oben × Wölbung):
+1. **Kammer** (Standard): Breite (Vorschlag Kammerbreite), Wölbung in cm.
+2. **Freier Haufen**: Breite unten, Breite oben (an der Schulter), Wölbung; abgerundete Seiten über schmale Breite oben
+   und große Wölbung. Wie gut sich die Maße am Haufen nehmen lassen, ist noch zu prüfen.
+3. **Kammer überfüllt**: bis zur Wandhöhe wie Kammer, darüber wie freier Haufen (Breite oben, Wölbung).
+4. **Siloschlauch**: Nenndurchmesser und gemessene Höhe des liegenden Schlauchs; Querschnitt als Ellipse mit dem
+   Umfang des Schlauchs, ohne Höhe als Kreis. Schnellwahl der Durchmesser später.
+5. **Fläche direkt** in m² für alles andere.
+
+*Restmenge prüfen und Dichte* wie bisher: Restlänge vom Anschnitt bis zum Siloende messen → Restvolumen × Dichte =
+Rest-TM, über den TS-Gehalt des Bestands in FM, mit Abweichung zum Bestand der App. Bei einer Charge im Silo lässt
+sich das Ergebnis als Inventur übernehmen. Messungen mit Datum speichern (Ereignis `silo.measured`, stornierbar).
+Zwischen zwei Messungen ergibt die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der
+Lagerrechnung; Inventuren zählen nicht) geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt
+und gesamt; es zählen nur Messungen des aktuellen Silostocks. Als Anfang dient z. B. die ganze Silolänge am Tag des
+Anschnitts. Reihenfolge der Dichte: aus dem Verbrauch (gesamt), sonst eingetragen, sonst eingelagerte TM ÷ Volumen
+des ganzen Stocks (nur richtig, wenn voll eingelagert).
+
+*Virtuelle Anschnittkante:* Aus dem Bestand an TM des Silostocks und der Dichte ergibt sich das Restvolumen, daraus
+rückwärts über das Höhenprofil die Restlänge. Angezeigt: Kante bei x m ab Siloanfang, Restlänge in m, Restvolumen und
+Vorschub in cm/Tag (Entnahmen der letzten 7 Tage wie bei der Reichweite, umgerechnet über das Profil an der Kante).
+Ohne Messung im aktuellen Stock ist die Kante als „geschätzt“ markiert, mit Herkunft der Dichte. Die
+**Reichweitenübersicht** zeigt je Lagerort mit Maßen Restlänge und Vorschub.
+
+*Darstellung:* Längsschnitt (SVG) mit Höhenprofil, Rest gefüllt, entnommener Teil hell, virtuelle Kante gestrichelt
+mit Restlänge, zuletzt gemessene Kante durchgezogen mit Datum, Anschnittseite markiert; daneben der Querschnitt als
+kleine Grafik. Antippen öffnet „Nachmessen“ (Restlänge eingeben, Abweichung in m und t, Messung speichern).
+Später: Darstellung auf einem Luftbild.
 
 **Mischlager:** Ein Lager mit Entnahme „zusammen“ steht in Rationen als eigene Position
 („Fahrsilo 3 (Gras 1. Schnitt + Maissilage)“). Anteile = Verhältnis
