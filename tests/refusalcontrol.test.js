@@ -1,7 +1,7 @@
 // Restfutter-Regelung: Zuschlag beim Start aus den Resten der letzten Mischfütterungen der Gruppe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -20,7 +20,11 @@ function feeding(d, allowance, extra = {}) {
   return makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: at(d), recordedAt: at(d), payload: p });
 }
 /** Angabe zu den Resten der vorigen Fütterung (entnommen und verworfen, oder „Keine Reste“) */
-const rest = (prev, dmKg) => (dmKg > 0 ? { previousFeedingId: prev.id, fmKg: dmKg / 0.4, dmKg, action: 'discard', weighed: false, dmFraction: 0.4 } : { previousFeedingId: prev.id, fmKg: 0, dmKg: 0, none: true });
+const rest = (prev, dmKg) => (dmKg > 0 ? { previousFeedingId: prev.id, fmKg: dmKg / 0.4, dmKg, action: 'discard', weighed: false, dmFraction: 0.4 } : troughNoneEntry({ previousFeedingId: prev.id }));
+
+test('troughNoneEntry: „Keine Reste“ mit Bezug zur vorigen Fütterung, ohne Menge', () => {
+  assert.deepEqual(troughNoneEntry({ previousFeedingId: 'f1' }), { previousFeedingId: 'f1', fmKg: 0, dmKg: 0, none: true });
+});
 
 test('ohne Fütterung mit Reste-Angabe gilt das Ziel', () => {
   assert.deepEqual(adjustedAllowance([], { groupId: 'g-lakt', target: 0.02, settings }), { allowance: 0.02, target: 0.02, adjusted: false, feedings: 0 });

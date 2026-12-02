@@ -59,6 +59,7 @@ import {
   isBaleRation,
   baleRestQuestion,
   negligibleRest,
+  troughNoneEntry,
   stepTargets,
   masterDataConflicts,
   feedRanges,
@@ -1005,7 +1006,7 @@ function renderSummary(e, targets, opts = {}) {
         <tbody>${rows}</tbody>
       </table>
       ${act?.carriedOver?.length ? `<p class="muted small">Dazu ${act.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}, nicht in den Zahlen oben.</p>` : ''}
-      ${[...(act?.trough ? [{ ...act.trough, groupName: act.groupName }] : []), ...(act?.coTroughs ?? [])].map((/** @type {any} */ t) => `<p class="muted small">Futterreste ${esc(t.groupName ?? '')}: ${formatKg(t.fmKg)} ${t.weighed ? 'gewogen' : 'geschätzt'}, ${t.action === 'leave' ? 'im Trog gelassen; das Soll ist anteilig gekürzt' : t.action === 'store' ? 'ins Zwischenlager' : t.action === 'transfer' ? `an ${esc(state.master.feedGroup[t.targetGroupId]?.name ?? 'andere Gruppe')}` : 'verworfen'}.</p>`).join('')}
+      ${[...(act?.trough ? [{ ...act.trough, groupName: act.groupName }] : []), ...(act?.coTroughs ?? [])].filter((/** @type {any} */ t) => t.fmKg > 0).map((/** @type {any} */ t) => `<p class="muted small">Futterreste ${esc(t.groupName ?? '')}: ${formatKg(t.fmKg)} ${t.weighed ? 'gewogen' : 'geschätzt'}, ${t.action === 'leave' ? 'im Trog gelassen; das Soll ist anteilig gekürzt' : t.action === 'store' ? 'ins Zwischenlager' : t.action === 'transfer' ? `an ${esc(state.master.feedGroup[t.targetGroupId]?.name ?? 'andere Gruppe')}` : 'verworfen'}.</p>`).join('')}
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
         <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${shareNote}</span></div>
       <div class="totals">
@@ -1319,19 +1320,20 @@ function handle(el) {
     case 'trough-confirm': {
       const v = /** @type {any} */ (state.view);
       if (v?.kind !== 'trough') return;
+      // „Keine Reste“ wird mitgespeichert (Restfutter-Regelung zählt es als 0)
       /** @type {any} */
-      let result = null;
+      let result = troughNoneEntry(v.question);
       if (!(action === 'trough-none' || (v.draft.fmKg === 0 && !v.draft.action))) {
         const entry = troughEntry(v.question, { fmKg: v.draft.fmKg, weighed: !!v.draft.weighed, action: v.draft.action, storageId: v.draft.storageId, targetGroupId: v.draft.targetGroupId });
         // Unter 1 % des Gefütterten: nichts Essbares mehr, zählt als keine Reste
         if (!negligibleRest(v.question, v.draft.fmKg)) {
           const problems = validateTroughEntry(entry, { storages: state.master.storage, groups: state.master.feedGroup, groupId: v.groupId });
           if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-          result = entry.fmKg > 0 ? entry : null;
+          if (entry.fmKg > 0) result = entry;
         }
       }
       if (v.groupId === state.setup.groupId) state.setup.trough = result;
-      else (state.setup.coTroughs ??= {})[v.groupId] = result ? { groupId: v.groupId, groupName: state.master.feedGroup[v.groupId]?.name, ...result } : null;
+      else (state.setup.coTroughs ??= {})[v.groupId] = { groupId: v.groupId, groupName: state.master.feedGroup[v.groupId]?.name, ...result };
       return askNextTrough();
     }
     // Reste: auf der Trog-Seite im Entwurf selbst, im Ballenformular unter draft.rest

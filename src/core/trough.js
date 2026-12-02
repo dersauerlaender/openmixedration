@@ -115,6 +115,15 @@ export function troughEntry(q, input) {
 }
 
 /**
+ * Angabe „Keine Reste“ für payload.trough der neuen Fütterung: hält fest, dass nach Resten gefragt wurde (zählt bei
+ * der Restfutter-Regelung als 0), ohne Menge und ohne Entscheidung.
+ * @param {{previousFeedingId:string}} q
+ */
+export function troughNoneEntry(q) {
+  return { previousFeedingId: q.previousFeedingId, fmKg: 0, dmKg: 0, none: true };
+}
+
+/**
  * Prüft die Angabe. Leere Liste = in Ordnung.
  * @param {any} t @param {{storages: Record<string, {kind?:string, archived?:boolean}>, groups?: Record<string, {archived?:boolean}>, groupId?:string}} context
  */
