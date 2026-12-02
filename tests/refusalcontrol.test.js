@@ -1,7 +1,7 @@
 // Restfutter-Regelung: Zuschlag beim Start aus den Resten der letzten Mischfütterungen der Gruppe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry, coGroupAllowance, lastFeedingAllowance } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -127,4 +127,35 @@ test('Vorschlag zur Rationsanpassung: M Fütterungen in Folge mehr als X Punkte 
   assert.equal(q([feeding(6, -0.04), feeding(7, -0.03), feeding(8, -0.07)]), null);
   assert.equal(q([feeding(9, 0.09), feeding(10, -0.06), feeding(11, 0.09)]), null);
   close(q([feeding(12, 0.08), feeding(13, 0.09), feeding(14, 0.10)]).allowance, 0.10);
+});
+
+test('Änderung von Hand verschiebt das Ziel, die Regelung bleibt an', () => {
+  const f1 = feeding(1, 0.02);
+  const f2 = feeding(2, 0.02, { payload: { trough: rest(f1, 40) } });
+  // angepasst 0 %, von Hand +5 Punkte → 5 %, Ziel 7 %
+  const a = adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings, offset: 0.05 });
+  close(a.allowance, 0.05);
+  close(a.target, 0.07);
+  assert.equal(a.adjusted, true);
+  // Ohne Reste-Angabe: Ziel plus Verschiebung
+  close(adjustedAllowance([], { groupId: 'g-lakt', target: 0.02, settings, offset: -0.01 }).allowance, 0.01);
+});
+
+test('Mitgefütterte Gruppe: eigenes Ziel, ohne Regelung wird der Zuschlag mitgeschleift', () => {
+  const groups = [{ groupId: 'g-lakt', animalCount: 60, refusalAllowance: 0.02, targetFmKg: 1020 / 0.4 }, { groupId: 'g-kalb', animalCount: 10, refusalAllowance: 0.05, targetFmKg: 105 / 0.4 }];
+  const f1 = makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: at(1), recordedAt: at(1), payload: {
+    groupId: 'g-lakt', refusalAllowance: 0.02, groups, totals: { targetFmKg: 1125 / 0.4, targetDmKg: 1125, actualFmKg: 1125 / 0.4, actualDmKg: 1125 } } });
+  assert.equal(lastFeedingAllowance([f1], 'g-kalb'), 0.05);
+  assert.equal(lastFeedingAllowance([], 'g-kalb'), undefined);
+  // Ohne Fütterung: Ziel aus der Ration (Vorgabe 0)
+  assert.deepEqual(coGroupAllowance([], { groupId: 'g-kalb', coGroup: {}, settings }), { allowance: 0, target: 0, adjusted: false });
+  assert.equal(coGroupAllowance([], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0.03 }, settings }).allowance, 0.03);
+  // Gestern um 5 % erhöht: steht heute wieder; von Hand geändert gilt das
+  assert.equal(coGroupAllowance([f1], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0 }, settings }).allowance, 0.05);
+  assert.equal(coGroupAllowance([f1], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0 }, saved: { refusalAllowance: 0.01 }, settings }).allowance, 0.01);
+  // Mit Regelung: „Keine Reste“ gerade erfasst → gefressen 1,05 je Basis 100 → 1,05 × 1,00 − 1 = 5 %, Schritt um 5 % ±2 → 5 %
+  const r = coGroupAllowance([f1], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0, adjustAllowance: true }, settings, pending: [rest(f1, 0)] });
+  assert.equal(r.adjusted, true);
+  close(r.allowance, 0.05);
+  close(coGroupAllowance([f1], { groupId: 'g-kalb', coGroup: { refusalAllowance: 0, adjustAllowance: true }, saved: { refusalOffset: 0.01 }, settings, pending: [rest(f1, 0)] }).allowance, 0.06);
 });

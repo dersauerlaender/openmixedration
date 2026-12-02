@@ -56,6 +56,9 @@ export function validateRation(ration, feedsById, groupsById, categoriesById = {
   for (const g of /** @type {any} */ (ration).coGroups ?? []) {
     if (g.groupId === ration.groupId) problems.push('Die Hauptgruppe kann nicht zusätzlich mitgefüttert werden.');
     else if (groupsById[g.groupId] && !(g.dmKgPerAnimal > 0)) problems.push(`${groupsById[g.groupId].name}: Bitte die Menge der Mischung je Tag angeben.`);
+    if (groupsById[g.groupId] && g.refusalAllowance !== undefined && !(g.refusalAllowance >= 0 && g.refusalAllowance < 1)) {
+      problems.push(`${groupsById[g.groupId].name}: Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.`);
+    }
   }
   if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) problems.push('Bitte ein Datum für „Gültig ab“ eingeben.');
   // Ballen frei: keine Positionen und keine Beladung, nur erlaubte Futtermittel bzw. Kategorien

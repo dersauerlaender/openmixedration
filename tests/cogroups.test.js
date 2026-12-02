@@ -81,6 +81,9 @@ test('Ration prüfen: mitgefütterte Gruppe braucht eine Menge und muss existier
   assert.match(validateRation(missing, feeds, gs).join(), /Gruppe/);
   const twice = { ...withCoGroups(), coGroups: [{ groupId: 'g-lakt', dmKgPerAnimal: 1 }] };
   assert.match(validateRation(twice, feeds, gs).join(), /Hauptgruppe/);
+  const allowance = (x) => ({ ...withCoGroups(), coGroups: withCoGroups().coGroups.map((g, i) => (i === 0 ? { ...g, refusalAllowance: x } : g)) });
+  assert.deepEqual(validateRation(allowance(0.05), feeds, gs), []);
+  assert.match(validateRation(allowance(-0.01), feeds, gs).join(), /Restfutter-Zuschlag/);
 });
 
 test('Entladereihenfolge: gespeicherte Reihenfolge zuerst, neue Gruppen hinten; verschieben', () => {

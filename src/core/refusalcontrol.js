@@ -84,28 +84,51 @@ export function residueRecords(events, groupId, pending = []) {
   return out;
 }
 
+/** Zuletzt verwendeter Zuschlag der Gruppe (letzte Mischfütterung, an der sie beteiligt war), sonst undefined
+ * @param {import('./events.js').OmrEvent[]} events @param {string} groupId */
+export function lastFeedingAllowance(events, groupId) {
+  const last = [...effectiveFeedings(events)].reverse().find((f) => !f.payload.baleFeeding && involves(f.payload, groupId));
+  return last ? feedingAllowance(last.payload, groupId) : undefined;
+}
+
 /**
  * Zuschlag für die nächste Beladung der Gruppe. Mittel des Anteils gefressen der letzten N Fütterungen mit
  * Reste-Angabe; neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den Schritt anders als der Zuschlag der
- * letzten Fütterung der Gruppe. Ohne Fütterung mit Reste-Angabe gilt das Ziel.
+ * letzten Fütterung der Gruppe. Ohne Fütterung mit Reste-Angabe gilt das Ziel. Eine Änderung von Hand beim Start
+ * (offset) verschiebt das Ziel für diese Fütterung: Sie kommt zum angepassten Zuschlag dazu, die Regelung bleibt an.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{groupId:string, target:number, settings:{feedings:number, maxStep:number}, pending?:{previousFeedingId?:string, dmKg?:number}[]}} input
+ * @param {{groupId:string, target:number, settings:{feedings:number, maxStep:number}, pending?:{previousFeedingId?:string, dmKg?:number}[], offset?:number}} input
  *   pending: gerade erfasste, noch nicht gespeicherte Angaben zu Resten dieser Gruppe
- * @returns {{allowance:number, target:number, adjusted:boolean, feedings:number}}
+ * @returns {{allowance:number, target:number, adjusted:boolean, feedings:number}} target: Ziel inklusive Verschiebung
  */
-export function adjustedAllowance(events, { groupId, target, settings, pending }) {
+export function adjustedAllowance(events, { groupId, target, settings, pending, offset = 0 }) {
   const records = residueRecords(events, groupId, pending).slice(-Math.max(1, Math.floor(settings.feedings)));
-  if (!records.length) return { allowance: target, target, adjusted: false, feedings: 0 };
+  if (!records.length) return { allowance: Math.max(-0.5, target + offset), target: target + offset, adjusted: false, feedings: 0 };
   const mean = records.reduce((s, r) => s + r.eatenShare, 0) / records.length;
   let allowance = mean * (1 + target) - 1;
-  const last = [...effectiveFeedings(events)].reverse().find((f) => !f.payload.baleFeeding && involves(f.payload, groupId));
-  if (last) {
-    const prev = feedingAllowance(last.payload, groupId);
-    allowance = Math.min(prev + settings.maxStep, Math.max(prev - settings.maxStep, allowance));
-  }
+  const prev = lastFeedingAllowance(events, groupId);
+  if (prev !== undefined) allowance = Math.min(prev + settings.maxStep, Math.max(prev - settings.maxStep, allowance));
   // Untergrenze wie bei der Eingabe auf dem Startbildschirm
-  allowance = Math.max(-0.5, allowance);
-  return { allowance, target, adjusted: true, feedings: records.length };
+  allowance = Math.max(-0.5, allowance + offset);
+  return { allowance, target: target + offset, adjusted: true, feedings: records.length };
+}
+
+/**
+ * Zuschlag einer mitgefütterten Gruppe beim Start. Ziel ist der Zuschlag der Gruppe in der Ration (Vorgabe 0).
+ * Mit „Zuschlag nach Resten anpassen“ in der Ration wie bei der Hauptgruppe (Änderung von Hand verschiebt das Ziel),
+ * sonst wird er mitgeschleift: von Hand geändert, sonst der der letzten Fütterung der Gruppe, sonst das Ziel.
+ * @param {import('./events.js').OmrEvent[]} events
+ * @param {{groupId:string, coGroup?:{refusalAllowance?:number, adjustAllowance?:boolean}, saved?:{refusalAllowance?:number, refusalOffset?:number},
+ *   settings:{feedings:number, maxStep:number}, pending?:{previousFeedingId?:string, dmKg?:number}[]}} input
+ * @returns {{allowance:number, target:number, adjusted:boolean}}
+ */
+export function coGroupAllowance(events, { groupId, coGroup, saved, settings, pending }) {
+  const target = coGroup?.refusalAllowance ?? 0;
+  if (coGroup?.adjustAllowance) {
+    const a = adjustedAllowance(events, { groupId, target, settings, pending, offset: saved?.refusalOffset ?? 0 });
+    return { allowance: a.allowance, target: a.target, adjusted: true };
+  }
+  return { allowance: saved?.refusalAllowance ?? lastFeedingAllowance(events, groupId) ?? target, target, adjusted: false };
 }
 
 /**
