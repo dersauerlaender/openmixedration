@@ -11,6 +11,7 @@ test('Vorgaben wie bisher: 5 % unten und oben, Bewertung 1/3/5/7 %, Waage 5 kg, 
     load: { below: 0.05, above: 0.05 }, unload: { below: 0.05, above: 0.05 },
     grades: { excellent: 0.01, good: 0.03, fair: 0.05, poor: 0.07 }, scaleStepKg: 5, fineScaleLimitKg: 10,
     mixDm: { diff: 0.02, feedLimit: 0.6 },
+    refusalControl: { feedings: 3, maxStep: 0.02, suggestAbove: 0.05, suggestAfter: 3 },
   });
   // Fehlende Angaben aus den Vorgaben
   assert.deepEqual(normalizeThresholds({ load: { above: 0.08 } }).load, { below: 0.05, above: 0.08 });
@@ -24,6 +25,12 @@ test('validateThresholds: Bereiche und aufsteigende Bewertungsstufen', () => {
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, grades: { excellent: 0.03, good: 0.02, fair: 0.05, poor: 0.07 } }).length, 1);
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, scaleStepKg: 0 }).length, 1);
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, fineScaleLimitKg: -1 }).length, 1);
+  const rc = DEFAULT_THRESHOLDS.refusalControl;
+  assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, feedings: 0 } }).length, 1);
+  assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, feedings: 2.5 } }).length, 1);
+  assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, maxStep: 0 } }).length, 1);
+  assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, suggestAbove: 0.6 } }).length, 1);
+  assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, suggestAfter: 0 } }).length, 1);
 });
 
 test('classify mit getrennter unterer und oberer Grenze', () => {

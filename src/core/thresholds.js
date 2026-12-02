@@ -3,7 +3,8 @@
 
 /**
  * @typedef {{below:number, above:number}} Tolerance Anteil unter bzw. über dem Soll
- * @typedef {{load:Tolerance, unload:Tolerance, grades:{excellent:number, good:number, fair:number, poor:number}, scaleStepKg:number, fineScaleLimitKg:number, mixDm:{diff:number, feedLimit:number}}} Thresholds
+ * @typedef {{load:Tolerance, unload:Tolerance, grades:{excellent:number, good:number, fair:number, poor:number}, scaleStepKg:number, fineScaleLimitKg:number, mixDm:{diff:number, feedLimit:number}, refusalControl:RefusalControl}} Thresholds
+ * @typedef {{feedings:number, maxStep:number, suggestAbove:number, suggestAfter:number}} RefusalControl
  */
 
 /** @type {Readonly<Thresholds>} */
@@ -21,6 +22,9 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
   // TS der Mischung: weicht die Messung um mehr als diff (Prozentpunkte als Anteil) vom berechneten Wert ab, sollen die
   // Futtermittel der Fütterung mit TS unter feedLimit gemessen werden (Kraftfutter, Heu, Stroh ändern sich kaum)
   mixDm: Object.freeze({ diff: 0.02, feedLimit: 0.6 }),
+  // Restfutter-Regelung: Mittel über so viele Fütterungen, größte Änderung des Zuschlags je Fütterung (Anteil),
+  // Vorschlag zur Rationsanpassung ab so viel Abweichung vom Ziel (Anteil) bei so vielen Fütterungen in Folge
+  refusalControl: Object.freeze({ feedings: 3, maxStep: 0.02, suggestAbove: 0.05, suggestAfter: 3 }),
 });
 
 const num = (/** @type {any} */ x, /** @type {number} */ d) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -34,6 +38,10 @@ export function normalizeThresholds(t) {
     grades: { excellent: num(t?.grades?.excellent, d.grades.excellent), good: num(t?.grades?.good, d.grades.good), fair: num(t?.grades?.fair, d.grades.fair), poor: num(t?.grades?.poor, d.grades.poor) },
     scaleStepKg: num(t?.scaleStepKg, d.scaleStepKg), fineScaleLimitKg: num(t?.fineScaleLimitKg, d.fineScaleLimitKg),
     mixDm: { diff: num(t?.mixDm?.diff, d.mixDm.diff), feedLimit: num(t?.mixDm?.feedLimit, d.mixDm.feedLimit) },
+    refusalControl: {
+      feedings: num(t?.refusalControl?.feedings, d.refusalControl.feedings), maxStep: num(t?.refusalControl?.maxStep, d.refusalControl.maxStep),
+      suggestAbove: num(t?.refusalControl?.suggestAbove, d.refusalControl.suggestAbove), suggestAfter: num(t?.refusalControl?.suggestAfter, d.refusalControl.suggestAfter),
+    },
   };
 }
 
@@ -49,6 +57,12 @@ export function validateThresholds(t) {
   if (!(t.fineScaleLimitKg >= 0 && t.fineScaleLimitKg <= 200)) problems.push('Feinwaage: 0 bis 200 kg.');
   if (!(t.mixDm.diff > 0 && t.mixDm.diff <= 0.2)) problems.push('TS der Mischung: Abweichung über 0 bis 20 Prozentpunkte.');
   if (!(t.mixDm.feedLimit > 0 && t.mixDm.feedLimit <= 1)) problems.push('TS der Mischung: Grenze für Futtermittel über 0 bis 100 %.');
+  const rc = t.refusalControl;
+  const whole = (/** @type {number} */ x) => Number.isInteger(x) && x >= 1 && x <= 20;
+  if (!whole(rc.feedings)) problems.push('Restfutter-Regelung: Fütterungen für das Mittel 1 bis 20.');
+  if (!(rc.maxStep > 0 && rc.maxStep <= 0.2)) problems.push('Restfutter-Regelung: größte Änderung je Fütterung über 0 bis 20 Prozentpunkte.');
+  if (!(rc.suggestAbove > 0 && rc.suggestAbove <= 0.5)) problems.push('Restfutter-Regelung: Vorschlag ab über 0 bis 50 Prozentpunkten Abweichung.');
+  if (!whole(rc.suggestAfter)) problems.push('Restfutter-Regelung: Vorschlag nach 1 bis 20 Fütterungen in Folge.');
   return problems;
 }
 
