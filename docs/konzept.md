@@ -27,8 +27,26 @@ Fütterungszeitraum erhalten.
 **Futtergruppe:** Name, aktuelle Tierzahl. Später Tierkategorie und Leistungsstufe.
 
 **Ration:** gehört zu einer Gruppe, hat Startdatum (auch in der Zukunft) und Enddatum. Wird eine neue Ration mit
-Start angelegt, endet die bisherige automatisch am Vortag. Später: Übergangsphase über N Tage, in der die
-Ladeliste anteilig aus Ration A und B gemischt wird.
+Start angelegt, endet die bisherige automatisch am Vortag.
+
+**Geplant – Rationsübergang** (Stand 02.12.2026): Eine neue Ration B kann „Übergang über N Tage“ haben (Vorgabe 0 =
+sofort). Dann wird die Mischration in den ersten N Tagen ab Start von B anteilig aus der vorherigen Ration A derselben
+Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
+- Anteil B in Stufen je Kalendertag (Europe/Berlin): Tag k von N bekommt k ÷ (N + 1), ab Tag N + 1 voll B. Beispiel
+  N = 4: 20 / 40 / 60 / 80 %, dann 100 %. Der Anteil gilt für alle Fütterungen des Tages; maßgeblich ist der Start
+  der Beladung.
+- Nur geänderte Positionen werden gemischt: Positionen mit gleichem Futtermittel, gleicher Kategorie (gleiche
+  aktive Futtermittel, Min/Max) oder gleicher Baustein-Ration und gleicher Menge bleiben wie in B. Bei abweichender
+  Menge oder Positionen nur in A oder nur in B gilt Menge = (1 − Anteil) × A + Anteil × B (fehlende Position = 0),
+  verglichen in kg TM je Tier und Tag.
+- Beladereihenfolge aus B; Futtermittel nur aus A folgen direkt auf ihren Vorgänger aus A, sonst ans Ende.
+- Zufütterung (Kraftfutterstation, von Hand), Weide, Restfutter-Zuschlag, Standardabstand und Fütterungszeiten
+  gelten sofort aus B.
+- Beim Beladen steht z. B. „Übergang Tag 2 von 4: 40 % neue Ration“. Die Fütterung speichert Anteil und beide
+  Rationen.
+- Soll, Reichweite und Lagerprognose rechnen in den Übergangstagen mit der gemischten Menge.
+- Ein laufender Übergang lässt sich abbrechen (sofort voll B) oder in der Tageszahl ändern, als Korrektur der
+  Ration B. Schon gespeicherte Fütterungen bleiben unverändert.
 
 **Kategorie-Position:** Eine Rationsposition kann statt eines Futtermittels eine Futtermittelkategorie mit
 Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgelegten aktiven Futtermitteln
@@ -645,7 +663,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
 | Futtergruppe | Stammdaten | Name, Tierzahl |
 | Futtermittel | Stammdaten | Name, Kategorie, TS-Gehalt, Lagerführung, Standardpreis |
 | Futtermittelkategorie | Stammdaten | Name, übergeordnete Kategorie |
-| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge |
+| Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge, Übergang in Tagen |
 | Rationsposition | Stammdaten | Futtermittel, Kategorie mit aktiven Futtermitteln und Min/Max, oder Ration als Baustein; Menge mit Bezug |
 | Beladeschritt | Stammdaten | Position, Art (Laden, Anweisung, Zeit), Menge (fest, Bereich, Rest), Text, Zeitziele |
 | Silo | Stammdaten | Name, Art, Kapazität, wetteroffen, optional Maße (Länge, Breite, Höhen, Anschnitt, Dichte) |
