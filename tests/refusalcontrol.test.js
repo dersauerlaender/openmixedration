@@ -67,6 +67,20 @@ test('Mittel über die letzten N Fütterungen mit Reste-Angabe', () => {
   close(one.allowance, 1.02 * 1.02 - 1);
 });
 
+test('Gerade erfasste, noch nicht gespeicherte Angaben zählen mit', () => {
+  const f1 = feeding(1, 0.02);
+  const f2 = feeding(2, 0.02, { payload: { trough: rest(f1, 40) } });
+  // Beim Start der dritten Beladung: Reste von f2 gerade erfasst (60 kg TM entnommen)
+  const pending = [rest(f2, 60)];
+  const r = residueRecords([f1, f2], 'g-lakt', pending);
+  assert.equal(r.length, 2);
+  close(r[1].eatenShare, 0.96);
+  const a = adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 }, pending });
+  close(a.allowance, 0.97 * 1.02 - 1);
+  // „Keine Reste“ gerade erfasst
+  close(residueRecords([f1, f2], 'g-lakt', [rest(f2, 0)])[1].eatenShare, 1.02);
+});
+
 test('Schritt bezieht sich auf den Zuschlag der letzten Fütterung', () => {
   const f1 = feeding(1, 0.02);
   const f2 = feeding(2, 0.02, { payload: { trough: rest(f1, 120) } });

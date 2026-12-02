@@ -51,15 +51,24 @@ export function feedingBaseDmKg(p, groupId) {
 /**
  * Mischfütterungen der Gruppe mit erfasster Reste-Angabe (bei der Folgefütterung geschätzt, gewogen oder „Keine
  * Reste“), älteste zuerst, je mit Anteil gefressen = gefressen (TM-Aufnahme wie in der Auswertung) ÷ Basis-Soll.
+ * Noch nicht gespeicherte Angaben (beim Start der neuen Beladung gerade erfasst) kommen über pending dazu.
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId
+ * @param {{previousFeedingId?:string, dmKg?:number}[]} [pending] Angaben dieser Gruppe zur letzten Fütterung
  * @returns {{feedingId:string, at:string, eatenShare:number}[]}
  */
-export function residueRecords(events, groupId) {
+export function residueRecords(events, groupId, pending = []) {
   const feedings = effectiveFeedings(events).filter((f) => !f.payload.baleFeeding);
   /** Fütterungen, zu deren Resten diese Gruppe eine Angabe hat */
   const answered = new Set();
   for (const f of feedings) {
     for (const e of troughEntries(f.payload)) if (e.groupId === groupId && e.previousFeedingId) answered.add(e.previousFeedingId);
+  }
+  /** Reste aus noch nicht gespeicherten Angaben, je Fütterung @type {Record<string, number>} */
+  const pendingDm = {};
+  for (const e of pending) {
+    if (!e?.previousFeedingId) continue;
+    answered.add(e.previousFeedingId);
+    pendingDm[e.previousFeedingId] = (pendingDm[e.previousFeedingId] ?? 0) + Math.max(0, e.dmKg ?? 0);
   }
   const intake = feedingIntake(events);
   /** @type {{feedingId:string, at:string, eatenShare:number}[]} */
@@ -67,8 +76,9 @@ export function residueRecords(events, groupId) {
   for (const f of feedings) {
     if (!answered.has(f.event.id) || !involves(f.payload, groupId)) continue;
     const base = feedingBaseDmKg(f.payload, groupId);
-    const eaten = intake[f.event.id]?.byGroup[groupId]?.intakeDmKg;
-    if (!(base > 0) || eaten === undefined) continue;
+    const intakeDm = intake[f.event.id]?.byGroup[groupId]?.intakeDmKg;
+    if (!(base > 0) || intakeDm === undefined) continue;
+    const eaten = Math.max(0, intakeDm - (pendingDm[f.event.id] ?? 0));
     out.push({ feedingId: f.event.id, at: f.occurredAt, eatenShare: eaten / base });
   }
   return out;
@@ -79,11 +89,12 @@ export function residueRecords(events, groupId) {
  * Reste-Angabe; neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den Schritt anders als der Zuschlag der
  * letzten Fütterung der Gruppe. Ohne Fütterung mit Reste-Angabe gilt das Ziel.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{groupId:string, target:number, settings:{feedings:number, maxStep:number}}} input
+ * @param {{groupId:string, target:number, settings:{feedings:number, maxStep:number}, pending?:{previousFeedingId?:string, dmKg?:number}[]}} input
+ *   pending: gerade erfasste, noch nicht gespeicherte Angaben zu Resten dieser Gruppe
  * @returns {{allowance:number, target:number, adjusted:boolean, feedings:number}}
  */
-export function adjustedAllowance(events, { groupId, target, settings }) {
-  const records = residueRecords(events, groupId).slice(-Math.max(1, Math.floor(settings.feedings)));
+export function adjustedAllowance(events, { groupId, target, settings, pending }) {
+  const records = residueRecords(events, groupId, pending).slice(-Math.max(1, Math.floor(settings.feedings)));
   if (!records.length) return { allowance: target, target, adjusted: false, feedings: 0 };
   const mean = records.reduce((s, r) => s + r.eatenShare, 0) / records.length;
   let allowance = mean * (1 + target) - 1;

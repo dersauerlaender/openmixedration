@@ -33,3 +33,13 @@ test('startDefaults: mitgefütterte Gruppen aus der letzten Fütterung, nur heut
   assert.deepEqual(startDefaults({ group, ration, last, saved: { coGroups: [] }, coGroupIds: ['kalb', 'jung'] }).coGroups, []);
   assert.deepEqual(startDefaults({ group, ration, coGroupIds: ['kalb'] }).coGroups, []);
 });
+
+test('startDefaults: mit Restfutter-Regelung gilt der angepasste Zuschlag statt gemerktem und letztem Wert', () => {
+  const r = { refusalAllowance: 0.02, defaultIntervalHours: 24 };
+  const saved = { refusalAllowance: 0.05 };
+  const last2 = { refusalAllowance: 0.04 };
+  assert.equal(startDefaults({ ration: { ...r, adjustAllowance: true }, saved, last: last2, coGroupIds: [], adjusted: 0 }).refusalAllowance, 0);
+  // Regelung aus: wie bisher
+  assert.equal(startDefaults({ ration: r, saved, last: last2, coGroupIds: [], adjusted: 0 }).refusalAllowance, 0.05);
+  assert.equal(startDefaults({ ration: { ...r, adjustAllowance: true }, last: last2, coGroupIds: [] }).refusalAllowance, 0.04);
+});
