@@ -92,10 +92,15 @@ function renderCoGroupFields(draft, groups, master) {
       </div>
       <p class="muted small" id="cg-hint-${esc(g.id)}">${perAnimal === undefined ? 'Menge für die ganze Gruppe eingeben.' : `≈ ${formatKg(perAnimal)} FM je Tier und Tag`}</p>
       <label class="check"><input type="checkbox" data-cg-alone="${esc(g.id)}" ${c.canFeedAlone ? 'checked' : ''}> auch allein füttern (eigene Beladung nur für ${esc(g.name)})</label>
+      <div class="two">
+        <label class="input"><span class="label">Restfutter-Zuschlag</span>
+          <span class="with-unit"><input data-cg="${esc(g.id)}:refusalAllowance" type="text" inputmode="decimal" value="${num((c.refusalAllowance ?? 0) * 100)}"> %</span></label>
+        <label class="check small"><input type="checkbox" data-cg-adjust="${esc(g.id)}" ${c.adjustAllowance ? 'checked' : ''}> nach Resten anpassen</label>
+      </div>
     </div>`;
   }).join('');
   return `<div class="field cogroups"><span class="label">Mitgefütterte Gruppen</span>${rows}
-    <details class="small"><summary>Erklärung</summary><p class="muted small">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter.</p></details></div>`;
+    <details class="small"><summary>Erklärung</summary><p class="muted small">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter. Der Zuschlag hier ist das Ziel; beim Start gilt der zuletzt gefütterte, außer er wird nach Resten angepasst.</p></details></div>`;
 }
 
 /**

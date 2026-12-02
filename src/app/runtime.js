@@ -43,7 +43,7 @@ export function setWorking(r, f) {
  * @property {string} [groupId]
  * @property {string[]} [coGroups] eingeschaltete mitgefütterte Gruppen
  * @property {string[]} [reserves] Gruppen, für die ein Rest mitgeladen wird (Restbeladung)
- * @property {boolean} [refusalManual] Zuschlag von Hand geändert: die Restfutter-Regelung überschreibt ihn beim Start nicht
+ * @property {number} [refusalOffset] Restfutter-Regelung: Änderung von Hand, verschiebt das Ziel für diese Fütterung
  */
 
 /**

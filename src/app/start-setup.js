@@ -1,6 +1,6 @@
 // Startbildschirm: Vorgaben je Gruppe übernehmen und merken (Regeln in startDefaults im Kern).
 
-import { activeEntities, adjustedAllowance, feedingHistory, startDefaults, thresholdsOf } from '../core/index.js';
+import { activeEntities, adjustedAllowance, coGroupAllowance, feedingHistory, rationCoGroups, startDefaults, thresholdsOf } from '../core/index.js';
 import { rationOfGroup, state } from './runtime.js';
 
 /** Vorgaben aus Gruppe und Ration in die Starteinstellungen übernehmen (Regeln in startDefaults) @param {string} groupId */
@@ -15,16 +15,38 @@ export function applyGroupDefaults(groupId) {
   // Restfutter-Regelung: Vorschau aus den gespeicherten Resten; beim Start kommen die gerade erfassten dazu
   const adjusted = r?.adjustAllowance ? allowanceFor(groupId, r.refusalAllowance) : undefined;
   const d = startDefaults({ group: state.master.feedGroup[groupId], ration: r, last: lastFeedingOf(groupId), saved: state.setupByGroup[groupId], coGroupIds, adjusted });
-  delete s.refusalManual;
+  delete s.refusalOffset;
   Object.assign(s, { groupId, animalCount: d.animalCount, refusalAllowance: d.refusalAllowance, hours: d.hours, scaleMode: d.scaleMode ?? s.scaleMode, coGroups: d.coGroups });
 }
 
 /**
  * Zuschlag der Restfutter-Regelung für die Gruppe (Regeln in adjustedAllowance im Kern).
  * @param {string} groupId @param {number} target Zuschlag der Ration @param {any[]} [pending] gerade erfasste Angaben zu Resten
+ * @param {number} [offset] Änderung von Hand (verschiebt das Ziel)
  */
-export function allowanceFor(groupId, target, pending) {
-  return adjustedAllowance(state.events, { groupId, target, settings: thresholdsOf(state.master).refusalControl, pending }).allowance;
+export function allowanceFor(groupId, target, pending, offset) {
+  return adjustedAllowance(state.events, { groupId, target, settings: thresholdsOf(state.master).refusalControl, pending, offset }).allowance;
+}
+
+/**
+ * Zuschlag einer mitgefütterten Gruppe (Regeln in coGroupAllowance im Kern): eigenes Ziel aus der Ration, mitgeschleift
+ * oder nach Resten angepasst. @param {any} ration @param {string} groupId
+ */
+export function coGroupAllowanceFor(ration, groupId) {
+  const coGroup = ration ? rationCoGroups(ration).find((g) => g.groupId === groupId) : undefined;
+  const pending = state.setup.coTroughs?.[groupId];
+  return coGroupAllowance(state.events, { groupId, coGroup, saved: state.setupByGroup[groupId], settings: thresholdsOf(state.master).refusalControl, pending: pending ? [pending] : [] });
+}
+
+/** Nach einer Fütterung: von Hand gesetzte Zuschläge mitgefütterter Gruppen vergessen; nächstes Mal gilt der gefütterte
+ * @param {string[]} groupIds */
+export function forgetCoGroupAllowances(groupIds) {
+  for (const id of groupIds) {
+    const saved = state.setupByGroup[id];
+    if (!saved) continue;
+    delete saved.refusalAllowance;
+    delete saved.refusalOffset;
+  }
 }
 
 /** Aktuelle Starteinstellungen für die gewählte Gruppe merken */

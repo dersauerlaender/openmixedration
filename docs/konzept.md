@@ -282,12 +282,15 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
 - Neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den eingestellten Schritt anders als der Zuschlag der
   letzten Fütterung. Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
   automatisch, höchstens um den Schritt.
-- Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog (noch offen: umgesetzt
-  ist bisher nur die Hauptgruppe).
+- Ohne Fütterung mit Reste-Angabe gilt das Ziel. Mitgefütterte Gruppen rechnen je eigenem Trog.
+- Mitgefütterte Gruppen haben in der Ration ein eigenes Ziel (Vorgabe 0 %) und je Gruppe „nach Resten anpassen“
+  (Vorgabe aus). Ohne Anpassung wird ihr Zuschlag mitgeschleift: Beim Start steht der zuletzt gefütterte (heute um
+  5 % erhöht → nächstes Mal wieder so), ohne vorige Fütterung das Ziel.
 - „Keine Reste“ wird mit der neuen Fütterung gespeichert, damit es als Angabe zählt; ältere Fütterungen ohne diese
   Angabe zählen nicht. Die beim Start gerade erfassten Reste zählen schon mit. Basis-Soll: Soll ohne Zuschlag, ohne
   Kürzung durch im Trog gelassene Reste und ohne Ausgleich einer Fehlbeladung.
-- Den Zuschlag von Hand ändern geht weiter; dann bleibt er beim Start so. Untergrenze wie bei der Eingabe −50 %.
+- Den Zuschlag beim Start von Hand ändern verschiebt das Ziel für diese Fütterung um den Wert; die Anpassung bleibt
+  an und kommt dazu (z. B. angepasst 0 %, von Hand +5 → 5 %, Ziel 7 %). Untergrenze wie bei der Eingabe −50 %.
 - Beim Beladen steht z. B. „Zuschlag 0 % (Ziel 2 %, angepasst nach Resten)“. Der verwendete Zuschlag wird mit der
   Fütterung gespeichert.
 - Weicht der angepasste Zuschlag bei M Fütterungen in Folge um mehr als X Prozentpunkte vom Ziel ab, schlägt die
@@ -696,7 +699,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang, Silomaße.
    Stand 01.12.2026: erledigt sind kombinierte Fütterung, Ration als Baustein (über Reste von Mischrationen),
    Futterreste (höchstens Details offen), Beladestatistik (erste Version), Kraftfutterstation, einfache Weide und
-   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Restfutter-Regelung für mitgefütterte Gruppen, Rationsübergang über N Tage, Weide
+   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Rationsübergang über N Tage, Weide
    wirkt auf die Ration, Austauschfaktor, Bedarf nach Alter der Tiere.
 5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel (nachrangig).
 6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,

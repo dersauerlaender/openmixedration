@@ -168,7 +168,7 @@ import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates } from './ration-actions.js';
-import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor } from './start-setup.js';
+import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
@@ -280,14 +280,14 @@ function startNewLoading(carriedOver, asRestLoad = false) {
   if (!ration) throw new Error('Keine gültige Ration');
   window.scrollTo(0, 0);
   // Restfutter-Regelung: Zuschlag jetzt mit den gerade erfassten Resten bestimmen (außer von Hand geändert)
-  const adjust = ration.adjustAllowance && !s.refusalManual && s.groupId;
-  if (adjust) s.refusalAllowance = allowanceFor(/** @type {string} */ (s.groupId), ration.refusalAllowance, s.trough ? [s.trough] : []);
+  const adjust = ration.adjustAllowance && s.groupId;
+  if (adjust) s.refusalAllowance = allowanceFor(/** @type {string} */ (s.groupId), ration.refusalAllowance, s.trough ? [s.trough] : [], s.refusalOffset ?? 0);
   const groups = setupGroups();
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
   state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
     session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: limits().scaleStepKg, tolerance: limits().load, fineScaleLimitKg: limits().fineScaleLimitKg }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}),
-    ...(adjust ? { allowanceAdjusted: { target: ration.refusalAllowance } } : {}) };
+    ...(adjust ? { allowanceAdjusted: { target: ration.refusalAllowance + (s.refusalOffset ?? 0) } } : {}) };
   // Futterreste der mitgefütterten Gruppen (nur die jetzt dabei sind)
   const coTroughs = groups.slice(1).map((g) => s.coTroughs?.[g.groupId]).filter(Boolean);
   if (coTroughs.length) state.active.coTroughs = coTroughs;
@@ -379,8 +379,8 @@ function coGroupValues(groupId) {
   const saved = state.setupByGroup[groupId];
   return {
     animalCount: saved?.animalCount ?? state.master.feedGroup[groupId]?.animalCount ?? 0,
-    // Die Menge einer mitgefütterten Gruppe ist schon die vorgelegte Menge: ohne Zuschlag, außer man stellt einen ein
-    refusalAllowance: saved?.refusalAllowance ?? 0,
+    // Eigenes Ziel aus der Ration (Vorgabe 0, die Menge ist schon die vorgelegte), mitgeschleift oder nach Resten angepasst
+    refusalAllowance: coGroupAllowanceFor(ration, groupId).allowance,
   };
 }
 
@@ -590,7 +590,7 @@ function renderSetup() {
       <p class="muted">Ration: ${esc(ration.name)}</p>
       <button class="primary big start-top" data-action="start">Beladung starten</button>
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
-      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', ration.adjustAllowance && !s.refusalManual ? `Ziel ${formatPercent(ration.refusalAllowance)}, beim Start nach Resten angepasst` : last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
+      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', ration.adjustAllowance ? `Ziel ${formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0))}, beim Start nach Resten angepasst` : last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
       ${allowanceSuggestionHtml()}
       ${coHtml}
       ${sg.filter((g) => !(/** @type {any} */ (g).reserve)).length > 1 ? unloadOrderHtml(sg) : ''}
@@ -1306,17 +1306,26 @@ function handle(el) {
     case 'backup-load': return document.getElementById('backup-file')?.click();
     case 'animals-dec': return update(() => { s.animalCount = Math.max(0, s.animalCount - 1); });
     case 'animals-inc': return update(() => { s.animalCount += 1; });
-    case 'refusal-dec': return update(() => { s.refusalAllowance = Math.max(-0.5, Math.round((s.refusalAllowance - 0.01) * 100) / 100); s.refusalManual = true; });
-    case 'refusal-inc': return update(() => { s.refusalAllowance = Math.round((s.refusalAllowance + 0.01) * 100) / 100; s.refusalManual = true; });
+    case 'refusal-dec': case 'refusal-inc': return update(() => {
+      const before = s.refusalAllowance;
+      s.refusalAllowance = action === 'refusal-dec' ? Math.max(-0.5, Math.round((before - 0.01) * 100) / 100) : Math.round((before + 0.01) * 100) / 100;
+      // Restfutter-Regelung: die Änderung verschiebt das Ziel, die Anpassung bleibt an
+      if (ration?.adjustAllowance) s.refusalOffset = (s.refusalOffset ?? 0) + s.refusalAllowance - before;
+    });
     case 'hours': return update(() => { s.hours = Number(el.dataset.value); });
     case 'co-animals-dec': case 'co-animals-inc': case 'co-refusal-dec': case 'co-refusal-inc': return update(() => {
       const g = el.dataset.group ?? '';
       const v = coGroupValues(g);
       if (action === 'co-animals-dec') v.animalCount = Math.max(0, v.animalCount - 1);
       if (action === 'co-animals-inc') v.animalCount += 1;
+      const before = v.refusalAllowance;
       if (action === 'co-refusal-dec') v.refusalAllowance = Math.max(-0.5, Math.round((v.refusalAllowance - 0.01) * 100) / 100);
       if (action === 'co-refusal-inc') v.refusalAllowance = Math.round((v.refusalAllowance + 0.01) * 100) / 100;
-      state.setupByGroup[g] = { ...(state.setupByGroup[g] ?? { hours: s.hours, scaleMode: s.scaleMode }), ...v };
+      const saved = { ...(state.setupByGroup[g] ?? { hours: s.hours, scaleMode: s.scaleMode }), animalCount: v.animalCount };
+      // Mit Restfutter-Regelung verschiebt die Änderung das Ziel, sonst gilt der Wert (und wird mitgeschleift)
+      if (coGroupAllowanceFor(ration, g).adjusted) saved.refusalOffset = (saved.refusalOffset ?? 0) + v.refusalAllowance - before;
+      else saved.refusalAllowance = v.refusalAllowance;
+      state.setupByGroup[g] = saved;
     });
     case 'mode': return update(() => { s.scaleMode = /** @type {any} */ (el.dataset.value); });
     case 'start': return askNextTrough();
@@ -1698,9 +1707,10 @@ app.addEventListener('change', (ev) => {
 });
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
-  const id = el.dataset.cgAlone;
+  const id = el.dataset.cgAlone ?? el.dataset.cgAdjust;
   if (id === undefined) return;
-  editDraft((d) => /** @type {any} */ ({ ...d, coGroups: rationCoGroups(d).map((g) => (g.groupId === id ? { ...g, canFeedAlone: el.checked } : g)) }));
+  const field = el.dataset.cgAlone !== undefined ? 'canFeedAlone' : 'adjustAllowance';
+  editDraft((d) => /** @type {any} */ ({ ...d, coGroups: rationCoGroups(d).map((g) => (g.groupId === id ? { ...g, [field]: el.checked || (field === 'canFeedAlone' ? false : undefined) } : g)) }));
 });
 // Menge einer mitgefütterten Gruppe: ohne Neuzeichnen übernehmen, nur den Hinweis aktualisieren
 app.addEventListener('input', (ev) => {
@@ -1709,7 +1719,9 @@ app.addEventListener('input', (ev) => {
   const v = state.view;
   if (!key || v?.kind !== 'ration') return;
   const [id, field] = key.split(':');
-  const value = parseInput(el.value);
+  const raw = parseInput(el.value);
+  // Zuschlag in % eingegeben, gespeichert als Anteil
+  const value = field === 'refusalAllowance' ? raw / 100 : raw;
   const d = /** @type {any} */ (v.draft);
   d.coGroups = rationCoGroups(d).map((g) => (g.groupId === id ? { ...g, [field]: Number.isFinite(value) ? value : undefined } : g));
   delete d.groupIds;
@@ -1910,6 +1922,8 @@ async function finishFeeding() {
     await reloadEvents();
     update(() => {
       state.active = null; state.message = 'Fütterung gespeichert.'; keepScreenOn(false);
+      // Mitgefütterte Gruppen: nächstes Mal gilt der jetzt gefütterte Zuschlag (bzw. die Regelung ohne Verschiebung)
+      forgetCoGroupAllowances((a.groups ?? []).slice(1).map((g) => g.groupId));
       // Nächste Beladung: Stunden wieder aus dem Standardabstand der Ration
       if (state.setup.groupId) applyGroupDefaults(state.setup.groupId);
       // Ballen in der Mischung: nachfragen, wie viele ganze Ballen es waren
