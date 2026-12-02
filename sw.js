@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.63.0';
+const VERSION = 'omr-shell-0.63.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '48726b1c06f25eab',
-  'src/app/main.js': 'c58ba543f6cf3936',
+  'src/app/main.js': '757f95942836abb6',
   'src/app/format.js': '2b4723b93cc2d272',
   'src/app/demo-data.js': '7f3633c47f5c509d',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '0cbb56e12f5e7a1f',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '2c77ea6994d3c7ca',
+  'src/app/version.js': '4c7780d9d7ca9f30',
   'src/app/shell.js': '78963f9442455867',
   'src/core/stock.js': 'b7121297f81b0974',
   'src/app/stock-view.js': '069f56840f0f9339',
@@ -72,7 +72,7 @@ const HASHES = {
   'src/app/folder-sync.js': 'dddfb2b772e884b3',
   'src/core/supplements.js': '2843e2beb6350878',
   'src/app/supplement-view.js': '76e9a5e9d415313d',
-  'src/core/compensation.js': 'd3b294e3788fa696',
+  'src/core/compensation.js': '950edd2870114b4b',
   'src/core/setup.js': '37ab1788561c8518',
   'src/app/dialog.js': '0667bc1c23fa1113',
   'src/app/runtime.js': 'cc6ffdde6453b04f',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0d3414133f2eac17',
   'src/app/analysis-actions.js': '953217429cf04075',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '7a6f0f9895081ccd',
+  'src/app/changelog.js': '96394037aa9fb6b8',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '42cab949b299b70e',
   'src/core/thresholds.js': '1b4c9d869131d846',

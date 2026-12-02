@@ -5,6 +5,7 @@
 // Vor dem Entladen wird gefragt, ob das Mehr an die Hauptgruppe geht oder als Rest im Wagen bleibt.
 
 import { evaluateLoading } from './loading.js';
+import { toleranceBelow, toleranceAbove } from './thresholds.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
 /** @typedef {ReturnType<typeof import('./ration.js').feedingTargets>} Targets */
@@ -90,7 +91,10 @@ export function compensationOffer(session, ration, feeds, base, stepId) {
   const step = /** @type {any} */ (ration.sequence.steps.find((s) => s.id === stepId));
   if (!step?.compensate || !canCompensateAt(ration, stepId)) return null;
   const factor = compensationFactor(session, ration, feeds, base, stepId);
-  if (factor === null || Math.abs(factor - 1) <= session.tolerance + 1e-9) return null;
+  if (factor === null) return null;
+  // Toleranz getrennt nach unter/über Soll (Zahl gilt für beide Seiten)
+  const limit = factor >= 1 ? toleranceAbove(session.tolerance) : toleranceBelow(session.tolerance);
+  if (Math.abs(factor - 1) <= limit + 1e-9) return null;
   // Nur solange danach noch nichts geladen ist
   const idx = ration.sequence.steps.findIndex((s) => s.id === stepId);
   const later = new Set(ration.sequence.steps.slice(idx + 1).map((s) => s.id));

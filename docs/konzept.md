@@ -623,8 +623,9 @@ ausgleichen“ einschalten (nur Futtermittel-Position mit fester Menge, nicht de
 Schritt beim Abschließen außerhalb der Toleranz, fragt die App im Hinweis über dem Ziffernblock, ob die
 Futtermittel ab diesem Schritt im gleichen Verhältnis angepasst werden sollen (Faktor = Ist ÷ Soll des Schritts,
 mehr oder weniger), solange danach noch nichts geladen ist: „Ausgleichen und weiter“, „Ohne Ausgleich weiter“ oder
-„Zurück zum Laden“. Während des Ladens (Zwischenwägungen) fragt sie nicht. Beim Überladen steht „Ausgleichen und
-weiter“ direkt im Hinweis „Mehr als … über Soll“; „Übernehmen und weiter“ schließt dort ohne Ausgleich ab. Wird der
+„Zurück zum Laden“. Während des Ladens (Zwischenwägungen) fragt sie nicht. Für zu viel gilt dasselbe wie für zu
+wenig: Beim Überladen fragt „Übernehmen und weiter“ im Hinweis „Mehr als … über Soll“ ebenso nach. Maßgeblich ist
+die Ladetoleranz getrennt nach unter und über Soll. Wird der
 Schritt wieder geöffnet, fragt die App beim erneuten Abschließen wieder. Schon vorher fertig geladene Positionen
 bleiben unverändert. Der Ausgleich steht in der Übersicht (Σ) und im Ausgleich-Schritt und lässt sich dort
 zurücknehmen. Vor dem Entladen fragt die App bei einem Mehr, ob es an die Hauptgruppe geht

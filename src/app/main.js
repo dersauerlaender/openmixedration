@@ -933,11 +933,10 @@ function overlay(s, e) {
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>`;
   } else {
     title = `Mehr als ${formatPercent(toleranceAbove(state.active?.session?.tolerance ?? limits().load))} über Soll${dev}`;
-    const offer = state.active ? stepCompensationOffer(state.active, s.stepId) : null;
-    const comp = offer ? `<button class="primary" data-action="accept-compensation-next" data-step="${esc(s.stepId)}">Ausgleichen und weiter</button>` : '';
-    buttons = `${comp}${s.canReassign ? `<button class="${comp ? 'secondary' : 'primary'}" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>` : ''}
+    // Mit Ausgleich fragt „Übernehmen und weiter“ wie beim Zu-wenig erst nach (Überlagerung zum Ausgleich)
+    buttons = `${s.canReassign ? '<button class="primary" data-action="reassign">Letzte Schaufel zum nächsten Schritt</button>' : ''}
       <button class="secondary" data-action="edit-last">Eingabe korrigieren</button>
-      <button class="secondary" data-action="complete-step" data-compensation="skip">Übernehmen und weiter</button>`;
+      <button class="secondary" data-action="complete-step">Übernehmen und weiter</button>`;
   }
   return `<div class="overlay ${s.suggestion}"><p>${title}</p>${buttons}</div>`;
 }
@@ -1495,7 +1494,7 @@ function handle(el) {
       return update(() => {
         if (!shown) return;
         // Außerhalb der Toleranz mit Ausgleich: erst fragen (Überlagerung), noch nicht abschließen
-        if (el.dataset.compensation !== 'skip' && stepCompensationOffer(a, shown.stepId)) {
+        if (stepCompensationOffer(a, shown.stepId)) {
           a.ui.confirmCompensation = shown.stepId;
           a.ui.input = '';
           return;

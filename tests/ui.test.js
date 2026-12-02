@@ -364,7 +364,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
   }
 });
 
-test('Klicktest: Fehlbeladung ausgleichen erst beim Abschließen des Schritts', { skip: !chrome && 'Chrome nicht gefunden (CHROME_PATH setzen)', timeout: 60_000 }, async () => {
+/** Fütterung mit Ausgleich am ersten Schritt bis zum ersten Ladeschritt, dann `run` mit Hilfen */
+async function withCompensation(/** @type {(p: any) => Promise<void>} */ run) {
   const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
   const file = join(dir, 'test.omr.json');
   writeFileSync(file, JSON.stringify(fixtureBackup({ compensate: true })));
@@ -381,46 +382,64 @@ test('Klicktest: Fehlbeladung ausgleichen erst beim Abschließen des Schritts', 
     };
     const goal = async () => Number((await page.text('.goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
     const exists = (/** @type {string} */ sel) => page.evaluate(`!!document.querySelector(${JSON.stringify(sel)})`);
-
     await page.setFile('#backup-file', file);
     await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
     await page.click('[data-action=open-setup][data-id=g-kuehe]');
     await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
     await page.click('[data-action=start]');
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
-
-    // Zwischenwägung weit unter Soll: kein Angebot, weder im Schritt noch als Hinweis
-    await type(Math.round((await goal()) / 2));
-    assert.equal(await exists('.compensation'), false, 'kein Angebot bei Zwischenwägung');
-    assert.equal(await exists('.overlay'), false);
-
-    // Schritt abschließen: erst die Frage, Schritt bleibt offen
-    await page.click('.dockrow [data-action=complete-step]');
-    await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
-    assert.match(await page.text('.overlay.compensation'), /Grassilage Test: .* zu wenig geladen/);
-    assert.match(await page.text('.overlay.compensation'), /verringern\? Dann entsteht dieselbe Mischung mit .* weniger\./);
-    assert.ok(await exists('.overlay [data-action=complete-without-compensation]'));
-
-    // Zurück zum Laden: Hinweis weg, Schritt offen
-    await page.click('.overlay [data-action=back-to-loading]');
-    await page.waitFor("!document.querySelector('.overlay')", 'Hinweis geschlossen');
-    assert.match(await page.text('.feed'), /Grassilage Test/);
-
-    // Erneut abschließen, ausgleichen und weiter
-    await page.click('.dockrow [data-action=complete-step]');
-    await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
-    await page.click('.overlay [data-action=accept-compensation-next]');
-    await page.waitFor("document.body.innerText.includes('Feinwaage')", 'nächster Schritt');
-    assert.equal(await exists('.compensation'), false, 'Ausgleich-Zeile nicht im nächsten Schritt');
-
-    // Ausgleich steht in der Übersicht und lässt sich dort zurücknehmen
-    await page.click('[data-action=view-step][data-step="Σ"]');
-    await page.waitFor("document.querySelector('.compensation')", 'Ausgleich in der Übersicht');
-    assert.match(await page.text('.compensation'), /Ausgleich nach Grassilage Test/);
-    assert.ok(await exists('.compensation [data-action=undo-compensation]'));
+    await run({ page, type, goal, exists });
   } finally {
     await cdp.close();
     server.kill();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}
+
+const chromeSkip = { skip: !chrome && 'Chrome nicht gefunden (CHROME_PATH setzen)', timeout: 60_000 };
+
+test('Klicktest: Fehlbeladung ausgleichen erst beim Abschließen des Schritts', chromeSkip, () => withCompensation(async ({ page, type, goal, exists }) => {
+  // Zwischenwägung weit unter Soll: kein Angebot, weder im Schritt noch als Hinweis
+  await type(Math.round((await goal()) / 2));
+  assert.equal(await exists('.compensation'), false, 'kein Angebot bei Zwischenwägung');
+  assert.equal(await exists('.overlay'), false);
+
+  // Schritt abschließen: erst die Frage, Schritt bleibt offen
+  await page.click('.dockrow [data-action=complete-step]');
+  await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
+  assert.match(await page.text('.overlay.compensation'), /Grassilage Test: .* zu wenig geladen/);
+  assert.match(await page.text('.overlay.compensation'), /verringern\? Dann entsteht dieselbe Mischung mit .* weniger\./);
+  assert.ok(await exists('.overlay [data-action=complete-without-compensation]'));
+
+  // Zurück zum Laden: Hinweis weg, Schritt offen
+  await page.click('.overlay [data-action=back-to-loading]');
+  await page.waitFor("!document.querySelector('.overlay')", 'Hinweis geschlossen');
+  assert.match(await page.text('.feed'), /Grassilage Test/);
+
+  // Erneut abschließen, ausgleichen und weiter
+  await page.click('.dockrow [data-action=complete-step]');
+  await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
+  await page.click('.overlay [data-action=accept-compensation-next]');
+  await page.waitFor("document.body.innerText.includes('Feinwaage')", 'nächster Schritt');
+  assert.equal(await exists('.compensation'), false, 'Ausgleich-Zeile nicht im nächsten Schritt');
+
+  // Ausgleich steht in der Übersicht und lässt sich dort zurücknehmen
+  await page.click('[data-action=view-step][data-step="Σ"]');
+  await page.waitFor("document.querySelector('.compensation')", 'Ausgleich in der Übersicht');
+  assert.match(await page.text('.compensation'), /Ausgleich nach Grassilage Test/);
+  assert.ok(await exists('.compensation [data-action=undo-compensation]'));
+}));
+
+test('Klicktest: Überladen fragt beim Übernehmen ebenso nach dem Ausgleich', chromeSkip, () => withCompensation(async ({ page, type, goal, exists }) => {
+  await type(Math.round((await goal()) * 1.2));
+  await page.waitFor("document.querySelector('.overlay.overload')", 'Hinweis Überladen');
+  assert.equal(await exists('.overlay [data-action=accept-compensation-next]'), false, 'kein Ausgleich vor dem Abschließen');
+  await page.click('.overlay [data-action=complete-step]');
+  await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
+  assert.match(await page.text('.overlay.compensation'), /zu viel geladen/);
+  assert.match(await page.text('.overlay.compensation'), /erhöhen\? Dann entsteht dieselbe Mischung mit .* mehr\./);
+  // Ohne Ausgleich weiter: Schritt abgeschlossen, keine Ausgleich-Zeile
+  await page.click('.overlay [data-action=complete-without-compensation]');
+  await page.waitFor("document.body.innerText.includes('Feinwaage')", 'nächster Schritt');
+  assert.equal(await exists('.compensation'), false);
+}));

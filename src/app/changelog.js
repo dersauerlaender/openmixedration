@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.63.1', date: '2026-12-02', items: [
+    'Fehlbeladung ausgleichen: Bei zu viel gilt jetzt dasselbe wie bei zu wenig. Beim Überladen fragt „Übernehmen und weiter“ erst, ob die folgenden Futtermittel erhöht werden sollen („Ausgleichen und weiter“, „Ohne Ausgleich weiter“, „Zurück zum Laden“).',
+    'Korrigiert: Der Ausgleich wurde schon bei kleinen Abweichungen innerhalb der Ladetoleranz angeboten. Jetzt fragt die App nur außerhalb der Toleranz, getrennt nach unter und über Soll.',
+  ] },
   { version: '0.63.0', date: '2026-12-02', items: [
     'Fehlbeladung ausgleichen: Die App fragt nicht mehr bei jeder Zwischenwägung, sondern erst beim Abschließen des Schritts, im Hinweis über dem Ziffernblock („… zu wenig geladen“): „Ausgleichen und weiter“, „Ohne Ausgleich weiter“ oder „Zurück zum Laden“. Ziel und letzte Eingaben bleiben dabei an ihrem Platz.',
     'Der Text nennt jetzt klar, wie viel weniger bzw. mehr insgesamt entsteht (z. B. „mit 1.246,7 kg weniger“).',

@@ -62,6 +62,19 @@ test('10 % zu viel Gras: Angebot, danach alle folgenden Futtermittel × 1,1', ()
   assert.equal(compensationOffer(adjusted, r, feeds, base, 's1'), null);
 });
 
+test('Toleranz wie in der App als {below, above}: innerhalb kein Angebot, darüber und darunter Angebot', () => {
+  const r = ration();
+  const base = feedingTargets(r, feeds, setup);
+  const gras = base.items.find((i) => i.itemId === 'i-gras')?.fmKg ?? 0;
+  const tolerance = { below: 0.05, above: 0.08 };
+  const load = (/** @type {number} */ f) => addReading(startLoading({ scaleMode: 'perStep', tolerance }), r, { id: id(), kind: 'direct', value: gras * f, at: at() });
+  assert.equal(compensationOffer(load(1.03), r, feeds, base, 's1'), null, '3 % zu viel');
+  assert.equal(compensationOffer(load(1.07), r, feeds, base, 's1'), null, '7 % zu viel, Toleranz darüber 8 %');
+  assert.ok(compensationOffer(load(1.1), r, feeds, base, 's1'), '10 % zu viel');
+  assert.equal(compensationOffer(load(0.97), r, feeds, base, 's1'), null, '3 % zu wenig');
+  assert.ok(compensationOffer(load(0.93), r, feeds, base, 's1'), '7 % zu wenig, Toleranz darunter 5 %');
+});
+
 test('Zu wenig geladen: folgende Futtermittel werden weniger', () => {
   const r = ration();
   const base = feedingTargets(r, feeds, setup);
