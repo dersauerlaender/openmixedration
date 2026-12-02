@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.60.1', date: '2026-12-02', items: [
+    'Vorbereitung für die Anschnittkante im Silo: Die App kann jetzt aus dem Bestand und der Lagerdichte ausrechnen, wo die Kante im Silo liegt, wie viele Meter noch übrig sind und wie viele Zentimeter am Tag der Vorschub beträgt. Zu sehen ist das erst in einem der nächsten Schritte.',
+  ] },
   { version: '0.60.0', date: '2026-12-02', items: [
     'Silomaße gehören jetzt zum Silostock, nicht mehr zum Lagerort: Sie gelten für alles, was gerade im Silo liegt, und laufen aus, wenn das Silo leer ist. Vorhandene Maße gelten weiter für den jetzigen Inhalt.',
     'Neue Lagerarten „Freier Haufen“ und „Siloschlauch“. Die Eingabe der Maße mit Querschnitt (Kammer, Haufen, überfüllte Kammer, Schlauch) folgt im nächsten Schritt.',

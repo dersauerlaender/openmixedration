@@ -336,7 +336,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     const first = Math.min(...counted.map((w) => Date.parse(w.at)));
     const ends = counted.map((w) => Date.parse(w.until ?? w.at));
     const end = done.length && running.length ? Math.max(...ends, ...running.map((w) => Date.parse(w.at))) : Math.max(asOfMs, ...ends);
-    return { entries: inWindow, counted, first, end, days: Math.min(rangeDays, Math.max(1, (end - first) / DAY_MS)), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0) };
+    return { entries: inWindow, counted, first, end, days: Math.min(rangeDays, Math.max(1, (end - first) / DAY_MS)), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
   };
   const useDays = (/** @type {any[]} */ list) => window(list)?.days ?? 0;
   /** Rechnung zum Verbrauch je Tag: Entnahmen im Zeitraum, von–bis, Summe und Tage @param {any[]} list */
@@ -351,6 +351,10 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     const w = window(list);
     return w ? w.totalFmKg / w.days : 0;
   };
+  const perDayDm = (/** @type {any[]} */ list) => {
+    const w = window(list);
+    return w ? w.totalDmKg / w.days : 0;
+  };
   const range = (remaining, use) => {
     if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
     const daysLeft = remaining / use;
@@ -363,7 +367,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     b.empty = b.remainingFmKg <= EPS;
   }
 
-  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, batchIds:string[], usePerDayFmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, batchIds:string[], usePerDayFmKg:number, usePerDayDmKg:number, daysLeft:number|null, emptyOn:string|null}>} */
   const byStorage = {};
   for (const storageId of new Set([...Object.keys(storages), ...Object.values(batches).map((b) => b.storageId)])) {
     const list = Object.values(batches).filter((b) => b.storageId === storageId);
@@ -372,7 +376,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     byStorage[storageId] = {
       remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
       batchIds: list.sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1)).map((b) => b.id),
-      usePerDayFmKg: use, ...range(remainingFmKg, use),
+      usePerDayFmKg: use, usePerDayDmKg: perDayDm(withdrawals[storageId] ?? []), ...range(remainingFmKg, use),
     };
   }
 

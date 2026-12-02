@@ -202,3 +202,74 @@ test('siloCheckFor mit batchIds: eingelagerte TM nur aus dem aktuellen Silostock
   const cur = siloCheckFor({ stock, storage, feeds: { gras: { dmFraction: 0.3 } }, remainingLengthM: 20, batchIds: ['b1'] });
   close(cur.densityKgDmPerM3, 150);
 });
+
+import { remainingVolume, remainingLengthForVolume, faceAtM, siloFace, siloFaceFor } from '../src/core/index.js';
+
+test('remainingLengthForVolume: Umkehrung von remainingVolume über das Höhenprofil, beide Anschnittseiten', () => {
+  const stepped = { lengthM: 40, widthM: 10, faceAt: 'start', heights: [{ fromM: 0, toM: 10, heightM: 1.5 }, { fromM: 10, toM: 40, heightM: 3 }] };
+  for (const g of [stepped, { ...stepped, faceAt: 'end' }]) {
+    for (const r of [0, 5, 12.5, 30, 40]) close(remainingLengthForVolume(g, remainingVolume(g, r)), r, 1e-6);
+  }
+  assert.equal(remainingLengthForVolume(stepped, 0), 0);
+  assert.equal(remainingLengthForVolume(stepped, 1e9), 40); // mehr als das ganze Silo
+});
+
+test('faceAtM: Stelle des Anschnitts ab Siloanfang', () => {
+  close(faceAtM({ lengthM: 40, faceAt: 'start' }, 30), 10);
+  close(faceAtM({ lengthM: 40, faceAt: 'end' }, 30), 30);
+  close(faceAtM({ lengthM: 40 }, 99), 0);
+});
+
+test('siloFace: virtuelle Kante aus Rest-TM und Dichte, Vorschub über das Profil an der Kante', () => {
+  // Anschnitt am Anfang; vorne (0–10 m) 1,5 m hoch, danach 3 m; 10 m breit
+  const geometry = { lengthM: 40, widthM: 10, faceAt: 'start', densityKgDmPerM3: 200, heights: [{ fromM: 0, toM: 10, heightM: 1.5 }, { fromM: 10, toM: 40, heightM: 3 }] };
+  // Rest 150 t TM / 200 = 750 m³ → 30 m à 300 m³ = 9000? nein: 300 m³ je 1 m·... 10 m × 3 m = 30 m³ je m → 25 m Rest
+  const f = siloFace({ geometry, stockDmKg: 150000, storedDmKg: 0, usePerDayDmKg: 6000 });
+  close(f.remainingVolumeM3, 750);
+  close(f.remainingLengthM, 25);
+  close(f.faceAtM, 15);
+  close(f.usedLengthM, 15);
+  assert.equal(f.densitySource, 'given');
+  assert.equal(f.estimated, true);
+  assert.equal(f.lastMeasured, null);
+  assert.equal(f.clamped, null);
+  // 6 t TM/Tag ÷ 200 = 30 m³ je Tag; an der Kante 30 m³ je m → 100 cm/Tag
+  close(f.advanceCmPerDay, 100, 1e-4);
+  // Kante im niedrigen Vorderteil (Rest 35 m): 6 t TM/Tag = 30 m³ → 5 m bei 15 m² … hier die 3-m-Höhe bis 10 m, danach 1,5
+  const g2 = { ...geometry, faceAt: 'end' };
+  const e = siloFace({ geometry: g2, stockDmKg: 6000 * 2, storedDmKg: 0, usePerDayDmKg: 6000 }); // Rest 60 m³ ab 0 m: 1,5 m hoch = 15 m³ je m → 4 m
+  close(e.remainingLengthM, 4);
+  close(e.faceAtM, 4);
+  close(e.advanceCmPerDay, 200, 1e-4); // 30 m³ je Tag ÷ 15 m³ je m
+});
+
+test('siloFace: Dichte aus dem Verbrauch geht vor; Messung macht die Kante „gemessen“; ohne Dichte keine Kante; Silo über voll', () => {
+  const geometry = { lengthM: 40, widthM: 10, faceAt: 'start', densityKgDmPerM3: 200, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }] };
+  const m = siloFace({ geometry, stockDmKg: 100000, storedDmKg: 0, measuredDensityKgDmPerM3: 250, measurements: [{ at: '2026-11-01T08:00:00.000Z', remainingLengthM: 30 }, { at: '2026-11-20T08:00:00.000Z', remainingLengthM: 22 }] });
+  assert.equal(m.densitySource, 'measured');
+  assert.equal(m.estimated, false);
+  close(m.remainingLengthM, 100000 / 250 / 25); // 16 m
+  assert.deepEqual(m.lastMeasured, { at: '2026-11-20T08:00:00.000Z', remainingLengthM: 22, faceAtM: 18 });
+  assert.equal(m.advanceCmPerDay, null); // ohne Verbrauch
+  const none = siloFace({ geometry: { ...geometry, densityKgDmPerM3: undefined }, stockDmKg: 100000, storedDmKg: 0 });
+  assert.equal(none.densitySource, 'none');
+  assert.equal(none.faceAtM, null);
+  const over = siloFace({ geometry, stockDmKg: 1e9, storedDmKg: 0 });
+  assert.equal(over.clamped, 'full');
+  close(over.remainingLengthM, 40);
+  close(over.faceAtM, 0);
+  assert.equal(siloFace({ geometry, stockDmKg: 0, storedDmKg: 0 }).remainingLengthM, 0);
+});
+
+test('siloFaceFor: Bestand, eingelagerte TM und Verbrauch je Tag aus der Bestandsrechnung', () => {
+  const storage = { id: 's1', geometry: { lengthM: 40, widthM: 10, faceAt: 'start', heights: [{ fromM: 0, toM: 40, heightM: 2.5 }] } };
+  const stock = {
+    storages: { s1: { remainingFmKg: 200000, remainingDmKg: 60000, usePerDayDmKg: 2500 } },
+    batches: { b1: { storageId: 's1', feedId: 'gras', storedFmKg: 500000, remainingFmKg: 200000 }, alt: { storageId: 's1', feedId: 'gras', storedFmKg: 300000, remainingFmKg: 0 } },
+  };
+  const f = siloFaceFor({ stock, storage, feeds: { gras: { dmFraction: 0.3 } }, batchIds: ['b1'] });
+  close(f.densityKgDmPerM3, 150); // 150 t TM in 1000 m³
+  close(f.remainingLengthM, 16); // 60 t ÷ 150 = 400 m³ ÷ 25 m³ je m
+  close(f.faceAtM, 24);
+  close(f.advanceCmPerDay, 2500 / 150 / 25 * 100, 1e-4);
+});

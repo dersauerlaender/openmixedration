@@ -148,18 +148,30 @@ export function validateSiloGeometry(g) {
 export function siloCheck({ geometry: g, remainingLengthM, stockFmKg, stockDmKg, storedDmKg, measuredDensityKgDmPerM3 }) {
   const fullVolumeM3 = siloVolume(g);
   const remainingVolumeM3 = remainingVolume(g, remainingLengthM);
-  const measured = /** @type {number} */ (measuredDensityKgDmPerM3) > 0;
-  const given = !measured && g.densityKgDmPerM3 > 0;
-  const densityKgDmPerM3 = measured ? /** @type {number} */ (measuredDensityKgDmPerM3) : given ? /** @type {number} */ (g.densityKgDmPerM3) : fullVolumeM3 > EPS && storedDmKg > EPS ? storedDmKg / fullVolumeM3 : null;
+  const { densityKgDmPerM3, densitySource } = resolveDensity(g, fullVolumeM3, storedDmKg, measuredDensityKgDmPerM3);
   const dmFraction = stockFmKg > EPS ? stockDmKg / stockFmKg : null;
   const estimatedDmKg = densityKgDmPerM3 === null ? null : remainingVolumeM3 * densityKgDmPerM3;
   const estimatedFmKg = estimatedDmKg === null || !dmFraction ? null : estimatedDmKg / dmFraction;
   return {
-    fullVolumeM3, remainingVolumeM3, densityKgDmPerM3, densitySource: measured ? 'measured' : given ? 'given' : densityKgDmPerM3 === null ? 'none' : 'stored',
+    fullVolumeM3, remainingVolumeM3, densityKgDmPerM3, densitySource,
     estimatedDmKg, estimatedFmKg,
     diffFmKg: estimatedFmKg === null ? null : estimatedFmKg - stockFmKg,
     diffShare: estimatedFmKg === null || !(stockFmKg > EPS) ? null : estimatedFmKg / stockFmKg - 1,
   };
+}
+
+/**
+ * Lagerdichte in kg TM/m³ in der Reihenfolge: aus dem Verbrauch (gemessen), sonst angegeben, sonst eingelagerte TM ÷
+ * Volumen des ganzen Silos (stimmt nur bei voll eingelagertem Silo).
+ * @param {SiloGeometry} g @param {number} fullVolumeM3 @param {number} storedDmKg @param {number|null} [measuredDensityKgDmPerM3]
+ * @returns {{densityKgDmPerM3:number|null, densitySource:'measured'|'given'|'stored'|'none'}}
+ */
+function resolveDensity(g, fullVolumeM3, storedDmKg, measuredDensityKgDmPerM3) {
+  const measured = /** @type {number} */ (measuredDensityKgDmPerM3) > 0;
+  const given = !measured && /** @type {number} */ (g.densityKgDmPerM3) > 0;
+  const stored = fullVolumeM3 > EPS && storedDmKg > EPS;
+  const densityKgDmPerM3 = measured ? /** @type {number} */ (measuredDensityKgDmPerM3) : given ? /** @type {number} */ (g.densityKgDmPerM3) : stored ? storedDmKg / fullVolumeM3 : null;
+  return { densityKgDmPerM3, densitySource: measured ? 'measured' : given ? 'given' : densityKgDmPerM3 === null ? 'none' : 'stored' };
 }
 
 /**
@@ -168,14 +180,21 @@ export function siloCheck({ geometry: g, remainingLengthM, stockFmKg, stockDmKg,
  * @param {{stock:any, storage:{id:string, geometry:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>, remainingLengthM:number, measuredDensityKgDmPerM3?:number|null, batchIds?:string[]}} input
  */
 export function siloCheckFor({ stock, storage, feeds, remainingLengthM, measuredDensityKgDmPerM3, batchIds }) {
-  const s = stock.storages[storage.id] ?? { remainingFmKg: 0, remainingDmKg: 0 };
-  const only = batchIds ? new Set(batchIds) : null;
-  const batches = Object.entries(stock.batches).filter(([id, b]) => /** @type {any} */ (b).storageId === storage.id && (!only || only.has(id)));
-  const storedDmKg = batches.reduce((x, [, b]) => x + /** @type {any} */ (b).storedFmKg * (/** @type {any} */ (b).dmFraction ?? feeds[/** @type {any} */ (b).feedId]?.dmFraction ?? 0), 0);
+  const s = stockOfSilo(stock, storage.id, feeds, batchIds);
   return {
-    ...siloCheck({ geometry: storage.geometry, remainingLengthM, stockFmKg: s.remainingFmKg, stockDmKg: s.remainingDmKg, storedDmKg, measuredDensityKgDmPerM3 }),
-    batchIds: batches.filter(([, b]) => /** @type {any} */ (b).remainingFmKg > 0.5).map(([id]) => id),
+    ...siloCheck({ geometry: storage.geometry, remainingLengthM, stockFmKg: s.stockFmKg, stockDmKg: s.stockDmKg, storedDmKg: s.storedDmKg, measuredDensityKgDmPerM3 }),
+    batchIds: s.openBatchIds,
   };
+}
+
+/** Bestand, eingelagerte TM und Chargen mit Bestand eines Lagerorts (mit batchIds nur diese Chargen) */
+function stockOfSilo(/** @type {any} */ stock, /** @type {string} */ storageId, /** @type {Record<string, {dmFraction?:number}>} */ feeds, /** @type {string[]|undefined} */ batchIds) {
+  const s = stock.storages[storageId] ?? { remainingFmKg: 0, remainingDmKg: 0 };
+  const only = batchIds ? new Set(batchIds) : null;
+  const batches = Object.entries(stock.batches).filter(([id, b]) => /** @type {any} */ (b).storageId === storageId && (!only || only.has(id)));
+  const storedDmKg = batches.reduce((x, [, b]) => x + /** @type {any} */ (b).storedFmKg * (/** @type {any} */ (b).dmFraction ?? feeds[/** @type {any} */ (b).feedId]?.dmFraction ?? 0), 0);
+  return { stockFmKg: /** @type {number} */ (s.remainingFmKg), stockDmKg: /** @type {number} */ (s.remainingDmKg), storedDmKg, usePerDayDmKg: /** @type {number} */ (s.usePerDayDmKg ?? 0),
+    openBatchIds: batches.filter(([, b]) => /** @type {any} */ (b).remainingFmKg > 0.5).map(([id]) => id) };
 }
 
 /** Volumen der Restlänge vom Anschnitt bis zum Siloende @param {SiloGeometry} g @param {number} remainingLengthM */
@@ -275,4 +294,65 @@ export function currentSiloGeometry({ events, stock, storage }) {
   }
   const d = dims.filter((x) => inStock(x.at, s.startAt)).at(-1);
   return d ? { ...s, geometry: d.geometry, dimensionId: d.id, validFrom: d.at } : { ...s, geometry: null, dimensionId: null, validFrom: null };
+}
+
+/**
+ * Restlänge (vom Anschnitt bis zum Siloende), deren Volumen dem gegebenen entspricht; über das Höhenprofil rückwärts
+ * gerechnet (Halbierung, das Volumen wächst mit der Restlänge). Über dem Volumen des ganzen Silos: ganze Länge.
+ * @param {SiloGeometry} g @param {number} volumeM3
+ */
+export function remainingLengthForVolume(g, volumeM3) {
+  if (!(volumeM3 > EPS)) return 0;
+  if (volumeM3 >= siloVolume(g)) return g.lengthM;
+  let lo = 0; let hi = g.lengthM;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (remainingVolume(g, mid) < volumeM3) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Stelle des Anschnitts ab Siloanfang bei der Restlänge @param {SiloGeometry} g @param {number} remainingLengthM */
+export function faceAtM(g, remainingLengthM) {
+  const r = Math.max(0, Math.min(remainingLengthM, g.lengthM));
+  return g.faceAt === 'end' ? r : g.lengthM - r;
+}
+
+/**
+ * Virtuelle Anschnittkante aus dem Bestand: Rest-TM ÷ Dichte = Restvolumen, daraus rückwärts die Restlänge und die
+ * Stelle der Kante ab Siloanfang. Vorschub in cm/Tag aus dem Verbrauch je Tag (TM, wie bei der Reichweite): das
+ * Volumen eines Tages, am Profil an der Kante in Länge umgerechnet. „Geschätzt“, solange es keine Messung im aktuellen
+ * Silostock gibt. Mit der letzten Messung kommt deren Kante mit Datum dazu (durchgezogen dargestellt).
+ * @param {{geometry:SiloGeometry, stockDmKg:number, storedDmKg:number, measuredDensityKgDmPerM3?:number|null, usePerDayDmKg?:number,
+ *   measurements?:{at:string, remainingLengthM:number}[]}} input
+ * @returns {{densityKgDmPerM3:number|null, densitySource:'measured'|'given'|'stored'|'none', estimated:boolean, remainingVolumeM3:number|null,
+ *   remainingLengthM:number|null, faceAtM:number|null, usedLengthM:number|null, clamped:'full'|null, advanceCmPerDay:number|null,
+ *   lastMeasured:{at:string, remainingLengthM:number, faceAtM:number}|null}}
+ */
+export function siloFace({ geometry: g, stockDmKg, storedDmKg, measuredDensityKgDmPerM3, usePerDayDmKg = 0, measurements = [] }) {
+  const last = measurements.at(-1);
+  const lastMeasured = last ? { at: last.at, remainingLengthM: last.remainingLengthM, faceAtM: faceAtM(g, last.remainingLengthM) } : null;
+  const { densityKgDmPerM3, densitySource } = resolveDensity(g, siloVolume(g), storedDmKg, measuredDensityKgDmPerM3);
+  const base = { densityKgDmPerM3, densitySource, estimated: !measurements.length, lastMeasured };
+  if (densityKgDmPerM3 === null) return { ...base, remainingVolumeM3: null, remainingLengthM: null, faceAtM: null, usedLengthM: null, clamped: null, advanceCmPerDay: null };
+  const remainingVolumeM3 = Math.max(0, stockDmKg) / densityKgDmPerM3;
+  const full = siloVolume(g);
+  const remainingLengthM = remainingLengthForVolume(g, remainingVolumeM3);
+  let advanceCmPerDay = null;
+  if (usePerDayDmKg > EPS && remainingVolumeM3 > EPS) {
+    const after = remainingLengthForVolume(g, Math.max(0, remainingVolumeM3 - usePerDayDmKg / densityKgDmPerM3));
+    advanceCmPerDay = (remainingLengthM - after) * 100;
+  }
+  return { ...base, remainingVolumeM3, remainingLengthM, faceAtM: faceAtM(g, remainingLengthM), usedLengthM: g.lengthM - remainingLengthM,
+    clamped: remainingVolumeM3 > full + EPS ? 'full' : null, advanceCmPerDay };
+}
+
+/**
+ * siloFace für einen Lagerort aus der Bestandsrechnung (Bestand, eingelagerte TM und Verbrauch je Tag in TM der
+ * Chargen des aktuellen Silostocks).
+ * @param {{stock:any, storage:{id:string, geometry:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>, measurements?:{at:string, remainingLengthM:number}[], measuredDensityKgDmPerM3?:number|null, batchIds?:string[]}} input
+ */
+export function siloFaceFor({ stock, storage, feeds, measurements, measuredDensityKgDmPerM3, batchIds }) {
+  const s = stockOfSilo(stock, storage.id, feeds, batchIds);
+  return siloFace({ geometry: storage.geometry, stockDmKg: s.stockDmKg, storedDmKg: s.storedDmKg, measuredDensityKgDmPerM3, usePerDayDmKg: s.usePerDayDmKg, measurements });
 }

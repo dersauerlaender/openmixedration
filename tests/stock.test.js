@@ -146,6 +146,7 @@ test('Reichweite aus dem Verbrauch der letzten 7 Tage', () => {
   for (let d = 2; d <= 8; d++) events.push(feeding(d, { gras: 2500 }));
   const s = computeStock(events, { feeds, storages, asOf: day(8, 12) });
   close(s.storages.fs1.usePerDayFmKg, 2500);
+  close(s.storages.fs1.usePerDayDmKg, 2500 * feeds.gras.dmFraction);
   close(s.storages.fs1.remainingFmKg, 30000 - 7 * 2500);
   close(s.storages.fs1.daysLeft, (30000 - 7 * 2500) / 2500);
   assert.equal(s.storages.fs1.emptyOn, '2026-11-13');
