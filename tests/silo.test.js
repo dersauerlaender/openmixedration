@@ -273,3 +273,54 @@ test('siloFaceFor: Bestand, eingelagerte TM und Verbrauch je Tag aus der Bestand
   close(f.faceAtM, 24);
   close(f.advanceCmPerDay, 2500 / 150 / 25 * 100, 1e-4);
 });
+
+import { isSiloKind, sectionsForKind, newSiloDraft, switchSiloSection, cleanSiloGeometry, siloDraftOf } from '../src/core/index.js';
+
+test('Lagerarten und Querschnitte: Fahrsilo, Haufen, Schlauch', () => {
+  assert.equal(isSiloKind('bunker') && isSiloKind('heap') && isSiloKind('bag'), true);
+  assert.equal(isSiloKind('bales') || isSiloKind(undefined), false);
+  assert.deepEqual(sectionsForKind('bunker'), ['chamber', 'overfilled', 'heap', 'area']);
+  assert.deepEqual(sectionsForKind('bag'), ['bag', 'area']);
+  assert.deepEqual(sectionsForKind('heap'), ['heap', 'area']);
+});
+
+test('newSiloDraft und switchSiloSection: Vorschläge aus den Stammdaten, Länge und Höhen bleiben', () => {
+  const st = { chamberWidthM: 9.5, wallHeightM: 2.2 };
+  assert.equal(newSiloDraft('chamber', st).widthM, 9.5);
+  assert.equal(newSiloDraft('overfilled', st).wallHeightM, 2.2);
+  assert.equal(newSiloDraft('heap', st).widthM, undefined);
+  const d = { section: 'chamber', mode: 'sections', lengthM: 40, widthM: 10, crownM: 0.3, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }], faceAt: 'end' };
+  const o = switchSiloSection(d, 'overfilled', st);
+  assert.equal(o.section, 'overfilled');
+  assert.equal(o.widthM, 10); // eigene Eingabe geht vor dem Vorschlag
+  assert.equal(o.wallHeightM, 2.2);
+  assert.equal(o.lengthM, 40);
+  assert.equal(o.crownM, 0.3);
+  assert.equal(o.faceAt, 'end');
+  const b = switchSiloSection(o, 'bag', st);
+  assert.equal(b.widthM, undefined);
+  assert.equal(b.wallHeightM, undefined);
+});
+
+test('cleanSiloGeometry: nur die Felder des Querschnitts, leere Höhenzeilen weg, Schlauch ohne Höhenprofil', () => {
+  const heap = cleanSiloGeometry({ section: 'heap', mode: 'sections', lengthM: 20, widthM: 12, topWidthM: 6, crownM: 0.5, diameterM: 3, heights: [{ fromM: 0, toM: 20, heightM: 2 }, { fromM: 20 }], faceAt: 'start', densityKgDmPerM3: NaN });
+  assert.deepEqual(heap, { lengthM: 20, section: 'heap', widthM: 12, crownM: 0.5, topWidthM: 6, heights: [{ fromM: 0, toM: 20, heightM: 2 }], faceAt: 'start' });
+  assert.deepEqual(validateSiloGeometry(heap), []);
+  const bag = cleanSiloGeometry({ section: 'bag', lengthM: 60, diameterM: 2.7, bagHeightM: NaN, widthM: 10, heights: [{ heightM: 2 }] });
+  assert.deepEqual(bag, { lengthM: 60, section: 'bag', diameterM: 2.7, faceAt: 'start' });
+  assert.deepEqual(validateSiloGeometry(bag), []);
+  const pts = cleanSiloGeometry({ section: 'chamber', mode: 'points', lengthM: 40, widthM: 10, heights: [{ atM: 0, heightM: 1 }, { atM: 40, heightM: 3 }], faceAt: 'end' });
+  assert.deepEqual(pts.heights, [{ atM: 0, heightM: 1 }, { atM: 40, heightM: 3 }]);
+  assert.equal(pts.faceAt, 'end');
+  assert.equal(cleanSiloGeometry({ section: 'egg', lengthM: 1 }).section, 'chamber');
+});
+
+test('siloDraftOf: Entwurf aus gespeicherten Maßen, alte Maße ohne Querschnitt gelten als Kammer', () => {
+  const g = geo(40);
+  const d = siloDraftOf(g);
+  assert.equal(d.section, 'chamber');
+  assert.equal(d.mode, 'sections');
+  d.heights[0].heightM = 9;
+  assert.equal(g.heights[0].heightM, 2.5); // tiefe Kopie
+  assert.equal(siloDraftOf({ lengthM: 10, widthM: 5, heights: [{ atM: 2, heightM: 1 }] }).mode, 'points');
+});

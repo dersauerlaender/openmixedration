@@ -356,3 +356,66 @@ export function siloFaceFor({ stock, storage, feeds, measurements, measuredDensi
   const s = stockOfSilo(stock, storage.id, feeds, batchIds);
   return siloFace({ geometry: storage.geometry, stockDmKg: s.stockDmKg, storedDmKg: s.storedDmKg, measuredDensityKgDmPerM3, usePerDayDmKg: s.usePerDayDmKg, measurements });
 }
+
+/** Lagerarten, in denen ein Silostock mit Maßen liegen kann: Fahrsilo, freier Haufen, Siloschlauch */
+export const SILO_KINDS = /** @type {const} */ (['bunker', 'heap', 'bag']);
+
+/** @param {string|undefined} kind */
+export const isSiloKind = (kind) => SILO_KINDS.includes(/** @type {any} */ (kind));
+
+/** Querschnitte, die zur Lagerart passen (der erste ist der Standard) @param {string|undefined} kind */
+export function sectionsForKind(kind) {
+  if (kind === 'bag') return /** @type {const} */ (['bag', 'area']);
+  if (kind === 'heap') return /** @type {const} */ (['heap', 'area']);
+  return /** @type {const} */ (['chamber', 'overfilled', 'heap', 'area']);
+}
+
+/**
+ * Entwurf der Maße für das Formular mit dem Querschnitt, Vorschlägen aus den Stammdaten (Kammerbreite, Wandhöhe) und
+ * einer leeren Höhenzeile. @param {typeof SILO_SECTIONS[number]} section @param {{chamberWidthM?:number, wallHeightM?:number}} [storage]
+ */
+export function newSiloDraft(section, storage = {}) {
+  const chamber = section === 'chamber' || section === 'overfilled';
+  return { section, mode: 'sections', heights: [{ fromM: 0 }], faceAt: 'start',
+    ...(chamber && storage.chamberWidthM ? { widthM: storage.chamberWidthM } : {}),
+    ...(section === 'overfilled' && storage.wallHeightM ? { wallHeightM: storage.wallHeightM } : {}) };
+}
+
+/**
+ * Querschnitt im Entwurf wechseln: Länge, Höhen, Anschnittseite, Dichte und Wölbung bleiben, fehlende Vorschläge
+ * (Kammerbreite, Wandhöhe) kommen aus den Stammdaten dazu. @param {any} draft @param {typeof SILO_SECTIONS[number]} section @param {{chamberWidthM?:number, wallHeightM?:number}} [storage]
+ */
+export function switchSiloSection(draft, section, storage = {}) {
+  const fresh = newSiloDraft(section, storage);
+  const keep = (/** @type {string} */ k) => (draft[k] !== undefined ? draft[k] : fresh[/** @type {keyof typeof fresh} */ (k)]);
+  const chamber = section === 'chamber' || section === 'overfilled';
+  return { ...draft, section, widthM: chamber || section === 'heap' ? keep('widthM') : undefined,
+    wallHeightM: section === 'overfilled' ? keep('wallHeightM') : undefined,
+    topWidthM: section === 'heap' || section === 'overfilled' ? draft.topWidthM : undefined };
+}
+
+/**
+ * Maße aus dem Formular: leere Zeilen weg, nur die Felder des gewählten Querschnitts. Beim Schlauch und bei „Fläche
+ * direkt“ gibt es kein Höhenprofil. @param {any} g @returns {SiloGeometry}
+ */
+export function cleanSiloGeometry(g) {
+  const fin = (/** @type {any} */ x) => (Number.isFinite(x) ? x : undefined);
+  const section = SILO_SECTIONS.includes(g.section) ? g.section : 'chamber';
+  const points = g.mode === 'points';
+  const heights = constantSection({ ...g, section }) ? undefined : (g.heights ?? []).filter((/** @type {any} */ h) => Number.isFinite(h.heightM))
+    .map((/** @type {any} */ h) => (points ? { atM: fin(h.atM), heightM: h.heightM } : { fromM: fin(h.fromM), toM: fin(h.toM), heightM: h.heightM }));
+  const shape = section === 'bag' ? { diameterM: fin(g.diameterM), bagHeightM: fin(g.bagHeightM) }
+    : section === 'area' ? { areaM2: fin(g.areaM2) }
+      : { widthM: fin(g.widthM), crownM: fin(g.crownM), ...(section !== 'chamber' ? { topWidthM: fin(g.topWidthM) } : {}), ...(section === 'overfilled' ? { wallHeightM: fin(g.wallHeightM) } : {}) };
+  return JSON.parse(JSON.stringify({ lengthM: fin(g.lengthM), section, ...shape, ...(heights ? { heights } : {}),
+    faceAt: g.faceAt === 'end' ? 'end' : 'start', densityKgDmPerM3: fin(g.densityKgDmPerM3) }));
+}
+
+/** Maße einer gespeicherten Geometrie als Entwurf fürs Formular (Modus Abschnitte/Messpunkte ergänzen) @param {SiloGeometry} g */
+export function siloDraftOf(g) {
+  const draft = structuredClone(/** @type {any} */ (g));
+  draft.section ??= 'chamber';
+  draft.mode = draft.heights?.some((/** @type {any} */ h) => h.atM !== undefined) ? 'points' : 'sections';
+  if (!draft.heights?.length) draft.heights = [{ fromM: 0 }];
+  return draft;
+}

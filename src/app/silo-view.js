@@ -1,4 +1,4 @@
-// Silomaße im Lagerort-Formular und Prüfung der Restmenge aus der Restlänge. Nur Darstellung.
+// Silomaße des Silostocks (Formular mit Querschnitt-Grafiken) und Prüfung der Restmenge aus der Restlänge. Nur Darstellung.
 
 import { esc } from './home.js';
 import { formatStock, formatPercent } from './format.js';
@@ -6,38 +6,97 @@ import { formatStock, formatPercent } from './format.js';
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 
-/** Maße eines Fahrsilos im Formular @param {any} g Entwurf der Maße oder undefined */
-export function renderGeometryFields(g) {
-  if (!g) {
-    return `<div class="input"><span class="label">Silomaße (optional)</span>
-      <button class="secondary" data-action="silo-geometry" data-value="1">Maße eintragen</button>
-      <span class="muted small">Mit Länge, Breite und Höhen lässt sich die Restmenge aus der Restlänge prüfen.</span></div>`;
-  }
+const SECTION_LABELS = /** @type {Record<string, {label:string, sub:string}>} */ ({
+  chamber: { label: 'Kammer', sub: 'feste Wände, leicht gewölbt' },
+  heap: { label: 'Freier Haufen', sub: 'schräge Seiten, gewölbt' },
+  overfilled: { label: 'Kammer überfüllt', sub: 'Haufen über der Wand' },
+  bag: { label: 'Siloschlauch', sub: 'liegender Schlauch' },
+  area: { label: 'Fläche direkt', sub: 'Querschnitt in m²' },
+});
+
+/** Umriss des Querschnitts (Boden y = 60), Wände dick, Silage gefüllt */
+const SHAPES = /** @type {Record<string, string>} */ ({
+  chamber: '<path class="fill" d="M20 60V28Q60 14 100 28V60Z"/><path class="wall" d="M20 60V22M100 60V22M10 60H110"/>',
+  heap: '<path class="fill" d="M12 60L36 30Q60 16 84 30L108 60Z"/><path class="wall" d="M6 60H114"/>',
+  overfilled: '<path class="fill" d="M24 60V40L40 26Q60 16 80 26L96 40V60Z"/><path class="wall" d="M24 60V34M96 60V34M10 60H110"/>',
+  bag: '<ellipse class="fill" cx="60" cy="38" rx="42" ry="22"/>',
+  area: '<rect class="fill" x="26" y="18" width="68" height="42"/><text x="60" y="44" text-anchor="middle" class="big">m²</text>',
+});
+
+/** Beschriftungen der Bemaßungsskizze: x, y, Text, Textanker */
+const DIMENSIONS = /** @type {Record<string, [number, number, string, string][]>} */ ({
+  chamber: [[60, 70, 'Breite', 'middle'], [16, 44, 'Höhe', 'end'], [60, 11, 'Wölbung', 'middle']],
+  heap: [[60, 70, 'Breite unten', 'middle'], [60, 11, 'Breite oben · Wölbung', 'middle'], [104, 46, 'Höhe', 'start']],
+  overfilled: [[60, 70, 'Breite unten', 'middle'], [60, 10, 'Breite oben · Wölbung', 'middle'], [20, 50, 'Wand', 'end'], [100, 31, 'Höhe', 'start']],
+  bag: [[60, 70, 'Durchmesser', 'middle'], [106, 40, 'Höhe', 'start']],
+  area: [[60, 70, 'Fläche in m²', 'middle']],
+});
+
+/**
+ * Kleine 2D-Grafik des Querschnitts; mit labeled als Bemaßungsskizze
+ * @param {string} section @param {boolean} [labeled]
+ */
+export function sectionSvg(section, labeled = false) {
+  const labels = labeled ? (DIMENSIONS[section] ?? []).map(([x, y, t, a]) => `<text x="${x}" y="${y}" text-anchor="${a}">${esc(t)}</text>`).join('') : '';
+  return `<svg class="silo-svg ${labeled ? 'labeled' : ''}" viewBox="${labeled ? '-16 0 152 76' : '0 0 120 66'}" role="img" aria-label="${esc(SECTION_LABELS[section]?.label ?? '')}">${SHAPES[section] ?? ''}${labels}</svg>`;
+}
+
+/** Auswahl des Querschnitts mit kleinen Grafiken @param {readonly string[]} sections @param {string} current */
+function sectionPicker(sections, current) {
+  return `<div class="section-picker">${sections.map((k) => `<button class="${k === current ? 'on' : ''}" data-action="silo-section" data-value="${k}">
+      ${sectionSvg(k)}<strong>${esc(SECTION_LABELS[k].label)}</strong><span class="muted small">${esc(SECTION_LABELS[k].sub)}</span></button>`).join('')}</div>`;
+}
+
+/** @param {string} bind @param {string} label @param {number|undefined} value @param {string} unit @param {'number'|'cm'} [type] */
+function field(bind, label, value, unit, type = 'number') {
+  const shown = type === 'cm' && Number.isFinite(value) ? /** @type {number} */ (value) * 100 : value;
+  return `<label class="input"><span class="label">${esc(label)}</span><span class="with-unit"><input data-bind="${bind}" data-type="${type}" type="text" inputmode="decimal" value="${num(shown)}"> ${unit}</span></label>`;
+}
+
+/**
+ * Formular „Silomaße“ des Silostocks: Querschnitt (Grafiken), Bemaßungsskizze, Länge, Höhenprofil, Anschnittseite, Dichte
+ * @param {any} draft Entwurf {date, geometry} @param {{storageName:string, sections:readonly string[], prompt:boolean, problems:string[], hasCurrent:boolean}} info
+ */
+export function renderSiloDims(draft, info) {
+  const g = draft.geometry;
+  const section = g.section ?? 'chamber';
   const points = g.mode === 'points';
+  const profile = section !== 'bag' && section !== 'area';
   const rows = (g.heights ?? []).map((/** @type {any} */ h, /** @type {number} */ i) => `<div class="silo-row">
-      ${points
-        ? `<label class="input"><span class="label">bei</span><span class="with-unit"><input data-bind="geometry.heights.${i}.atM" data-type="number" type="text" inputmode="decimal" value="${num(h.atM)}"> m</span></label>`
-        : `<label class="input"><span class="label">von</span><span class="with-unit"><input data-bind="geometry.heights.${i}.fromM" data-type="number" type="text" inputmode="decimal" value="${num(h.fromM)}"> m</span></label>
-           <label class="input"><span class="label">bis</span><span class="with-unit"><input data-bind="geometry.heights.${i}.toM" data-type="number" type="text" inputmode="decimal" value="${num(h.toM)}"> m</span></label>`}
-      <label class="input"><span class="label">Höhe</span><span class="with-unit"><input data-bind="geometry.heights.${i}.heightM" data-type="number" type="text" inputmode="decimal" value="${num(h.heightM)}"> m</span></label>
+      ${points ? field(`geometry.heights.${i}.atM`, 'bei', h.atM, 'm') : `${field(`geometry.heights.${i}.fromM`, 'von', h.fromM, 'm')}${field(`geometry.heights.${i}.toM`, 'bis', h.toM, 'm')}`}
+      ${field(`geometry.heights.${i}.heightM`, 'Höhe', h.heightM, 'm')}
       ${g.heights.length > 1 ? `<button class="icon" data-action="silo-remove-height" data-index="${i}" aria-label="Höhe entfernen">✕</button>` : ''}
     </div>`).join('');
   const seg = (/** @type {string} */ action, /** @type {string} */ value, /** @type {boolean} */ on, /** @type {string} */ label) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
-  return `<div class="silo-geometry">
-      <h3>Silomaße</h3>
-      <div class="two">
-        <label class="input"><span class="label">Länge</span><span class="with-unit"><input data-bind="geometry.lengthM" data-type="number" type="text" inputmode="decimal" value="${num(g.lengthM)}"> m</span></label>
-        <label class="input"><span class="label">Breite</span><span class="with-unit"><input data-bind="geometry.widthM" data-type="number" type="text" inputmode="decimal" value="${num(g.widthM)}"> m</span></label>
-      </div>
-      <div class="input"><span class="label">Höhen</span><div class="segmented">${seg('silo-height-mode', 'sections', !points, 'Abschnitte')}${seg('silo-height-mode', 'points', points, 'Messpunkte')}</div></div>
-      <p class="muted small">${points ? 'Höhe an einzelnen Stellen; dazwischen wird linear gerechnet, vor dem ersten und nach dem letzten Punkt gleichbleibend.' : 'Von–bis in m ab dem Siloanfang; die Höhe gilt im Abschnitt als Mittelwert. Ein Abschnitt 0 bis Länge reicht für ein gleichmäßiges Silo.'}</p>
+  const shape = section === 'bag' ? `<div class="two">${field('geometry.diameterM', 'Nenndurchmesser', g.diameterM, 'm')}${field('geometry.bagHeightM', 'Höhe liegend (optional)', g.bagHeightM, 'm')}</div>
+      <p class="muted small">Ohne Höhe rechnet die App mit einem runden Schlauch, mit Höhe mit einer Ellipse gleichen Umfangs.</p>`
+    : section === 'area' ? field('geometry.areaM2', 'Querschnittsfläche', g.areaM2, 'm²')
+      : `<div class="two">${field('geometry.widthM', section === 'chamber' ? 'Breite' : 'Breite unten', g.widthM, 'm')}${section === 'chamber' ? '' : field('geometry.topWidthM', 'Breite oben (Schulter)', g.topWidthM, 'm')}</div>
+        ${section === 'overfilled' ? field('geometry.wallHeightM', 'Wandhöhe', g.wallHeightM, 'm') : ''}
+        ${field('geometry.crownM', 'Wölbung oben (optional)', g.crownM, 'cm', 'cm')}
+        <p class="muted small">Die Höhe wird an der Wand bzw. an der Schulter gemessen, die Wölbung kommt obendrauf.</p>`;
+  return `<section class="card">
+    <h2>Silomaße · ${esc(info.storageName)}</h2>
+    ${info.prompt ? '<p class="message">Neu eingelagert: Ist das Silo jetzt länger oder höher? Dann hier die Maße anpassen.</p>' : '<p class="muted small">Die Maße gelten für alles, was jetzt im Silo liegt, und laufen aus, wenn es leer ist.</p>'}
+    ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+    <div class="form silo-geometry">
+      ${info.sections.length > 1 ? `<div class="input"><span class="label">Querschnitt</span>${sectionPicker(info.sections, section)}</div>` : ''}
+      ${sectionSvg(section, true)}
+      ${shape}
+      <label class="input"><span class="label">Länge</span><span class="with-unit"><input data-bind="geometry.lengthM" data-type="number" type="text" inputmode="decimal" value="${num(g.lengthM)}"> m</span></label>
+      ${profile ? `<div class="input"><span class="label">Höhen entlang der Länge</span><div class="segmented">${seg('silo-height-mode', 'sections', !points, 'Abschnitte')}${seg('silo-height-mode', 'points', points, 'Messpunkte')}</div></div>
+      <p class="muted small">${points ? 'Höhe an einzelnen Stellen; dazwischen wird linear gerechnet, vor dem ersten und nach dem letzten Punkt gleichbleibend.' : 'Von–bis in m ab dem Siloanfang; die Höhe gilt im Abschnitt als Mittelwert. Die Abschnitte decken das Silo lückenlos von 0 m bis zur Länge ab.'}</p>
       ${rows}
-      <button class="link" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>
+      <button class="link" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>` : ''}
       <div class="input"><span class="label">Angeschnitten wird</span><div class="segmented">${seg('silo-face', 'start', g.faceAt !== 'end', 'am Anfang (0 m)')}${seg('silo-face', 'end', g.faceAt === 'end', 'am Ende')}</div></div>
       <label class="input"><span class="label">Lagerdichte (optional)</span><span class="with-unit"><input data-bind="geometry.densityKgDmPerM3" data-type="number" type="text" inputmode="decimal" value="${num(g.densityKgDmPerM3)}"> kg TM/m³</span></label>
       <p class="muted small">Leer: aus der eingelagerten Menge ÷ Volumen des ganzen Silos. Das stimmt nur, wenn das Silo voll eingelagert wurde; sonst die Dichte eintragen.</p>
-      <button class="link" data-action="silo-geometry" data-value="0">Maße entfernen</button>
-    </div>`;
+      <label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
+      <p class="muted small" id="silo-dims-result"></p>
+    </div>
+    <button class="primary big" data-action="save-silo-dims">Maße speichern</button>
+    ${info.prompt ? '<button class="secondary big" data-action="back">Unverändert lassen</button>' : ''}
+  </section>`;
 }
 
 const m3 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(x);

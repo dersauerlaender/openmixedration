@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.61.0', date: '2026-12-02', items: [
+    'Silomaße trägst du jetzt unter Lager beim Silo ein („Silomaße eintragen“), nicht mehr beim Lagerort. Der Querschnitt wird mit kleinen Grafiken gewählt: Kammer, freier Haufen, überfüllte Kammer, Siloschlauch oder Fläche direkt. Eine Skizze zeigt, was wo gemessen wird; die Höhe misst du an der Wand bzw. Schulter, die Wölbung (in cm) kommt obendrauf.',
+    'Wird in ein Silo mit Maßen eingelagert, fragt die App direkt danach, ob die Maße angepasst werden sollen (das Silo wird länger oder höher).',
+    'Beim Lagerort stehen für Fahrsilos jetzt optional Kammerbreite und Wandhöhe als Vorschlag für die Maße.',
+  ] },
   { version: '0.60.1', date: '2026-12-02', items: [
     'Vorbereitung für die Anschnittkante im Silo: Die App kann jetzt aus dem Bestand und der Lagerdichte ausrechnen, wo die Kante im Silo liegt, wie viele Meter noch übrig sind und wie viele Zentimeter am Tag der Vorschub beträgt. Zu sehen ist das erst in einem der nächsten Schritte.',
   ] },

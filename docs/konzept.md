@@ -458,6 +458,9 @@ mehreren Futtermitteln). Ein eigenes Stock-Objekt gibt es nicht.
   optional Lagerdichte), stornierbar; das neueste gilt. Ist der Lagerort leer, laufen die Maße aus. Der Silostock
   beginnt mit der Einlagerung der ältesten Charge mit Bestand; Maße und Messungen zählen ab einem Tag davor.
 - Beim Einlagern in einen Lagerort mit gültigen Maßen fragt die App „Maße anpassen?“ (Stock wird länger oder höher).
+  Eingabe unter Lager beim Silo („Silomaße eintragen/ändern“); Beim Anlegen eines Lagerorts gibt es nur Kammerbreite und
+  Wandhöhe. Querschnitte je Lagerart: Fahrsilo Kammer, überfüllt, Haufen, Fläche; Haufen Haufen, Fläche; Schlauch Schlauch,
+  Fläche. Wölbung wird in cm eingegeben, alle anderen Maße in m.
 - Umstellung: Maße am Lagerort werden zu `silo.dimensioned`, gültig ab der ältesten Charge mit Bestand; gespeicherte
   Messungen bleiben am Lagerort.
 

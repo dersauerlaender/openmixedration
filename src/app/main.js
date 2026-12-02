@@ -108,6 +108,7 @@ import {
   compensatedGroupTargets,
   rationSupplements,
   currentSiloGeometry,
+  sectionsForKind,
 } from '../core/index.js';
 import { renderSupplementReadingForm } from './supplement-view.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
@@ -118,7 +119,7 @@ import { renderWagonCard, renderWagonStartQuestion, renderWagonForm, renderStore
 import { renderEntry } from './journal-view.js';
 
 import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
-import { renderSiloCheck, renderSiloResult } from './silo-view.js';
+import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.js';
 import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { renderThresholds, sliderText } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
@@ -173,7 +174,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, co
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
-import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1177,16 +1178,13 @@ function handle(el) {
     case 'new-storage': return update(() => openView({ kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
     case 'edit-storage': return update(() => {
       const st = state.master.storage[el.dataset.id ?? ''];
-      // Tief kopieren: der Entwurf (auch die Silomaße) darf die Stammdaten nicht mitändern
+      // Tief kopieren: der Entwurf darf die Stammdaten nicht mitändern
       const draft = structuredClone(st);
-      if (draft.geometry) draft.geometry.mode = draft.geometry.heights?.some((/** @type {any} */ h) => h.atM !== undefined) ? 'points' : 'sections';
       openView({ kind: 'storage', id: st.id, draft, problems: [] });
     });
-    case 'silo-geometry': return update(() => {
-      const v = /** @type {any} */ (state.view);
-      if (v?.kind !== 'storage') return;
-      v.draft.geometry = el.dataset.value === '1' ? { mode: 'sections', heights: [{ fromM: 0 }], faceAt: 'start' } : undefined;
-    });
+    case 'silo-dims': return openSiloDims(el.dataset.id ?? '');
+    case 'silo-section': return setSiloSection(el.dataset.value ?? '');
+    case 'save-silo-dims': return saveSiloDims();
     case 'silo-add-height': return update(() => {
       const g = /** @type {any} */ (state.view)?.draft?.geometry;
       if (!g) return;
@@ -1576,6 +1574,7 @@ function boundValue(el) {
   if (type === 'check') return /** @type {HTMLInputElement} */ (el).checked;
   const n = parseInput(el.value);
   if (type === 'percent') return n / 100;
+  if (type === 'cm') return n / 100;
   if (type === 'minutes') return Number.isFinite(n) ? Math.round(n * 60) : undefined;
   return n;
 }
@@ -1826,6 +1825,11 @@ app.addEventListener('input', (ev) => {
       const box = document.getElementById('dm-result');
       if (box) box.innerHTML = v.draft.target === 'mix' ? dmResultText(draftDm(v.draft), computedMixDm(v.draft.feedingId), true) : dmResultText(draftDm(v.draft), state.master.feed[v.draft.feedId]?.dmFraction);
     }
+    if (v.kind === 'silo-dims') {
+      const box = document.getElementById('silo-dims-result');
+      const volume = siloDimsVolume(v);
+      if (box) box.textContent = volume === null ? '' : `Volumen des ganzen Silostocks ca. ${Math.round(volume).toLocaleString('de-DE')} m³.`;
+    }
     if (v.kind === 'silo-check') {
       const box = document.getElementById('silo-result');
       if (box) box.innerHTML = renderSiloResult(siloCheckInfo(v));
@@ -1951,7 +1955,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2066,6 +2070,10 @@ function renderView() {
   }
   if (v?.kind === 'silo-check') {
     return renderSiloCheck(v.draft, siloCheckInfo(v));
+  }
+  if (v?.kind === 'silo-dims') {
+    const st = /** @type {any} */ (state.master.storage[v.id]);
+    return renderSiloDims(v.draft, { storageName: st.name, sections: sectionsForKind(st.kind), prompt: !!v.prompt, problems: v.problems, hasCurrent: false });
   }
   if (v?.kind === 'trough') {
     return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[v.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, fedFmKg: v.question.fedFmKg, leftLastTime: v.question.leftLastTime,

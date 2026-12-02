@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.60.1';
+const VERSION = 'omr-shell-0.61.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,8 +26,8 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '0c3c7ccf46429a7a',
-  'src/app/main.js': 'ed36d9140f22a747',
+  'src/app/style.css': 'ecaf092c6fe09c27',
+  'src/app/main.js': '002aadd18c7b2e8d',
   'src/app/format.js': '2b4723b93cc2d272',
   'src/app/demo-data.js': '7f3633c47f5c509d',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,10 +45,10 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '0cbb56e12f5e7a1f',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '01543194081992e6',
+  'src/app/version.js': '8eac59e06501ea42',
   'src/app/shell.js': '78963f9442455867',
   'src/core/stock.js': 'b7121297f81b0974',
-  'src/app/stock-view.js': '5c185d448cb06470',
+  'src/app/stock-view.js': '522c05b418e8b11a',
   'src/core/reports.js': '897be7ccb09a3648',
   'src/app/report-view.js': '65ee498a47d9c8c2',
   'src/app/settings.js': 'b92455fd9219e747',
@@ -75,9 +75,9 @@ const HASHES = {
   'src/core/compensation.js': 'd3b294e3788fa696',
   'src/core/setup.js': '37ab1788561c8518',
   'src/app/dialog.js': '0667bc1c23fa1113',
-  'src/app/runtime.js': '4412a281b5fabcd0',
+  'src/app/runtime.js': '78ef8fe543993e98',
   'src/app/masterdata-actions.js': '01311f58b7718a92',
-  'src/app/stock-actions.js': '45abe80de04163f8',
+  'src/app/stock-actions.js': '31bc28bf2fb0653c',
   'src/app/dm-actions.js': 'bf4f8cd8388b5114',
   'src/app/manual-actions.js': 'b85582945cb43493',
   'src/app/category-actions.js': '9c77a89bb50c8aef',
@@ -91,8 +91,8 @@ const HASHES = {
   'src/app/journal-actions.js': '7645e29977366f99',
   'src/core/trough.js': '7bc90999b7653e9c',
   'src/app/trough-view.js': '14e325d515e54487',
-  'src/core/silo.js': '6de5388ce92eb63d',
-  'src/app/silo-view.js': 'fec7b7849919355d',
+  'src/core/silo.js': 'cfd754dde98fe13e',
+  'src/app/silo-view.js': 'ac581a0bc8737b08',
   'src/core/weather.js': 'fa7d3f610f2cd908',
   'src/app/weather-actions.js': 'e69d06a2b3c5407c',
   'src/app/weather-view.js': '27ef9110766f0740',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0d3414133f2eac17',
   'src/app/analysis-actions.js': '953217429cf04075',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '1857f897fc1d2237',
+  'src/app/changelog.js': '8a709df848e42016',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '42cab949b299b70e',
   'src/core/thresholds.js': '1b4c9d869131d846',
