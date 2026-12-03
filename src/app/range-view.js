@@ -81,10 +81,15 @@ export function renderSimResult(sim, res, r, date) {
   }
   if (!date) return '<p class="muted small">Datum wählen.</p>';
   if (!res) return '<p class="message error">Das Datum muss nach heute liegen (bei einer künftigen Ration nach ihrem Start).</p>';
+  // Rundungsrauschen nicht als Fehlmenge zeigen
+  const missing = res.restAtCurrentFmKg < -1e-6;
+  const rest = Math.abs(res.restAtCurrentFmKg);
+  const restBales = perBale && rest > 1e-6 ? `<br><span class="muted small">≈ ${n(rest / perBale)} Ballen</span>` : '';
   return `<table class="summary"><tbody>
     <tr><td>Zeitraum</td><td class="num">${n(res.days)} Tage</td></tr>
     <tr class="total"><td>Verbrauch höchstens</td><td class="num">${esc(perDayText(res.perDayFmKg, perBale))}</td></tr>
     <tr><td>Anpassung</td><td class="num">${esc(signed(res.changeKg, formatStock(Math.abs(res.changeKg))))}/Tag${res.changePercent === null ? '' : `<br><span class="muted small">${esc(signed(res.changePercent, `${n(Math.abs(res.changePercent))} %`))}</span>`}</td></tr>
+    <tr><td>${missing ? 'Fehlt bei jetzigem Verbrauch' : `Übrig am ${esc(formatDate(date))} bei jetzigem Verbrauch`}</td><td class="num">${esc(formatStock(rest))}${restBales}</td></tr>
   </tbody></table>
   <p class="muted small">${res.changeKg < 0 ? 'So viel weniger muss je Tag verbraucht werden, damit es reicht.' : 'So viel mehr darf je Tag verbraucht werden, damit es bis dahin aufgebraucht ist.'}</p>`;
 }

@@ -145,13 +145,19 @@ test('Reichweitensimulation: nötiger Verbrauch, damit es bis zu einem Datum rei
   close(same.days, 30);
   close(same.perDayFmKg, 1000);
   close(same.changeKg, 0);
+  close(same.restAtCurrentFmKg, 0);
   const longer = requiredUse(base, '2027-01-30', asOf);
   close(longer.perDayFmKg, 500);
   close(longer.changePercent, -50);
+  close(longer.restAtCurrentFmKg, -30000); // es fehlen 30 t
   // Mehr verfüttern dürfen, wenn es eher leer sein darf
   close(requiredUse(base, '2026-12-16', asOf).changePercent, 100);
+  close(requiredUse(base, '2026-12-16', asOf).restAtCurrentFmKg, 15000);
+  // Künftige Ration: gerechnet ab ihrem Start
+  close(requiredUse({ ...base, startsOn: '2026-12-10' }, '2027-01-09', asOf).restAtCurrentFmKg, 0);
   // Datum heute oder vorbei: nicht möglich
   assert.equal(requiredUse(base, '2026-12-01', asOf), null);
   // Ohne bisherigen Verbrauch: nur kg je Tag, keine Prozent
   assert.equal(requiredUse({ remainingFmKg: 3000, perDayFmKg: 0 }, '2026-12-31', asOf).changePercent, null);
+  close(requiredUse({ remainingFmKg: 3000, perDayFmKg: 0 }, '2026-12-31', asOf).restAtCurrentFmKg, 3000);
 });

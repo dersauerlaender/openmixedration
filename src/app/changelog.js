@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.66.0', date: '2026-12-03', items: [
+    'Reichweite · Simulation „Reichen bis“: zeigt jetzt auch, wie viel bei jetzigem Verbrauch bis zu dem Tag fehlt bzw. übrig bleibt (bei Ballen auch in Ballen).',
+  ] },
   { version: '0.65.1', date: '2026-12-02', items: [
     'Korrigiert: Eine geänderte Tierzahl bei der Ballenvorlage wird jetzt wie bei der Mischration für die Gruppe gespeichert und beim nächsten Mal vorgeschlagen.',
   ] },

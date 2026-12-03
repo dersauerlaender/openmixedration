@@ -200,6 +200,7 @@ export function simulateRange(r, change, asOf) {
 
 /**
  * Welcher Verbrauch je Tag ist nötig (oder möglich), damit der Bestand bis zum Beginn des Tages `date` reicht?
+ * restAtCurrentFmKg: Bestand an diesem Tag bei unverändertem Verbrauch (positiv = übrig, negativ = fehlt).
  * null, wenn der Tag nicht nach dem Verbrauchsbeginn liegt.
  * @param {{remainingFmKg:number, perDayFmKg:number, startsOn?:string}} r @param {string} date YYYY-MM-DD @param {string} asOf
  */
@@ -208,5 +209,5 @@ export function requiredUse(r, date, asOf) {
   if (!(days > 1e-9)) return null;
   const perDayFmKg = r.remainingFmKg / days;
   const changeKg = perDayFmKg - r.perDayFmKg;
-  return { days, perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null };
+  return { days, perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null, restAtCurrentFmKg: r.remainingFmKg - r.perDayFmKg * days };
 }
