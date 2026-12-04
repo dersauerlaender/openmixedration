@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.67.0', date: '2026-12-04', items: [
+    'Futter vorlegen (früher „Ballen vorlegen“): Neben Ballen lässt sich auch Futter aus dem Fahrsilo oder einem anderen Lager in kg vorlegen, mit Datum, Uhrzeit und mehreren Gruppen, z. B. wenn die Ballen-Gruppen abends Reste vom Silo bekommen.',
+  ] },
   { version: '0.66.3', date: '2026-12-04', items: [
     'Korrigiert: Beim Nachtragen einer Ballen-Vorlage fragt die App nach den Resten der Vorlage davor, nicht nach der neuesten.',
   ] },

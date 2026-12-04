@@ -1,7 +1,7 @@
 // Ballen direkt bei einer Gruppe verbuchen und Ballen nach einer Beladung zählen. Nur Darstellung.
 
 import { esc } from './home.js';
-import { formatKg } from './format.js';
+import { formatKg, formatDate } from './format.js';
 import { holdPlanSentence, holdBasisText } from './hold-text.js';
 
 const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '');
@@ -17,18 +17,21 @@ const counter = (kind, batchId, value, label, fmt = (/** @type {number} */ x) =>
 const weightText = (/** @type {BaleBatchInfo} */ b) => `≈ ${formatKg(b.kgPerBale)} je Ballen ${b.basis === 'weighed' ? '(gewogen)' : '(aus der Einlagerung)'}`;
 
 /**
- * Ballen vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf.
+ * Futter vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf, dazu
+ * anderes Futter in geschätzten kg FM.
  * Keine Stunden: wie lange es reicht, ergibt sich aus der nächsten Vorlage.
- * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>}} draft
- * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, problems:string[], restHtml?:string, hold?:{estimate?:any, hint?:string}}} info
+ * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>, amounts:Record<string, number|undefined>, focusKey?:string}} draft
+ * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, free?:any[], problems:string[], restHtml?:string, hold?:{estimate?:any, hint?:string}}} info
  */
 export function renderBaleFeedingForm(draft, info) {
-  if (!info.batches.length && !info.hiddenCount) {
-    return `<section class="card"><h2>Ballen vorlegen</h2><p class="muted">Es gibt keine Ballencharge mit Stückzahl. Lagere Ballen in einem Ballenlager mit „Stückzahl“ ein, dann kannst du sie hier vorlegen.</p>
+  const free = info.free ?? [];
+  if (!info.batches.length && !info.hiddenCount && !free.length) {
+    return `<section class="card"><h2>Futter vorlegen</h2><p class="muted">Es gibt keine Ballencharge mit Stückzahl und kein anderes Futter im Lager. Lagere eine Charge ein, dann kannst du sie hier vorlegen.</p>
       <button class="primary" data-action="new-batch">Charge einlagern</button></section>`;
   }
   const kgOf = (/** @type {BaleBatchInfo} */ b) => draft.weights[b.batchId] ?? b.kgPerBale;
-  const gross = info.batches.reduce((s, b) => s + (draft.counts[b.batchId] ?? 0) * kgOf(b), 0);
+  const amountOf = (/** @type {any} */ o) => Math.max(0, draft.amounts?.[o.key] ?? 0);
+  const gross = info.batches.reduce((s, b) => s + (draft.counts[b.batchId] ?? 0) * kgOf(b), 0) + free.reduce((s, o) => s + amountOf(o), 0);
   const disc = info.batches.reduce((s, b) => s + ((draft.counts[b.batchId] ?? 0) > 0 ? draft.discards[b.batchId] ?? 0 : 0), 0);
   const chosen = info.groups.filter((g) => draft.groupIds.includes(g.id));
   const animals = chosen.reduce((s, g) => s + (draft.animals[g.id] ?? g.animalCount), 0);
@@ -58,14 +61,22 @@ export function renderBaleFeedingForm(draft, info) {
       </div><p class="muted small">${b.basis === 'weighed' ? 'Gewicht aus gewogenen Ballen dieser Charge.' : b.basis === 'set' ? 'Gewicht von dir für diese Charge eingetragen.' : 'Gewicht aus Einlagerung ÷ Stückzahl.'} Eine Änderung gilt für die ganze Charge.</p>` : ''}
     </div>`;
   }).join('');
+  const freeRows = free.map((o) => `<div class="cogroup ${amountOf(o) > 0 || draft.focusKey === o.key ? 'on' : ''}">
+      <strong>${esc(o.name)}</strong><br><span class="muted small">${o.kind === 'batch' ? `${esc(o.storageName)} · eingelagert ${esc(formatDate(o.storedAt))} · ` : ''}${esc(formatKg(o.remainingFmKg))} Bestand</span>
+      ${o.notFor?.length ? `<br><span class="warn-text small">Nicht in der Ration von: ${esc(o.notFor.join(', '))}</span>` : ''}
+      <label class="input"><span class="label">Menge kg FM</span><input data-free-amount="${esc(o.key)}" type="text" inputmode="decimal" value="${num(draft.amounts?.[o.key])}" placeholder="0"></label>
+    </div>`).join('');
+  const freeOpen = free.some((o) => amountOf(o) > 0 || draft.focusKey === o.key);
+  const noBales = info.batches.length || info.hiddenCount ? 'Die Rationen der gewählten Gruppen erlauben keine der vorhandenen Ballen.' : 'Keine Ballen mit Stückzahl im Lager.';
   return `<section class="card">
-    <h2>Ballen vorlegen</h2>
+    <h2>Futter vorlegen</h2>
     ${problemList(info.problems)}
     <div class="form">
       <div class="field cogroups"><span class="label">Gruppen (verteilt nach Tierzahl)</span>${groupRows}</div>
       ${info.restHtml ?? ''}
-      <div class="field cogroups"><span class="label">Ballen</span>${rows || '<p class="muted small">Die Rationen der gewählten Gruppen erlauben keine der vorhandenen Ballen.</p>'}
+      <div class="field cogroups"><span class="label">Ballen</span>${rows || `<p class="muted small">${noBales}</p>`}
         ${info.hiddenCount ? `<button class="link small" data-action="bale-show-all">${info.hiddenCount} weitere Ballen zeigen (nicht in der Ration)</button>` : ''}</div>
+      ${free.length ? `<details class="more-groups" ${freeOpen ? 'open' : ''}><summary>Weiteres Futter (kg FM, geschätzt)</summary>${freeRows}</details>` : ''}
       <div class="two">
         <label class="input"><span class="label">Datum</span><input data-bind="date" data-rerender type="date" value="${esc(draft.date)}"></label>
         <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" data-rerender type="time" value="${esc(draft.time)}"></label>

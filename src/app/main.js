@@ -165,7 +165,7 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, newBaleDraft, baleDraftAt, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleDraftAt, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -1816,7 +1816,7 @@ app.addEventListener('change', (ev) => {
   update(() => openView(el.dataset.new === 'feed' ? { kind: 'feed', draft: { stockTracked: true }, problems: [] } : { kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
 }, true);
 
-// Ballen vorlegen: Gruppen an/aus, Gewicht und Verwurf je Charge
+// Futter vorlegen: Gruppen an/aus, Gewicht und Verwurf je Charge, Menge bei weiterem Futter
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
   const v = state.view;
@@ -1830,10 +1830,11 @@ app.addEventListener('change', (ev) => {
   }
   const w = el.dataset.baleWeight;
   const dsc = el.dataset.baleDiscard;
-  if (w !== undefined || dsc !== undefined) {
+  const free = el.dataset.freeAmount;
+  if (w !== undefined || dsc !== undefined || free !== undefined) {
     const x = parseInput(el.value);
-    const m = w !== undefined ? v.draft.weights : v.draft.discards;
-    m[/** @type {string} */ (w ?? dsc)] = Number.isFinite(x) ? x : undefined;
+    const m = w !== undefined ? v.draft.weights : dsc !== undefined ? v.draft.discards : (v.draft.amounts ??= {});
+    m[/** @type {string} */ (w ?? dsc ?? free)] = Number.isFinite(x) ? x : undefined;
     // Neu zeichnen erst nach dem Wechsel des Feldes, sonst stört es den Fokuswechsel
     setTimeout(() => render(), 0);
   }
@@ -2028,7 +2029,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Ballen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2133,7 +2134,7 @@ function renderView() {
     const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt, fedFmKg: rq.fedFmKg,
       groupName: v.draft.groupIds.map((/** @type {string} */ id) => state.master.feedGroup[id]?.name).filter(Boolean).join(', '),
       targets: activeEntities(state.master.feedGroup).filter((g) => !v.draft.groupIds.includes(g.id)) }) : '';
-    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), problems: v.problems, restHtml, hold: baleLivePlan(v.draft) });
+    return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), free: freeFeedsFor(v.draft.groupIds), problems: v.problems, restHtml, hold: baleLivePlan(v.draft) });
   }
   if (v?.kind === 'bale-count') {
     const stats = baleStats();

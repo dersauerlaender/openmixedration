@@ -226,7 +226,7 @@ die ausgeschlossenen Chargen (`excludedBatchIds`), damit spätere Änderungen de
 
 **Ballen nach Bedarf:** Gruppen mit einer Ballen-Ration haben keine Beladung (z. B. Bulle, Trockensteher, tragende
 Rinder, Rinder alt). Die Startseite zeigt diese
-Gruppen mit der letzten Vorlage und „läuft seit … h“ und den Knopf „Ballen vorlegen“. Eine Vorlage hat Zeitpunkt,
+Gruppen mit der letzten Vorlage und „läuft seit … h“ und den Knopf „Futter vorlegen“. Eine Vorlage hat Zeitpunkt,
 eine oder mehrere Gruppen (nach Tierzahl aufgeteilt, Tierzahl je Gruppe anpassbar), je Charge Ballen in halben
 Schritten, ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als
 Verwurf gebucht, von der verfütterten Menge abgezogen). Stunden werden nicht eingegeben: Die Dauer einer Vorlage ist
@@ -234,10 +234,16 @@ die Zeit bis zur nächsten Fütterung derselben Gruppe. Solange keine nächste d
 in der Menge, aber nicht in kg TM je Tier und Tag. Ballengewicht je Charge: gewogen (aus gezählten Beladungen) vor
 von Hand gesetzt vor eingelagert ÷ Stückzahl; der TS-Gehalt kommt von der Charge bzw. dem Futtermittel.
 
+**Weiteres Futter beim Vorlegen** (Stand 04.12.2026): Das Formular heißt „Futter vorlegen“. Neben Ballen lässt sich
+Futter in geschätzten kg FM vorlegen (z. B. Reste vom Fahrsilo für die Nacht): jede offene Charge ohne Stückzahl aus
+beliebigem Lager, ein Mischlager (Entnahme „zusammen“) als Ganzes, bei „nacheinander“ nur die vorderste Charge. Die
+Vorlage ist wie bei Ballen nach Bedarf (ohne Stunden, reicht bis zur nächsten Fütterung derselben Gruppen) und zählt in
+Lager und Reichweite des Futtermittels. Verwurf wird bei diesen Positionen weiter über die Charge erfasst.
+
 **Haltedauer von Ballen-Vorlagen** (Stand 01.12.2026): Die Schätzung zeigt, wann Ballen wahrscheinlich leer sind,
 an drei Stellen: in der Fütterung einer offenen Vorlage („Wahrscheinlich leer in x Stunden um y Uhr (Datum)“, nach Ablauf
-„seit y Uhr leer“, `baleHoldEstimate`), auf der Startseite bei „Ballen vorlegen“ neben „seit x h“ und live im Formular
-„Ballen vorlegen“ unter „Vorgelegt“ („Reicht wahrscheinlich x Stunden, bis y Uhr“, `baleHoldPlan`). Grundlage ist der Verbrauch
+„seit y Uhr leer“, `baleHoldEstimate`), auf der Startseite bei „Futter vorlegen“ neben „seit x h“ und live im Formular
+„Futter vorlegen“ unter „Vorgelegt“ („Reicht wahrscheinlich x Stunden, bis y Uhr“, `baleHoldPlan`). Grundlage ist der Verbrauch
 der letzten bis zu 3 abgeschlossenen Vorlagen genau derselben Gruppen (`ESTIMATE_BASIS_COUNT`): aufgenommene TM (vorgelegt
 plus im Trog gelassene Reste minus später gefundene Reste, wie bei der TM-Aufnahme), gemittelt über Tier-Stunden (Summe TM ÷
 Summe Tier × Stunden). Die zu schätzende Vorlage (vorgelegte TM plus Reste, die im Trog bleiben) wird mit dieser Rate und ihrer
@@ -247,9 +253,8 @@ dort angegebenen Resten; solange die Reste nicht angegeben sind, zählt sie nich
 abgeschlossene Vorlage derselben Gruppen gibt es keine Schätzung. Es wird nichts gespeichert.
 
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
-- Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppe, Tierzahl,
-  „reicht für“ Stunden (Vorschlag: Zeit seit der letzten Fütterung der Gruppe, mindestens 12 h, sonst 24 h),
-  Datum, je Charge verfütterte und verworfene Ballen. Gespeichert als normale Fütterung ohne Soll
+- Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppen, Tierzahl,
+  Datum und Uhrzeit (keine Stunden, nach Bedarf; ältere Einträge mit Stunden gelten weiter), je Charge verfütterte und verworfene Ballen. Gespeichert als normale Fütterung ohne Soll
   (`baleFeeding`, Menge = Anzahl × Ballengewicht, von der Charge abgebucht), Verwurf mit Anzahl.
 - Nach einer gewogenen Beladung mit Ballen fragt die App je Charge, wie viele ganze Ballen verfüttert und verworfen
   wurden, mit Hinweis auf Verwurf aus dieser Fütterung (`bales.counted` mit der gewogenen Menge).

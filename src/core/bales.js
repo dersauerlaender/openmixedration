@@ -3,7 +3,7 @@
 // Ballen lassen sich auch direkt bei einer Gruppe verbuchen (ohne gewogene Mischration): Menge = Anzahl × Gewicht.
 
 import { effectiveFeedings } from './events.js';
-import { voidedIds } from './stock.js';
+import { batchOrder, storageMixFeeds, voidedIds, withdrawalMode } from './stock.js';
 import { feedingIntake } from './trough.js';
 
 const EPS = 1e-9;
@@ -68,13 +68,49 @@ export function baleBatchStats(events) {
 }
 
 /**
+ * Positionen, die sich in kg FM vorlegen lassen (alles ohne gezählte Ballen), nach Name sortiert: je offene Charge,
+ * bei Entnahme „nacheinander“ nur die vorderste des Lagers, ein Lager mit Entnahme „zusammen“ als eine Position.
+ * @param {ReturnType<typeof import('./stock.js').computeStock>} stock
+ * @param {{feed: Record<string, any>, storage: Record<string, any>}} master
+ * @param {ReturnType<typeof baleBatchStats>} baleStats
+ * @returns {{key:string, kind:'batch'|'storage', batchId?:string, feedId:string, name:string, storageName:string, storedAt?:string,
+ *   remainingFmKg:number, dmFraction:number, components?: {feedId:string, name:string, share:number, dmFraction:number}[]}[]}
+ */
+export function freeFeedOptions(stock, master, baleStats) {
+  const open = Object.values(stock.batches).filter((b) => !b.empty && b.remainingFmKg > EPS);
+  const counted = (/** @type {{id:string, storageId:string}} */ b) => master.storage[b.storageId]?.kind === 'bales' && (baleStats[b.id]?.remainingCount ?? 0) > 0;
+  /** @type {ReturnType<typeof freeFeedOptions>} */
+  const out = [];
+  // Reihenfolge wie bei der Abbuchung: nach Alter, bei „neueste zuerst“ umgekehrt
+  const first = (/** @type {string} */ storageId) => {
+    const list = open.filter((b) => b.storageId === storageId).sort((a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1));
+    return batchOrder(master.storage[storageId]) === 'lifo' ? list.at(-1) : list[0];
+  };
+  for (const b of open) {
+    const mode = withdrawalMode(master.storage[b.storageId]);
+    if (mode === 'together' || counted(b) || (mode === 'sequential' && first(b.storageId)?.id !== b.id)) continue;
+    const feed = master.feed[b.feedId];
+    out.push({ key: b.id, kind: 'batch', batchId: b.id, feedId: b.feedId, name: feed?.name ?? '', storageName: master.storage[b.storageId]?.name ?? '',
+      storedAt: b.storedAt, remainingFmKg: b.remainingFmKg, dmFraction: b.dmFraction ?? feed?.dmFraction ?? 0 });
+  }
+  for (const mix of Object.values(storageMixFeeds(stock, master))) {
+    const remainingFmKg = open.filter((b) => b.storageId === mix.storageId).reduce((s, b) => s + b.remainingFmKg, 0);
+    if (!(remainingFmKg > EPS)) continue;
+    out.push({ key: mix.id, kind: 'storage', feedId: mix.id, name: mix.name, storageName: master.storage[mix.storageId]?.name ?? '',
+      remainingFmKg, dmFraction: mix.dmFraction, components: mix.components });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'de') || ((a.storedAt ?? '') < (b.storedAt ?? '') ? -1 : 1));
+}
+
+/**
  * Inhalt einer direkt verbuchten Ballenfütterung (normale Fütterung ohne Soll, markiert als baleFeeding).
  * @param {{groupId?:string, groupName?:string, animalCount?:number, hours?:number|null, groups?: {groupId:string, groupName?:string, animalCount:number}[],
  *   completedAt:string, newId:() => string, rationId?:string, rationName?:string,
- *   lines: {batchId:string, feedId:string, name:string, dmFraction:number, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number}[]}} input
+ *   lines: {batchId?:string, feedId:string, name:string, dmFraction:number, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number,
+ *     components?: {feedId:string, name:string, share:number, dmFraction:number}[]}[]}} input
  */
 export function buildBaleFeedingPayload(input) {
-  /** @type {Record<string, {name:string, dmFraction:number}>} */
+  /** @type {Record<string, {name:string, dmFraction:number, components?:any[]}>} */
   const feeds = {};
   const items = [];
   const steps = [];
@@ -82,7 +118,7 @@ export function buildBaleFeedingPayload(input) {
     // Ballen: Anzahl × Ballengewicht minus Verwurf dieser Charge; direkt verfüttert in kg: die eingegebene Menge
     const fm = (l.fmKg ?? l.count * l.kgPerBale) - (l.discardFmKg ?? 0);
     const dm = fm * l.dmFraction;
-    feeds[l.feedId] = { name: l.name, dmFraction: l.dmFraction };
+    feeds[l.feedId] = { name: l.name, dmFraction: l.dmFraction, components: l.components };
     const itemId = `bale-${i + 1}`;
     items.push({ itemId, kind: 'feed', feedId: l.feedId, basis: 'fm', targetFmKg: fm, targetDmKg: dm, actualFmKg: fm, actualDmKg: dm, deviationFmKg: 0, deviationDmKg: 0, deviation: null });
     steps.push({ stepId: itemId, kind: 'load', itemId, actualFmKg: fm, actualDmKg: dm,
@@ -101,7 +137,7 @@ export function buildBaleFeedingPayload(input) {
     feeds, items, steps, baleFeeding: true,
     groups: groups.map((g) => ({ groupId: g.groupId, groupName: g.groupName, animalCount: g.animalCount, refusalAllowance: 0, targetFmKg: animals > 0 ? (fmKg * g.animalCount) / animals : fmKg / groups.length })),
     discards: input.lines.filter((l) => (l.discardFmKg ?? 0) > 0).map((l) => ({ batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg })),
-    batches: Object.fromEntries(input.lines.map((l) => [l.feedId, l.batchId])),
+    batches: Object.fromEntries(input.lines.filter((l) => l.batchId).map((l) => [l.feedId, l.batchId])),
     bales: input.lines.filter((l) => l.count > 0).map((l) => ({ batchId: l.batchId, feedId: l.feedId, count: l.count, kgPerBale: l.kgPerBale })),
     totals: { targetFmKg: fmKg, targetDmKg: dmKg, actualFmKg: fmKg, actualDmKg: dmKg, deviationFmKg: 0, deviationDmKg: 0, deviationFm: null, deviationDm: null },
   }));
@@ -109,7 +145,7 @@ export function buildBaleFeedingPayload(input) {
 
 /**
  * @param {{groupId?:string, animalCount?:number, hours?:number, groups?: {groupId:string, animalCount:number}[],
- *   lines: {batchId:string, feedId:string, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number}[]}} input
+ *   lines: {batchId?:string, feedId:string, count?:number, kgPerBale?:number, fmKg?:number, discardFmKg?:number}[]}} input
  * @returns {string[]}
  */
 export function validateBaleFeeding(input) {

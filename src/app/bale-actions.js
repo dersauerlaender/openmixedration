@@ -1,7 +1,8 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions } from '../core/index.js';
+import { formatKg } from './format.js';
 import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -78,6 +79,19 @@ export function baleBatchesFor(groupIds) {
   return { shown: all.filter(ok).map(withNote), hidden: all.filter((b) => !ok(b)).map(withNote) };
 }
 
+/** Futter in kg FM (ohne gezählte Ballen) mit Hinweis, für welche gewählten Gruppen die Ration es nicht zulässt @param {string[]} groupIds */
+export function freeFeedsFor(groupIds) {
+  const byGroup = Object.fromEntries(groupIds.map((id) => [id, rationOfGroup(id)]));
+  return freeFeedOptions(currentStock(), state.master, baleStats()).map((o) => ({ ...o,
+    notFor: groupsNotAllowing(byGroup, { id: o.batchId ?? '', feedId: o.feedId }, state.master).map((g) => state.master.feedGroup[g]?.name ?? g) }));
+}
+
+/** Zeilen für Futter in kg FM mit eingetragener Menge @param {any} d */
+function freeFeedLinesOf(d) {
+  return freeFeedOptions(currentStock(), state.master, baleStats()).filter((o) => (d.amounts?.[o.key] ?? 0) > 0)
+    .map((o) => ({ batchId: o.batchId, feedId: o.feedId, name: o.name, dmFraction: o.dmFraction, fmKg: /** @type {number} */ (d.amounts[o.key]), components: o.components }));
+}
+
 export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
   // Vorschlag: die Gruppen der letzten Vorlage nach Bedarf, sonst alle Gruppen „nach Bedarf“
   const last = feedingHistory(state.events).find((h) => !h.voided && h.payload.openEnded)?.payload;
@@ -88,7 +102,7 @@ export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
   const date = todayLocal();
   const time = hhmm();
   const q = baleRestQuestion(state.events, ids, baleDraftAt({ date, time }));
-  return { groupIds: ids, animals: {}, date, time, counts: {}, weights: {}, discards: {},
+  return { groupIds: ids, animals: {}, date, time, counts: {}, weights: {}, discards: {}, amounts: {},
     rest: { weighed: false, action: q?.lastAction === 'store' ? undefined : q?.lastAction, targetGroupId: q?.lastTargetGroupId } };
 }
 
@@ -122,7 +136,7 @@ function baleGroupsOf(d) {
  * @returns {{estimate?: NonNullable<ReturnType<typeof baleHoldPlan>>, hint?: string}}
  */
 export function baleLivePlan(d) {
-  const lines = baleLinesOf(d);
+  const lines = [...baleLinesOf(d), ...freeFeedLinesOf(d)];
   const groups = baleGroupsOf(d);
   const at = baleDraftAt(d);
   if (!lines.length || !groups.length || validateBaleFeeding({ groups, lines }).length || !at) return {};
@@ -141,7 +155,7 @@ export function baleLivePlan(d) {
   const nowIso = new Date().toISOString();
   const estimate = baleHoldPlan(state.events, input, nowIso);
   if (estimate) return { estimate };
-  if (trough === undefined && baleHoldPlan(state.events, { ...input, trough: null }, nowIso)) return { hint: 'Sobald du die Reste der letzten Vorlage angegeben hast, erscheint hier eine Schätzung, wie lange die Ballen reichen.' };
+  if (trough === undefined && baleHoldPlan(state.events, { ...input, trough: null }, nowIso)) return { hint: 'Sobald du die Reste der letzten Vorlage angegeben hast, erscheint hier eine Schätzung, wie lange das Futter reicht.' };
   return {};
 }
 
@@ -150,7 +164,9 @@ export async function saveBaleFeeding() {
   if (v?.kind !== 'bales') return;
   const d = v.draft;
   const infos = baleBatchInfos();
-  const lines = baleLinesOf(d);
+  const bales = baleLinesOf(d);
+  const free = freeFeedLinesOf(d);
+  const lines = [...bales, ...free];
   const groups = baleGroupsOf(d);
   const input = { groups, lines };
   const problems = validateBaleFeeding(input);
@@ -167,7 +183,10 @@ export async function saveBaleFeeding() {
     if (!(trough.fmKg > 0)) trough = undefined;
   }
   for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(`${b.name}: Es sind nur noch ${String(b.remainingCount).replace('.', ',')} Ballen übrig.`);
-  if (lines.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
+  if (bales.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
+  for (const o of freeFeedOptions(currentStock(), state.master, baleStats())) {
+    if ((d.amounts?.[o.key] ?? 0) > o.remainingFmKg + 0.5) problems.push(`${o.name}: ${o.kind === 'storage' ? 'Im Lager' : 'In der Charge'} sind nur ${formatKg(o.remainingFmKg)}.`);
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   try {
@@ -176,7 +195,7 @@ export async function saveBaleFeeding() {
     const feedingId = uuidv7();
     const add = (/** @type {string} */ type, /** @type {any} */ payload, id = uuidv7()) => store.addEvent(makeEvent({ id, type, deviceId: state.deviceId, occurredAt: completedAt, recordedAt: at, payload }));
     // Geändertes Ballengewicht gilt für die Charge
-    for (const l of lines) {
+    for (const l of bales) {
       const info = infos.find((b) => b.batchId === l.batchId);
       if (info && d.weights[l.batchId] !== undefined && Math.abs(d.weights[l.batchId] - info.kgPerBale) > 0.5) await add(EVENT_TYPES.batchBaleWeightSet, { batchId: l.batchId, kgPerBale: d.weights[l.batchId] });
     }
@@ -184,15 +203,17 @@ export async function saveBaleFeeding() {
     const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7, rationName: ration?.name, rationId: ration && !ration.virtual ? ration.id : undefined });
     if (trough) payload.trough = trough;
     await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
-    for (const l of lines) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
+    for (const l of bales) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
     // Geänderte Tierzahl in die Stammdaten der Gruppe übernehmen (wie bei der Mischration)
     for (const g of groups) {
       const before = state.master.feedGroup[g.groupId];
       if (before && Number.isFinite(g.animalCount) && before.animalCount !== g.animalCount) await saveMasterData('feedGroup', before, { ...before, animalCount: g.animalCount });
     }
     await reloadEvents();
-    const fed = lines.reduce((x, l) => x + l.count, 0);
-    update(() => { state.message = `${String(fed).replace('.', ',')} Ballen vorgelegt (${groups.map((g) => g.groupName).join(', ')}).`; goBack(); });
+    const fed = bales.reduce((x, l) => x + l.count, 0);
+    const kg = free.reduce((x, l) => x + l.fmKg, 0);
+    const what = [fed > 0 ? `${String(fed).replace('.', ',')} Ballen` : '', kg > 0 ? formatKg(kg) : ''].filter(Boolean).join(' und ');
+    update(() => { state.message = `${what} vorgelegt (${groups.map((g) => g.groupName).join(', ')}).`; goBack(); });
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
   }

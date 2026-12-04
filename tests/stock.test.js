@@ -1,7 +1,7 @@
 // Lager: Bestände aus Ereignissen (Einlagerung, Fütterung nach FIFO, Verwurf, Inventur, Storno)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedingConsumption, suggestBatchPrice, validateStorage, validateBatch } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, feedingConsumption, suggestBatchPrice, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -346,4 +346,42 @@ test('Ballen nach Bedarf: eine Vorlage reicht bis zur nächsten derselben Gruppe
   // Mehrere Gruppen: reicht bis die letzte Gruppe wieder etwas bekommt
   const split = computeStock([...events.slice(0, 2), bale('2026-11-29T11:00:00.000Z', 300, 'v3', ['bulle']), events[2]], { feeds, storages, asOf: '2026-11-30T16:00:00.000Z' });
   assert.equal(split.feeds.gras.usage.entries.find((x) => x.eventId === 'v1').until, '2026-11-30T15:00:00.000Z');
+});
+
+/** Vorlage nach Bedarf am Tag d um h Uhr */
+function onDemand(d, h, lines) {
+  const when = day(d, h);
+  const p = buildBaleFeedingPayload({ groups: [{ groupId: 'g', groupName: 'Rinder', animalCount: 10 }], lines, completedAt: when, newId: id });
+  return ev(EVENT_TYPES.feedingCompleted, when, p);
+}
+
+test('Vorlage nach Bedarf in kg: bucht von der gewählten Charge und läuft bis zur nächsten Fütterung', () => {
+  const base = [stored('alt', 1, 'gras', 'fs1', 3000), stored('neu', 2, 'gras', 'fs2', 3000)];
+  const silo = onDemand(3, 17, [{ batchId: 'neu', feedId: 'gras', name: 'Gras', dmFraction: 0.3, fmKg: 400 }]);
+  let s = computeStock([...base, silo], { feeds, storages, asOf: day(4, 12) });
+  close(s.batches.neu.remainingFmKg, 2600);
+  close(s.batches.alt.remainingFmKg, 3000);
+  assert.equal(s.feeds.gras.usage.entries.at(-1).running, true);
+  const next = onDemand(4, 7, [{ batchId: 'alt', feedId: 'gras', name: 'Gras', dmFraction: 0.3, fmKg: 100 }]);
+  s = computeStock([...base, silo, next], { feeds, storages, asOf: day(4, 12) });
+  const use = s.feeds.gras.usage.entries.find((x) => x.eventId === silo.id);
+  assert.equal(use.until, next.occurredAt);
+  assert.ok(!use.running);
+});
+
+test('Vorlage aus dem Mischlager: nach Anteilen je Futtermittel, zuerst aus diesem Lager', () => {
+  const mixed = { ...storages, mix: { id: 'mix', name: 'Mischsilo', withdrawal: 'together' } };
+  const components = [{ feedId: 'gras', name: 'Gras', share: 0.75, dmFraction: 0.3 }, { feedId: 'ps', name: 'PS', share: 0.25, dmFraction: 0.22 }];
+  const events = [stored('alt', 1, 'gras', 'fs1', 3000), stored('m-gras', 2, 'gras', 'mix', 3000), stored('m-ps', 2, 'ps', 'mix', 1000),
+    onDemand(3, 17, [{ feedId: '@storage:mix', name: 'Mischsilo', dmFraction: 0.28, fmKg: 400, components }])];
+  const s = computeStock(events, { feeds, storages: mixed, asOf: day(4) });
+  close(s.batches['m-gras'].remainingFmKg, 2700);
+  close(s.batches['m-ps'].remainingFmKg, 900);
+  close(s.batches.alt.remainingFmKg, 3000);
+});
+
+test('Silo-Vorlage am Abend beendet die offene Ballen-Vorlage vom Morgen', () => {
+  const bales = onDemand(3, 7, [{ batchId: 'b', feedId: 'gras', name: 'Gras', dmFraction: 0.3, count: 1, kgPerBale: 500 }]);
+  const silo = onDemand(3, 19, [{ batchId: 's', feedId: 'ps', name: 'PS', dmFraction: 0.22, fmKg: 200 }]);
+  assert.equal(onDemandHours([bales, silo]).get(bales.id).get('g'), 12);
 });

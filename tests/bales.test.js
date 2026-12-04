@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours,
+  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId,
 } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -372,4 +372,52 @@ test('Haltedauer live: die Reste gelten nur für die Vorlage, nach der gefragt w
   assert.equal(baleHoldPlan([a, b], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: b.id }, at(12, 8)), null);
   // gilt die Frage a, zählt a mit
   assert.ok(baleHoldPlan([a], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: a.id }, at(12, 8)));
+});
+
+test('Weiteres Futter: Chargen ohne gezählte Ballen; zusammen als Lager, nacheinander nur die vorderste', () => {
+  const master = { feed: feeds, storage: {
+    ballen: { id: 'ballen', name: 'Ballenlager', kind: 'bales' }, silo: { id: 'silo', name: 'Silo', kind: 'bunker' },
+    mix: { id: 'mix', name: 'Mischsilo', withdrawal: 'together' }, seq: { id: 'seq', name: 'Reihe', withdrawal: 'sequential' },
+    lifo: { id: 'lifo', name: 'Oben', withdrawal: 'sequential', order: 'lifo' },
+  } };
+  const put = (feedId, storageId, fmKg, d, extra = {}) => ev(EVENT_TYPES.batchStored, { feedId, storageId, fmKg, ...extra }, at(d));
+  const counted = put('g4', 'ballen', 5000, 1, { count: 10 });
+  const sep1 = put('g4', 'silo', 1000, 1, { dmFraction: 0.4 });
+  const sep2 = put('g5', 'silo', 2000, 2);
+  const empty = put('g5', 'silo', 100, 3);
+  const m1 = put('g4', 'mix', 3000, 1);
+  const m2 = put('g5', 'mix', 1000, 2);
+  const s1 = put('g4', 'seq', 700, 1);
+  const s2 = put('g5', 'seq', 700, 2);
+  const l1 = put('g4', 'lifo', 800, 1);
+  const l2 = put('g5', 'lifo', 800, 2);
+  const events = [counted, sep1, sep2, empty, m1, m2, s1, s2, l1, l2, ev(EVENT_TYPES.inventoryCounted, { batchId: empty.id, fmKg: 0 }, at(4))];
+  const stock = computeStock(events, { feeds, storages: master.storage, asOf: at(5) });
+  const options = freeFeedOptions(stock, master, baleBatchStats(events));
+  assert.deepEqual(options.map((o) => o.key).sort(), [sep1.id, sep2.id, s1.id, l2.id, storageFeedId('mix')].sort());
+  const one = options.find((o) => o.key === sep1.id);
+  assert.equal(one.batchId, sep1.id);
+  assert.equal(one.storageName, 'Silo');
+  close(one.dmFraction, 0.4);
+  const mix = options.find((o) => o.kind === 'storage');
+  assert.equal(mix.batchId, undefined);
+  close(mix.remainingFmKg, 4000);
+  assert.deepEqual(mix.components.map((c) => c.feedId), ['g4', 'g5']);
+  assert.deepEqual(options.map((o) => o.name), [...options.map((o) => o.name)].sort((a, b) => a.localeCompare(b, 'de')));
+});
+
+test('Vorlage mit Ballen und kg: gültig, Mischlager mit Anteilen, Chargen nur wo gewählt', () => {
+  const groups = [{ groupId: 'g', groupName: 'J', animalCount: 10 }];
+  const components = [{ feedId: 'g4', name: 'G4', share: 1, dmFraction: 0.45 }];
+  const lines = [
+    { batchId: 'b', feedId: 'g4', name: 'G4', dmFraction: 0.45, count: 1, kgPerBale: 500 },
+    { feedId: '@storage:mix', name: 'Mischsilo', dmFraction: 0.4, fmKg: 200, components },
+  ];
+  assert.deepEqual(validateBaleFeeding({ groups, lines }), []);
+  assert.match(validateBaleFeeding({ groups, lines: [{ ...lines[1], fmKg: 0 }] }).join(), /Menge/);
+  const p = buildBaleFeedingPayload({ groups, lines, completedAt: at(10), newId: id });
+  assert.equal(p.openEnded, true);
+  assert.deepEqual(p.feeds['@storage:mix'].components, components);
+  assert.deepEqual(p.batches, { g4: 'b' });
+  close(p.totals.actualFmKg, 700);
 });

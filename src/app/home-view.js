@@ -62,7 +62,7 @@ export function renderQuickStart(info) {
   }).join('');
   const bales = info.onDemand
     ? `<button class="quick-row" data-action="start-bales">
-      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong>Ballen vorlegen</strong><span class="muted small">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
+      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong>Futter vorlegen</strong><span class="muted small">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
     : '';
   if (!rows && !bales) return '';
   return `<section class="card quick"><div class="mini-head"><h2>Füttern</h2><button class="link small" data-action="open-view" data-view="rations">Rationen ›</button></div>${rows}${bales}</section>`;

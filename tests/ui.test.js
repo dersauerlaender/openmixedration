@@ -334,7 +334,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-tab=stock]');
     await page.waitFor("document.body.innerText.includes('geschätzt (Regen) heute')", 'TS im Lager mit Grund');
 
-    // Ballen frei als Ration: Jungrinder bekommen ab heute Ballen statt Mischration, Startseite zeigt „Ballen vorlegen“
+    // Ballen frei als Ration: Jungrinder bekommen ab heute Ballen statt Mischration, Startseite zeigt „Futter vorlegen“
     await page.click('[data-tab=master]');
     await page.evaluate("[...document.querySelectorAll('button')].find((b) => b.innerText.includes('Rationen'))?.click()");
     await page.click('[data-action=new-ration][data-group=g-jung]');
@@ -347,7 +347,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.match(await page.evaluate('document.body.innerText'), /Jungrinder Ballen[\s\S]*Ballen · 1/);
     await page.click('[data-action=back]');
     await page.click('[data-tab=feed]');
-    await page.waitFor("document.querySelector('[data-action=start-bales]')", 'Ballen vorlegen auf der Startseite');
+    await page.waitFor("document.querySelector('[data-action=start-bales]')", 'Futter vorlegen auf der Startseite');
     assert.match(await page.text('[data-action=start-bales]'), /Jungrinder/);
 
     await page.click('[data-action=open-settings]');
