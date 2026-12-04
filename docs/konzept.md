@@ -649,8 +649,7 @@ Uhrzeit; die zuletzt erfasste, nicht stornierte Korrektur zählt). Bestände und
 berechnet, auch für vorher nachgetragene Fütterungen.
 
 **Bestand vor dem Archivieren:** Ein Futtermittel oder ein Lagerort mit Bestand lässt sich nicht archivieren. Die
-App zeigt dann die Chargen mit Menge; in der Charge gibt es Verfüttern (direkt an eine Gruppe, als Fütterung ohne
-Mischration), Umlagern (`batch.moved`: die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis
+App zeigt dann die Chargen mit Menge; in der Charge gibt es Verfüttern (öffnet „Futter vorlegen“ mit der Charge), Umlagern (`batch.moved`: die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis
 und TS-Gehalt), Verwurf und Inventur. Die früheren „Beispieldaten“ für echte Daten gibt es nicht mehr; zum
 Ausprobieren dient der Demo-Modus.
 

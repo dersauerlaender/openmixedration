@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, buildBaleFeedingPayload, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBaleFeeding, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { activeEntities, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -100,27 +100,6 @@ export async function saveMove() {
   if (problems.length) return update(() => { v.problems = problems; });
   await recordEvent(EVENT_TYPES.batchMoved, { batchId: v.id, toStorageId: v.moveTo, fmKg: Math.min(kg, b?.remainingFmKg ?? kg) });
   update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} nach ${state.master.storage[v.moveTo]?.name ?? ''} umgelagert.`; });
-}
-
-export async function saveFeedDirect() {
-  const v = /** @type {any} */ (state.view);
-  if (v?.kind !== 'batch') return;
-  const b = currentStock().batches[v.id];
-  if (!b) return;
-  const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('feed-kg'))?.value ?? '');
-  const hours = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('feed-hours'))?.value ?? '');
-  const g = state.master.feedGroup[v.feedGroup ?? ''];
-  const feed = state.master.feed[b.feedId];
-  const lines = [{ batchId: b.id, feedId: b.feedId, name: feed?.name ?? '', dmFraction: b.dmFraction ?? feed?.dmFraction ?? 0, fmKg: kg }];
-  const input = { groupId: g?.id ?? '', animalCount: g?.animalCount ?? 0, hours, lines };
-  const problems = validateBaleFeeding(input);
-  if (kg > b.remainingFmKg + 0.5) problems.push(`In der Charge sind nur ${formatKg(b.remainingFmKg)}.`);
-  if (problems.length) return update(() => { v.problems = problems; });
-  const at = now();
-  const payload = buildBaleFeedingPayload({ ...input, groupName: g?.name, completedAt: at, newId: uuidv7 });
-  await store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.feedingCompleted, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload }));
-  await reloadEvents();
-  update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} an ${g?.name ?? ''} verfüttert.`; });
 }
 
 export async function saveInventory() {

@@ -443,3 +443,38 @@ test('Klicktest: Überladen fragt beim Übernehmen ebenso nach dem Ausgleich', c
   await page.waitFor("document.body.innerText.includes('Feinwaage')", 'nächster Schritt');
   assert.equal(await exists('.compensation'), false);
 }));
+
+test('Klicktest: Charge → „Verfüttern“ öffnet „Futter vorlegen“ mit der Charge, speichern führt zurück', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup()));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.click('[data-tab=stock]');
+    await page.waitFor("document.querySelector('[data-action=open-batch]')", 'Chargen im Lager');
+    await page.click('[data-action=open-batch]');
+    await page.click('[data-action=batch-feed]');
+    await page.waitFor("document.querySelector('details[open] [data-free-amount]')", 'Futter vorlegen mit offener Charge');
+    assert.ok(await page.has('h2', 'Futter vorlegen'));
+    // Menge bei der hervorgehobenen Charge für eine Gruppe eintragen
+    await page.click('input[data-bale-group="g-jung"]');
+    await page.waitFor("document.querySelector('input[data-bale-group=\"g-jung\"]').checked", 'Gruppe gewählt');
+    await page.evaluate(`(() => { const el = document.querySelector('.cogroup.on [data-free-amount]'); el.value = '400'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.waitFor("document.body.innerText.includes('Vorgelegt ≈ 400')", 'Summe mit kg');
+    await page.click('[data-action=bale-save]');
+    await page.waitFor("document.body.innerText.includes('400,0 kg vorgelegt (Jungrinder).')", 'gespeichert');
+    await page.waitFor("document.querySelector('[data-action=batch-feed]')", 'zurück bei der Charge');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

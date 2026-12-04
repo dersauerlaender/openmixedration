@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions, storageFeedId } from '../core/index.js';
 import { formatKg } from './format.js';
 import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
@@ -111,6 +111,24 @@ export function baleDraftAt(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) return undefined;
   const t = new Date(`${d.date}T${d.time}:00`);
   return Number.isNaN(t.getTime()) ? undefined : t.toISOString();
+}
+
+/**
+ * „Futter vorlegen“ aus einer Charge: gezählte Ballen alle zeigen, sonst die Position (bei Mischlager das Lager)
+ * unter „Weiteres Futter“ hervorheben. @param {string} batchId
+ */
+export function baleViewForBatch(batchId) {
+  const draft = /** @type {any} */ (newBaleDraft());
+  const b = currentStock().batches[batchId];
+  /** @type {string[]} */
+  const problems = [];
+  if (baleBatchInfos().some((x) => x.batchId === batchId)) draft.showAll = true;
+  else if (b) {
+    draft.focusKey = freeFeedOptions(currentStock(), state.master, baleStats())
+      .find((o) => o.batchId === batchId || o.feedId === storageFeedId(b.storageId))?.key;
+    if (!draft.focusKey) problems.push('Aus diesem Lager wird nacheinander entnommen: Vorlegen lässt sich nur die vorderste Charge.');
+  }
+  return { draft, problems };
 }
 
 /** Vorgelegte Chargen aus der Eingabe: Ballen, Gewicht (ggf. geändert) und Verwurf @param {any} d */

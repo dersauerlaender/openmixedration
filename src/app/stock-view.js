@@ -208,7 +208,7 @@ export function renderBatchForm(draft, info) {
 
 // ---------- Charge ----------
 
-/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'feed'|'date', problems?: string[], bales?: any, moveTo?: string, feedGroup?: string, storages?: {id:string, name:string}[], groups?: {id:string, name:string, animalCount:number}[]}} ui */
+/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'date', problems?: string[], bales?: any, moveTo?: string, storages?: {id:string, name:string}[]}} ui */
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
   const row = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
@@ -242,14 +242,6 @@ export function renderBatchDetail(b, master, ui) {
         <div class="row"><button class="primary" data-action="save-move">Umlagern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
         <p class="muted small">Die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis und TS-Gehalt.</p></div>`
     : '';
-  const feed = ui.mode === 'feed'
-    ? `<div class="form inline-form">
-        <div class="field"><span class="label">Verfüttern an</span>${chips(ui.groups ?? [], 'feed-direct-group', ui.feedGroup)}</div>
-        <div class="two"><label class="input"><span class="label">Menge</span><span class="with-unit"><input id="feed-kg" type="text" inputmode="decimal" value="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
-        <label class="input"><span class="label">Reicht für</span><span class="with-unit"><input id="feed-hours" type="text" inputmode="numeric" value="24"> Std.</span></label></div>
-        <div class="row"><button class="primary" data-action="save-feed-direct">Verfüttern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
-        <p class="muted small">Wird als Fütterung ohne Mischration bei der Gruppe gespeichert.</p></div>`
-    : '';
   return `
     <section class="card">
       <h2>${esc(batchName(b, master))}</h2>
@@ -271,7 +263,7 @@ export function renderBatchDetail(b, master, ui) {
           ${row('Preis', b.pricePerT !== undefined ? `${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
         </tbody>
       </table>
-      ${inventory}${price}${dateForm}${move}${feed}
+      ${inventory}${price}${dateForm}${move}
       ${ui.problems?.length ? `<div class="message">${ui.problems.map(esc).join('<br>')}</div>` : ''}
       ${ui.mode ? '' : `<div class="row">
         <button class="secondary" data-action="batch-mode" data-mode="inventory">Inventur</button>
@@ -279,7 +271,7 @@ export function renderBatchDetail(b, master, ui) {
         <button class="secondary" data-action="batch-mode" data-mode="price">Preis ändern</button>
         <button class="secondary" data-action="batch-mode" data-mode="date">Datum ändern</button>
         ${b.remainingFmKg > 0.5 ? `<button class="secondary" data-action="batch-mode" data-mode="move">Umlagern</button>
-        <button class="secondary" data-action="batch-mode" data-mode="feed">Verfüttern</button>` : ''}
+        <button class="secondary" data-action="batch-feed" data-batch="${esc(b.id)}">Verfüttern</button>` : ''}
       </div>
       ${b.empty ? '' : '<button class="secondary big" data-action="batch-empty">Als leer melden</button>'}
       <button class="link danger" data-action="void-batch">Einlagerung stornieren</button>`}

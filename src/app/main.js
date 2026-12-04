@@ -165,7 +165,7 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleDraftAt, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -174,7 +174,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, al
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds } from './dm-actions.js';
-import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveFeedDirect, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1188,6 +1188,7 @@ function handle(el) {
       const n = v.draft.animals[g] ?? state.master.feedGroup[g]?.animalCount ?? 0;
       v.draft.animals[g] = Math.max(0, n + (action === 'bale-animals-inc' ? 1 : -1));
     });
+    case 'batch-feed': return update(() => openView({ kind: 'bales', ...baleViewForBatch(el.dataset.batch ?? '') }));
     case 'bale-show-all': return update(() => { if (state.view?.kind === 'bales') state.view.draft.showAll = true; });
     case 'start-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
     case 'bale-inc': case 'bale-dec': return update(() => {
@@ -1272,10 +1273,8 @@ function handle(el) {
     case 'batch-mode': return update(() => { const v = state.view; if (v?.kind === 'batch') { v.mode = /** @type {any} */ (el.dataset.mode); v.problems = []; } });
     case 'save-inventory': return saveInventory();
     case 'move-to': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).moveTo = el.dataset.id; });
-    case 'feed-direct-group': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).feedGroup = el.dataset.id; });
     case 'save-move': return saveMove();
     case 'save-stored-date': return saveStoredDate();
-    case 'save-feed-direct': return saveFeedDirect();
     case 'batch-empty': return confirmDialog('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.', { ok: 'Als leer melden' })
       .then((ok) => (ok ? recordInventory(0) : undefined));
     case 'save-price': return savePrice();
@@ -2210,7 +2209,7 @@ function renderView() {
   if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
   if (v?.kind === 'batch') {
     const b = currentStock().batches[v.id];
-    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary'), groups: activeEntities(state.master.feedGroup) }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
+    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary') }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'settings') {
