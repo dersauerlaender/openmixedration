@@ -162,7 +162,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades })
       const t = intakeOf[e.event.id]?.byGroup[/** @type {string} */ (sh.groupId)];
       if (t && (t.refusedDmKg > EPS || t.troughInDmKg > EPS || t.transferInDmKg > EPS)) {
         const x = /** @type {any} */ (g);
-        x.troughAdjDmKg = (x.troughAdjDmKg ?? 0) + t.troughInDmKg + t.transferInDmKg - t.refusedDmKg;
+        // Offene Vorlage: ihre Menge zählt noch nicht je Tier und Tag, also auch ihre Korrektur nicht
+        x.troughAdjDmKg = (x.troughAdjDmKg ?? 0) + (sh.hours !== null ? t.troughInDmKg + t.transferInDmKg - t.refusedDmKg : 0);
         intake.refusedDmKg += t.refusedDmKg;
         intake.troughInDmKg += t.troughInDmKg;
       }

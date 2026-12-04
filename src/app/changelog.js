@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.66.2', date: '2026-12-04', items: [
+    'Korrigiert: Die Futteraufnahme in der Auswertung zählt Reste einer noch laufenden Ballen-Vorlage nicht mehr vorab mit.',
+  ] },
   { version: '0.66.1', date: '2026-12-04', items: [
     'Korrigiert: Wenn Gruppen bei Ballen getrennt vorgelegt werden, zählen die Reste jetzt nur bei den Gruppen, für die sie angegeben wurden.',
   ] },

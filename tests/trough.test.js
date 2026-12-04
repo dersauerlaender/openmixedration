@@ -310,3 +310,20 @@ test('Ballen: bei gleichen Gruppen Reste wie bisher nach Anteil', () => {
   close(g['g-b'].refusedDmKg, 22.5);
   close(g['g-c'].refusedDmKg, 45);
 });
+
+test('Auswertung: Reste einer offenen Ballen-Vorlage zählen nicht vorab mit', async () => {
+  const { feedingReport } = await import('../src/core/index.js');
+  const r = feedingReport(changingGroups(), { from: '2026-12-03', to: '2026-12-04', feeds });
+  close(r.byGroup['g-a'].intakeDmPerAnimalDay, 10);
+  close(r.byGroup['g-b'].intakeDmPerAnimalDay, 10);
+  close(r.byGroup['g-c'].intakeDmPerAnimalDay, 8.4);
+});
+
+test('Auswertung: im Trog gelassene Reste bei offener Vorlage ändern nur die geschlossene um die Reste', async () => {
+  const { feedingReport } = await import('../src/core/index.js');
+  const v1 = baleMix(3, 7, ['g-a'], 'silage', 2, 500);
+  const v2 = baleMix(4, 7, ['g-a'], 'silage', 2, 500, troughEntry(baleRestQuestion([v1], ['g-a']), { fmKg: 100, weighed: false, action: 'leave' }));
+  const r = feedingReport([v1, v2], { from: '2026-12-03', to: '2026-12-04', feeds });
+  // 500 kg TM vorgelegt, 50 kg TM Reste, 10 Tiere, 24 h
+  close(r.byGroup['g-a'].intakeDmPerAnimalDay, 45);
+});
