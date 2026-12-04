@@ -165,7 +165,7 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, newBaleDraft, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, newBaleDraft, baleDraftAt, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -2129,7 +2129,7 @@ function renderView() {
     const { shown, hidden } = baleBatchesFor(v.draft.groupIds);
     // Schon gezählte Ballen bleiben sichtbar, auch wenn die Gruppenauswahl sie nicht mehr zulässt
     const batches = v.draft.showAll ? [...shown, ...hidden] : [...shown, ...hidden.filter((b) => (v.draft.counts[b.batchId] ?? 0) > 0)];
-    const rq = baleRestQuestion(state.events, v.draft.groupIds);
+    const rq = baleRestQuestion(state.events, v.draft.groupIds, baleDraftAt(v.draft));
     const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt, fedFmKg: rq.fedFmKg,
       groupName: v.draft.groupIds.map((/** @type {string} */ id) => state.master.feedGroup[id]?.name).filter(Boolean).join(', '),
       targets: activeEntities(state.master.feedGroup).filter((g) => !v.draft.groupIds.includes(g.id)) }) : '';

@@ -67,8 +67,8 @@ export function renderBaleFeedingForm(draft, info) {
       <div class="field cogroups"><span class="label">Ballen</span>${rows || '<p class="muted small">Die Rationen der gewählten Gruppen erlauben keine der vorhandenen Ballen.</p>'}
         ${info.hiddenCount ? `<button class="link small" data-action="bale-show-all">${info.hiddenCount} weitere Ballen zeigen (nicht in der Ration)</button>` : ''}</div>
       <div class="two">
-        <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
-        <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label>
+        <label class="input"><span class="label">Datum</span><input data-bind="date" data-rerender type="date" value="${esc(draft.date)}"></label>
+        <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" data-rerender type="time" value="${esc(draft.time)}"></label>
       </div>
       <p class="muted">Vorgelegt ≈ <strong>${formatKg(gross)}</strong> FM${disc > 0 ? `, davon ${formatKg(disc)} Verwurf` : ''}${animals > 0 && gross > 0 ? ` · ≈ ${formatKg((gross - disc) / animals)} FM je Tier` : ''}.</p>
       ${info.hold?.estimate ? `<div class="message ok"><strong>${esc(holdPlanSentence(info.hold.estimate))}</strong><br><span class="small">Geschätzt aus ${esc(holdBasisText(info.hold.estimate, formatKg))}; ${esc(formatKg(info.hold.estimate.availableDmKg))} TM für ${info.hold.estimate.animals} Tiere. Dann wieder füttern.</span></div>` : info.hold?.hint ? `<p class="muted small">${esc(info.hold.hint)}</p>` : ''}

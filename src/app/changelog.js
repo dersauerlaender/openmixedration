@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.66.3', date: '2026-12-04', items: [
+    'Korrigiert: Beim Nachtragen einer Ballen-Vorlage fragt die App nach den Resten der Vorlage davor, nicht nach der neuesten.',
+  ] },
   { version: '0.66.2', date: '2026-12-04', items: [
     'Korrigiert: Die Futteraufnahme in der Auswertung zählt Reste einer noch laufenden Ballen-Vorlage nicht mehr vorab mit.',
   ] },

@@ -85,9 +85,18 @@ export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
   const fromLast = (last?.groups ?? []).map((/** @type {any} */ g) => g.groupId).filter((/** @type {string} */ g) => active.has(g));
   const ids = groupIds ?? (fromLast.length ? fromLast : onDemandGroups().map((g) => g.id));
   // Reste der letzten Vorlage: Vorgabe wie beim letzten Mal
-  const q = baleRestQuestion(state.events, ids);
-  return { groupIds: ids, animals: {}, date: todayLocal(), time: hhmm(), counts: {}, weights: {}, discards: {},
+  const date = todayLocal();
+  const time = hhmm();
+  const q = baleRestQuestion(state.events, ids, baleDraftAt({ date, time }));
+  return { groupIds: ids, animals: {}, date, time, counts: {}, weights: {}, discards: {},
     rest: { weighed: false, action: q?.lastAction === 'store' ? undefined : q?.lastAction, targetGroupId: q?.lastTargetGroupId } };
+}
+
+/** Zeitpunkt der Vorlage aus Datum und Uhrzeit der Eingabe; undefined, solange sie ungültig sind @param {any} d */
+export function baleDraftAt(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) return undefined;
+  const t = new Date(`${d.date}T${d.time}:00`);
+  return Number.isNaN(t.getTime()) ? undefined : t.toISOString();
 }
 
 /** Vorgelegte Chargen aus der Eingabe: Ballen, Gewicht (ggf. geändert) und Verwurf @param {any} d */
@@ -115,11 +124,11 @@ function baleGroupsOf(d) {
 export function baleLivePlan(d) {
   const lines = baleLinesOf(d);
   const groups = baleGroupsOf(d);
-  if (!lines.length || !groups.length || validateBaleFeeding({ groups, lines }).length || !/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) return {};
-  const at = new Date(`${d.date}T${d.time}:00`).toISOString();
+  const at = baleDraftAt(d);
+  if (!lines.length || !groups.length || validateBaleFeeding({ groups, lines }).length || !at) return {};
   const payload = buildBaleFeedingPayload({ groups, lines, completedAt: at, newId: uuidv7 });
   // Reste der letzten Vorlage: null = keine, undefined = noch nicht angegeben
-  const q = baleRestQuestion(state.events, d.groupIds);
+  const q = baleRestQuestion(state.events, d.groupIds, baleDraftAt(d));
   const r = d.rest ?? {};
   /** @type {{dmKg:number, action:string}|null|undefined} */
   let trough = null;
@@ -146,7 +155,7 @@ export async function saveBaleFeeding() {
   const input = { groups, lines };
   const problems = validateBaleFeeding(input);
   // Reste der letzten Vorlage dieser Gruppen: Angabe nötig („Keine Reste“ oder Menge mit Entscheidung)
-  const q = baleRestQuestion(state.events, d.groupIds);
+  const q = baleRestQuestion(state.events, d.groupIds, baleDraftAt(d));
   const r = d.rest ?? {};
   /** @type {any} */
   let trough;

@@ -86,9 +86,10 @@ export function troughQuestion(events, groupId) {
  * Frage nach Resten der letzten Ballen-Vorlage für eine der Gruppen (Raufe, Futterplatz). Bei Ballen sind gelassene
  * Reste üblich: keine Warnung bei zweimal hintereinander.
  * @param {import('./events.js').OmrEvent[]} events @param {string[]} groupIds
+ * @param {string} [before] Zeitpunkt der neuen Vorlage (beim Nachtragen): nur Fütterungen davor
  */
-export function baleRestQuestion(events, groupIds) {
-  const feedings = effectiveFeedings(events);
+export function baleRestQuestion(events, groupIds, before) {
+  const feedings = effectiveFeedings(events).filter((f) => !before || f.occurredAt < before);
   const has = (/** @type {any} */ p) => groupIds.includes(p.groupId) || (p.groups ?? []).some((/** @type {any} */ g) => groupIds.includes(g.groupId));
   const last = [...feedings].reverse().find((f) => f.payload.baleFeeding && has(f.payload));
   if (!last) return null;

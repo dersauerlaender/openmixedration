@@ -327,3 +327,12 @@ test('Auswertung: im Trog gelassene Reste bei offener Vorlage ändern nur die ge
   // 500 kg TM vorgelegt, 50 kg TM Reste, 10 Tiere, 24 h
   close(r.byGroup['g-a'].intakeDmPerAnimalDay, 45);
 });
+
+test('baleRestQuestion beim Nachtragen: nur Vorlagen vor dem angegebenen Zeitpunkt', () => {
+  const v1 = baleMix(3, 7, ['g-a'], 'silage', 2, 500);
+  const v2 = baleMix(4, 7, ['g-a'], 'silage', 2, 500, troughEntry(baleRestQuestion([v1], ['g-a']), { fmKg: 100, weighed: false, action: 'leave' }));
+  assert.equal(baleRestQuestion([v1, v2], ['g-a'], dec(3, 19)).previousFeedingId, v1.id);
+  assert.equal(baleRestQuestion([v1, v2], ['g-a'], dec(3, 19)).lastAction, undefined);
+  assert.equal(baleRestQuestion([v1, v2], ['g-a'], dec(3, 7)), null);
+  assert.equal(baleRestQuestion([v1, v2], ['g-a']).previousFeedingId, v2.id);
+});
