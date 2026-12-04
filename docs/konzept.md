@@ -304,7 +304,8 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
 **Reste beim Ballenvorlegen** (Stand 30.11.2026): Gab es für eine der gewählten Gruppen schon eine Vorlage, fragt
 das Formular nach Resten am Futterplatz: „Keine Reste“ oder Menge mit „Am Futterplatz lassen“, „Entnehmen,
 verwerfen“ oder „An andere Gruppe verfüttern“; ohne Angabe lässt es sich nicht speichern. Die Reste gelten für die
-ganze Vorlage (Anteil der Hauptgruppe in der Aufnahme); zweimal liegen gelassen gibt keine Warnung, das ist bei
+Gruppen, die sowohl in der vorigen als auch in der neuen Vorlage sind, aufgeteilt nach ihrem Anteil an der vorigen
+(Stand 04.12.2026); zweimal liegen gelassen gibt keine Warnung, das ist bei
 Ballen üblich. Das Formular zeigt nur Gruppen mit gültiger Ballen-Ration, die übrigen eingeklappt mit „Ballen-Ration
 anlegen“.
 

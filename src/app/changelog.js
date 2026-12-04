@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.66.1', date: '2026-12-04', items: [
+    'Korrigiert: Wenn Gruppen bei Ballen getrennt vorgelegt werden, zählen die Reste jetzt nur bei den Gruppen, für die sie angegeben wurden.',
+  ] },
   { version: '0.66.0', date: '2026-12-03', items: [
     'Reichweite · Simulation „Reichen bis“: zeigt jetzt auch, wie viel bei jetzigem Verbrauch bis zu dem Tag fehlt bzw. übrig bleibt (bei Ballen auch in Ballen).',
   ] },

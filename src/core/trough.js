@@ -156,7 +156,8 @@ export function reduceTargets(targets, troughDmKg) {
  * TM-Aufnahme je Fütterung und Gruppe: vorgelegt (Anteil der Gruppe) + im Trog gelassene Reste der vorigen − Reste,
  * die bei der nächsten Fütterung festgestellt wurden (entnommen oder gelassen) + Futterreste anderer Gruppen, die
  * diese Gruppe bekommen hat (zugerechnet ihrer zu dem Zeitpunkt laufenden Fütterung). Mitgefütterte Gruppen haben
- * eigene Angaben; bei Ballen-Vorlagen gilt die Angabe für die ganze Vorlage, aufgeteilt nach Anteil.
+ * eigene Angaben; bei Ballen-Vorlagen gelten die Reste für die Gruppen, die in der vorigen und der neuen Vorlage sind,
+ * im Trog gelassene für die neue Vorlage, jeweils aufgeteilt nach Anteil.
  * Oben stehen die Werte der Hauptgruppe, unter byGroup die aller Gruppen.
  * @param {import('./events.js').OmrEvent[]} events
  * @returns {Record<string, {fedDmKg:number, troughInDmKg:number, refusedDmKg:number, transferInDmKg:number, intakeDmKg:number,
@@ -169,10 +170,27 @@ export function feedingIntake(events) {
   const refused = {};
   /** An eine andere Gruppe gegeben, je laufender Fütterung und Ziel-Gruppe @type {Record<string, number>} */
   const transferIn = {};
+  /**
+   * Auf welche Gruppen sich eine Angabe verteilt. Ballen: die Gruppen der vorigen Vorlage, die auch in der neuen sind
+   * (sonst alle der vorigen), nach ihrem Anteil an der vorigen.
+   * @param {any} p payload der neuen Fütterung @param {any} t @returns {[string, number][]}
+   */
+  const restParts = (p, t) => {
+    if (!p.baleFeeding) return [[t.groupId, 1]];
+    const prev = feedings.find((f) => f.event.id === t.previousFeedingId);
+    if (!prev) return [];
+    const shares = feedingGroupShares(prev.payload);
+    const both = shares.filter((sh) => involves(p, /** @type {string} */ (sh.groupId)));
+    const used = both.length ? both : shares;
+    const sum = used.reduce((s, sh) => s + sh.share, 0);
+    return sum > EPS ? used.map((sh) => [/** @type {string} */ (sh.groupId), sh.share / sum]) : [];
+  };
   for (const f of feedings) {
     for (const t of troughEntries(f.payload)) {
       if (!(t.dmKg > 0)) continue;
-      if (t.previousFeedingId) refused[key(t.previousFeedingId, t.groupId)] = (refused[key(t.previousFeedingId, t.groupId)] ?? 0) + t.dmKg;
+      if (t.previousFeedingId) {
+        for (const [g, part] of restParts(f.payload, t)) refused[key(t.previousFeedingId, g)] = (refused[key(t.previousFeedingId, g)] ?? 0) + t.dmKg * part;
+      }
       if (t.action === 'transfer' && t.targetGroupId) {
         const target = [...feedings].reverse().find((g) => g.occurredAt <= f.occurredAt && g !== f && involves(g.payload, t.targetGroupId));
         if (target) transferIn[key(target.event.id, t.targetGroupId)] = (transferIn[key(target.event.id, t.targetGroupId)] ?? 0) + t.dmKg;
@@ -198,7 +216,7 @@ export function feedingIntake(events) {
       // Ballen: Angaben der ganzen Vorlage nach Anteil; Mischung: Angabe dieser Gruppe
       const left = p.baleFeeding ? (own[0]?.action === 'leave' ? (own[0].dmKg ?? 0) * share : 0)
         : own.filter((t) => t.groupId === g && t.action === 'leave').reduce((s, t) => s + (t.dmKg ?? 0), 0);
-      const refusedDmKg = p.baleFeeding ? (refused[key(id, '*')] ?? 0) * share : (refused[key(id, g)] ?? 0);
+      const refusedDmKg = refused[key(id, g)] ?? 0;
       const transferInDmKg = transferIn[key(id, g)] ?? 0;
       const fedDmKg = total * share;
       byGroup[g] = { fedDmKg, troughInDmKg: left, refusedDmKg, transferInDmKg, intakeDmKg: Math.max(0, fedDmKg + left + transferInDmKg - refusedDmKg) };

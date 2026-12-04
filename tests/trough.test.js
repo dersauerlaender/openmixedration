@@ -269,3 +269,44 @@ test('Reste in % des Gefütterten: Grundlage je Gruppe, unter 1 % zählt als kei
   const b = baleRestQuestion([bullFeeding(27)], ['g-bulle']);
   close(b.fedFmKg, 300);
 });
+
+// Ballen-Vorlagen mit wechselnden Gruppen: V1 A+B+C, V2 nur A+B, V3 nur C
+const dec = (d, h) => `2026-12-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00.000Z`;
+const baleGroups = [['g-a', 'A', 10], ['g-b', 'B', 10], ['g-c', 'C', 20]].map(([groupId, groupName, animalCount]) => ({ groupId, groupName, animalCount }));
+
+function baleMix(d, h, groupIds, feedId, count, kgPerBale, trough) {
+  const p = buildBaleFeedingPayload({ groups: baleGroups.filter((g) => groupIds.includes(g.groupId)), completedAt: dec(d, h), newId: id,
+    lines: [{ batchId: `b-${feedId}`, feedId, name: feedId, dmFraction: 0.5, count, kgPerBale }] });
+  if (trough) p.trough = trough;
+  return makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: dec(d, h), recordedAt: dec(d, h), payload: p });
+}
+
+function changingGroups() {
+  const v1 = baleMix(3, 7, ['g-a', 'g-b', 'g-c'], 'silage', 2, 500);
+  const v2 = baleMix(4, 7, ['g-a', 'g-b'], 'silage', 2, 500, troughEntry(baleRestQuestion([v1], ['g-a', 'g-b']), { fmKg: 100, weighed: false, action: 'leave' }));
+  const v3 = baleMix(4, 13, ['g-c'], 'heu', 1, 450, troughEntry(baleRestQuestion([v1, v2], ['g-c']), { fmKg: 80, weighed: false, action: 'discard' }));
+  assert.equal(v2.payload.trough.previousFeedingId, v1.id);
+  assert.equal(v3.payload.trough.previousFeedingId, v1.id);
+  return [v1, v2, v3];
+}
+
+test('Ballen: Reste zählen nur bei den Gruppen, für die sie angegeben wurden', () => {
+  const [v1, v2, v3] = changingGroups();
+  const g = feedingIntake([v1, v2, v3])[v1.id].byGroup;
+  close(g['g-a'].refusedDmKg, 25);
+  close(g['g-b'].refusedDmKg, 25);
+  close(g['g-c'].refusedDmKg, 40);
+  close(g['g-a'].intakeDmKg, 100);
+  close(g['g-b'].intakeDmKg, 100);
+  close(g['g-c'].intakeDmKg, 210);
+});
+
+test('Ballen: bei gleichen Gruppen Reste wie bisher nach Anteil', () => {
+  const all = ['g-a', 'g-b', 'g-c'];
+  const v1 = baleMix(3, 7, all, 'silage', 2, 500);
+  const v2 = baleMix(4, 7, all, 'silage', 2, 500, troughEntry(baleRestQuestion([v1], all), { fmKg: 180, weighed: false, action: 'discard' }));
+  const g = feedingIntake([v1, v2])[v1.id].byGroup;
+  close(g['g-a'].refusedDmKg, 22.5);
+  close(g['g-b'].refusedDmKg, 22.5);
+  close(g['g-c'].refusedDmKg, 45);
+});
