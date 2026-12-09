@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.68.0', date: '2026-12-09', items: [
+    'Beladen und Entladen: neue Einfachansicht (Standard) mit großem Namen, großem Ziel und nur der letzten Eingabe. Über „Details“ oben rechts kommen Zeitstrahl, Charge, TS-Gehalt und ältere Eingaben zurück; die Wahl wird auf dem Gerät gemerkt.',
+  ] },
   { version: '0.67.1', date: '2026-12-04', items: [
     'In der Charge öffnet „Verfüttern“ jetzt „Futter vorlegen“: mit Datum, Uhrzeit und mehreren Gruppen.',
   ] },

@@ -15,7 +15,7 @@ const changed = (g) => formatTarget(g.targetFmKg, SCALE_STEP) !== formatTarget(g
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
  * @param {{names: Record<string, string>, shownId: string, input: string, editingId?: string, dismissedId?: string,
  *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>,
- *   bar: (v: any) => string, lastOpen?: boolean, reserves?: {name:string, fmKg:number}[]}} info
+ *   bar: (v: any) => string, lastOpen?: boolean, simple?: boolean, reserves?: {name:string, fmKg:number}[]}} info
  */
 export function renderUnload(ev, info) {
   const i = Math.max(0, ev.groups.findIndex((x) => x.groupId === info.shownId));
@@ -23,6 +23,7 @@ export function renderUnload(ev, info) {
   const name = (/** @type {string} */ id) => info.names[id] ?? id;
   const next = ev.groups.slice(i + 1).find((x) => !x.done);
   const cumulative = info.scaleMode === 'cumulative';
+  const simple = !!info.simple;
   const mine = info.readings.filter((r) => r.groupId === g.groupId);
   const line = (/** @type {{id:string, value:number}} */ r, /** @type {number} */ n) => {
     const editing = info.editingId === r.id;
@@ -32,23 +33,24 @@ export function renderUnload(ev, info) {
   const lastHtml = mine.length ? `<div class="last">${line(mine[mine.length - 1], mine.length - 1)}</div>` : '<div class="last empty muted">Noch nichts entladen</div>';
   const olderHtml = mine.length > 1 ? `<div class="older">${mine.slice(0, -1).map(line).reverse().join('')}</div>` : '';
   const body = `
-    <section class="step">
+    <section class="step ${simple ? 'simple' : ''}">
       <div class="step-head">
-        <span class="step-no">Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}</span>
-        <span class="step-next">${next ? `Danach: ${esc(name(next.groupId))}` : 'Danach: Übersicht'}</span>
+        <span class="step-no">${simple ? (g.done ? 'abgeschlossen' : '') : `Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}`}</span>
+        ${simple ? '' : `<span class="step-next">${next ? `Danach: ${esc(name(next.groupId))}` : 'Danach: Übersicht'}</span>`}
+        <button class="link view-toggle" data-action="toggle-simple-view">${simple ? 'Details' : 'Einfach'}</button>
       </div>
-      <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>
+      <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2>${simple ? '' : `<span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span>`}</div>
       <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatReading(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
-      ${info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
-      ${!g.done && changed(g) ? `<p class="muted small">Soll angepasst (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)}): ${g.targetFmKg < g.plannedFmKg ? 'Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.' : 'Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.'}</p>` : ''}
+      ${simple ? '' : info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
+      ${!simple && !g.done && changed(g) ? `<p class="muted small">Soll angepasst (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)}): ${g.targetFmKg < g.plannedFmKg ? 'Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.' : 'Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.'}</p>` : ''}
       ${(() => {
         const reserve = (info.reserves ?? []).reduce((x, r) => x + r.fmKg, 0);
         const rest = ev.wagonFmKg - reserve;
-        const note = reserve > 0 ? `<p class="muted small">Im Wagen bleiben ${formatTarget(reserve, SCALE_STEP)} für ${esc((info.reserves ?? []).map((r) => r.name).join(', '))}.</p>` : '';
+        const note = !simple && reserve > 0 ? `<p class="muted small">Im Wagen bleiben ${formatTarget(reserve, SCALE_STEP)} für ${esc((info.reserves ?? []).map((r) => r.name).join(', '))}.</p>` : '';
         return note + (info.lastOpen && !g.done && rest > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">${reserve > 0 ? 'Bis auf die Reserve leer' : 'Komplett leer'} · ${formatTarget(rest, SCALE_STEP)}</button>` : '');
       })()}
       ${lastHtml}
-      ${olderHtml}
+      ${simple ? '' : olderHtml}
     </section>`;
   const lastId = mine.at(-1)?.id;
   const overlayOpen = !g.done && lastId && lastId !== info.dismissedId && !info.editingId && ['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(g.suggestion ?? '');

@@ -125,6 +125,11 @@ button.link { border: none; background: none; padding: 4px 0; min-height: 0; tex
 .step-no { font-size: 13px; color: var(--muted); }
 .step h2.feed { font-size: 24px; margin: 0 0 4px; line-height: 1.2; }
 .step h2.instruction { font-size: 26px; margin: 6px 0 4px; }
+.step-head .view-toggle { margin-left: auto; min-height: 36px; padding: 4px 8px; font-size: 14px; }
+.step.simple h2.feed { font-size: 30px; }
+.step.simple .goal .label { font-size: 18px; }
+.step.simple .goal-value { font-size: calc(var(--big-num) * 1.4); }
+.step.simple .last .reading { font-size: 22px; }
 .goal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .goal .label { font-size: 15px; }
 .goal-value { font-size: var(--big-num); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }

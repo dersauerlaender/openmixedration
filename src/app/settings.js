@@ -23,6 +23,21 @@ export function setThemePref(pref) {
   applyTheme();
 }
 
+const SIMPLE_KEY = 'omr-simpleView';
+
+/** Einfachansicht beim Beladen und Entladen (Standard: an) */
+export function simpleViewPref() {
+  try { return localStorage.getItem(SIMPLE_KEY) !== '0'; } catch { return true; }
+}
+
+/** @param {boolean} on */
+export function setSimpleViewPref(on) {
+  try {
+    if (on) localStorage.removeItem(SIMPLE_KEY);
+    else localStorage.setItem(SIMPLE_KEY, '0');
+  } catch { /* privater Modus: nur für diese Sitzung */ }
+}
+
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
 /** Darstellung auf das Dokument anwenden (data-theme, color-scheme, Farbe der Browserleiste) */

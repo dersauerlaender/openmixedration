@@ -135,7 +135,7 @@ import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
-import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode } from './settings.js';
+import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge, setSeverityGrades } from './format.js';
 import { renderReport } from './report-view.js';
@@ -558,7 +558,7 @@ function renderUnloadPhase() {
   }
   document.body.classList.add('with-dock');
   const { body, dock } = renderUnload(ev, { names, shownId, input: a.ui.input, editingId: a.ui.editingUnloadId, dismissedId: a.ui.dismissedUnloadId,
-    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId) });
+    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId), simple: simpleViewPref() });
   return nav + msg + body + dock;
 }
 
@@ -770,6 +770,11 @@ function renderLoading() {
     ${dock}`;
 }
 
+/** Umschalter Einfach/Details beim Beladen und Entladen @param {boolean} simple */
+function viewToggle(simple) {
+  return `<button class="link view-toggle" data-action="toggle-simple-view">${simple ? 'Details' : 'Einfach'}</button>`;
+}
+
 /** Name des nächsten Schritts nach dem gezeigten */
 function nextStepText(e, stepId) {
   const i = e.steps.findIndex((s) => s.stepId === stepId);
@@ -792,6 +797,7 @@ function renderLoadStep(e, s, a) {
   const cumulative = a.setup.scaleMode === 'cumulative';
   const fine = s.fineScale;
   const index = e.steps.findIndex((x) => x.stepId === s.stepId) + 1;
+  const simple = simpleViewPref();
 
   // Ziel
   let goalLabel = cumulative ? 'Laden bis' : 'Waage bis';
@@ -850,24 +856,25 @@ function renderLoadStep(e, s, a) {
   const warning = e.warnings.find((w) => ids.includes(w.readingId)) ? '<p class="message">Die Waage zeigt weniger als vorher. Bitte die Eingabe prüfen.</p>' : '';
 
   const body = `
-    <section class="step">
+    <section class="step ${simple ? 'simple' : ''}">
       <div class="step-head">
-        <span class="step-no">Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}</span>
-        <span class="step-next">${esc(nextStepText(e, s.stepId))}</span>
+        <span class="step-no">${simple ? (s.done ? 'abgeschlossen' : '') : `Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}`}</span>
+        ${simple ? '' : `<span class="step-next">${esc(nextStepText(e, s.stepId))}</span>`}
+        ${viewToggle(simple)}
       </div>
       <div class="feed-row">
         <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
-        ${dmButton}
+        ${simple ? '' : dmButton}
       </div>
-      ${dmFeedId && !s.done ? batchLine(dmFeedId, a) : ''}
+      ${!simple && dmFeedId && !s.done ? batchLine(dmFeedId, a) : ''}
       ${feedPicker}
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
-      ${barHtml}
+      ${simple ? '' : barHtml}
       ${warning}
-      ${compensationBox(loadTargets(a), s.stepId)}
-      ${categoryNotes(s)}
+      ${simple ? '' : compensationBox(loadTargets(a), s.stepId)}
+      ${simple ? '' : categoryNotes(s)}
       ${lastHtml}
-      ${olderHtml}
+      ${simple ? '' : olderHtml}
     </section>`;
 
   // Dock
@@ -1311,6 +1318,7 @@ function handle(el) {
     case 'create-temporary-storage': return createTemporaryStorage();
     case 'wagon-group': return update(() => { const v = state.view; if (v?.kind === 'wagon') v.draft.groupId = el.dataset.id; });
     case 'wagon-save': return saveWagonAction();
+    case 'toggle-simple-view': return update(() => setSimpleViewPref(!simpleViewPref()));
     case 'toggle-unload-order': return update(() => { /** @type {any} */ (state).unloadOrderOpen = !(/** @type {any} */ (state).unloadOrderOpen); });
     case 'unload-move': return moveUnloadGroup(el.dataset.group ?? '', /** @type {-1|1} */ (Number(el.dataset.dir)));
     case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? '', el.dataset.mode === 'bales' ? 'bales' : undefined));
