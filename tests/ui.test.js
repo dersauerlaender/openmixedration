@@ -97,8 +97,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.querySelector('input[data-cogroup=\"g-jung\"]').checked", 'Jungrinder eingeschaltet');
     await page.click('[data-action=start]');
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
-    // Einfachansicht (Standard): Fehlmenge über „Laden bis“
-    assert.match(await page.text('.step.simple .goal.shortfall'), /Fehlmenge/);
+    // Einfachansicht (Standard): „Fehlt:“ über „Laden bis“
+    assert.match(await page.text('.step.simple .goal.shortfall'), /Fehlt:/);
 
     // Schritt 1 in zwei Schaufeln; dazwischen neu laden: die Beladung bleibt mit der Eingabe erhalten
     const target1 = await goal();

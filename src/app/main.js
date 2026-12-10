@@ -799,7 +799,7 @@ function nameIntro(name) {
  */
 function shortfallRow(s, isCategory, selectedFeedId) {
   const fmt = (/** @type {number} */ kg) => (s.fineScale ? formatKg(kg) : formatReading(kg, scaleStep()));
-  let label = 'Fehlmenge';
+  let label = 'Fehlt:';
   let value;
   let warn = false;
   if (isCategory) {

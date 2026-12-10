@@ -44,7 +44,7 @@ export function renderUnload(ev, info) {
         const over = g.unloadedFmKg - g.targetFmKg;
         return over > 0.5
           ? `<div class="goal shortfall warn"><span class="label">Zu viel</span><span class="goal-value">+${formatReading(over, SCALE_STEP)}</span></div>`
-          : `<div class="goal shortfall"><span class="label">Fehlmenge</span><span class="goal-value">${formatReading(g.remainingTargetFmKg, SCALE_STEP)}</span></div>`;
+          : `<div class="goal shortfall"><span class="label">Fehlt:</span><span class="goal-value">${formatReading(g.remainingTargetFmKg, SCALE_STEP)}</span></div>`;
       })() : ''}
       <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatReading(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
       ${simple ? '' : info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.70.4', date: '2026-12-10', items: [
+    'Einfachansicht: statt „Fehlmenge“ steht jetzt kurz „Fehlt:“, die Beschriftungen sind größer und besser lesbar.',
+  ] },
   { version: '0.70.3', date: '2026-12-10', items: [
     'Einfachansicht beim Beladen und Entladen: „Laden bis“ (bzw. „Waage bis“/„Entladen bis“) steht jetzt genauso groß wie die Fehlmenge.',
   ] },
