@@ -15,7 +15,7 @@ const changed = (g) => formatTarget(g.targetFmKg, SCALE_STEP) !== formatTarget(g
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
  * @param {{names: Record<string, string>, shownId: string, input: string, editingId?: string, dismissedId?: string,
  *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>,
- *   bar: (v: any) => string, lastOpen?: boolean, simple?: boolean, reserves?: {name:string, fmKg:number}[]}} info
+ *   bar: (v: any) => string, lastOpen?: boolean, simple?: boolean, wrongWay?: number, reserves?: {name:string, fmKg:number}[]}} info
  */
 export function renderUnload(ev, info) {
   const i = Math.max(0, ev.groups.findIndex((x) => x.groupId === info.shownId));
@@ -78,10 +78,21 @@ export function renderUnload(ev, info) {
           <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
           <button class="ok" data-action="ok" ${info.input ? '' : 'disabled'}>OK</button>
         </div>
-        ${overlayOpen ? unloadOverlay(g) : ''}
+        ${info.wrongWay !== undefined ? wrongWayOverlay(cumulative ? 'mehr' : 'weniger', info.input, info.wrongWay) : overlayOpen ? unloadOverlay(g) : ''}
       </div>
     </div>`;
   return { body, dock };
+}
+
+/**
+ * Rückfrage vor dem Eintragen, wenn die Waage in die falsche Richtung zeigt (meist vertippt).
+ * @param {'weniger'|'mehr'} dir @param {string} input @param {number} previous
+ */
+export function wrongWayOverlay(dir, input, previous) {
+  return `<div class="overlay overload wrong-way"><p>Waage zeigt ${dir} als vorher</p>
+    <p class="next-preview">Eingabe <strong>${esc(input)} kg</strong>, vorher ${esc(formatKg(previous))}</p>
+    <button class="primary" data-action="fix-input">Eingabe korrigieren</button>
+    <button class="secondary" data-action="ok-anyway">Trotzdem eintragen</button></div>`;
 }
 
 /** Vorschlag nach einer Eingabe, wie beim Laden @param {any} g */

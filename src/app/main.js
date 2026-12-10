@@ -24,6 +24,7 @@ import {
   makeEvent,
   buildFeedingCompletedPayload,
   loadingEndedAt,
+  decreasedScaleReading,
   openDraftHint,
   feedingHistory,
   EVENT_TYPES,
@@ -92,6 +93,7 @@ import {
   canFeedAlone,
   evaluateUnloading,
   unloadAmounts,
+  wrongWayUnloadReading,
   withOnDemandHours,
   baleHoldEstimate,
   canVoidEntry,
@@ -111,7 +113,7 @@ import {
   sectionsForKind,
 } from '../core/index.js';
 import { renderSupplementReadingForm } from './supplement-view.js';
-import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves } from './unload-view.js';
+import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves, wrongWayOverlay } from './unload-view.js';
 import { bar, toggleBarLabel } from './bar.js';
 import { renderBaleFeedingForm, renderBaleCountForm } from './bale-view.js';
 
@@ -558,7 +560,7 @@ function renderUnloadPhase() {
   }
   document.body.classList.add('with-dock');
   const { body, dock } = renderUnload(ev, { names, shownId, input: a.ui.input, editingId: a.ui.editingUnloadId, dismissedId: a.ui.dismissedUnloadId,
-    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId), simple: simpleViewPref() });
+    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId), simple: simpleViewPref(), wrongWay: a.ui.wrongWay });
   return nav + msg + body + dock;
 }
 
@@ -942,7 +944,7 @@ function renderLoadStep(e, s, a) {
           <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
           <button class="ok" data-action="ok" ${input ? '' : 'disabled'}>OK</button>
         </div>
-        ${confirmOffer ? compensationOverlay(confirmOffer) : overlayOpen ? overlay(s, e) : ''}
+        ${a.ui.wrongWay !== undefined ? wrongWayOverlay('weniger', a.ui.input, a.ui.wrongWay) : confirmOffer ? compensationOverlay(confirmOffer) : overlayOpen ? overlay(s, e) : ''}
       </div>
     </div>`;
   return { body, dock };
@@ -1480,16 +1482,22 @@ function handle(el) {
     const toCurrent = () => { a.ui = { input: '' }; window.scrollTo(0, 0); };
     switch (action) {
       case 'ok':
+      case 'ok-anyway':
         return update(() => {
           const value = parseInput(a.ui.input);
           if (!Number.isFinite(value)) throw new Error('Bitte eine Zahl eingeben');
           if (a.ui.editingUnloadId) { a.unload = correctUnloadReading(u, a.ui.editingUnloadId, value); a.ui.editingUnloadId = undefined; a.ui.dismissedUnloadId = undefined; }
           else {
             if (!shownId) throw new Error('Keine Gruppe offen');
+            // Falsche Richtung: erst nachfragen, nicht schon eintragen
+            const previous = action === 'ok-anyway' ? undefined : wrongWayUnloadReading(u, { groupId: shownId, value });
+            if (previous !== undefined) { a.ui.wrongWay = previous; return; }
             a.unload = addUnloadReading(u, { id: uuidv7(), groupId: shownId, value, at: now() });
           }
+          a.ui.wrongWay = undefined;
           a.ui.input = '';
         });
+      case 'fix-input': return update(() => { a.ui.wrongWay = undefined; a.ui.input = ''; });
       case 'view-unload':
         return update(() => {
           const g = el.dataset.group;
@@ -1555,6 +1563,7 @@ function handle(el) {
         else if (a.ui.input.length < 8) a.ui.input = a.ui.input === '0' ? k : a.ui.input + k;
       });
     case 'ok':
+    case 'ok-anyway':
       return update(() => {
         const value = parseInput(a.ui.input);
         if (!Number.isFinite(value)) throw new Error('Bitte eine Zahl eingeben');
@@ -1572,16 +1581,23 @@ function handle(el) {
           if (!shown || shown.kind !== 'load') throw new Error('Kein Ladeschritt ausgewählt');
           const item = ration.items.find((i) => i.id === shown.itemId);
           const feedId = item?.kind === 'category' ? a.ui.selectedFeedId : undefined;
+          const kind = shown.fineScale ? 'direct' : 'scale';
+          // Waage zeigt weniger als vorher: erst nachfragen, nicht schon eintragen
+          const previous = action === 'ok-anyway' ? undefined : decreasedScaleReading(a.session, { stepId: shown.stepId, value, kind });
+          if (previous !== undefined) { a.ui.wrongWay = previous; return; }
           a.session = addReading(a.session, ration, {
-            id: uuidv7(), value, at: now(), stepId: shown.stepId, kind: shown.fineScale ? 'direct' : 'scale', ...(feedId ? { feedId } : {}),
+            id: uuidv7(), value, at: now(), stepId: shown.stepId, kind, ...(feedId ? { feedId } : {}),
           });
         }
+        a.ui.wrongWay = undefined;
         a.ui.input = '';
       });
+    case 'fix-input': return update(() => { a.ui.wrongWay = undefined; a.ui.input = ''; });
     case 'view-step':
       return update(() => {
         const target = el.dataset.step;
         a.ui.viewStepId = target === '__current' || target === e.currentStepId ? undefined : target;
+        a.ui.wrongWay = undefined;
         window.scrollTo(0, 0);
         a.ui.editingReadingId = undefined;
         a.ui.editingDmFeedId = undefined;

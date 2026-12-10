@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   groupTargets, startUnloading, addUnloadReading, undoLastUnload, evaluateUnloading, unloadedShare, feedingGroupShares,
-  activeRation, rationGroupIds, makeEvent, EVENT_TYPES, feedingReport, buildManualFeedingPayload, validateRation,
+  activeRation, rationGroupIds, wrongWayUnloadReading, makeEvent, EVENT_TYPES, feedingReport, buildManualFeedingPayload, validateRation,
 } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
@@ -44,6 +44,19 @@ function unloadSession() {
   const t = groupTargets(lactatingRation(), feeds, groups, 24);
   return startUnloading({ scaleMode: 'cumulative', startReading: 3700, loadedFmKg: 3700, groups: t.groups.map((g) => ({ groupId: g.groupId, targetFmKg: g.targetFmKg })) });
 }
+
+test('Entladen: Waagenstand in die falsche Richtung wird vor dem Eintragen erkannt', () => {
+  let s = unloadSession();
+  assert.equal(wrongWayUnloadReading(s, { groupId: 'g-kalb', value: 3800 }), 3700);
+  assert.equal(wrongWayUnloadReading(s, { groupId: 'g-kalb', value: 3585 }), undefined);
+  s = addUnloadReading(s, { id: id(), groupId: 'g-kalb', value: 3585, at: at(1) });
+  assert.equal(wrongWayUnloadReading(s, { groupId: 'g-lakt', value: 3600 }), 3585);
+  // Additionswaage je Gruppe: Anzeige muss steigen
+  let p = { ...unloadSession(), scaleMode: /** @type {const} */ ('perStep'), startReading: 0 };
+  p = addUnloadReading(p, { id: id(), groupId: 'g-lakt', value: 900, at: at(2) });
+  assert.equal(wrongWayUnloadReading(p, { groupId: 'g-lakt', value: 800 }), 900);
+  assert.equal(wrongWayUnloadReading(p, { groupId: 'g-kalb', value: 50 }), undefined);
+});
 
 test('Entladen: Soll je Gruppe als Anteil an der tatsächlich geladenen Menge, „Entladen bis“ vom Waagenstand', () => {
   let s = unloadSession();

@@ -17,6 +17,7 @@ import {
   summarizeLoading,
   loadingEndedAt,
   openDraftHint,
+  decreasedScaleReading,
 } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation, heiferGrassItem } from './fixtures.js';
 
@@ -143,6 +144,19 @@ test('Sinkender Waagenstand wird als Warnung gemeldet', () => {
   session = addReading(session, ration, { id: 'b', value: 600, at: at() });
   const e = evaluateLoading(session, ration, feeds, targets);
   assert.deepEqual(e.warnings, [{ readingId: 'b', code: 'scaleDecreased' }]);
+});
+
+test('Sinkender Waagenstand wird vor dem Eintragen erkannt (Feinwaage nicht)', () => {
+  let { ration, session } = setup('cumulative');
+  assert.equal(decreasedScaleReading(session, { stepId: 's1', value: 640 }), undefined);
+  session = addReading(session, ration, { id: 'a', value: 640, at: at(), stepId: 's1' });
+  assert.equal(decreasedScaleReading(session, { stepId: 's1', value: 600 }), 640);
+  assert.equal(decreasedScaleReading(session, { stepId: 's1', value: 640 }), undefined);
+  assert.equal(decreasedScaleReading(session, { stepId: 's1', value: 5, kind: 'direct' }), undefined);
+  // Einfache Waage je Schritt: Bezug ist der letzte Stand in diesem Schritt
+  let p = setup('perStep');
+  p.session = addReading(p.session, p.ration, { id: 'p1', value: 300, at: at(), stepId: 's1' });
+  assert.equal(decreasedScaleReading(p.session, { stepId: 's1', value: 250 }), 300);
 });
 
 test('Korrektur mitten in der Beladung: Rest-Soll folgt dem korrigierten Wert', () => {

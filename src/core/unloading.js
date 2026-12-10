@@ -97,6 +97,21 @@ export function addUnloadReading(s, r) {
   return { ...s, readings: [...s.readings, { id: r.id, groupId: r.groupId, value: r.value, at: r.at }] };
 }
 
+/**
+ * Prüft eine neue Eingabe beim Entladen vor dem Eintragen: Die entladene Menge wäre negativ, wenn die Waage bei der
+ * einfachen Waage mehr bzw. bei der Additionswaage weniger als vorher zeigt (meist ein Tippfehler).
+ * @param {UnloadSession} s @param {{groupId:string, value:number}} r
+ * @returns {number|undefined} bisheriger Waagenstand, wenn die Eingabe in die falsche Richtung geht
+ */
+export function wrongWayUnloadReading(s, r) {
+  const probe = { id: '__probe', groupId: r.groupId, value: r.value, at: '' };
+  const amount = unloadAmounts({ ...s, readings: [...s.readings, probe] }).get('__probe') ?? 0;
+  if (amount >= -1e-9) return undefined;
+  return s.scaleMode === 'cumulative'
+    ? s.readings.at(-1)?.value ?? s.startReading
+    : [...s.readings].reverse().find((x) => x.groupId === r.groupId)?.value ?? 0;
+}
+
 /** Gruppe abschließen @param {UnloadSession} s @param {string} groupId @param {string} at */
 export function completeUnloadGroup(s, groupId, at) {
   return { ...s, done: { ...(s.done ?? {}), [groupId]: { doneAt: at } } };

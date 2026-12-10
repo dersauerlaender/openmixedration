@@ -105,6 +105,12 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await type(500);
     await page.reload();
     await page.waitFor("document.body.innerText.includes('1. Schaufel')", 'Beladung nach dem Neuladen');
+    // Weniger als vorher: wird nicht eingetragen, sondern erst nachgefragt
+    await type(400);
+    await page.waitFor("document.querySelector('.overlay.wrong-way')", 'Rückfrage bei sinkender Waage');
+    await page.click('.overlay [data-action=fix-input]');
+    await page.waitFor("!document.querySelector('.overlay.wrong-way')", 'Rückfrage geschlossen');
+    assert.equal(await page.evaluate("document.body.innerText.includes('2. Schaufel')"), false);
     await type(target1);
     assert.match(await page.text('.overlay'), /Ziel erreicht/);
     assert.match(await page.text('.overlay .next-preview'), /Mineral Test/);

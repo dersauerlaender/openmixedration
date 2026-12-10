@@ -331,6 +331,20 @@ export function readingAmounts(session) {
 }
 
 /**
+ * Prüft eine neue Waagen-Eingabe vor dem Eintragen: Zeigt die Waage weniger als vorher, wäre die Menge negativ
+ * (meist ein Tippfehler). Direkt eingegebene Mengen (Feinwaage) werden nicht geprüft.
+ * @param {LoadingSession} session
+ * @param {{stepId:string, value:number, kind?:'scale'|'direct'}} reading
+ * @returns {number|undefined} bisheriger Waagenstand, wenn die Eingabe darunter liegt
+ */
+export function decreasedScaleReading(session, reading) {
+  if (reading.kind === 'direct') return undefined;
+  const probe = { id: '__probe', stepId: reading.stepId, value: reading.value, kind: 'scale', at: '' };
+  const amount = readingAmounts({ ...session, readings: [...session.readings, /** @type {any} */ (probe)] }).get('__probe') ?? 0;
+  return amount < -1e-9 ? scaleBase(session, reading.stepId) : undefined;
+}
+
+/**
  * Erwartete Anzeige der Waage jetzt, als Bezug für „Laden bis“.
  * - cumulative: letzter Waagenstand plus seither direkt eingegebene Mengen (Startstand, wenn noch nichts geladen)
  * - perStep: letzter Waagenstand im angegebenen Schritt, sonst 0

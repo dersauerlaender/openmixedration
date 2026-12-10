@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.69.0', date: '2026-12-10', items: [
+    'Beladen und Entladen: Zeigt die eingegebene Waage in die falsche Richtung (beim Laden weniger, beim Entladen mehr als vorher), wird sie nicht gleich eingetragen. Die App fragt nach: „Eingabe korrigieren“ oder „Trotzdem eintragen“.',
+  ] },
   { version: '0.68.1', date: '2026-12-10', items: [
     'Einfachansicht beim Beladen und Entladen: ganz oben steht jetzt groß die Fehlmenge (oder „Zu viel“), darunter „Laden bis“ und die letzte Schaufel. Der Name des Futtermittels steht nur zu Beginn des Schritts groß und danach klein in der Kopfzeile.',
   ] },
