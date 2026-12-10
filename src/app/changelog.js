@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.71.0', date: '2026-12-10', items: [
+    'Verbrauch eintragen (z. B. Kraftfutter): statt des Verbrauchs lässt sich jetzt auch der Bestand im Lager an einem Tag eingeben (heute = jetzt). Die App rechnet den Verbrauch seit dem letzten Eintrag aus: Schätzung plus Bestand laut App minus eingegebener Bestand. Einlagerungen und Mischwagen-Entnahmen zählen dabei nicht als Verbrauch.',
+  ] },
   { version: '0.70.4', date: '2026-12-10', items: [
     'Einfachansicht: statt „Fehlmenge“ steht jetzt kurz „Fehlt:“, die Beschriftungen sind größer und besser lesbar.',
   ] },

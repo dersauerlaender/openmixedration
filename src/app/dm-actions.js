@@ -1,7 +1,7 @@
 // TS-Messung und eingetragener Verbrauch der Zufütterung: Entwürfe, Vorschau und Speichern.
 // Der TS-Gehalt und die Schätzung kommen aus dem Kern.
 
-import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement } from '../core/index.js';
+import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement, supplementUseFromStock } from '../core/index.js';
 import { formatPercent, formatStock } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -48,16 +48,36 @@ export function supplementEstimate(d) {
   return sum.feeds.find((f) => f.feedId === d.feedId)?.fmKg ?? 0;
 }
 
+/** Tag, an dem der Bestand gilt (Eingabe „Bestand“), ohne Angabe heute @param {any} d */
+export const stockDate = (d) => d.stockDate || todayLocal();
+
+/** Verbrauch aus dem eingegebenen Lagerbestand zu einem Zeitpunkt (Eingabe „Bestand“) @param {any} d */
+export function supplementFromStock(d) {
+  const date = stockDate(d);
+  if (d.entry !== 'stock' || !d.feedId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > todayLocal()) return undefined;
+  return supplementUseFromStock(state.events, { feeds: state.master.feed, storages: state.master.storage, feedId: d.feedId, date, now: now(), stockFmKg: Number.isFinite(d.stockFmKg) ? d.stockFmKg : NaN });
+}
+
 export async function saveSupplementReading() {
   const v = state.view;
   if (v?.kind !== 'supplement-reading') return;
   const d = v.draft;
-  const reading = { feedId: d.feedId, from: d.from, to: d.to, fmKg: d.fmKg, note: d.note?.trim() || undefined };
+  const byStock = d.entry === 'stock';
+  const fromStock = supplementFromStock(d);
+  const reading = { feedId: d.feedId, from: byStock ? fromStock?.from ?? stockDate(d) : d.from, to: byStock ? stockDate(d) : d.to, fmKg: byStock ? fromStock?.fmKg : d.fmKg, ...(byStock ? { stockFmKg: d.stockFmKg } : {}), note: d.note?.trim() || undefined };
   const problems = validateSupplementReading(reading, { feeds: state.master.feed, today: todayLocal(), events: state.events });
+  if (byStock) {
+    const i = problems.indexOf('Die Menge muss größer als 0 sein.');
+    if (i >= 0) problems.splice(i, 1);
+    if (!(Number.isFinite(d.stockFmKg) && d.stockFmKg >= 0)) problems.push('Bitte den Bestand im Lager eingeben.');
+    else if (fromStock && !(fromStock.fmKg > 0) && !problems.some((x) => x.startsWith('Für diesen Zeitraum'))) {
+      problems.push(`Der Bestand ist nicht kleiner als laut App vor dem Verbrauch (${formatStock(fromStock.bookStockFmKg + fromStock.estimateFmKg)}). Fehlt eine Einlagerung?`);
+    }
+  }
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   try {
     await recordEvent(EVENT_TYPES.supplementConsumed, reading);
-    state.message = `Verbrauch gespeichert: ${state.master.feed[d.feedId]?.name ?? ''} ${formatStock(d.fmKg)}.`;
+    state.message = `Verbrauch gespeichert: ${state.master.feed[d.feedId]?.name ?? ''} ${formatStock(reading.fmKg)}.`;
     goBack();
   } catch (err) {
     update(() => { v.problems = [String(err)]; });

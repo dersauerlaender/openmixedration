@@ -75,6 +75,13 @@ Ein eingetragener **Ist-Verbrauch** (Ereignis `supplement.consumed`: Futtermitte
 kg FM, z. B. aus der Robotersoftware) ersetzt für diesen Zeitraum die Schätzung aller Zufütterungen dieses
 Futtermittels und wird gleichmäßig auf die Tage verteilt; auf die Gruppen nach der ersetzten Schätzung.
 Zeiträume desselben Futtermittels dürfen sich nicht überschneiden; Storno stellt die Schätzung wieder her.
+Statt der Menge lässt sich der **Bestand im Lager** zu einem Zeitpunkt eingeben (Stand 10.12.2026): Tag „Stand am“
+(Vorgabe heute); er gilt am Ende des Tages, bei heute jetzt. Zeitraum ist ab dem Tag nach dem letzten Ist-Verbrauch
+dieses Futtermittels, ohne einen die 7 Tage bis zum Stand. Verbrauch = Schätzung im Zeitraum + Bestand laut App zu
+diesem Zeitpunkt − eingegebener Bestand (alle Lagerorte des Futtermittels; Einlagerung, Mischwagen und Verwurf
+stecken im Bestand laut App). Gespeichert wird der so berechnete Verbrauch als Ist-Verbrauch für den Zeitraum, der
+eingegebene Bestand steht zusätzlich im Ereignis (`stockFmKg`). Ist das Ergebnis nicht größer als 0, fragt die App
+nach einer fehlenden Einlagerung.
 
 **Weide:** je Gruppe der Ration Weidezeit (h/Tag), Aufwuchs in drei Stufen (wenig, mittel, viel) und die
 geschätzte Aufnahme in kg TM je Tier und Tag, gültig ab dem Speichern. Die Weide ändert die Mischration nicht.

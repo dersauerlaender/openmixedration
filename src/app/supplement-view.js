@@ -89,7 +89,7 @@ export function renderRationExtras(draft, master) {
 /**
  * Ist-Verbrauch einer Zufütterung für einen Zeitraum.
  * @param {any} draft {feedId, from, to, fmKg, note}
- * @param {{master: MasterData, problems: string[], feedIds: string[], estimateFmKg?: number, last?: {from:string, to:string, fmKg:number}}} info
+ * @param {{master: MasterData, problems: string[], feedIds: string[], estimateFmKg?: number, last?: {from:string, to:string, fmKg:number}, today: string, fromStock?: {from:string, to:string, fmKg:number, bookStockFmKg:number}}} info
  */
 export function renderSupplementReadingForm(draft, info) {
   const feeds = info.feedIds.map((id) => info.master.feed[id]).filter(Boolean);
@@ -103,12 +103,24 @@ export function renderSupplementReadingForm(draft, info) {
         <label class="input"><span class="label">Futtermittel</span>
           <select data-bind="feedId" data-rerender><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
         ${info.last ? `<p class="muted small">Zuletzt eingetragen: ${formatStock(info.last.fmKg)} vom ${day(info.last.from)} bis ${day(info.last.to)}</p>` : ''}
-        <div class="two">
+        <div class="input"><span class="label">Eingabe</span>
+          <div class="choice-list">
+            <label class="choice ${draft.entry !== 'stock' ? 'on' : ''}"><input type="radio" name="entry" value="use" data-bind="entry" data-rerender ${draft.entry !== 'stock' ? 'checked' : ''}> <span><strong>Verbrauch</strong></span></label>
+            <label class="choice ${draft.entry === 'stock' ? 'on' : ''}"><input type="radio" name="entry" value="stock" data-bind="entry" data-rerender ${draft.entry === 'stock' ? 'checked' : ''}> <span><strong>Bestand im Lager</strong><br><span class="small">Der Verbrauch wird aus dem Bestand laut App berechnet.</span></span></label>
+          </div></div>
+        ${draft.entry === 'stock'
+    ? `<div class="two">
+          <label class="input"><span class="label">Stand am</span><input data-bind="stockDate" data-rerender type="date" max="${esc(info.today)}" value="${esc(draft.stockDate || info.today)}"></label>
+          <label class="input"><span class="label">Bestand</span><span class="with-unit"><input data-bind="stockFmKg" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.stockFmKg)}"> kg FM</span></label>
+        </div>
+        <p class="muted small">${(draft.stockDate || info.today) === info.today ? 'Gilt jetzt.' : 'Gilt am Ende des Tages.'}${info.fromStock ? ` Verbrauch seit ${day(info.fromStock.from)}${info.last ? ' (Tag nach dem letzten Eintrag)' : ''}.` : ''}</p>
+        ${info.fromStock && Number.isFinite(info.fromStock.fmKg) ? `<p class="small">Laut App: ${formatStock(info.fromStock.bookStockFmKg)} · Verbrauch daraus: <strong>${formatStock(info.fromStock.fmKg)}</strong></p>` : ''}`
+    : `<div class="two">
           <label class="input"><span class="label">von</span><input data-bind="from" data-rerender type="date" value="${esc(draft.from ?? '')}"></label>
           <label class="input"><span class="label">bis einschließlich</span><input data-bind="to" data-rerender type="date" value="${esc(draft.to ?? '')}"></label>
         </div>
         <label class="input"><span class="label">Verbraucht</span><span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}"> kg FM</span></label>
-        ${info.estimateFmKg !== undefined ? `<p class="muted small">Geschätzt für diesen Zeitraum: ${formatStock(info.estimateFmKg)}</p>` : ''}
+        ${info.estimateFmKg !== undefined ? `<p class="muted small">Geschätzt für diesen Zeitraum: ${formatStock(info.estimateFmKg)}</p>` : ''}`}
         <label class="input"><span class="label">Notiz</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="optional"></label>
       </div>
       <button class="primary big" data-action="save-supplement-reading">Speichern</button>

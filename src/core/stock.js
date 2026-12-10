@@ -4,7 +4,7 @@
 // Inventur setzt den gezählten Bestand. Stornierte Einträge zählen nicht.
 
 import { effectiveFeedings } from './events.js';
-import { supplementUse } from './supplements.js';
+import { berlinDayStart, supplementSummary, supplementUse } from './supplements.js';
 
 /** Keine ausgeschlossenen Chargen @type {Set<string>} */
 const NO_EXCLUSIONS = new Set();
@@ -579,4 +579,26 @@ export function needsWithdrawalChoice(stock, storageId, feedId) {
  */
 export function batchOrder(storage) {
   return storage?.order === 'lifo' ? 'lifo' : 'fifo';
+}
+
+/**
+ * Verbrauch einer Zufütterung aus dem eingegebenen Lagerbestand zu einem Zeitpunkt (Ende des Tages `date`, bei
+ * heute jetzt). Zeitraum: ab dem Tag nach dem letzten Ist-Verbrauch dieses Futtermittels, ohne einen die 7 Tage
+ * bis `date`. Verbrauch = Schätzung im Zeitraum + Bestand laut App − eingegebener Bestand. Andere Bewegungen
+ * (Einlagerung, Mischwagen, Verwurf) stecken im Bestand laut App und zählen deshalb nicht mit.
+ * @param {OmrEvent[]} events
+ * @param {{feeds: Record<string, any>, storages: Record<string, any>, feedId: string, date: string, now: string, stockFmKg: number}} options
+ * @returns {{from: string, to: string, fmKg: number, estimateFmKg: number, bookStockFmKg: number, asOf: string}}
+ */
+export function supplementUseFromStock(events, { feeds, storages, feedId, date, now, stockFmKg }) {
+  const shift = (/** @type {string} */ d, /** @type {number} */ n) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const voided = voidedIds(events);
+  const lastTo = events.filter((e) => e.type === 'supplement.consumed' && !voided.has(e.id) && e.payload.feedId === feedId)
+    .reduce((m, e) => (e.payload.to > m ? e.payload.to : m), '');
+  const from = lastTo && lastTo < date ? shift(lastTo, 1) : shift(date, -6);
+  const end = new Date(berlinDayStart(shift(date, 1))).toISOString();
+  const asOf = end < now ? end : now;
+  const estimateFmKg = supplementSummary(supplementUse(events, { asOf }), { from, to: date }).feeds.find((f) => f.feedId === feedId)?.fmKg ?? 0;
+  const bookStockFmKg = computeStock(events, { feeds, storages, asOf }).feeds[feedId]?.remainingFmKg ?? 0;
+  return { from, to: date, fmKg: estimateFmKg + bookStockFmKg - stockFmKg, estimateFmKg, bookStockFmKg, asOf };
 }

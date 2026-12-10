@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   makeEvent, EVENT_TYPES, masterDataChange, computeStock, feedRanges, projectMasterData,
-  supplementUse, supplementSummary, validateRationExtras, validateSupplementReading, plannedSupplementUse, berlinDayStart, rationsUsingFeed,
+  supplementUse, supplementSummary, validateRationExtras, validateSupplementReading, plannedSupplementUse, berlinDayStart, rationsUsingFeed, supplementUseFromStock,
 } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -215,4 +215,33 @@ test('Auswertung: Zufütterung und Weide je Tier und Tag neben der Mischration',
   close(r.extras.pastureDmPerAnimalDay ?? 0, 5);
   close(r.extras.troughDmPerAnimalDay ?? 0, 12);
   close(r.extras.totalDmPerAnimalDay ?? 0, 12 + 3.52 + 5);
+});
+
+test('Verbrauch aus dem Lagerbestand zu einem Zeitpunkt: seit dem letzten Eintrag, Schätzung plus Bestand laut App minus eingegebener Bestand', () => {
+  const list = [
+    ...base(),
+    ev(EVENT_TYPES.batchStored, '2026-10-20T10:00:00.000Z', { feedId: 'kf194', storageId: 's-robot', fmKg: 12000 }),
+    ev(EVENT_TYPES.supplementConsumed, '2026-11-02T08:00:00.000Z', { feedId: 'kf194', from: '2026-11-01', to: '2026-11-01', fmKg: 100 }),
+    // Zugang im Zeitraum zählt nicht als Verbrauch
+    ev(EVENT_TYPES.batchStored, '2026-11-03T10:00:00.000Z', { feedId: 'kf194', storageId: 's-robot', fmKg: 3000 }),
+  ];
+  const master = projectMasterData(list);
+  const opts = { feeds: master.feed, storages: master.storage, feedId: 'kf194' };
+  // Stand am Ende des 4.11.: Zeitraum 2.–4.11.; laut App 12000 − 100 + 3000 − 4·60·3 = 14180
+  const r = supplementUseFromStock(list, { ...opts, date: '2026-11-04', now: '2026-11-05T08:00:00.000Z', stockFmKg: 14000 });
+  assert.equal(r.from, '2026-11-02');
+  assert.equal(r.to, '2026-11-04');
+  assert.equal(r.asOf, new Date(berlinDayStart('2026-11-05')).toISOString());
+  close(r.estimateFmKg, 720);
+  close(r.bookStockFmKg, 14180);
+  close(r.fmKg, 900);
+  // Gespeichert stimmt der Bestand laut App danach mit dem eingegebenen überein
+  const saved = [...list, ev(EVENT_TYPES.supplementConsumed, '2026-11-04T22:30:00.000Z', { feedId: 'kf194', from: r.from, to: r.to, fmKg: r.fmKg })];
+  close(computeStock(saved, { feeds: master.feed, storages: master.storage, asOf: r.asOf }).feeds.kf194.remainingFmKg, 14000);
+  // Stand heute: gilt jetzt
+  const today = supplementUseFromStock(list, { ...opts, date: '2026-11-05', now: '2026-11-05T11:00:00.000Z', stockFmKg: 14000 });
+  assert.equal(today.asOf, '2026-11-05T11:00:00.000Z');
+  close(today.estimateFmKg, 4 * 60 * 3.5);
+  // Ohne früheren Eintrag: die 7 Tage bis zum Stand
+  assert.equal(supplementUseFromStock(list.filter((e) => e.type !== EVENT_TYPES.supplementConsumed), { ...opts, date: '2026-11-08', now: '2026-11-09T08:00:00.000Z', stockFmKg: 0 }).from, '2026-11-02');
 });
