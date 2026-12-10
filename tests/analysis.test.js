@@ -177,3 +177,27 @@ test('Freie Analyse: Schaufelwerte je Futtermittel (volle Schaufel, schwerste, Z
   close(day.series[2].values[0], 2);
   assert.equal(day.series[3].values[0], 5);
 });
+
+test('Futterkosten als Werte: je Fütterung und je Tag, je Tier und Tag über die Tiertage; CSV in €', () => {
+  const feeds = { gras: { id: 'gras', name: 'Gras', dmFraction: 0.3 }, ps: { id: 'ps', name: 'Schnitzel', dmFraction: 0.25 } };
+  const storages = { fs: { id: 'fs', name: 'Silo' } };
+  const priced = [
+    ev(EVENT_TYPES.batchStored, '2026-11-01T06:00:00.000Z', { feedId: 'gras', storageId: 'fs', fmKg: 100000, pricePerT: 40 }, 'cg'),
+    ev(EVENT_TYPES.batchStored, '2026-11-01T06:00:00.000Z', { feedId: 'ps', storageId: 'fs', fmKg: 100000, pricePerT: 100 }, 'cp'),
+    ...events,
+  ];
+  const series = [{ metric: 'costTotal' }, { metric: 'costPerAnimalDay' }];
+  const base = { from: '2026-11-20', to: '2026-11-21', series, feeds, storages, asOf: '2026-12-10T08:00:00.000Z' };
+  const byFeeding = analysisSeries(priced, { ...base, granularity: 'feeding' });
+  // 20.11.: 2525 kg × 0,04 + 792 kg × 0,10
+  close(/** @type {number} */ (byFeeding.series[0].values[0]), 2525 * 0.04 + 792 * 0.1);
+  close(/** @type {number} */ (byFeeding.series[1].values[0]), (2525 * 0.04 + 792 * 0.1) / 40);
+  const byDay = analysisSeries(priced, { ...base, granularity: 'day' });
+  // 21.11.: Kühe 2450 × 0,04 + 792 × 0,10 und Jungvieh 1000 × 0,04; je Tier und Tag über 40 + 20 Tiertage
+  const day2 = 2450 * 0.04 + 792 * 0.1 + 1000 * 0.04;
+  close(/** @type {number} */ (byDay.series[0].values[1]), day2);
+  close(/** @type {number} */ (byDay.series[1].values[1]), day2 / 60);
+  assert.match(analysisCsv(byDay).split('\n')[0], /Futterkosten \(€\)/);
+  // ohne Preise: kein Wert (nicht 0 €)
+  assert.equal(analysisSeries(events, { ...base, granularity: 'feeding' }).series[0].values[0], null);
+});

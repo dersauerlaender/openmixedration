@@ -14,6 +14,7 @@ export function formatValue(v, unit) {
   if (unit === 'share') return formatPercent(v, true);
   if (unit === 'kg') return `${nf(Math.abs(v) < 100 ? 1 : 0).format(v)} kg`;
   if (unit === 'min') return `${nf(Math.abs(v) < 10 ? 1 : 0).format(v)} min`;
+  if (unit === '€') return `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} €`;
   return nf(0).format(v);
 }
 /** Achsenwert mit so vielen Nachkommastellen, wie der Schritt braucht @param {number} v @param {string} unit @param {number} step */

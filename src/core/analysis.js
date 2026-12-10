@@ -5,10 +5,11 @@ import { effectiveFeedings } from './events.js';
 import { computeStock, feedingConsumption, localDate } from './stock.js';
 import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset } from './reports.js';
 import { feedingIntake } from './trough.js';
+import { feedCosts } from './costs.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
- * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean}[]}
+ * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln'|'€', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean}[]}
  */
 export const ANALYSIS_METRICS = Object.freeze([
   { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
@@ -22,6 +23,8 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'totalMinutes', label: 'Dauer bis zum Speichern', unit: 'min', agg: 'mean' },
   { key: 'animalCount', label: 'Tierzahl', unit: 'Tiere', agg: 'mean' },
   { key: 'troughFm', label: 'Futterreste', unit: 'kg', agg: 'sum' },
+  { key: 'costTotal', label: 'Futterkosten', unit: '€', agg: 'sum' },
+  { key: 'costPerAnimalDay', label: 'Futterkosten je Tier und Tag', unit: '€', agg: 'animalDay' },
   { key: 'feedFm', label: 'FM je Futtermittel', unit: 'kg', agg: 'sum', needsFeed: true },
   { key: 'feedDeviation', label: 'Abweichung je Futtermittel', unit: 'share', agg: 'ratio', needsFeed: true },
   { key: 'feedDmFraction', label: 'TS-Gehalt je Futtermittel', unit: 'share', agg: 'mean', needsFeed: true },
@@ -32,7 +35,7 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'scoopCount', label: 'Schaufeln je Futtermittel', unit: 'Schaufeln', agg: 'sum', needsFeed: true },
 ]);
 
-const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln' };
+const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€' };
 const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.key === key);
 
 /** @typedef {{metric:string, feedId?:string}} SeriesSpec */
@@ -69,7 +72,8 @@ const minutesBetween = (/** @type {string|undefined} */ a, /** @type {string|und
 
 /**
  * Bausteine eines Werts für eine Fütterung: value (Einzelwert) und für die Tagessumme num/den bzw. kg/animalDays.
- * @param {string} metric @param {any} f effektive Fütterung @param {{feedId?:string, intake:Record<string, any>, laterOfGroup:Set<string>}} ctx
+ * @param {string} metric @param {any} f effektive Fütterung
+ * @param {{feedId?:string, intake:Record<string, any>, laterOfGroup:Set<string>, costs?:Record<string, import('./costs.js').FeedingCost>}} ctx
  * @returns {{value:number|null, num?:number, den?:number}}
  */
 function feedingValue(metric, f, ctx) {
@@ -102,6 +106,16 @@ function feedingValue(metric, f, ctx) {
     case 'totalMinutes': return { value: minutesBetween(p.startedAt, p.completedAt) };
     case 'animalCount': return { value: p.animalCount ?? null };
     case 'troughFm': return { value: p.trough ? p.trough.fmKg ?? 0 : null };
+    case 'costTotal': case 'costPerAnimalDay': {
+      // Ganz ohne Preis: kein Wert statt 0 €
+      const c = ctx.costs?.[f.event.id];
+      if (!c || (c.eur <= 0 && c.unpricedFmKg > 0)) return { value: null, num: 0, den: 0 };
+      if (metric === 'costTotal') return { value: c.eur };
+      // Anteil der Hauptgruppe über ihre Tiertage, wie TM je Tier und Tag
+      if (!animalDays) return { value: null, num: 0, den: 0 };
+      const eur = c.byGroup[p.groupId] ?? c.eur;
+      return { value: perAnimalDay(eur, p), num: eur, den: animalDays };
+    }
     case 'feedFm': {
       const kg = feedingConsumption(p)[/** @type {string} */ (ctx.feedId)];
       return { value: kg ?? null };
@@ -147,9 +161,10 @@ function aggregate(agg, parts) {
 /**
  * Werte für die freie Analyse.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>}} options
+ * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>, asOf?:string}} options
+ *   asOf: „jetzt“ für die Futterkosten (aktueller Chargenpreis); ohne Angabe Ende des Zeitraums
  */
-export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages }) {
+export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages, asOf }) {
   const all = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
   const inRange = (/** @type {string} */ at) => { const d = localDate(Date.parse(at)); return d >= from && d <= to; };
   const feedings = all.filter((f) => inRange(f.occurredAt) && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded);
@@ -165,13 +180,16 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
     : days(from, to).map((d) => ({ at: endOfLocalDay(d), date: d }));
   // Bestand: einmal je Zeitpunkt rechnen, für alle Futtermittel
   const stocks = series.some((s) => s.metric === 'stockFm') ? x.map((p) => stockAt(p.at)) : [];
+  // Futterkosten: einmal für den Zeitraum rechnen
+  const costs = series.some((s) => s.metric.startsWith('cost'))
+    ? feedCosts(events, { from, to, feeds, storages, asOf: asOf ?? endOfLocalDay(to) }).byFeeding : undefined;
 
   return {
     granularity,
     x,
     series: series.map((s) => {
       const m = /** @type {any} */ (metricOf(s.metric));
-      const ctx = { feedId: s.feedId, intake, laterOfGroup };
+      const ctx = { feedId: s.feedId, intake, laterOfGroup, costs };
       /** @type {(number|null)[]} */
       let values;
       if (m.key === 'stockFm') values = stocks.map((st) => st.feeds[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);

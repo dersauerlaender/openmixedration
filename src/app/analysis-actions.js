@@ -5,7 +5,7 @@ import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { renderAnalysis } from './analysis-view.js';
-import { state, todayLocal, allFeeds, update, reloadEvents } from './runtime.js';
+import { state, todayLocal, allFeeds, update, reloadEvents, now } from './runtime.js';
 
 /** Analyse-Tab zeichnen */
 export function renderAnalysisTab() {
@@ -19,7 +19,7 @@ export function renderAnalysisTab() {
   }
   const problems = validateAnalysis(a.series);
   const feeds = allFeeds();
-  const result = problems.length ? null : analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage });
+  const result = problems.length ? null : analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: now() });
   lastResult = result;
   return renderAnalysis(a, {
     result, problems, metrics: ANALYSIS_METRICS, groups,

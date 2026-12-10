@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.70.2', date: '2026-12-10', items: [
+    'Freie Analyse: „Futterkosten“ und „Futterkosten je Tier und Tag“ als Werte, je Fütterung oder je Tag, auch im CSV.',
+  ] },
   { version: '0.70.1', date: '2026-12-10', items: [
     'Im Verlauf zeigt jede Fütterung ihre Futterkosten, je Tier und Tag und bei mehreren Gruppen je Gruppe.',
   ] },
