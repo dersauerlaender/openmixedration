@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.70.0', date: '2026-12-10', items: [
+    'Auswertung: neue Karte „Futterkosten“ mit Kosten gesamt, je Gruppe, je Tier und Tag und je Futtermittel, gerechnet aus den Preisen der Chargen. Ändert man einen Preis, rechnen sich die Kosten neu. Futter ohne Preis wird mit Menge angezeigt; Verwurf steht als Verlust in €.',
+  ] },
   { version: '0.69.0', date: '2026-12-10', items: [
     'Beladen und Entladen: Zeigt die eingegebene Waage in die falsche Richtung (beim Laden weniger, beim Entladen mehr als vorher), wird sie nicht gleich eingetragen. Die App fragt nach: „Eingabe korrigieren“ oder „Trotzdem eintragen“.',
   ] },

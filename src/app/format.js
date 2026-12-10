@@ -92,6 +92,9 @@ export function formatDate(iso) {
   return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Europe/Berlin' }).format(d);
 }
 
+/** Euro mit zwei Nachkommastellen @param {number} x */
+export const formatEuro = (x) => `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)} €`;
+
 /** Euro je t @param {number} x */
 export const formatEuroPerT = (x) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x)} €/t`;
 

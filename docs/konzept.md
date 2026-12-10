@@ -571,7 +571,14 @@ sich später ändern, die Kosten rechnen sich dann neu.
   Fütterung gespeichert.
 - Verwurf ist während der Beladung über 🗑 in der Kopfleiste buchbar, mit der Charge des aktuellen Schritts als
   Vorschlag. Er wird sofort gebucht und mit der laufenden Fütterung verknüpft; die Beladung bleibt offen.
-- Später: Kosten je Fütterung.
+- **Futterkosten** (Stand 10.12.2026): vorgelegte Menge je Charge (wie das Lager abbucht) × **aktueller** Preis der
+  Charge in €/t FM; ändert man einen Preis, rechnen sich auch frühere Kosten neu. Vorläufige Preise zählen mit und
+  werden gekennzeichnet. Menge ohne Charge (Altbestand, „ohne Charge“) oder Charge ohne Preis: geschätzt mit dem
+  Preis der zuletzt eingelagerten Charge desselben Futtermittels mit Preis, sonst „ohne Preis“ (mit kg ausgewiesen;
+  ebenso Futtermittel ohne Lagerführung). Kosten einer Fütterung nach den Gruppenanteilen (Entladen), Zufütterung
+  bei ihrer Gruppe; je Tier und Tag über die Tiertage wie die TM, offene Vorlagen nach Bedarf noch nicht. Eine
+  Restbeladung bleibt bei der Fütterung, bei der sie abgebucht wurde. Verwurf über Chargen zählt als Verlust in €,
+  nicht als Futterkosten. Weide ohne Kosten.
 
 **Protokoll** im Verlauf: alle Einträge (Fütterungen, Lager, TS-Messungen, Stammdaten-Änderungen mit altem und
 neuem Wert, Stornos), filterbar nach Art, Zeitraum, Gerät und Suchtext.

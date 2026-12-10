@@ -155,10 +155,12 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const noStock = (feedId, fmKg, at, warn) => {
     const info = infoOf(feedId);
     if (!Object.values(batches).some((b) => b.feedId === feedId)) {
+      logCost(feedId, null, fmKg, at);
       info.preStockFmKg += fmKg;
       info.preStock.push({ at, fmKg });
       return;
     }
+    logCost(feedId, null, fmKg, at);
     info.unbookedFmKg += fmKg;
     info.unbooked.push({ at, fmKg });
     if (warn) warnings.push({ code: blocked(feedId) ? 'blockedBySequence' : 'noStock', feedId, fmKg, at });
@@ -167,6 +169,17 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   // zum Stichtag), Zufütterung: ihr Tagesabschnitt, Verwurf: gar nicht. Für den Verbrauch je Tag.
   /** @type {string|null} */
   let coverUntil = null;
+  /**
+   * Abbuchungen mit Quelle und Charge, für die Futterkosten (Preis der Charge × Menge)
+   * @type {{sourceId:string, kind:'feeding'|'supplement'|'discard', feedId:string, batchId:string|null, fmKg:number, at:string, groupId?:string}[]}
+   */
+  const costLog = [];
+  /** Quelle der gerade gebuchten Entnahme @type {{sourceId:string, kind:'feeding'|'supplement'|'discard', groupId?:string}|null} */
+  let source = null;
+  /** @param {string} feedId @param {string|null} batchId @param {number} fmKg @param {string} at */
+  const logCost = (feedId, batchId, fmKg, at) => {
+    if (source && fmKg > EPS) costLog.push({ ...source, feedId, batchId, fmKg, at });
+  };
   // Vorlagen nach Bedarf (ohne Stunden) reichen, bis alle ihre Gruppen wieder etwas bekommen; ohne nächste Vorlage
   // laufen sie noch (Ende unbekannt).
   const feedingsInOrder = relevant.filter((e) => e.type === 'feeding.completed');
@@ -228,11 +241,15 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
 
   /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number} [dmFraction] */
   const withdraw = (b, at, fmKg, dmFraction) => {
+    logCost(b.feedId, b.id, fmKg, at);
     (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: fmKg * (dmFraction ?? b.dmFraction ?? feeds[b.feedId]?.dmFraction ?? 0), until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
   };
 
   for (const e of relevant) {
     const p = e.payload;
+    source = e.type === 'feeding.completed' ? { sourceId: e.id, kind: 'feeding' }
+      : e.type === 'supplement.use' ? { sourceId: e.id, kind: 'supplement', ...(p.groupId ? { groupId: p.groupId } : {}) }
+        : e.type === 'discard.recorded' ? { sourceId: e.id, kind: 'discard' } : null;
     coverUntil = e.type === 'feeding.completed'
       ? (p.openEnded || p.hours === null ? openEndUntil.get(e.id) ?? null : new Date(Date.parse(e.occurredAt) + (p.hours ?? 24) * 3600_000).toISOString())
       : e.type === 'supplement.use' ? p.at ?? e.occurredAt : e.occurredAt;
@@ -262,7 +279,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       const excluded = p.excludedBatchIds?.length ? new Set(/** @type {string[]} */ (p.excludedBatchIds)) : NO_EXCLUSIONS;
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
-        if (feedId.startsWith('@rest:') || !tracked(feedId) || fmKg <= EPS) continue;
+        if (feedId.startsWith('@rest:') || fmKg <= EPS) continue;
+        // Ohne Lagerführung: kein Bestand, aber für die Kosten sichtbar („ohne Preis“)
+        if (!tracked(feedId)) { logCost(feedId, null, fmKg, e.occurredAt); continue; }
         // Mischsilo: nach den mit der Fütterung gespeicherten Anteilen auf die Futtermittel des Silos verteilen,
         // zuerst aus diesem Silo, ein Rest nach FIFO aus anderen Lagerorten
         const mix = p.feeds?.[feedId]?.components;
@@ -270,7 +289,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         if (storageId && mix?.length) {
           for (const c of mix) {
             const kg = fmKg * c.share;
-            if (kg <= EPS || !tracked(c.feedId)) continue;
+            if (kg <= EPS) continue;
+            if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt); continue; }
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName });
             const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);
             if (rest) noStock(c.feedId, rest, e.occurredAt, true);
@@ -400,7 +420,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   /** @type {Record<string, string[]>} */
   const nextOrder = {};
   for (const feedId of new Set(Object.values(batches).map((b) => b.feedId))) nextOrder[feedId] = fifo(feedId).map((b) => b.id);
-  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog, nextOrder, withdrawals };
+  return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog, nextOrder, withdrawals, costLog };
 }
 
 /**

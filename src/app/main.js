@@ -2347,7 +2347,7 @@ function renderTab() {
     if (state.historyMode === 'analysis') return updateBar + tabs + renderAnalysisTab();
     const rp = state.report;
     if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
-    const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed, grades: limits().grades });
+    const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed, grades: limits().grades, asOf: now(), storages: state.master.storage });
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames });
   }

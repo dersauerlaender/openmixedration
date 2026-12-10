@@ -10,6 +10,7 @@ import { effectiveFeedings } from './events.js';
 import { dmForFeeding } from './dm.js';
 import { feedingGroupShares } from './unloading.js';
 import { supplementUse, supplementSummary, berlinDayStart } from './supplements.js';
+import { feedCosts } from './costs.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -70,9 +71,10 @@ const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : nu
 /**
  * Auswertung eines Zeitraums.
  * @param {OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>, grades?:{excellent:number, good:number, fair:number, poor:number}}} options from/to als Datum in Europe/Berlin
+ * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>, grades?:{excellent:number, good:number, fair:number, poor:number}, asOf?:string, storages?:Record<string, any>}} options from/to als Datum in Europe/Berlin;
+ *   mit `asOf` (jetzt) zusätzlich die Futterkosten
  */
-export function feedingReport(events, { from, to, groupId, feeds = {}, grades }) {
+export function feedingReport(events, { from, to, groupId, feeds = {}, grades, asOf, storages = {} }) {
   const voided = voidedIds(events);
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
@@ -239,8 +241,21 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades })
     totalDmPerAnimalDay: perAnimal(totals.dmKg + sum.supplementDmKg + sum.pastureDmKg),
   };
 
+  // Futterkosten (nur mit Stichtag „jetzt“, damit spätere Preisänderungen gelten); je Tier und Tag über die Tiertage
+  const costs = asOf ? (() => {
+    const c = feedCosts(events, { from, to, groupId, feeds, storages, asOf });
+    const closed = Object.values(c.byGroup).reduce((x, g) => x + g.closedEur, 0);
+    return {
+      ...c,
+      perAnimalDayEur: totalAnimalDays > EPS ? closed / totalAnimalDays : null,
+      byGroup: Object.fromEntries(Object.entries(c.byGroup).map(([gid, g]) => [gid, { ...g, name: byGroup[gid]?.name ?? gid,
+        perAnimalDayEur: (byGroup[gid]?.animalDays ?? 0) > EPS ? g.closedEur / byGroup[gid].animalDays : null }])),
+    };
+  })() : undefined;
+
   return {
     from, to, groupId,
+    ...(costs ? { costs } : {}),
     feedingCount: feedings.length,
     extras,
     dmAdjusted,

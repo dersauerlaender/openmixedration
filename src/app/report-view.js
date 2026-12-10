@@ -2,7 +2,7 @@
 // Nur Darstellung; gerechnet wird im Kern (feedingReport).
 
 import { esc } from './home.js';
-import { formatStock, formatPercent, formatDate, devBadge } from './format.js';
+import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEuroPerT } from './format.js';
 
 /** @typedef {ReturnType<typeof import('../core/reports.js').feedingReport>} Report */
 
@@ -107,6 +107,35 @@ export function renderReport(r, ui) {
       ${mixedGroups ? '<p class="muted small">TM je Tier und Tag je Futtermittel: oben eine Gruppe wählen.</p>' : ''}
     </section>`;
 
+  // Futterkosten aus den Chargenpreisen
+  const c = /** @type {any} */ (r).costs;
+  const nameOf = (/** @type {string} */ feedId) => r.byFeed[feedId]?.name ?? ui.feedNames?.[feedId] ?? feedId;
+  const kgList = (/** @type {Record<string, number>} */ m) => Object.entries(m).map(([feedId, kg]) => `${esc(nameOf(feedId))} ${formatStock(kg)}`).join(', ');
+  const costGroups = c ? Object.entries(c.byGroup).sort(([, x], [, y]) => /** @type {any} */ (y).eur - /** @type {any} */ (x).eur) : [];
+  const costFeeds = c ? Object.entries(c.byFeed).filter(([, f]) => /** @type {any} */ (f).fmKg > 0).sort(([, x], [, y]) => /** @type {any} */ (y).eur - /** @type {any} */ (x).eur) : [];
+  const eurPerAnimal = (/** @type {number|null} */ x) => (x === null ? '–' : formatEuro(x));
+  const costCard = c && (c.totalEur > 0 || Object.keys(c.unpriced).length) ? `
+    <section class="card">
+      <h2>Futterkosten</h2>
+      <div class="tiles">
+        <div class="tile"><span class="label">Gesamt</span><strong>${formatEuro(c.totalEur)}</strong></div>
+        <div class="tile"><span class="label">je Tier und Tag</span><strong>${eurPerAnimal(c.perAnimalDayEur)}</strong></div>
+        ${c.supplementEur > 0 ? `<div class="tile"><span class="label">davon Zufütterung</span><strong>${formatEuro(c.supplementEur)}</strong></div>` : ''}
+      </div>
+      ${costGroups.length > 1 || r.groupId ? `<table class="summary compact">
+        <thead><tr><th>Gruppe</th><th class="num">Kosten</th><th class="num">je Tier und Tag</th></tr></thead>
+        <tbody>${costGroups.map(([gid, g]) => `<tr><td>${esc(/** @type {any} */ (g).name !== gid ? /** @type {any} */ (g).name : ui.groups?.find((x) => x.id === gid)?.name ?? gid)}</td><td class="num">${formatEuro(/** @type {any} */ (g).eur)}</td><td class="num">${eurPerAnimal(/** @type {any} */ (g).perAnimalDayEur)}</td></tr>`).join('')}</tbody>
+      </table>` : ''}
+      <table class="summary compact">
+        <thead><tr><th>Futtermittel</th><th class="num">Kosten</th><th class="num">Anteil</th><th class="num">Ø Preis</th></tr></thead>
+        <tbody>${costFeeds.map(([feedId, f]) => { const x = /** @type {any} */ (f); return `<tr><td>${esc(nameOf(feedId))}</td><td class="num">${x.eur > 0 ? formatEuro(x.eur) : '–'}</td><td class="num">${c.totalEur > 0 ? formatPercent(x.eur / c.totalEur) : '–'}</td><td class="num">${x.eur > 0 ? formatEuroPerT((x.eur / x.fmKg) * 1000) : '–'}</td></tr>`; }).join('')}</tbody>
+      </table>
+      ${c.provisional ? '<p class="message small">Enthält vorläufige Preise.</p>' : ''}
+      ${Object.keys(c.estimated).length ? `<p class="muted small">Geschätzter Preis (letzte Charge mit Preis) für: ${kgList(c.estimated)}.</p>` : ''}
+      ${Object.keys(c.unpriced).length ? `<p class="message small">Ohne Preis: ${kgList(c.unpriced)}.</p>` : ''}
+      <p class="muted small">Vorgelegte Menge × aktueller Preis der Charge (€/t FM). Ändert man einen Preis in der Charge, rechnen sich die Kosten neu. Weide ohne Kosten.</p>
+    </section>` : '';
+
   // Außerhalb des Mischwagens: Zufütterung und Weide
   const x = r.extras;
   const SOURCE = { estimate: 'geschätzt', actual: 'gemessen', mixed: 'teils gemessen' };
@@ -154,6 +183,7 @@ export function renderReport(r, ui) {
       <h2>Verluste und Differenzen</h2>
       <div class="tiles">
         <div class="tile"><span class="label">Verwurf</span><strong>${formatStock(l.discardFmKg)}</strong></div>
+        ${/** @type {any} */ (r).costs?.lossEur > 0 ? `<div class="tile"><span class="label">Verwurf ≈</span><strong>${formatEuro(/** @type {any} */ (r).costs.lossEur)}</strong></div>` : ''}
         <div class="tile"><span class="label">Inventurdifferenz</span><strong>${l.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(l.inventoryDiffFmKg)}</strong></div>
       </div>
       ${Object.keys(l.byReason).length ? `<p class="small">${Object.entries(l.byReason).map(([reason, kg]) => `${esc(reason)}: ${formatStock(kg)}`).join(' · ')}</p>` : ''}
@@ -162,5 +192,5 @@ export function renderReport(r, ui) {
       <p class="muted small">Inventurdifferenz: gezählt minus berechnet. Negativ heißt, es war weniger da als gerechnet.</p>
     </section>` : '';
 
-  return controls + overview + chart + feedTable + extrasCard + accuracy + losses;
+  return controls + overview + costCard + chart + feedTable + extrasCard + accuracy + losses;
 }

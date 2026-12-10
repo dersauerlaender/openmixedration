@@ -1,0 +1,80 @@
+// Futterkosten: Abbuchungen der Lagerrechnung je Charge × aktueller Preis der Charge (€/t FM).
+// Ohne Charge oder ohne Preis: Preis der zuletzt eingelagerten Charge desselben Futtermittels („geschätzt“),
+// sonst „ohne Preis“. Fütterungen nach Gruppenanteilen, Zufütterung bei ihrer Gruppe, Verwurf als Verlust.
+
+import { computeStock, localDate } from './stock.js';
+import { effectiveFeedings } from './events.js';
+import { withOnDemandHours } from './bales.js';
+import { feedingGroupShares } from './unloading.js';
+
+/**
+ * @typedef {Object} FeedCosts
+ * @property {number} totalEur Futterkosten (Fütterungen und Zufütterung, ohne Verwurf)
+ * @property {number} feedingEur
+ * @property {number} supplementEur
+ * @property {number} lossEur Verwurf über Chargen
+ * @property {boolean} provisional ein vorläufiger Preis ist enthalten
+ * @property {Record<string, {eur:number, closedEur:number}>} byGroup closedEur: nur Anteile mit bekannter Dauer
+ * @property {Record<string, {eur:number, fmKg:number}>} byFeed
+ * @property {Record<string, number>} estimated kg FM mit geschätztem Preis je Futtermittel
+ * @property {Record<string, number>} unpriced kg FM ohne Preis je Futtermittel
+ */
+
+/**
+ * Futterkosten im Zeitraum. `asOf` ist „jetzt“: Preise gelten in ihrem aktuellen Stand, auch für frühere Fütterungen.
+ * @param {import('./events.js').OmrEvent[]} events
+ * @param {{from:string, to:string, groupId?:string, feeds:Record<string, any>, storages:Record<string, any>, asOf:string}} options
+ *   from/to als Datum in Europe/Berlin
+ * @returns {FeedCosts}
+ */
+export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) {
+  const stock = computeStock(events, { feeds, storages, asOf });
+  /** Zuletzt eingelagerte Charge mit Preis je Futtermittel @type {Record<string, any>} */
+  const latest = {};
+  for (const b of Object.values(stock.batches).sort((a, c) => (a.storedAt < c.storedAt ? -1 : a.storedAt > c.storedAt ? 1 : a.id < c.id ? -1 : 1))) {
+    if (Number.isFinite(b.pricePerT)) latest[b.feedId] = b;
+  }
+  const feedingById = new Map(withOnDemandHours(effectiveFeedings(events), events).map((f) => [f.event.id, f]));
+
+  /** @type {FeedCosts} */
+  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {} };
+  for (const c of stock.costLog) {
+    const d = localDate(Date.parse(c.at));
+    if (d < from || d > to) continue;
+    const b = c.batchId ? stock.batches[c.batchId] : undefined;
+    const priced = b && Number.isFinite(b.pricePerT) ? b : latest[c.feedId];
+    const estimated = !!priced && priced !== b;
+    const eur = priced ? (c.fmKg * /** @type {number} */ (priced.pricePerT)) / 1000 : 0;
+
+    if (c.kind === 'discard') {
+      out.lossEur += eur;
+      if (priced?.priceProvisional && eur > 0) out.provisional = true;
+      continue;
+    }
+    /** @type {{groupId:string, share:number, closed:boolean}[]} */
+    let parts;
+    if (c.kind === 'supplement') parts = [{ groupId: c.groupId ?? '?', share: 1, closed: true }];
+    else {
+      const f = feedingById.get(c.sourceId);
+      if (!f) continue;
+      parts = feedingGroupShares(f.payload).map((g) => ({ groupId: g.groupId, share: g.share, closed: g.hours !== null }));
+    }
+    if (groupId) parts = parts.filter((x) => x.groupId === groupId);
+    for (const x of parts) {
+      const e = eur * x.share;
+      const kg = c.fmKg * x.share;
+      const g = (out.byGroup[x.groupId] ??= { eur: 0, closedEur: 0 });
+      g.eur += e;
+      if (x.closed) g.closedEur += e;
+      const fd = (out.byFeed[c.feedId] ??= { eur: 0, fmKg: 0 });
+      fd.eur += e;
+      fd.fmKg += kg;
+      out.totalEur += e;
+      if (c.kind === 'supplement') out.supplementEur += e; else out.feedingEur += e;
+      if (!priced) out.unpriced[c.feedId] = (out.unpriced[c.feedId] ?? 0) + kg;
+      else if (estimated) out.estimated[c.feedId] = (out.estimated[c.feedId] ?? 0) + kg;
+      if (priced?.priceProvisional && e > 0) out.provisional = true;
+    }
+  }
+  return out;
+}

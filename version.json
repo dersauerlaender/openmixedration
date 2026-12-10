@@ -1,5 +1,5 @@
 {
- "version": "0.69.0",
+ "version": "0.70.0",
  "assets": [
   "./",
   "index.html",
@@ -90,7 +90,8 @@
   "src/app/thresholds-view.js",
   "src/core/mixdm.js",
   "src/app/hold-text.js",
-  "src/core/refusalcontrol.js"
+  "src/core/refusalcontrol.js",
+  "src/core/costs.js"
  ],
  "hashes": {
   "./": "86d71d6708ed43d2",
@@ -100,8 +101,8 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "49fefede804b7b4d",
-  "src/app/main.js": "24bba2835c6aae13",
-  "src/app/format.js": "2b4723b93cc2d272",
+  "src/app/main.js": "a5807773e1e5bf14",
+  "src/app/format.js": "b76fbd62cae5c0c3",
   "src/app/demo-data.js": "7f3633c47f5c509d",
   "src/app/ids.js": "e58f75f4605b3b81",
   "src/app/store.js": "29b2223d854e0dee",
@@ -109,7 +110,7 @@
   "src/app/home.js": "8f38d6d3032c1e33",
   "src/app/masterdata-view.js": "6d1547fb6bef2085",
   "src/app/ration-view.js": "0896e772037a8387",
-  "src/core/index.js": "c662e42ea572a163",
+  "src/core/index.js": "e15d8841b339cc03",
   "src/core/units.js": "ebd845e947c3d5a6",
   "src/core/ration.js": "598b5170aaffb46e",
   "src/core/sequence.js": "03f9bd7724997d71",
@@ -118,12 +119,12 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "0cbb56e12f5e7a1f",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "2328566a54d7a8f5",
+  "src/app/version.js": "5d1e8e462990def4",
   "src/app/shell.js": "78963f9442455867",
-  "src/core/stock.js": "b7121297f81b0974",
+  "src/core/stock.js": "f5bdb41d5e07f41d",
   "src/app/stock-view.js": "f021f2ba3b7ddadb",
-  "src/core/reports.js": "65978240c95590cd",
-  "src/app/report-view.js": "65ee498a47d9c8c2",
+  "src/core/reports.js": "c23452054eb4de78",
+  "src/app/report-view.js": "04d97ae9f5a64d4e",
   "src/app/settings.js": "dd0f17de28945630",
   "src/core/manual.js": "ffd75ecb82aa214f",
   "src/app/manual-view.js": "b31cf71fa56af2b5",
@@ -175,13 +176,14 @@
   "src/app/analysis-view.js": "0d3414133f2eac17",
   "src/app/analysis-actions.js": "953217429cf04075",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "1c19cb2247d795c2",
+  "src/app/changelog.js": "28ba302c70f75c59",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "3759685748a28cda",
   "src/core/thresholds.js": "1b4c9d869131d846",
   "src/app/thresholds-view.js": "ee7cf82b9171bf4f",
   "src/core/mixdm.js": "ca63c050eb58e6a6",
   "src/app/hold-text.js": "419da623f14798ec",
-  "src/core/refusalcontrol.js": "8acfc7695fc96d9b"
+  "src/core/refusalcontrol.js": "8acfc7695fc96d9b",
+  "src/core/costs.js": "f04c75e674f43cb0"
  }
 }
