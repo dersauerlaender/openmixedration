@@ -113,6 +113,12 @@ test('validateFeed prüft Name, TS-Gehalt und doppelte Namen', () => {
   // dasselbe Futtermittel darf seinen Namen behalten, archivierte zählen nicht
   assert.deepEqual(validateFeed({ id: 'f2', name: 'Pressschnitzel', dmFraction: 0.23 }, others), []);
   assert.deepEqual(validateFeed({ id: 'f1', name: 'Pressschnitzel', dmFraction: 0.22 }, { f2: { ...others.f2, archived: true } }), []);
+  // Verbrauch ohne Futteraufnahme: Ballen oder Menge, Startschätzung > 0, nur mit Lagerführung
+  assert.deepEqual(validateFeed({ id: 'f1', name: 'Heu', dmFraction: 0.86, consumption: { input: 'bales' } }, others), []);
+  assert.deepEqual(validateFeed({ id: 'f1', name: 'Lockfutter', dmFraction: 0.88, consumption: { input: 'amount', perDayFmKg: 12 } }, others), []);
+  assert.match(validateFeed({ id: 'f1', name: 'Heu', dmFraction: 0.86, consumption: { input: 'x' } }, others).join(), /Ballen oder Menge/);
+  assert.match(validateFeed({ id: 'f1', name: 'Heu', dmFraction: 0.86, consumption: { input: 'amount', perDayFmKg: 0 } }, others).join(), /Startschätzung/);
+  assert.match(validateFeed({ id: 'f1', name: 'Heu', dmFraction: 0.86, stockTracked: false, consumption: { input: 'bales' } }, others).join(), /Lagerführung/);
 });
 
 test('validateFeedGroup prüft Name und Tierzahl', () => {

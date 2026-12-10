@@ -87,6 +87,15 @@ export function renderFeedForm(feed, info) {
             .map((c) => ({ c, path: categoryPath(c.id, info.categories ?? {}) })).sort((a, b) => a.path.localeCompare(b.path, 'de'))
             .map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === feed.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
         <label class="check"><input name="stockTracked" type="checkbox" ${feed.stockTracked === false ? '' : 'checked'}> Lagerführung (Bestand aus Chargen)</label>
+        <label class="input"><span class="label">Verbrauch ohne Futteraufnahme</span>
+          <select name="consumptionInput">
+            <option value="" ${/** @type {any} */ (feed).consumption ? '' : 'selected'}>aus</option>
+            <option value="bales" ${/** @type {any} */ (feed).consumption?.input === 'bales' ? 'selected' : ''}>Ballen (neu geöffnet, Stand)</option>
+            <option value="amount" ${/** @type {any} */ (feed).consumption?.input === 'amount' ? 'selected' : ''}>Menge (Stand in kg, leer)</option>
+          </select>
+          <span class="muted small">Für Heu, Einstreu, Lockfutter: zählt nicht zur Futteraufnahme. Der Bestand folgt den eingegebenen Ständen; gewogene Mengen in einer Ration buchen nicht vom Lager ab.</span></label>
+        <label class="input"><span class="label">Startschätzung (optional, bei Verbrauch ohne Futteraufnahme)</span>
+          <span class="with-unit"><input name="consumptionPerDay" type="text" inputmode="decimal" value="${inputNumber(/** @type {any} */ (feed).consumption?.perDayFmKg)}" placeholder="–" style="max-width:100px"> kg FM je Tag</span></label>
         <label class="input"><span class="label">Reichweite zusammen mit (optional)</span>
           <input name="rangeGroup" type="text" list="range-groups" value="${esc(/** @type {any} */ (feed).rangeGroup ?? '')}" placeholder="z. B. Ballen 4./5. Schnitt" autocomplete="off">
           <datalist id="range-groups">${(info.rangeGroups ?? []).map((g) => `<option value="${esc(g)}">`).join('')}</datalist>

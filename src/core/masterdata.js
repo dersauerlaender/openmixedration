@@ -142,6 +142,12 @@ export function validateFeed(feed, feeds) {
   }
   const interval = /** @type {any} */ (feed).dmIntervalDays;
   if (interval !== undefined && !(Number.isInteger(interval) && interval >= 1 && interval <= 365)) problems.push('Die Erinnerung zur TS-Messung braucht ganze Tage zwischen 1 und 365.');
+  const c = /** @type {any} */ (feed).consumption;
+  if (c !== undefined) {
+    if (!['bales', 'amount'].includes(c?.input)) problems.push('Verbrauch ohne Futteraufnahme: Bitte Ballen oder Menge wählen.');
+    if (c?.perDayFmKg !== undefined && !(Number.isFinite(c.perDayFmKg) && c.perDayFmKg > 0)) problems.push('Die Startschätzung muss größer als 0 kg je Tag sein.');
+    if (feed.stockTracked === false) problems.push('Verbrauch ohne Futteraufnahme braucht Lagerführung.');
+  }
   return problems;
 }
 

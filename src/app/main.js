@@ -2067,7 +2067,7 @@ async function finishFeeding() {
       // Nächste Beladung: Stunden wieder aus dem Standardabstand der Ration
       if (state.setup.groupId) applyGroupDefaults(state.setup.groupId);
       // Ballen in der Mischung: nachfragen, wie viele ganze Ballen es waren
-      const lines = baleBatchesOfFeeding(payload, baleStats(), currentStock());
+      const lines = baleBatchesOfFeeding(payload, baleStats(), currentStock(), state.master.feed);
       if (lines.length) {
         const discards = state.events.filter((e) => e.type === EVENT_TYPES.discardRecorded && e.payload.feedingId === event.id);
         openView({ kind: 'bale-count', draft: { feedingId: event.id, lines: lines.map((l) => ({ ...l, fed: 0, disc: 0,

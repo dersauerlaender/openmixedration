@@ -51,8 +51,11 @@ export async function saveFeed() {
   let dmFraction = NaN;
   try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
   const intervalText = String(data.get('dmIntervalDays') ?? '').trim();
+  const consumptionInput = String(data.get('consumptionInput') ?? '');
+  const perDayText = String(data.get('consumptionPerDay') ?? '').trim();
+  const consumption = consumptionInput ? { input: consumptionInput, ...(perDayText ? { perDayFmKg: parseInput(perDayText) } : {}) } : undefined;
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', categoryId: String(data.get('categoryId') ?? '') || undefined,
-    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined, rangeGroup: String(data.get('rangeGroup') ?? '').trim() || undefined };
+    dmIntervalDays: intervalText ? parseInput(intervalText) : undefined, rangeGroup: String(data.get('rangeGroup') ?? '').trim() || undefined, consumption };
   const problems = validateFeed(after, state.master.feed);
   // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
   if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });

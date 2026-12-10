@@ -268,6 +268,16 @@ abgeschlossene Vorlage derselben Gruppen gibt es keine Schätzung. Es wird nicht
 - Ballengewicht je Charge: aus gezählten gewogenen Beladungen, sonst eingelagerte Menge / Anzahl. Übrige Ballen =
   eingelagert − verfüttert − verworfen; nicht gezählte Beladungen zeigt die Charge zusätzlich als Schätzung nach
   Bestand.
+- Futtermittel mit „Verbrauch ohne Futteraufnahme“ werden weder direkt verbucht noch nach einer Beladung gezählt.
+
+**Verbrauch ohne Futteraufnahme** (Stand 10.12.2026): für Heu, Einstreustroh, Lockfutter, die ad libitum oder von
+Hand ergänzt werden. Zur Futteraufnahme zählt nur, was gewogen bzw. genau bekannt ist.
+- Einstellung am Futtermittel (nur mit Lagerführung): Eingabe als **Ballen** (neu geöffnet, Stand) oder **Menge**
+  (Stand in kg, leer), dazu optional eine Startschätzung in kg FM je Tag.
+- Der Lagerbestand folgt den eingegebenen Ständen; **Fütterungen buchen solche Futtermittel nicht ab**, auch nicht
+  als Komponente eines Mischlagers. Gewogene Mengen in einer Ration (z. B. Stroh aus dem offenen Einstreu-Ballen)
+  zählen weiter zur Futteraufnahme der Gruppe; sie stecken im Stand und werden nicht doppelt gezählt.
+- Nicht wählbar in „Futter vorlegen“ und als Zufütterung in einer Ration. In Mischrationen erlaubt.
 
 **Futterreste** (Stand 29.11.2026): Beim Start einer Beladung fragt die App nach den Resten seit der letzten
 Mischfütterung dieser Gruppe: „Keine Reste“ oder Menge in kg FM (Schnellwahl 50–300 kg), geschätzt oder gewogen,

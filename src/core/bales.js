@@ -3,7 +3,7 @@
 // Ballen lassen sich auch direkt bei einer Gruppe verbuchen (ohne gewogene Mischration): Menge = Anzahl × Gewicht.
 
 import { effectiveFeedings } from './events.js';
-import { batchOrder, storageMixFeeds, voidedIds, withdrawalMode } from './stock.js';
+import { batchOrder, storageMixFeeds, voidedIds, withdrawalMode, levelTracked } from './stock.js';
 import { feedingIntake } from './trough.js';
 
 const EPS = 1e-9;
@@ -90,6 +90,8 @@ export function freeFeedOptions(stock, master, baleStats) {
     const mode = withdrawalMode(master.storage[b.storageId]);
     if (mode === 'together' || counted(b) || (mode === 'sequential' && first(b.storageId)?.id !== b.id)) continue;
     const feed = master.feed[b.feedId];
+    // Verbrauch ohne Futteraufnahme: nicht vorlegen, der Bestand folgt den Ständen
+    if (levelTracked(feed)) continue;
     out.push({ key: b.id, kind: 'batch', batchId: b.id, feedId: b.feedId, name: feed?.name ?? '', storageName: master.storage[b.storageId]?.name ?? '',
       storedAt: b.storedAt, remainingFmKg: b.remainingFmKg, dmFraction: b.dmFraction ?? feed?.dmFraction ?? 0 });
   }
@@ -180,9 +182,11 @@ export function defaultBaleHours(events, groupId, nowIso) {
 /**
  * Ballen-Chargen, von denen eine Fütterung genommen hat (für die Nachfrage „wie viele ganze Ballen?“): je
  * Futtermittel die gewählte Charge, sonst die älteste offene Ballen-Charge.
+ * Futtermittel mit Verbrauch ohne Futteraufnahme werden nicht gefragt (ihr Bestand folgt den Ständen).
  * @param {any} payload @param {ReturnType<typeof baleBatchStats>} stats @param {ReturnType<typeof import('./stock.js').computeStock>} stock
+ * @param {Record<string, any>} [feeds] Stammdaten der Futtermittel
  */
-export function baleBatchesOfFeeding(payload, stats, stock) {
+export function baleBatchesOfFeeding(payload, stats, stock, feeds = {}) {
   /** @type {Record<string, number>} */
   const byFeed = {};
   for (const step of payload.steps ?? []) {
@@ -193,7 +197,7 @@ export function baleBatchesOfFeeding(payload, stats, stock) {
   /** @type {{batchId:string, feedId:string, fmKg:number}[]} */
   const out = [];
   for (const [feedId, fmKg] of Object.entries(byFeed)) {
-    if (!(fmKg > EPS) || payload.baleFeeding) continue;
+    if (!(fmKg > EPS) || payload.baleFeeding || levelTracked(feeds[feedId])) continue;
     const chosen = payload.batches?.[feedId];
     const candidates = Object.values(stats).filter((s) => s.feedId === feedId && (s.remainingCount > 0 || s.batchId === chosen));
     const b = candidates.find((s) => s.batchId === chosen)

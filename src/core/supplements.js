@@ -8,7 +8,7 @@
 
 import { amountToDmPerAnimal } from './ration.js';
 import { MASTER_DATA_ENTITIES, activeRation, rationGroupIds } from './masterdata.js';
-import { localDate, voidedIds } from './stock.js';
+import { localDate, voidedIds, levelTracked } from './stock.js';
 
 const DAY_MS = 86_400_000;
 const EPS = 1e-9;
@@ -62,6 +62,7 @@ export function validateRationExtras(ration, feeds, storages = {}) {
     if (!feeds[s.feedId]) { problems.push('Zufütterung: Bitte ein Futtermittel wählen.'); continue; }
     const name = feeds[s.feedId].name;
     if (!groups.has(s.groupId)) problems.push(`Zufütterung ${name}: Die Gruppe gehört nicht zu dieser Ration.`);
+    if (levelTracked(feeds[s.feedId])) problems.push(`Zufütterung ${name}: Das Futtermittel hat „Verbrauch ohne Futteraufnahme“ und zählt nicht als Zufütterung.`);
     if (!SUPPLEMENT_MODES.includes(/** @type {any} */ (s.mode))) problems.push(`Zufütterung ${name}: Bitte Station oder von Hand wählen.`);
     if (s.storageId && !storages[s.storageId]) problems.push(`Zufütterung ${name}: Der Lagerort ist unbekannt.`);
     let dm = NaN;

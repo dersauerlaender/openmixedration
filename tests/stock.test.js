@@ -385,3 +385,21 @@ test('Silo-Vorlage am Abend beendet die offene Ballen-Vorlage vom Morgen', () =>
   const silo = onDemand(3, 19, [{ batchId: 's', feedId: 'ps', name: 'PS', dmFraction: 0.22, fmKg: 200 }]);
   assert.equal(onDemandHours([bales, silo]).get(bales.id).get('g'), 12);
 });
+
+test('Verbrauch ohne Futteraufnahme: Fütterungen buchen solche Futtermittel nicht ab, auch nicht im Mischlager', () => {
+  const withStraw = { ...feeds, stroh: { id: 'stroh', name: 'Stroh', dmFraction: 0.86, consumption: { input: 'bales' } } };
+  const s = computeStock([stored('st', 1, 'stroh', 'fs1', 3000), stored('g1', 1, 'gras', 'fs2', 10000), feeding(2, { stroh: 200, gras: 2000 })],
+    { feeds: withStraw, storages, asOf: day(3) });
+  close(s.batches.st.remainingFmKg, 3000);
+  close(s.batches.g1.remainingFmKg, 8000);
+  assert.equal(s.feeds.stroh.unbookedFmKg, 0);
+  assert.ok(!s.costLog.some((c) => c.feedId === 'stroh'));
+  // als Komponente eines Mischlagers
+  const mixStorages = { ...storages, mix: { id: 'mix', name: 'Misch', withdrawalMode: 'together' } };
+  const components = [{ feedId: 'gras', name: 'Gras', share: 0.5, dmFraction: 0.3 }, { feedId: 'stroh', name: 'Stroh', share: 0.5, dmFraction: 0.86 }];
+  const m = computeStock([stored('mg', 1, 'gras', 'mix', 1000), stored('ms', 1, 'stroh', 'mix', 1000),
+    ev(EVENT_TYPES.feedingCompleted, day(2, 7), { items: [{ itemId: 'i', feedId: '@storage:mix' }], steps: [{ kind: 'load', itemId: 'i', readings: [{ fmKg: 200 }] }], totals: {}, feeds: { '@storage:mix': { name: 'Misch', dmFraction: 0.5, components } } })],
+  { feeds: withStraw, storages: mixStorages, asOf: day(3) });
+  close(m.batches.mg.remainingFmKg, 900);
+  close(m.batches.ms.remainingFmKg, 1000);
+});

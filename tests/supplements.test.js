@@ -166,6 +166,9 @@ test('Prüfung von Zufütterung und Weide in der Ration', () => {
   const feeds = { kf194: kf, kf183: kf183 };
   const storages = { 's-robot': robot };
   assert.deepEqual(validateRationExtras(ration({ supplements: [station] }), feeds, storages), []);
+  // Verbrauch ohne Futteraufnahme zählt nicht als Zufütterung
+  const lock = validateRationExtras(ration({ supplements: [station] }), { ...feeds, kf194: { ...kf, consumption: { input: 'amount' } } }, storages);
+  assert.ok(lock.some((x) => x.includes('ohne Futteraufnahme')));
   const bad = ration({
     supplements: [{ ...station, groupId: 'g-fremd' }, { ...station, id: 'z3', amount: { value: 0, basis: 'fm', per: 'animal' } }, { ...station, id: 'z4', storageId: 'weg' }],
     pasture: [{ groupId: 'g-lakt', hoursPerDay: 30, quality: 'medium', dmKgPerAnimal: 4 }, { groupId: 'g-lakt', hoursPerDay: 4, quality: 'x', dmKgPerAnimal: -1 }],

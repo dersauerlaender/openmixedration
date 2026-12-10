@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId,
+  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId, baleBatchesOfFeeding,
 } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -420,4 +420,19 @@ test('Vorlage mit Ballen und kg: gültig, Mischlager mit Anteilen, Chargen nur w
   assert.deepEqual(p.feeds['@storage:mix'].components, components);
   assert.deepEqual(p.batches, { g4: 'b' });
   close(p.totals.actualFmKg, 700);
+});
+
+test('Verbrauch ohne Futteraufnahme: nicht in „Weiteres Futter“, keine Ballenzahl-Frage nach der Beladung', () => {
+  const straw = { ...feeds, stroh: { id: 'stroh', name: 'Stroh', dmFraction: 0.86, consumption: { input: 'bales' } } };
+  const master = { feed: straw, storage: { silo: { id: 'silo', name: 'Halle', kind: 'bunker' }, ballen: { id: 'ballen', name: 'Ballenlager', kind: 'bales' } } };
+  const events = [
+    ev(EVENT_TYPES.batchStored, { feedId: 'stroh', storageId: 'silo', fmKg: 3000 }, at(1)),
+    ev(EVENT_TYPES.batchStored, { feedId: 'g4', storageId: 'silo', fmKg: 3000 }, at(1)),
+    ev(EVENT_TYPES.batchStored, { feedId: 'stroh', storageId: 'ballen', fmKg: 3000, count: 10 }, at(1)),
+  ];
+  const stock = computeStock(events, { feeds: straw, storages: master.storage, asOf: at(2) });
+  assert.deepEqual(freeFeedOptions(stock, master, baleBatchStats(events)).map((o) => o.feedId), ['g4']);
+  const payload = { items: [{ itemId: 'i', feedId: 'stroh' }], steps: [{ kind: 'load', itemId: 'i', readings: [{ fmKg: 300 }] }] };
+  assert.equal(baleBatchesOfFeeding(payload, baleBatchStats(events), stock, straw).length, 0);
+  assert.equal(baleBatchesOfFeeding(payload, baleBatchStats(events), stock).length, 1);
 });

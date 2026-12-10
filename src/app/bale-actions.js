@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions, storageFeedId } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions, storageFeedId, levelTracked } from '../core/index.js';
 import { formatKg } from './format.js';
 import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
@@ -22,7 +22,7 @@ export function baleStats() {
 export function baleBatchInfos() {
   const stats = baleBatchStats(state.events);
   const stock = currentStock();
-  return Object.values(stats).filter((s) => isBaleStorage(s.storageId) && s.remainingCount > 0 && stock.batches[s.batchId] && !stock.batches[s.batchId].empty)
+  return Object.values(stats).filter((s) => isBaleStorage(s.storageId) && s.remainingCount > 0 && stock.batches[s.batchId] && !stock.batches[s.batchId].empty && !levelTracked(state.master.feed[s.feedId]))
     .map((s) => ({ ...s, name: batchName(stock.batches[s.batchId], state.master), storageName: state.master.storage[s.storageId]?.name ?? '' }))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }

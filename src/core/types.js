@@ -7,6 +7,8 @@
  * @property {string} [categoryId]
  * @property {number} dmFraction TS-Gehalt als Anteil 0–1
  * @property {boolean} [stockTracked] Lagerführung (Standard: ja)
+ * @property {{input:'bales'|'amount', perDayFmKg?:number}} [consumption] Verbrauch ohne Futteraufnahme: Bestand folgt
+ *   eingegebenen Ständen (Ballen oder Menge), Fütterungen buchen nicht ab; perDayFmKg = Startschätzung
  */
 
 /**
