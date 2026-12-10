@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.70.3', date: '2026-12-10', items: [
+    'Einfachansicht beim Beladen und Entladen: „Laden bis“ (bzw. „Waage bis“/„Entladen bis“) steht jetzt genauso groß wie die Fehlmenge.',
+  ] },
   { version: '0.70.2', date: '2026-12-10', items: [
     'Freie Analyse: „Futterkosten“ und „Futterkosten je Tier und Tag“ als Werte, je Fütterung oder je Tag, auch im CSV.',
   ] },
