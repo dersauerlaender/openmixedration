@@ -81,7 +81,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     const fill = (/** @type {string} */ selector, /** @type {string} */ value) => page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)});
       el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     /** Großes Ziel des aktuellen Schritts als Zahl („2.575 kg“ → 2575) */
-    const goal = async () => Number((await page.text('.goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
+    const goal = async () => Number((await page.text('.goal:not(.shortfall) .goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
 
     // Sicherung einlesen
     await page.setFile('#backup-file', file);
@@ -97,6 +97,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.querySelector('input[data-cogroup=\"g-jung\"]').checked", 'Jungrinder eingeschaltet');
     await page.click('[data-action=start]');
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
+    // Einfachansicht (Standard): Fehlmenge über „Laden bis“
+    assert.match(await page.text('.step.simple .goal.shortfall'), /Fehlmenge/);
 
     // Schritt 1 in zwei Schaufeln; dazwischen neu laden: die Beladung bleibt mit der Eingabe erhalten
     const target1 = await goal();
@@ -380,7 +382,7 @@ async function withCompensation(/** @type {(p: any) => Promise<void>} */ run) {
       for (const c of String(value).replace('.', ',')) await page.click(`[data-action=key][data-key="${c}"]`);
       await page.click('[data-action=ok]');
     };
-    const goal = async () => Number((await page.text('.goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
+    const goal = async () => Number((await page.text('.goal:not(.shortfall) .goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
     const exists = (/** @type {string} */ sel) => page.evaluate(`!!document.querySelector(${JSON.stringify(sel)})`);
     await page.setFile('#backup-file', file);
     await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');

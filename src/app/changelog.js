@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.68.1', date: '2026-12-10', items: [
+    'Einfachansicht beim Beladen und Entladen: ganz oben steht jetzt groß die Fehlmenge (oder „Zu viel“), darunter „Laden bis“ und die letzte Schaufel. Der Name des Futtermittels steht nur zu Beginn des Schritts groß und danach klein in der Kopfzeile.',
+  ] },
   { version: '0.68.0', date: '2026-12-09', items: [
     'Beladen und Entladen: neue Einfachansicht (Standard) mit großem Namen, großem Ziel und nur der letzten Eingabe. Über „Details“ oben rechts kommen Zeitstrahl, Charge, TS-Gehalt und ältere Eingaben zurück; die Wahl wird auf dem Gerät gemerkt.',
   ] },

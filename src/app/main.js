@@ -738,6 +738,10 @@ function evaluate(a) {
 }
 
 let lastShownStep = '';
+/** Seit wann der gezeigte Schritt offen ist (Einfachansicht: Name nur am Anfang groß) */
+let stepShownAt = 0;
+/** Wie lange der Name in der Einfachansicht groß steht */
+const NAME_INTRO_MS = 4000;
 
 function renderLoading() {
   const a = /** @type {Active} */ (state.active);
@@ -746,7 +750,7 @@ function renderLoading() {
   document.body.classList.toggle('with-dock', !!shown);
   // Neuer Schritt: oben anfangen, damit Chips und Ziel nicht unter der Kopfleiste liegen
   const shownKey = shown?.stepId ?? 'Σ';
-  if (shownKey !== lastShownStep) { lastShownStep = shownKey; window.scrollTo(0, 0); }
+  if (shownKey !== lastShownStep) { lastShownStep = shownKey; stepShownAt = Date.now(); window.scrollTo(0, 0); }
 
   const chips = e.steps
     .map((s, i) => {
@@ -773,6 +777,38 @@ function renderLoading() {
 /** Umschalter Einfach/Details beim Beladen und Entladen @param {boolean} simple */
 function viewToggle(simple) {
   return `<button class="link view-toggle" data-action="toggle-simple-view">${simple ? 'Details' : 'Einfach'}</button>`;
+}
+
+/**
+ * Einfachansicht: Name zu Beginn des Schritts groß, dann klappt er weg (bleibt klein in der Kopfzeile).
+ * Die Animation läuft über Neuzeichnen hinweg weiter (negative Verzögerung = schon vergangene Zeit).
+ * @param {string} name
+ */
+function nameIntro(name) {
+  const elapsed = Date.now() - stepShownAt;
+  if (elapsed >= NAME_INTRO_MS) return '';
+  return `<h2 class="feed name-intro" style="animation-delay:-${elapsed}ms">${esc(name)}</h2>`;
+}
+
+/**
+ * Einfachansicht: Fehlmenge bis zum Soll in kg FM, darüber „Zu viel“.
+ * @param {any} s Schritt @param {boolean} isCategory @param {string|undefined} selectedFeedId
+ */
+function shortfallRow(s, isCategory, selectedFeedId) {
+  const fmt = (/** @type {number} */ kg) => (s.fineScale ? formatKg(kg) : formatReading(kg, scaleStep()));
+  let label = 'Fehlmenge';
+  let value;
+  let warn = false;
+  if (isCategory) {
+    value = s.category.remainingDmKg > 0 ? fmt(s.category.remainingFmByFeed[/** @type {string} */ (selectedFeedId)] ?? 0) : 'erreicht';
+  } else {
+    const limit = s.target.type === 'range' ? s.target.maxFmKg : s.target.fmKg ?? 0;
+    const over = s.actualFmKg - limit;
+    if (over > 0.5) { label = 'Zu viel'; value = `+${fmt(over)}`; warn = true; }
+    else if (s.target.type === 'range' && !(s.remaining.toMinFmKg > 0)) { label = 'Noch möglich'; value = fmt(s.remaining.toMaxFmKg); }
+    else value = fmt(s.target.type === 'range' ? s.remaining.toMinFmKg : s.remaining.fmKg);
+  }
+  return `<div class="goal shortfall ${warn ? 'warn' : ''}"><span class="label">${label}</span><span class="goal-value">${value}</span></div>`;
 }
 
 /** Name des nächsten Schritts nach dem gezeigten */
@@ -858,16 +894,17 @@ function renderLoadStep(e, s, a) {
   const body = `
     <section class="step ${simple ? 'simple' : ''}">
       <div class="step-head">
-        <span class="step-no">${simple ? (s.done ? 'abgeschlossen' : '') : `Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}`}</span>
+        <span class="step-no">${simple ? `${esc(itemLabel(s.itemId, selectedFeedId))}${s.done ? ' · abgeschlossen' : ''}` : `Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}`}</span>
         ${simple ? '' : `<span class="step-next">${esc(nextStepText(e, s.stepId))}</span>`}
         ${viewToggle(simple)}
       </div>
-      <div class="feed-row">
+      ${simple ? nameIntro(itemLabel(s.itemId, selectedFeedId)) : `<div class="feed-row">
         <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
-        ${simple ? '' : dmButton}
-      </div>
+        ${dmButton}
+      </div>`}
       ${!simple && dmFeedId && !s.done ? batchLine(dmFeedId, a) : ''}
       ${feedPicker}
+      ${simple ? shortfallRow(s, isCategory, selectedFeedId) : ''}
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
       ${simple ? '' : barHtml}
       ${warning}
