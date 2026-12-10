@@ -1,7 +1,7 @@
 // Futterkosten: Abbuchungen je Charge × aktueller Preis der Charge
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, masterDataChange, feedCosts, feedingReport, computeStock } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, masterDataChange, feedCosts, feedingCost, feedingReport, computeStock } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -142,4 +142,17 @@ test('Auswertung: mit Stichtag Kosten je Tier und Tag; ohne Stichtag keine Koste
   assert.equal(feedingReport(events, { from: '2026-11-03', to: '2026-11-04', feeds }).costs, undefined);
   // Bestand und Reichweite unverändert durch das Kostenprotokoll
   close(computeStock(events, { feeds, storages, asOf: NOW }).batches.b1.remainingFmKg, 46000);
+});
+
+test('Kosten je Fütterung: ganz, mit Anteilen je Gruppe; auch mit Gruppenfilter vollständig', () => {
+  const groups = [{ groupId: 'lakt', groupName: 'Laktierende', animalCount: 50, targetFmKg: 900 }, { groupId: 'jung', groupName: 'Jungrinder', animalCount: 10, targetFmKg: 100 }];
+  const events = [stored('b1', 1, 'gras', 5000, { pricePerT: 50, priceProvisional: true }), feeding(3, { gras: 1000, min: 10 }, { groups, unloads: [{ groupId: 'lakt', fmKg: 808 }, { groupId: 'jung', fmKg: 202 }] }, 'f1'), feeding(4, { gras: 500 }, {}, 'f2')];
+  const c = feedingCost(events, 'f1', { feeds, storages, asOf: NOW });
+  close(/** @type {any} */ (c).eur, 50);
+  close(/** @type {any} */ (c).byGroup.jung, 10);
+  close(/** @type {any} */ (c).unpricedFmKg, 10);
+  assert.equal(/** @type {any} */ (c).provisional, true);
+  close(feedCosts(events, { ...period, groupId: 'jung' }).byFeeding.f1.eur, 50);
+  close(/** @type {any} */ (feedingCost(events, 'f2', { feeds, storages, asOf: NOW })).eur, 25);
+  assert.equal(feedingCost(events, 'gibtsnicht', { feeds, storages, asOf: NOW }), null);
 });

@@ -18,6 +18,16 @@ import { feedingGroupShares } from './unloading.js';
  * @property {Record<string, {eur:number, fmKg:number}>} byFeed
  * @property {Record<string, number>} estimated kg FM mit geschätztem Preis je Futtermittel
  * @property {Record<string, number>} unpriced kg FM ohne Preis je Futtermittel
+ * @property {Record<string, FeedingCost>} byFeeding je Fütterung (Ereignis-ID), immer ganz, unabhängig vom Gruppenfilter
+ */
+
+/**
+ * @typedef {Object} FeedingCost
+ * @property {number} eur
+ * @property {boolean} provisional
+ * @property {number} estimatedFmKg
+ * @property {number} unpricedFmKg
+ * @property {Record<string, number>} byGroup € je Gruppe nach Anteil
  */
 
 /**
@@ -37,7 +47,7 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
   const feedingById = new Map(withOnDemandHours(effectiveFeedings(events), events).map((f) => [f.event.id, f]));
 
   /** @type {FeedCosts} */
-  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {} };
+  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {} };
   for (const c of stock.costLog) {
     const d = localDate(Date.parse(c.at));
     if (d < from || d > to) continue;
@@ -58,6 +68,12 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
       const f = feedingById.get(c.sourceId);
       if (!f) continue;
       parts = feedingGroupShares(f.payload).map((g) => ({ groupId: g.groupId, share: g.share, closed: g.hours !== null }));
+      const fc = (out.byFeeding[c.sourceId] ??= { eur: 0, provisional: false, estimatedFmKg: 0, unpricedFmKg: 0, byGroup: {} });
+      fc.eur += eur;
+      if (priced?.priceProvisional && eur > 0) fc.provisional = true;
+      if (!priced) fc.unpricedFmKg += c.fmKg;
+      else if (estimated) fc.estimatedFmKg += c.fmKg;
+      for (const x of parts) fc.byGroup[x.groupId] = (fc.byGroup[x.groupId] ?? 0) + eur * x.share;
     }
     if (groupId) parts = parts.filter((x) => x.groupId === groupId);
     for (const x of parts) {
@@ -77,4 +93,17 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
     }
   }
   return out;
+}
+
+/**
+ * Futterkosten einer einzelnen Fütterung (ganz, alle Gruppen).
+ * @param {import('./events.js').OmrEvent[]} events @param {string} feedingId
+ * @param {{feeds:Record<string, any>, storages:Record<string, any>, asOf:string}} options
+ * @returns {FeedingCost|null} null, wenn die Fütterung nichts abgebucht hat oder nicht (mehr) gilt
+ */
+export function feedingCost(events, feedingId, { feeds, storages, asOf }) {
+  const f = effectiveFeedings(events).find((x) => x.event.id === feedingId);
+  if (!f) return null;
+  const d = localDate(Date.parse(f.occurredAt));
+  return feedCosts(events, { from: d, to: d, feeds, storages, asOf }).byFeeding[feedingId] ?? null;
 }

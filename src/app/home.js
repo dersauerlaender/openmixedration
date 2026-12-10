@@ -1,6 +1,6 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
-import { formatKg, formatPercent, devBadge } from './format.js';
+import { formatKg, formatPercent, devBadge, formatEuro } from './format.js';
 import { holdSentence, holdBasisText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
@@ -83,8 +83,28 @@ function renderHoldEstimate(e) {
 }
 
 /**
+ * Futterkosten einer Fütterung: gesamt und je Tier (und Tag, wenn die Dauer bekannt ist) der Hauptgruppe.
+ * @param {import('../core/costs.js').FeedingCost} cost @param {any} p @param {ReturnType<typeof feedingGroupShares>} shares
+ */
+function renderFeedingCost(cost, p, shares) {
+  const main = shares.find((g) => g.groupId === p.groupId) ?? shares[0];
+  const mainEur = main ? cost.byGroup[main.groupId] ?? 0 : 0;
+  const perDay = main ? perAnimalDay(mainEur, { animalCount: main.animalCount, hours: main.hours }) : null;
+  const perAnimal = main?.animalCount ? mainEur / main.animalCount : null;
+  const notes = [
+    cost.provisional ? 'vorläufiger Preis' : '',
+    cost.estimatedFmKg > 0.5 ? `${formatKg(cost.estimatedFmKg)} mit geschätztem Preis` : '',
+    cost.unpricedFmKg > 0.5 ? `${formatKg(cost.unpricedFmKg)} ohne Preis` : '',
+  ].filter(Boolean);
+  const who = shares.length > 1 && main ? `${esc(main.groupName)}: ` : '';
+  const each = perDay !== null ? `${who}${formatEuro(perDay)} je Tier und Tag` : perAnimal !== null ? `${who}${formatEuro(perAnimal)} je Tier` : '';
+  return `<div class="totals"><div class="totals-row"><span class="label">Futterkosten</span><span class="num">${formatEuro(cost.eur)}</span><strong></strong>
+    <span class="sub">${[each, ...notes].filter(Boolean).map(esc).join(' · ')}</span></div></div>`;
+}
+
+/**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>[number]} entry
- * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any, holdEstimate?: any}} [ui]
+ * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any, holdEstimate?: any, cost?: import('../core/costs.js').FeedingCost|null}} [ui]
  */
 export function renderFeedingDetail(entry, ui = {}) {
   const { event, voided, corrections } = entry;
@@ -103,12 +123,14 @@ export function renderFeedingDetail(entry, ui = {}) {
   const shovels = event.payload.steps.reduce((n, s) => n + (s.readings?.length ?? 0), 0);
   const shares = feedingGroupShares(p);
   const dmFraction = t.actualFmKg > 0 ? t.actualDmKg / t.actualFmKg : 0;
+  // Futterkosten nur in der gültigen Fassung (Preise der Chargen, aktueller Stand)
+  const cost = !showOriginal && !voided && ui.cost && (ui.cost.eur > 0 || ui.cost.unpricedFmKg > 0) ? ui.cost : null;
   const groupRows = shares.length > 1 || p.unloads?.length ? shares.map((g) => {
     const plan = (p.groups ?? []).find((x) => x.groupId === g.groupId);
     const dm = perAnimalDay(g.fmKg * dmFraction, { animalCount: g.animalCount, hours: g.hours });
-    return `<tr><td>${esc(g.groupName)}<br><span class="muted small">${g.animalCount} Tiere${plan?.targetFmKg ? ` · Soll ${formatKg(plan.targetFmKg)}` : ''}</span></td><td class="num">${formatKg(g.fmKg)}</td><td class="num">${dm === null ? '–' : formatKg(dm)}</td></tr>`;
+    return `<tr><td>${esc(g.groupName)}<br><span class="muted small">${g.animalCount} Tiere${plan?.targetFmKg ? ` · Soll ${formatKg(plan.targetFmKg)}` : ''}</span></td><td class="num">${formatKg(g.fmKg)}</td><td class="num">${dm === null ? '–' : formatKg(dm)}</td>${cost ? `<td class="num">${formatEuro(cost.byGroup[g.groupId] ?? 0)}</td>` : ''}</tr>`;
   }).join('') : '';
-  const groupsHtml = groupRows ? `<h3>Gruppen</h3><table class="summary"><thead><tr><th>Gruppe</th><th class="num">FM</th><th class="num">TM/Tier</th></tr></thead><tbody>${groupRows}</tbody></table>
+  const groupsHtml = groupRows ? `<h3>Gruppen</h3><table class="summary"><thead><tr><th>Gruppe</th><th class="num">FM</th><th class="num">TM/Tier</th>${cost ? '<th class="num">Kosten</th>' : ''}</tr></thead><tbody>${groupRows}</tbody></table>
     ${p.unloads?.length ? `<p class="muted small">${p.unloads.length} Entlade-Eingaben${p.wagonRemainderFmKg > 0.5 ? ` · ${formatKg(p.wagonRemainderFmKg)} blieben im Wagen` : ''}</p>` : '<p class="muted small">Ohne erfasstes Entladen nach dem Soll der Gruppen verteilt.</p>'}` : '';
   return `
     <section class="card">
@@ -129,6 +151,7 @@ export function renderFeedingDetail(entry, ui = {}) {
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
+      ${cost ? renderFeedingCost(cost, p, shares) : ''}
       ${ui.holdEstimate && !voided ? renderHoldEstimate(ui.holdEstimate) : ''}
       ${ui.mixDm ? renderMixDm(ui.mixDm, event.id, !!voided) : ''}
       ${p.carriedOver?.length ? `<p class="muted small">Dazu ${p.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}.</p>` : ''}

@@ -578,7 +578,7 @@ sich später ändern, die Kosten rechnen sich dann neu.
   ebenso Futtermittel ohne Lagerführung). Kosten einer Fütterung nach den Gruppenanteilen (Entladen), Zufütterung
   bei ihrer Gruppe; je Tier und Tag über die Tiertage wie die TM, offene Vorlagen nach Bedarf noch nicht. Eine
   Restbeladung bleibt bei der Fütterung, bei der sie abgebucht wurde. Verwurf über Chargen zählt als Verlust in €,
-  nicht als Futterkosten. Weide ohne Kosten.
+  nicht als Futterkosten. Weide ohne Kosten. Angezeigt in der Auswertung und je Fütterung im Verlauf.
 
 **Protokoll** im Verlauf: alle Einträge (Fütterungen, Lager, TS-Messungen, Stammdaten-Änderungen mit altem und
 neuem Wert, Stornos), filterbar nach Art, Zeitraum, Gerät und Suchtext.

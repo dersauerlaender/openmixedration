@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.70.0';
+const VERSION = 'omr-shell-0.70.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,13 +27,13 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '49fefede804b7b4d',
-  'src/app/main.js': 'a5807773e1e5bf14',
+  'src/app/main.js': '92ad031976f45669',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '7f3633c47f5c509d',
   'src/app/ids.js': 'e58f75f4605b3b81',
   'src/app/store.js': '29b2223d854e0dee',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
-  'src/app/home.js': '8f38d6d3032c1e33',
+  'src/app/home.js': 'e71841bafbe3398a',
   'src/app/masterdata-view.js': '6d1547fb6bef2085',
   'src/app/ration-view.js': '0896e772037a8387',
   'src/core/index.js': 'e15d8841b339cc03',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '0cbb56e12f5e7a1f',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '5d1e8e462990def4',
+  'src/app/version.js': '850b08b8baee7744',
   'src/app/shell.js': '78963f9442455867',
   'src/core/stock.js': 'f5bdb41d5e07f41d',
   'src/app/stock-view.js': 'f021f2ba3b7ddadb',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0d3414133f2eac17',
   'src/app/analysis-actions.js': '953217429cf04075',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '28ba302c70f75c59',
+  'src/app/changelog.js': '310fd43cddda0e56',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '3759685748a28cda',
   'src/core/thresholds.js': '1b4c9d869131d846',
@@ -110,7 +110,7 @@ const HASHES = {
   'src/core/mixdm.js': 'ca63c050eb58e6a6',
   'src/app/hold-text.js': '419da623f14798ec',
   'src/core/refusalcontrol.js': '8acfc7695fc96d9b',
-  'src/core/costs.js': 'f04c75e674f43cb0',
+  'src/core/costs.js': '85f53fcf5a535a3f',
 };
 
 const SHELL = [
