@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, validateTroughEntry, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions, storageFeedId, levelTracked } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, troughNoneEntry, validateTroughEntry, validateEmptyAt, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions, storageFeedId, levelTracked } from '../core/index.js';
 import { formatKg } from './format.js';
 import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
@@ -102,8 +102,59 @@ export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
   const date = todayLocal();
   const time = hhmm();
   const q = baleRestQuestion(state.events, ids, baleDraftAt({ date, time }));
-  return { groupIds: ids, animals: {}, date, time, counts: {}, weights: {}, discards: {}, amounts: {},
-    rest: { weighed: false, action: q?.lastAction === 'store' ? undefined : q?.lastAction, targetGroupId: q?.lastTargetGroupId } };
+  return { groupIds: ids, animals: {}, date, time, counts: {}, weights: {}, discards: {}, amounts: {}, rests: {},
+    restDefault: { weighed: false, action: q?.lastAction === 'store' ? undefined : q?.lastAction, targetGroupId: q?.lastTargetGroupId } };
+}
+
+/** Reste-Entwurf einer Gruppe im Ballenformular (Vorgabe wie beim letzten Mal) @param {any} d @param {string} groupId */
+export function baleRestDraft(d, groupId) {
+  d.rests ??= {};
+  return (d.rests[groupId] ??= { ...(d.restDefault ?? { weighed: false }) });
+}
+
+/**
+ * „Leer seit ca.“ aus dem Entwurf: Uhrzeit (letzte davor am selben oder vorigen Tag) vor Schnellwahl in Stunden.
+ * @param {{emptyTime?:string, emptyHours?:number}} r @param {string} atIso Zeitpunkt der neuen Fütterung
+ * @returns {string|undefined}
+ */
+export function emptyAtOf(r, atIso) {
+  const at = new Date(atIso);
+  if (/^\d{2}:\d{2}$/.test(r.emptyTime ?? '')) {
+    const [h, m] = /** @type {string} */ (r.emptyTime).split(':').map(Number);
+    const t = new Date(at);
+    t.setHours(h, m, 0, 0);
+    if (t > at) t.setDate(t.getDate() - 1);
+    return t.toISOString();
+  }
+  return r.emptyHours && r.emptyHours > 0 ? new Date(at.getTime() - r.emptyHours * 3600_000).toISOString() : undefined;
+}
+
+/**
+ * Angaben zu den Resten je Gruppe aus dem Entwurf: entries (für payload.troughs), missing (Gruppen ohne Angabe), problems.
+ * @param {any} d @param {NonNullable<ReturnType<typeof baleRestQuestion>>} q @param {string} atIso
+ */
+function baleRestEntries(d, q, atIso) {
+  /** @type {any[]} */
+  const entries = [];
+  /** @type {string[]} */
+  const missing = [];
+  /** @type {string[]} */
+  const problems = [];
+  for (const g of q.groups) {
+    const r = baleRestDraft(d, g.groupId);
+    const named = { groupId: g.groupId, groupName: g.groupName };
+    if (r.none === undefined) { missing.push(g.groupName); continue; }
+    if (r.none === false && !negligibleRest(g, r.fmKg)) {
+      const t = troughEntry(q, { ...named, fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId });
+      problems.push(...validateTroughEntry(t, { storages: state.master.storage, groups: state.master.feedGroup, groupId: g.groupId }));
+      if (t.action === 'transfer' && d.groupIds.includes(t.targetGroupId)) problems.push('Die Reste können nicht an eine der gewählten Gruppen gehen.');
+      if (t.fmKg > 0) { entries.push(t); continue; }
+    }
+    const emptyAt = r.none === true ? emptyAtOf(r, atIso) : undefined;
+    problems.push(...validateEmptyAt(emptyAt, { previousAt: q.previousAt, at: atIso }));
+    entries.push(troughNoneEntry(q, { ...named, emptyAt }));
+  }
+  return { entries, missing, problems };
 }
 
 /** Zeitpunkt der Vorlage aus Datum und Uhrzeit der Eingabe; undefined, solange sie ungültig sind @param {any} d */
@@ -161,13 +212,13 @@ export function baleLivePlan(d) {
   const payload = buildBaleFeedingPayload({ groups, lines, completedAt: at, newId: uuidv7 });
   // Reste der letzten Vorlage: null = keine, undefined = noch nicht angegeben
   const q = baleRestQuestion(state.events, d.groupIds, baleDraftAt(d));
-  const r = d.rest ?? {};
-  /** @type {{dmKg:number, action:string}|null|undefined} */
+  /** @type {{dmKg:number, leaveDmKg:number}|null|undefined} */
   let trough = null;
   if (q) {
-    if (r.none === true || (r.none === false && negligibleRest(q, r.fmKg))) trough = null;
-    else if (r.none === undefined || !(r.fmKg > 0) || !r.action) trough = undefined;
-    else { const t = troughEntry(q, { fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId }); trough = { dmKg: t.dmKg, action: t.action }; }
+    const { entries, missing } = baleRestEntries(d, q, at);
+    const incomplete = q.groups.some((g) => { const r = baleRestDraft(d, g.groupId); return r.none === false && !negligibleRest(g, r.fmKg) && (!(r.fmKg > 0) || !r.action); });
+    trough = missing.length || incomplete ? undefined
+      : { dmKg: entries.reduce((s, t) => s + t.dmKg, 0), leaveDmKg: entries.filter((t) => t.action === 'leave').reduce((s, t) => s + t.dmKg, 0) };
   }
   const input = { groups, fedDmKg: payload.totals.actualDmKg, at, trough, previousFeedingId: q?.previousFeedingId };
   const nowIso = new Date().toISOString();
@@ -190,15 +241,14 @@ export async function saveBaleFeeding() {
   const problems = validateBaleFeeding(input);
   // Reste der letzten Vorlage dieser Gruppen: Angabe nötig („Keine Reste“ oder Menge mit Entscheidung)
   const q = baleRestQuestion(state.events, d.groupIds, baleDraftAt(d));
-  const r = d.rest ?? {};
-  /** @type {any} */
-  let trough;
-  if (q && r.none === undefined) problems.push('Bitte angeben, ob von der letzten Vorlage Reste da sind.');
-  else if (q && r.none === false && !negligibleRest(q, r.fmKg)) {
-    trough = troughEntry(q, { fmKg: r.fmKg, weighed: !!r.weighed, action: r.action, targetGroupId: r.targetGroupId });
-    problems.push(...validateTroughEntry(trough, { storages: state.master.storage, groups: state.master.feedGroup, groupId: groups[0]?.groupId }));
-    if (trough.action === 'transfer' && d.groupIds.includes(trough.targetGroupId)) problems.push('Die Reste können nicht an eine der gewählten Gruppen gehen.');
-    if (!(trough.fmKg > 0)) trough = undefined;
+  /** @type {any[]} */
+  let troughs = [];
+  const atIso = baleDraftAt(d);
+  if (q && atIso) {
+    const r = baleRestEntries(d, q, atIso);
+    if (r.missing.length) problems.push(`Bitte angeben, ob von der letzten Vorlage Reste da sind (${r.missing.join(', ')}).`);
+    problems.push(...r.problems);
+    troughs = r.entries;
   }
   for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(`${b.name}: Es sind nur noch ${String(b.remainingCount).replace('.', ',')} Ballen übrig.`);
   if (bales.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
@@ -219,7 +269,7 @@ export async function saveBaleFeeding() {
     }
     const ration = /** @type {any} */ (d.groupIds.map((/** @type {string} */ id) => rationOfGroup(id)).find(isBaleRation));
     const payload = buildBaleFeedingPayload({ ...input, completedAt, newId: uuidv7, rationName: ration?.name, rationId: ration && !ration.virtual ? ration.id : undefined });
-    if (trough) payload.trough = trough;
+    if (troughs.length) payload.troughs = troughs;
     await add(EVENT_TYPES.feedingCompleted, payload, feedingId);
     for (const l of bales) if (l.discardFmKg > 0) await add(EVENT_TYPES.discardRecorded, { batchId: l.batchId, feedId: l.feedId, fmKg: l.discardFmKg, reason: 'Verwurf beim Vorlegen', feedingId });
     // Geänderte Tierzahl in die Stammdaten der Gruppe übernehmen (wie bei der Mischration)

@@ -336,3 +336,62 @@ test('baleRestQuestion beim Nachtragen: nur Vorlagen vor dem angegebenen Zeitpun
   assert.equal(baleRestQuestion([v1, v2], ['g-a'], dec(3, 7)), null);
   assert.equal(baleRestQuestion([v1, v2], ['g-a']).previousFeedingId, v2.id);
 });
+
+// Trog je Gruppe (Stand 12.12.2026): Reste und „leer seit“ je Gruppe einer gemeinsamen Vorlage
+import { troughNoneEntry, validateEmptyAt } from '../src/core/index.js';
+
+function baleMixTroughs(d, h, groupIds, troughs) {
+  const e = baleMix(d, h, groupIds, 'silage', 1, 500);
+  e.payload.troughs = troughs;
+  return e;
+}
+
+test('baleRestQuestion: je Gruppe der vorigen Vorlage, die auch in der neuen ist, mit ihrem Anteil', () => {
+  const v1 = baleMix(3, 7, ['g-a', 'g-b', 'g-c'], 'silage', 2, 500);
+  const q = baleRestQuestion([v1], ['g-a']);
+  assert.deepEqual(q.groups.map((g) => g.groupId), ['g-a']);
+  close(q.groups[0].fedFmKg, 250);
+  const q2 = baleRestQuestion([v1], ['g-b', 'g-c']);
+  assert.deepEqual(q2.groups.map((g) => g.groupId), ['g-b', 'g-c']);
+  close(q2.groups[1].fedFmKg, 500);
+  close(q2.fedFmKg, 1000);
+});
+
+test('Ballen je Gruppe: Bulle leer, später B und C mit eigenen Resten', () => {
+  const v1 = baleMix(3, 7, ['g-a', 'g-b', 'g-c'], 'silage', 2, 500);
+  const qa = baleRestQuestion([v1], ['g-a']);
+  const v2 = baleMixTroughs(4, 7, ['g-a'], [troughNoneEntry(qa, { groupId: 'g-a', emptyAt: dec(4, 3) })]);
+  const qbc = baleRestQuestion([v1, v2], ['g-b', 'g-c']);
+  assert.equal(qbc.previousFeedingId, v1.id);
+  const v3 = baleMixTroughs(4, 13, ['g-b', 'g-c'], [
+    troughEntry(qbc, { groupId: 'g-b', fmKg: 60, weighed: false, action: 'discard' }),
+    troughEntry(qbc, { groupId: 'g-c', fmKg: 20, weighed: false, action: 'leave' }),
+  ]);
+  const ev = [v1, v2, v3];
+  const g = feedingIntake(ev)[v1.id].byGroup;
+  close(g['g-a'].refusedDmKg, 0);
+  close(g['g-b'].refusedDmKg, 30);
+  close(g['g-c'].refusedDmKg, 10);
+  // Gelassene Reste gehören nur zur neuen Vorlage von C
+  const n = feedingIntake(ev)[v3.id].byGroup;
+  close(n['g-b'].troughInDmKg, 0);
+  close(n['g-c'].troughInDmKg, 10);
+  assert.equal(troughEntries(v2.payload)[0].emptyAt, dec(4, 3));
+  // Vorgabe für das nächste Mal aus den Angaben je Gruppe
+  assert.equal(baleRestQuestion(ev, ['g-b']).lastAction, 'discard');
+});
+
+test('Ballen: ältere Angabe für die ganze Vorlage gilt weiter', () => {
+  const [v1, v2] = changingGroups();
+  assert.equal(troughEntries(v2.payload)[0].groupId, '*');
+});
+
+test('validateEmptyAt: zwischen voriger und neuer Fütterung', () => {
+  const c = { previousAt: dec(3, 7), at: dec(4, 7) };
+  assert.deepEqual(validateEmptyAt(undefined, c), []);
+  assert.deepEqual(validateEmptyAt(dec(4, 3), c), []);
+  assert.deepEqual(validateEmptyAt(dec(4, 7), c), []);
+  assert.equal(validateEmptyAt(dec(3, 6), c).length, 1);
+  assert.equal(validateEmptyAt(dec(4, 8), c).length, 1);
+  assert.equal(validateEmptyAt('x', c).length, 1);
+});

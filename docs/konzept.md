@@ -292,6 +292,10 @@ unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig si
 - **An andere Gruppe verfüttern** (Stand 30.11.2026, z. B. Reste der Laktierenden und Kälber an den Bullen, Reste
   der Rinder jung an die Rinder alt): zählt bei der Herkunftsgruppe als nicht gefressen und bei der Ziel-Gruppe als
   gefressen, zugerechnet ihrer zu dem Zeitpunkt laufenden Fütterung; kein Verlust und keine Lagerbuchung.
+**Leer seit** (Stand 12.12.2026): Bei „Keine Reste“ lässt sich optional angeben, seit wann der Trog ungefähr leer war
+(Schnellwahl 2, 4, 6, 8 h vor der Fütterung oder Uhrzeit, `emptyAt`), vor der Beladung und beim Futter vorlegen. Liegt
+zwischen der vorigen und der neuen Fütterung. Stunden ohne Futter zählen künftig nicht als Fresszeit (Plan
+„Trog je Gruppe“, noch nicht in der Rechnung).
 Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
 gespeichert).
 
@@ -328,7 +332,11 @@ das Formular nach Resten am Futterplatz: „Keine Reste“ oder Menge mit „Am 
 verwerfen“ oder „An andere Gruppe verfüttern“; ohne Angabe lässt es sich nicht speichern. Die Reste gelten für die
 Gruppen, die sowohl in der vorigen als auch in der neuen Vorlage sind, aufgeteilt nach ihrem Anteil an der vorigen
 (Stand 04.12.2026); zweimal liegen gelassen gibt keine Warnung, das ist bei
-Ballen üblich. Das Formular zeigt nur Gruppen mit gültiger Ballen-Ration, die übrigen eingeklappt mit „Ballen-Ration
+Ballen üblich. **Trog je Gruppe** (Stand 12.12.2026): Jede Gruppe hat ihren eigenen Trog, auch bei
+gemeinsamer Vorlage; wie ein Ballen verteilt wurde, ist nur ungefähr bekannt und wird nicht eingegeben. Die Reste werden
+deshalb je Gruppe abgefragt (die Gruppen der vorigen Vorlage, die auch in der neuen sind; „Bei allen keine Reste“ als
+Schnellwahl) und gelten nur für diese Gruppe (`troughs` mit `groupId`). Ältere Vorlagen mit einer Angabe für alle
+rechnen wie oben. Das Formular zeigt nur Gruppen mit gültiger Ballen-Ration, die übrigen eingeklappt mit „Ballen-Ration
 anlegen“.
 
 Die Angabe gehört zur neuen Fütterung (`trough`) und wird erst mit ihr gespeichert; wird die Beladung abgebrochen,

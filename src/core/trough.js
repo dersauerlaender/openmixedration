@@ -36,11 +36,12 @@ export const TROUGH_ACTIONS = /** @type {const} */ (['leave', 'discard', 'store'
 
 /**
  * Alle Angaben zu Futterresten einer Fütterung mit ihrer Gruppe: Hauptgruppe (payload.trough), mitgefütterte
- * Gruppen (payload.coTroughs). Bei Ballen-Vorlagen gilt die Angabe für die ganze Vorlage (groupId „*“).
+ * Gruppen (payload.coTroughs). Ballen-Vorlagen: je Gruppe (payload.troughs, Stand 12.12.2026); ältere mit einer Angabe
+ * für die ganze Vorlage (groupId „*“).
  * @param {any} p payload @returns {any[]}
  */
 export function troughEntries(p) {
-  if (p.baleFeeding) return p.trough ? [{ ...p.trough, groupId: '*' }] : [];
+  if (p.baleFeeding) return p.troughs?.length ? p.troughs : p.trough ? [{ ...p.trough, groupId: '*' }] : [];
   return [...(p.trough ? [{ ...p.trough, groupId: p.groupId }] : []), ...(p.coTroughs ?? [])];
 }
 
@@ -94,20 +95,26 @@ export function baleRestQuestion(events, groupIds, before) {
   const last = [...feedings].reverse().find((f) => f.payload.baleFeeding && has(f.payload));
   if (!last) return null;
   const comp = restComposition(last.payload);
+  const fed = fedFmOf(last.payload);
+  // Jede Gruppe hat ihren eigenen Trog: gefragt wird je Gruppe, die in der vorigen und der neuen Vorlage ist
+  const shares = feedingGroupShares(last.payload);
+  const both = shares.filter((sh) => groupIds.includes(/** @type {string} */ (sh.groupId)));
   return {
     previousFeedingId: last.event.id, previousAt: last.payload.completedAt ?? last.occurredAt,
-    dmFraction: comp.dmFraction, components: comp.components, leftLastTime: false, fedFmKg: fedFmOf(last.payload),
-    ...lastChoice(feedings.filter((f) => f.payload.baleFeeding && has(f.payload)), (f) => f.payload.trough),
+    dmFraction: comp.dmFraction, components: comp.components, leftLastTime: false, fedFmKg: fed,
+    groups: (both.length ? both : shares).map((sh) => ({ groupId: /** @type {string} */ (sh.groupId), groupName: sh.groupName, fedFmKg: fed * sh.share })),
+    ...lastChoice(feedings.filter((f) => f.payload.baleFeeding && has(f.payload)), (f) => f.payload.trough ?? (f.payload.troughs ?? []).find((/** @type {any} */ t) => t.fmKg > EPS)),
   };
 }
 
 /**
- * Eintrag für payload.trough der neuen Fütterung.
+ * Eintrag für payload.trough der neuen Fütterung; mit groupId ein Eintrag je Gruppe (Ballen: payload.troughs).
  * @param {NonNullable<ReturnType<typeof troughQuestion>>} q
- * @param {{fmKg:number, weighed:boolean, action:'leave'|'discard'|'store'|'transfer', storageId?:string, targetGroupId?:string}} input
+ * @param {{fmKg:number, weighed:boolean, action:'leave'|'discard'|'store'|'transfer', storageId?:string, targetGroupId?:string, groupId?:string, groupName?:string}} input
  */
 export function troughEntry(q, input) {
   return {
+    ...(input.groupId ? { groupId: input.groupId, ...(input.groupName ? { groupName: input.groupName } : {}) } : {}),
     previousFeedingId: q.previousFeedingId, fmKg: input.fmKg, weighed: input.weighed, action: input.action,
     ...(input.action === 'store' ? { storageId: input.storageId } : {}),
     ...(input.action === 'transfer' ? { targetGroupId: input.targetGroupId } : {}),
@@ -117,11 +124,26 @@ export function troughEntry(q, input) {
 
 /**
  * Angabe „Keine Reste“ für payload.trough der neuen Fütterung: hält fest, dass nach Resten gefragt wurde (zählt bei
- * der Restfutter-Regelung als 0), ohne Menge und ohne Entscheidung.
- * @param {{previousFeedingId:string}} q
+ * der Restfutter-Regelung als 0), ohne Menge und ohne Entscheidung. emptyAt: Trog leer seit ca. (optional).
+ * @param {{previousFeedingId:string}} q @param {{groupId?:string, groupName?:string, emptyAt?:string}} [opts]
  */
-export function troughNoneEntry(q) {
-  return { previousFeedingId: q.previousFeedingId, fmKg: 0, dmKg: 0, none: true };
+export function troughNoneEntry(q, opts = {}) {
+  return {
+    ...(opts.groupId ? { groupId: opts.groupId, ...(opts.groupName ? { groupName: opts.groupName } : {}) } : {}),
+    previousFeedingId: q.previousFeedingId, fmKg: 0, dmKg: 0, none: true, ...(opts.emptyAt ? { emptyAt: opts.emptyAt } : {}),
+  };
+}
+
+/**
+ * „Leer seit ca.“ muss nach der vorigen Fütterung und spätestens zur neuen liegen. Leere Liste = in Ordnung.
+ * @param {string|undefined} emptyAt @param {{previousAt:string, at:string}} context
+ */
+export function validateEmptyAt(emptyAt, { previousAt, at }) {
+  if (emptyAt === undefined) return [];
+  const t = Date.parse(emptyAt);
+  if (!Number.isFinite(t)) return ['Bitte eine gültige Uhrzeit für „leer seit“ angeben.'];
+  if (!(t > Date.parse(previousAt)) || t > Date.parse(at)) return ['„Leer seit“ muss zwischen der letzten und der neuen Fütterung liegen.'];
+  return [];
 }
 
 /**
@@ -177,7 +199,7 @@ export function feedingIntake(events) {
    * @param {any} p payload der neuen Fütterung @param {any} t @returns {[string, number][]}
    */
   const restParts = (p, t) => {
-    if (!p.baleFeeding) return [[t.groupId, 1]];
+    if (!p.baleFeeding || t.groupId !== '*') return [[t.groupId, 1]];
     const prev = feedings.find((f) => f.event.id === t.previousFeedingId);
     if (!prev) return [];
     const shares = feedingGroupShares(prev.payload);
@@ -214,8 +236,8 @@ export function feedingIntake(events) {
     for (const sh of list) {
       const g = /** @type {string} */ (sh.groupId);
       const share = sh.share ?? 1;
-      // Ballen: Angaben der ganzen Vorlage nach Anteil; Mischung: Angabe dieser Gruppe
-      const left = p.baleFeeding ? (own[0]?.action === 'leave' ? (own[0].dmKg ?? 0) * share : 0)
+      // Ältere Ballen-Vorlagen: Angabe der ganzen Vorlage nach Anteil; sonst die Angabe dieser Gruppe
+      const left = own[0]?.groupId === '*' ? (own[0].action === 'leave' ? (own[0].dmKg ?? 0) * share : 0)
         : own.filter((t) => t.groupId === g && t.action === 'leave').reduce((s, t) => s + (t.dmKg ?? 0), 0);
       const refusedDmKg = refused[key(id, g)] ?? 0;
       const transferInDmKg = transferIn[key(id, g)] ?? 0;

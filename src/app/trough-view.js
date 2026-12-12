@@ -14,23 +14,25 @@ const LABELS = { leave: 'Liegen lassen', discard: 'Entnehmen, verwerfen', store:
 /**
  * Eingaben zu Resten. prefix: Pfad im Entwurf („“ für die Trog-Seite, „rest.“ im Ballenformular).
  * @param {any} d Rest-Entwurf {fmKg, weighed, action, storageId, targetGroupId, none}
- * @param {{prefix:string, place:string (z. B. „im Trog“), fedFmKg?:number, actions:string[], leftLastTime:boolean, groupName:string, targets:{id:string, name:string}[], temporaryStorages:{id:string, name:string}[], hint?:string}} info
+ * @param {{prefix:string, place:string (z. B. „im Trog“), fedFmKg?:number, actions:string[], leftLastTime:boolean, groupName:string, targets:{id:string, name:string}[], temporaryStorages:{id:string, name:string}[], hint?:string, group?:string}} info
+ *   group: Gruppe im Ballenformular (eine Angabe je Gruppe)
  */
 export function renderRestFields(d, info) {
-  const choice = (/** @type {string} */ action) => `<button data-action="rest-action" data-value="${action}" class="${d.action === action ? 'on' : ''}">${action === 'leave' ? `${esc(cap(info.place))} lassen` : LABELS[/** @type {keyof typeof LABELS} */ (action)]}</button>`;
+  const g = info.group ? ` data-group="${esc(info.group)}"` : '';
+  const choice = (/** @type {string} */ action) => `<button data-action="rest-action"${g} data-value="${action}" class="${d.action === action ? 'on' : ''}">${action === 'leave' ? `${esc(cap(info.place))} lassen` : LABELS[/** @type {keyof typeof LABELS} */ (action)]}</button>`;
   return `<div class="form">
       <label class="input"><span class="label">Reste ${esc(info.place)}</span><span class="with-unit"><input data-bind="${info.prefix}fmKg" data-type="number" type="text" inputmode="decimal" value="${num(d.fmKg)}" placeholder="z. B. 150"> kg</span></label>
       ${(info.fedFmKg ?? 0) > 0 ? `<div class="segmented rest-pct">${REST_PERCENT_STEPS.map((p) => {
         const kg = Math.round(/** @type {number} */ (info.fedFmKg) * p);
-        return `<button data-action="rest-kg" data-value="${kg}" class="${d.fmKg === kg ? 'on' : ''}"><strong>${Math.round(p * 100)} %</strong><span class="small">${kg} kg</span></button>`;
+        return `<button data-action="rest-kg"${g} data-value="${kg}" class="${d.fmKg === kg ? 'on' : ''}"><strong>${Math.round(p * 100)} %</strong><span class="small">${kg} kg</span></button>`;
       }).join('')}</div>` : ''}
-      <div class="segmented">${[50, 100, 200, 300].map((kg) => `<button data-action="rest-kg" data-value="${kg}" class="${d.fmKg === kg ? 'on' : ''}">${kg} kg</button>`).join('')}</div>
+      <div class="segmented">${[50, 100, 200, 300].map((kg) => `<button data-action="rest-kg"${g} data-value="${kg}" class="${d.fmKg === kg ? 'on' : ''}">${kg} kg</button>`).join('')}</div>
       ${(info.fedFmKg ?? 0) > 0 ? `<p class="muted small">Gefüttert ${formatKg(/** @type {number} */ (info.fedFmKg))} FM. Unter ${Math.round(NEGLIGIBLE_REST_SHARE * 100)} % (${Math.round(/** @type {number} */ (info.fedFmKg) * NEGLIGIBLE_REST_SHARE)} kg) zählt als keine Reste: das sind Steine und Erde, nichts Essbares mehr.</p>` : ''}
       <label class="check"><input data-bind="${info.prefix}weighed" data-type="check" type="checkbox" ${d.weighed ? 'checked' : ''}> gewogen (sonst geschätzt)</label>
       <div class="input"><span class="label">Was passiert damit?</span><div class="segmented pairs">${info.actions.map(choice).join('')}</div></div>
       ${d.action === 'leave' ? `<p class="muted small">${esc(info.hint ?? '')}${info.leftLastTime ? ' <strong>Achtung: zweimal hintereinander liegen gelassen.</strong>' : ''}</p>` : ''}
       ${d.action === 'transfer' ? `<div class="field"><span class="label">Welche Gruppe bekommt die Reste?</span><div class="segmented groups">
-          ${info.targets.map((g) => `<button data-action="rest-target" data-value="${esc(g.id)}" class="${d.targetGroupId === g.id ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div></div>
+          ${info.targets.map((t) => `<button data-action="rest-target"${g} data-value="${esc(t.id)}" class="${d.targetGroupId === t.id ? 'on' : ''}">${esc(t.name)}</button>`).join('')}</div></div>
         <p class="muted small">Zählt bei dieser Gruppe als gefressen, bei ${esc(info.groupName)} nicht. Die Wahl wird für das nächste Mal vorgeschlagen.</p>` : ''}
       ${d.action === 'store' ? (info.temporaryStorages.length
         ? `<label class="input"><span class="label">Zwischenlager</span><select data-bind="${info.prefix}storageId"><option value="">wählen …</option>${info.temporaryStorages.map((s) => `<option value="${esc(s.id)}" ${s.id === d.storageId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
@@ -55,6 +57,7 @@ export function renderTroughQuestion(draft, info) {
     <p class="muted">Seit der letzten Fütterung (${esc(whenText(info.previousAt))}).</p>
     ${warn}
     ${info.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+    ${renderEmptySince(draft, { prefix: '' })}
     <button class="primary big" data-action="trough-none">Keine Reste</button>
     ${renderRestFields(draft, { prefix: '', place: 'im Trog', fedFmKg: info.fedFmKg, actions: ['leave', 'discard', 'store', 'transfer'], leftLastTime: info.leftLastTime, groupName: info.groupName,
       targets: info.targets, temporaryStorages: info.temporaryStorages, hint: `Die neue Fütterung für ${info.groupName} wird um diese Menge gekürzt, alle Futtermittel anteilig.` })}
@@ -62,15 +65,43 @@ export function renderTroughQuestion(draft, info) {
   </section>`;
 }
 
+/** Schnellwahl „leer seit ca.“: Stunden vor der neuen Fütterung */
+export const EMPTY_HOURS_STEPS = Object.freeze([2, 4, 6, 8]);
+
 /**
- * Abschnitt im Ballenformular: Reste der letzten Vorlage
- * @param {any} rest @param {{previousAt:string, fedFmKg?:number, groupName:string, targets:{id:string, name:string}[]}} info
+ * „Leer seit ca.“ bei „Keine Reste“ (optional): Schnellwahl in Stunden vor der Fütterung oder Uhrzeit.
+ * @param {any} d Rest-Entwurf {emptyHours, emptyTime} @param {{prefix:string, group?:string}} info
  */
-export function renderBaleRest(rest, info) {
+export function renderEmptySince(d, info) {
+  const g = info.group ? ` data-group="${esc(info.group)}"` : '';
+  const hasTime = /^\d{2}:\d{2}$/.test(d.emptyTime ?? '');
+  return `<div class="input"><span class="label">Trog leer seit ca. (wenn bekannt)</span>
+      <div class="segmented"><button data-action="rest-empty"${g} data-value="0" class="${!d.emptyHours && !hasTime ? 'on' : ''}">unbekannt</button>${EMPTY_HOURS_STEPS.map((h) => `<button data-action="rest-empty"${g} data-value="${h}" class="${!hasTime && d.emptyHours === h ? 'on' : ''}">${h} h</button>`).join('')}</div>
+      <label class="input"><span class="label">oder Uhrzeit</span><input data-bind="${info.prefix}emptyTime" type="time" value="${esc(d.emptyTime ?? '')}"></label>
+      <p class="muted small">Stunden ohne Futter zählen nicht als Fresszeit.</p>
+    </div>`;
+}
+
+/**
+ * Abschnitt im Ballenformular: Reste der letzten Vorlage, je Gruppe (eigener Trog)
+ * @param {Record<string, any>} rests Entwurf je Gruppe
+ * @param {{previousAt:string, groups:{groupId:string, groupName:string, fedFmKg:number}[], targets:{id:string, name:string}[]}} info
+ */
+export function renderBaleRest(rests, info) {
+  const many = info.groups.length > 1;
+  const block = (/** @type {{groupId:string, groupName:string, fedFmKg:number}} */ grp) => {
+    const rest = rests[grp.groupId] ?? {};
+    const g = ` data-group="${esc(grp.groupId)}"`;
+    const prefix = `rests.${grp.groupId}.`;
+    return `${many ? `<span class="label">${esc(grp.groupName)}</span>` : ''}
+    <div class="segmented"><button data-action="rest-none"${g} class="${rest.none ? 'on' : ''}">Keine Reste</button><button data-action="rest-some"${g} class="${rest.none === false ? 'on' : ''}">Reste da</button></div>
+    ${rest.none === true ? renderEmptySince(rest, { prefix, group: grp.groupId }) : ''}
+    ${rest.none === false ? renderRestFields(rest, { prefix, place: 'am Futterplatz', fedFmKg: grp.fedFmKg, actions: ['leave', 'discard', 'transfer'], leftLastTime: false, groupName: grp.groupName,
+      targets: info.targets, temporaryStorages: [], hint: 'Bleiben liegen und zählen zur neuen Vorlage.', group: grp.groupId }) : ''}`;
+  };
   return `<div class="field cogroups"><span class="label">Reste der letzten Vorlage (${esc(whenText(info.previousAt))})</span>
-    <div class="segmented"><button data-action="rest-none" class="${rest.none ? 'on' : ''}">Keine Reste</button><button data-action="rest-some" class="${rest.none === false ? 'on' : ''}">Reste da</button></div>
-    ${rest.none === false ? renderRestFields(rest, { prefix: 'rest.', place: 'am Futterplatz', fedFmKg: info.fedFmKg, actions: ['leave', 'discard', 'transfer'], leftLastTime: false, groupName: info.groupName,
-      targets: info.targets, temporaryStorages: [], hint: 'Bleiben liegen und zählen zur neuen Vorlage.' }) : ''}
+    ${many ? '<p class="muted small">Jede Gruppe hat ihren eigenen Trog.</p><button class="secondary" data-action="rest-none-all">Bei allen keine Reste</button>' : ''}
+    ${info.groups.map(block).join('')}
   </div>`;
 }
 

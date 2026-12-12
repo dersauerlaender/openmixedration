@@ -318,9 +318,9 @@ export function baleHoldEstimate(events, feedingId, nowIso) {
  * zuletzt laufende Vorlage der Gruppen als abgeschlossen zum geplanten Zeitpunkt, mit den dabei gefundenen Resten.
  * Sind die Reste noch nicht angegeben (`trough` fehlt), zählt sie nicht mit.
  * @param {OmrEvent[]} events
- * @param {{groups:{groupId:string, animalCount:number}[], fedDmKg:number, at:string, trough?:{dmKg:number, action:string}|null, previousFeedingId?:string}} input
+ * @param {{groups:{groupId:string, animalCount:number}[], fedDmKg:number, at:string, trough?:{dmKg:number, action?:string, leaveDmKg?:number}|null, previousFeedingId?:string}} input
  *   fedDmKg: vorgelegte TM; trough: Reste der letzten Vorlage (null = keine, undefined = noch nicht angegeben); Reste, die im Trog
- *   bleiben („leave“), zählen zur neuen Vorlage
+ *   bleiben („leave“ bzw. leaveDmKg bei Angaben je Gruppe), zählen zur neuen Vorlage
  *   previousFeedingId: die Vorlage, nach deren Resten gefragt wurde (nur sie zählt als gerade abgeschlossen)
  * @param {string} nowIso
  * @returns {BaleHoldEstimate|null}
@@ -330,7 +330,8 @@ export function baleHoldPlan(events, input, nowIso) {
   const animals = input.groups.reduce((s, g) => s + g.animalCount, 0);
   const restDm = input.trough ? Math.max(0, input.trough.dmKg) : 0;
   const samples = consumptionSamples(events, key, input.at, input.trough === undefined ? undefined : { at: input.at, refusedDmKg: restDm, feedingId: input.previousFeedingId });
-  const available = input.fedDmKg + (input.trough?.action === 'leave' ? restDm : 0);
+  const left = input.trough?.leaveDmKg ?? (input.trough?.action === 'leave' ? restDm : 0);
+  const available = input.fedDmKg + Math.max(0, left);
   return holdFromSamples(samples, available, animals, input.at, nowIso);
 }
 

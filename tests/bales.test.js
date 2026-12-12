@@ -352,6 +352,8 @@ test('Haltedauer live beim Planen: laufende Vorlage zählt mit den jetzt gefunde
   close(baleHoldPlan([a], { ...plan, trough: { dmKg: 100, action: 'discard' } }, at(12, 8)).hours, 64);
   // 100 kg TM bleiben im Trog: sie zählen zur neuen Vorlage, 500 kg TM bei 300/48 h: 80 Stunden
   close(baleHoldPlan([a], { ...plan, trough: { dmKg: 100, action: 'leave' } }, at(12, 8)).hours, 80);
+  // Angaben je Gruppe: nur die gelassenen Reste zählen zur neuen Vorlage
+  close(baleHoldPlan([a], { ...plan, trough: { dmKg: 100, leaveDmKg: 40 } }, at(12, 8)).hours, (80 - 64) * 0.4 + 64);
   // andere Gruppen: keine Grundlage
   assert.equal(baleHoldPlan([a], { ...plan, groups: [{ groupId: 'x', animalCount: 10 }], trough: null }, at(12, 8)), null);
   // früher geplant als die Vorlage: nur Vorlagen davor zählen

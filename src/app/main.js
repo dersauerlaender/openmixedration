@@ -63,6 +63,7 @@ import {
   baleRestQuestion,
   negligibleRest,
   troughNoneEntry,
+  validateEmptyAt,
   stepTargets,
   masterDataConflicts,
   feedRanges,
@@ -168,7 +169,7 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -1449,7 +1450,9 @@ function handle(el) {
       if (v?.kind !== 'trough') return;
       // „Keine Reste“ wird mitgespeichert (Restfutter-Regelung zählt es als 0)
       /** @type {any} */
-      let result = troughNoneEntry(v.question);
+      const nowIso = new Date().toISOString();
+      const emptyAt = emptyAtOf(v.draft, nowIso);
+      let result = troughNoneEntry(v.question, { emptyAt });
       if (!(action === 'trough-none' || (v.draft.fmKg === 0 && !v.draft.action))) {
         const entry = troughEntry(v.question, { fmKg: v.draft.fmKg, weighed: !!v.draft.weighed, action: v.draft.action, storageId: v.draft.storageId, targetGroupId: v.draft.targetGroupId });
         // Unter 1 % des Gefütterten: nichts Essbares mehr, zählt als keine Reste
@@ -1459,16 +1462,26 @@ function handle(el) {
           if (entry.fmKg > 0) result = entry;
         }
       }
+      if (result.none) {
+        const problems = validateEmptyAt(result.emptyAt, { previousAt: v.question.previousAt, at: nowIso });
+        if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+      }
       if (v.groupId === state.setup.groupId) state.setup.trough = result;
       else (state.setup.coTroughs ??= {})[v.groupId] = { groupId: v.groupId, groupName: state.master.feedGroup[v.groupId]?.name, ...result };
       return askNextTrough();
     }
-    // Reste: auf der Trog-Seite im Entwurf selbst, im Ballenformular unter draft.rest
-    case 'rest-kg': return update(() => { const r = restDraft(); if (r) r.fmKg = Number(el.dataset.value); });
-    case 'rest-action': return update(() => { const r = restDraft(); if (r) r.action = el.dataset.value; });
-    case 'rest-target': return update(() => { const r = restDraft(); if (r) r.targetGroupId = el.dataset.value; });
-    case 'rest-none': return update(() => { const r = restDraft(); if (r) r.none = true; });
-    case 'rest-some': return update(() => { const r = restDraft(); if (r) r.none = false; });
+    // Reste: auf der Trog-Seite im Entwurf selbst, im Ballenformular je Gruppe unter draft.rests
+    case 'rest-kg': return update(() => { const r = restDraft(el); if (r) r.fmKg = Number(el.dataset.value); });
+    case 'rest-action': return update(() => { const r = restDraft(el); if (r) r.action = el.dataset.value; });
+    case 'rest-target': return update(() => { const r = restDraft(el); if (r) r.targetGroupId = el.dataset.value; });
+    case 'rest-none': return update(() => { const r = restDraft(el); if (r) r.none = true; });
+    case 'rest-some': return update(() => { const r = restDraft(el); if (r) r.none = false; });
+    case 'rest-empty': return update(() => { const r = restDraft(el); if (r) { r.emptyHours = Number(el.dataset.value); delete r.emptyTime; } });
+    case 'rest-none-all': return update(() => {
+      const v = /** @type {any} */ (state.view);
+      const q = v?.kind === 'bales' ? baleRestQuestion(state.events, v.draft.groupIds, baleDraftAt(v.draft)) : null;
+      for (const g of q?.groups ?? []) baleRestDraft(v.draft, g.groupId).none = true;
+    });
   }
 
   const a = state.active;
@@ -2128,11 +2141,11 @@ function siloCheckInfo(v) {
     canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, today: todayLocal() };
 }
 
-/** Entwurf der Reste in der offenen Ansicht (Trog-Seite oder Ballenformular) */
-function restDraft() {
+/** Entwurf der Reste in der offenen Ansicht (Trog-Seite oder, je Gruppe, Ballenformular) @param {HTMLElement} el */
+function restDraft(el) {
   const v = /** @type {any} */ (state.view);
   if (v?.kind === 'trough') return v.draft;
-  if (v?.kind === 'bales') return (v.draft.rest ??= { weighed: false });
+  if (v?.kind === 'bales' && el.dataset.group) return baleRestDraft(v.draft, el.dataset.group);
   return null;
 }
 
@@ -2193,8 +2206,9 @@ function renderView() {
     // Schon gezählte Ballen bleiben sichtbar, auch wenn die Gruppenauswahl sie nicht mehr zulässt
     const batches = v.draft.showAll ? [...shown, ...hidden] : [...shown, ...hidden.filter((b) => (v.draft.counts[b.batchId] ?? 0) > 0)];
     const rq = baleRestQuestion(state.events, v.draft.groupIds, baleDraftAt(v.draft));
-    const restHtml = rq ? renderBaleRest(v.draft.rest ??= { weighed: false }, { previousAt: rq.previousAt, fedFmKg: rq.fedFmKg,
-      groupName: v.draft.groupIds.map((/** @type {string} */ id) => state.master.feedGroup[id]?.name).filter(Boolean).join(', '),
+    for (const g of rq?.groups ?? []) baleRestDraft(v.draft, g.groupId);
+    const restHtml = rq ? renderBaleRest(v.draft.rests, { previousAt: rq.previousAt,
+      groups: rq.groups.map((g) => ({ ...g, groupName: state.master.feedGroup[g.groupId]?.name ?? g.groupName })),
       targets: activeEntities(state.master.feedGroup).filter((g) => !v.draft.groupIds.includes(g.id)) }) : '';
     return renderBaleFeedingForm(v.draft, { groups, batches, hiddenCount: v.draft.showAll ? 0 : hidden.length - (batches.length - shown.length), free: freeFeedsFor(v.draft.groupIds), problems: v.problems, restHtml, hold: baleLivePlan(v.draft) });
   }

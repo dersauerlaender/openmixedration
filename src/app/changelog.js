@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.73.0', date: '2026-12-12', items: [
+    'Futter vorlegen für mehrere Gruppen: Die Reste der letzten Vorlage werden jetzt je Gruppe abgefragt, weil jede Gruppe ihren eigenen Trog hat. Mit „Bei allen keine Reste“ geht es in einem Schritt.',
+    'Bei „Keine Reste“ lässt sich angeben, seit wann der Trog ungefähr leer war (vor 2–8 Stunden oder Uhrzeit), beim Futter vorlegen und vor der Beladung. Die Angabe wird gespeichert; die Rechnung nutzt sie im nächsten Schritt.',
+  ] },
   { version: '0.72.0', date: '2026-12-10', items: [
     'Futtermittel: neue Einstellung „Verbrauch ohne Futteraufnahme“ (Ballen oder Menge, optional mit Startschätzung je Tag) für Heu, Einstreu und Lockfutter. Gewogene Mengen in Rationen zählen weiter zur Futteraufnahme, buchen aber nicht mehr vom Lager ab. Stände eintragen folgt im nächsten Schritt.',
   ] },
