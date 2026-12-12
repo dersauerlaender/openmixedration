@@ -69,6 +69,17 @@ export function renderQuickStart(info) {
 }
 
 /**
+ * Virtueller Trog: je Gruppe, wie viel Futter wahrscheinlich noch vorliegt (geschätzt aus ihrem Verbrauch)
+ * @param {{name:string, text:string, empty:boolean}[]} rows
+ */
+export function renderTroughLevels(rows) {
+  if (!rows.length) return '';
+  return `<section class="card mini"><div class="mini-head"><h2>Futter im Trog</h2></div>
+    ${rows.map((r) => `<div class="mini-row ${r.empty ? 'short' : ''}"><span>${esc(r.name)}</span><span class="num small">${esc(r.text)}</span></div>`).join('')}
+    <p class="muted small">Geschätzt aus dem Verbrauch der letzten Fütterungen je Gruppe.</p></section>`;
+}
+
+/**
  * Kurze Reichweite: die knappsten Futtermittel
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} ranges @param {Record<string, {name:string}>} feeds
  */

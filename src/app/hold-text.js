@@ -34,3 +34,14 @@ export const holdBasisText = (e, formatKg) => `${e.basisCount === 1 ? 'dem Verbr
 export const holdGroupsText = (e, nameOf) => ((e.groups?.length ?? 0) > 1 && Math.abs(Date.parse(e.groups?.[0].emptyAt ?? '') - Date.parse(e.groups?.[(e.groups?.length ?? 1) - 1].emptyAt ?? '')) >= 3600_000
   ? `Je Trog: ${(e.groups ?? []).map((g) => `${nameOf(g.groupId)} ${shortFmt.format(new Date(g.emptyAt))}`).join(', ')}`
   : '');
+
+/**
+ * Virtueller Trog einer Gruppe: „ca. 120 kg FM · leer ca. Sa., 14:00“, „seit ca. Sa., 09:00 leer“ oder ohne Verbrauch
+ * „vorgelegt vor 5 h“. @param {import('../core/overview.js').TroughLevel} l @param {number} nowMs @param {(x:number)=>string} formatKg
+ */
+export const troughLevelText = (l, nowMs, formatKg) => {
+  if (l.remainingDmKg === null || !l.emptyAt) return `vorgelegt vor ${hoursWord(Math.max(0, (nowMs - Date.parse(l.fedAt)) / 3600_000))}, Verbrauch noch unbekannt`;
+  if (l.empty) return `seit ca. ${shortFmt.format(new Date(l.emptyAt))} leer`;
+  const amount = l.remainingFmKg !== null ? `${formatKg(l.remainingFmKg)} FM` : `${formatKg(l.remainingDmKg)} TM`;
+  return `ca. ${amount} · leer ca. ${shortFmt.format(new Date(l.emptyAt))}`;
+};

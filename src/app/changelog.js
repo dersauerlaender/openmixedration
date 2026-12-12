@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.76.0', date: '2026-12-12', items: [
+    'Startseite: neue Karte „Futter im Trog“. Für jede Gruppe steht, wie viel Futter wahrscheinlich noch vorliegt und wann der Trog leer ist, geschätzt aus ihrem Verbrauch der letzten Fütterungen.',
+  ] },
   { version: '0.75.0', date: '2026-12-12', items: [
     'Wie lange hält die Vorlage: Die Schätzung rechnet jetzt je Gruppe aus deren eigenem Verbrauch, auch wenn die Gruppen wechselnd zusammen gefüttert werden. Bekommt eine Gruppe früher neu, behalten die anderen ihre Schätzung. Werden die Tröge zu verschiedenen Zeiten leer, steht die Uhrzeit je Trog dabei.',
   ] },

@@ -132,3 +132,26 @@ test('Haltedauer je Gruppe: B und C behalten ihre Schätzung, wenn der Bulle sch
     trough: { dmKg: 0, leaveDmKg: 0, byGroup: { 'g-a': { dmKg: 0, leaveDmKg: 0, emptyAt: t(48) } } } }, t(72));
   assert.ok(early.dmPerAnimalHour > full.dmPerAnimalHour);
 });
+
+test('Virtueller Trog je Gruppe: Anteil + gelassene Reste − Rate × Tiere × Stunden', async () => {
+  const { troughLevels } = await import('../src/core/index.js');
+  const ev = history();
+  vorlage(ev, 24, ['g-a', 'g-b', 'g-c'], 220, { 'g-b': { fmKg: 20, action: 'leave' } });
+  // Bulle 20 kg TM (Rate 0,5): nach 0 h voll, nach 10 h 15, nach 40 h leer
+  const [a0, b0] = troughLevels(ev, t(24), ['g-a', 'g-b']);
+  close(a0.remainingDmKg, 20);
+  close(a0.remainingFmKg, 40);
+  close(b0.availableDmKg, 100 + 10);
+  close(troughLevels(ev, t(34), ['g-a'])[0].remainingDmKg, 15);
+  const a40 = troughLevels(ev, t(70), ['g-a'])[0];
+  assert.equal(a40.remainingDmKg, 0);
+  assert.equal(a40.empty, true);
+  assert.equal(a40.emptyAt, t(64));
+  // Gruppe ohne frühere Fütterung: kein Stand; Gruppe ohne Fütterung: fehlt
+  const ev2 = [];
+  vorlage(ev2, 0, ['g-a'], 12);
+  const [x] = troughLevels(ev2, t(5), ['g-a', 'g-b']);
+  assert.equal(x.remainingDmKg, null);
+  assert.equal(x.emptyAt, null);
+  assert.equal(troughLevels(ev2, t(5), ['g-a', 'g-b']).length, 1);
+});

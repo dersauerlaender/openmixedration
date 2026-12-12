@@ -48,6 +48,7 @@ import {
   feedingReport,
   periodPreset,
   groupFeedingStatus,
+  troughLevels,
   thresholdsOf,
   allowanceSuggestion,
   largeManualChange,
@@ -132,7 +133,8 @@ import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
-import { renderQuickStart, renderRangeOverview, renderIntakeSpark } from './home-view.js';
+import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
+import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
@@ -2345,7 +2347,11 @@ function renderHome(history) {
   const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
   const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
   const ranges = combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
-  return quick + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true, link: true }) + spark + renderRangeOverview(ranges, state.master.feed);
+  // Virtueller Trog je Gruppe
+  const active = activeEntities(state.master.feedGroup);
+  const troughs = renderTroughLevels(troughLevels(state.events, new Date().toISOString(), active.map((g) => g.id))
+    .map((l) => ({ name: active.find((g) => g.id === l.groupId)?.name ?? l.groupId, text: troughLevelText(l, Date.now(), formatKg), empty: l.empty })));
+  return quick + troughs + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true, link: true }) + spark + renderRangeOverview(ranges, state.master.feed);
 }
 
 function renderTab() {

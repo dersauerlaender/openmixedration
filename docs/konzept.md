@@ -264,6 +264,12 @@ der Verbrauch der Gruppe in ihren letzten bis zu 3 abgeschlossenen Vorlagen nach
 verteilt, Reste und „leer seit“ je Gruppe). Geschätzt werden die Gruppen, für die die Vorlage noch läuft, auch wenn andere
 Gruppen der Vorlage schon neu haben; Gruppen ohne Grundlage fehlen. Angezeigt wird der Zeitpunkt des zuerst leeren Trogs,
 bei mehr als 1 Stunde Unterschied zusätzlich je Trog; auf der Startseite für die Gruppen mit derselben letzten Vorlage.
+**Virtueller Trog** (Stand 12.12.2026): Die Startseite zeigt in „Futter im Trog“ je aktiver Gruppe mit einer Fütterung,
+wie viel Futter wahrscheinlich noch vorliegt (Mischration und Futter vorlegen gleich, `troughLevels`): Anteil der Gruppe
+an ihrer letzten Fütterung plus im Trog gelassene und bekommene Reste, minus Rate × Tiere × Stunden seit der Fütterung,
+nicht unter 0; Rate aus den letzten bis zu 3 früheren Fütterungen der Gruppe (gefressen je Tier und Fressstunde). Angezeigt
+„ca. X kg FM · leer ca. …“ (FM über den TS der Fütterung) bzw. „seit ca. … leer“; ohne frühere Fütterung „Verbrauch noch
+unbekannt“. Wird nicht gespeichert.
 
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
 - Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppen, Tierzahl,
