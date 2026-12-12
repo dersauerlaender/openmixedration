@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.76.2', date: '2026-12-12', items: [
+    'War der Trog früher leer, rechnen jetzt alle Stellen gleich mit den Stunden, in denen gefressen wurde: Auswertung, Futterkosten je Tier und Tag, freie Analyse und die Fütterung im Verlauf („20 h gefressen (von 24 h)“).',
+  ] },
   { version: '0.76.1', date: '2026-12-12', items: [
     'Futterkosten je Gruppe: Eine gemeinsame Futtervorlage wird nach derselben Aufteilung wie das Gefressene auf die Gruppen verteilt, nicht mehr fest nach Tierzahl.',
   ] },

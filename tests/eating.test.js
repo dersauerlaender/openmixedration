@@ -171,3 +171,31 @@ test('Futterkosten: gemeinsame Vorlage nach der Aufteilung, nicht nach Tierzahl'
   close(c.byFeeding[v1.id].byGroup['g-a'], 100 * share);
   assert.ok(share < 1 / 11);
 });
+
+test('withEffectiveGroups: Fressstunden und aufgeteilte Anteile als gemeinsame Grundlage', async () => {
+  const { withEffectiveGroups, feedingGroupShares, effectiveFeedings, analysisSeries, mainGroupDmPerAnimalDay } = await import('../src/core/index.js');
+  // Mischration 24 h, nach 20 h leer: zählt 20 h, geplant bleiben 24 h
+  const mix = (d, extra = {}) => makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'd', occurredAt: t(d * 24), recordedAt: t(d * 24),
+    payload: { groupId: 'g-l', groupName: 'L', refusalAllowance: 0, animalCount: 50, hours: 24, completedAt: t(d * 24),
+      totals: { targetFmKg: 2500, targetDmKg: 1000, actualFmKg: 2500, actualDmKg: 1000 }, ...extra } });
+  const f1 = mix(1);
+  const f2 = mix(2, { trough: troughNoneEntry({ previousFeedingId: f1.id }, { emptyAt: t(44) }) });
+  const [e1, e2] = withEffectiveGroups(effectiveFeedings([f1, f2]), [f1, f2]);
+  assert.equal(e1.payload.hours, 20);
+  assert.equal(e1.payload.plannedHours, 24);
+  assert.equal(e2.payload.hours, 24);
+  close(mainGroupDmPerAnimalDay(e1.payload), 1000 / 50 / (20 / 24));
+  // Analyse rechnet mit denselben Stunden
+  const a = analysisSeries([f1, f2], { from: '2026-12-02', to: '2026-12-02', granularity: 'feeding', series: [{ metric: 'dmPerAnimalDay' }], feeds: {}, storages: {} });
+  close(a.series[0].values[0], 24);
+  // Gemeinsame Vorlage nach der Aufteilung: Anteile wie in feedingIntake
+  const ev = history();
+  const v1 = vorlage(ev, 24, ['g-a', 'g-b', 'g-c'], 500);
+  vorlage(ev, 44, ['g-a'], 12, { 'g-a': { empty: 42 } });
+  vorlage(ev, 54, ['g-b', 'g-c'], 100, { 'g-b': { fmKg: 40 }, 'g-c': { fmKg: 40 } });
+  const eff = withEffectiveGroups(effectiveFeedings(ev), ev).find((f) => f.event.id === v1.id);
+  const shares = feedingGroupShares(eff.payload);
+  const by = feedingIntake(ev)[v1.id].byGroup;
+  for (const sh of shares) close(sh.share, by[sh.groupId].share);
+  assert.deepEqual(shares.map((sh) => sh.hours), [18, 30, 30]);
+});

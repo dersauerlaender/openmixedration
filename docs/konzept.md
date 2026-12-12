@@ -309,7 +309,11 @@ unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig si
 zwischen der vorigen und der neuen Fütterung. Stunden ohne Futter zählen nicht als Fresszeit (`eatingHours`): kg TM je Tier
 und Tag in der Auswertung rechnet mit den Fressstunden; in der Restfutter-Regelung wird der Anteil gefressen auf die
 geplanten Stunden hochgerechnet (gefressen ÷ Basis-Soll × geplante Stunden ÷ Fressstunden, z. B. 24 h-Ration nach
-20 h leer → 1,2; die Zuschlag-Änderung bleibt auf den Schritt begrenzt).
+20 h leer → 1,2; die Zuschlag-Änderung bleibt auf den Schritt begrenzt). **Gemeinsame Grundlage** (Stand 12.12.2026): Auswertung,
+Futterkosten, freie Analyse und Verlauf rechnen mit derselben Sicht auf eine Fütterung (`withEffectiveGroups`): Stunden je
+Gruppe = Fressstunden (geplante Dauer bleibt als `plannedHours`), Anteile je Gruppe = Entladen bzw. aufgeteiltes Gefressenes
+gemeinsamer Vorlagen. Je Tier und Tag (Menge und Kosten) bezieht sich überall auf die Fressstunden; der Verlauf zeigt
+„20 h gefressen (von 24 h)“. Die Restfutter-Regelung nutzt die geplanten Stunden.
 Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
 gespeichert).
 

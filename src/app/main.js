@@ -96,7 +96,7 @@ import {
   evaluateUnloading,
   unloadAmounts,
   wrongWayUnloadReading,
-  withOnDemandHours,
+  withEffectiveGroups,
   baleHoldEstimate,
   feedingCost,
   canVoidEntry,
@@ -2166,8 +2166,8 @@ async function saveThresholds() {
 
 function renderView() {
   const v = state.view;
-  // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
-  const history = withOnDemandHours(feedingHistory(state.events), state.events);
+  // Dauer und Anteile je Gruppe, wie sie zählen (Fressstunden, aufgeteilte gemeinsame Vorlagen)
+  const history = withEffectiveGroups(feedingHistory(state.events), state.events);
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
     const mixDm = entry && !entry.payload.baleFeeding && !entry.payload.openEnded
@@ -2355,8 +2355,8 @@ function renderHome(history) {
 }
 
 function renderTab() {
-  // Vorlagen nach Bedarf mit ihrer Dauer bis zur nächsten Vorlage
-  const history = withOnDemandHours(feedingHistory(state.events), state.events);
+  // Dauer und Anteile je Gruppe, wie sie zählen (Fressstunden, aufgeteilte gemeinsame Vorlagen)
+  const history = withEffectiveGroups(feedingHistory(state.events), state.events);
   const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
   if (state.tab === 'history') {
     const tabs = `<div class="tabs" role="tablist">

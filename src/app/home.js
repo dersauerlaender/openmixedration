@@ -5,7 +5,9 @@ import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
-const hoursText = (p) => (p.hours === null ? 'Dauer offen' : `${Math.round(p.hours)} h`);
+const hoursText = (p) => (p.hours === null ? 'Dauer offen'
+  // Trog früher leer: Fressstunden statt der geplanten Dauer
+  : typeof p.plannedHours === 'number' && p.plannedHours - p.hours > 0.5 ? `${Math.round(p.hours)} h gefressen (von ${Math.round(p.plannedHours)} h)` : `${Math.round(p.hours)} h`);
 
 /** Tierzahl der Hauptgruppe, auf die sich die TM je Tier bezieht; mitgefütterte Tiere extra @param {any} p */
 const animalsText = (p) => {

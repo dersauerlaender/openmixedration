@@ -5,7 +5,7 @@
 import { effectiveFeedings } from './events.js';
 import { batchOrder, storageMixFeeds, voidedIds, withdrawalMode, levelTracked } from './stock.js';
 import { feedingIntake } from './trough.js';
-import { onDemandHours, eatingHours } from './eating.js';
+import { eatingHours } from './eating.js';
 import { feedingGroupShares as feedingGroupSharesOf } from './unloading.js';
 
 const EPS = 1e-9;
@@ -354,18 +354,32 @@ export function baleHoldPlan(events, input, nowIso) {
 }
 
 /**
- * Vorlagen nach Bedarf mit ihrer Dauer versehen (für Auswertungen).
+ * Fütterungen so, wie sie für Mengen je Tier und Tag und je Gruppe zählen (Stand 12.12.2026), als gemeinsame Grundlage
+ * für Auswertung, Kosten, Analyse und Verlauf. Gespeichert wird nichts, die Angaben im payload werden ersetzt:
+ * - Stunden je Gruppe (`groups[].hours`, `hours` der Hauptgruppe) = Fressstunden: Vorlagen nach Bedarf bis zur
+ *   nächsten Fütterung der Gruppe (null solange offen), jeweils höchstens bis „Trog leer seit“. Die geplanten Stunden
+ *   stehen in `plannedHours`.
+ * - Gemeinsame Vorlagen, deren Gefressenes aufgeteilt ist: `groups[].targetFmKg` nach dieser Aufteilung, sodass
+ *   `feedingGroupShares` die aufgeteilten Anteile liefert.
  * @template {{event:{id:string}, payload:any}} F
  * @param {F[]} feedings @param {OmrEvent[]} events
  * @returns {F[]}
  */
-export function withOnDemandHours(feedings, events) {
-  const hours = onDemandHours(events);
+export function withEffectiveGroups(feedings, events) {
+  const hours = eatingHours(events);
+  const intake = feedingIntake(events);
   return feedings.map((f) => {
     const h = hours.get(f.event.id);
     if (!h) return f;
-    const groups = (f.payload.groups ?? []).map((/** @type {any} */ g) => ({ ...g, hours: h.get(g.groupId) ?? null }));
-    return { ...f, payload: { ...f.payload, groups, hours: groups[0]?.hours ?? null } };
+    const p = f.payload;
+    const by = intake[f.event.id]?.byGroup ?? {};
+    const planned = (p.groups ?? []).reduce((/** @type {number} */ s, /** @type {any} */ g) => s + (g.targetFmKg ?? 0), 0);
+    const groups = (p.groups ?? []).map((/** @type {any} */ g) => ({
+      ...g, ...(h.has(g.groupId) ? { hours: h.get(g.groupId) } : {}),
+      ...(by[g.groupId]?.allocated && planned > EPS ? { targetFmKg: planned * by[g.groupId].share } : {}),
+    }));
+    const mainHours = h.has(p.groupId) ? h.get(p.groupId) : p.hours;
+    return { ...f, payload: { ...p, ...(p.groups ? { groups } : {}), hours: mainHours, plannedHours: p.hours } };
   });
 }
 

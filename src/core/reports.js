@@ -3,9 +3,8 @@
 
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { feedingsWithWagon } from './wagon.js';
-import { withOnDemandHours } from './bales.js';
+import { withEffectiveGroups } from './bales.js';
 import { feedingIntake, troughEntries } from './trough.js';
-import { eatingHours } from './eating.js';
 import { DEFAULT_THRESHOLDS } from './thresholds.js';
 import { effectiveFeedings } from './events.js';
 import { dmForFeeding } from './dm.js';
@@ -82,7 +81,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
   // Mit Gruppenfilter zählt jede Fütterung, an der die Gruppe beteiligt war, mit ihrem Anteil
   // Später entladene oder verworfene Reste und in andere Mischungen übernommene Reste eingerechnet
   // Vorlagen nach Bedarf: Dauer bis zur nächsten Vorlage; noch offene zählen in der Menge, nicht je Tier und Tag
-  const feedings = withOnDemandHours(feedingsWithWagon(events), events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
+  const feedings = withEffectiveGroups(feedingsWithWagon(events), events).filter((f) => inPeriod(f) && (!groupId || feedingGroupShares(f.payload).some((g) => g.groupId === groupId)));
   // Rückwirkend gültige TS-Messungen
   const measurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
   let dmAdjusted = false;
@@ -102,20 +101,14 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
   const severityCounts = { excellent: 0, good: 0, fair: 0, poor: 0, bad: 0, none: 0 };
   // Futterreste im Trog: Aufnahme = Vorlage + im Trog gelassene der vorigen − Reste bei der nächsten (nur Hauptgruppe)
   const intakeOf = feedingIntake(events);
-  const eatHours = eatingHours(events);
   const intake = { refusedDmKg: 0, troughInDmKg: 0, transferredDmKg: 0 };
 
   for (const e of feedings) {
     const p = e.payload;
     const day = localDate(Date.parse(e.occurredAt));
-    // Anteile der Gruppen (Entladen bzw. aufgeteilte gemeinsame Vorlage); mit Gruppenfilter nur der Anteil dieser Gruppe.
-    // Stunden: Fressstunden (ohne die Zeit, in der der Trog leer war)
-    const shares = feedingGroupShares(p).map((sh) => {
-      const g = /** @type {string} */ (sh.groupId);
-      const eh = eatHours.get(e.event.id)?.get(g);
-      const t = intakeOf[e.event.id]?.byGroup[g];
-      return { ...sh, hours: sh.hours === null ? null : typeof eh === 'number' ? eh : sh.hours, share: t?.allocated ? t.share : sh.share };
-    });
+    // Anteile der Gruppen (Entladen bzw. aufgeteilte gemeinsame Vorlage) und Fressstunden (withEffectiveGroups);
+    // mit Gruppenfilter nur der Anteil dieser Gruppe
+    const shares = feedingGroupShares(p);
     // Basis: geladene Menge plus übernommener Rest. Ohne Filter zählt, was nicht verworfen oder weitergegeben wurde.
     const carried = (p.carriedOver ?? []).reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.fmKg, 0);
     const basis = (p.totals?.actualFmKg ?? 0) + carried;

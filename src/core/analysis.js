@@ -2,6 +2,7 @@
 // Beladestatistik: Genauigkeit je Futtermittel und Beladedauer. Alles aus Ereignissen berechnet.
 
 import { effectiveFeedings } from './events.js';
+import { withEffectiveGroups } from './bales.js';
 import { computeStock, feedingConsumption, localDate } from './stock.js';
 import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset } from './reports.js';
 import { feedingIntake } from './trough.js';
@@ -165,7 +166,8 @@ function aggregate(agg, parts) {
  *   asOf: „jetzt“ für die Futterkosten (aktueller Chargenpreis); ohne Angabe Ende des Zeitraums
  */
 export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages, asOf }) {
-  const all = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
+  // Stunden wie sie zählen: Fressstunden (ohne Zeit mit leerem Trog)
+  const all = withEffectiveGroups(effectiveFeedings(events), events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
   const inRange = (/** @type {string} */ at) => { const d = localDate(Date.parse(at)); return d >= from && d <= to; };
   const feedings = all.filter((f) => inRange(f.occurredAt) && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded);
   const intake = feedingIntake(events);
