@@ -102,3 +102,33 @@ test('Restfutter-Regelung: 24 h-Ration nach 20 h leer → Anteil gefressen 1,2',
   close(residueRecords([f1], 'g-l', [troughNoneEntry({ previousFeedingId: f1.id }, { emptyAt: t(44) })])[0].eatenShare, 1.2);
   close(residueRecords([f1], 'g-l', [troughNoneEntry({ previousFeedingId: f1.id })])[0].eatenShare, 1);
 });
+
+test('Haltedauer je Gruppe: B und C behalten ihre Schätzung, wenn der Bulle schon neu hat', async () => {
+  const { baleHoldEstimate, baleHoldPlan } = await import('../src/core/index.js');
+  const ev = history();
+  const v1 = vorlage(ev, 24, ['g-a', 'g-b', 'g-c'], 220);
+  // Vorläufig nach Tierzahl: Bulle 20, B 100, C 100 kg TM
+  const all = baleHoldEstimate(ev, v1.id, t(25));
+  close(all.groups.find((g) => g.groupId === 'g-a').hours, 20 / 0.5);
+  close(all.groups.find((g) => g.groupId === 'g-b').hours, 100 / (0.3 * 5));
+  // zuerst leer: der Bulle nach 40 h, zuletzt B und C
+  close(all.hours, 40);
+  assert.equal(all.emptyAt, t(64));
+  assert.equal(all.lastEmptyAt, t(24 + 100 / 1.5));
+  close(all.availableDmKg, 220);
+  // Bulle bekommt neu: für B und C läuft V1 weiter, mit Schätzung
+  vorlage(ev, 44, ['g-a'], 12, { 'g-a': { empty: 42 } });
+  const bc = baleHoldEstimate(ev, v1.id, t(45));
+  assert.deepEqual(bc.groups.map((g) => g.groupId).sort(), ['g-b', 'g-c']);
+  assert.deepEqual(baleHoldEstimate(ev, v1.id, t(45), ['g-a']), null);
+  // Bulle allein: Rate aus seinen Vorlagen, auch aus der gemeinsamen V1 (vorläufig 20 kg TM in 18 h)
+  const plan = baleHoldPlan(ev, { groups: [{ groupId: 'g-a', animalCount: 1 }], fedDmKg: 20, at: t(70), trough: null }, t(70));
+  assert.equal(plan.groups.length, 1);
+  // „leer seit“ der geplanten Angabe kürzt die Fressstunden der offenen Vorlage
+  const ev2 = history();
+  const w = vorlage(ev2, 24, ['g-a'], 24);
+  const full = baleHoldPlan(ev2, { groups: [{ groupId: 'g-a', animalCount: 1 }], fedDmKg: 24, at: t(72), trough: null, previousFeedingId: w.id }, t(72));
+  const early = baleHoldPlan(ev2, { groups: [{ groupId: 'g-a', animalCount: 1 }], fedDmKg: 24, at: t(72), previousFeedingId: w.id,
+    trough: { dmKg: 0, leaveDmKg: 0, byGroup: { 'g-a': { dmKg: 0, leaveDmKg: 0, emptyAt: t(48) } } } }, t(72));
+  assert.ok(early.dmPerAnimalHour > full.dmPerAnimalHour);
+});

@@ -2,7 +2,7 @@
 
 import { esc } from './home.js';
 import { formatKg, formatDate } from './format.js';
-import { holdPlanSentence, holdBasisText } from './hold-text.js';
+import { holdPlanSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 
 const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '');
 const problemList = (/** @type {string[]} */ p) => (p.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${p.map(esc).join('<br>')}</div>` : '');
@@ -82,7 +82,7 @@ export function renderBaleFeedingForm(draft, info) {
         <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" data-rerender type="time" value="${esc(draft.time)}"></label>
       </div>
       <p class="muted">Vorgelegt ≈ <strong>${formatKg(gross)}</strong> FM${disc > 0 ? `, davon ${formatKg(disc)} Verwurf` : ''}${animals > 0 && gross > 0 ? ` · ≈ ${formatKg((gross - disc) / animals)} FM je Tier` : ''}.</p>
-      ${info.hold?.estimate ? `<div class="message ok"><strong>${esc(holdPlanSentence(info.hold.estimate))}</strong><br><span class="small">Geschätzt aus ${esc(holdBasisText(info.hold.estimate, formatKg))}; ${esc(formatKg(info.hold.estimate.availableDmKg))} TM für ${info.hold.estimate.animals} Tiere. Dann wieder füttern.</span></div>` : info.hold?.hint ? `<p class="muted small">${esc(info.hold.hint)}</p>` : ''}
+      ${info.hold?.estimate ? `<div class="message ok"><strong>${esc(holdPlanSentence(info.hold.estimate))}</strong><br>${(() => { const t = holdGroupsText(info.hold.estimate, (id) => info.groups.find((g) => g.id === id)?.name ?? id); return t ? `${esc(t)}<br>` : ''; })()}<span class="small">Geschätzt aus ${esc(holdBasisText(info.hold.estimate, formatKg))}; ${esc(formatKg(info.hold.estimate.availableDmKg))} TM für ${info.hold.estimate.animals} Tiere. Dann wieder füttern.</span></div>` : info.hold?.hint ? `<p class="muted small">${esc(info.hold.hint)}</p>` : ''}
       <button class="primary big" data-action="bale-save">Vorlage speichern</button>
     </div>
     <p class="muted small">Du gibst keine Stunden ein: Mit der nächsten Vorlage für diese Gruppen steht fest, wie viel TM je Tier und Tag es waren. Bis dahin ist die Vorlage offen.</p>

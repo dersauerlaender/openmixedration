@@ -38,19 +38,20 @@ export function onDemandSummary() {
   if (!groups.length) return null;
   const history = feedingHistory(state.events).filter((h) => !h.voided);
   // Gruppen mit derselben letzten Vorlage zusammenfassen
-  /** @type {Map<string, {last:any, names:string[]}>} */
+  /** @type {Map<string, {last:any, names:string[], ids:string[]}>} */
   const byLast = new Map();
   for (const g of groups) {
     const last = history.find((h) => (h.payload.groups ?? [{ groupId: h.payload.groupId }]).some((/** @type {any} */ x) => x.groupId === g.id));
     const key = last?.event.id ?? '';
-    const x = byLast.get(key) ?? { last, names: [] };
+    const x = byLast.get(key) ?? { last, names: [], ids: [] };
     x.names.push(g.name);
+    x.ids.push(g.id);
     byLast.set(key, x);
   }
   const nowIso = new Date().toISOString();
-  const parts = [...byLast.values()].map(({ last, names }) => {
-    // Läuft die Vorlage noch, dazu die Schätzung, wann sie leer ist
-    const est = last?.payload.openEnded ? baleHoldEstimate(state.events, last.event.id, nowIso) : null;
+  const parts = [...byLast.values()].map(({ last, names, ids }) => {
+    // Läuft die Vorlage noch, dazu die Schätzung, wann sie leer ist (zuerst leere dieser Gruppen)
+    const est = last?.payload.openEnded ? baleHoldEstimate(state.events, last.event.id, nowIso, ids) : null;
     return `${byLast.size > 1 ? `${names.join(', ')} ` : ''}${last ? `seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h${est ? ` · ${holdShort(est)}` : ''}` : 'noch keine Vorlage'}`;
   });
   return { names: groups.map((g) => g.name).join(', '), sinceText: parts.join('; ') };
@@ -212,13 +213,15 @@ export function baleLivePlan(d) {
   const payload = buildBaleFeedingPayload({ groups, lines, completedAt: at, newId: uuidv7 });
   // Reste der letzten Vorlage: null = keine, undefined = noch nicht angegeben
   const q = baleRestQuestion(state.events, d.groupIds, baleDraftAt(d));
-  /** @type {{dmKg:number, leaveDmKg:number}|null|undefined} */
+  /** @type {{dmKg:number, leaveDmKg:number, byGroup:Record<string, any>}|null|undefined} */
   let trough = null;
   if (q) {
     const { entries, missing } = baleRestEntries(d, q, at);
     const incomplete = q.groups.some((g) => { const r = baleRestDraft(d, g.groupId); return r.none === false && !negligibleRest(g, r.fmKg) && (!(r.fmKg > 0) || !r.action); });
+    const leaveOf = (/** @type {any} */ t) => (t.action === 'leave' ? t.dmKg : 0);
     trough = missing.length || incomplete ? undefined
-      : { dmKg: entries.reduce((s, t) => s + t.dmKg, 0), leaveDmKg: entries.filter((t) => t.action === 'leave').reduce((s, t) => s + t.dmKg, 0) };
+      : { dmKg: entries.reduce((s, t) => s + t.dmKg, 0), leaveDmKg: entries.reduce((s, t) => s + leaveOf(t), 0),
+        byGroup: Object.fromEntries(entries.map((t) => [t.groupId, { dmKg: t.dmKg, leaveDmKg: leaveOf(t), emptyAt: t.emptyAt }])) };
   }
   const input = { groups, fedDmKg: payload.totals.actualDmKg, at, trough, previousFeedingId: q?.previousFeedingId };
   const nowIso = new Date().toISOString();

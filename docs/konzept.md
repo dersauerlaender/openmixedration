@@ -258,6 +258,12 @@ Tierzahl hochgerechnet; Ballen verschiedener TS-Gehalte gehen so über die TM. V
 Im Formular zählt zusätzlich die zuletzt noch offene Vorlage mit, als wäre sie zum geplanten Zeitpunkt abgeschlossen, mit den
 dort angegebenen Resten; solange die Reste nicht angegeben sind, zählt sie nicht (Hinweis im Formular). Ohne frühere
 abgeschlossene Vorlage derselben Gruppen gibt es keine Schätzung. Es wird nichts gespeichert.
+**Haltedauer je Gruppe** (Stand 12.12.2026): Jede Gruppe hat ihren eigenen Trog, geschätzt wird je Gruppe. Grundlage ist
+der Verbrauch der Gruppe in ihren letzten bis zu 3 abgeschlossenen Vorlagen nach Bedarf, egal mit welchen anderen Gruppen
+(ihr Anteil, über Fressstunden). Ihr Anteil an der laufenden Vorlage wird damit hochgerechnet (beim Planen nach Tierzahl
+verteilt, Reste und „leer seit“ je Gruppe). Geschätzt werden die Gruppen, für die die Vorlage noch läuft, auch wenn andere
+Gruppen der Vorlage schon neu haben; Gruppen ohne Grundlage fehlen. Angezeigt wird der Zeitpunkt des zuerst leeren Trogs,
+bei mehr als 1 Stunde Unterschied zusätzlich je Trog; auf der Startseite für die Gruppen mit derselben letzten Vorlage.
 
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
 - Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppen, Tierzahl,

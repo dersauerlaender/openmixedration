@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.75.0', date: '2026-12-12', items: [
+    'Wie lange hält die Vorlage: Die Schätzung rechnet jetzt je Gruppe aus deren eigenem Verbrauch, auch wenn die Gruppen wechselnd zusammen gefüttert werden. Bekommt eine Gruppe früher neu, behalten die anderen ihre Schätzung. Werden die Tröge zu verschiedenen Zeiten leer, steht die Uhrzeit je Trog dabei.',
+  ] },
   { version: '0.74.0', date: '2026-12-12', items: [
     'Gemeinsame Futtervorlage für mehrere Gruppen: Sobald alle Gruppen neu bekommen haben, verteilt die App das Gefressene danach, wie viel jede Gruppe sonst frisst und wie lange sie Futter hatte, statt fest nach Tierzahl.',
     '„Trog leer seit“ zählt jetzt: Die Stunden ohne Futter gehen nicht in kg TM je Tier und Tag ein, und der Restfutter-Zuschlag steigt, wenn die Mischration zu früh leer war.',

@@ -26,3 +26,11 @@ export const holdPlanSentence = (e) => `Reicht wahrscheinlich ${hoursWord(e.hour
 
 /** Grundlage der Schätzung @param {{basisCount:number, dmPerAnimalDay:number}} e @param {(x:number)=>string} formatKg */
 export const holdBasisText = (e, formatKg) => `${e.basisCount === 1 ? 'dem Verbrauch der letzten Vorlage' : `dem mittleren Verbrauch der letzten ${e.basisCount} Vorlagen`} (${formatKg(e.dmPerAnimalDay)} TM je Tier und Tag)`;
+
+/**
+ * Je Gruppe, wenn sie zu verschiedenen Zeiten leer werden: „Bulle Sa. 14:00, Rinder alt So. 03:00“; sonst leer.
+ * @param {{groups?:{groupId:string, emptyAt:string}[]}} e @param {(id:string) => string} nameOf
+ */
+export const holdGroupsText = (e, nameOf) => ((e.groups?.length ?? 0) > 1 && Math.abs(Date.parse(e.groups?.[0].emptyAt ?? '') - Date.parse(e.groups?.[(e.groups?.length ?? 1) - 1].emptyAt ?? '')) >= 3600_000
+  ? `Je Trog: ${(e.groups ?? []).map((g) => `${nameOf(g.groupId)} ${shortFmt.format(new Date(g.emptyAt))}`).join(', ')}`
+  : '');

@@ -5,7 +5,8 @@
 import { effectiveFeedings } from './events.js';
 import { batchOrder, storageMixFeeds, voidedIds, withdrawalMode, levelTracked } from './stock.js';
 import { feedingIntake } from './trough.js';
-import { onDemandHours } from './eating.js';
+import { onDemandHours, eatingHours } from './eating.js';
+import { feedingGroupShares as feedingGroupSharesOf } from './unloading.js';
 
 const EPS = 1e-9;
 
@@ -211,49 +212,53 @@ export function baleBatchesOfFeeding(payload, stats, stock, feeds = {}) {
 /** Kürzere Vorlagen sind keine Grundlage für eine Hochrechnung (z. B. eine nachgetragene Korrektur kurz danach) */
 export const MIN_ESTIMATE_BASIS_HOURS = 1;
 
-/** Aus den letzten so vielen abgeschlossenen Vorlagen derselben Gruppen wird der Verbrauch gemittelt */
+/** Aus den letzten so vielen abgeschlossenen Vorlagen einer Gruppe wird ihr Verbrauch gemittelt */
 export const ESTIMATE_BASIS_COUNT = 3;
 
-const groupIdsOf = (/** @type {any} */ p) => (p.groups?.length ? p.groups.map((/** @type {any} */ g) => g.groupId) : [p.groupId]).sort();
-const animalsOfPayload = (/** @type {any} */ p) => (p.groups?.length ? p.groups.reduce((/** @type {number} */ s, /** @type {any} */ g) => s + (g.animalCount ?? 0), 0) : p.animalCount ?? 0);
-
 /**
- * Verbrauch der letzten Vorlagen derselben Gruppen (Stichproben, neueste zuerst): aufgenommene TM (vorgelegt plus
- * Reste aus dem Trog minus später gefundene Reste) und Tier-Stunden. Eine noch offene Vorlage zählt nur, wenn die
- * nächste Vorlage geplant ist (`pending`): sie endet dann dort und hat die dort gefundenen Reste.
- * @param {OmrEvent[]} events @param {string} key Gruppen der Vorlage (sortierte IDs, mit | verbunden) @param {string} before nur Vorlagen davor
- * @param {{at:string, refusedDmKg:number, feedingId?:string}} [pending] feedingId: die Vorlage, zu der die Reste angegeben sind
+ * Verbrauch einer Gruppe aus ihren letzten Vorlagen nach Bedarf (Stichproben, neueste zuerst), egal mit welchen anderen
+ * Gruppen zusammen: aufgenommene TM der Gruppe (ihr Anteil, vorgelegt plus Reste aus dem Trog minus später gefundene
+ * Reste) und Tier-Stunden über die Fressstunden (Stand 12.12.2026). Eine noch offene Vorlage zählt nur, wenn die
+ * nächste Vorlage geplant ist (`pending`): sie endet dann dort (bzw. bei „leer seit“) und hat die dort gefundenen Reste.
+ * @param {{feedings:any[], hours:Map<string, Map<string, number|null>>, intake:ReturnType<typeof feedingIntake>}} ctx
+ * @param {string} groupId @param {string} before nur Vorlagen davor
+ * @param {{at:string, refusedDmKg:number, emptyAt?:string, feedingId?:string}} [pending] feedingId: die Vorlage, zu der die Reste angegeben sind
  */
-function consumptionSamples(events, key, before, pending) {
-  const feedings = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
-  const durations = onDemandHours(events);
-  const intake = feedingIntake(events);
-  const dmOf = (/** @type {string} */ id) => Object.values(intake[id]?.byGroup ?? {}).reduce((s, g) => s + g.intakeDmKg, 0);
+function consumptionSamples(ctx, groupId, before, pending) {
   /** @type {{feedingId:string, eatenDmKg:number, animalHours:number}[]} */
   const out = [];
   let newest = true;
-  for (let i = feedings.length - 1; i >= 0 && out.length < ESTIMATE_BASIS_COUNT; i--) {
-    const f = feedings[i];
-    if (f.occurredAt >= before || !f.payload.openEnded || groupIdsOf(f.payload).join('|') !== key) continue;
+  for (let i = ctx.feedings.length - 1; i >= 0 && out.length < ESTIMATE_BASIS_COUNT; i--) {
+    const f = ctx.feedings[i];
+    if (f.occurredAt >= before || !f.payload.openEnded) continue;
+    const sh = feedingGroupSharesOf(f.payload).find((x) => x.groupId === groupId);
+    if (!sh) continue;
     const first = newest;
     newest = false;
-    let hours = durations.get(f.event.id)?.get(groupIdsOf(f.payload)[0]);
-    let eaten = dmOf(f.event.id);
+    let hours = ctx.hours.get(f.event.id)?.get(groupId);
+    let eaten = ctx.intake[f.event.id]?.byGroup[groupId]?.intakeDmKg ?? 0;
     if (hours === null || hours === undefined) {
       if (!pending || !first || (pending.feedingId && pending.feedingId !== f.event.id)) continue;
-      hours = (Date.parse(pending.at) - Date.parse(f.occurredAt)) / 3600_000;
+      const end = pending.emptyAt && pending.emptyAt < pending.at ? pending.emptyAt : pending.at;
+      hours = (Date.parse(end) - Date.parse(f.occurredAt)) / 3600_000;
       eaten -= pending.refusedDmKg;
     }
-    const animals = animalsOfPayload(f.payload);
+    const animals = sh.animalCount ?? 0;
     if (!(hours >= MIN_ESTIMATE_BASIS_HOURS) || !(eaten > EPS) || !(animals > 0)) continue;
     out.push({ feedingId: f.event.id, eatenDmKg: eaten, animalHours: animals * hours });
   }
   return out;
 }
 
+/** Gemeinsame Grundlage der Schätzungen @param {OmrEvent[]} events */
+function holdContext(events) {
+  const feedings = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
+  return { feedings, hours: eatingHours(events), intake: feedingIntake(events) };
+}
+
 /**
  * @param {ReturnType<typeof consumptionSamples>} samples @param {number} availableDmKg @param {number} animals @param {string} startIso @param {string} nowIso
- * @returns {BaleHoldEstimate|null}
+ * @returns {Omit<BaleHoldEstimate, 'groups'|'lastEmptyAt'>|null}
  */
 function holdFromSamples(samples, availableDmKg, animals, startIso, nowIso) {
   if (!samples.length || !(animals > 0) || !(availableDmKg > EPS)) return null;
@@ -266,50 +271,86 @@ function holdFromSamples(samples, availableDmKg, animals, startIso, nowIso) {
 }
 
 /**
- * @typedef {{basedOnFeedingId:string, basisCount:number, dmPerAnimalHour:number, dmPerAnimalDay:number, availableDmKg:number, animals:number,
- *   hours:number, emptyAt:string, remainingHours:number, overdue:boolean}} BaleHoldEstimate
- */
-
-/**
- * Wie lange hält eine laufende Ballen-Vorlage? Grundlage ist der tatsächliche Verbrauch der letzten (bis zu 3)
- * abgeschlossenen Vorlagen derselben Gruppen, gemittelt über Tier-Stunden: aufgenommene TM je Tier und Stunde.
- * Die laufende Vorlage (vorgelegte TM plus Reste, die im Trog blieben) wird damit hochgerechnet, bis sie als
- * aufgefressen gilt. Ohne frühere abgeschlossene Vorlage derselben Gruppen gibt es keine Schätzung (null).
- * @param {OmrEvent[]} events @param {string} feedingId laufende Vorlage @param {string} nowIso
+ * Schätzungen je Gruppe zusammenfassen: Zeitpunkt der zuerst leeren Gruppe, Menge und Tiere aller geschätzten Gruppen.
+ * @param {(Omit<BaleHoldEstimate, 'groups'|'lastEmptyAt'> & {groupId:string})[]} groups
  * @returns {BaleHoldEstimate|null}
  */
-export function baleHoldEstimate(events, feedingId, nowIso) {
-  const current = effectiveFeedings(events).find((f) => f.event.id === feedingId);
-  if (!current || !current.payload.openEnded) return null;
-  const durations = onDemandHours(events).get(feedingId);
-  // Nur eine laufende Vorlage: keine spätere Fütterung dieser Gruppen
-  if ([...(durations?.values() ?? [])].some((h) => h !== null)) return null;
-  const intake = feedingIntake(events);
-  const available = Object.values(intake[feedingId]?.byGroup ?? {}).reduce((s, g) => s + g.intakeDmKg, 0);
-  const samples = consumptionSamples(events, groupIdsOf(current.payload).join('|'), current.occurredAt);
-  return holdFromSamples(samples, available, animalsOfPayload(current.payload), current.occurredAt, nowIso);
+function combineHold(groups) {
+  if (!groups.length) return null;
+  const sorted = [...groups].sort((a, b) => (a.emptyAt < b.emptyAt ? -1 : a.emptyAt > b.emptyAt ? 1 : 0));
+  const first = sorted[0];
+  const animals = groups.reduce((s, g) => s + g.animals, 0);
+  const rate = groups.reduce((s, g) => s + g.dmPerAnimalHour * g.animals, 0) / animals;
+  return {
+    ...first, basisCount: Math.max(...groups.map((g) => g.basisCount)), availableDmKg: groups.reduce((s, g) => s + g.availableDmKg, 0), animals,
+    dmPerAnimalHour: rate, dmPerAnimalDay: rate * 24, lastEmptyAt: sorted[sorted.length - 1].emptyAt, groups: sorted,
+  };
 }
 
 /**
- * Wie lange reicht eine geplante Vorlage (noch vor dem Speichern)? Wie `baleHoldEstimate`, zusätzlich zählt die
- * zuletzt laufende Vorlage der Gruppen als abgeschlossen zum geplanten Zeitpunkt, mit den dabei gefundenen Resten.
- * Sind die Reste noch nicht angegeben (`trough` fehlt), zählt sie nicht mit.
+ * @typedef {{basedOnFeedingId:string, basisCount:number, dmPerAnimalHour:number, dmPerAnimalDay:number, availableDmKg:number, animals:number,
+ *   hours:number, emptyAt:string, remainingHours:number, overdue:boolean, lastEmptyAt:string,
+ *   groups:{groupId:string, basedOnFeedingId:string, basisCount:number, dmPerAnimalHour:number, dmPerAnimalDay:number, availableDmKg:number, animals:number,
+ *     hours:number, emptyAt:string, remainingHours:number, overdue:boolean}[]}} BaleHoldEstimate
+ *   Oben: die zuerst leere Gruppe (emptyAt, hours, remainingHours), Menge und Tiere aller geschätzten Gruppen; lastEmptyAt: die zuletzt leere
+ */
+
+/**
+ * Wie lange hält eine laufende Vorlage nach Bedarf, je Gruppe (eigener Trog)? Grundlage ist der tatsächliche Verbrauch
+ * der Gruppe in ihren letzten (bis zu 3) abgeschlossenen Vorlagen, gemittelt über Tier-Stunden. Der Anteil der Gruppe an
+ * der laufenden Vorlage (plus Reste, die im Trog blieben) wird damit hochgerechnet. Geschätzt werden die Gruppen, für die
+ * die Vorlage noch läuft; ohne Grundlage für eine Gruppe fehlt sie. Keine Gruppe: null.
+ * @param {OmrEvent[]} events @param {string} feedingId laufende Vorlage @param {string} nowIso
+ * @param {string[]} [groupIds] nur diese Gruppen
+ * @returns {BaleHoldEstimate|null}
+ */
+export function baleHoldEstimate(events, feedingId, nowIso, groupIds) {
+  const ctx = holdContext(events);
+  const current = ctx.feedings.find((f) => f.event.id === feedingId);
+  if (!current || !current.payload.openEnded) return null;
+  const hours = ctx.hours.get(feedingId);
+  const groups = [];
+  for (const sh of feedingGroupSharesOf(current.payload)) {
+    const g = /** @type {string} */ (sh.groupId);
+    if (hours?.get(g) !== null || (groupIds && !groupIds.includes(g))) continue;
+    const available = ctx.intake[feedingId]?.byGroup[g]?.intakeDmKg ?? 0;
+    const e = holdFromSamples(consumptionSamples(ctx, g, current.occurredAt), available, sh.animalCount ?? 0, current.occurredAt, nowIso);
+    if (e) groups.push({ groupId: g, ...e });
+  }
+  return combineHold(groups);
+}
+
+/**
+ * Wie lange reicht eine geplante Vorlage (noch vor dem Speichern), je Gruppe? Wie `baleHoldEstimate`, zusätzlich zählt
+ * die zuletzt laufende Vorlage jeder Gruppe als abgeschlossen zum geplanten Zeitpunkt (bzw. bei „leer seit“), mit den
+ * dabei gefundenen Resten. Sind die Reste noch nicht angegeben (`trough` fehlt), zählt sie nicht mit. Die neue Vorlage
+ * verteilt sich nach Tierzahl.
  * @param {OmrEvent[]} events
- * @param {{groups:{groupId:string, animalCount:number}[], fedDmKg:number, at:string, trough?:{dmKg:number, action?:string, leaveDmKg?:number}|null, previousFeedingId?:string}} input
- *   fedDmKg: vorgelegte TM; trough: Reste der letzten Vorlage (null = keine, undefined = noch nicht angegeben); Reste, die im Trog
- *   bleiben („leave“ bzw. leaveDmKg bei Angaben je Gruppe), zählen zur neuen Vorlage
+ * @param {{groups:{groupId:string, animalCount:number}[], fedDmKg:number, at:string, previousFeedingId?:string,
+ *   trough?:{dmKg:number, action?:string, leaveDmKg?:number, byGroup?:Record<string, {dmKg:number, leaveDmKg:number, emptyAt?:string}>}|null}} input
+ *   fedDmKg: vorgelegte TM; trough: Reste der letzten Vorlage (null = keine, undefined = noch nicht angegeben), byGroup je Gruppe,
+ *   sonst die Summe nach Tierzahl verteilt; Reste, die im Trog bleiben („leave“ bzw. leaveDmKg), zählen zur neuen Vorlage
  *   previousFeedingId: die Vorlage, nach deren Resten gefragt wurde (nur sie zählt als gerade abgeschlossen)
  * @param {string} nowIso
  * @returns {BaleHoldEstimate|null}
  */
 export function baleHoldPlan(events, input, nowIso) {
-  const key = input.groups.map((g) => g.groupId).sort().join('|');
+  const ctx = holdContext(events);
   const animals = input.groups.reduce((s, g) => s + g.animalCount, 0);
+  if (!(animals > 0)) return null;
   const restDm = input.trough ? Math.max(0, input.trough.dmKg) : 0;
-  const samples = consumptionSamples(events, key, input.at, input.trough === undefined ? undefined : { at: input.at, refusedDmKg: restDm, feedingId: input.previousFeedingId });
-  const left = input.trough?.leaveDmKg ?? (input.trough?.action === 'leave' ? restDm : 0);
-  const available = input.fedDmKg + Math.max(0, left);
-  return holdFromSamples(samples, available, animals, input.at, nowIso);
+  const leftAll = Math.max(0, input.trough?.leaveDmKg ?? (input.trough?.action === 'leave' ? restDm : 0));
+  const groups = [];
+  for (const g of input.groups) {
+    const part = g.animalCount / animals;
+    const own = input.trough?.byGroup?.[g.groupId];
+    const pending = input.trough === undefined ? undefined
+      : { at: input.at, refusedDmKg: own ? Math.max(0, own.dmKg) : restDm * part, emptyAt: own?.emptyAt, feedingId: input.previousFeedingId };
+    const available = input.fedDmKg * part + (own ? Math.max(0, own.leaveDmKg) : leftAll * part);
+    const e = holdFromSamples(consumptionSamples(ctx, g.groupId, input.at, pending), available, g.animalCount, input.at, nowIso);
+    if (e) groups.push({ groupId: g.groupId, ...e });
+  }
+  return combineHold(groups);
 }
 
 /**

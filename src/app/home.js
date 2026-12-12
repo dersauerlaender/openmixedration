@@ -1,7 +1,7 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { formatKg, formatPercent, devBadge, formatEuro } from './format.js';
-import { holdSentence, holdBasisText } from './hold-text.js';
+import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
@@ -79,11 +79,12 @@ function renderMixDm(m, feedingId, voided) {
 
 /**
  * Wie lange hält die laufende Ballen-Vorlage (Schätzung aus dem Verbrauch der letzten abgeschlossenen)
- * @param {NonNullable<ReturnType<typeof import('../core/bales.js').baleHoldEstimate>>} e
+ * @param {NonNullable<ReturnType<typeof import('../core/bales.js').baleHoldEstimate>>} e @param {any} p payload der Vorlage
  */
-function renderHoldEstimate(e) {
+function renderHoldEstimate(e, p) {
+  const byGroup = holdGroupsText(e, (id) => (p.groups ?? []).find((/** @type {any} */ g) => g.groupId === id)?.groupName ?? id);
   return `<h3>Wie lange hält die Vorlage?</h3>
-    <p><strong>${esc(holdSentence(e))}</strong><br><span class="muted small">Geschätzt aus ${esc(holdBasisText(e, formatKg))}; hier ${esc(formatKg(e.availableDmKg))} TM für ${e.animals} Tiere.</span></p>`;
+    <p><strong>${esc(holdSentence(e))}</strong>${byGroup ? `<br>${esc(byGroup)}` : ''}<br><span class="muted small">Geschätzt aus ${esc(holdBasisText(e, formatKg))}; hier ${esc(formatKg(e.availableDmKg))} TM für ${e.animals} Tiere.</span></p>`;
 }
 
 /**
@@ -156,7 +157,7 @@ export function renderFeedingDetail(entry, ui = {}) {
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
       ${cost ? renderFeedingCost(cost, p, shares) : ''}
-      ${ui.holdEstimate && !voided ? renderHoldEstimate(ui.holdEstimate) : ''}
+      ${ui.holdEstimate && !voided ? renderHoldEstimate(ui.holdEstimate, p) : ''}
       ${ui.mixDm ? renderMixDm(ui.mixDm, event.id, !!voided) : ''}
       ${p.carriedOver?.length ? `<p class="muted small">Dazu ${p.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}.</p>` : ''}
       ${groupsHtml}

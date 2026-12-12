@@ -370,8 +370,10 @@ test('Haltedauer live: die Reste gelten nur für die Vorlage, nach der gefragt w
   const both = [{ groupId: 'jv', animalCount: 10 }, { groupId: 'r', animalCount: 10 }];
   const a = mk(10, 8, both);
   const b = mk(11, 8, [{ groupId: 'r', animalCount: 10 }]);
-  // geplant für beide Gruppen, Reste von b angegeben: a ist nicht die gefragte Vorlage, ihre Reste gelten nicht für a
-  assert.equal(baleHoldPlan([a, b], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: b.id }, at(12, 8)), null);
+  // geplant für beide Gruppen, Reste von b angegeben: a ist nicht die gefragte Vorlage, ihre Reste gelten nicht für a.
+  // Je Gruppe (Stand 12.12.2026): Jungvieh hat dann keine Grundlage; Rinder haben a (bis b abgeschlossen, 24 h)
+  const p = baleHoldPlan([a, b], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: b.id }, at(12, 8));
+  assert.deepEqual(p.groups.map((g) => g.groupId), ['r']);
   // gilt die Frage a, zählt a mit
   assert.ok(baleHoldPlan([a], { groups: both, fedDmKg: 400, at: at(12, 8), trough: null, previousFeedingId: a.id }, at(12, 8)));
 });
