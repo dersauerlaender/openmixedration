@@ -294,8 +294,10 @@ unter 1 % zählen Reste als keine Reste, weil nur noch Steine und Erde übrig si
   gefressen, zugerechnet ihrer zu dem Zeitpunkt laufenden Fütterung; kein Verlust und keine Lagerbuchung.
 **Leer seit** (Stand 12.12.2026): Bei „Keine Reste“ lässt sich optional angeben, seit wann der Trog ungefähr leer war
 (Schnellwahl 2, 4, 6, 8 h vor der Fütterung oder Uhrzeit, `emptyAt`), vor der Beladung und beim Futter vorlegen. Liegt
-zwischen der vorigen und der neuen Fütterung. Stunden ohne Futter zählen künftig nicht als Fresszeit (Plan
-„Trog je Gruppe“, noch nicht in der Rechnung).
+zwischen der vorigen und der neuen Fütterung. Stunden ohne Futter zählen nicht als Fresszeit (`eatingHours`): kg TM je Tier
+und Tag in der Auswertung rechnet mit den Fressstunden; in der Restfutter-Regelung wird der Anteil gefressen auf die
+geplanten Stunden hochgerechnet (gefressen ÷ Basis-Soll × geplante Stunden ÷ Fressstunden, z. B. 24 h-Ration nach
+20 h leer → 1,2; die Zuschlag-Änderung bleibt auf den Schritt begrenzt).
 Vorgeschlagen werden Entscheidung und Ziel-Gruppe vom letzten Mal (aus den Fütterungen der Gruppe, nichts extra
 gespeichert).
 
@@ -336,7 +338,12 @@ Ballen üblich. **Trog je Gruppe** (Stand 12.12.2026): Jede Gruppe hat ihren eig
 gemeinsamer Vorlage; wie ein Ballen verteilt wurde, ist nur ungefähr bekannt und wird nicht eingegeben. Die Reste werden
 deshalb je Gruppe abgefragt (die Gruppen der vorigen Vorlage, die auch in der neuen sind; „Bei allen keine Reste“ als
 Schnellwahl) und gelten nur für diese Gruppe (`troughs` mit `groupId`). Ältere Vorlagen mit einer Angabe für alle
-rechnen wie oben. Das Formular zeigt nur Gruppen mit gültiger Ballen-Ration, die übrigen eingeklappt mit „Ballen-Ration
+rechnen wie oben. Sobald alle Gruppen einer gemeinsamen Vorlage abgeschlossen sind und je Gruppe Reste angegeben
+haben, wird das Gefressene der Vorlage (vorgelegt + gelassen + bekommen − Reste aller Gruppen) aufgeteilt nach Rate
+der Gruppe × Tierzahl × Fressstunden; Rate = gefressene TM je Tier und Stunde aus den letzten bis zu 3 abgeschlossenen
+Fütterungen dieser Gruppe (mindestens 1 Stunde), fehlt sie bei einer Gruppe, gilt Tierzahl × Fressstunden für alle.
+Vorgelegt je Gruppe = ihr Gefressenes + ihre Reste; Auswertung und Aufnahme nutzen diesen Anteil. Bis dahin vorläufig
+nach Tierzahl. Das Formular zeigt nur Gruppen mit gültiger Ballen-Ration, die übrigen eingeklappt mit „Ballen-Ration
 anlegen“.
 
 Die Angabe gehört zur neuen Fütterung (`trough`) und wird erst mit ihr gespeichert; wird die Beladung abgebrochen,

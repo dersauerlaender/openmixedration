@@ -7,6 +7,9 @@
 import { effectiveFeedings } from './events.js';
 import { restComposition } from './wagon.js';
 import { feedingGroupShares } from './unloading.js';
+import { troughEntries, eatingHours } from './eating.js';
+
+export { troughEntries };
 
 const EPS = 1e-9;
 
@@ -33,17 +36,6 @@ function fedFmOf(p, groupId) {
 }
 
 export const TROUGH_ACTIONS = /** @type {const} */ (['leave', 'discard', 'store', 'transfer']);
-
-/**
- * Alle Angaben zu Futterresten einer Fütterung mit ihrer Gruppe: Hauptgruppe (payload.trough), mitgefütterte
- * Gruppen (payload.coTroughs). Ballen-Vorlagen: je Gruppe (payload.troughs, Stand 12.12.2026); ältere mit einer Angabe
- * für die ganze Vorlage (groupId „*“).
- * @param {any} p payload @returns {any[]}
- */
-export function troughEntries(p) {
-  if (p.baleFeeding) return p.troughs?.length ? p.troughs : p.trough ? [{ ...p.trough, groupId: '*' }] : [];
-  return [...(p.trough ? [{ ...p.trough, groupId: p.groupId }] : []), ...(p.coTroughs ?? [])];
-}
 
 /** War die Gruppe an der Fütterung beteiligt (Haupt- oder mitgefütterte Gruppe)? @param {any} p @param {string} g */
 const involves = (p, g) => p.groupId === g || (p.groups ?? []).some((/** @type {any} */ x) => x.groupId === g);
@@ -181,10 +173,14 @@ export function reduceTargets(targets, troughDmKg) {
  * diese Gruppe bekommen hat (zugerechnet ihrer zu dem Zeitpunkt laufenden Fütterung). Mitgefütterte Gruppen haben
  * eigene Angaben; bei Ballen-Vorlagen gelten die Reste für die Gruppen, die in der vorigen und der neuen Vorlage sind,
  * im Trog gelassene für die neue Vorlage, jeweils aufgeteilt nach Anteil.
+ * Gemeinsame Ballen-Vorlagen mit Reste-Angaben je Gruppe (Stand 12.12.2026): Sobald alle Gruppen abgeschlossen sind,
+ * wird das Gefressene der ganzen Vorlage nach Rate der Gruppe × Tierzahl × Fressstunden aufgeteilt (`allocateShared`);
+ * vorgelegt je Gruppe = ihr Gefressenes + ihre Reste. share: Anteil der Gruppe an der Vorlage (aufgeteilt oder nach
+ * Tierzahl bzw. Entladen).
  * Oben stehen die Werte der Hauptgruppe, unter byGroup die aller Gruppen.
  * @param {import('./events.js').OmrEvent[]} events
- * @returns {Record<string, {fedDmKg:number, troughInDmKg:number, refusedDmKg:number, transferInDmKg:number, intakeDmKg:number,
- *   byGroup: Record<string, {fedDmKg:number, troughInDmKg:number, refusedDmKg:number, transferInDmKg:number, intakeDmKg:number}>}>}
+ * @returns {Record<string, {fedDmKg:number, troughInDmKg:number, refusedDmKg:number, transferInDmKg:number, intakeDmKg:number, share:number,
+ *   byGroup: Record<string, {fedDmKg:number, troughInDmKg:number, refusedDmKg:number, transferInDmKg:number, intakeDmKg:number, share:number, allocated?:boolean}>}>}
  */
 export function feedingIntake(events) {
   const feedings = effectiveFeedings(events);
@@ -220,9 +216,16 @@ export function feedingIntake(events) {
       }
     }
   }
+  const hours = eatingHours(events);
+  /** Gruppen, für die eine Fütterung eine eigene Reste-Angabe der Folgefütterung hat @type {Set<string>} */
+  const answered = new Set();
+  for (const f of feedings) for (const t of troughEntries(f.payload)) if (t.previousFeedingId && t.groupId !== '*') answered.add(key(t.previousFeedingId, t.groupId));
+  /** Verbrauch je Gruppe aus abgeschlossenen Fütterungen, älteste zuerst @type {Record<string, {eatenDmKg:number, animalHours:number}[]>} */
+  const history = {};
   /** @type {Record<string, any>} */
   const out = {};
-  for (const f of feedings) {
+  const chronological = [...feedings].sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
+  for (const f of chronological) {
     const p = f.payload;
     const id = f.event.id;
     // Ein übernommener Rest zählt mit
@@ -242,10 +245,54 @@ export function feedingIntake(events) {
       const refusedDmKg = refused[key(id, g)] ?? 0;
       const transferInDmKg = transferIn[key(id, g)] ?? 0;
       const fedDmKg = total * share;
-      byGroup[g] = { fedDmKg, troughInDmKg: left, refusedDmKg, transferInDmKg, intakeDmKg: Math.max(0, fedDmKg + left + transferInDmKg - refusedDmKg) };
+      byGroup[g] = { fedDmKg, troughInDmKg: left, refusedDmKg, transferInDmKg, intakeDmKg: Math.max(0, fedDmKg + left + transferInDmKg - refusedDmKg), share };
+    }
+    const h = hours.get(id);
+    if (p.baleFeeding && list.length > 1 && list.every((sh) => answered.has(key(id, /** @type {string} */ (sh.groupId))) && typeof h?.get(/** @type {string} */ (sh.groupId)) === 'number')) {
+      allocateShared(byGroup, list.map((sh) => ({ groupId: /** @type {string} */ (sh.groupId), animalCount: sh.animalCount ?? 0, hours: /** @type {number} */ (h?.get(/** @type {string} */ (sh.groupId))) })), history, total);
+    }
+    // Verbrauch dieser Fütterung als Grundlage für spätere Aufteilungen
+    for (const sh of list) {
+      const g = /** @type {string} */ (sh.groupId);
+      const hh = h?.get(g);
+      if (typeof hh === 'number' && hh >= MIN_RATE_HOURS && (sh.animalCount ?? 0) > 0) (history[g] ??= []).push({ eatenDmKg: byGroup[g].intakeDmKg, animalHours: (sh.animalCount ?? 0) * hh });
     }
     const main = byGroup[p.groupId] ?? Object.values(byGroup)[0];
     out[id] = { ...main, byGroup };
   }
   return out;
+}
+
+/** Kürzere Fütterungen sind keine Grundlage für die Rate einer Gruppe */
+export const MIN_RATE_HOURS = 1;
+
+/** Aus den letzten so vielen abgeschlossenen Fütterungen einer Gruppe wird ihre Rate gemittelt */
+export const RATE_BASIS_COUNT = 3;
+
+/**
+ * Gefressenes einer gemeinsamen Vorlage auf die Gruppen aufteilen: Gewicht = Rate × Tierzahl × Fressstunden (fehlt
+ * eine Rate: Tierzahl × Fressstunden für alle). Ändert byGroup an Ort und Stelle; ergäbe sich für eine Gruppe eine
+ * negative Vorlage, bleibt die Aufteilung nach Anteil.
+ * @param {Record<string, any>} byGroup @param {{groupId:string, animalCount:number, hours:number}[]} groups
+ * @param {Record<string, {eatenDmKg:number, animalHours:number}[]>} history @param {number} total vorgelegte TM der Vorlage
+ */
+function allocateShared(byGroup, groups, history, total) {
+  const rateOf = (/** @type {string} */ g) => {
+    const xs = (history[g] ?? []).slice(-RATE_BASIS_COUNT);
+    const ah = xs.reduce((s, x) => s + x.animalHours, 0);
+    return ah > EPS ? xs.reduce((s, x) => s + x.eatenDmKg, 0) / ah : null;
+  };
+  const rates = groups.map((x) => rateOf(x.groupId));
+  const withRates = rates.every((r) => r !== null && r > EPS);
+  const weights = groups.map((x, i) => (withRates ? /** @type {number} */ (rates[i]) : 1) * x.animalCount * x.hours);
+  const sumW = weights.reduce((s, w) => s + w, 0);
+  if (!(sumW > EPS) || !(total > EPS)) return;
+  const eaten = groups.reduce((s, x) => s + byGroup[x.groupId].fedDmKg + byGroup[x.groupId].troughInDmKg + byGroup[x.groupId].transferInDmKg - byGroup[x.groupId].refusedDmKg, 0);
+  const next = groups.map((x, i) => {
+    const b = byGroup[x.groupId];
+    const e = Math.max(0, eaten) * (weights[i] / sumW);
+    return { g: x.groupId, eaten: e, fed: e + b.refusedDmKg - b.troughInDmKg - b.transferInDmKg };
+  });
+  if (next.some((x) => x.fed < -EPS)) return;
+  for (const x of next) Object.assign(byGroup[x.g], { fedDmKg: x.fed, intakeDmKg: x.eaten, share: x.fed / total, allocated: true });
 }

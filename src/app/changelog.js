@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.74.0', date: '2026-12-12', items: [
+    'Gemeinsame Futtervorlage für mehrere Gruppen: Sobald alle Gruppen neu bekommen haben, verteilt die App das Gefressene danach, wie viel jede Gruppe sonst frisst und wie lange sie Futter hatte, statt fest nach Tierzahl.',
+    '„Trog leer seit“ zählt jetzt: Die Stunden ohne Futter gehen nicht in kg TM je Tier und Tag ein, und der Restfutter-Zuschlag steigt, wenn die Mischration zu früh leer war.',
+  ] },
   { version: '0.73.0', date: '2026-12-12', items: [
     'Futter vorlegen für mehrere Gruppen: Die Reste der letzten Vorlage werden jetzt je Gruppe abgefragt, weil jede Gruppe ihren eigenen Trog hat. Mit „Bei allen keine Reste“ geht es in einem Schritt.',
     'Bei „Keine Reste“ lässt sich angeben, seit wann der Trog ungefähr leer war (vor 2–8 Stunden oder Uhrzeit), beim Futter vorlegen und vor der Beladung. Die Angabe wird gespeichert; die Rechnung nutzt sie im nächsten Schritt.',

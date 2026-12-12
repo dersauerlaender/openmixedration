@@ -4,6 +4,8 @@
 
 import { effectiveFeedings } from './events.js';
 import { troughEntries, feedingIntake } from './trough.js';
+import { eatingHours } from './eating.js';
+import { feedingGroupShares } from './unloading.js';
 
 const EPS = 1e-9;
 
@@ -50,10 +52,11 @@ export function feedingBaseDmKg(p, groupId) {
 
 /**
  * Mischfütterungen der Gruppe mit erfasster Reste-Angabe (bei der Folgefütterung geschätzt, gewogen oder „Keine
- * Reste“), älteste zuerst, je mit Anteil gefressen = gefressen (TM-Aufnahme wie in der Auswertung) ÷ Basis-Soll.
+ * Reste“), älteste zuerst, je mit Anteil gefressen = gefressen (TM-Aufnahme wie in der Auswertung) ÷ Basis-Soll;
+ * war der Trog vor der nächsten Fütterung leer, hochgerechnet auf die geplanten Stunden (geplant ÷ Fressstunden).
  * Noch nicht gespeicherte Angaben (beim Start der neuen Beladung gerade erfasst) kommen über pending dazu.
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId
- * @param {{previousFeedingId?:string, dmKg?:number}[]} [pending] Angaben dieser Gruppe zur letzten Fütterung
+ * @param {{previousFeedingId?:string, dmKg?:number, emptyAt?:string}[]} [pending] Angaben dieser Gruppe zur letzten Fütterung
  * @returns {{feedingId:string, at:string, eatenShare:number}[]}
  */
 export function residueRecords(events, groupId, pending = []) {
@@ -65,12 +68,16 @@ export function residueRecords(events, groupId, pending = []) {
   }
   /** Reste aus noch nicht gespeicherten Angaben, je Fütterung @type {Record<string, number>} */
   const pendingDm = {};
+  /** „Leer seit“ aus noch nicht gespeicherten Angaben @type {Record<string, string>} */
+  const pendingEmpty = {};
   for (const e of pending) {
     if (!e?.previousFeedingId) continue;
     answered.add(e.previousFeedingId);
+    if (e.emptyAt) pendingEmpty[e.previousFeedingId] = e.emptyAt;
     pendingDm[e.previousFeedingId] = (pendingDm[e.previousFeedingId] ?? 0) + Math.max(0, e.dmKg ?? 0);
   }
   const intake = feedingIntake(events);
+  const eatHours = eatingHours(events);
   /** @type {{feedingId:string, at:string, eatenShare:number}[]} */
   const out = [];
   for (const f of feedings) {
@@ -79,7 +86,12 @@ export function residueRecords(events, groupId, pending = []) {
     const intakeDm = intake[f.event.id]?.byGroup[groupId]?.intakeDmKg;
     if (!(base > 0) || intakeDm === undefined) continue;
     const eaten = Math.max(0, intakeDm - (pendingDm[f.event.id] ?? 0));
-    out.push({ feedingId: f.event.id, at: f.occurredAt, eatenShare: eaten / base });
+    // Trog vorher leer: auf die geplanten Stunden hochrechnen (z. B. 24 h, nach 20 h leer → × 1,2)
+    const planned = feedingGroupShares(f.payload).find((sh) => sh.groupId === groupId)?.hours;
+    const pe = pendingEmpty[f.event.id];
+    const eh = pe && typeof planned === 'number' ? Math.min(planned, (Date.parse(pe) - Date.parse(f.occurredAt)) / 3600_000) : eatHours.get(f.event.id)?.get(groupId);
+    const stretch = typeof planned === 'number' && typeof eh === 'number' && eh > EPS && eh < planned ? planned / eh : 1;
+    out.push({ feedingId: f.event.id, at: f.occurredAt, eatenShare: (eaten / base) * stretch });
   }
   return out;
 }
