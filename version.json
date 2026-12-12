@@ -1,5 +1,5 @@
 {
- "version": "0.76.0",
+ "version": "0.76.1",
  "assets": [
   "./",
   "index.html",
@@ -120,7 +120,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "e2faea31ad797f30",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "80e51cc1704778c8",
+  "src/app/version.js": "aad47b557f7e1260",
   "src/app/shell.js": "78963f9442455867",
   "src/core/stock.js": "df5bfb23a606bc93",
   "src/app/stock-view.js": "f021f2ba3b7ddadb",
@@ -177,7 +177,7 @@
   "src/app/analysis-view.js": "19a5b3fff061dbca",
   "src/app/analysis-actions.js": "afd2dcac25280a65",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "56bc0862808a9528",
+  "src/app/changelog.js": "7255abacc586f3b8",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "3759685748a28cda",
   "src/core/thresholds.js": "1b4c9d869131d846",
@@ -185,7 +185,7 @@
   "src/core/mixdm.js": "ca63c050eb58e6a6",
   "src/app/hold-text.js": "dd10ed51040f663a",
   "src/core/refusalcontrol.js": "b231f33b2d663c99",
-  "src/core/costs.js": "85f53fcf5a535a3f",
+  "src/core/costs.js": "c17027fa155c7aa1",
   "src/core/eating.js": "ed3b2a599f4c4a84"
  }
 }

@@ -155,3 +155,19 @@ test('Virtueller Trog je Gruppe: Anteil + gelassene Reste − Rate × Tiere × S
   assert.equal(x.emptyAt, null);
   assert.equal(troughLevels(ev2, t(5), ['g-a', 'g-b']).length, 1);
 });
+
+test('Futterkosten: gemeinsame Vorlage nach der Aufteilung, nicht nach Tierzahl', async () => {
+  const { feedCosts } = await import('../src/core/index.js');
+  const stored = makeEvent({ id: id(), type: EVENT_TYPES.batchStored, deviceId: 'd', occurredAt: t(-1), recordedAt: t(-1),
+    payload: { feedId: 'heu', storageId: 'halle', fmKg: 10000, pricePerT: 100 } });
+  const ev = [stored, ...history()];
+  const v1 = vorlage(ev, 24, ['g-a', 'g-b', 'g-c'], 500);
+  vorlage(ev, 44, ['g-a'], 12, { 'g-a': { empty: 42 } });
+  vorlage(ev, 54, ['g-b', 'g-c'], 100, { 'g-b': { fmKg: 40 }, 'g-c': { fmKg: 40 } });
+  const share = feedingIntake(ev)[v1.id].byGroup['g-a'].share;
+  const c = feedCosts(ev, { from: '2026-12-02', to: '2026-12-02', feeds: { heu: { name: 'Heu', dmFraction: 0.5, stockTracked: true } }, storages: { halle: { id: 'halle', name: 'Halle', kind: 'bunker' } }, asOf: t(60) });
+  // 1000 kg FM × 100 €/t = 100 €
+  close(c.byFeeding[v1.id].eur, 100);
+  close(c.byFeeding[v1.id].byGroup['g-a'], 100 * share);
+  assert.ok(share < 1 / 11);
+});

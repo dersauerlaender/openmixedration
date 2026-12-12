@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.76.1', date: '2026-12-12', items: [
+    'Futterkosten je Gruppe: Eine gemeinsame Futtervorlage wird nach derselben Aufteilung wie das Gefressene auf die Gruppen verteilt, nicht mehr fest nach Tierzahl.',
+  ] },
   { version: '0.76.0', date: '2026-12-12', items: [
     'Startseite: neue Karte „Futter im Trog“. Für jede Gruppe steht, wie viel Futter wahrscheinlich noch vorliegt und wann der Trog leer ist, geschätzt aus ihrem Verbrauch der letzten Fütterungen.',
   ] },

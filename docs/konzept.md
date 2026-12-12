@@ -619,7 +619,8 @@ sich später ändern, die Kosten rechnen sich dann neu.
   Charge in €/t FM; ändert man einen Preis, rechnen sich auch frühere Kosten neu. Vorläufige Preise zählen mit und
   werden gekennzeichnet. Menge ohne Charge (Altbestand, „ohne Charge“) oder Charge ohne Preis: geschätzt mit dem
   Preis der zuletzt eingelagerten Charge desselben Futtermittels mit Preis, sonst „ohne Preis“ (mit kg ausgewiesen;
-  ebenso Futtermittel ohne Lagerführung). Kosten einer Fütterung nach den Gruppenanteilen (Entladen), Zufütterung
+  ebenso Futtermittel ohne Lagerführung). Kosten einer Fütterung nach den Gruppenanteilen (Entladen; gemeinsame Vorlagen nach der Aufteilung
+  des Gefressenen, sobald sie aufgeteilt sind, Stand 12.12.2026), Zufütterung
   bei ihrer Gruppe; je Tier und Tag über die Tiertage wie die TM, offene Vorlagen nach Bedarf noch nicht. Eine
   Restbeladung bleibt bei der Fütterung, bei der sie abgebucht wurde. Verwurf über Chargen zählt als Verlust in €,
   nicht als Futterkosten. Weide ohne Kosten. Angezeigt in der Auswertung, je Fütterung im Verlauf und in der freien Analyse (gesamt und je Tier und Tag der Hauptgruppe; ohne jeden Preis kein Wert).

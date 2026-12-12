@@ -6,6 +6,7 @@ import { computeStock, localDate } from './stock.js';
 import { effectiveFeedings } from './events.js';
 import { withOnDemandHours } from './bales.js';
 import { feedingGroupShares } from './unloading.js';
+import { feedingIntake } from './trough.js';
 
 /**
  * @typedef {Object} FeedCosts
@@ -45,6 +46,8 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
     if (Number.isFinite(b.pricePerT)) latest[b.feedId] = b;
   }
   const feedingById = new Map(withOnDemandHours(effectiveFeedings(events), events).map((f) => [f.event.id, f]));
+  // Gemeinsame Vorlagen, die nach Gefressenem aufgeteilt sind: Kosten nach diesem Anteil
+  const intake = feedingIntake(events);
 
   /** @type {FeedCosts} */
   const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {} };
@@ -67,7 +70,10 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
     else {
       const f = feedingById.get(c.sourceId);
       if (!f) continue;
-      parts = feedingGroupShares(f.payload).map((g) => ({ groupId: g.groupId, share: g.share, closed: g.hours !== null }));
+      parts = feedingGroupShares(f.payload).map((g) => {
+        const t = intake[c.sourceId]?.byGroup[/** @type {string} */ (g.groupId)];
+        return { groupId: g.groupId, share: t?.allocated ? t.share : g.share, closed: g.hours !== null };
+      });
       const fc = (out.byFeeding[c.sourceId] ??= { eur: 0, provisional: false, estimatedFmKg: 0, unpricedFmKg: 0, byGroup: {} });
       fc.eur += eur;
       if (priced?.priceProvisional && eur > 0) fc.provisional = true;
