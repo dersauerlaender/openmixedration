@@ -618,3 +618,19 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 /* Abhängiges Feld nur zeigen, wenn die Auswahl davor nicht „aus“ ist (Futtermittel: Verbrauch ohne Futteraufnahme) */
 .form:has(select[name=consumptionInput] option[value=""]:checked) .if-consumption { display: none; }
 .form input.computed { color: var(--muted); font-style: italic; }
+
+/* ---------- Startseite und Übersichtskarten (Muster 8): feste Zeilenform ---------- */
+/* Links Name (eine Zeile, zu lang → „…“), rechts die Zahl (fett, nicht umbrechend), darunter höchstens eine Unterzeile. */
+.mini-row { align-items: center; font-size: 16px; }
+.row-main, .quick-row .q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.row-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.quick-row .row-name { font-size: 17px; }
+.row-sub { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--muted); }
+.row-sub.wrap { white-space: normal; margin: 4px 0; }
+.mini-row .num { flex: none; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.mini-row.short .num { color: var(--warn, #9a5b00); }
+.more-link { display: block; margin-top: 6px; }
+.history.compact .history-row { grid-template-columns: minmax(0, 1fr) auto; }
+.history.compact .h-main { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history.compact .h-num { font-size: 16px; white-space: nowrap; }
+.history.compact .h-sub { grid-column: 1 / -1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

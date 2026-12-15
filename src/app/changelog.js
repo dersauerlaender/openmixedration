@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.8', date: '2026-12-15', items: [
+    'Startseite aufgeräumt: größere Schrift, je Zeile Name und Zahl, darunter höchstens eine Zeile; je Karte höchstens 5 Einträge.',
+  ] },
   { version: '0.83.7', date: '2026-12-15', items: [
     'Ration: „＋ Neue Ration“ steht oben, unten „Abbrechen“ neben „Speichern“. „Mitgefütterte Gruppen“ und „Chargen ausschließen“ stehen unter „Weitere Angaben“, „Archivieren“ (rot, mit Rückfrage) unter „Weitere Aktionen“. Ein geöffnetes „Weitere Angaben“ bleibt offen, auch wenn sich das Formular neu zeichnet.',
   ] },

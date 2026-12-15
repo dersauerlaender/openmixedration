@@ -38,6 +38,8 @@ export const BALE_ICON = `<svg class="feed-icon" viewBox="0 0 64 64" aria-hidden
 </svg>`;
 
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+/** Höchstzahl Zeilen je Übersichtskarte; der Rest steht auf der Zielseite */
+const MINI_ROWS = 5;
 const kg1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
 
 /** Abstand zu jetzt als Text („in 3 h“, „seit 2 h fällig“) @param {string} iso @param {number} nowMs */
@@ -56,13 +58,14 @@ export function renderQuickStart(info) {
   const rows = info.groups.map((g) => {
     const s = g.status;
     const due = s?.dueAt && Date.parse(s.dueAt) <= info.nowMs;
-    const sub = [g.rationName ?? 'keine gültige Ration', s ? `zuletzt ${when(s.at)}` : 'noch nie gefüttert', s?.dueAt ? dueText(s.dueAt, info.nowMs) : ''].filter(Boolean).join(' · ');
+    // Eine Unterzeile: letzte Fütterung und Fälligkeit; die Ration steht nur da, wenn sie fehlt (Einzelheiten auf der Zielseite)
+    const sub = g.rationName ? [s ? `zuletzt ${when(s.at)}` : 'noch nie gefüttert', s?.dueAt ? dueText(s.dueAt, info.nowMs) : ''].filter(Boolean).join(' · ') : 'keine gültige Ration';
     return `<button class="quick-row ${due ? 'due' : ''}" data-action="open-setup" data-id="${esc(g.id)}">
-      <span class="q-icon" aria-hidden="true">${MIXER_ICON}</span><span class="q-main"><strong>${esc(g.name)}</strong><span class="muted small">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
+      <span class="q-icon" aria-hidden="true">${MIXER_ICON}</span><span class="q-main"><strong class="row-name">${esc(g.name)}</strong><span class="row-sub">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
   }).join('');
   const bales = info.onDemand
     ? `<button class="quick-row" data-action="start-bales">
-      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong>Futter vorlegen</strong><span class="muted small">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
+      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong class="row-name">Futter vorlegen</strong><span class="row-sub">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
     : '';
   if (!rows && !bales) return '';
   return `<section class="card quick"><div class="mini-head"><h2>Füttern</h2><button class="link small" data-action="open-view" data-view="rations">Rationen ›</button></div>${rows}${bales}</section>`;
@@ -75,7 +78,7 @@ export function renderQuickStart(info) {
 export function renderTroughLevels(rows) {
   if (!rows.length) return '';
   return `<section class="card mini"><div class="mini-head"><h2>Futter im Trog</h2></div>
-    ${rows.map((r) => `<div class="mini-row ${r.empty ? 'short' : ''}"><span>${esc(r.name)}</span><span class="num small">${esc(r.text)}</span></div>`).join('')}
+    ${rows.slice(0, MINI_ROWS).map((r) => `<div class="mini-row ${r.empty ? 'short' : ''}"><span class="row-main"><span class="row-name">${esc(r.name)}</span></span><span class="num">${esc(r.text)}</span></div>`).join('')}
     <p class="muted small">Geschätzt aus dem Verbrauch der letzten Fütterungen je Gruppe.</p></section>`;
 }
 
@@ -83,15 +86,15 @@ export function renderTroughLevels(rows) {
  * Kurze Reichweite: die knappsten Futtermittel
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} ranges @param {Record<string, {name:string}>} feeds
  */
-export function renderRangeOverview(ranges, feeds, limit = 4) {
+export function renderRangeOverview(ranges, feeds, limit = MINI_ROWS) {
   const known = ranges.filter((r) => r.daysLeft !== null).sort((a, b) => /** @type {number} */ (a.daysLeft) - /** @type {number} */ (b.daysLeft));
   if (!known.length) return '';
   const rows = known.slice(0, limit).map((r) => {
     const d = /** @type {number} */ (r.daysLeft);
     const days = d < 1 ? 'unter 1 Tag' : `${Math.floor(d)} ${Math.floor(d) === 1 ? 'Tag' : 'Tage'}`;
-    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="tab" data-tab="stock"><span>${esc(/** @type {any} */ (r).name ?? feeds[r.feedId]?.name ?? r.feedId)}</span><span class="num"><strong>${esc(days)}</strong> <span class="muted small">${formatStock(r.remainingFmKg)}</span></span></button>`;
+    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="tab" data-tab="stock"><span class="row-main"><span class="row-name">${esc(/** @type {any} */ (r).name ?? feeds[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">Bestand ${formatStock(r.remainingFmKg)}</span></span><span class="num">${esc(days)}</span></button>`;
   }).join('');
-  return `<section class="card mini"><div class="mini-head"><h2>Reichweite</h2><button class="link small" data-action="tab" data-tab="stock">Lager ›</button></div>${rows}</section>`;
+  return `<section class="card mini"><div class="mini-head"><h2>Reichweite</h2><button class="link small" data-action="tab" data-tab="stock">Lager ›</button></div>${rows}${known.length > limit ? `<button class="link small more-link" data-action="tab" data-tab="stock">Alle ${known.length} Futtermittel ›</button>` : ''}</section>`;
 }
 
 /**
@@ -115,7 +118,7 @@ export function renderIntakeSpark(days, groupName, groupId = '') {
   const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   return `<section class="card mini">
     <div class="mini-head"><h2>Futteraufnahme</h2><button class="link small" data-action="open-intake-analysis" data-group="${esc(groupId)}">Analyse ›</button></div>
-    <p class="muted small">${esc(groupName)} · kg TM je Tier und Tag, vorgelegt · letzte ${days.length} Tage</p>
+    <p class="row-sub wrap">${esc(groupName)} · kg TM je Tier und Tag, vorgelegt · letzte ${days.length} Tage</p>
     <svg class="spark" data-action="open-intake-analysis" data-group="${esc(groupId)}" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf TM je Tier und Tag">
       <line x1="0" x2="${W}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" class="spark-avg"/>
       <polyline points="${line}" class="spark-line"/>

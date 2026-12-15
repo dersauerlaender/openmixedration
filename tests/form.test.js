@@ -146,3 +146,22 @@ test('Ration: „＋ Neue Ration“ oben, Aktionszeile, Kopieren sichtbar, Archi
   assert.ok(visible.includes('data-action="copy-ration"'));
   assert.match(hidden, /secondary danger" data-action="archive-ration" data-value="1">Archivieren/);
 });
+
+import { renderQuickStart, renderRangeOverview, renderTroughLevels } from '../src/app/home-view.js';
+
+test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeile', () => {
+  const ranges = Array.from({ length: 7 }, (_, i) => ({ feedId: `f${i}`, name: `Futter ${i}`, daysLeft: i + 1, remainingFmKg: 1000 * (i + 1) }));
+  const r = renderRangeOverview(ranges, {});
+  assert.equal((r.match(/class="mini-row/g) ?? []).length, 5);
+  assert.match(r, /Alle 7 Futtermittel ›/);
+  assert.match(r, /<span class="row-name">Futter 0<\/span><span class="row-sub">Bestand [^<]+<\/span><\/span><span class="num">1 Tag<\/span>/);
+  assert.ok(!renderRangeOverview(ranges.slice(0, 3), {}).includes('Alle '));
+
+  const quick = renderQuickStart({ groups: [{ id: 'g1', name: 'Kühe', rationName: 'Winterration', status: { at: '2026-12-15T05:00:00Z', dueAt: '2026-12-16T05:00:00Z' } }, { id: 'g2', name: 'Jungvieh', status: undefined }], onDemand: null, nowMs: Date.parse('2026-12-15T12:00:00Z') });
+  assert.ok(!quick.includes('Winterration')); // Ration gehört auf die Zielseite
+  assert.match(quick, /<strong class="row-name">Kühe<\/strong><span class="row-sub">zuletzt /);
+  assert.match(quick, /<span class="row-sub">keine gültige Ration<\/span>/);
+
+  const troughs = renderTroughLevels(Array.from({ length: 8 }, (_, i) => ({ name: `Gruppe ${i}`, text: 'noch 3 h', empty: false })));
+  assert.equal((troughs.match(/class="mini-row/g) ?? []).length, 5);
+});

@@ -45,10 +45,12 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     const empty = (p.troughs ?? (p.trough ? [p.trough] : [])).some((/** @type {any} */ t) => t.emptyAt) ? 'Trog war leer' : '';
     const marks = [trough, empty, event.payload.manual ? 'nachgetragen' : '', corrections.length ? 'korrigiert' : '', voided ? 'storniert' : ''].filter(Boolean);
     if (compact) {
+      // Startseite: nur die Marken, die den Eintrag selbst betreffen; Reste und Trog stehen im Detail
+      const compactMarks = marks.filter((m) => m === 'nachgetragen' || m === 'korrigiert' || m === 'storniert');
       return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(shortTime(occurredAt))} · ${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · ${dmPerAnimal(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''} · TM ${devBadge(p.totals.deviationDm)}</span>
+      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · TM ${devBadge(p.totals.deviationDm)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
     </button>`;
     }
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
