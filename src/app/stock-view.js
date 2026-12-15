@@ -416,8 +416,8 @@ export function renderStorageList(master, stock) {
       <span class="num">${formatStock(stock.storages[s.id]?.remainingFmKg ?? 0)}</span></button>`;
   return `<section class="card">
       <h2>Lagerorte</h2>
+      <button class="secondary big" data-action="new-storage">＋ Neuer Lagerort</button>
       <div class="list">${list.length ? list.map(row).join('') : '<p class="muted">Noch keine Lagerorte.</p>'}</div>
-      <button class="primary big" data-action="new-storage">Neuer Lagerort</button>
     </section>`;
 }
 
@@ -452,7 +452,7 @@ export function renderStorageForm(draft, info) {
         `, { open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM) })}
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-storage', cancel: 'Abbrechen' })}
-      ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+      ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big${draft.archived ? '' : ' danger'}" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
     </section>`;
 }
 

@@ -2,7 +2,7 @@
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
 import { activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
-import { voidReasonDialog } from './dialog.js';
+import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
@@ -253,6 +253,7 @@ export async function archiveStorage(archived) {
   const v = state.view;
   if (v?.kind !== 'storage' || !v.id) return;
   const before = state.master.storage[v.id];
+  if (archived && !(await confirmDialog(`„${before.name}“ archivieren? Er erscheint nicht mehr zur Auswahl, alte Einlagerungen bleiben erhalten.`, { ok: 'Archivieren', danger: true }))) return;
   await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
 

@@ -5,6 +5,11 @@ import { esc } from './home.js';
 import { formatPercent } from './format.js';
 import { actionBar, moreFields } from './form.js';
 
+const newButton = (/** @type {string} */ action, /** @type {string} */ label) => `<button class="secondary big" data-action="${action}">＋ ${label}</button>`;
+const archiveButton = (/** @type {string} */ action, /** @type {boolean|undefined} */ archived) => archived
+  ? `<button class="secondary big" data-action="${action}" data-value="0">Wiederherstellen</button>`
+  : `<button class="secondary big danger" data-action="${action}" data-value="1">Archivieren</button>`;
+
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
 /** Zahl für ein Eingabefeld (deutsches Komma) @param {number|undefined} x @param {number} [digits] */
@@ -59,8 +64,8 @@ export function renderFeedList(master, showArchived) {
   return `
     <section class="card">
       <h2>Futtermittel</h2>
+      ${newButton('new-feed', 'Neues Futtermittel')}
       <div class="list">${active.length ? active.map(row).join('') : '<p class="muted">Noch keine Futtermittel.</p>'}</div>
-      <button class="primary big" data-action="new-feed">Neues Futtermittel</button>
       ${archived.length
         ? showArchived
           ? `<h3>Archiviert</h3><div class="list archived">${archived.map(row).join('')}</div>`
@@ -110,10 +115,10 @@ export function renderFeedForm(feed, info) {
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
       ${info.dmHistory ?? ''}
       ${info.isNew ? '' : feed.archived
-        ? '<button class="secondary big" data-action="archive-feed" data-value="0">Wiederherstellen</button>'
+        ? archiveButton('archive-feed', true)
         : info.usedIn.length
           ? `<p class="muted small">Wird in ${info.usedIn.map(esc).join(', ')} verwendet und kann deshalb nicht archiviert werden.</p>`
-          : info.stockBlock || '<button class="secondary big" data-action="archive-feed" data-value="1">Archivieren</button>'}
+          : info.stockBlock || archiveButton('archive-feed', false)}
     </section>`;
 }
 
@@ -128,8 +133,8 @@ export function renderGroupList(master, rationNames) {
   return `
     <section class="card">
       <h2>Gruppen</h2>
+      ${newButton('new-group', 'Neue Gruppe')}
       <div class="list">${groups.length ? groups.map(row).join('') : '<p class="muted">Noch keine Gruppen.</p>'}</div>
-      <button class="primary big" data-action="new-group">Neue Gruppe</button>
     </section>`;
 }
 
@@ -150,8 +155,8 @@ export function renderGroupForm(group, info) {
         <label class="check"><input name="lactating" type="checkbox" ${group.lactating ? 'checked' : ''}> Laktierend (Milch, IOFC)</label>
       </form>
       <p class="muted small">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen).</p>
-      <button class="primary big" data-action="save-group">Speichern</button>
-      ${info.isNew ? '' : `<button class="secondary big" data-action="archive-group" data-value="${group.archived ? 0 : 1}">${group.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+      ${actionBar({ ok: 'Speichern', okAction: 'save-group', cancel: 'Abbrechen' })}
+      ${info.isNew ? '' : archiveButton('archive-group', group.archived)}
     </section>`;
 }
 
@@ -166,9 +171,9 @@ export function renderCategoryList(master) {
   return `
     <section class="card">
       <h2>Kategorien</h2>
+      ${newButton('new-category', 'Neue Kategorie')}
       <div class="list">${sorted.length ? sorted.map(({ c }) => `<button class="list-row" data-action="edit-category" data-id="${esc(c.id)}" style="padding-left:${depth(c) * 18}px">
         <span>${depth(c) ? '└ ' : ''}${esc(c.name)}</span><span class="num muted small">${count(c.id)} Futtermittel</span></button>`).join('') : '<p class="muted">Noch keine Kategorien.</p>'}</div>
-      <button class="primary big" data-action="new-category">Neue Kategorie</button>
       <p class="muted small">Kategorien fassen Futtermittel zusammen, z. B. Grundfutter › Grassilage mit „3. Schnitt“ und „Ballensilage“. In einer Ration kann dann eine Kategorie-Position stehen: ein TM-Ziel, das frei aus mehreren Futtermitteln geladen wird.</p>
     </section>`;
 }
@@ -186,8 +191,8 @@ export function renderCategoryForm(draft, info) {
         <label class="input"><span class="label">Gehört zu (optional)</span>
           <select data-bind="parentId"><option value="">keiner (oberste Ebene)</option>${others.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === draft.parentId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
       </div>
-      <button class="primary big" data-action="save-category">Speichern</button>
-      ${info.isNew ? '' : `<button class="secondary big" data-action="archive-category" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+      ${actionBar({ ok: 'Speichern', okAction: 'save-category', cancel: 'Abbrechen' })}
+      ${info.isNew ? '' : archiveButton('archive-category', draft.archived)}
     </section>`;
 }
 

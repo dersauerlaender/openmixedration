@@ -104,3 +104,22 @@ test('Verwurf, Stand, Lagerort und Silo-Prüfung: Aktionszeile mit Abbrechen lin
   assert.match(renderStorageForm({ kind: 'hall', capacityFmKg: 5000 }, { isNew: true, problems: [] }), /<details class="extras more-fields" open>/);
   barOf(renderSiloCheck({}, { storageName: 'Silo', problems: [], measurements: [], density: null, today: '2026-12-15', lengthM: 20 }), 'Messung speichern', 'silo-measure');
 });
+
+import { renderFeedList, renderGroupList, renderGroupForm, renderCategoryList, renderCategoryForm } from '../src/app/masterdata-view.js';
+import { renderStorageList } from '../src/app/stock-view.js';
+
+test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategorie mit Aktionszeile, Archivieren in Warnfarbe', () => {
+  const master = { feed: {}, feedGroup: {}, feedCategory: {}, storage: {}, ration: {} };
+  const topButton = (h, action) => assert.match(h, new RegExp(`<h2>[^<]*</h2>\\s*<button class="secondary big" data-action="${action}">＋ `), action);
+  topButton(renderFeedList(master, false), 'new-feed');
+  topButton(renderGroupList(master, {}), 'new-group');
+  topButton(renderCategoryList(master), 'new-category');
+  topButton(renderStorageList(master, { storages: {} }), 'new-storage');
+  const g = renderGroupForm({ id: 'g1', name: 'Kühe' }, { isNew: false, problems: [] });
+  assert.match(g, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-group">Speichern/);
+  assert.match(g, /secondary big danger" data-action="archive-group" data-value="1">Archivieren/);
+  assert.match(renderGroupForm({ id: 'g1', name: 'Kühe', archived: true }, { isNew: false, problems: [] }), /secondary big" data-action="archive-group" data-value="0">Wiederherstellen/);
+  const c = renderCategoryForm({ id: 'c1', name: 'Silage' }, { isNew: false, problems: [], master });
+  assert.match(c, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-category">Speichern/);
+  assert.match(c, /danger" data-action="archive-category"/);
+});

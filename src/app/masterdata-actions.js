@@ -4,7 +4,7 @@
 import { masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
 import { state, now, reloadEvents, update, goBack, recordEvent, currentStock } from './runtime.js';
 import { parseInput } from './format.js';
-import { voidReasonDialog } from './dialog.js';
+import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 
@@ -106,6 +106,7 @@ export async function archive(entity, archived) {
   const before = state.master[entity][v.id];
   if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).length) return;
   if (entity === 'feed' && archived && Object.values(currentStock().batches).some((b) => b.feedId === v.id && b.remainingFmKg > 0.5)) return;
+  if (archived && !(await confirmDialog(`„${before.name}“ archivieren? Es erscheint nicht mehr zur Auswahl, alte Fütterungen und Auswertungen bleiben erhalten. Unter Archiv lässt es sich wiederherstellen.`, { ok: 'Archivieren', danger: true }))) return;
   const after = { ...before, archived: archived || undefined };
   await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }

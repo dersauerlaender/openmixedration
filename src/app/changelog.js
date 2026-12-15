@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.6', date: '2026-12-15', items: [
+    'Futtermittel, Gruppen, Kategorien und Lagerorte: „＋ Neu …“ steht oben über der Liste. Gruppe und Kategorie haben „Abbrechen“ neben „Speichern“. „Archivieren“ ist rot und fragt vorher nach.',
+  ] },
   { version: '0.83.5', date: '2026-12-15', items: [
     'Lager: Verwurf, Stand, Lagerort, Silomaße und Restmengen-Messung haben unten dieselbe Knopfzeile mit „Abbrechen“ links. „Messung speichern“ ist jetzt die Hauptaktion. Beim Lagerort stehen Kapazität, „wetteroffen“, Kammerbreite und Wandhöhe unter „Weitere Angaben“.',
   ] },
