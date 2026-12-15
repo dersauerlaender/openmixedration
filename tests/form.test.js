@@ -47,3 +47,22 @@ test('Futtermittel-Formular: Seltenes zugeklappt, öffnet sich bei vorhandenem W
   const mit = renderFeedForm({ rangeGroup: 'Ballen' }, { ...info, isNew: false });
   assert.match(mit, /<details class="extras more-fields" open>/);
 });
+
+import { renderBatchForm } from '../src/app/stock-view.js';
+
+test('Charge einlagern: Ballenfelder nur bei Ballenlager oder Ballen-Futtermittel im Hauptteil, Optionales zugeklappt', () => {
+  const master = {
+    feed: { f1: { id: 'f1', name: 'Heu', dmFraction: 0.86, stockTracked: true }, f2: { id: 'f2', name: 'Silage', dmFraction: 0.35, stockTracked: true } },
+    storage: { s1: { id: 's1', name: 'Ballenlager', kind: 'bales' }, s2: { id: 's2', name: 'Fahrsilo', kind: 'bunker' } },
+  };
+  const info = { master, problems: [] };
+  const mainPart = (h) => h.split('<details')[0];
+  const bales = renderBatchForm({ feedId: 'f2', storageId: 's1' }, info);
+  assert.ok(mainPart(bales).includes('data-bind="count"'));
+  const silo = renderBatchForm({ feedId: 'f2', storageId: 's2' }, info);
+  assert.ok(!mainPart(silo).includes('data-bind="count"'));
+  assert.ok(silo.includes('data-bind="count"')); // bleibt unter „Weitere Angaben“ erreichbar
+  assert.match(silo, /<details class="extras more-fields"><summary>/);
+  assert.match(silo, /data-action="back">Abbrechen/);
+  assert.match(renderBatchForm({ feedId: 'f2', storageId: 's2', pricePerT: 30 }, info), /<details class="extras more-fields" open>/);
+});

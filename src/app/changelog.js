@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.2', date: '2026-12-15', items: [
+    'Charge einlagern: Oben stehen nur noch Futtermittel, Lagerort, Datum und Menge. TS-Gehalt, Preis und Notiz stehen unter „Weitere Angaben“ (öffnet sich, wenn dort schon etwas steht). Stückzahl und Gewicht je Stück erscheinen oben nur bei Ballenlager oder Ballen-Futtermittel. Neu: „Abbrechen“ neben „Einlagern“.',
+  ] },
   { version: '0.83.1', date: '2026-12-15', items: [
     'Futtermittel: Das Formular ist kürzer. „Reichweite zusammen mit“ und „An TS-Messung erinnern“ stehen unter „Weitere Angaben“, die Startschätzung erscheint nur bei „Verbrauch ohne Futteraufnahme“. Neu: „Abbrechen“ neben „Speichern“.',
   ] },
