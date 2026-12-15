@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.0', date: '2026-12-15', items: [
+    'Vorbereitung für einheitliche Knöpfe und kürzere Formulare (noch keine sichtbare Änderung).',
+  ] },
   { version: '0.82.2', date: '2026-12-15', items: [
     'Freie Analyse: „Milch je Kuh und Tag“, „IOFC je Kuh und Tag“ und „IOFC Herde“ im Verlauf (je Tag).',
   ] },

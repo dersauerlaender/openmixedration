@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.82.2';
+const VERSION = 'omr-shell-0.83.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,7 +26,7 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': 'ca9ef72f59059301',
+  'src/app/style.css': 'b2bcb1f476ba002c',
   'src/app/main.js': '6bb4f9a0b9c50e3f',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '7f3633c47f5c509d',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '4fcaded05a8f3a3a',
+  'src/app/version.js': '44d00cd37cb3f174',
   'src/app/shell.js': '78963f9442455867',
   'src/core/stock.js': 'b1ec5e9e4dc3de00',
   'src/app/stock-view.js': 'c19e5182d878ef2f',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '19a5b3fff061dbca',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '666ffdf3bacf2bdb',
+  'src/app/changelog.js': '248b888713dd02f6',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '82b5694244cecf5f',
   'src/core/thresholds.js': '1b4c9d869131d846',
@@ -116,6 +116,7 @@ const HASHES = {
   'src/core/milk.js': '9a248f454faf9b50',
   'src/app/milk-actions.js': 'fa964dfe6a8a8745',
   'src/app/milk-view.js': '24ceafe14c54e635',
+  'src/app/form.js': '02e3ed776c789f00',
 };
 
 const SHELL = [
@@ -215,6 +216,7 @@ const SHELL = [
   'src/core/milk.js',
   'src/app/milk-actions.js',
   'src/app/milk-view.js',
+  'src/app/form.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

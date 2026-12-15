@@ -608,3 +608,10 @@ button.mini-row { width: 100%; background: none; border: 0; border-top: 1px soli
 /* Zusammengefasste Reichweite: einzelne Futtermittel eingerückt */
 .range-members > summary { padding: 2px 0 8px; color: var(--muted); }
 .range-row.member { padding-left: 14px; border-left: 3px solid var(--line, #ddd); }
+
+/* ---------- Formular-Bausteine (form.js) ---------- */
+.form-actions { display: flex; gap: 10px; margin-top: 16px; }
+.form-actions button.big { margin: 0; width: auto; flex: 1 1 0; }
+.form-actions button.big.primary { flex: 2 1 0; }
+.page-actions { margin-bottom: 4px; }
+details.more-actions .actions-row { padding-bottom: 8px; }

@@ -1,0 +1,33 @@
+// Formular-Bausteine: Aufbau der Knöpfe, Escaping, Zuklappen
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { actionBar, moreFields, pageActions } from '../src/app/form.js';
+
+test('actionBar: Abbrechen links, Hauptaktion rechts, Daten escaped', () => {
+  const h = actionBar({ ok: 'Einlagern', okAction: 'save-batch', okData: { id: 'a"b' }, cancelAction: 'cancel-batch' });
+  assert.ok(h.indexOf('Abbrechen') < h.indexOf('Einlagern'));
+  assert.match(h, /class="secondary big" data-action="cancel-batch">Abbrechen/);
+  assert.match(h, /class="primary big" data-action="save-batch" data-id="a&quot;b">Einlagern/);
+});
+
+test('actionBar: ohne Abbrechen nur die Hauptaktion, danger färbt sie', () => {
+  const h = actionBar({ ok: 'Verwurf buchen', okAction: 'discard', danger: true });
+  assert.ok(!h.includes('Abbrechen'));
+  assert.match(h, /primary big danger/);
+});
+
+test('moreFields: zu, offen und ohne Inhalt', () => {
+  assert.match(moreFields('<p>x</p>'), /<details class="extras more-fields"><summary>Weitere Angaben<\/summary><p>x<\/p>/);
+  assert.match(moreFields('<p>x</p>', { open: true }), /<details [^>]*open>/);
+  assert.equal(moreFields('  '), '');
+});
+
+test('pageActions: höchstens 3 sichtbar, Rest und Warnaktionen unter „Weitere Aktionen“', () => {
+  const a = (label, danger) => ({ label, action: label, danger });
+  const h = pageActions({ main: [a('A'), a('B'), a('C'), a('D')], more: [a('Leer melden', true)] });
+  const [visible, hidden] = h.split('<details');
+  assert.equal((visible.match(/<button/g) ?? []).length, 3);
+  assert.equal((hidden.match(/<button/g) ?? []).length, 2);
+  assert.match(hidden, /secondary danger" data-action="Leer melden"/);
+  assert.equal(pageActions({ main: [] }), '');
+});
