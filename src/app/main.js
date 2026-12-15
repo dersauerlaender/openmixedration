@@ -180,7 +180,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, al
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
-import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1328,6 +1328,7 @@ function handle(el) {
     case 'batch-empty': return confirmDialog('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.', { ok: 'Als leer melden' })
       .then((ok) => (ok ? recordInventory(0) : undefined));
     case 'save-price': return savePrice();
+    case 'price-basis': return update(() => { const v = state.view; if (v?.kind === 'batch') v.priceBasis = /** @type {any} */ (el.dataset.value); });
     case 'void-batch': return voidBatch();
     case 'new-discard': return update(() => openView({ kind: 'discard', draft: { batchId: el.dataset.batch ?? currentLoadingBatch() ?? '', reason: '' }, problems: [] }));
     case 'discard-kg': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.fmKg = Number(el.dataset.value); });
@@ -1961,6 +1962,15 @@ app.addEventListener('input', (ev) => {
   const v = /** @type {any} */ (state.view);
   if (!v?.draft || !el.dataset.bind) return;
   setPath(v.draft, el.dataset.bind, boundValue(el));
+  // Preis je t FM oder je t TM: das andere Feld leert sich, die Anzeige rechnet es aus
+  if (v.kind === 'batch-new' && (el.dataset.bind === 'pricePerT' || el.dataset.bind === 'pricePerTDm')) {
+    const other = el.dataset.bind === 'pricePerT' ? 'pricePerTDm' : 'pricePerT';
+    if (Number.isFinite(v.draft[el.dataset.bind])) {
+      v.draft[other] = undefined;
+      const otherEl = /** @type {HTMLInputElement|null} */ (document.querySelector(`[data-bind="${other}"]`));
+      if (otherEl) otherEl.value = '';
+    }
+  }
   // Ballen einlagern: Anzahl, Menge und Gewicht je Ballen ergänzen sich gegenseitig (rechnet der Kern)
   if (v.kind === 'batch-new' && ['count', 'fmKg', 'kgPerBale'].includes(el.dataset.bind)) {
     v.draft.baleEdited = [...(v.draft.baleEdited ?? []).filter((/** @type {string} */ f) => f !== el.dataset.bind), el.dataset.bind];
@@ -2007,8 +2017,11 @@ app.addEventListener('change', (ev) => {
       if (stat) v.draft.kgPerBale = Math.round(stat.kgPerBale);
     }
     if (v.kind === 'batch-new' && el.dataset.bind === 'feedId' && !Number.isFinite(v.draft.pricePerT)) {
-      v.draft.pricePerT = suggestBatchPrice(state.events, v.draft.feedId);
-      v.draft.priceProvisional = v.draft.pricePerT !== undefined;
+      if (!Number.isFinite(v.draft.pricePerTDm)) {
+        const suggested = suggestBatchPrice(state.events, v.draft.feedId);
+        Object.assign(v.draft, suggestedPriceFields(suggested));
+        v.draft.priceProvisional = suggested !== undefined;
+      }
     }
     if (el.dataset.catSelect !== undefined) {
       const item = /** @type {any} */ (v.draft.items[Number(el.dataset.catSelect)]);

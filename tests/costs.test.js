@@ -185,3 +185,13 @@ test('Ohne Futteraufnahme: Rest zwischen zwei Ständen als eigene Zeile, nicht i
   // Ohne Preis: Rest 0 €
   assert.equal(feedCosts([stored('b1', 1, 'lock', 1000), level(1, 8, 1000), level(5, 8, 400)], period).consumptionEur, 0);
 });
+
+test('Kosten mit TM-Preis: €/t TM × aktueller TS-Gehalt, spätere TS-Messung ändert den FM-Preis', () => {
+  const events = [stored('b1', 1, 'gras', 5000, { pricePerTDm: 200, dmFraction: 0.35 }), feeding(3, { gras: 1000 })];
+  close(feedCosts(events, period).totalEur, 70);
+  // neue TS-Messung 40 %: der eingegebene TM-Preis bleibt, FM-Preis steigt auf 80 €/t
+  const measured = [stored('b1', 1, 'gras', 5000, { pricePerTDm: 200, dmFraction: 0.4 }), feeding(3, { gras: 1000 })];
+  close(feedCosts(measured, period).totalEur, 80);
+  // ohne Charge-TS gilt der TS-Gehalt des Futtermittels (30 %)
+  close(feedCosts([stored('b1', 1, 'gras', 5000, { pricePerTDm: 200 }), feeding(3, { gras: 1000 })], period).totalEur, 60);
+});

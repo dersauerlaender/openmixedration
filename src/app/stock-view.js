@@ -1,7 +1,7 @@
 // Lager: Übersicht je Lagerort, Charge einlagern, Chargen-Details, Verwurf, Lagerorte. Nur Darstellung;
 // Bestände rechnet der Kern (computeStock).
 
-import { activeEntities, withdrawalMode, isSiloKind } from '../core/index.js';
+import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
@@ -20,6 +20,11 @@ export const STORAGE_KINDS = /** @type {const} */ ([
   { key: 'temporary', label: 'Zwischenlager (Reste aus dem Wagen)' },
   { key: 'other', label: 'Sonstiges' },
 ]);
+/** Preis der Charge für Listen: wie eingegeben, mit Bezug @param {any} b @param {MasterData} master */
+const priceText = (b, master) => {
+  const p = batchPrices(b, master.feed[b.feedId]);
+  return p.basis ? ` · ${formatEuroPerT(p.basis === 'dm' ? /** @type {number} */ (p.dm) : /** @type {number} */ (p.fm))} ${p.basis === 'dm' ? 'TM' : 'FM'}` : '';
+};
 const kindLabel = (k) => STORAGE_KINDS.find((x) => x.key === k)?.label ?? '';
 
 /** Entnahme je Lager, mit Erklärung */
@@ -192,7 +197,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     const batches = s.batchIds.map((id) => stock.batches[id]).filter((b) => showEmpty || !b.empty);
     const fill = st.capacityFmKg ? Math.max(0, Math.min(1, s.remainingFmKg / st.capacityFmKg)) : null;
     const rows = batches.map((b) => `<button class="list-row batch ${b.empty ? 'faded' : ''}" data-action="open-batch" data-id="${esc(b.id)}">
-        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${bales[b.id] ? `${bales[b.id].remainingCount} von ${b.count} Ballen übrig` : `${b.count} Stück`}` : ''}${b.pricePerT !== undefined ? ` · ${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' (vorläufig)' : ''}` : ''}</span></span>
+        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${bales[b.id] ? `${bales[b.id].remainingCount} von ${b.count} Ballen übrig` : `${b.count} Stück`}` : ''}${priceText(b, master)}${b.priceProvisional && (b.pricePerT !== undefined || b.pricePerTDm !== undefined) ? ' (vorläufig)' : ''}</span></span>
         <span class="num">${formatStock(b.remainingFmKg)}</span></button>`).join('');
     return `<section class="card storage">
       <div class="storage-head">
@@ -232,12 +237,14 @@ function dmLines(batches, st, master, dmInfo) {
 
 /**
  * @param {any} draft {feedId, storageId, date, fmKg, count, dmPercent, pricePerT, priceProvisional, note}
- * @param {{master: MasterData, problems: string[], suggestedPrice?: number}} info
+ * @param {{master: MasterData, problems: string[], suggestedPrice?: {value:number, basis:'fm'|'dm'}}} info
  */
 export function renderBatchForm(draft, info) {
   const feeds = activeEntities(info.master.feed).filter((f) => f.stockTracked !== false);
   const storages = activeEntities(info.master.storage);
   const feed = info.master.feed[draft.feedId];
+  const dmFraction = Number.isFinite(draft.dmPercent) ? draft.dmPercent / 100 : undefined;
+  const prices = batchPrices({ pricePerT: draft.pricePerT, pricePerTDm: draft.pricePerTDm, dmFraction }, feed);
   return `
     <section class="card">
       <h2>Charge einlagern</h2>
@@ -262,11 +269,16 @@ export function renderBatchForm(draft, info) {
         <div class="two">
           <label class="input"><span class="label">TS-Gehalt (optional)</span>
             <span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.dmPercent)}" placeholder="${feed ? num(feed.dmFraction * 100) : ''}"> %</span></label>
-          <label class="input"><span class="label">Preis (optional)</span>
-            <span class="with-unit"><input data-bind="pricePerT" data-type="number" type="text" inputmode="decimal" value="${num(draft.pricePerT)}"> €/t</span></label>
         </div>
+        <div class="two">
+          <label class="input"><span class="label">Preis je t FM (optional)</span>
+            <span class="with-unit"><input data-bind="pricePerT" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.pricePerT)}" placeholder="${num(prices.fm)}"> €/t</span></label>
+          <label class="input"><span class="label">Preis je t TM (optional)</span>
+            <span class="with-unit"><input data-bind="pricePerTDm" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.pricePerTDm)}" placeholder="${num(prices.dm)}"> €/t</span></label>
+        </div>
+        <p class="muted small">Eines der beiden Felder ausfüllen, das andere rechnet sich mit dem TS-Gehalt. Eigene Futtermittel: Vollkosten, Zukauf: Kaufpreis.</p>
         <label class="check"><input data-bind="priceProvisional" data-type="check" type="checkbox" ${draft.priceProvisional ? 'checked' : ''}> Preis vorläufig</label>
-        ${info.suggestedPrice !== undefined ? `<p class="muted small">Vorschlag aus der letzten Charge: ${formatEuroPerT(info.suggestedPrice)}</p>` : ''}
+        ${info.suggestedPrice !== undefined ? `<p class="muted small">Vorschlag aus der letzten Charge: ${formatEuroPerT(info.suggestedPrice.value)} ${info.suggestedPrice.basis === 'dm' ? 'TM' : 'FM'}</p>` : ''}
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Fläche, Lieferant"></label>
       </div>
       <p class="muted small">Ohne TS-Gehalt rechnet die Charge mit dem TS-Gehalt des Futtermittels. Fütterungen buchen automatisch von der ältesten Charge ab.</p>
@@ -276,9 +288,11 @@ export function renderBatchForm(draft, info) {
 
 // ---------- Charge ----------
 
-/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'date', problems?: string[], bales?: any, moveTo?: string, storages?: {id:string, name:string}[]}} ui */
+/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'date', priceBasis?: 'fm'|'dm', problems?: string[], bales?: any, moveTo?: string, storages?: {id:string, name:string}[]}} ui */
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
+  const bp = batchPrices(b, master.feed[b.feedId]);
+  const pb = ui.priceBasis ?? bp.basis ?? 'fm';
   const row = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
   const inventory = ui.mode === 'inventory' && ui.bales
     ? `<div class="form inline-form"><label class="input"><span class="label">Gezählte Ballen</span>
@@ -291,8 +305,9 @@ export function renderBatchDetail(b, master, ui) {
         <div class="row"><button class="primary" data-action="save-inventory">Bestand übernehmen</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
     : '';
   const price = ui.mode === 'price'
-    ? `<div class="form inline-form"><label class="input"><span class="label">Neuer Preis</span>
-        <span class="with-unit"><input id="price-eur" type="text" inputmode="decimal" value="${num(b.pricePerT)}"> €/t</span></label>
+    ? `<div class="form inline-form"><label class="input"><span class="label">Neuer Preis je t ${pb === 'dm' ? 'TM' : 'FM'}</span>
+        <span class="with-unit"><input id="price-eur" type="text" inputmode="decimal" value="${num(pb === 'dm' ? bp.dm : bp.fm)}"> €/t</span></label>
+        <div class="segmented"><button data-action="price-basis" data-value="fm" class="${pb === 'dm' ? '' : 'on'}">je t FM</button><button data-action="price-basis" data-value="dm" class="${pb === 'dm' ? 'on' : ''}">je t TM</button></div>
         <label class="check"><input id="price-prov" type="checkbox" ${b.priceProvisional ? 'checked' : ''}> vorläufig</label>
         <div class="row"><button class="primary" data-action="save-price">Preis speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
     : '';
@@ -328,7 +343,7 @@ export function renderBatchDetail(b, master, ui) {
           <tr class="total"><td>Bestand</td><td class="num">${formatStock(b.remainingFmKg)}</td></tr>
           ${row('Bestand TM', formatStock(b.remainingDmKg))}
           ${row('TS-Gehalt', b.dmFraction !== undefined ? formatPercent(b.dmFraction) : `${formatPercent(master.feed[b.feedId]?.dmFraction ?? 0)} (Futtermittel)`)}
-          ${row('Preis', b.pricePerT !== undefined ? `${formatEuroPerT(b.pricePerT)}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
+          ${row('Preis', bp.basis ? `${formatEuroPerT(bp.basis === 'dm' ? bp.dm : bp.fm)} ${bp.basis === 'dm' ? 'TM' : 'FM'}${bp.basis === 'dm' ? (bp.fm !== undefined ? ` (${formatEuroPerT(bp.fm)} FM)` : '') : (bp.dm !== undefined ? ` (${formatEuroPerT(bp.dm)} TM)` : '')}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
         </tbody>
       </table>
       ${inventory}${price}${dateForm}${move}

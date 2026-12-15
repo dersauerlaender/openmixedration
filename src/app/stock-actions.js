@@ -13,8 +13,13 @@ import { baleStats } from './bale-actions.js';
 /** @param {string} [feedId] */
 export function newBatchDraft(feedId) {
   const storages = activeEntities(state.master.storage);
-  const pricePerT = feedId ? suggestBatchPrice(state.events, feedId) : undefined;
-  return { feedId: feedId ?? '', storageId: storages.length === 1 ? storages[0].id : '', date: todayLocal(), pricePerT, priceProvisional: pricePerT !== undefined };
+  const suggested = feedId ? suggestBatchPrice(state.events, feedId) : undefined;
+  return { feedId: feedId ?? '', storageId: storages.length === 1 ? storages[0].id : '', date: todayLocal(), ...suggestedPriceFields(suggested), priceProvisional: suggested !== undefined };
+}
+
+/** Vorgeschlagenen Preis in die Eingabefelder (FM oder TM) legen @param {ReturnType<typeof suggestBatchPrice>} s */
+export function suggestedPriceFields(s) {
+  return s?.basis === 'dm' ? { pricePerT: undefined, pricePerTDm: s.value } : { pricePerT: s?.value, pricePerTDm: undefined };
 }
 
 export async function saveBatch() {
@@ -25,7 +30,7 @@ export async function saveBatch() {
   const batch = {
     feedId: d.feedId, storageId: d.storageId, fmKg: d.fmKg, date: d.date,
     count: opt(d.count), balesWeighed: Number.isFinite(d.count) ? !!d.balesWeighed : undefined, dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : undefined,
-    pricePerT: opt(d.pricePerT), priceProvisional: Number.isFinite(d.pricePerT) ? !!d.priceProvisional : undefined, note: d.note?.trim() || undefined,
+    pricePerT: opt(d.pricePerT), pricePerTDm: opt(d.pricePerTDm), priceProvisional: Number.isFinite(d.pricePerT) || Number.isFinite(d.pricePerTDm) ? !!d.priceProvisional : undefined, note: d.note?.trim() || undefined,
   };
   const problems = validateBatch(batch, { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
@@ -122,7 +127,8 @@ export async function savePrice() {
   const price = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('price-eur'))?.value ?? '');
   if (!(price >= 0)) return update(() => { v.problems = ['Bitte einen Preis in €/t eingeben.']; });
   const provisional = /** @type {HTMLInputElement} */ (document.getElementById('price-prov'))?.checked ?? false;
-  await recordEvent(EVENT_TYPES.batchPriceChanged, { batchId: v.id, pricePerT: price, provisional });
+  const basis = v.priceBasis ?? (currentStock().batches[v.id]?.pricePerTDm !== undefined ? 'dm' : 'fm');
+  await recordEvent(EVENT_TYPES.batchPriceChanged, { batchId: v.id, ...(basis === 'dm' ? { pricePerTDm: price } : { pricePerT: price }), provisional });
   update(() => { v.mode = undefined; state.message = 'Preis gespeichert.'; });
 }
 

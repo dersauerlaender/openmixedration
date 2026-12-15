@@ -1,7 +1,7 @@
 // Lager: Best채nde aus Ereignissen (Einlagerung, F체tterung nach FIFO, Verwurf, Inventur, Storno)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedingConsumption, suggestBatchPrice, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, feedingConsumption, suggestBatchPrice, batchPrices, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -163,14 +163,14 @@ test('Preis: Vorg채ngercharge desselben Futtermittels wird vorgeschlagen, Preis�
     stored('b2', 10, 'ps', 'fs2', 20000, { pricePerT: 40, priceProvisional: true }),
     stored('g', 12, 'gras', 'fs1', 1000),
   ];
-  assert.equal(suggestBatchPrice(events, 'ps'), 40);
+  assert.deepEqual(suggestBatchPrice(events, 'ps'), { value: 40, basis: 'fm' });
   assert.equal(suggestBatchPrice(events, 'gras'), undefined);
   assert.equal(suggestBatchPrice(events, 'af'), undefined);
   const changed = [...events, ev(EVENT_TYPES.batchPriceChanged, day(15), { batchId: 'b2', pricePerT: 41.5, provisional: false })];
   const s = computeStock(changed, { feeds, storages, asOf: day(16) });
   assert.equal(s.batches.b2.pricePerT, 41.5);
   assert.equal(s.batches.b2.priceProvisional, false);
-  assert.equal(suggestBatchPrice(changed, 'ps'), 41.5);
+  assert.deepEqual(suggestBatchPrice(changed, 'ps'), { value: 41.5, basis: 'fm' });
 });
 
 test('TM einer Charge: eigener TS-Gehalt der Charge vor dem des Futtermittels', () => {
@@ -194,6 +194,9 @@ test('validateStorage und validateBatch', () => {
   assert.match(validateBatch({ ...ok, date: '2026-12-01' }, { feeds, storages, today: '2026-11-28' }).join(), /Zukunft/);
   assert.match(validateBatch({ ...ok, dmFraction: 1.4 }, { feeds, storages, today: '2026-11-28' }).join(), /TS-Gehalt/);
   assert.match(validateBatch({ ...ok, pricePerT: -5 }, { feeds, storages, today: '2026-11-28' }).join(), /Preis/);
+  assert.match(validateBatch({ ...ok, pricePerTDm: -5 }, { feeds, storages, today: '2026-11-28' }).join(), /Preis/);
+  assert.match(validateBatch({ ...ok, pricePerT: 40, pricePerTDm: 180 }, { feeds, storages, today: '2026-11-28' }).join(), /entweder/);
+  assert.deepEqual(validateBatch({ ...ok, pricePerTDm: 180 }, { feeds, storages, today: '2026-11-28' }), []);
   assert.match(validateBatch({ ...ok, count: 2.5 }, { feeds, storages, today: '2026-11-28' }).join(), /St체ckzahl/);
 });
 
@@ -402,4 +405,24 @@ test('Verbrauch ohne Futteraufnahme: F체tterungen buchen solche Futtermittel (vo
   { feeds: withStraw, storages: mixStorages, asOf: day(3) });
   close(m.batches.mg.remainingFmKg, 900);
   close(m.batches.ms.remainingFmKg, 900);
+});
+
+test('TM-Preis: Vorschlag 체bernimmt den Bezug, Preis채nderung ersetzt die Eingabe', () => {
+  const events = [stored('b1', 1, 'ps', 'fs2', 20000, { pricePerTDm: 180 })];
+  assert.deepEqual(suggestBatchPrice(events, 'ps'), { value: 180, basis: 'dm' });
+  const changed = [...events, ev(EVENT_TYPES.batchPriceChanged, day(15), { batchId: 'b1', pricePerT: 45, provisional: false })];
+  assert.deepEqual(suggestBatchPrice(changed, 'ps'), { value: 45, basis: 'fm' });
+  const b = computeStock(changed, { feeds, storages, asOf: day(16) }).batches.b1;
+  assert.equal(b.pricePerT, 45);
+  assert.equal(b.pricePerTDm, undefined);
+});
+
+test('batchPrices: eingegebener Preis bleibt, der andere folgt dem aktuellen TS-Gehalt', () => {
+  close(batchPrices({ pricePerTDm: 200 }, { dmFraction: 0.35 }).fm, 70);
+  close(batchPrices({ pricePerTDm: 200, dmFraction: 0.4 }, { dmFraction: 0.35 }).fm, 80);
+  assert.equal(batchPrices({ pricePerTDm: 200 }, { dmFraction: 0.35 }).dm, 200);
+  close(batchPrices({ pricePerT: 70 }, { dmFraction: 0.35 }).dm, 200);
+  assert.equal(batchPrices({ pricePerT: 70 }, { dmFraction: 0.35 }).basis, 'fm');
+  assert.equal(batchPrices({ pricePerTDm: 200 }, undefined).fm, undefined);
+  assert.deepEqual(batchPrices({}, { dmFraction: 0.3 }), {});
 });

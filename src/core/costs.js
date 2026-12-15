@@ -2,7 +2,7 @@
 // Ohne Charge oder ohne Preis: Preis der zuletzt eingelagerten Charge desselben Futtermittels („geschätzt“),
 // sonst „ohne Preis“. Fütterungen nach Gruppenanteilen, Zufütterung bei ihrer Gruppe, Verwurf als Verlust.
 
-import { computeStock, localDate } from './stock.js';
+import { computeStock, localDate, batchPricePerTFm } from './stock.js';
 import { effectiveFeedings } from './events.js';
 import { withEffectiveGroups } from './bales.js';
 import { feedingGroupShares } from './unloading.js';
@@ -45,7 +45,7 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
   /** Zuletzt eingelagerte Charge mit Preis je Futtermittel @type {Record<string, any>} */
   const latest = {};
   for (const b of Object.values(stock.batches).sort((a, c) => (a.storedAt < c.storedAt ? -1 : a.storedAt > c.storedAt ? 1 : a.id < c.id ? -1 : 1))) {
-    if (Number.isFinite(b.pricePerT)) latest[b.feedId] = b;
+    if (Number.isFinite(batchPricePerTFm(b, feeds[b.feedId]))) latest[b.feedId] = b;
   }
   // Anteile je Gruppe (auch aufgeteilte gemeinsame Vorlagen) und Fressstunden
   const feedingById = new Map(withEffectiveGroups(effectiveFeedings(events), events).map((f) => [f.event.id, f]));
@@ -56,9 +56,9 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
     const d = localDate(Date.parse(c.at));
     if (d < from || d > to) continue;
     const b = c.batchId ? stock.batches[c.batchId] : undefined;
-    const priced = b && Number.isFinite(b.pricePerT) ? b : latest[c.feedId];
+    const priced = b && Number.isFinite(batchPricePerTFm(b, feeds[b.feedId])) ? b : latest[c.feedId];
     const estimated = !!priced && priced !== b;
-    const eur = priced ? (c.fmKg * /** @type {number} */ (priced.pricePerT)) / 1000 : 0;
+    const eur = priced ? (c.fmKg * /** @type {number} */ (batchPricePerTFm(priced, feeds[priced.feedId]))) / 1000 : 0;
 
     if (c.kind === 'discard') {
       out.lossEur += eur;

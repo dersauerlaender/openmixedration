@@ -501,7 +501,7 @@ vorzuschlagen, die man bestätigt oder ändert; gespeichert wird sie wie eine Sc
 Wie Regen und Sonne den TS-Gehalt verändern, ist noch festzulegen.
 
 **Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
-Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis €/t und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
+Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis (€/t FM oder €/t TM) und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
 
 **Entnahme je Lager** (Stand 28.11.2026): Kommt beim Einlagern ein Futtermittel in ein Lager, in dem schon ein
 anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unter Lagerorte änderbar):
@@ -584,8 +584,12 @@ der eingelagerten Mengen der Chargen mit Bestand; TS-Gehalt = Mittel der TS-Geha
 TS-Gehalte werden mit jeder Fütterung gespeichert; Lager (zuerst aus diesem Lagerort), Auswertungen und
 Reichweite teilen danach auf die einzelnen Futtermittel auf.
 
-**Preise:** Beim Anlegen wird der Preis der Vorgängercharge vorgeschlagen und als vorläufig markiert; er lässt
-sich später ändern, die Kosten rechnen sich dann neu.
+**Preise:** Beim Anlegen wird der Preis der Vorgängercharge vorgeschlagen (mit seinem Bezug FM oder TM) und als vorläufig
+markiert; er lässt sich später ändern, die Kosten rechnen sich dann neu. **Preis je t TM** (Stand 15.12.2026): An der
+Charge ist eines von €/t FM und €/t TM auszufüllen, das andere zeigt die App berechnet. Gespeichert wird, was
+eingegeben wurde, mit Bezug; gerechnet wird intern mit €/t FM = €/t TM × **aktueller** TS-Gehalt der Charge (sonst des
+Futtermittels). Eine spätere TS-Messung ändert den eingegebenen TM-Preis nicht, wohl aber den daraus gerechneten FM-Preis.
+Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
 
 **Festgelegte Details des Lagers** (Stand 28.11.2026):
 

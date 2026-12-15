@@ -7,6 +7,9 @@ import { METHOD_LABELS } from './dm-view.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
+/** Preis mit Bezug (FM/TM), wie eingegeben; leer ohne Preis @param {any} p */
+const priceNote = (p) => p.pricePerTDm !== undefined ? ` · ${formatEuroPerT(p.pricePerTDm)} TM` : p.pricePerT !== undefined ? ` · ${formatEuroPerT(p.pricePerT)} FM` : '';
+
 export const JOURNAL_CATEGORIES = /** @type {const} */ ([
   { key: 'feeding', label: 'Fütterungen' },
   { key: 'stock', label: 'Lager' },
@@ -68,9 +71,9 @@ export function describe(x, master, byId) {
     case 'wagon.discarded':
       return { title: 'Rest verworfen', detail: `${formatKg(p.fmKg)} FM${p.reason ? ` · ${p.reason}` : ''}`, action: 'open-feeding', actionId: p.sourceFeedingId };
     case 'batch.stored':
-      return { title: 'Eingelagert', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} in ${store(p.storageId)}${p.pricePerT !== undefined ? ` · ${formatEuroPerT(p.pricePerT)}` : ''}`, action: 'open-batch', actionId: e.id };
+      return { title: 'Eingelagert', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} in ${store(p.storageId)}${priceNote(p)}`, action: 'open-batch', actionId: e.id };
     case 'batch.priceChanged':
-      return { title: 'Preis geändert', detail: `${feed(byId.get(p.batchId)?.payload.feedId)} · ${formatEuroPerT(p.pricePerT)}${p.provisional ? ' (vorläufig)' : ''}`, action: 'open-batch', actionId: p.batchId };
+      return { title: 'Preis geändert', detail: `${feed(byId.get(p.batchId)?.payload.feedId)} · ${priceNote(p).slice(3) || '–'}${p.provisional ? ' (vorläufig)' : ''}`, action: 'open-batch', actionId: p.batchId };
     case 'discard.recorded':
       return { title: 'Verwurf', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} · ${p.reason ?? ''}${p.feedingId ? ' · während der Fütterung' : ''}`, action: 'open-batch', actionId: p.batchId };
     case 'inventory.counted':

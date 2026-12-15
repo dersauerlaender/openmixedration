@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.79.0', date: '2026-12-15', items: [
+    'Chargenpreis wahlweise je Tonne Trockenmasse: Beim Einlagern und bei Preisänderungen reicht ein Feld, das andere rechnet die App mit dem TS-Gehalt.',
+  ] },
   { version: '0.78.1', date: '2026-12-15', items: [
     'Futterkosten: Der übrige Verbrauch von Heu, Einstreu und Lockfutter steht als eigene Zeile.',
   ] },

@@ -25,7 +25,8 @@ const DAY_MS = 86_400_000;
  * @property {number} storedFmKg
  * @property {number} [count] Stückzahl, z. B. Ballen
  * @property {number} [dmFraction] TS-Gehalt der Charge, sonst der des Futtermittels
- * @property {number} [pricePerT] € je t FM
+ * @property {number} [pricePerT] € je t FM, wie eingegeben
+ * @property {number} [pricePerTDm] € je t TM, wie eingegeben (statt `pricePerT`)
  * @property {boolean} [priceProvisional]
  * @property {string} [note]
  * @property {number} fedFmKg
@@ -337,7 +338,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       if (standFeeds.has(p.feedId)) stateOf(p.feedId).inflows.push({ at: e.occurredAt, fmKg: p.fmKg });
       batches[e.id] = {
         id: e.id, feedId: p.feedId, storageId: p.storageId, storedAt: e.occurredAt, storedFmKg: p.fmKg,
-        count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, priceProvisional: p.priceProvisional, note: p.note,
+        count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, pricePerTDm: p.pricePerTDm, priceProvisional: p.priceProvisional, note: p.note,
         fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: 0, empty: false,
       };
     } else if (e.type === 'batch.moved') {
@@ -355,7 +356,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       }
     } else if (e.type === 'batch.priceChanged') {
       const b = batches[p.batchId];
-      if (b) { b.pricePerT = p.pricePerT; b.priceProvisional = p.provisional; }
+      if (b) { b.pricePerT = p.pricePerT; b.pricePerTDm = p.pricePerTDm; b.priceProvisional = p.provisional; }
     } else if (e.type === 'feeding.completed') {
       const excluded = p.excludedBatchIds?.length ? new Set(/** @type {string[]} */ (p.excludedBatchIds)) : NO_EXCLUSIONS;
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
@@ -530,23 +531,69 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
 }
 
 /**
- * Preisvorschlag für eine neue Charge: der aktuelle Preis der zuletzt eingelagerten Charge desselben Futtermittels.
+ * Preise einer Charge: eingegeben je t FM oder je t TM, das andere mit dem aktuellen TS-Gehalt der Charge
+ * (sonst des Futtermittels) berechnet. Ohne TS-Gehalt ist der nicht eingegebene Preis `undefined`.
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number}} batch
+ * @param {{dmFraction?:number}|undefined} feed
+ * @returns {{fm?:number, dm?:number, basis?:'fm'|'dm'}}
+ */
+export function batchPrices(batch, feed) {
+  const dmf = batch.dmFraction ?? feed?.dmFraction;
+  const dmOk = Number.isFinite(dmf) && /** @type {number} */ (dmf) > 0;
+  if (Number.isFinite(batch.pricePerTDm)) {
+    const dm = /** @type {number} */ (batch.pricePerTDm);
+    return { dm, basis: 'dm', ...(dmOk ? { fm: dm * /** @type {number} */ (dmf) } : {}) };
+  }
+  if (Number.isFinite(batch.pricePerT)) {
+    const fm = /** @type {number} */ (batch.pricePerT);
+    return { fm, basis: 'fm', ...(dmOk ? { dm: fm / /** @type {number} */ (dmf) } : {}) };
+  }
+  return {};
+}
+
+/**
+ * € je t FM einer Charge für die Kostenrechnung (TM-Preis × aktueller TS-Gehalt).
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number}} batch
+ * @param {{dmFraction?:number}|undefined} feed
+ * @returns {number|undefined}
+ */
+export function batchPricePerTFm(batch, feed) {
+  return batchPrices(batch, feed).fm;
+}
+
+/**
+ * Preisvorschlag für eine neue Charge: der aktuelle Preis der zuletzt eingelagerten Charge desselben Futtermittels,
+ * mit dem Bezug (FM oder TM), in dem er eingegeben wurde.
  * @param {OmrEvent[]} events
  * @param {string} feedId
- * @returns {number|undefined}
+ * @returns {{value:number, basis:'fm'|'dm'}|undefined}
  */
 export function suggestBatchPrice(events, feedId) {
   const voided = voidedIds(events);
   const valid = events.filter((e) => !voided.has(e.id));
-  const last = valid.filter((e) => e.type === 'batch.stored' && e.payload.feedId === feedId && e.payload.pricePerT !== undefined).sort(chronological).at(-1);
+  const hasPrice = (/** @type {any} */ p) => p.pricePerT !== undefined || p.pricePerTDm !== undefined;
+  const last = valid.filter((e) => e.type === 'batch.stored' && e.payload.feedId === feedId && hasPrice(e.payload)).sort(chronological).at(-1);
   if (!last) return undefined;
   const change = valid.filter((e) => e.type === 'batch.priceChanged' && e.payload.batchId === last.id).sort(chronological).at(-1);
-  return change ? change.payload.pricePerT : last.payload.pricePerT;
+  const p = (change ?? last).payload;
+  return p.pricePerTDm !== undefined ? { value: p.pricePerTDm, basis: 'dm' } : { value: p.pricePerT, basis: 'fm' };
+}
+
+/**
+ * Prüft die Preisangabe einer Charge: höchstens eines von € je t FM und € je t TM, nicht negativ.
+ * @param {{pricePerT?:number, pricePerTDm?:number}} price
+ * @returns {string[]}
+ */
+export function validateBatchPrice({ pricePerT, pricePerTDm }) {
+  const problems = [];
+  if (pricePerT !== undefined && pricePerTDm !== undefined) problems.push('Bitte den Preis entweder je t FM oder je t TM angeben.');
+  for (const x of [pricePerT, pricePerTDm]) if (x !== undefined && !(Number.isFinite(x) && x >= 0)) problems.push('Der Preis darf nicht negativ sein.');
+  return [...new Set(problems)];
 }
 
 /**
  * Prüft eine neue Charge vor dem Speichern. Leere Liste = in Ordnung.
- * @param {{feedId:string, storageId:string, fmKg:number, date:string, count?:number, balesWeighed?:boolean, dmFraction?:number, pricePerT?:number}} batch
+ * @param {{feedId:string, storageId:string, fmKg:number, date:string, count?:number, balesWeighed?:boolean, dmFraction?:number, pricePerT?:number, pricePerTDm?:number}} batch
  * @param {{feeds: Record<string, Feed>, storages: Record<string, {id:string}>, today: string}} context
  * @returns {string[]}
  */
@@ -560,7 +607,7 @@ export function validateBatch(batch, { feeds, storages, today }) {
   if (batch.count !== undefined && !(Number.isInteger(batch.count) && batch.count >= 1)) problems.push('Die Stückzahl muss eine ganze Zahl ab 1 sein.');
   if (batch.balesWeighed !== undefined && typeof batch.balesWeighed !== 'boolean') problems.push('Bitte angeben, ob das Stückgewicht gewogen ist.');
   if (batch.dmFraction !== undefined && !(Number.isFinite(batch.dmFraction) && batch.dmFraction > 0 && batch.dmFraction <= 1)) problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
-  if (batch.pricePerT !== undefined && !(Number.isFinite(batch.pricePerT) && batch.pricePerT >= 0)) problems.push('Der Preis darf nicht negativ sein.');
+  problems.push(...validateBatchPrice(batch));
   return problems;
 }
 
