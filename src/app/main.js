@@ -130,7 +130,7 @@ import { renderThresholds, sliderText } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { milkEntries, milkPrices } from '../core/index.js';
+import { milkEntries, milkPrices, iofc } from '../core/index.js';
 import { renderMilk } from './milk-view.js';
 import { openMilk, saveMilk, saveMilkPrice, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -2407,7 +2407,8 @@ function renderTab() {
     if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
     const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed, grades: limits().grades, asOf: now(), storages: state.master.storage });
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames });
+    const iofcResult = iofc(state.events, { from: rp.from, to: rp.to, feeds: state.master.feed, storages: state.master.storage, groups: state.master.feedGroup, asOf: now(), today: todayLocal() });
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();

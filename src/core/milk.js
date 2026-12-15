@@ -2,6 +2,7 @@
 // Alles wird aus Ereignissen berechnet (`milk.recorded`, `masterdata.changed`), nichts als Zahl gespeichert.
 
 import { localDate, voidedIds } from './stock.js';
+import { feedCosts } from './costs.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -208,4 +209,77 @@ export function milkPriceFor(events, month) {
   const known = milkPrices(events).find((p) => p.month <= month);
   if (!known) return { ctPerKg: null, provisional: false, fromMonth: null };
   return { ctPerKg: known.ctPerKg, provisional: known.month !== month, fromMonth: known.month };
+}
+
+/**
+ * @typedef {Object} GroupIofc
+ * @property {number} milkKg
+ * @property {number} revenueEur Milcherlös (nur Milch mit Preis)
+ * @property {number} feedEur Futterkosten der Gruppe (Fütterungen und Zufütterung)
+ * @property {number|null} iofcEur Erlös − Futterkosten; null ohne Milch oder ohne Milchpreis
+ * @property {number} cowDays Tiertage im Zeitraum (bis heute)
+ * @property {number|null} perCowDayEur IOFC je Kuh und Tag
+ * @property {number} days Tage im Zeitraum (bis heute)
+ * @property {number} milkDays Tage mit Milchmenge
+ * @property {boolean} carried Milchmenge zum Teil fortgeschrieben
+ * @property {boolean} provisional Milchpreis zum Teil vorläufig (Preis eines früheren Monats)
+ * @property {boolean} noPrice Milch ohne Preis vorhanden
+ */
+
+/**
+ * IOFC (Income over Feed Cost = Milcherlös − Futterkosten) je laktierender Gruppe und für die ganze Herde.
+ * Herde: Milcherlös aller Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, dazu Verbrauch ohne
+ * Futteraufnahme und Verwurf. Je Kuh und Tag über die Tiertage (Tierzahl am Tag) bis heute.
+ * @param {OmrEvent[]} events
+ * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string}} options
+ *   from/to/today als Datum in Europe/Berlin, asOf = jetzt (Zeitstempel)
+ */
+export function iofc(events, { from, to, feeds, storages, groups, asOf, today }) {
+  const costs = feedCosts(events, { from, to, feeds, storages, asOf });
+  const milk = milkByDay(events, { from, to, today, groups });
+  const timelines = animalTimelines(events);
+  const prices = /** @type {Record<string, ReturnType<typeof milkPriceFor>>} */ ({});
+  const priceOf = (/** @type {string} */ month) => (prices[month] ??= milkPriceFor(events, month));
+  const lactating = Object.values(groups).filter((g) => g.lactating).map((g) => g.id);
+  const lastDay = to < today ? to : today;
+  const days = from <= lastDay ? eachDay(from, lastDay) : [];
+
+  /** @type {Record<string, GroupIofc>} */
+  const byGroup = {};
+  for (const g of lactating) {
+    const r = { milkKg: 0, revenueEur: 0, feedEur: costs.byGroup[g]?.eur ?? 0, iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, carried: false, provisional: false, noPrice: false };
+    for (const d of days) {
+      r.days += 1;
+      r.cowDays += groupAnimalsOn(events, g, d, timelines);
+      const m = milk[d]?.[g];
+      if (!m) continue;
+      r.milkKg += m.kg;
+      r.milkDays += 1;
+      if (m.carried) r.carried = true;
+      const p = priceOf(d.slice(0, 7));
+      if (p.ctPerKg === null) r.noPrice = true;
+      else { r.revenueEur += (m.kg * p.ctPerKg) / 100; if (p.provisional) r.provisional = true; }
+    }
+    if (r.revenueEur > 0) {
+      r.iofcEur = r.revenueEur - r.feedEur;
+      r.perCowDayEur = r.cowDays > 0 ? r.iofcEur / r.cowDays : null;
+    }
+    byGroup[g] = r;
+  }
+  const all = Object.values(byGroup);
+  const sum = (/** @type {(r:GroupIofc)=>number} */ f) => all.reduce((s, r) => s + f(r), 0);
+  const herdFeedEur = costs.totalEur + costs.consumptionEur + costs.lossEur;
+  const revenueEur = sum((r) => r.revenueEur);
+  const herd = {
+    milkKg: sum((r) => r.milkKg), revenueEur, feedEur: herdFeedEur, consumptionEur: costs.consumptionEur, lossEur: costs.lossEur,
+    iofcEur: revenueEur > 0 ? revenueEur - herdFeedEur : null,
+  };
+  return {
+    groups: byGroup, herd,
+    provisional: all.some((r) => r.provisional) || costs.provisional,
+    carried: all.some((r) => r.carried),
+    estimated: Object.keys(costs.estimated).length > 0,
+    unpriced: Object.keys(costs.unpriced).length > 0,
+    noPrice: all.some((r) => r.noPrice),
+  };
 }

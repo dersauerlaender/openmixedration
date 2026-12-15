@@ -2,7 +2,7 @@
 // Nur Darstellung; gerechnet wird im Kern (feedingReport).
 
 import { esc } from './home.js';
-import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEuroPerT } from './format.js';
+import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEuroPerT, formatKg } from './format.js';
 
 /** @typedef {ReturnType<typeof import('../core/reports.js').feedingReport>} Report */
 
@@ -22,7 +22,7 @@ const weekday = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', da
 
 /**
  * @param {Report} r
- * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>}} ui
+ * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>}} ui
  */
 export function renderReport(r, ui) {
   const controls = `
@@ -139,6 +139,39 @@ export function renderReport(r, ui) {
       <p class="muted small">Vorgelegte Menge × aktueller Preis der Charge (€/t FM). Ändert man einen Preis in der Charge, rechnen sich die Kosten neu. Weide ohne Kosten.</p>
     </section>` : '';
 
+  // IOFC: Milcherlös − Futterkosten, je laktierender Gruppe und für die Herde
+  const io = ui.iofc;
+  const ioGroups = io ? Object.entries(io.groups).filter(([gid]) => !r.groupId || gid === r.groupId) : [];
+  const gName = (/** @type {string} */ gid) => ui.groups.find((x) => x.id === gid)?.name ?? gid;
+  const perDay = (/** @type {number|null} */ x) => (x === null ? '–' : formatEuro(x));
+  const ioNotes = io ? [
+    io.carried ? 'Milchmenge teils fortgeschrieben (letzte Menge je Tag).' : '',
+    io.provisional ? 'Vorläufig: Milchpreis eines früheren Monats oder vorläufige Futterpreise.' : '',
+    io.estimated ? 'Enthält geschätzte Futterpreise.' : '',
+    io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
+    io.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
+    ...ioGroups.filter(([, g]) => g.milkDays > 0 && g.milkDays < g.days).map(([gid, g]) => `${gName(gid)}: Milch nur für ${g.milkDays} von ${g.days} Tagen.`),
+  ].filter(Boolean) : [];
+  const ioHasMilk = ioGroups.some(([, g]) => g.milkKg > 0);
+  const ioHasIofc = ioGroups.some(([, g]) => g.iofcEur !== null);
+  const iofcCard = io && ioGroups.length ? `
+    <section class="card">
+      <h2>IOFC</h2>
+      ${!ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
+        : !ioHasIofc ? '<p class="muted">Für die Milch fehlt der Milchpreis.</p><button class="secondary" data-action="open-milk">Milchpreis eintragen</button>' : `
+      ${r.groupId ? '' : `<div class="tiles">
+        <div class="tile"><span class="label">IOFC Herde</span><strong>${io.herd.iofcEur === null ? '–' : formatEuro(io.herd.iofcEur)}</strong></div>
+        <div class="tile"><span class="label">Milcherlös</span><strong>${formatEuro(io.herd.revenueEur)}</strong></div>
+        <div class="tile"><span class="label">Futterkosten Herde</span><strong>${formatEuro(io.herd.feedEur)}</strong></div>
+      </div>
+      <p class="muted small">Herde: Milcherlös aller laktierenden Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.</p>`}
+      <table class="summary compact">
+        <thead><tr><th>Gruppe</th><th class="num">je Kuh und Tag</th><th class="num">IOFC</th><th class="num">Milch</th></tr></thead>
+        <tbody>${ioGroups.map(([gid, g]) => `<tr><td>${esc(gName(gid))}</td><td class="num">${perDay(g.perCowDayEur)}</td><td class="num">${g.iofcEur === null ? '–' : formatEuro(g.iofcEur)}</td><td class="num">${formatKg(g.milkKg)}</td></tr>`).join('')}</tbody>
+      </table>
+      ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}`}
+    </section>` : '';
+
   // Außerhalb des Mischwagens: Zufütterung und Weide
   const x = r.extras;
   const SOURCE = { estimate: 'geschätzt', actual: 'gemessen', mixed: 'teils gemessen' };
@@ -195,5 +228,5 @@ export function renderReport(r, ui) {
       <p class="muted small">Inventurdifferenz: gezählt minus berechnet. Negativ heißt, es war weniger da als gerechnet.</p>
     </section>` : '';
 
-  return controls + overview + costCard + chart + feedTable + extrasCard + accuracy + losses;
+  return controls + overview + costCard + iofcCard + chart + feedTable + extrasCard + accuracy + losses;
 }

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.82.0', date: '2026-12-15', items: [
+    'Auswertung: Karte „IOFC“ (Milcherlös minus Futterkosten) je laktierender Gruppe und für die ganze Herde, mit Hinweisen zu fortgeschriebener Milch und vorläufigen Preisen.',
+  ] },
   { version: '0.81.0', date: '2026-12-15', items: [
     'Milchpreis je Monat eintragen (in der Ansicht „Milch“), auch rückwirkend. Fehlt ein Monat, gilt vorläufig der letzte bekannte Preis.',
   ] },

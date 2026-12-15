@@ -744,7 +744,7 @@ Eintrag außer Fütterungen eine Eintragsansicht; Stammdaten-Änderungen (außer
 Ballenzählung, TS-Messung, Verwurf, Inventur und Preisänderung lassen sich dort stornieren (`entry.voided`). Eine
 stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davor.
 
-**Milch und IOFC** (Stand 15.12.2026; IOFC folgt in 0.82.0):
+**Milch und IOFC** (Stand 15.12.2026):
 - **Laktierende Gruppen:** Eigenschaft der Gruppe „Laktierend (Milch, IOFC)“ (Standard aus). Nur diese Gruppen haben Milch.
 - **Milchmenge** (`milk.recorded`, stornierbar): Zeitraum von–bis (einschließlich), Bezug „alle laktierenden“ (Standard)
   oder eine laktierende Gruppe, Menge gesamt (kg) oder je Kuh und Tag (kg), Quelle Milchwagen (Standard, bevorzugt, bezahlte
@@ -761,6 +761,13 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
 - **Milchpreis** (`milk.priceSet`, stornierbar): je Monat in ct/kg (Gesamtpreis mit allen Zuschlägen), rückwirkend eingebbar;
   Standardmonat ist der Vormonat. Ein späterer Eintrag für denselben Monat ersetzt den früheren. Monat ohne Preis: Preis des
   letzten früheren Monats, markiert „vorläufig“; ohne jeden früheren Preis kein Erlös.
+- **IOFC** (Income over Feed Cost, Auswertung, Karte „IOFC“): je laktierender Gruppe Milcherlös − Futterkosten der Gruppe
+  (Fütterungen und Zufütterung, inkl. Aufteilung gemeinsamer Vorlagen), je Kuh und Tag über die Tiertage bis heute. Der Milcherlös
+  ist die Milchmenge je Tag × Milchpreis des Monats. **IOFC Herde** = Milcherlös aller Gruppen − Futterkosten der ganzen Herde
+  (alle Gruppen einschließlich Jungvieh und Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf); Jungvieh und Trockensteher
+  haben nur Futterkosten, Weide ohne Preis. Ohne Milch oder ohne Milchpreis kein IOFC (Hinweis mit Knopf). Hinweise: Milchmenge
+  fortgeschrieben, Milchpreis vorläufig, geschätzte Futterpreise, Milch nur für einen Teil der Tage. Mit Gruppenfilter nur diese
+  Gruppe, kein IOFC der Herde.
 - Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.
 
 
