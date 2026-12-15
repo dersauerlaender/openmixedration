@@ -187,7 +187,7 @@ function renderScoopStats(s) {
     <h2>Schaufeln</h2>
     <p class="muted small">${s.scoops} Schaufeln in ${s.feedings} Fütterungen.</p>
     <table class="summary compact"><thead><tr><th>Futtermittel</th><th class="num">volle kg</th><th class="num">max kg</th><th class="num">Zeit</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted small">„volle kg“: mittleres Gewicht ohne Nachlegen (letzte Schaufel eines Schritts unter der Hälfte der größten), darunter der Mittelwert aller Schaufeln. „Zeit“: im Mittel je Schaufel, gemessen ab der vorigen Eingabe oder Bestätigung; Abstände über 20 Minuten gelten als Pause. Feinwaage zählt nicht.</p>
+    <p class="muted small help-text">„volle kg“: mittleres Gewicht ohne Nachlegen (letzte Schaufel eines Schritts unter der Hälfte der größten), darunter der Mittelwert aller Schaufeln. „Zeit“: im Mittel je Schaufel, gemessen ab der vorigen Eingabe oder Bestätigung; Abstände über 20 Minuten gelten als Pause. Feinwaage zählt nicht.</p>
   </section>`;
 }
 

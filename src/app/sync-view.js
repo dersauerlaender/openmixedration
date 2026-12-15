@@ -43,7 +43,7 @@ export function renderSyncCard(info) {
         </ol>
         <p>Beim Empfangen wird zusammengeführt, nichts überschrieben und nichts doppelt angelegt. Haben beide Geräte dieselben Stammdaten unterschiedlich geändert, zeigt die App den Konflikt zum Bestätigen.</p>
       </details>
-      <p class="muted small">Die Datei ist zugleich die vollständige Sicherung: am besten auch auf dem PC oder in einer eigenen Cloud ablegen. Sie ist auch der Weg auf ein neues Gerät.</p>
+      <p class="muted small help-text">Die Datei ist zugleich die vollständige Sicherung: am besten auch auf dem PC oder in einer eigenen Cloud ablegen. Sie ist auch der Weg auf ein neues Gerät.</p>
       ${info.storageText ? `<p class="muted small">${esc(info.storageText)}</p>` : ''}
     </section>
     ${renderFolderCard(info.folder)}
@@ -89,7 +89,7 @@ function renderFolderCard(f) {
       <button class="secondary" data-action="folder-choose">Anderer Ordner</button>
       <button class="secondary" data-action="folder-disconnect">Beenden</button>
     </div>
-    <p class="muted small">Läuft beim Start, kurz nach jeder Änderung und alle zwei Minuten, solange die App offen ist. Die Datei dieses Geräts enthält immer den vollständigen Stand und zählt als Sicherung.</p>
+    <p class="muted small help-text">Läuft beim Start, kurz nach jeder Änderung und alle zwei Minuten, solange die App offen ist. Die Datei dieses Geräts enthält immer den vollständigen Stand und zählt als Sicherung.</p>
   </section>`;
 }
 
@@ -129,5 +129,5 @@ export function renderConflicts(conflicts, master, ownId) {
       <button class="primary big" data-action="conflict-confirm" data-key="${esc(c.key)}">So lassen (${esc(fieldValue(c.field, c.current))})</button>
     </section>`;
   });
-  return cards.join('') + '<p class="muted small">Ohne Entscheidung gilt die zuletzt erfasste Änderung. Die Entscheidung wird beim nächsten Abgleich an die anderen Geräte weitergegeben.</p>';
+  return cards.join('') + '<p class="muted small help-text">Ohne Entscheidung gilt die zuletzt erfasste Änderung. Die Entscheidung wird beim nächsten Abgleich an die anderen Geräte weitergegeben.</p>';
 }

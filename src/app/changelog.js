@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.84.0', date: '2026-12-15', items: [
+    'Erklärungen hinter „?“: Lange Erklärtexte sind im Alltag ausgeblendet. Ein Tipp auf das „?“ oben rechts in der Karte blendet alle Erklärungen der Seite an ihrer Stelle ein (grün hinterlegt), ein zweiter wieder aus. Texte mit aktuellen Werten oder Warnungen bleiben immer sichtbar.',
+  ] },
   { version: '0.83.16', date: '2026-12-15', items: [
     'Weitere Formulare mit der Knopfzeile unten: TS messen, Nachtragen, Verbrauch eintragen, Milch, Grenzwerte, Wetter und Rest im Wagen. „Fütterung stornieren“ steht rot unter „Weitere Aktionen“.',
     'Gleichmäßigere Abstände: In Auswertung und Analyse kleben Datum, Gruppe und Schalter nicht mehr aneinander. Aktionen haben Abstand zum Inhalt darüber. Beim Abgleich stehen Senden und Empfangen gleich groß nebeneinander.',

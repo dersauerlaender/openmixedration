@@ -77,12 +77,12 @@ export function renderRationExtras(draft, master) {
     <h3>Kraftfutterstation und Zufütterung</h3>
     <div class="items">${supplements || '<p class="muted small">Futter außerhalb des Mischwagens, z. B. Kraftfutter am Melkroboter oder von Hand für die Kälber.</p>'}</div>
     ${feeds.length ? '<div class="row"><button class="secondary" data-action="ration-add-supplement">+ Zufütterung</button></div>' : ''}
-    <details class="small"><summary>Erklärung</summary><p class="muted small">Gerechnet wird mit der mittleren Menge je Tier und Tag und der jeweiligen Tierzahl, ab dem Speichern. Abgebucht wird täglich aus dem Lager. Trägst du im Lager den echten Verbrauch ein (z. B. aus der Robotersoftware), ersetzt er die Schätzung für diesen Zeitraum.</p></details>
+    <p class="muted small help-text">Gerechnet wird mit der mittleren Menge je Tier und Tag und der jeweiligen Tierzahl, ab dem Speichern. Abgebucht wird täglich aus dem Lager. Trägst du im Lager den echten Verbrauch ein (z. B. aus der Robotersoftware), ersetzt er die Schätzung für diesen Zeitraum.</p>
 
     <h3>Weide</h3>
     <div class="items">${pasture || '<p class="muted small">Keine Weide.</p>'}</div>
     ${freeGroups.length ? `<div class="row">${freeGroups.map((g) => `<button class="secondary" data-action="ration-add-pasture" data-group="${esc(g)}">+ Weide${groupIds.length > 1 ? ` ${esc(master.feedGroup[g].name)}` : ''}</button>`).join('')}</div>` : ''}
-    <details class="small"><summary>Erklärung</summary><p class="muted small">Die Aufnahme auf der Weide ist eine Schätzung. Sie erscheint in der Auswertung neben der Mischration und ändert die Mischung nicht. Wechselt die Weidezeit, einfach hier anpassen; das gilt ab dem Speichern.</p></details>`;
+    <p class="muted small help-text">Die Aufnahme auf der Weide ist eine Schätzung. Sie erscheint in der Auswertung neben der Mischration und ändert die Mischung nicht. Wechselt die Weidezeit, einfach hier anpassen; das gilt ab dem Speichern.</p>`;
   // Ohne Zufütterung und Weide eingeklappt, damit das Formular kurz bleibt
   return supplements || pasture ? html : `<details class="extras"><summary>Zufütterung und Weide</summary>${html}</details>`;
 }
@@ -99,7 +99,7 @@ export function renderSupplementReadingForm(draft, info) {
     <section class="card">
       <h2>Verbrauch eintragen</h2>
       ${problemList(info.problems)}
-      <p class="muted small">Zum Beispiel die Kraftfuttermenge aus der Robotersoftware. Sie ersetzt für diesen Zeitraum die Schätzung aus der Ration.</p>
+      <p class="muted small help-text">Zum Beispiel die Kraftfuttermenge aus der Robotersoftware. Sie ersetzt für diesen Zeitraum die Schätzung aus der Ration.</p>
       <div class="form">
         <label class="input"><span class="label">Futtermittel</span>
           <select data-bind="feedId" data-rerender><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>

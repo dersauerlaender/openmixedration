@@ -100,19 +100,19 @@ export function renderFeedForm(feed, info) {
             <option value="bales" ${/** @type {any} */ (feed).consumption?.input === 'bales' ? 'selected' : ''}>Ballen (neu geöffnet, Stand)</option>
             <option value="amount" ${/** @type {any} */ (feed).consumption?.input === 'amount' ? 'selected' : ''}>Menge (Stand in kg, leer)</option>
           </select>
-          <span class="muted small">Für Heu, Einstreu, Lockfutter. Gewogene Fütterungen zählen zur Futteraufnahme und buchen vom offenen Ballen ab; den übrigen Verbrauch rechnet die App aus den eingegebenen Ständen.</span></label>
+          <span class="muted small help-text">Für Heu, Einstreu, Lockfutter. Gewogene Fütterungen zählen zur Futteraufnahme und buchen vom offenen Ballen ab; den übrigen Verbrauch rechnet die App aus den eingegebenen Ständen.</span></label>
         <label class="input if-consumption"><span class="label">Startschätzung (optional)</span>
           <span class="with-unit"><input name="consumptionPerDay" type="text" inputmode="decimal" value="${inputNumber(/** @type {any} */ (feed).consumption?.perDayFmKg)}" placeholder="–" style="max-width:100px"> kg FM je Tag</span></label>
         ${moreFields(`
         <label class="input"><span class="label">Reichweite zusammen mit</span>
           <input name="rangeGroup" type="text" list="range-groups" value="${esc(/** @type {any} */ (feed).rangeGroup ?? '')}" placeholder="z. B. Ballen 4./5. Schnitt" autocomplete="off">
           <datalist id="range-groups">${(info.rangeGroups ?? []).map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
-          <span class="muted small">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
+          <span class="muted small help-text">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
         <label class="input"><span class="label">An TS-Messung erinnern</span>
           <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
         `, { key: 'feed', open: !!(/** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
       </form>
-      ${info.isNew ? '' : '<p class="muted small">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
+      ${info.isNew ? '' : '<p class="muted small help-text">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
       ${info.dmHistory ?? ''}
       ${info.isNew ? '' : feed.archived
@@ -155,7 +155,7 @@ export function renderGroupForm(group, info) {
           <input name="animalCount" type="text" inputmode="numeric" value="${group.animalCount ?? ''}"></label>
         <label class="check"><input name="lactating" type="checkbox" ${group.lactating ? 'checked' : ''}> Laktierend (Milch, IOFC)</label>
       </form>
-      <p class="muted small">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen).</p>
+      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen).</p>
       ${actionBar({ ok: 'Speichern', okAction: 'save-group', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : archiveButton('archive-group', group.archived)}
     </section>`;
@@ -175,7 +175,7 @@ export function renderCategoryList(master) {
       ${newButton('new-category', 'Neue Kategorie')}
       <div class="list">${sorted.length ? sorted.map(({ c }) => `<button class="list-row" data-action="edit-category" data-id="${esc(c.id)}" style="padding-left:${depth(c) * 18}px">
         <span>${depth(c) ? '└ ' : ''}${esc(c.name)}</span><span class="num muted small">${count(c.id)} Futtermittel</span></button>`).join('') : '<p class="muted">Noch keine Kategorien.</p>'}</div>
-      <p class="muted small">Kategorien fassen Futtermittel zusammen, z. B. Grundfutter › Grassilage mit „3. Schnitt“ und „Ballensilage“. In einer Ration kann dann eine Kategorie-Position stehen: ein TM-Ziel, das frei aus mehreren Futtermitteln geladen wird.</p>
+      <p class="muted small help-text">Kategorien fassen Futtermittel zusammen, z. B. Grundfutter › Grassilage mit „3. Schnitt“ und „Ballensilage“. In einer Ration kann dann eine Kategorie-Position stehen: ein TM-Ziel, das frei aus mehreren Futtermitteln geladen wird.</p>
     </section>`;
 }
 
@@ -215,6 +215,6 @@ export function renderArchive(master) {
   return `<section class="card">
     <h2>Archiv</h2>
     <div class="list">${rows || '<p class="muted">Nichts archiviert.</p>'}</div>
-    <p class="muted small">Archiviertes bleibt in alten Fütterungen und Auswertungen erhalten, erscheint aber nicht mehr zur Auswahl. Einzelne Änderungen lassen sich auch im Protokoll stornieren.</p>
+    <p class="muted small help-text">Archiviertes bleibt in alten Fütterungen und Auswertungen erhalten, erscheint aber nicht mehr zur Auswahl. Einzelne Änderungen lassen sich auch im Protokoll stornieren.</p>
   </section>`;
 }

@@ -1097,7 +1097,7 @@ function renderUnloadQuestion(e, targets) {
       <p class="muted">Jetzt entladen? Danach kommt die Übersicht von Beladen und Entladen.</p>
       ${multi ? `<div class="field unload-order"><span class="label">Entladereihenfolge</span>
         <ol class="order-list">${unloadOrderRows(inUnloadOrder(groups))}</ol>
-        <p class="muted small">Gilt auch als Standard für ${esc(groups[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen. Weicht eine Gruppe vom Soll ab, passt sich das Soll der folgenden Gruppen anteilig an.</p></div>` : ''}
+        <p class="muted small help-text">Gilt auch als Standard für ${esc(groups[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen. Weicht eine Gruppe vom Soll ab, passt sich das Soll der folgenden Gruppen anteilig an.</p></div>` : ''}
       ${actionBar({ ok: 'Entladen', okAction: 'start-unload', cancel: 'Nicht entladen', cancelAction: 'decline-unload', fixed: true })}
     </section>`;
 }
@@ -1167,6 +1167,7 @@ function handle(el) {
         series: [{ metric: 'dmPerAnimalDay' }, { metric: 'intakePerAnimalDay' }], selected: undefined, viewId: undefined });
     });
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
+    case 'toggle-help': return update(() => { const k = helpKey(); if (helpShown.has(k)) helpShown.delete(k); else helpShown.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
     case 'thresholds-open': return update(() => openView({ kind: 'thresholds', draft: structuredClone(limits()), problems: [] }));
@@ -2474,6 +2475,23 @@ function fabActions() {
   return [];
 }
 
+// ---------- Erklärungen hinter „?“ ----------
+
+/** Seiten, auf denen die Erklärungen eingeblendet sind (bleibt beim Neuzeichnen) */
+const helpShown = new Set();
+const helpKey = () => state.view?.kind ?? (state.active ? 'loading' : `tab:${state.tab}:${state.historyMode ?? ''}`);
+
+/** Karten mit Erklärungen (.help-text) bekommen oben rechts ein „?“; ein Tipp blendet alle Erklärungen der Seite ein oder aus */
+function addHelpToggles() {
+  const shown = helpShown.has(helpKey());
+  for (const card of /** @type {NodeListOf<HTMLElement>} */ (app.querySelectorAll('.card, .step'))) {
+    if (!card.querySelector('.help-text') || card.querySelector(':scope > .help-toggle')) continue;
+    card.classList.add('has-help');
+    card.classList.toggle('show-help', shown);
+    card.insertAdjacentHTML('afterbegin', `<button class="help-toggle${shown ? ' on' : ''}" data-action="toggle-help" aria-label="Erklärungen ${shown ? 'ausblenden' : 'anzeigen'}" aria-pressed="${shown}">?</button>`);
+  }
+}
+
 // ---------- Ansichten und Zurück ----------
 // Unterseiten liegen auf einem Stapel. Jede geöffnete Unterseite bekommt einen Eintrag im Browserverlauf,
 // damit die Zurück-Taste von Android sie schließt, statt die App zu verlassen.
@@ -2587,6 +2605,7 @@ function render() {
   app.innerHTML = sub ? messageHtml() + renderView() : loading ? openDraftHtml() + renderLoading() : messageHtml() + renderTab();
   // Feste Knopfleiste unten (z. B. „Fütterung speichern“): Platz am Seitenende freihalten
   document.body.classList.toggle('with-actionbar', !!app.querySelector('.action-bar'));
+  addHelpToggles();
   // Gewählte Gruppe in der waagerecht scrollbaren Gruppenleiste sichtbar machen (z. B. nach dem Sprung von der Startseite)
   const groupBtn = /** @type {HTMLElement|null} */ (document.querySelector('.segmented.groups button.on'));
   const groupBar = groupBtn?.parentElement;

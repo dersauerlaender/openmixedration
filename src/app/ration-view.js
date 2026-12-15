@@ -64,7 +64,7 @@ export function renderRationList(master, today) {
     <section class="card">
       <h2>Rationen</h2>
       ${groups.length ? sections.join('') : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
-      <details class="small"><summary>Erklärung</summary><p class="muted small">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab. Eine Ration ist entweder eine Mischration (Beladung am Mischwagen) oder „Ballen frei“ (Vorlage nach Bedarf).</p></details>
+      <p class="muted small help-text">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab. Eine Ration ist entweder eine Mischration (Beladung am Mischwagen) oder „Ballen frei“ (Vorlage nach Bedarf).</p>
     </section>`;
 }
 
@@ -99,7 +99,7 @@ function renderCoGroupFields(draft, groups, master) {
     </div>`;
   }).join('');
   return `<div class="field cogroups"><span class="label">Mitgefütterte Gruppen</span>${rows}
-    <details class="small"><summary>Erklärung</summary><p class="muted small">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter. Der Zuschlag hier ist das Ziel; beim Start gilt der zuletzt gefütterte, außer er wird nach Resten angepasst.</p></details></div>`;
+    <p class="muted small help-text">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter. Der Zuschlag hier ist das Ziel; beim Start gilt der zuletzt gefütterte, außer er wird nach Resten angepasst.</p></div>`;
 }
 
 /**
@@ -211,7 +211,7 @@ export function renderRationForm(draft, info) {
       <h3>Ballen für diese Gruppe</h3>
       ${renderBaleFeeds(/** @type {any} */ (draft).baleFeeds ?? [], master)}
       ${rationMore(draft, renderExclusions(draft, info.batches ?? []))}
-      <p class="muted small">Beim Vorlegen werden nur Ballen dieser Futtermittel bzw. Kategorien angeboten, ohne die ausgeschlossenen Chargen. Wie lange die Ballen reichen, ergibt sich aus der nächsten Vorlage.</p>
+      <p class="muted small help-text">Beim Vorlegen werden nur Ballen dieser Futtermittel bzw. Kategorien angeboten, ohne die ausgeschlossenen Chargen. Wie lange die Ballen reichen, ergibt sich aus der nächsten Vorlage.</p>
       ${footer}`;
   }
   return `
@@ -252,7 +252,7 @@ export function renderRationForm(draft, info) {
         <button class="secondary" data-action="ration-add-step" data-kind="instruction">+ Anweisung</button>
         <button class="secondary" data-action="ration-add-step" data-kind="timer">+ Zeit</button>
       </div>
-      <details class="small"><summary>Erklärung</summary><p class="muted small">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p></details>
+      <p class="muted small help-text">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p>
 
       <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
       <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>
@@ -366,5 +366,5 @@ function renderExclusions(draft, batches) {
   const ex = new Set(draft.excludedBatchIds ?? []);
   return `<h3>Chargen ausschließen</h3>
     <div class="items">${batches.map((b) => `<label class="check"><input type="checkbox" data-ration-exclude="${esc(b.id)}" ${ex.has(b.id) ? 'checked' : ''}> ${esc(b.name)} <span class="muted small">${esc(b.detail)}</span></label>`).join('')}</div>
-    <p class="muted small">Ausgeschlossene Chargen werden bei dieser Ration nicht angeboten und nicht automatisch abgebucht (z. B. eine Charge, die nur das Jungvieh bekommt).</p>`;
+    <p class="muted small help-text">Ausgeschlossene Chargen werden bei dieser Ration nicht angeboten und nicht automatisch abgebucht (z. B. eine Charge, die nur das Jungvieh bekommt).</p>`;
 }

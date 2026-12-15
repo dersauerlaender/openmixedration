@@ -70,12 +70,12 @@ export function renderSiloDims(draft, info) {
     </div>`).join('');
   const seg = (/** @type {string} */ action, /** @type {string} */ value, /** @type {boolean} */ on, /** @type {string} */ label) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
   const shape = section === 'bag' ? `<div class="two">${field('geometry.diameterM', 'Nenndurchmesser', g.diameterM, 'm')}${field('geometry.bagHeightM', 'Höhe liegend (optional)', g.bagHeightM, 'm')}</div>
-      <p class="muted small">Ohne Höhe rechnet die App mit einem runden Schlauch, mit Höhe mit einer Ellipse gleichen Umfangs.</p>`
+      <p class="muted small help-text">Ohne Höhe rechnet die App mit einem runden Schlauch, mit Höhe mit einer Ellipse gleichen Umfangs.</p>`
     : section === 'area' ? field('geometry.areaM2', 'Querschnittsfläche', g.areaM2, 'm²')
       : `<div class="two">${field('geometry.widthM', section === 'chamber' ? 'Breite' : 'Breite unten', g.widthM, 'm')}${section === 'chamber' ? '' : field('geometry.topWidthM', 'Breite oben (Schulter)', g.topWidthM, 'm')}</div>
         ${section === 'overfilled' ? field('geometry.wallHeightM', 'Wandhöhe', g.wallHeightM, 'm') : ''}
         ${field('geometry.crownM', 'Wölbung oben (optional)', g.crownM, 'cm', 'cm')}
-        <p class="muted small">Die Höhe wird an der Wand bzw. an der Schulter gemessen, die Wölbung kommt obendrauf.</p>`;
+        <p class="muted small help-text">Die Höhe wird an der Wand bzw. an der Schulter gemessen, die Wölbung kommt obendrauf.</p>`;
   return `<section class="card">
     <h2>Silomaße · ${esc(info.storageName)}</h2>
     ${info.prompt ? '<p class="message">Neu eingelagert: Ist das Silo jetzt länger oder höher? Dann hier die Maße anpassen.</p>' : '<p class="muted small">Die Maße gelten für alles, was jetzt im Silo liegt, und laufen aus, wenn es leer ist.</p>'}
@@ -91,7 +91,7 @@ export function renderSiloDims(draft, info) {
       <button class="secondary" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>` : ''}
       <div class="input"><span class="label">Angeschnitten wird</span><div class="segmented">${seg('silo-face', 'start', g.faceAt !== 'end', 'am Anfang (0 m)')}${seg('silo-face', 'end', g.faceAt === 'end', 'am Ende')}</div></div>
       <label class="input"><span class="label">Lagerdichte (optional)</span><span class="with-unit"><input data-bind="geometry.densityKgDmPerM3" data-type="number" type="text" inputmode="decimal" value="${num(g.densityKgDmPerM3)}"> kg TM/m³</span></label>
-      <p class="muted small">Leer: aus der eingelagerten Menge ÷ Volumen des ganzen Silos. Das stimmt nur, wenn das Silo voll eingelagert wurde; sonst die Dichte eintragen.</p>
+      <p class="muted small help-text">Leer: aus der eingelagerten Menge ÷ Volumen des ganzen Silos. Das stimmt nur, wenn das Silo voll eingelagert wurde; sonst die Dichte eintragen.</p>
       <label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
       <p class="muted small" id="silo-dims-result"></p>
     </div>

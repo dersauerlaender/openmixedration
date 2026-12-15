@@ -110,7 +110,7 @@ export function renderConsumptionCard(items) {
     </div>${actual}<div class="actions-row">${buttons}</div>`;
   };
   return `<section class="card"><h2>Ohne Futteraufnahme</h2>${items.map(row).join('')}
-    <p class="muted small">Heu, Einstreu und Lockfutter: Gewogenes zählt zur Futteraufnahme. Den übrigen Verbrauch rechnet die App aus den Ständen, die du einträgst.</p></section>`;
+    <p class="muted small help-text">Heu, Einstreu und Lockfutter: Gewogenes zählt zur Futteraufnahme. Den übrigen Verbrauch rechnet die App aus den Ständen, die du einträgst.</p></section>`;
 }
 
 /**
@@ -129,7 +129,7 @@ export function renderLevelForm(draft, info) {
           <select data-bind="batchId" data-rerender><option value="">wählen …</option>${info.batches.map((b) => `<option value="${esc(b.batchId)}" ${b.batchId === draft.batchId ? 'selected' : ''}>${esc(b.name)} · ${b.remainingCount} geschlossen</option>`).join('')}</select></label>
         <label class="input"><span class="label">Gewicht des Ballens</span>
           <span class="with-unit"><input data-bind="kgPerBale" data-type="number" type="text" inputmode="decimal" value="${num(draft.kgPerBale)}"> kg FM</span></label></div>
-       <p class="muted small">Der bisher offene Ballen gilt als leer, der neue als voll.</p>`
+       <p class="muted small help-text">Der bisher offene Ballen gilt als leer, der neue als voll.</p>`
     : draft.mode === 'fraction'
       ? `<div class="input"><span class="label">Wie viel ist vom offenen Ballen noch da?</span>
           <div class="segmented big">${[[0.75, '¾'], [0.5, '½'], [0.25, '¼'], [0, 'leer']].map(([f, t]) => `<button data-action="level-fraction" data-value="${f}" class="${draft.fraction === f ? 'on' : ''}">${t}</button>`).join('')}</div></div>`
@@ -168,7 +168,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
   };
   const rows = ranges.map((r) => row(r)).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
-    <details class="small"><summary>Wie wird gerechnet?</summary><p class="muted small">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></details></section>`;
+    <p class="muted small help-text">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></section>`;
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
@@ -265,7 +265,7 @@ export function renderBatchForm(draft, info) {
           <button data-action="batch-weighed" data-value="1" class="${draft.balesWeighed ? 'on' : ''}">gewogen</button></div>`;
   const tsField = `<label class="input"><span class="label">TS-Gehalt (optional)</span>
           <span class="with-unit"><input data-bind="dmPercent" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.dmPercent)}" placeholder="${feed ? num(feed.dmFraction * 100) : ''}"> %</span>
-          <span class="muted small">Ohne Angabe rechnet die Charge mit dem TS-Gehalt des Futtermittels.</span></label>`;
+          <span class="muted small help-text">Ohne Angabe rechnet die Charge mit dem TS-Gehalt des Futtermittels.</span></label>`;
   const extras = `${baleContext ? '' : baleFields}
         <div class="two">
           <label class="input"><span class="label">Preis je t FM (optional)</span>
@@ -273,7 +273,7 @@ export function renderBatchForm(draft, info) {
           <label class="input"><span class="label">Preis je t TM (optional)</span>
             <span class="with-unit"><input data-bind="pricePerTDm" data-type="number" data-rerender type="text" inputmode="decimal" value="${priceValue(draft.pricePerTDm, prices.dm)}" class="${priceClass(draft.pricePerTDm, prices.dm)}"> €/t</span></label>
         </div>
-        <p class="muted small">Eines der beiden Felder ausfüllen, das andere (grau) rechnet sich mit dem TS-Gehalt. Eigene Futtermittel: Vollkosten, Zukauf: Kaufpreis.</p>
+        <p class="muted small help-text">Eines der beiden Felder ausfüllen, das andere (grau) rechnet sich mit dem TS-Gehalt. Eigene Futtermittel: Vollkosten, Zukauf: Kaufpreis.</p>
         <label class="check"><input data-bind="priceProvisional" data-type="check" type="checkbox" ${draft.priceProvisional ? 'checked' : ''}> Preis vorläufig</label>
         ${info.suggestedPrice !== undefined ? `<p class="muted small">Vorschlag aus der letzten Charge: ${formatEuroPerT(info.suggestedPrice.value)} ${info.suggestedPrice.basis === 'dm' ? 'TM' : 'FM'}</p>` : ''}
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Fläche, Lieferant"></label>`;
@@ -292,10 +292,10 @@ export function renderBatchForm(draft, info) {
         <label class="input"><span class="label">Menge gesamt</span>
           <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="z. B. 450.000"> kg FM</span></label>
         ${tsField}
-        ${baleContext ? '<p class="muted small">Bei Ballen reichen zwei von Stückzahl, Gewicht je Stück und Menge; der dritte Wert rechnet sich selbst.</p>' : ''}
+        ${baleContext ? '<p class="muted small help-text">Bei Ballen reichen zwei von Stückzahl, Gewicht je Stück und Menge; der dritte Wert rechnet sich selbst.</p>' : ''}
         ${moreFields(extras, { key: 'batch', open: hasExtra })}
       </div>
-      <p class="muted small">Fütterungen buchen automatisch von der ältesten Charge ab.</p>
+      <p class="muted small help-text">Fütterungen buchen automatisch von der ältesten Charge ab.</p>
       ${actionBar({ ok: 'Einlagern', okAction: 'save-batch', cancel: 'Abbrechen' })}
     </section>`;
 }
@@ -346,14 +346,14 @@ export function renderBatchDetail(b, master, ui) {
     ? `<div class="form inline-form"><label class="input"><span class="label">Eingelagert am</span>
         <input id="stored-date" type="datetime-local" value="${esc(new Date(b.storedAt).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 16).replace(' ', 'T'))}"></label>
         ${actionBar({ ok: 'Datum speichern', okAction: 'save-stored-date', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}
-        <p class="muted small">Fütterungen und Verbräuche ab diesem Zeitpunkt buchen von dieser Charge ab, auch nachgetragene. Was davor verbraucht wurde, zählt als Altbestand, solange es noch keine frühere Charge gibt.</p></div>`
+        <p class="muted small help-text">Fütterungen und Verbräuche ab diesem Zeitpunkt buchen von dieser Charge ab, auch nachgetragene. Was davor verbraucht wurde, zählt als Altbestand, solange es noch keine frühere Charge gibt.</p></div>`
     : '';
   const move = ui.mode === 'move'
     ? `<div class="form inline-form">
         <div class="field"><span class="label">Umlagern nach</span>${chips((ui.storages ?? []).filter((x) => x.id !== b.storageId), 'move-to', ui.moveTo)}</div>
         <label class="input"><span class="label">Menge</span><span class="with-unit"><input id="move-kg" type="text" inputmode="decimal" value="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
         ${actionBar({ ok: 'Umlagern', okAction: 'save-move', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}
-        <p class="muted small">Die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis und TS-Gehalt.</p></div>`
+        <p class="muted small help-text">Die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis und TS-Gehalt.</p></div>`
     : '';
   return `
     <section class="card">
@@ -402,7 +402,7 @@ export function renderDiscardForm(draft, info) {
           <div class="segmented wrap">${DISCARD_REASONS.map((r) => `<button data-action="discard-reason" data-value="${esc(r)}" class="${draft.reason === r ? 'on' : ''}">${esc(r)}</button>`).join('')}</div></div>
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}"></label>
       </div>
-      <p class="muted small">Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert.</p>
+      <p class="muted small help-text">Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert.</p>
       ${actionBar({ ok: 'Verwurf buchen', okAction: 'save-discard', cancel: 'Abbrechen' })}
     </section>`;
 }
@@ -449,7 +449,7 @@ export function renderStorageForm(draft, info) {
           <span class="with-unit"><input data-bind="chamberWidthM" data-type="number" type="text" inputmode="decimal" value="${num(draft.chamberWidthM)}"> m</span></label>
         <label class="input"><span class="label">Wandhöhe</span>
           <span class="with-unit"><input data-bind="wallHeightM" data-type="number" type="text" inputmode="decimal" value="${num(draft.wallHeightM)}"> m</span></label>
-        <p class="muted small">Beides sind Vorschläge für die Silomaße. Länge, Höhen und Querschnitt gehören zum jeweiligen Silostock und werden unter Lager beim Silo eingetragen.</p>` : ''}
+        <p class="muted small help-text">Beides sind Vorschläge für die Silomaße. Länge, Höhen und Querschnitt gehören zum jeweiligen Silostock und werden unter Lager beim Silo eingetragen.</p>` : ''}
         `, { key: 'storage', open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM || draft.order === 'lifo' || (draft.withdrawal ?? (draft.mixed ? 'together' : 'separate')) !== 'separate') })}
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-storage', cancel: 'Abbrechen' })}

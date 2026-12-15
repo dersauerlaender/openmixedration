@@ -711,3 +711,12 @@ table.summary.detail td.num { white-space: normal; overflow-wrap: anywhere; }
 details.more-actions .page-actions { margin-top: 4px; }
 details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 .page-actions button.big { margin: 0; }
+
+/* ---------- Erklärungen hinter „?“ ---------- */
+.help-text { display: none; }
+.has-help { position: relative; }
+.has-help > h2:first-of-type, .has-help > .mini-head:first-of-type { padding-right: 44px; }
+.help-toggle { position: absolute; top: 12px; right: 12px; z-index: 2; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; font-size: 17px; font-weight: 700; line-height: 1; color: var(--muted); background: var(--surface); border: 1.5px solid var(--line); }
+.help-toggle.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.show-help .help-text { display: block; margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); font-size: 15px; }
+span.help-text { white-space: normal; }

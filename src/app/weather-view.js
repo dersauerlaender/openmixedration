@@ -18,7 +18,7 @@ export function renderWeatherCard(st) {
     : 'Aus';
   return `<section class="card">
     <h2>Wetter-Hinweise</h2>
-    <p class="muted small">Erinnert an eine TS-Prüfung bei wetteroffenen Silos, wenn es seit der letzten Fütterung viel geregnet hat oder viel verdunstet ist.</p>
+    <p class="muted small help-text">Erinnert an eine TS-Prüfung bei wetteroffenen Silos, wenn es seit der letzten Fütterung viel geregnet hat oder viel verdunstet ist.</p>
     <p class="small">${line}</p>
     <button class="secondary big" data-action="weather-open">Einrichten</button>
   </section>`;
@@ -59,7 +59,7 @@ export function renderWeatherSettings(draft, problems) {
     <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>
     <button class="secondary" data-action="weather-test" ${draft.test?.loading ? 'disabled' : ''}>${draft.test?.loading ? 'Frage ab …' : '🔎 Abfrage testen'}</button>
     ${renderTestResult(draft.test)}
-    <p class="muted small">An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.</p>` : ''}
+    <p class="muted small help-text">An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.</p>` : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
     ${actionBar({ ok: 'Speichern', okAction: 'weather-save', cancel: 'Abbrechen' })}
   </section>`;

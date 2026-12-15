@@ -25,7 +25,7 @@ export function renderWagonCard(rests) {
         <button class="secondary" data-action="wagon-store" data-source="${esc(w.sourceFeedingId)}">Ins Zwischenlager</button>
         <button class="secondary" data-action="wagon-discard" data-source="${esc(w.sourceFeedingId)}">Verwerfen</button>
       </div></div>`).join('')}
-    <p class="muted small">Beim Start einer neuen Beladung kannst du den Rest auch in die neue Mischung übernehmen.</p>
+    <p class="muted small help-text">Beim Start einer neuen Beladung kannst du den Rest auch in die neue Mischung übernehmen.</p>
   </section>`;
 }
 
@@ -90,7 +90,7 @@ function renderStoreForm(draft, info, w) {
         <input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}"></label>
       ${actionBar({ ok: 'Ins Zwischenlager bringen', okAction: 'wagon-save', cancel: 'Abbrechen' })}
     </div>
-    <p class="muted small">Der Rest behält seine Zusammensetzung und kann in einer Ration als Restbeladung (z. B. „Rest Laktierende“) eingesetzt werden. Weitere Zwischenlager legst du unter Lagerorte an (Art „Zwischenlager“).</p>
+    <p class="muted small help-text">Der Rest behält seine Zusammensetzung und kann in einer Ration als Restbeladung (z. B. „Rest Laktierende“) eingesetzt werden. Weitere Zwischenlager legst du unter Lagerorte an (Art „Zwischenlager“).</p>
   </section>`;
 }
 
@@ -108,6 +108,6 @@ export function renderStoredRests(lots, master) {
         <button class="secondary" data-action="wagon-unload" data-source="${esc(w.sourceFeedingId)}" data-storage="${esc(w.storageId ?? '')}">Bei Gruppe füttern</button>
         <button class="secondary" data-action="wagon-discard" data-source="${esc(w.sourceFeedingId)}" data-storage="${esc(w.storageId ?? '')}">Verwerfen</button>
       </div></div>`).join('')}
-    <p class="muted small">In einer Ration als Restbeladung eingesetzt, wird beim Laden zuerst der Rest im Wagen genommen, dann der älteste im Zwischenlager.</p>
+    <p class="muted small help-text">In einer Ration als Restbeladung eingesetzt, wird beim Laden zuerst der Rest im Wagen genommen, dann der älteste im Zwischenlager.</p>
   </section>`;
 }

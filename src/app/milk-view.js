@@ -29,7 +29,7 @@ export function renderMilk(draft, info) {
           <label class="input"><span class="label">Preis</span><span class="with-unit"><input data-bind="priceCt" data-type="number" type="text" inputmode="decimal" value="${num(draft.priceCt)}"> ct/kg</span></label>
         </div>
       </div>
-      <p class="muted small">Gesamtpreis mit allen Zuschlägen, kommt etwa 14 Tage nach Monatsende und lässt sich rückwirkend eintragen. Ein neuer Eintrag für denselben Monat ersetzt den alten. Fehlt ein Monat, rechnet die App vorläufig mit dem letzten bekannten Preis.</p>
+      <p class="muted small help-text">Gesamtpreis mit allen Zuschlägen, kommt etwa 14 Tage nach Monatsende und lässt sich rückwirkend eintragen. Ein neuer Eintrag für denselben Monat ersetzt den alten. Fehlt ein Monat, rechnet die App vorläufig mit dem letzten bekannten Preis.</p>
       ${actionBar({ ok: 'Preis eintragen', okAction: 'save-milk-price' })}
       ${info.prices.length ? `<div class="list">${info.prices.map((p) => `<div class="list-row"><span>${esc(monthLabel(p.month))}<br><span class="muted small">${esc(formatCt(p.ctPerKg))}</span></span>
         <button class="secondary" data-action="void-milk" data-id="${esc(p.eventId)}">Stornieren</button></div>`).join('')}</div>` : ''}
@@ -65,7 +65,7 @@ export function renderMilk(draft, info) {
           <span class="with-unit"><input data-bind="amount" data-type="number" type="text" inputmode="decimal" value="${num(draft.amount)}"> kg</span></label>
         <div class="segmented">${MILK_SOURCES.map((s) => `<button data-action="milk-source" data-value="${s.key}" class="${(draft.source ?? 'tanker') === s.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
       </div>
-      <p class="muted small">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig.</p>
+      <p class="muted small help-text">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig.</p>
       ${actionBar({ ok: 'Eintragen', okAction: 'save-milk', cancel: 'Abbrechen' })}
     </section>
     ${info.entries.length ? `<section class="card"><h2>Letzte Einträge</h2><div class="list">${info.entries.map(entry).join('')}</div></section>` : ''}

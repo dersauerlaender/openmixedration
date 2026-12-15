@@ -196,3 +196,11 @@ test('Verlauf: Ration als Kopf, Zeitpunkt in der Unterzeile', () => {
   assert.match(h, /<span class="h-main">Winterration<\/span>/);
   assert.match(h, /<span class="h-sub">[^<]*14\.12\.26/);
 });
+
+test('Erklärungen sind als Hilfetext markiert (erscheinen erst nach Tipp auf „?“), Werte bleiben sichtbar', () => {
+  const feed = renderFeedForm({ stockTracked: true }, { isNew: true, problems: [], usedIn: [] });
+  assert.match(feed, /<span class="muted small help-text">Für Heu, Einstreu, Lockfutter\./);
+  const q = renderTroughQuestion({}, { groupName: 'Kühe', previousAt: '2026-12-14T05:00:00Z', fedFmKg: 3645, leftLastTime: false, temporaryStorages: [], targets: [], problems: [] });
+  assert.match(q, /help-text">Stunden ohne Futter/);
+  assert.match(q, /<p class="muted small">Gefüttert /); // Wert mit Grenze bleibt sichtbar
+});

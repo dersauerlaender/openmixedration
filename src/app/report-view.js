@@ -57,7 +57,7 @@ export function renderReport(r, ui) {
         <div class="tile"><span class="label">verfüttert FM</span><strong>${formatStock(r.totals.fmKg)}</strong></div>
         <div class="tile"><span class="label">verfüttert TM</span><strong>${formatStock(r.totals.dmKg)}</strong></div>
       </div>
-      <p class="muted small">Vorgelegt heißt: inklusive Restfutter-Zuschlag. „Gefressen“ zieht erfasste Futterreste ab (im Trog gelassene zählen zur nächsten Fütterung). Tiertage = Tierzahl × Stunden ÷ 24.</p>
+      <p class="muted small help-text">Vorgelegt heißt: inklusive Restfutter-Zuschlag. „Gefressen“ zieht erfasste Futterreste ab (im Trog gelassene zählen zur nächsten Fütterung). Tiertage = Tierzahl × Stunden ÷ 24.</p>
       ${r.dmAdjusted ? '<p class="message small">TM teils mit rückwirkend gültigen TS-Messungen gerechnet. Die gespeicherten Fütterungen und ihre Abweichungen bleiben unverändert.</p>' : ''}
     </section>`;
 
@@ -136,7 +136,7 @@ export function renderReport(r, ui) {
       ${c.provisional ? '<p class="message small">Enthält vorläufige Preise.</p>' : ''}
       ${Object.keys(c.estimated).length ? `<p class="muted small">Geschätzter Preis (letzte Charge mit Preis) für: ${kgList(c.estimated)}.</p>` : ''}
       ${Object.keys(c.unpriced).length ? `<p class="message small">Ohne Preis: ${kgList(c.unpriced)}.</p>` : ''}
-      <p class="muted small">Vorgelegte Menge × aktueller Preis der Charge (€/t FM). Ändert man einen Preis in der Charge, rechnen sich die Kosten neu. Weide ohne Kosten.</p>
+      <p class="muted small help-text">Vorgelegte Menge × aktueller Preis der Charge (€/t FM). Ändert man einen Preis in der Charge, rechnen sich die Kosten neu. Weide ohne Kosten.</p>
     </section>` : '';
 
   // IOFC: Milcherlös − Futterkosten, je laktierender Gruppe und für die Herde
@@ -165,7 +165,7 @@ export function renderReport(r, ui) {
         <div class="tile"><span class="label">Milcherlös</span><strong>${formatEuro(io.herd.revenueEur)}</strong></div>
         <div class="tile"><span class="label">Futterkosten Herde</span><strong>${formatEuro(io.herd.feedEur)}</strong></div>
       </div>
-      <p class="muted small">Herde: Milcherlös aller laktierenden Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.</p>`}
+      <p class="muted small help-text">Herde: Milcherlös aller laktierenden Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.</p>`}
       <table class="summary compact">
         <thead><tr><th>Gruppe</th><th class="num">je Kuh und Tag</th><th class="num">IOFC</th><th class="num">Milch</th></tr></thead>
         <tbody>${ioGroups.map(([gid, g]) => `<tr><td>${esc(gName(gid))}${g.provisional ? '<br><span class="muted small">vorläufig</span>' : ''}</td><td class="num">${perDay(g.perCowDayEur)}</td><td class="num">${g.iofcEur === null ? '–' : formatEuro(g.iofcEur)}</td><td class="num">${formatKg(g.milkKg)}</td></tr>`).join('')}</tbody>
@@ -209,7 +209,7 @@ export function renderReport(r, ui) {
         <tbody>${Object.entries(a.byFeed).sort(([, x], [, y]) => y.meanAbsDeviation - x.meanAbsDeviation)
           .map(([feedId, d]) => `<tr><td>${esc(r.byFeed[feedId]?.name ?? feedId)}</td><td class="num">${devBadge(d.meanAbsDeviation, false)}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="muted small">Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %.</p>
+      <p class="muted small help-text">Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %.</p>
     </section>` : '';
 
   // Verluste
@@ -226,7 +226,7 @@ export function renderReport(r, ui) {
       ${Object.keys(l.byReason).length ? `<p class="small">${Object.entries(l.byReason).map(([reason, kg]) => `${esc(reason)}: ${formatStock(kg)}`).join(' · ')}</p>` : ''}
       <table class="summary"><thead><tr><th>Futtermittel</th><th class="num">Verwurf</th><th class="num">Inventur</th></tr></thead>
         <tbody>${lossFeeds.map(([feedId, x]) => `<tr><td>${esc(r.byFeed[feedId]?.name ?? ui.feedNames?.[feedId] ?? feedId)}</td><td class="num">${formatStock(x.discardFmKg)}</td><td class="num">${x.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(x.inventoryDiffFmKg)}</td></tr>`).join('')}</tbody></table>
-      <p class="muted small">Inventurdifferenz: gezählt minus berechnet. Negativ heißt, es war weniger da als gerechnet.</p>
+      <p class="muted small help-text">Inventurdifferenz: gezählt minus berechnet. Negativ heißt, es war weniger da als gerechnet.</p>
     </section>` : '';
 
   return controls + overview + costCard + iofcCard + chart + feedTable + extrasCard + accuracy + losses;

@@ -52,7 +52,7 @@ export function renderDmForm(draft, info) {
           <select data-bind="feedId" data-rerender><option value="">wählen …</option>${ordered.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
         ${info.current !== undefined ? `<p class="muted small">Bisher: TS ${formatPercent(info.current)}</p>` : ''}
         <div class="input"><span class="label">Verfahren</span><div class="segmented pairs">${seg}</div></div>
-        <p class="muted small">${esc(HELP[/** @type {keyof typeof HELP} */ (draft.method)] ?? '')}</p>
+        <p class="muted small help-text">${esc(HELP[/** @type {keyof typeof HELP} */ (draft.method)] ?? '')}</p>
         ${exposed.length ? `<p class="muted small">Liegt wetteroffen: ${esc(exposed.join(', '))}</p>` : ''}
         ${estimate
           ? `<label class="input"><span class="label">Geschätzter TS-Gehalt</span><span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.dmPercent)}"> %</span></label>
@@ -66,7 +66,7 @@ export function renderDmForm(draft, info) {
               <label class="input"><span class="label">nass</span><span class="with-unit"><input data-bind="wetG" data-type="number" type="text" inputmode="decimal" value="${num(draft.wetG)}"> g</span></label>
               <label class="input"><span class="label">trocken</span><span class="with-unit"><input data-bind="dryG" data-type="number" type="text" inputmode="decimal" value="${num(draft.dryG)}"> g</span></label>
             </div>
-            <p class="muted small">Mit Schale: alle Gewichte inklusive Schale eintragen, die Schale wird abgezogen.</p>`}
+            <p class="muted small help-text">Mit Schale: alle Gewichte inklusive Schale eintragen, die Schale wird abgezogen.</p>`}
         <div class="dm-result" id="dm-result">${info.result}</div>
         <div class="two">
           <label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
@@ -76,7 +76,7 @@ export function renderDmForm(draft, info) {
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Anschnitt Mitte"></label>
       </div>
       ${actionBar({ ok: estimate ? 'Schätzung speichern' : 'Messung speichern', okAction: 'save-dm', cancel: 'Abbrechen' })}
-      <p class="muted small">Die Messung wird zum aktuellen TS-Gehalt des Futtermittels für künftige Fütterungen. Gespeicherte Fütterungen behalten ihren Wert, außer „rückwirkend“ ist angekreuzt – dann gilt die Messung in den Auswertungen.</p>
+      <p class="muted small help-text">Die Messung wird zum aktuellen TS-Gehalt des Futtermittels für künftige Fütterungen. Gespeicherte Fütterungen behalten ihren Wert, außer „rückwirkend“ ist angekreuzt – dann gilt die Messung in den Auswertungen.</p>
     </section>`;
 }
 
@@ -101,7 +101,7 @@ function renderMixDmForm(draft, info) {
             <select data-bind="feedingId" data-rerender>${options.map((o) => `<option value="${esc(o.id)}" ${o.id === draft.feedingId ? 'selected' : ''}>${esc(`${o.groupName} · ${when(o.at)} · berechnet ${formatPercent(o.computed)}`)}</option>`).join('')}</select></label>`
           : '<p class="message">Keine Fütterung mit Mischwagen in den letzten 7 Tagen.</p>'}
         <div class="input"><span class="label">Verfahren</span><div class="segmented pairs">${seg}</div></div>
-        <p class="muted small">${esc(HELP[/** @type {keyof typeof HELP} */ (draft.method)] ?? '')} Probe aus mehreren Stellen am Futtertisch nehmen.</p>
+        <p class="muted small help-text">${esc(HELP[/** @type {keyof typeof HELP} */ (draft.method)] ?? '')} Probe aus mehreren Stellen am Futtertisch nehmen.</p>
         ${lab
           ? `<label class="input"><span class="label">TS-Gehalt</span><span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.dmPercent)}"> %</span></label>`
           : `<div class="three">
@@ -117,7 +117,7 @@ function renderMixDmForm(draft, info) {
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Probe von 5 Stellen am Futtertisch"></label>
       </div>
       ${actionBar({ ok: 'Messung speichern', okAction: 'save-dm', cancel: 'Abbrechen', disabled: !options.length })}
-      <p class="muted small">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Grenzwerte), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
+      <p class="muted small help-text">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Grenzwerte), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
     </section>`;
 }
 

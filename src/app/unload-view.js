@@ -169,5 +169,5 @@ export function renderReserves(candidates, enabled) {
     ${candidates.map((r) => `<div class="cogroup ${enabled.includes(r.groupId) ? 'on' : ''}">
       <label class="check"><input type="checkbox" data-reserve="${esc(r.groupId)}" ${enabled.includes(r.groupId) ? 'checked' : ''}> ${esc(r.groupName)} <span class="hint">· ${formatTarget(r.fmKg, SCALE_STEP)} Restbeladung</span></label>
     </div>`).join('')}
-    <p class="muted small">Wird mitgeladen und bleibt beim Entladen im Wagen, für die nächste Beladung dieser Gruppe.</p></div>`;
+    <p class="muted small help-text">Wird mitgeladen und bleibt beim Entladen im Wagen, für die nächste Beladung dieser Gruppe.</p></div>`;
 }
