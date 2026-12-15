@@ -93,7 +93,7 @@ export function renderFeedForm(feed, info) {
             <option value="bales" ${/** @type {any} */ (feed).consumption?.input === 'bales' ? 'selected' : ''}>Ballen (neu geöffnet, Stand)</option>
             <option value="amount" ${/** @type {any} */ (feed).consumption?.input === 'amount' ? 'selected' : ''}>Menge (Stand in kg, leer)</option>
           </select>
-          <span class="muted small">Für Heu, Einstreu, Lockfutter: zählt nicht zur Futteraufnahme. Der Bestand folgt den eingegebenen Ständen; gewogene Mengen in einer Ration buchen nicht vom Lager ab.</span></label>
+          <span class="muted small">Für Heu, Einstreu, Lockfutter. Gewogene Fütterungen zählen zur Futteraufnahme und buchen vom offenen Ballen ab; den übrigen Verbrauch rechnet die App aus den eingegebenen Ständen.</span></label>
         <label class="input"><span class="label">Startschätzung (optional, bei Verbrauch ohne Futteraufnahme)</span>
           <span class="with-unit"><input name="consumptionPerDay" type="text" inputmode="decimal" value="${inputNumber(/** @type {any} */ (feed).consumption?.perDayFmKg)}" placeholder="–" style="max-width:100px"> kg FM je Tag</span></label>
         <label class="input"><span class="label">Reichweite zusammen mit (optional)</span>

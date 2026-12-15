@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.77.0', date: '2026-12-15', items: [
+    'Heu, Einstreu und Lockfutter lassen sich wieder vorlegen und als Zufütterung planen. Fütterungen buchen sie wieder ab.',
+  ] },
   { version: '0.76.2', date: '2026-12-12', items: [
     'War der Trog früher leer, rechnen jetzt alle Stellen gleich mit den Stunden, in denen gefressen wurde: Auswertung, Futterkosten je Tier und Tag, freie Analyse und die Fütterung im Verlauf („20 h gefressen (von 24 h)“).',
   ] },

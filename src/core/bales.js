@@ -92,8 +92,6 @@ export function freeFeedOptions(stock, master, baleStats) {
     const mode = withdrawalMode(master.storage[b.storageId]);
     if (mode === 'together' || counted(b) || (mode === 'sequential' && first(b.storageId)?.id !== b.id)) continue;
     const feed = master.feed[b.feedId];
-    // Verbrauch ohne Futteraufnahme: nicht vorlegen, der Bestand folgt den Ständen
-    if (levelTracked(feed)) continue;
     out.push({ key: b.id, kind: 'batch', batchId: b.id, feedId: b.feedId, name: feed?.name ?? '', storageName: master.storage[b.storageId]?.name ?? '',
       storedAt: b.storedAt, remainingFmKg: b.remainingFmKg, dmFraction: b.dmFraction ?? feed?.dmFraction ?? 0 });
   }

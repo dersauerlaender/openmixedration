@@ -426,7 +426,7 @@ test('Vorlage mit Ballen und kg: gültig, Mischlager mit Anteilen, Chargen nur w
   close(p.totals.actualFmKg, 700);
 });
 
-test('Verbrauch ohne Futteraufnahme: nicht in „Weiteres Futter“, keine Ballenzahl-Frage nach der Beladung', () => {
+test('Verbrauch ohne Futteraufnahme: wählbar in „Weiteres Futter“, aber keine Ballenzahl-Frage nach der Beladung', () => {
   const straw = { ...feeds, stroh: { id: 'stroh', name: 'Stroh', dmFraction: 0.86, consumption: { input: 'bales' } } };
   const master = { feed: straw, storage: { silo: { id: 'silo', name: 'Halle', kind: 'bunker' }, ballen: { id: 'ballen', name: 'Ballenlager', kind: 'bales' } } };
   const events = [
@@ -435,7 +435,7 @@ test('Verbrauch ohne Futteraufnahme: nicht in „Weiteres Futter“, keine Balle
     ev(EVENT_TYPES.batchStored, { feedId: 'stroh', storageId: 'ballen', fmKg: 3000, count: 10 }, at(1)),
   ];
   const stock = computeStock(events, { feeds: straw, storages: master.storage, asOf: at(2) });
-  assert.deepEqual(freeFeedOptions(stock, master, baleBatchStats(events)).map((o) => o.feedId), ['g4']);
+  assert.deepEqual(freeFeedOptions(stock, master, baleBatchStats(events)).map((o) => o.feedId).sort(), ['g4', 'stroh']);
   const payload = { items: [{ itemId: 'i', feedId: 'stroh' }], steps: [{ kind: 'load', itemId: 'i', readings: [{ fmKg: 300 }] }] };
   assert.equal(baleBatchesOfFeeding(payload, baleBatchStats(events), stock, straw).length, 0);
   assert.equal(baleBatchesOfFeeding(payload, baleBatchStats(events), stock).length, 1);

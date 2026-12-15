@@ -59,8 +59,8 @@ export function feedingConsumption(payload) {
 }
 
 /**
- * Verbrauch ohne Futteraufnahme (Heu, Einstreu, Lockfutter): Bestand folgt eingegebenen Ständen, Fütterungen buchen
- * nicht ab (gewogene Mengen zählen trotzdem zur Futteraufnahme).
+ * Verbrauch ohne Futteraufnahme (Heu, Einstreu, Lockfutter): gewogene Fütterungen zählen zur Futteraufnahme und buchen
+ * ab (ab dem ersten Stand vom offenen Ballen bzw. Stand); den übrigen Verbrauch rechnet die App aus den Ständen.
  * @param {any} feed
  */
 export const levelTracked = (feed) => !!feed?.consumption && feed.stockTracked !== false;
@@ -286,7 +286,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       const excluded = p.excludedBatchIds?.length ? new Set(/** @type {string[]} */ (p.excludedBatchIds)) : NO_EXCLUSIONS;
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
-        if (feedId.startsWith('@rest:') || fmKg <= EPS || levelTracked(feeds[feedId])) continue;
+        if (feedId.startsWith('@rest:') || fmKg <= EPS) continue;
         // Ohne Lagerführung: kein Bestand, aber für die Kosten sichtbar („ohne Preis“)
         if (!tracked(feedId)) { logCost(feedId, null, fmKg, e.occurredAt); continue; }
         // Mischsilo: nach den mit der Fütterung gespeicherten Anteilen auf die Futtermittel des Silos verteilen,
@@ -296,7 +296,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         if (storageId && mix?.length) {
           for (const c of mix) {
             const kg = fmKg * c.share;
-            if (kg <= EPS || levelTracked(feeds[c.feedId])) continue;
+            if (kg <= EPS) continue;
             if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt); continue; }
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName });
             const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);

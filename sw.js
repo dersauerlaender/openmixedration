@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.76.2';
+const VERSION = 'omr-shell-0.77.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -34,7 +34,7 @@ const HASHES = {
   'src/app/store.js': '29b2223d854e0dee',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
   'src/app/home.js': '49b2d6c26dc6f465',
-  'src/app/masterdata-view.js': '43dc1a9c4ff2684a',
+  'src/app/masterdata-view.js': 'e2f04fa39a284bf2',
   'src/app/ration-view.js': '0896e772037a8387',
   'src/core/index.js': 'a8b76b329729100c',
   'src/core/units.js': 'ebd845e947c3d5a6',
@@ -45,9 +45,9 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': 'e2faea31ad797f30',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '78719d393b8ebea5',
+  'src/app/version.js': '6bfceaff453b5892',
   'src/app/shell.js': '78963f9442455867',
-  'src/core/stock.js': 'df5bfb23a606bc93',
+  'src/core/stock.js': '72a4aa5a398a1e95',
   'src/app/stock-view.js': 'f021f2ba3b7ddadb',
   'src/core/reports.js': '404afa18643a7323',
   'src/app/report-view.js': '04d97ae9f5a64d4e',
@@ -66,11 +66,11 @@ const HASHES = {
   'src/app/bar.js': 'd077766a00318657',
   'src/core/wagon.js': 'a9b6a49d83a8ee12',
   'src/app/wagon-view.js': '4494ca79c88b8618',
-  'src/core/bales.js': 'ecce2ad7364a4e9e',
+  'src/core/bales.js': 'ec609d75671db98a',
   'src/app/bale-view.js': '815e3392e464b8e2',
   'src/core/foldersync.js': '489df83e892ba7b2',
   'src/app/folder-sync.js': 'dddfb2b772e884b3',
-  'src/core/supplements.js': 'b0638cb5f9a89dbc',
+  'src/core/supplements.js': '2843e2beb6350878',
   'src/app/supplement-view.js': '3fde8088a285c9e2',
   'src/core/compensation.js': '950edd2870114b4b',
   'src/core/setup.js': '37ab1788561c8518',
@@ -86,7 +86,7 @@ const HASHES = {
   'src/app/folder-actions.js': '3dd7e7cfd850a564',
   'src/app/sync-actions.js': 'de5bbb595458da9d',
   'src/app/feeding-actions.js': 'f252debb39247606',
-  'src/app/bale-actions.js': 'dea98828c5bb9064',
+  'src/app/bale-actions.js': '1ae03fc29b00839b',
   'src/app/wagon-actions.js': 'e3bd288f65ab719c',
   'src/app/journal-actions.js': '7645e29977366f99',
   'src/core/trough.js': '417e871f4c98ab37',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '19a5b3fff061dbca',
   'src/app/analysis-actions.js': 'afd2dcac25280a65',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '96dce2b1fceb2883',
+  'src/app/changelog.js': '53485aee6ed304ed',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '3759685748a28cda',
   'src/core/thresholds.js': '1b4c9d869131d846',
