@@ -67,6 +67,7 @@ export const DISCARD_QUICK = [10, 25, 50, 100];
 /** @param {string[]} problems */
 const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
 /** @param {number|undefined} x */
+export const inputNum = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
 
 /** Name einer Charge @param {any} b @param {MasterData} master */
@@ -246,6 +247,9 @@ export function renderBatchForm(draft, info) {
   const feed = info.master.feed[draft.feedId];
   const dmFraction = Number.isFinite(draft.dmPercent) ? draft.dmPercent / 100 : undefined;
   const prices = batchPrices({ pricePerT: draft.pricePerT, pricePerTDm: draft.pricePerTDm, dmFraction }, feed);
+  // Preis je t FM / je t TM: das eingegebene Feld zeigt den Entwurf, das andere den berechneten Wert (grau)
+  const priceValue = (/** @type {any} */ entered, /** @type {any} */ calc) => (Number.isFinite(entered) ? inputNum(entered) : inputNum(calc));
+  const priceClass = (/** @type {any} */ entered, /** @type {any} */ calc) => (!Number.isFinite(entered) && Number.isFinite(calc) ? 'computed' : '');
   const storage = /** @type {any} */ (info.master.storage[draft.storageId]);
   // Ballenfelder gehören nur dann in den Hauptteil, wenn es um Ballen geht; sonst unter „Weitere Angaben“
   const baleContext = storage?.kind === 'bales' || /** @type {any} */ (feed)?.consumption?.input === 'bales';
@@ -258,21 +262,21 @@ export function renderBatchForm(draft, info) {
         <div class="segmented">
           <button data-action="batch-weighed" data-value="0" class="${draft.balesWeighed ? '' : 'on'}">Gewicht geschätzt</button>
           <button data-action="batch-weighed" data-value="1" class="${draft.balesWeighed ? 'on' : ''}">gewogen</button></div>`;
+  const tsField = `<label class="input"><span class="label">TS-Gehalt (optional)</span>
+          <span class="with-unit"><input data-bind="dmPercent" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.dmPercent)}" placeholder="${feed ? num(feed.dmFraction * 100) : ''}"> %</span>
+          <span class="muted small">Ohne Angabe rechnet die Charge mit dem TS-Gehalt des Futtermittels.</span></label>`;
   const extras = `${baleContext ? '' : baleFields}
-        <label class="input"><span class="label">TS-Gehalt (optional)</span>
-          <span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.dmPercent)}" placeholder="${feed ? num(feed.dmFraction * 100) : ''}"> %</span>
-          <span class="muted small">Ohne Angabe rechnet die Charge mit dem TS-Gehalt des Futtermittels.</span></label>
         <div class="two">
           <label class="input"><span class="label">Preis je t FM (optional)</span>
-            <span class="with-unit"><input data-bind="pricePerT" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.pricePerT)}" placeholder="${num(prices.fm)}"> €/t</span></label>
+            <span class="with-unit"><input data-bind="pricePerT" data-type="number" data-rerender type="text" inputmode="decimal" value="${priceValue(draft.pricePerT, prices.fm)}" class="${priceClass(draft.pricePerT, prices.fm)}"> €/t</span></label>
           <label class="input"><span class="label">Preis je t TM (optional)</span>
-            <span class="with-unit"><input data-bind="pricePerTDm" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.pricePerTDm)}" placeholder="${num(prices.dm)}"> €/t</span></label>
+            <span class="with-unit"><input data-bind="pricePerTDm" data-type="number" data-rerender type="text" inputmode="decimal" value="${priceValue(draft.pricePerTDm, prices.dm)}" class="${priceClass(draft.pricePerTDm, prices.dm)}"> €/t</span></label>
         </div>
-        <p class="muted small">Eines der beiden Felder ausfüllen, das andere rechnet sich mit dem TS-Gehalt. Eigene Futtermittel: Vollkosten, Zukauf: Kaufpreis.</p>
+        <p class="muted small">Eines der beiden Felder ausfüllen, das andere (grau) rechnet sich mit dem TS-Gehalt. Eigene Futtermittel: Vollkosten, Zukauf: Kaufpreis.</p>
         <label class="check"><input data-bind="priceProvisional" data-type="check" type="checkbox" ${draft.priceProvisional ? 'checked' : ''}> Preis vorläufig</label>
         ${info.suggestedPrice !== undefined ? `<p class="muted small">Vorschlag aus der letzten Charge: ${formatEuroPerT(info.suggestedPrice.value)} ${info.suggestedPrice.basis === 'dm' ? 'TM' : 'FM'}</p>` : ''}
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Fläche, Lieferant"></label>`;
-  const hasExtra = [draft.dmPercent, draft.pricePerT, draft.pricePerTDm, draft.count, draft.kgPerBale].some((x) => Number.isFinite(x)) || !!draft.note || !!draft.priceProvisional || info.suggestedPrice !== undefined;
+  const hasExtra = [draft.pricePerT, draft.pricePerTDm, draft.count, draft.kgPerBale].some((x) => Number.isFinite(x)) || !!draft.note || !!draft.priceProvisional || info.suggestedPrice !== undefined;
   return `
     <section class="card">
       <h2>Charge einlagern</h2>
@@ -286,6 +290,7 @@ export function renderBatchForm(draft, info) {
         ${baleContext ? baleFields : ''}
         <label class="input"><span class="label">Menge gesamt</span>
           <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="z. B. 450.000"> kg FM</span></label>
+        ${tsField}
         ${baleContext ? '<p class="muted small">Bei Ballen reichen zwei von Stückzahl, Gewicht je Stück und Menge; der dritte Wert rechnet sich selbst.</p>' : ''}
         ${moreFields(extras, { open: hasExtra })}
       </div>

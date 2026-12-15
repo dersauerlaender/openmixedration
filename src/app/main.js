@@ -183,7 +183,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, al
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
-import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1971,14 +1971,12 @@ app.addEventListener('input', (ev) => {
   const v = /** @type {any} */ (state.view);
   if (!v?.draft || !el.dataset.bind) return;
   setPath(v.draft, el.dataset.bind, boundValue(el));
-  // Preis je t FM oder je t TM: das andere Feld leert sich, die Anzeige rechnet es aus
-  if (v.kind === 'batch-new' && (el.dataset.bind === 'pricePerT' || el.dataset.bind === 'pricePerTDm')) {
+  // Preis je t FM oder je t TM: das andere Feld folgt berechnet (nicht im Entwurf); gilt auch bei geändertem TS-Gehalt
+  if (v.kind === 'batch-new' && (el.dataset.bind === 'pricePerT' || el.dataset.bind === 'pricePerTDm' || el.dataset.bind === 'dmPercent')) {
     const other = el.dataset.bind === 'pricePerT' ? 'pricePerTDm' : 'pricePerT';
-    if (Number.isFinite(v.draft[el.dataset.bind])) {
-      v.draft[other] = undefined;
-      const otherEl = /** @type {HTMLInputElement|null} */ (document.querySelector(`[data-bind="${other}"]`));
-      if (otherEl) otherEl.value = '';
-    }
+    if (el.dataset.bind !== 'dmPercent' && Number.isFinite(v.draft[el.dataset.bind])) v.draft[other] = undefined;
+    el.classList.remove('computed'); // das getippte Feld ist jetzt eine Eingabe, kein berechneter Wert mehr
+    syncBatchPriceFields(v.draft);
   }
   // Ballen einlagern: Anzahl, Menge und Gewicht je Ballen ergänzen sich gegenseitig (rechnet der Kern)
   if (v.kind === 'batch-new' && ['count', 'fmKg', 'kgPerBale'].includes(el.dataset.bind)) {

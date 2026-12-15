@@ -285,6 +285,13 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.evaluate("(() => { const el = document.querySelector('[data-bind=feedId]'); el.value = [...el.options].find((o) => o.text.includes('Heu Test')).value; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await page.evaluate("(() => { const el = document.querySelector('[data-bind=storageId]'); el.value = 's-halle'; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await fill('[data-bind=fmKg]', '2000');
+    // Preis je t FM und je t TM hängen zusammen: Eingabe in einem Feld füllt das andere berechnet (Heu Test: TS 86 %)
+    await fill('[data-bind=pricePerT]', '86');
+    assert.equal(await page.evaluate("document.querySelector('[data-bind=pricePerTDm]').value"), '100');
+    await fill('[data-bind=pricePerTDm]', '200');
+    assert.equal(await page.evaluate("document.querySelector('[data-bind=pricePerT]').value"), '172');
+    await fill('[data-bind=pricePerTDm]', '');
+    assert.equal(await page.evaluate("document.querySelector('[data-bind=pricePerT]').value"), '');
     await page.click('[data-action=save-batch]');
     await page.click('[data-action=confirm-withdrawal]');
     await page.waitFor("document.body.innerText.includes('Heu Test eingelagert.')", 'Charge im Lager');

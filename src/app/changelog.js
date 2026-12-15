@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.3', date: '2026-12-15', items: [
+    'Charge einlagern: Preis je t FM und je t TM bedingen sich gegenseitig. Was man in einem Feld eingibt, steht im anderen als berechneter Wert (grau). Der TS-Gehalt steht wieder in der Hauptmaske.',
+  ] },
   { version: '0.83.2', date: '2026-12-15', items: [
     'Charge einlagern: Oben stehen nur noch Futtermittel, Lagerort, Datum und Menge. TS-Gehalt, Preis und Notiz stehen unter „Weitere Angaben“ (öffnet sich, wenn dort schon etwas steht). Stückzahl und Gewicht je Stück erscheinen oben nur bei Ballenlager oder Ballen-Futtermittel. Neu: „Abbrechen“ neben „Einlagern“.',
   ] },

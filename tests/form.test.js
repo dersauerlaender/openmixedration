@@ -65,4 +65,10 @@ test('Charge einlagern: Ballenfelder nur bei Ballenlager oder Ballen-Futtermitte
   assert.match(silo, /<details class="extras more-fields"><summary>/);
   assert.match(silo, /data-action="back">Abbrechen/);
   assert.match(renderBatchForm({ feedId: 'f2', storageId: 's2', pricePerT: 30 }, info), /<details class="extras more-fields" open>/);
+  // TS-Gehalt steht im Hauptteil, nicht unter „Weitere Angaben“
+  assert.ok(mainPart(silo).includes('data-bind="dmPercent"'));
+  // Preis je t FM eingegeben: TM-Feld zeigt den berechneten Wert (grau), das FM-Feld nicht
+  const priced = renderBatchForm({ feedId: 'f1', storageId: 's2', pricePerT: 86 }, info);
+  assert.match(priced, /data-bind="pricePerTDm"[^>]*value="100" class="computed"/);
+  assert.match(priced, /data-bind="pricePerT"[^>]*value="86" class=""/);
 });

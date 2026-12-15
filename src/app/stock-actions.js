@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -9,12 +9,32 @@ import { commitMasterData, saveMasterData } from './masterdata-actions.js';
 import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 import { baleStats } from './bale-actions.js';
+import { inputNum } from './stock-view.js';
 
 /** @param {string} [feedId] */
 export function newBatchDraft(feedId) {
   const storages = activeEntities(state.master.storage);
   const suggested = feedId ? suggestBatchPrice(state.events, feedId) : undefined;
   return { feedId: feedId ?? '', storageId: storages.length === 1 ? storages[0].id : '', date: todayLocal(), ...suggestedPriceFields(suggested), priceProvisional: suggested !== undefined };
+}
+
+/**
+ * Preis je t FM und je t TM hängen über den TS-Gehalt zusammen: Das zuletzt eingegebene Feld gilt, das andere
+ * zeigt den berechneten Wert (nur im Feld, nicht im Entwurf). Rechnet der Kern (batchPrices).
+ * @param {any} draft Entwurf der neuen Charge
+ */
+export function syncBatchPriceFields(draft) {
+  const feed = state.master.feed[draft.feedId];
+  const dmFraction = Number.isFinite(draft.dmPercent) ? draft.dmPercent / 100 : undefined;
+  const prices = batchPrices({ pricePerT: draft.pricePerT, pricePerTDm: draft.pricePerTDm, dmFraction }, feed);
+  const calc = prices.basis === 'dm' ? 'pricePerT' : prices.basis === 'fm' ? 'pricePerTDm' : undefined;
+  for (const key of ['pricePerT', 'pricePerTDm']) {
+    const el = /** @type {HTMLInputElement|null} */ (document.querySelector(`[data-bind="${key}"]`));
+    if (!el) continue;
+    if (key === calc) { el.value = inputNum(prices[key === 'pricePerT' ? 'fm' : 'dm']); el.classList.toggle('computed', el.value !== ''); }
+    else if (el.classList.contains('computed')) { el.value = ''; el.classList.remove('computed'); } // war berechnet, jetzt ohne Quelle
+    // das gerade getippte Feld bleibt unangetastet
+  }
 }
 
 /** Vorgeschlagenen Preis in die Eingabefelder (FM oder TM) legen @param {ReturnType<typeof suggestBatchPrice>} s */
