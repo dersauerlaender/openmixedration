@@ -29,14 +29,22 @@ export async function launchChrome(chromePath) {
   const dir = mkdtempSync(join(tmpdir(), 'omr-chrome-'));
   const proc = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-component-update', '--disable-sync', `--user-data-dir=${dir}`, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
+  // Chrome schreibt den Port in diese Datei; unter Last kann das dauern, und die Datei kann kurz halb geschrieben sein
   const portFile = join(dir, 'DevToolsActivePort');
-  for (let i = 0; i < 150 && !existsSync(portFile); i++) await sleep(100);
-  if (!existsSync(portFile)) { proc.kill(); throw new Error('Chrome ist nicht gestartet'); }
-  const port = readFileSync(portFile, 'utf8').split('\n')[0];
+  const readPort = () => { try { const [p, path] = readFileSync(portFile, 'utf8').split('\n'); return p && path ? p : ''; } catch { return ''; } };
+  let port = '';
+  for (let i = 0; i < 300 && !(port = readPort()); i++) await sleep(100);
+  if (!port) { proc.kill(); throw new Error('Chrome ist nicht gestartet (kein DevTools-Port nach 30 s)'); }
+  // Auf den ersten Tab warten; jeder Versuch ohne Tab wartet (früher lief die Schleife ohne Pause durch und gab zu früh auf)
+  /** @type {any} */
   let target;
-  for (let i = 0; i < 50 && !target; i++) {
-    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((/** @type {any} */ t) => t.type === 'page'); } catch { await sleep(100); }
+  for (let i = 0; i < 150 && !target; i++) {
+    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((/** @type {any} */ t) => t.type === 'page'); } catch { /* noch nicht bereit */ }
+    if (!target) await sleep(100);
   }
+  // Notfalls selbst einen Tab öffnen
+  if (!target) { try { target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(); } catch { /* unten Fehler */ } }
+  if (!target?.webSocketDebuggerUrl) { proc.kill(); throw new Error('Chrome hat keinen Tab geöffnet (nach 15 s)'); }
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   let seq = 0;
