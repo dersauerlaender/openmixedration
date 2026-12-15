@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.84.0';
+const VERSION = 'omr-shell-0.85.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '9cd62335a2f6181e',
-  'src/app/main.js': 'c8f44f20f27b5e30',
+  'src/app/main.js': 'c5ebeed8c01f39b3',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '7f3633c47f5c509d',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,8 +45,8 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': 'b0b2379353df645b',
-  'src/app/shell.js': '78963f9442455867',
+  'src/app/version.js': '2692a4c97485f61d',
+  'src/app/shell.js': 'deeb416f022f4060',
   'src/core/stock.js': 'b1ec5e9e4dc3de00',
   'src/app/stock-view.js': '06ec386dbaff7c62',
   'src/core/reports.js': '404afa18643a7323',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'c8fd8ae5aab74195',
+  'src/app/changelog.js': 'a69eea03fdf55eaf',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '82b5694244cecf5f',
   'src/core/thresholds.js': '1b4c9d869131d846',
@@ -117,6 +117,7 @@ const HASHES = {
   'src/app/milk-actions.js': 'fa964dfe6a8a8745',
   'src/app/milk-view.js': '0d0f46bfb3f55ede',
   'src/app/form.js': '39828599c5e81e17',
+  'src/app/usage-log.js': '19c1b3fa71543e17',
 };
 
 const SHELL = [
@@ -217,6 +218,7 @@ const SHELL = [
   'src/app/milk-actions.js',
   'src/app/milk-view.js',
   'src/app/form.js',
+  'src/app/usage-log.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

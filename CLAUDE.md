@@ -51,5 +51,8 @@ tests/ tools/ docs/
 7. **Datenschutz.** Keine externen Dienste, kein Tracking, keine Daten an Dritte, keine Betriebsdaten im Repo.
    Einzige Ausnahme: Wetter-Hinweise rufen, nur wenn eingeschaltet, offene Dienste ohne Schlüssel ab (Open-Meteo,
    Bright Sky/DWD); übertragen werden nur Koordinaten und Zeitraum.
+   Nutzungsprotokoll (`usage-log.js`): nur nach Einschalten in den Einstellungen, nur lokal (eigene IndexedDB
+   `omr-…-usage`), nie gesendet, nicht Teil der Sicherung; keine eingegebenen Werte, IDs oder Namen. Export nur durch
+   den Nutzer.
 8. **Sprache.** Oberfläche und Doku Deutsch; Code, Bezeichner, Commits Englisch (Begriffe laut Glossar).
 9. **Lizenz** AGPL-3.0. Keine Daten aus geschützten Futterwerttabellen (z. B. DLG).

@@ -141,11 +141,13 @@ import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { rememberMore, actionBar } from './form.js';
+import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage } from './usage-log.js';
+import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
-import { DATA_MODE, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref } from './settings.js';
+import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge, setSeverityGrades } from './format.js';
 import { renderReport } from './report-view.js';
@@ -1167,6 +1169,10 @@ function handle(el) {
         series: [{ metric: 'dmPerAnimalDay' }, { metric: 'intakePerAnimalDay' }], selected: undefined, viewId: undefined });
     });
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
+    case 'usage-toggle': return update(() => { setUsageEnabled(el.dataset.value === '1'); state.message = el.dataset.value === '1' ? 'Nutzungsprotokoll eingeschaltet. Es bleibt auf diesem Gerät.' : 'Nutzungsprotokoll ausgeschaltet.'; });
+    case 'usage-export': return exportUsage();
+    case 'usage-clear': return confirmDialog('Nutzungsprotokoll löschen? Die Fütterungsdaten bleiben unverändert.', { ok: 'Protokoll löschen', danger: true })
+      .then(async (ok) => { if (!ok) return; await clearUsage(); usageCountShown = 0; update(() => { state.message = 'Nutzungsprotokoll gelöscht.'; }); });
     case 'toggle-help': return update(() => { const k = helpKey(); if (helpShown.has(k)) helpShown.delete(k); else helpShown.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
@@ -2338,10 +2344,11 @@ function renderView() {
   if (v?.kind === 'settings') {
     const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo() });
     refreshSizes();
+    refreshUsageCount();
     const sizeText = sizeInfo
       ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
       : 'Wird berechnet …';
-    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), loading: !!state.active });
+    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
   }
   if (v?.kind === 'setup') return renderSetup();
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
@@ -2606,6 +2613,7 @@ function render() {
   // Feste Knopfleiste unten (z. B. „Fütterung speichern“): Platz am Seitenende freihalten
   document.body.classList.toggle('with-actionbar', !!app.querySelector('.action-bar'));
   addHelpToggles();
+  usageView();
   // Gewählte Gruppe in der waagerecht scrollbaren Gruppenleiste sichtbar machen (z. B. nach dem Sprung von der Startseite)
   const groupBtn = /** @type {HTMLElement|null} */ (document.querySelector('.segmented.groups button.on'));
   const groupBar = groupBtn?.parentElement;
@@ -2654,6 +2662,31 @@ async function wipeAllData() {
 
 /** Belegter Speicher: App-Dateien (eigene Caches), Daten (Einträge), gesamt für die Adresse */
 let sizeInfo = /** @type {{at:number, appBytes:number|null, dataBytes:number, originBytes:number|null}|null} */ (null);
+/** Anzahl Einträge im Nutzungsprotokoll für die Einstellungen (wird nachgeladen) @type {number|null} */
+let usageCountShown = null;
+async function refreshUsageCount() {
+  await flushUsage();
+  const n = await usageCount();
+  if (n !== usageCountShown) update(() => { usageCountShown = n; });
+}
+
+/** Nutzungsprotokoll als Datei speichern (wie eine Sicherung: teilen oder herunterladen) */
+async function exportUsage() {
+  await flushUsage();
+  const createdAt = now();
+  const text = JSON.stringify(usageExport(await usageEntries(), { createdAt, appVersion: APP_VERSION }));
+  const name = `openmixedration-${DATA_MODE === 'demo' ? 'demo-' : ''}nutzung-${createdAt.slice(0, 10)}.omr-usage.txt`;
+  const file = new File([text], name, { type: 'text/plain' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'OpenMixedRation Nutzungsprotokoll' }); return; }
+  } catch (err) { if (err instanceof DOMException && err.name === 'AbortError') return; }
+  const url = URL.createObjectURL(file);
+  const link = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  update(() => { state.message = 'Nutzungsprotokoll unter Downloads gespeichert.'; });
+}
+
 async function refreshSizes() {
   if (sizeInfo && Date.now() - sizeInfo.at < 30_000) return;
   let appBytes = /** @type {number|null} */ (0);
@@ -2692,6 +2725,8 @@ setHooks({ render, persist, afterReload: () => scheduleFolderSync() });
 
 async function init() {
   applyTheme();
+  // Nutzungsprotokoll: zeichnet erst auf, wenn es in den Einstellungen eingeschaltet ist; nur lokal
+  initUsageLog({ dbName: `${DB_NAME}-usage`, enabledKey: localKey('usage-log'), viewKey: () => helpKey() });
   document.body.classList.toggle('demo-mode', DATA_MODE === 'demo');
   /** @type {{rev:number, active:Active|null}[]} */
   const candidates = [];

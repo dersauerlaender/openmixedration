@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.0', date: '2026-12-15', items: [
+    'Einstellungen: „Nutzung protokollieren“ (Standard aus). Eingeschaltet merkt sich die App, welche Knöpfe wo getippt werden, wie weit gescrollt wird und wie lange eine Ansicht offen ist – ohne eingegebene Werte und Namen. Bleibt auf diesem Gerät, lässt sich als Datei speichern und löschen.',
+  ] },
   { version: '0.84.0', date: '2026-12-15', items: [
     'Erklärungen hinter „?“: Lange Erklärtexte sind im Alltag ausgeblendet. Ein Tipp auf das „?“ oben rechts in der Karte blendet alle Erklärungen der Seite an ihrer Stelle ein (grün hinterlegt), ein zweiter wieder aus. Texte mit aktuellen Werten oder Warnungen bleiben immer sichtbar.',
   ] },

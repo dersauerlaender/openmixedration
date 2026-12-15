@@ -189,6 +189,19 @@ function updateOverlay() {
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
  *   updateText?: string, storageText?: string, sizeText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, weatherCard?: string, loading?: boolean}} info
  */
+/** Nutzungsprotokoll: Schalter, Anzahl, Export, Löschen @param {{enabled:boolean, count:number|null}|undefined} u */
+export function renderUsageCard(u) {
+  if (!u) return '';
+  const seg = (v, label) => `<button data-action="usage-toggle" data-value="${v}" class="${(v === '1') === u.enabled ? 'on' : ''}">${label}</button>`;
+  return `<section class="card">
+      <h2>Nutzung protokollieren</h2>
+      <div class="segmented">${seg('0', 'Aus')}${seg('1', 'Ein')}</div>
+      <p class="muted small">${u.count === null ? 'Einträge werden gezählt …' : `${u.count} ${u.count === 1 ? 'Eintrag' : 'Einträge'} auf diesem Gerät.`}</p>
+      <p class="muted small help-text">Hilft, die App einfacher zu machen: Die App merkt sich, welche Knöpfe in welcher Ansicht getippt werden, wie weit gescrollt wird und wie lange eine Ansicht offen ist. Keine eingegebenen Werte, keine Namen. Das Protokoll bleibt auf diesem Gerät, wird nie gesendet und ist nicht Teil der Sicherung. Zum Auswerten als Datei speichern und selbst weitergeben.</p>
+      ${u.count ? `<div class="page-actions"><button class="secondary danger" data-action="usage-clear">Löschen</button><button class="secondary" data-action="usage-export">Exportieren</button></div>` : ''}
+    </section>`;
+}
+
 export function renderSettings(info) {
   const seg = (action, value, label, current) => `<button data-action="${action}" data-value="${value}" class="${current === value ? 'on' : ''}">${label}</button>`;
   const display = `
@@ -213,6 +226,7 @@ export function renderSettings(info) {
       <p class="muted small">Toleranzen beim Beladen und Entladen, Bewertung der Abweichung, Waagenschritt und Feinwaage.</p>
       <button class="secondary big" data-action="thresholds-open">Einstellen</button>
     </section>
+    ${renderUsageCard(info.usage)}
     <section class="card">
       <h2>App</h2>
       <button class="${installed ? 'secondary' : 'primary'} big" data-action="install" ${installed ? 'disabled' : ''}>${installed ? '✓ App ist installiert' : '📲 Als App installieren'}</button>
