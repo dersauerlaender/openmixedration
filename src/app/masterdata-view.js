@@ -3,12 +3,13 @@
 import { archivedEntities, activeEntities, categoryPath } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent } from './format.js';
-import { actionBar, moreFields } from './form.js';
+import { actionBar, moreFields, pageActions } from './form.js';
 
 const newButton = (/** @type {string} */ action, /** @type {string} */ label) => `<button class="secondary big" data-action="${action}">＋ ${label}</button>`;
-const archiveButton = (/** @type {string} */ action, /** @type {boolean|undefined} */ archived) => archived
-  ? `<button class="secondary big" data-action="${action}" data-value="0">Wiederherstellen</button>`
-  : `<button class="secondary big danger" data-action="${action}" data-value="1">Archivieren</button>`;
+/** Archivieren wie bei Charge und Ration unter „Weitere Aktionen“ (rot, mit Rückfrage); Wiederherstellen sichtbar */
+export const archiveButton = (/** @type {string} */ action, /** @type {boolean|undefined} */ archived) => archived
+  ? pageActions({ main: [{ label: 'Wiederherstellen', action, data: { value: 0 } }] })
+  : pageActions({ main: [], more: [{ label: 'Archivieren', action, data: { value: 1 }, danger: true }] });
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 

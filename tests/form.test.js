@@ -117,11 +117,11 @@ test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategor
   topButton(renderStorageList(master, { storages: {} }), 'new-storage');
   const g = renderGroupForm({ id: 'g1', name: 'Kühe' }, { isNew: false, problems: [] });
   assert.match(g, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-group">Speichern/);
-  assert.match(g, /secondary big danger" data-action="archive-group" data-value="1">Archivieren/);
-  assert.match(renderGroupForm({ id: 'g1', name: 'Kühe', archived: true }, { isNew: false, problems: [] }), /secondary big" data-action="archive-group" data-value="0">Wiederherstellen/);
+  assert.match(g, /<details class="extras more-actions"><summary>Weitere Aktionen<\/summary><div class="actions-row page-actions"><button class="secondary danger" data-action="archive-group" data-value="1">Archivieren/);
+  assert.match(renderGroupForm({ id: 'g1', name: 'Kühe', archived: true }, { isNew: false, problems: [] }), /page-actions"><button class="secondary" data-action="archive-group" data-value="0">Wiederherstellen/);
   const c = renderCategoryForm({ id: 'c1', name: 'Silage' }, { isNew: false, problems: [], master });
   assert.match(c, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-category">Speichern/);
-  assert.match(c, /danger" data-action="archive-category"/);
+  assert.match(c, /more-actions[\s\S]*danger" data-action="archive-category"/);
 });
 
 import { rememberMore } from '../src/app/form.js';
@@ -138,7 +138,7 @@ test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offe
 test('Ration: „＋ Neue Ration“ oben, Aktionszeile, Kopieren sichtbar, Archivieren rot unter „Weitere Aktionen“', () => {
   const group = { id: 'g1', name: 'Kühe', animalCount: 60 };
   const master = { feed: {}, feedGroup: { g1: group }, feedCategory: {}, storage: {}, ration: {} };
-  assert.match(renderRationList(master, '2026-12-15'), /<h3>Kühe<\/h3>\s*<button class="secondary big" data-action="new-ration" data-group="g1">＋ Neue Ration für Kühe/);
+  assert.match(renderRationList(master, '2026-12-15'), /<div class="group-head"><h3>Kühe<\/h3><button class="secondary" data-action="new-ration" data-group="g1"[^>]*>＋ Neue Ration/);
   const draft = { id: 'r1', name: 'Winter', groupId: 'g1', validFrom: '2026-12-01', items: [], sequence: { steps: [] }, refusalAllowance: 0.06 };
   const h = renderRationForm(draft, { isNew: false, problems: [], master, batches: [] });
   assert.match(h, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-ration">Speichern/);

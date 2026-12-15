@@ -57,8 +57,7 @@ export function renderRationList(master, today) {
     const coIn = rations.filter((r) => !r.archived && r.groupId !== g.id && rationGroupIds(r).includes(g.id) && rationStatus(master.ration, r, today) !== 'past')
       .map((r) => `<button class="list-row" data-action="edit-ration" data-id="${esc(r.id)}"><span class="muted">mitgefüttert bei ${esc(master.feedGroup[r.groupId ?? '']?.name ?? '?')} · ${esc(r.name)}</span><span class="num muted">›</span></button>`);
     const empty = coIn.length ? '' : '<p class="muted">Noch keine Ration.</p>';
-    return `<h3>${esc(g.name)}</h3>
-      <button class="secondary big" data-action="new-ration" data-group="${esc(g.id)}">＋ Neue Ration für ${esc(g.name)}</button>
+    return `<div class="group-head"><h3>${esc(g.name)}</h3><button class="secondary" data-action="new-ration" data-group="${esc(g.id)}" aria-label="Neue Ration für ${esc(g.name)}">＋ Neue Ration</button></div>
       <div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div>`;
   });
   return `
@@ -94,11 +93,9 @@ function renderCoGroupFields(draft, groups, master) {
       </div>
       <p class="muted small" id="cg-hint-${esc(g.id)}">${perAnimal === undefined ? 'Menge für die ganze Gruppe eingeben.' : `≈ ${formatKg(perAnimal)} FM je Tier und Tag`}</p>
       <label class="check"><input type="checkbox" data-cg-alone="${esc(g.id)}" ${c.canFeedAlone ? 'checked' : ''}> auch allein füttern (eigene Beladung nur für ${esc(g.name)})</label>
-      <div class="two">
-        <label class="input"><span class="label">Restfutter-Zuschlag</span>
-          <span class="with-unit"><input data-cg="${esc(g.id)}:refusalAllowance" type="text" inputmode="decimal" value="${num((c.refusalAllowance ?? 0) * 100)}"> %</span></label>
-        <label class="check small"><input type="checkbox" data-cg-adjust="${esc(g.id)}" ${c.adjustAllowance ? 'checked' : ''}> nach Resten anpassen</label>
-      </div>
+      <label class="input"><span class="label">Restfutter-Zuschlag</span>
+        <span class="with-unit"><input data-cg="${esc(g.id)}:refusalAllowance" type="text" inputmode="decimal" value="${num((c.refusalAllowance ?? 0) * 100)}"> %</span></label>
+      <label class="check small"><input type="checkbox" data-cg-adjust="${esc(g.id)}" ${c.adjustAllowance ? 'checked' : ''}> nach Resten anpassen</label>
     </div>`;
   }).join('');
   return `<div class="field cogroups"><span class="label">Mitgefütterte Gruppen</span>${rows}

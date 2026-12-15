@@ -5,6 +5,7 @@ import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
 import { actionBar, moreFields, pageActions } from './form.js';
+import { archiveButton } from './masterdata-view.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -359,7 +360,7 @@ export function renderBatchDetail(b, master, ui) {
       <h2>${esc(batchName(b, master))}</h2>
       <p class="muted">${esc(st?.name ?? '')}${b.note ? ` · ${esc(b.note)}` : ''}</p>
       ${problemList(ui.problems ?? [])}
-      <table class="summary">
+      <table class="summary detail">
         <tbody>
           ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : ''))}
           ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen${ui.bales.inventoryCountDiff ? `, Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` : ''})`) : ''}
@@ -431,6 +432,7 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Fahrsilo 1"></label>
         <label class="input"><span class="label">Art</span>
           <select data-bind="kind">${STORAGE_KINDS.map((k) => `<option value="${k.key}" ${k.key === (draft.kind ?? 'bunker') ? 'selected' : ''}>${k.label}</option>`).join('')}</select></label>
+        ${moreFields(`
         <div class="input"><span class="label">Reihenfolge der Chargen</span>
           <div class="choice-list">
             <label class="choice ${draft.order !== 'lifo' ? 'on' : ''}"><input type="radio" name="order" value="fifo" data-bind="order" data-rerender ${draft.order !== 'lifo' ? 'checked' : ''}>
@@ -440,7 +442,6 @@ export function renderStorageForm(draft, info) {
           </div></div>
         <div class="input"><span class="label">Entnahme, wenn mehrere Futtermittel im Lager sind</span>
           ${withdrawalChoice(draft.withdrawal ?? (draft.mixed ? 'together' : 'separate'))}</div>
-        ${moreFields(`
         <label class="input"><span class="label">Kapazität</span>
           <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
         <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
@@ -449,10 +450,10 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Wandhöhe</span>
           <span class="with-unit"><input data-bind="wallHeightM" data-type="number" type="text" inputmode="decimal" value="${num(draft.wallHeightM)}"> m</span></label>
         <p class="muted small">Beides sind Vorschläge für die Silomaße. Länge, Höhen und Querschnitt gehören zum jeweiligen Silostock und werden unter Lager beim Silo eingetragen.</p>` : ''}
-        `, { key: 'storage', open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM) })}
+        `, { key: 'storage', open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM || draft.order === 'lifo' || (draft.withdrawal ?? (draft.mixed ? 'together' : 'separate')) !== 'separate') })}
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-storage', cancel: 'Abbrechen' })}
-      ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big${draft.archived ? '' : ' danger'}" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
+      ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : archiveButton('archive-storage', draft.archived)}
     </section>`;
 }
 

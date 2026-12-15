@@ -668,3 +668,19 @@ button.range-row { padding: 10px 0; }
 .history-row .h-dev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .form-actions button.big { font-size: 17px; padding: 0 12px; }
 .inline-form .form-actions button.big { min-height: 52px; }
+/* Seitenaktionen als gleichmäßiges Raster: bis zu drei nebeneinander, unter „Weitere Aktionen“ zwei */
+.page-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.page-actions button { min-width: 0; }
+details.more-actions .page-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+table.summary.detail { font-size: 15px; }
+table.summary.detail td:first-child { white-space: nowrap; hyphens: none; -webkit-hyphens: none; overflow-wrap: normal; width: 1%; padding-right: 12px; }
+table.summary.detail { width: 100%; }
+table.summary.detail td.num { white-space: normal; overflow-wrap: anywhere; }
+/* Knopfzeile mitten in der Karte (danach folgen Seitenaktionen): nicht über das Folgende ragen */
+.form-actions:not(:last-child) { margin-bottom: 12px; border-radius: 0; }
+/* Gruppenüberschrift mit kleinem „＋ Neu“-Knopf rechts */
+.group-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+.group-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-head button { flex: none; min-height: 40px; padding: 0 14px; font-size: 15px; }
+.cogroup .with-unit { display: flex; align-items: center; gap: 8px; }
+.cogroup .with-unit input { max-width: 140px; }

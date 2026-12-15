@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.13', date: '2026-12-15', items: [
+    'Einheitlich: „Archivieren“ steht bei Futtermittel, Gruppe, Kategorie und Lagerort wie bei Charge und Ration unter „Weitere Aktionen“, nicht mehr direkt unter „Speichern“. Die Aktionen einer Charge stehen als gleichmäßiges Raster, die Angaben der Charge sind größer geschrieben.',
+    'Lagerort: „Reihenfolge der Chargen“ und „Entnahme“ stehen unter „Weitere Angaben“ (öffnet sich, wenn etwas vom Standard abweicht). Das Formular passt so meist auf eine Seite.',
+    'Rationen: „＋ Neue Ration“ steht klein neben dem Gruppennamen, die Liste wird kürzer. Bei mitgefütterten Gruppen überlagert „nach Resten anpassen“ nicht mehr das Zuschlagsfeld.',
+  ] },
   { version: '0.83.12', date: '2026-12-15', items: [
     'Verlauf und Lager: Fütterungen und Reichweiten in fester Zeilenform. Oben Ration bzw. Futtermittel und Menge bzw. Tage, darunter je eine Zeile. Die Zeile antippen öffnet die Fütterung bzw. die Rechnung. Die Reiter im Verlauf stehen nicht mehr aneinander.',
   ] },
