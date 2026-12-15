@@ -47,6 +47,7 @@ export const demoRation = {
 import {
   makeEvent, EVENT_TYPES, masterDataChange, feedingTargets, startLoading, addReading, completeStep, startTimer, stopTimer,
   buildFeedingCompletedPayload, periodPreset, buildManualFeedingPayload, projectMasterData, computeStock, coGroupDmPerAnimal,
+  buildBaleFeedingPayload, mixDmFraction,
 } from '../core/index.js';
 
 /** Weitere Futtermittel der Rinder-Demo */
@@ -92,7 +93,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   for (const f of Object.values(demoFeeds)) md('feed', { ...f, stockTracked: true });
   // Kälber und junge Rinder bekommen etwas von der Mischung der Laktierenden (Mitfüttern, Entladen):
   // erst 120 kg bei den Kälbern, dann die Kühe, dann 200 kg bei Rinder jung
-  md('feedGroup', { id: 'demo-lakt', name: 'Laktierende', animalCount: 60, unloadOrder: ['demo-kalb', 'demo-lakt', 'demo-jung'] });
+  md('feedGroup', { id: 'demo-lakt', name: 'Laktierende', animalCount: 60, lactating: true, unloadOrder: ['demo-kalb', 'demo-lakt', 'demo-jung'] });
   md('feedGroup', { id: 'demo-kalb', name: 'Kälber', animalCount: 11 });
   md('feedGroup', { id: 'demo-jung', name: 'Rinder jung', animalCount: 9 });
   const co = (groupId, fmKg, animalCount) => ({ groupId, dmKgPerAnimal: coGroupDmPerAnimal(demoRation, demoFeeds, { fmKg, animalCount }), referenceAnimalCount: animalCount, canFeedAlone: false });
@@ -141,16 +142,33 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   const gras1 = ev(EVENT_TYPES.batchStored, at(dayOffset(-170), 12), { feedId: 'gras2', storageId: 'fs1', fmKg: 45000, note: 'Restmenge Altsilo' });
   const gras2 = ev(EVENT_TYPES.batchStored, at(dayOffset(-140), 12), { feedId: 'gras2', storageId: 'fs2', fmKg: 380000, dmFraction: 0.285 });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'ps', storageId: 'fs1', fmKg: 40000, pricePerT: 40, priceProvisional: false });
-  ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'af', storageId: 'halle', fmKg: 8000, pricePerT: 385, priceProvisional: true, count: 8 });
+  const afBatch = ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'af', storageId: 'halle', fmKg: 8000, pricePerT: 385, priceProvisional: true, count: 8 });
+  // Rechnung da: Preis endgültig
+  ev(EVENT_TYPES.batchPriceChanged, at(dayOffset(-20), 9), { batchId: afBatch.id, pricePerT: 392, provisional: false });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'fhk', storageId: 'halle', fmKg: 250, pricePerT: 2400 });
 
   // Jungvieh bekommt Ballen vor dem Gitter, ohne gewogene Mischration
   md('feedGroup', { id: 'demo-jv', name: 'Jungvieh', animalCount: 25 });
   md('feed', { id: 'g4-24', name: '4. Schnitt 2024', dmFraction: 0.45, stockTracked: true, categoryId: 'gs' });
   md('feed', { id: 'g5-24', name: '5. Schnitt 2024', dmFraction: 0.5, stockTracked: true, categoryId: 'gs' });
-  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g4-24', storageId: 'ballen', fmKg: 20000, count: 40, note: 'Rundballen' });
+  const g4 = ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g4-24', storageId: 'ballen', fmKg: 20000, count: 40, note: 'Rundballen' });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g5-24', storageId: 'ballen', fmKg: 9000, count: 20, note: 'Rundballen' });
+  md('ration', { id: 'demo-jv-r', groupId: 'demo-jv', name: 'Ballen Jungvieh', mode: 'bales', validFrom: start, refusalAllowance: 0, defaultIntervalHours: 24,
+    baleFeeds: [{ feedId: 'g4-24' }, { feedId: 'g5-24' }], items: [], sequence: { free: false, timing: false, steps: [] } });
+  // Alle drei Tage drei Rundballen vor das Gitter (nach Bedarf, ohne Stunden)
+  for (let n = -DEMO_DAYS; n <= -1; n += 3) {
+    ev(EVENT_TYPES.feedingCompleted, at(dayOffset(n), 16, 30), buildBaleFeedingPayload({
+      groups: [{ groupId: 'demo-jv', groupName: 'Jungvieh', animalCount: 25 }], completedAt: at(dayOffset(n), 16, 30), newId, rationId: 'demo-jv-r', rationName: 'Ballen Jungvieh',
+      lines: [{ batchId: g4.id, feedId: 'g4-24', name: '4. Schnitt 2024', dmFraction: 0.45, count: 3, kgPerBale: 500 }],
+    }));
+  }
+  // Heu für Kälber und Abkalbebox: Verbrauch ohne Futteraufnahme, gezählt über neu geöffnete Ballen
+  md('feed', { id: 'heu26', name: 'Heu 26', dmFraction: 0.86, stockTracked: true, consumption: { input: 'bales' } });
+  const heu = ev(EVENT_TYPES.batchStored, at(dayOffset(-150), 12), { feedId: 'heu26', storageId: 'ballen', fmKg: 9600, count: 30, pricePerT: 180, note: 'Quaderballen' });
+  for (const n of [-20, -15, -10, -5]) ev(EVENT_TYPES.feedLevelRecorded, at(dayOffset(n), 17), { feedId: 'heu26', opened: true, batchId: heu.id, kgPerBale: 320 });
 
+  /** @type {any} */
+  let lastLakt = null;
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const jitter = (x, pct) => x * (1 + (rnd() * 2 - 1) * pct);
@@ -184,7 +202,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
     s = stopTimer(s, demoRation, 's7', t());
     const completedAt = t();
     const payload = buildFeedingCompletedPayload({ ration: { ...demoRation, name: 'Laktierende 2. Schnitt' }, feedsById: demoFeeds, groupName: 'Laktierende', setup, session: s, startedAt: at(day), completedAt });
-    ev(EVENT_TYPES.feedingCompleted, completedAt, payload);
+    lastLakt = ev(EVENT_TYPES.feedingCompleted, completedAt, payload);
   }
   // Fahrsilo 3: Gras 1. Schnitt mit Mais obendrauf (Mischsilo, 2 : 1), noch in keiner Ration
   ev(EVENT_TYPES.batchStored, at(dayOffset(-190), 12), { feedId: 'gras1', storageId: 'fs3', fmKg: 220000, dmFraction: 0.33 });
@@ -215,5 +233,21 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   const mdNow = projectMasterData(events);
   const before = computeStock(events, { feeds: mdNow.feed, storages: mdNow.storage, asOf: atInventory }).batches[gras2.id].remainingFmKg;
   ev(EVENT_TYPES.inventoryCounted, atInventory, { batchId: gras2.id, fmKg: Math.round((before * 0.988) / 100) * 100 });
+  // TS gemessen: Grassilage in Fahrsilo 2 (Mikrowelle) und die Mischung der letzten Fütterung
+  ev(EVENT_TYPES.dmMeasured, at(dayOffset(-9), 10), { feedId: 'gras2', method: 'microwave', validFrom: at(dayOffset(-9), 10), storageId: 'fs2', wetG: 100, dryG: 29, dmFraction: 0.29 });
+  const mixComputed = /** @type {number} */ (mixDmFraction(lastLakt.payload));
+  const dryG = Math.round(100 * mixComputed + 1);
+  ev(EVENT_TYPES.mixDmMeasured, at(dayOffset(-1), 9), { feedingId: lastLakt.id, method: 'microwave', wetG: 100, dryG, dmFraction: dryG / 100, computedDmFraction: mixComputed });
+  // Fahrsilo 2: Maße des Silostocks (30 × 6 m, 2,75 m hoch, Anschnitt vorn) und eine Restlänge, passend zum Bestand
+  ev(EVENT_TYPES.siloDimensioned, at(dayOffset(-139), 12), { storageId: 'fs2', geometry: { lengthM: 30, section: 'chamber', widthM: 6, heights: [{ fromM: 0, toM: 30, heightM: 2.75 }], faceAt: 'start' } });
+  const atSilo = at(dayOffset(-1), 11);
+  const mdSilo = projectMasterData(events);
+  const left = computeStock(events, { feeds: mdSilo.feed, storages: mdSilo.storage, asOf: atSilo }).batches[gras2.id].remainingFmKg;
+  ev(EVENT_TYPES.siloMeasured, atSilo, { storageId: 'fs2', remainingLengthM: Math.round((30 * left) / 380000 * 0.98 * 10) / 10 });
+  // Milch: Abholung alle zwei Tage (Milchwagen), Preis für den Vormonat; der laufende Monat gilt vorläufig weiter
+  for (let n = -DEMO_DAYS; n <= -2; n += 2) {
+    ev(EVENT_TYPES.milkRecorded, at(dayOffset(n + 1), 8), { from: dayOffset(n), to: dayOffset(n + 1), source: 'tanker', totalKg: Math.round(jitter(2 * 60 * 31.5, 0.04)) });
+  }
+  ev(EVENT_TYPES.milkPriceSet, at(dayOffset(-1), 20), { month: dayOffset(-35).slice(0, 7), ctPerKg: 48.6 });
   return events;
 }

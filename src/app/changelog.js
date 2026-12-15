@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.1', date: '2026-12-15', items: [
+    'Demo: Der Beispielbetrieb nutzt jetzt alle Funktionen, u. a. Ballen nach Bedarf für das Jungvieh, Heu mit „neu geöffnet“, Silomaße mit Restlänge, Milch mit Milchpreis (IOFC), TS-Messungen und eine Preisänderung. In den Einstellungen unter „Daten“ mit „Demo-Daten zurücksetzen“ neu laden.',
+  ] },
   { version: '0.85.0', date: '2026-12-15', items: [
     'Einstellungen: „Nutzung protokollieren“ (Standard aus). Eingeschaltet merkt sich die App, welche Knöpfe wo getippt werden, wie weit gescrollt wird und wie lange eine Ansicht offen ist – ohne eingegebene Werte und Namen. Bleibt auf diesem Gerät, lässt sich als Datei speichern und löschen.',
   ] },

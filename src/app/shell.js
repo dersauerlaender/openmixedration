@@ -212,7 +212,7 @@ export function renderSettings(info) {
     <section class="card">
       <h2>Daten</h2>
       <div class="segmented">${seg('data-mode', 'real', 'Echte Daten', info.dataMode)}${seg('data-mode', 'demo', 'Demo', info.dataMode)}</div>
-      <p class="muted small">Der Demo-Modus hat eine eigene Datenbank mit Beispieldaten: Laktierende, drei Lagerorte, 21 Tage Fütterungen bis gestern, Verwurf und Inventur. Zum Ausprobieren, ohne die echten Daten zu berühren. Die Kopfleiste ist im Demo-Modus braun und zeigt „DEMO“.</p>
+      <p class="muted small">Der Demo-Modus hat eine eigene Datenbank mit einem Beispielbetrieb: Mischration mit mitgefütterten Gruppen, Ballen nach Bedarf, Heu ohne Futteraufnahme, Silo mit Maßen, Milch und Milchpreis, TS-Messungen, Verwurf und Inventur, 21 Tage bis gestern. Zum Ausprobieren, ohne die echten Daten zu berühren. Die Kopfleiste ist im Demo-Modus braun und zeigt „DEMO“.</p>
       ${info.dataMode === 'demo' ? '<button class="secondary big" data-action="demo-reset">Demo-Daten zurücksetzen</button>' : ''}
     </section>`;
   const inst = installState();
