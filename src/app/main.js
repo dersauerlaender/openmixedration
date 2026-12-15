@@ -818,7 +818,7 @@ function shortfallRow(s, isCategory, selectedFeedId) {
     else if (s.target.type === 'range' && !(s.remaining.toMinFmKg > 0)) { label = 'Noch möglich'; value = fmt(s.remaining.toMaxFmKg); }
     else value = fmt(s.target.type === 'range' ? s.remaining.toMinFmKg : s.remaining.fmKg);
   }
-  return `<div class="goal shortfall ${warn ? 'warn' : ''}"><span class="label">${label}</span><span class="goal-value">${value}</span></div>`;
+  return `<div class="goal shortfall ${warn ? 'warn' : ''}"><span class="label">${label}</span><span class="goal-value" style="--chars:${goalChars(value)}">${value}</span></div>`;
 }
 
 /** Name des nächsten Schritts nach dem gezeigten */
@@ -915,7 +915,7 @@ function renderLoadStep(e, s, a) {
       ${!simple && dmFeedId && !s.done ? batchLine(dmFeedId, a) : ''}
       ${feedPicker}
       ${simple ? shortfallRow(s, isCategory, selectedFeedId) : ''}
-      <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value">${goal}</span></div>
+      <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value" style="--chars:${goalChars(goal)}">${goal}</span></div>
       ${simple ? '' : barHtml}
       ${warning}
       ${simple ? '' : compensationBox(loadTargets(a), s.stepId)}
@@ -1045,6 +1045,9 @@ function overlay(s, e) {
   }
   return `<div class="overlay ${s.suggestion}"><p>${title}</p>${buttons}</div>`;
 }
+
+/** Zeichenzahl der großen Zahl, damit lange Werte (z. B. „+1.746,5 kg“) kleiner gesetzt werden und in die Karte passen @param {string} html */
+const goalChars = (html) => String(html).replace(/<[^>]*>/g, '').replace(/&[a-z]+;/g, ' ').trim().length;
 
 /** @param {any} s */
 function renderInstruction(s) {

@@ -684,3 +684,18 @@ table.summary.detail td.num { white-space: normal; overflow-wrap: anywhere; }
 .group-head button { flex: none; min-height: 40px; padding: 0 14px; font-size: 15px; }
 .cogroup .with-unit { display: flex; align-items: center; gap: 8px; }
 .cogroup .with-unit input { max-width: 140px; }
+
+/* ---------- Keine abgeschnittenen Texte ---------- */
+/* Auswahlknöpfe: lange Texte brechen in zwei ausgewogene Zeilen um, statt abgeschnitten zu werden */
+.segmented button { white-space: normal; line-height: 1.2; padding-left: 8px; padding-right: 8px; text-wrap: balance; }
+/* „unbekannt“ braucht mehr Platz als „2 h“: Breite nach Inhalt verteilen */
+.segmented.empty-since button { flex: 1 1 auto; }
+/* Felder in zweispaltigen Zeilen nie breiter als ihre Spalte */
+.two input, .two select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.two .with-unit input { max-width: none; flex: 1 1 auto; }
+/* Mengenfelder mit Einheit: Platz für Platzhalter wie „z. B. 450.000“ */
+.form .with-unit input { max-width: 180px; }
+/* Große Zahl beim Beladen: lange Werte schrumpfen, damit sie in die Karte passen */
+.goal { container-type: inline-size; }
+.goal-value { font-size: min(var(--big-num), calc(130cqi / var(--chars, 6))); }
+.step.simple .goal-value { font-size: min(calc(var(--big-num) * 1.5), calc(130cqi / var(--chars, 6))); }

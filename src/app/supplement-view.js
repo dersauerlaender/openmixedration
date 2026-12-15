@@ -39,7 +39,7 @@ export function renderRationExtras(draft, master) {
           ${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === s.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
         </select>
         <button class="icon" data-action="ration-remove-supplement" data-index="${i}" aria-label="Zufütterung entfernen">✕</button>
-        <input data-bind="supplements.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(s.amount?.value)}" placeholder="Menge" aria-label="Menge">
+        <input data-bind="supplements.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(s.amount?.value)}" placeholder="0" aria-label="Menge">
         <select data-bind="supplements.${i}.amount.basis" data-rerender aria-label="Bezug">
           <option value="fm" ${s.amount?.basis !== 'dm' ? 'selected' : ''}>kg FM je Tier und Tag</option>
           <option value="dm" ${s.amount?.basis === 'dm' ? 'selected' : ''}>kg TM je Tier und Tag</option>
@@ -47,7 +47,7 @@ export function renderRationExtras(draft, master) {
       </div>
       <div class="two">
         <label class="input"><span class="label">Art</span><select data-bind="supplements.${i}.mode" data-rerender>${options(MODE_LABELS, s.mode)}</select></label>
-        ${s.mode === 'station' ? `<label class="input"><span class="label">Station</span><input data-bind="supplements.${i}.stationName" type="text" value="${esc(s.stationName ?? '')}" placeholder="z. B. Melkroboter"></label>` : groupSelect(`supplements.${i}.groupId`, s.groupId)}
+        ${s.mode === 'station' ? `<label class="input"><span class="label">Station</span><input data-bind="supplements.${i}.stationName" type="text" value="${esc(s.stationName ?? '')}" placeholder="Melkroboter"></label>` : groupSelect(`supplements.${i}.groupId`, s.groupId)}
       </div>
       <div class="two">
         ${s.mode === 'station' ? groupSelect(`supplements.${i}.groupId`, s.groupId) : ''}

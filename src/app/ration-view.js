@@ -126,7 +126,7 @@ export function renderRationForm(draft, info) {
           ${feeds.some((f) => f.storageId) ? `<optgroup label="Silos (Mischung nach eingelagerter Menge)">${feeds.filter((f) => f.storageId).map((f) => `<option value="${esc(f.id)}" ${f.id === item.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>` : ''}
         </select>
         <button class="icon" data-action="ration-remove-item" data-index="${i}" aria-label="Position entfernen">✕</button>
-        <input data-bind="items.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(item.amount.value)}" placeholder="Menge" aria-label="Menge">
+        <input data-bind="items.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(item.amount.value)}" placeholder="0" aria-label="Menge">
         <select data-unit="${i}" aria-label="Bezug">
           ${AMOUNT_UNITS.map((u) => `<option value="${u.key}" ${u.key === unitKey(item.amount) ? 'selected' : ''}>${u.label}</option>`).join('')}
         </select>
@@ -165,16 +165,16 @@ export function renderRationForm(draft, info) {
           </select>
           ${type === 'range' ? `<input data-bind="sequence.steps.${i}.quantity.minFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).minFmKg)}" placeholder="von" aria-label="von kg FM">
             <span>–</span><input data-bind="sequence.steps.${i}.quantity.maxFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).maxFmKg)}" placeholder="bis" aria-label="bis kg FM"><span>kg FM</span>` : ''}
-          ${type === 'fixed' ? `<input data-bind="sequence.steps.${i}.quantity.fmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).fmKg)}" placeholder="Menge" aria-label="kg FM"><span>kg FM</span>` : ''}`;
+          ${type === 'fixed' ? `<input data-bind="sequence.steps.${i}.quantity.fmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).fmKg)}" placeholder="0" aria-label="kg FM"><span>kg FM</span>` : ''}`;
       const comp = canCompensateAt(draft, step.id);
       body = `<div class="step-main"><strong>${esc(itemLabel(step.itemId))}</strong>
           <button class="link small" data-action="ration-split-step" data-index="${i}">aufteilen</button></div>
         <div class="step-qty">${qty}</div>
         ${comp || /** @type {any} */ (step).compensate ? `<label class="check small"><input type="checkbox" data-bind="sequence.steps.${i}.compensate" data-type="check" ${/** @type {any} */ (step).compensate ? 'checked' : ''}> Fehlbeladung ausgleichen</label>` : ''}`;
     } else if (step.kind === 'instruction') {
-      body = `<input data-bind="sequence.steps.${i}.text" type="text" value="${esc(step.text ?? '')}" placeholder="Anweisung, z. B. Mischschnecke an" aria-label="Anweisung">`;
+      body = `<input data-bind="sequence.steps.${i}.text" type="text" value="${esc(step.text ?? '')}" placeholder="z. B. Schnecke an" aria-label="Anweisung">`;
     } else {
-      body = `<div class="step-qty"><input data-bind="sequence.steps.${i}.label" type="text" value="${esc(step.label ?? '')}" placeholder="z. B. Nachmischen" aria-label="Bezeichnung">
+      body = `<div class="step-qty"><input data-bind="sequence.steps.${i}.label" type="text" value="${esc(step.label ?? '')}" placeholder="Nachmischen" aria-label="Bezeichnung">
         <input data-bind="sequence.steps.${i}.targetSeconds" data-type="minutes" type="text" inputmode="decimal" value="${num(step.targetSeconds === undefined ? undefined : step.targetSeconds / 60)}" placeholder="Min." aria-label="Dauer in Minuten" class="short"><span>Min.</span></div>`;
     }
     const kind = step.kind === 'load' ? '' : step.kind === 'instruction' ? 'Anweisung' : 'Zeit';

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.15', date: '2026-12-15', items: [
+    'Keine abgeschnittenen Texte mehr: Lange Auswahlknöpfe (Waage, „Trog leer seit“, Umgang mit Resten) brechen in zwei Zeilen um, Felder passen in ihre Spalte, Platzhalter sind kürzer. Eine sehr große Zahl beim Beladen (z. B. „Zu viel +1.750 kg“) wird kleiner gesetzt und passt in die Karte.',
+  ] },
   { version: '0.83.14', date: '2026-12-15', items: [
     '＋-Menü: Das Häufige steht direkt über dem Knopf (Ballen verbuchen, TS messen, Nachtragen), Seltenes wie „Lagerort anlegen“ und „Sicherung einlesen“ oben.',
     'Futter vorlegen: „＋ Ballen-Ration für …“ erscheint nur noch bei angehakten Gruppen, die Liste bleibt kurz.',

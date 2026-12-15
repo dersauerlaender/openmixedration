@@ -76,7 +76,7 @@ export function renderEmptySince(d, info) {
   const g = info.group ? ` data-group="${esc(info.group)}"` : '';
   const hasTime = /^\d{2}:\d{2}$/.test(d.emptyTime ?? '');
   return `<div class="input"><span class="label">Trog leer seit ca. (wenn bekannt)</span>
-      <div class="segmented"><button data-action="rest-empty"${g} data-value="0" class="${!d.emptyHours && !hasTime ? 'on' : ''}">unbekannt</button>${EMPTY_HOURS_STEPS.map((h) => `<button data-action="rest-empty"${g} data-value="${h}" class="${!hasTime && d.emptyHours === h ? 'on' : ''}">${h} h</button>`).join('')}</div>
+      <div class="segmented empty-since"><button data-action="rest-empty"${g} data-value="0" class="${!d.emptyHours && !hasTime ? 'on' : ''}">unbekannt</button>${EMPTY_HOURS_STEPS.map((h) => `<button data-action="rest-empty"${g} data-value="${h}" class="${!hasTime && d.emptyHours === h ? 'on' : ''}">${h} h</button>`).join('')}</div>
       <label class="input"><span class="label">oder Uhrzeit</span><input data-bind="${info.prefix}emptyTime" type="time" value="${esc(d.emptyTime ?? '')}"></label>
       <p class="muted small">Stunden ohne Futter zählen nicht als Fresszeit.</p>
     </div>`;
