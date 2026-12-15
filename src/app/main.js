@@ -2446,7 +2446,7 @@ function renderTab() {
   return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
 }
 
-/** Aktionen des ＋-Knopfs je Bereich @returns {import('./shell.js').FabAction[]} */
+/** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */
 function fabActions() {
   const hasStorage = activeEntities(state.master.storage).length > 0;
   const stockActions = hasStorage
@@ -2455,10 +2455,10 @@ function fabActions() {
   const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
   const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Ballen verbuchen', action: 'new-bales' }] : [];
   const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: 'Verbrauch Zufütterung', action: 'new-supplement-reading' }] : [];
-  if (state.tab === 'stock') return [...bales, ...supplement, ...stockActions, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }];
+  if (state.tab === 'stock') return [{ icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
   const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
-  if (state.tab === 'feed') return [...bales, ...manual, ...dm, ...stockActions];
-  if (state.tab === 'history') return [...manual, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, { icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }];
+  if (state.tab === 'feed') return [...stockActions, ...manual, ...dm, ...bales];
+  if (state.tab === 'history') return [{ icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, ...manual];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
     return [
