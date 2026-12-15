@@ -520,8 +520,9 @@ test('Klicktest: Lager → „Neu geöffnet“ und „Stand“ bei Heu, die Kart
     await page.setFile('#backup-file', file);
     await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
     await page.click('[data-tab=stock]');
-    await page.waitFor("document.querySelector('[data-action=new-level][data-mode=open]')", 'Karte „Ohne Futteraufnahme“');
-    await page.click('[data-action=new-level][data-mode=open]');
+    // Zeile in der Karte „Ohne Futteraufnahme“ antippen: bei Ballen öffnet „Neu geöffnet“
+    await page.waitFor("document.querySelector('[data-action=new-level][data-feed]')", 'Karte „Ohne Futteraufnahme“');
+    await page.click('[data-action=new-level][data-feed]');
     await page.waitFor("document.body.innerText.includes('Neu geöffnet: Heu Test')", 'Formular Neu geöffnet');
     // Charge ist vorgewählt, das Ballengewicht (3200 kg / 10 Ballen) vorgeschlagen
     assert.equal(await page.evaluate("document.querySelector('[data-bind=kgPerBale]').value"), '320');
@@ -529,7 +530,8 @@ test('Klicktest: Lager → „Neu geöffnet“ und „Stand“ bei Heu, die Kart
     await page.waitFor("document.body.innerText.includes('Stand gespeichert: Heu Test')", 'Stand gespeichert');
     await page.waitFor("document.body.innerText.includes('9 Ballen + offener voll')", 'Karte zeigt den offenen Ballen');
     // Anteil: ½
-    await page.click('[data-action=new-level][data-mode=fraction]');
+    await page.click('[data-action=new-level][data-feed]');
+    await page.click('[data-action=level-mode][data-value=fraction]');
     await page.waitFor("document.querySelector('[data-action=level-fraction]')", 'Formular Stand');
     await page.click('[data-action=level-fraction][data-value=\"0.5\"]');
     await page.click('[data-action=save-level]');

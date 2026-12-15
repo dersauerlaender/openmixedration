@@ -91,26 +91,19 @@ export function renderConsumptionCard(items) {
     const stockText = x.input === 'bales'
       ? `${formatStock(x.remainingFmKg)} · ${x.closedBales} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
       : formatStock(x.remainingFmKg);
-    const basis = x.use?.basis === 'levels' ? `${formatStock(x.perDayTotalFmKg)}/Tag, aus Ständen ${formatDate(x.use.from)}–${formatDate(x.use.to)}`
-      : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag, geschätzt`
-        : x.input === 'bales' ? 'Verbrauch unbekannt, bis ein zweiter Ballen geöffnet oder ein Stand eingetragen wird' : 'Verbrauch unbekannt, bis ein zweiter Stand eingetragen wird';
+    const perDay = x.use?.basis === 'levels' ? `${formatStock(x.perDayTotalFmKg)}/Tag`
+      : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag geschätzt` : 'Verbrauch noch unbekannt';
     const days = x.daysLeft === null ? '–' : x.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(x.daysLeft)} ${Math.floor(x.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
-    const buttons = x.input === 'bales'
-      ? `<button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="open">Neu geöffnet</button>
-         <button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="fraction">Stand</button>`
-      : `<button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="amount" data-empty="1">Leer</button>
-         <button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="amount">Stand</button>
-         <button class="secondary" data-action="new-batch" data-feed="${esc(x.feedId)}">Befüllt</button>`;
     const actual = x.input === 'amount' && x.lastActual
       ? `<p class="muted small">Zuletzt tatsächlich ${esc(formatStock(x.lastActual.restPerDayFmKg))}/Tag (ohne Fütterungen).
           ${Math.abs((x.perDayFmKg ?? 0) - x.lastActual.restPerDayFmKg) > 0.5 ? `<button class="link small" data-action="level-adopt" data-feed="${esc(x.feedId)}">Als Startschätzung übernehmen</button>` : ''}</p>` : '';
-    return `<div class="range-row">
-      <span>${esc(x.name)}<br><span class="muted small">${esc(stockText)}</span><br><span class="muted small">${esc(basis)}</span></span>
-      <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${x.emptyOn ? `leer am ${esc(formatDate(x.emptyOn))}` : ''}</span></span>
-    </div>${actual}<div class="actions-row">${buttons}</div>`;
+    // Feste Zeilenform wie die Reichweite; die Zeile öffnet „Stand eintragen“ (dort Neu geöffnet / Stand / Leer)
+    return `<button class="range-row mini-row${x.daysLeft !== null && x.daysLeft < 7 ? ' short' : ''}" data-action="new-level" data-feed="${esc(x.feedId)}">
+      <span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">${esc(stockText)} · ${esc(perDay)}</span></span>
+      <span class="num">${esc(days)} ›</span></button>${actual}`;
   };
   return `<section class="card"><h2>Ohne Futteraufnahme</h2>${items.map(row).join('')}
-    <p class="muted small help-text">Heu, Einstreu und Lockfutter: Gewogenes zählt zur Futteraufnahme. Den übrigen Verbrauch rechnet die App aus den Ständen, die du einträgst.</p></section>`;
+    <p class="muted small help-text">Heu, Einstreu und Lockfutter: Gewogenes zählt zur Futteraufnahme. Den übrigen Verbrauch rechnet die App aus den Ständen, die du einträgst. Zeile antippen, um einen neu geöffneten Ballen oder einen Stand einzutragen. Der Verbrauch ist bekannt, sobald ein zweiter Ballen geöffnet oder ein zweiter Stand eingetragen ist.</p></section>`;
 }
 
 /**
@@ -136,11 +129,17 @@ export function renderLevelForm(draft, info) {
       : `<div class="form"><label class="input"><span class="label">Bestand jetzt</span>
           <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="0 = leer"> kg FM</span></label></div>
          <button class="secondary" data-action="level-fraction" data-value="empty">Leer (0 kg)</button>`;
+  // Ballen: oben umschalten zwischen „Neu geöffnet“ und „Stand“ (Anteil des offenen Ballens)
+  const modes = /** @type {any} */ (feed)?.consumption?.input === 'bales'
+    ? `<div class="segmented">${[['open', 'Neu geöffnet'], ['fraction', 'Stand']].map(([m, t]) => `<button data-action="level-mode" data-value="${m}" class="${draft.mode === m ? 'on' : ''}">${t}</button>`).join('')}</div>`
+    : '';
   return `<section class="card">
       <h2>${draft.mode === 'open' ? 'Neu geöffnet' : 'Stand'}: ${esc(feed?.name ?? '')}</h2>
+      ${modes}
       ${problemList(info.problems)}
       ${body}${when}
       ${actionBar({ ok: 'Speichern', okAction: 'save-level', cancel: 'Abbrechen' })}
+      ${pageActions({ main: [{ label: 'Lieferung einlagern', action: 'new-batch', data: { feed: draft.feedId } }] })}
     </section>`;
 }
 
@@ -215,7 +214,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderConsumptionCard(consumption)}${renderRanges(ranges, master, supplementFeeds)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${emptyCard}
+  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${renderConsumptionCard(consumption)}${emptyCard}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 

@@ -318,6 +318,8 @@ export function consumptionItems() {
 
 /** @param {string} feedId @param {'open'|'fraction'|'amount'} mode */
 export function newLevelDraft(feedId, mode) {
+  // Ohne Vorgabe: Ballen → neu geöffnet, sonst Stand in kg
+  mode ??= /** @type {any} */ (state.master.feed[feedId])?.consumption?.input === 'bales' ? 'open' : 'amount';
   const stats = Object.values(baleStats()).filter((b) => b.feedId === feedId && b.remainingCount > 0).sort((a, b) => a.batchId.localeCompare(b.batchId));
   const stock = currentStock();
   const byAge = stats.sort((a, b) => ((stock.batches[a.batchId]?.storedAt ?? '') < (stock.batches[b.batchId]?.storedAt ?? '') ? -1 : 1));

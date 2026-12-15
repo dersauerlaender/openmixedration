@@ -1354,6 +1354,7 @@ function handle(el) {
     case 'discard-reason': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.reason = el.dataset.value; });
     case 'save-discard': return saveDiscard();
     case 'new-level': return update(() => { const draft = newLevelDraft(el.dataset.feed ?? '', /** @type {any} */ (el.dataset.mode)); if (el.dataset.empty) draft.fmKg = 0; openView({ kind: 'level', draft, problems: [] }); });
+    case 'level-mode': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'level') { v.draft.mode = el.dataset.value; v.problems = []; } });
     case 'level-fraction': return update(() => { const v = state.view; if (v?.kind !== 'level') return; if (el.dataset.value === 'empty') v.draft.fmKg = 0; else v.draft.fraction = Number(el.dataset.value); });
     case 'save-level': return saveLevel();
     case 'level-adopt': return adoptEstimate(el.dataset.feed ?? '');

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.3', date: '2026-12-15', items: [
+    'Lager: „Ohne Futteraufnahme“ steht unter den Lagerorten statt ganz oben, die Zeilen sehen aus wie bei der Reichweite. Antippen öffnet „Stand eintragen“. Bei Ballen schaltet man dort oben zwischen „Neu geöffnet“ und „Stand“ um, eine neue Lieferung geht über „Lieferung einlagern“.',
+  ] },
   { version: '0.85.2', date: '2026-12-15', items: [
     'Erklärungen: Jede Erklärung hat ihr eigenes „?“ direkt an der Beschriftung oder Überschrift, der Text erscheint gleich darunter. Wo keine Beschriftung passt, steht „? Erklärung“ an der Stelle des Texts.',
   ] },
