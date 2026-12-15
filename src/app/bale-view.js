@@ -42,7 +42,7 @@ export function renderBaleFeedingForm(draft, info) {
     return `<div class="cogroup ${on ? 'on' : ''}">
       <label class="check"><input type="checkbox" data-bale-group="${esc(g.id)}" ${on ? 'checked' : ''}> ${esc(g.name)}${on && animals > 0 ? ` <span class="hint">· ${Math.round((n / animals) * 100)} %</span>` : ''}</label>
       ${on ? `<div class="co-steppers"><span class="co-step"><button data-action="bale-animals-dec" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} verringern">−</button><output>${n}</output><button data-action="bale-animals-inc" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} erhöhen">+</button><span class="hint">Tiere</span></span></div>` : ''}
-      ${!g.onDemand ? `<button class="secondary" data-action="new-ration" data-group="${esc(g.id)}" data-mode="bales">＋ Ballen-Ration für ${esc(g.name)}</button>` : ''}
+      ${!g.onDemand && on ? `<button class="secondary" data-action="new-ration" data-group="${esc(g.id)}" data-mode="bales">＋ Ballen-Ration für ${esc(g.name)}</button>` : ''}
     </div>`;
   };
   // Gruppen mit gültiger Ballen-Ration; die übrigen eingeklappt (offen, wenn eine davon gewählt ist)

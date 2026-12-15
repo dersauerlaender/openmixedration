@@ -5,6 +5,7 @@
 export const CHANGELOG = [
   { version: '0.83.14', date: '2026-12-15', items: [
     '＋-Menü: Das Häufige steht direkt über dem Knopf (Ballen verbuchen, TS messen, Nachtragen), Seltenes wie „Lagerort anlegen“ und „Sicherung einlesen“ oben.',
+    'Futter vorlegen: „＋ Ballen-Ration für …“ erscheint nur noch bei angehakten Gruppen, die Liste bleibt kurz.',
   ] },
   { version: '0.83.13', date: '2026-12-15', items: [
     'Einheitlich: „Archivieren“ steht bei Futtermittel, Gruppe, Kategorie und Lagerort wie bei Charge und Ration unter „Weitere Aktionen“, nicht mehr direkt unter „Speichern“. Die Aktionen einer Charge stehen als gleichmäßiges Raster, die Angaben der Charge sind größer geschrieben.',
