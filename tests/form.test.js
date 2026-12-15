@@ -187,3 +187,12 @@ test('actionBar fixed: fest am unteren Rand (Klasse action-bar)', () => {
   assert.match(actionBar({ ok: 'Weiter', okAction: 'x', fixed: true }), /^<div class="form-actions action-bar">/);
   assert.match(actionBar({ ok: 'Weiter', okAction: 'x' }), /^<div class="form-actions">/);
 });
+
+import { renderHistory } from '../src/app/home.js';
+
+test('Verlauf: Ration als Kopf, Zeitpunkt in der Unterzeile', () => {
+  const p = { rationName: 'Winterration', groupName: 'Kühe', animalCount: 60, hours: 24, totals: { actualFmKg: 3500, actualDmKg: 1100, deviationFm: 0.01, deviationDm: 0.01 }, items: [] };
+  const h = renderHistory([{ event: { id: 'e1', payload: p }, voided: false, payload: p, occurredAt: '2026-12-14T05:45:00Z', corrections: [] }]);
+  assert.match(h, /<span class="h-main">Winterration<\/span>/);
+  assert.match(h, /<span class="h-sub">[^<]*14\.12\.26/);
+});

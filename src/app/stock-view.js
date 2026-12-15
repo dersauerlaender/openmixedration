@@ -155,15 +155,15 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     const perDay = r.bales?.perDay ?? 0;
     const baleText = r.bales ? `${r.bales.remainingCount} Ballen${perDay > 0 ? ` · ${perDay >= 1 ? `≈ ${num(Math.round(perDay * 10) / 10)} Ballen/Tag` : `≈ 1 Ballen alle ${num(Math.round((r.bales.daysPerBale ?? 0) * 10) / 10)} Tage`}` : ''}` : '';
     const ud = Math.round((r.useDays ?? 7) * 10) / 10;
-    const basis = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, über ${ud === 1 ? '1 Tag' : `${num(ud)} Tage`}`
-      : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}`
-        : 'Verbrauch unbekannt (Kategorie-Position)';
+    const perDayText = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, über ${ud === 1 ? '1 Tag' : `${num(ud)} Tage`}` : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}` : 'Verbrauch unbekannt';
+    // Feste Zeilenform (Muster 8): Name | Tage, darunter eine Zeile; Rechnung und Simulation hinter der Zeile
+    // Leer-Datum steht in der Rechnung; die Tage rechts sagen dasselbe
+    const sub = [baleText || formatStock(r.remainingFmKg), perDayText].filter(Boolean).join(' · ');
     const combined = r.members?.length > 1;
-    return `<div class="range-row${member ? ' member' : ''}">
-      <span>${combined ? `${esc(r.name)} <span class="muted small">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}<br><span class="muted small">${esc(basis)}</span>${baleText ? `<br><span class="muted small">${esc(baleText)}</span>` : ''}${supplementFeeds.has(r.feedId) ? `<br><button class="link small" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}</span>
-      <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${r.emptyOn ? `leer am ${formatDate(r.emptyOn)}` : ''} · ${formatStock(r.remainingFmKg)}</span>
-        <br>${combined ? `<button class="link small" data-action="range-detail" data-group="${esc(r.name)}">Rechnung · Simulation ›</button>` : `<button class="link small" data-action="range-detail" data-feed="${esc(r.feedId)}">Rechnung · Simulation ›</button>`}</span>
-    </div>${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
+    const target = combined ? `data-group="${esc(r.name)}"` : `data-feed="${esc(r.feedId)}"`;
+    return `<button class="range-row mini-row${member ? ' member' : ''}${r.daysLeft !== null && r.daysLeft < 7 ? ' short' : ''}" data-action="range-detail" ${target}>
+      <span class="row-main"><span class="row-name">${combined ? `${esc(r.name)} <span class="muted">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${esc(sub)}</span></span>
+      <span class="num">${esc(days)} ›</span></button>${supplementFeeds.has(r.feedId) ? `<button class="secondary range-extra" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
   };
   const rows = ranges.map((r) => row(r)).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}

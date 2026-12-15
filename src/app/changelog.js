@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.12', date: '2026-12-15', items: [
+    'Verlauf und Lager: Fütterungen und Reichweiten in fester Zeilenform. Oben Ration bzw. Futtermittel und Menge bzw. Tage, darunter je eine Zeile. Die Zeile antippen öffnet die Fütterung bzw. die Rechnung. Die Reiter im Verlauf stehen nicht mehr aneinander.',
+  ] },
   { version: '0.83.11', date: '2026-12-15', items: [
     'Fütterung: „Beladung starten“, „Keine Reste“ / „Weiter mit Resten“, „Entladen“ und „Fütterung speichern“ stehen immer unten am Bildschirmrand an derselben Stelle, wie die Waage beim Beladen. Kein Scrollen mehr bis zum Knopf.',
     'Alle Formulare: Die Knopfzeile mit „Abbrechen“ und „Speichern“ bleibt beim Scrollen unten sichtbar. Lange Knopftexte brechen nicht mehr um.',

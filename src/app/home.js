@@ -53,11 +53,12 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
       <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · TM ${devBadge(p.totals.deviationDm)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
     </button>`;
     }
+    // Feste Zeilenform: Ration | Menge, darunter Zeitpunkt und Tiere, dann Kennzahlen und Abweichung
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
-      <span class="h-main">${esc(dateTime(occurredAt))} · ${esc(p.rationName)}</span>
+      <span class="h-main">${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · ${dmPerAnimal(p)}${!p.baleFeeding && mixDmFraction(p) !== null ? ` · TS ${formatPercent(/** @type {number} */ (mixDmFraction(p)))}` : ''}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
-      <span class="h-dev">FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
+      <span class="h-sub">${esc(dateTime(occurredAt))} · ${animalsText(p)} · ${hoursText(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
+      <span class="h-dev">${dmPerAnimal(p)} · FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';

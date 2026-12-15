@@ -654,3 +654,17 @@ body:not(.subpage) .form-actions { bottom: calc(var(--nav-h) + env(safe-area-ins
 .action-bar button.big { flex: 0 0 auto; white-space: nowrap; padding: 0 16px; }
 .action-bar button.big.primary { flex: 1 1 auto; }
 body .form-actions.action-bar { position: fixed; bottom: 0; margin: 0 auto; border-radius: 0; background: var(--bg); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+/* Reichweite im Lager: Zeilenform wie auf der Startseite */
+button.range-row { padding: 10px 0; }
+.range-extra { margin: 2px 0 8px; min-height: 40px; font-size: 15px; }
+/* Verlauf: feste Zeilenform – Kopf einzeilig, darunter Angaben und Abweichung je eine Zeile */
+.history-row { grid-template-columns: minmax(0, 1fr) auto; }
+.history-row .h-main { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row .h-num { font-size: 16px; white-space: nowrap; }
+.history-row .h-sub { grid-column: 1 / -1; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row .h-dev { grid-column: 1 / -1; text-align: left; font-size: 14px; }
+/* Reiter: Text nicht aneinanderkleben */
+.tabs button { flex: 1 1 auto; padding: 0 6px; font-size: 15px; }
+.history-row .h-dev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.form-actions button.big { font-size: 17px; padding: 0 12px; }
+.inline-form .form-actions button.big { min-height: 52px; }
