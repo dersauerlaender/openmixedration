@@ -634,3 +634,7 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 .history.compact .h-main { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history.compact .h-num { font-size: 16px; white-space: nowrap; }
 .history.compact .h-sub { grid-column: 1 / -1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Name nie ganz zusammendrücken: rechts höchstens gut die Hälfte */
+.mini-row .row-main { flex-basis: 45%; }
+.mini-row .num { max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+.mini-row.short .row-sub { color: var(--warn, #9a5b00); font-weight: 600; }

@@ -162,8 +162,10 @@ test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeil
   assert.match(quick, /<strong class="row-name">Kühe<\/strong><span class="row-sub">zuletzt /);
   assert.match(quick, /<span class="row-sub">keine gültige Ration<\/span>/);
 
-  const troughs = renderTroughLevels(Array.from({ length: 8 }, (_, i) => ({ name: `Gruppe ${i}`, text: 'noch 3 h', empty: false })));
+  const troughs = renderTroughLevels(Array.from({ length: 8 }, (_, i) => ({ name: `Gruppe ${i}`, text: 'ca. 3.624,8 kg FM · leer ca. Mi., 19:16', empty: false })));
   assert.equal((troughs.match(/class="mini-row/g) ?? []).length, 5);
+  // langer Text steht als Unterzeile, der Name bleibt lesbar
+  assert.match(troughs, /<span class="row-name">Gruppe 0<\/span><span class="row-sub">ca\. 3\.624,8 kg FM/);
 });
 
 import { renderTroughQuestion, renderAllowancePage } from '../src/app/trough-view.js';

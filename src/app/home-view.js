@@ -78,7 +78,7 @@ export function renderQuickStart(info) {
 export function renderTroughLevels(rows) {
   if (!rows.length) return '';
   return `<section class="card mini"><div class="mini-head"><h2>Futter im Trog</h2></div>
-    ${rows.slice(0, MINI_ROWS).map((r) => `<div class="mini-row ${r.empty ? 'short' : ''}"><span class="row-main"><span class="row-name">${esc(r.name)}</span></span><span class="num">${esc(r.text)}</span></div>`).join('')}
+    ${rows.slice(0, MINI_ROWS).map((r) => `<div class="mini-row ${r.empty ? 'short' : ''}"><span class="row-main"><span class="row-name">${esc(r.name)}</span><span class="row-sub">${esc(r.text)}</span></span></div>`).join('')}
     <p class="muted small">Geschätzt aus dem Verbrauch der letzten Fütterungen je Gruppe.</p></section>`;
 }
 
