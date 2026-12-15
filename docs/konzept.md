@@ -744,6 +744,20 @@ Eintrag außer Fütterungen eine Eintragsansicht; Stammdaten-Änderungen (außer
 Ballenzählung, TS-Messung, Verwurf, Inventur und Preisänderung lassen sich dort stornieren (`entry.voided`). Eine
 stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davor.
 
+**Milch und IOFC** (Stand 15.12.2026; IOFC folgt in 0.82.0):
+- **Laktierende Gruppen:** Eigenschaft der Gruppe „Laktierend (Milch, IOFC)“ (Standard aus). Nur diese Gruppen haben Milch.
+- **Milchmenge** (`milk.recorded`, stornierbar): Zeitraum von–bis (einschließlich), Bezug „alle laktierenden“ (Standard)
+  oder eine laktierende Gruppe, Menge gesamt (kg) oder je Kuh und Tag (kg), Quelle Milchwagen (Standard, bevorzugt, bezahlte
+  Milch) oder andere. Mehrtägige Gesamtmengen verteilen sich gleichmäßig auf die Tage; „je Kuh“ × Tierzahl der Gruppe am
+  Tag; „alle laktierenden“ nach Tierzahl auf die Gruppen, die an dem Tag keinen eigenen Eintrag haben.
+- **Überschneidung** je Tag und Gruppe: Gruppen-Eintrag vor „alle“, bei gleichem Bezug Milchwagen vor anderer Quelle, sonst der
+  zuletzt erfasste.
+- **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
+  markiert als „fortgeschrieben“. Lücken vor dem letzten Eintrag bleiben leer.
+- **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags
+  (Europe/Berlin) zählt; keine gespeicherte Zahl.
+- Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.
+
 
 ## Technische Architektur
 

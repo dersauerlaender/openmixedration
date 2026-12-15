@@ -41,6 +41,7 @@
  * @property {number} animalCount
  * @property {'mix'|'onDemand'} [feedingMode] Mischration (Standard) oder Ballen nach Bedarf
  * @property {string[]} [unloadOrder] Standard-Entladereihenfolge, wenn Gruppen mitgefüttert werden
+ * @property {boolean} [lactating] laktierende Gruppe: hat Milch und einen IOFC
  */
 
 /**

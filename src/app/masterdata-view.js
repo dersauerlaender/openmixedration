@@ -131,7 +131,7 @@ export function renderGroupList(master, rationNames) {
 }
 
 /**
- * @param {{id?:string, name?:string, animalCount?:number, archived?:boolean}} group Entwurf
+ * @param {{id?:string, name?:string, animalCount?:number, lactating?:boolean, archived?:boolean}} group Entwurf
  * @param {{isNew:boolean, problems:string[]}} info
  */
 export function renderGroupForm(group, info) {
@@ -144,6 +144,7 @@ export function renderGroupForm(group, info) {
           <input name="name" type="text" value="${esc(group.name ?? '')}" autocomplete="off" required></label>
         <label class="input"><span class="label">Tierzahl</span>
           <input name="animalCount" type="text" inputmode="numeric" value="${group.animalCount ?? ''}"></label>
+        <label class="check"><input name="lactating" type="checkbox" ${group.lactating ? 'checked' : ''}> Laktierend (Milch, IOFC)</label>
       </form>
       <p class="muted small">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen).</p>
       <button class="primary big" data-action="save-group">Speichern</button>

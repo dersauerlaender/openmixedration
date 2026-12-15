@@ -34,6 +34,7 @@ export function renderReport(r, ui) {
       </div>
       ${ui.groups.length > 1 ? `<label class="input"><span class="label">Gruppe</span><select data-report="groupId">
         <option value="">alle Gruppen</option>${ui.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === r.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>` : ''}
+      <button class="secondary" data-action="open-milk">Milch eintragen</button>
     </section>`;
 
   if (!r.feedingCount && !r.losses.discardFmKg && !r.losses.inventoryDiffFmKg) {

@@ -160,6 +160,7 @@ export function validateFeed(feed, feeds) {
 export function validateFeedGroup(group, groups) {
   const problems = checkName(group, groups, 'Eine Gruppe');
   if (!(Number.isInteger(group.animalCount) && group.animalCount >= 1)) problems.push('Die Tierzahl muss eine ganze Zahl ab 1 sein.');
+  if (group.lactating !== undefined && typeof group.lactating !== 'boolean') problems.push('Laktierend muss ja oder nein sein.');
   return problems;
 }
 
@@ -336,7 +337,7 @@ export function archivedEntities(master) {
   return out;
 }
 
-const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged', 'batch.moved', 'batch.corrected', 'supplement.consumed', 'silo.measured', 'silo.dimensioned', 'mix.dmMeasured', 'feed.levelRecorded']);
+const VOIDABLE = new Set(['masterdata.changed', 'wagon.unloaded', 'wagon.discarded', 'wagon.stored', 'bales.counted', 'dm.measured', 'discard.recorded', 'inventory.counted', 'batch.priceChanged', 'batch.moved', 'batch.corrected', 'supplement.consumed', 'silo.measured', 'silo.dimensioned', 'mix.dmMeasured', 'feed.levelRecorded', 'milk.recorded']);
 
 /**
  * Kann dieser Eintrag storniert werden? Nicht doppelt, kein Storno eines Stornos, Gerätenamen nicht.

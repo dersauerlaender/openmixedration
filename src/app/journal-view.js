@@ -1,7 +1,7 @@
 // Protokoll im Verlauf: alle Einträge lesbar, mit Filter. Nur Darstellung; Einordnung und Filter im Kern.
 
 import { esc } from './home.js';
-import { formatStock, formatPercent, formatEuroPerT, formatKg } from './format.js';
+import { formatStock, formatPercent, formatEuroPerT, formatKg, formatDate } from './format.js';
 import { deviceName } from './sync-view.js';
 import { METHOD_LABELS } from './dm-view.js';
 
@@ -19,7 +19,7 @@ export const JOURNAL_CATEGORIES = /** @type {const} */ ([
 
 const ENTITY = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', analysisView: 'Ansicht', setting: 'Einstellung' };
 const FIELD = {
-  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', categoryId: 'Kategorie', rangeGroup: 'Reichweite zusammen mit', animalCount: 'Tierzahl',
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', categoryId: 'Kategorie', rangeGroup: 'Reichweite zusammen mit', animalCount: 'Tierzahl', lactating: 'Laktierend',
   refusalAllowance: 'Restfutter', defaultIntervalHours: 'Stunden', validFrom: 'gültig ab', items: 'Positionen', sequence: 'Beladereihenfolge',
   groupId: 'Gruppe', archived: 'archiviert', kind: 'Art', capacityFmKg: 'Kapazität', weatherExposed: 'wetteroffen', parentId: 'übergeordnet',
   withdrawal: 'Entnahme', mixed: 'Mischlager', dmIntervalDays: 'TS-Erinnerung',
@@ -88,6 +88,11 @@ export function describe(x, master, byId) {
       return { title: 'Restlänge gemessen', detail: `${store(p.storageId)} · ${String(p.remainingLengthM).replace('.', ',')} m` };
     case 'silo.dimensioned':
       return { title: 'Silomaße eingetragen', detail: `${store(p.storageId)} · ${String(p.geometry?.lengthM ?? '').replace('.', ',')} m lang` };
+    case 'milk.recorded': {
+      const days = p.from === p.to ? formatDate(p.from) : `${formatDate(p.from)}–${formatDate(p.to)}`;
+      const amount = p.totalKg !== undefined ? formatKg(p.totalKg) : `${formatKg(p.perCowKg)} je Kuh und Tag`;
+      return { title: 'Milch', detail: `${amount} (${p.source === 'tanker' ? 'Milchwagen' : 'andere Quelle'}) · ${days} · ${p.groupId ? master.feedGroup[p.groupId]?.name ?? p.groupId : 'alle laktierenden'}` };
+    }
     case 'mix.dmMeasured':
       return { title: `TS der Mischung gemessen: ${formatPercent(p.dmFraction)}`, detail: p.computedDmFraction ? `berechnet ${formatPercent(p.computedDmFraction)}` : '' };
     case 'dm.measured':
