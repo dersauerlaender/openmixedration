@@ -91,7 +91,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
 
     // Sicherung einlesen
     await page.setFile('#backup-file', file);
-    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
     // Startseite: Schnellzugriff je Gruppe, die Einstellungen der Beladung liegen eine Seite weiter
     assert.ok(await page.has('h2', 'Füttern'));
     await page.click('[data-action=open-setup][data-id=g-kuehe]');
@@ -405,7 +405,7 @@ async function withCompensation(/** @type {(p: any) => Promise<void>} */ run) {
     const goal = async () => Number((await page.text('.goal:not(.shortfall) .goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
     const exists = (/** @type {string} */ sel) => page.evaluate(`!!document.querySelector(${JSON.stringify(sel)})`);
     await page.setFile('#backup-file', file);
-    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
     await page.click('[data-action=open-setup][data-id=g-kuehe]');
     await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
     await page.click('[data-action=start]');
@@ -478,7 +478,7 @@ test('Klicktest: Charge → „Verfüttern“ öffnet „Futter vorlegen“ mit 
     const page = await openPage(cdp);
     await page.goto(`http://localhost:${port}/`);
     await page.setFile('#backup-file', file);
-    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
     await page.click('[data-tab=stock]');
     await page.waitFor("document.querySelector('[data-action=open-batch]')", 'Chargen im Lager');
     await page.click('[data-action=open-batch]');
@@ -513,7 +513,7 @@ test('Klicktest: Lager → „Neu geöffnet“ und „Stand“ bei Heu, die Kart
     const page = await openPage(cdp);
     await page.goto(`http://localhost:${port}/`);
     await page.setFile('#backup-file', file);
-    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
     await page.click('[data-tab=stock]');
     await page.waitFor("document.querySelector('[data-action=new-level][data-mode=open]')", 'Karte „Ohne Futteraufnahme“');
     await page.click('[data-action=new-level][data-mode=open]');
