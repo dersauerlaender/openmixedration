@@ -292,7 +292,7 @@ export function renderBatchForm(draft, info) {
           <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="z. B. 450.000"> kg FM</span></label>
         ${tsField}
         ${baleContext ? '<p class="muted small">Bei Ballen reichen zwei von Stückzahl, Gewicht je Stück und Menge; der dritte Wert rechnet sich selbst.</p>' : ''}
-        ${moreFields(extras, { open: hasExtra })}
+        ${moreFields(extras, { key: 'batch', open: hasExtra })}
       </div>
       <p class="muted small">Fütterungen buchen automatisch von der ältesten Charge ab.</p>
       ${actionBar({ ok: 'Einlagern', okAction: 'save-batch', cancel: 'Abbrechen' })}
@@ -449,7 +449,7 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Wandhöhe</span>
           <span class="with-unit"><input data-bind="wallHeightM" data-type="number" type="text" inputmode="decimal" value="${num(draft.wallHeightM)}"> m</span></label>
         <p class="muted small">Beides sind Vorschläge für die Silomaße. Länge, Höhen und Querschnitt gehören zum jeweiligen Silostock und werden unter Lager beim Silo eingetragen.</p>` : ''}
-        `, { open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM) })}
+        `, { key: 'storage', open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM) })}
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-storage', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big${draft.archived ? '' : ' danger'}" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}

@@ -3,6 +3,7 @@
 
 import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, validateRation, validateRationExtras, isBaleRation, rationAllowsBatch } from '../core/index.js';
 import { batchName } from './stock-view.js';
+import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData } from './masterdata-actions.js';
 import { allFeeds, currentStock, openView, rationOfGroup, state, todayLocal, update } from './runtime.js';
@@ -95,6 +96,7 @@ export async function archiveRation(archived) {
   const v = state.view;
   if (v?.kind !== 'ration' || !v.id) return;
   const before = state.master.ration[v.id];
+  if (archived && !(await confirmDialog(`„${before.name}“ archivieren? Sie erscheint nicht mehr zur Auswahl, alte Fütterungen bleiben erhalten. Unter Archiv lässt sie sich wiederherstellen.`, { ok: 'Archivieren', danger: true }))) return;
   await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
 

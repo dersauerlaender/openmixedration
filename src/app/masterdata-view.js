@@ -109,7 +109,7 @@ export function renderFeedForm(feed, info) {
           <span class="muted small">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
         <label class="input"><span class="label">An TS-Messung erinnern</span>
           <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
-        `, { open: !!(/** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
+        `, { key: 'feed', open: !!(/** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
       </form>
       ${info.isNew ? '' : '<p class="muted small">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}

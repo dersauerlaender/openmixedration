@@ -140,6 +140,7 @@ import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughL
 import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
+import { rememberMore } from './form.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
@@ -1966,6 +1967,12 @@ app.addEventListener('change', (ev) => {
 // Sonst ändert sich die Höhe genau in dem Moment, in dem man auf „Speichern“ tippt, und der Tipp geht ins Leere.
 /** @type {ReturnType<typeof setTimeout>|undefined} */
 let liveTimer;
+// „Weitere Angaben“: geöffnet lassen, auch wenn das Formular neu gezeichnet wird (toggle steigt nicht auf, daher Capture)
+app.addEventListener('toggle', (ev) => {
+  const d = /** @type {HTMLDetailsElement} */ (ev.target);
+  if (d?.dataset?.more) rememberMore(d.dataset.more, d.open);
+}, true);
+
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
   const v = /** @type {any} */ (state.view);

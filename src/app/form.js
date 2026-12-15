@@ -3,6 +3,11 @@
 // bei Seitenaktionen die häufigsten sichtbar, der Rest unter „Weitere Aktionen“.
 import { esc } from './home.js';
 
+/** Vom Nutzer geöffnete „Weitere Angaben“ je Schlüssel, damit die Gruppe bei jedem Neuzeichnen offen bleibt */
+const openKeys = new Set();
+/** Zustand merken (vom toggle-Ereignis des Browsers aufgerufen) @param {string} key @param {boolean} open */
+export function rememberMore(key, open) { if (open) openKeys.add(key); else openKeys.delete(key); }
+
 /** Zusätzliche data-Attribute als HTML: { id: 'x' } → ` data-id="x"`. */
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => ` data-${esc(k)}="${esc(v)}"`).join('');
 
@@ -20,11 +25,11 @@ export function actionBar(o) {
  * Zuklappbare Gruppe für Optionales. Offen, wenn `open` gesetzt ist (z. B. wenn dort schon ein Wert steht
  * oder die Prüfung dort einen Fehler meldet). Ohne Inhalt entfällt die Gruppe.
  * @param {string} inner bereits gebautes (escaptes) HTML der Felder
- * @param {{title?:string, open?:boolean}} [o]
+ * @param {{title?:string, open?:boolean, key?:string}} [o] `key`: Name der Gruppe; mit Schlüssel bleibt ein vom Nutzer geöffneter Bereich offen
  */
 export function moreFields(inner, o = {}) {
   if (!inner || !inner.trim()) return '';
-  return `<details class="extras more-fields"${o.open ? ' open' : ''}><summary>${esc(o.title ?? 'Weitere Angaben')}</summary>${inner}</details>`;
+  return `<details class="extras more-fields"${o.key ? ` data-more="${esc(o.key)}"` : ''}${o.open || (o.key && openKeys.has(o.key)) ? ' open' : ''}><summary>${esc(o.title ?? 'Weitere Angaben')}</summary>${inner}</details>`;
 }
 
 /**

@@ -41,11 +41,11 @@ import { renderFeedForm } from '../src/app/masterdata-view.js';
 test('Futtermittel-Formular: Seltenes zugeklappt, öffnet sich bei vorhandenem Wert, Abbrechen vorhanden', () => {
   const info = { isNew: true, problems: [], usedIn: [] };
   const neu = renderFeedForm({ stockTracked: true }, info);
-  assert.match(neu, /<details class="extras more-fields"><summary>Weitere Angaben/);
+  assert.match(neu, /<details class="extras more-fields" data-more="feed"><summary>Weitere Angaben/);
   assert.match(neu, /data-action="back">Abbrechen/);
   assert.match(neu, /if-consumption/);
   const mit = renderFeedForm({ rangeGroup: 'Ballen' }, { ...info, isNew: false });
-  assert.match(mit, /<details class="extras more-fields" open>/);
+  assert.match(mit, /<details class="extras more-fields" data-more="feed" open>/);
 });
 
 import { renderBatchForm } from '../src/app/stock-view.js';
@@ -62,9 +62,9 @@ test('Charge einlagern: Ballenfelder nur bei Ballenlager oder Ballen-Futtermitte
   const silo = renderBatchForm({ feedId: 'f2', storageId: 's2' }, info);
   assert.ok(!mainPart(silo).includes('data-bind="count"'));
   assert.ok(silo.includes('data-bind="count"')); // bleibt unter „Weitere Angaben“ erreichbar
-  assert.match(silo, /<details class="extras more-fields"><summary>/);
+  assert.match(silo, /<details class="extras more-fields" data-more="batch"><summary>/);
   assert.match(silo, /data-action="back">Abbrechen/);
-  assert.match(renderBatchForm({ feedId: 'f2', storageId: 's2', pricePerT: 30 }, info), /<details class="extras more-fields" open>/);
+  assert.match(renderBatchForm({ feedId: 'f2', storageId: 's2', pricePerT: 30 }, info), /<details class="extras more-fields" data-more="batch" open>/);
   // TS-Gehalt steht im Hauptteil, nicht unter „Weitere Angaben“
   assert.ok(mainPart(silo).includes('data-bind="dmPercent"'));
   // Preis je t FM eingegeben: TM-Feld zeigt den berechneten Wert (grau), das FM-Feld nicht
@@ -100,8 +100,8 @@ test('Verwurf, Stand, Lagerort und Silo-Prüfung: Aktionszeile mit Abbrechen lin
   barOf(renderLevelForm({ feedId: 'f1', mode: 'amount' }, { master, batches: [], problems: [] }), 'Speichern', 'save-level');
   const st = renderStorageForm({ kind: 'hall' }, { isNew: true, problems: [] });
   barOf(st, 'Speichern', 'save-storage');
-  assert.match(st, /<details class="extras more-fields"><summary>Weitere Angaben/);
-  assert.match(renderStorageForm({ kind: 'hall', capacityFmKg: 5000 }, { isNew: true, problems: [] }), /<details class="extras more-fields" open>/);
+  assert.match(st, /<details class="extras more-fields" data-more="storage"><summary>Weitere Angaben/);
+  assert.match(renderStorageForm({ kind: 'hall', capacityFmKg: 5000 }, { isNew: true, problems: [] }), /<details class="extras more-fields" data-more="storage" open>/);
   barOf(renderSiloCheck({}, { storageName: 'Silo', problems: [], measurements: [], density: null, today: '2026-12-15', lengthM: 20 }), 'Messung speichern', 'silo-measure');
 });
 
@@ -122,4 +122,27 @@ test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategor
   const c = renderCategoryForm({ id: 'c1', name: 'Silage' }, { isNew: false, problems: [], master });
   assert.match(c, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-category">Speichern/);
   assert.match(c, /danger" data-action="archive-category"/);
+});
+
+import { rememberMore } from '../src/app/form.js';
+import { renderRationList, renderRationForm } from '../src/app/ration-view.js';
+
+test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offen', () => {
+  assert.ok(!moreFields('<p>x</p>', { key: 'k1' }).includes(' open'));
+  rememberMore('k1', true);
+  assert.match(moreFields('<p>x</p>', { key: 'k1' }), /data-more="k1" open>/);
+  rememberMore('k1', false);
+  assert.ok(!moreFields('<p>x</p>', { key: 'k1' }).includes(' open'));
+});
+
+test('Ration: „＋ Neue Ration“ oben, Aktionszeile, Kopieren sichtbar, Archivieren rot unter „Weitere Aktionen“', () => {
+  const group = { id: 'g1', name: 'Kühe', animalCount: 60 };
+  const master = { feed: {}, feedGroup: { g1: group }, feedCategory: {}, storage: {}, ration: {} };
+  assert.match(renderRationList(master, '2026-12-15'), /<h3>Kühe<\/h3>\s*<button class="secondary big" data-action="new-ration" data-group="g1">＋ Neue Ration für Kühe/);
+  const draft = { id: 'r1', name: 'Winter', groupId: 'g1', validFrom: '2026-12-01', items: [], sequence: { steps: [] }, refusalAllowance: 0.06 };
+  const h = renderRationForm(draft, { isNew: false, problems: [], master, batches: [] });
+  assert.match(h, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="save-ration">Speichern/);
+  const [visible, hidden] = h.split('<details class="extras more-actions"');
+  assert.ok(visible.includes('data-action="copy-ration"'));
+  assert.match(hidden, /secondary danger" data-action="archive-ration" data-value="1">Archivieren/);
 });

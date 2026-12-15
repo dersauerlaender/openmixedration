@@ -6,6 +6,7 @@ import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget } from './format.js';
 import { renderRationExtras } from './supplement-view.js';
+import { actionBar, moreFields, pageActions } from './form.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -56,8 +57,9 @@ export function renderRationList(master, today) {
     const coIn = rations.filter((r) => !r.archived && r.groupId !== g.id && rationGroupIds(r).includes(g.id) && rationStatus(master.ration, r, today) !== 'past')
       .map((r) => `<button class="list-row" data-action="edit-ration" data-id="${esc(r.id)}"><span class="muted">mitgefüttert bei ${esc(master.feedGroup[r.groupId ?? '']?.name ?? '?')} · ${esc(r.name)}</span><span class="num muted">›</span></button>`);
     const empty = coIn.length ? '' : '<p class="muted">Noch keine Ration.</p>';
-    return `<h3>${esc(g.name)}</h3><div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div>
-      <button class="${rows.length || coIn.length ? 'link' : 'secondary'}" data-action="new-ration" data-group="${esc(g.id)}">Neue Ration für ${esc(g.name)}</button>`;
+    return `<h3>${esc(g.name)}</h3>
+      <button class="secondary big" data-action="new-ration" data-group="${esc(g.id)}">＋ Neue Ration für ${esc(g.name)}</button>
+      <div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div>`;
   });
   return `
     <section class="card">
@@ -194,11 +196,8 @@ export function renderRationForm(draft, info) {
       ${problemList(info.problems)}
       ${modeSwitch}`;
   const footer = `
-      <button class="primary big" data-action="save-ration">Speichern</button>
-      ${info.isNew || /** @type {any} */ (draft).virtual ? '' : `<div class="row">
-        <button class="secondary" data-action="copy-ration">Als neue Ration kopieren</button>
-        <button class="secondary" data-action="archive-ration" data-value="${/** @type {any} */ (draft).archived ? 0 : 1}">${/** @type {any} */ (draft).archived ? 'Wiederherstellen' : 'Archivieren'}</button>
-      </div>`}
+      ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
+      ${info.isNew || /** @type {any} */ (draft).virtual ? '' : rationPageActions(draft)}
     </section>`;
   if (bales) {
     return `${head}
@@ -214,7 +213,7 @@ export function renderRationForm(draft, info) {
       </div>
       <h3>Ballen für diese Gruppe</h3>
       ${renderBaleFeeds(/** @type {any} */ (draft).baleFeeds ?? [], master)}
-      ${renderExclusions(draft, info.batches ?? [])}
+      ${rationMore(draft, renderExclusions(draft, info.batches ?? []))}
       <p class="muted small">Beim Vorlegen werden nur Ballen dieser Futtermittel bzw. Kategorien angeboten, ohne die ausgeschlossenen Chargen. Wie lange die Ballen reichen, ergibt sich aus der nächsten Vorlage.</p>
       ${footer}`;
   }
@@ -233,7 +232,6 @@ export function renderRationForm(draft, info) {
           <label class="input"><span class="label">Gültig ab</span>
             <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
         </div>
-        ${groups.length > 1 ? renderCoGroupFields(draft, groups, master) : ''}
         <div class="two">
           <label class="input"><span class="label">Restfutter-Zuschlag</span>
             <span class="with-unit"><input data-bind="refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(draft.refusalAllowance * 100)}"> %</span></label>
@@ -264,14 +262,24 @@ export function renderRationForm(draft, info) {
       <div id="ration-preview">${renderRationPreview(draft, master)}</div>
 
       ${renderRationExtras(draft, master)}
-      ${renderExclusions(draft, info.batches ?? [])}
+      ${rationMore(draft, `${groups.length > 1 ? renderCoGroupFields(draft, groups, master) : ''}${renderExclusions(draft, info.batches ?? [])}`)}
 
-      <button class="primary big" data-action="save-ration">Speichern</button>
-      ${info.isNew ? '' : `<div class="row">
-        <button class="secondary" data-action="copy-ration">Als neue Ration kopieren</button>
-        <button class="secondary" data-action="archive-ration" data-value="${/** @type {any} */ (draft).archived ? 0 : 1}">${/** @type {any} */ (draft).archived ? 'Wiederherstellen' : 'Archivieren'}</button>
-      </div>`}
+      ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
+      ${info.isNew ? '' : rationPageActions(draft)}
     </section>`;
+}
+
+/** Kopieren sichtbar, Archivieren (rot, mit Rückfrage) unter „Weitere Aktionen“ @param {any} draft */
+function rationPageActions(draft) {
+  return pageActions({
+    main: [{ label: 'Als neue Ration kopieren', action: 'copy-ration' }],
+    more: [draft.archived ? { label: 'Wiederherstellen', action: 'archive-ration', data: { value: 0 } } : { label: 'Archivieren', action: 'archive-ration', data: { value: 1 }, danger: true }],
+  });
+}
+
+/** Seltenes der Ration: Mitfüttern und Chargen ausschließen; offen, wenn dort schon etwas steht @param {any} draft @param {string} inner */
+function rationMore(draft, inner) {
+  return moreFields(inner, { key: 'ration', open: !!(draft.coGroups?.length || draft.excludedBatchIds?.length) });
 }
 
 /**
