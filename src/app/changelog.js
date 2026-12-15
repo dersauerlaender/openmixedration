@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.81.0', date: '2026-12-15', items: [
+    'Milchpreis je Monat eintragen (in der Ansicht „Milch“), auch rückwirkend. Fehlt ein Monat, gilt vorläufig der letzte bekannte Preis.',
+  ] },
   { version: '0.80.1', date: '2026-12-15', items: [
     'Milch: Trägt man für „alle laktierenden“ eine Gesamtmenge und zusätzlich eine einzelne Gruppe ein, wird die Menge der Gruppe von der Gesamtmenge abgezogen und nur der Rest auf die übrigen Gruppen verteilt.',
   ] },

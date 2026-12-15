@@ -1,5 +1,5 @@
 {
- "version": "0.80.1",
+ "version": "0.81.0",
  "assets": [
   "./",
   "index.html",
@@ -106,7 +106,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "ca9ef72f59059301",
-  "src/app/main.js": "5f8fbe6ea138f895",
+  "src/app/main.js": "0eeeb3801e2b0a34",
   "src/app/format.js": "b76fbd62cae5c0c3",
   "src/app/demo-data.js": "7f3633c47f5c509d",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -120,11 +120,11 @@
   "src/core/ration.js": "598b5170aaffb46e",
   "src/core/sequence.js": "03f9bd7724997d71",
   "src/core/loading.js": "1afc42ab20126bbf",
-  "src/core/events.js": "58c78053dc21349d",
+  "src/core/events.js": "364a303cf12d998b",
   "src/core/backup.js": "5e94eda1ef10b9c1",
-  "src/core/masterdata.js": "876da3a5e1b55236",
+  "src/core/masterdata.js": "14330573fd4fda6a",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "9cae13c36986d86c",
+  "src/app/version.js": "f86ac415ed135c31",
   "src/app/shell.js": "78963f9442455867",
   "src/core/stock.js": "b1ec5e9e4dc3de00",
   "src/app/stock-view.js": "c19e5182d878ef2f",
@@ -139,7 +139,7 @@
   "src/core/dm.js": "43912d902d8372ff",
   "src/app/dm-view.js": "2bdc9ffb3b812ed9",
   "src/core/journal.js": "54a5d1a5682ff2fc",
-  "src/app/journal-view.js": "3233583216dedd50",
+  "src/app/journal-view.js": "219dd46c61a2a4e1",
   "src/core/unloading.js": "1fa79a1207de9466",
   "src/app/unload-view.js": "b27da66889e93613",
   "src/app/bar.js": "d077766a00318657",
@@ -181,7 +181,7 @@
   "src/app/analysis-view.js": "19a5b3fff061dbca",
   "src/app/analysis-actions.js": "afd2dcac25280a65",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "12a7b233999effc1",
+  "src/app/changelog.js": "a010bd8c55e3b89b",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "82b5694244cecf5f",
   "src/core/thresholds.js": "1b4c9d869131d846",
@@ -192,8 +192,8 @@
   "src/core/costs.js": "b0b610ee6081da34",
   "src/core/eating.js": "ed3b2a599f4c4a84",
   "src/core/consumption.js": "ab109dddb692c85a",
-  "src/core/milk.js": "420d173dd2e9633a",
-  "src/app/milk-actions.js": "901710c3a6b0e033",
-  "src/app/milk-view.js": "39e284bcabae19f7"
+  "src/core/milk.js": "39c86a73d8508ddc",
+  "src/app/milk-actions.js": "fa964dfe6a8a8745",
+  "src/app/milk-view.js": "d787cf48334d2559"
  }
 }

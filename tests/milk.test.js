@@ -1,7 +1,7 @@
 // Milch: Tierzahl je Tag, Verteilung der Milchmengen, Vorrang bei Überschneidung, Fortschreibung
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, groupAnimalsOn, milkByDay, milkEntries, validateMilk } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, groupAnimalsOn, milkByDay, milkEntries, validateMilk, validateMilkPrice, milkPrices, milkPriceFor } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -131,4 +131,32 @@ test('validateMilk', () => {
 test('milkEntries: ohne Stornierte, zuletzt erfasste zuerst', () => {
   const events = [milk({ from: day(10), to: day(10), totalKg: 1 }, 20, 'm1'), milk({ from: day(11), to: day(11), totalKg: 2 }, 21, 'm2'), milk({ from: day(12), to: day(12), totalKg: 3 }, 22, 'm3'), ev(EVENT_TYPES.entryVoided, at(23), { eventId: 'm2' })];
   assert.deepEqual(milkEntries(events).map((e) => e.id), ['m3', 'm1']);
+});
+
+const price = (month, ctPerKg, d = 20, eventId = id()) => ev(EVENT_TYPES.milkPriceSet, at(d, 9), { month, ctPerKg }, eventId);
+
+test('validateMilkPrice', () => {
+  const ctx = { today: day(15) };
+  assert.deepEqual(validateMilkPrice({ month: '2026-11', ctPerKg: 52.4 }, ctx), []);
+  assert.deepEqual(validateMilkPrice({ month: '2026-12', ctPerKg: 50 }, ctx), []);
+  assert.match(validateMilkPrice({ month: '', ctPerKg: 50 }, ctx).join(), /Monat/);
+  assert.match(validateMilkPrice({ month: '2026-13', ctPerKg: 50 }, ctx).join(), /Monat/);
+  assert.match(validateMilkPrice({ month: '2027-01', ctPerKg: 50 }, ctx).join(), /Zukunft/);
+  assert.match(validateMilkPrice({ month: '2026-11', ctPerKg: 0 }, ctx).join(), /größer als 0/);
+  assert.match(validateMilkPrice({ month: '2026-11', ctPerKg: undefined }, ctx).join(), /größer als 0/);
+});
+
+test('Milchpreis: späterer Eintrag ersetzt den früheren, Storno zählt nicht', () => {
+  const events = [price('2026-11', 50, 20, 'p1'), price('2026-11', 52, 21, 'p2'), price('2026-10', 48, 19, 'p3')];
+  assert.deepEqual(milkPrices(events).map((p) => [p.month, p.ctPerKg]), [['2026-11', 52], ['2026-10', 48]]);
+  const voided = [...events, ev(EVENT_TYPES.entryVoided, at(22), { eventId: 'p2' })];
+  assert.equal(milkPriceFor(voided, '2026-11').ctPerKg, 50);
+});
+
+test('Milchpreis: Monat ohne Preis nimmt den letzten früheren, vorläufig; ohne jeden Preis null', () => {
+  const events = [price('2026-10', 48, 19), price('2026-11', 52, 20)];
+  assert.deepEqual(milkPriceFor(events, '2026-11'), { ctPerKg: 52, provisional: false, fromMonth: '2026-11' });
+  assert.deepEqual(milkPriceFor(events, '2026-12'), { ctPerKg: 52, provisional: true, fromMonth: '2026-11' });
+  assert.deepEqual(milkPriceFor(events, '2026-09'), { ctPerKg: null, provisional: false, fromMonth: null });
+  assert.deepEqual(milkPriceFor([], '2026-12'), { ctPerKg: null, provisional: false, fromMonth: null });
 });

@@ -3,6 +3,7 @@
 import { esc } from './home.js';
 import { formatStock, formatPercent, formatEuroPerT, formatKg, formatDate } from './format.js';
 import { deviceName } from './sync-view.js';
+import { monthLabel, formatCt } from './milk-view.js';
 import { METHOD_LABELS } from './dm-view.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -88,6 +89,8 @@ export function describe(x, master, byId) {
       return { title: 'Restlänge gemessen', detail: `${store(p.storageId)} · ${String(p.remainingLengthM).replace('.', ',')} m` };
     case 'silo.dimensioned':
       return { title: 'Silomaße eingetragen', detail: `${store(p.storageId)} · ${String(p.geometry?.lengthM ?? '').replace('.', ',')} m lang` };
+    case 'milk.priceSet':
+      return { title: 'Milchpreis', detail: `${monthLabel(p.month)} · ${formatCt(p.ctPerKg)}` };
     case 'milk.recorded': {
       const days = p.from === p.to ? formatDate(p.from) : `${formatDate(p.from)}–${formatDate(p.to)}`;
       const amount = p.totalKg !== undefined ? formatKg(p.totalKg) : `${formatKg(p.perCowKg)} je Kuh und Tag`;

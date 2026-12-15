@@ -164,3 +164,48 @@ export function milkEntries(events) {
   const voided = voidedIds(events);
   return events.filter((e) => e.type === 'milk.recorded' && !voided.has(e.id)).sort((a, b) => (a.recordedAt < b.recordedAt ? 1 : a.recordedAt > b.recordedAt ? -1 : a.id < b.id ? 1 : -1));
 }
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Prüft einen Milchpreis vor dem Speichern. Leere Liste = in Ordnung.
+ * @param {{month?:string, ctPerKg?:number}} price
+ * @param {{today:string}} context today als YYYY-MM-DD
+ * @returns {string[]}
+ */
+export function validateMilkPrice(price, { today }) {
+  const problems = [];
+  if (!MONTH.test(price.month ?? '')) problems.push('Bitte einen Monat wählen.');
+  else if (/** @type {string} */ (price.month) > today.slice(0, 7)) problems.push('Der Monat darf nicht in der Zukunft liegen.');
+  if (!(Number.isFinite(price.ctPerKg) && /** @type {number} */ (price.ctPerKg) > 0)) problems.push('Der Milchpreis muss größer als 0 sein.');
+  return problems;
+}
+
+/**
+ * Milchpreise je Monat: je Monat gilt der zuletzt erfasste Eintrag (er ersetzt frühere), neueste Monate zuerst.
+ * @param {OmrEvent[]} events
+ * @returns {{month:string, ctPerKg:number, eventId:string}[]}
+ */
+export function milkPrices(events) {
+  const voided = voidedIds(events);
+  /** @type {Map<string, OmrEvent>} */
+  const latest = new Map();
+  for (const e of events) {
+    if (e.type !== 'milk.priceSet' || voided.has(e.id) || !MONTH.test(e.payload.month) || !(e.payload.ctPerKg > 0)) continue;
+    const old = latest.get(e.payload.month);
+    if (!old || `${e.recordedAt}|${e.id}` > `${old.recordedAt}|${old.id}`) latest.set(e.payload.month, e);
+  }
+  return [...latest.values()].map((e) => ({ month: e.payload.month, ctPerKg: e.payload.ctPerKg, eventId: e.id })).sort((a, b) => (a.month < b.month ? 1 : -1));
+}
+
+/**
+ * Milchpreis eines Monats in ct/kg (Gesamtpreis mit allen Zuschlägen). Ohne Preis für den Monat gilt der des letzten
+ * früheren Monats mit Preis, markiert `provisional`; ohne jeden früheren Preis `null`.
+ * @param {OmrEvent[]} events @param {string} month YYYY-MM
+ * @returns {{ctPerKg:number|null, provisional:boolean, fromMonth:string|null}}
+ */
+export function milkPriceFor(events, month) {
+  const known = milkPrices(events).find((p) => p.month <= month);
+  if (!known) return { ctPerKg: null, provisional: false, fromMonth: null };
+  return { ctPerKg: known.ctPerKg, provisional: known.month !== month, fromMonth: known.month };
+}

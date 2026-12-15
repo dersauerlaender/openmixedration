@@ -130,9 +130,9 @@ import { renderThresholds, sliderText } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { milkEntries } from '../core/index.js';
+import { milkEntries, milkPrices } from '../core/index.js';
 import { renderMilk } from './milk-view.js';
-import { openMilk, saveMilk, voidMilk } from './milk-actions.js';
+import { openMilk, saveMilk, saveMilkPrice, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -1334,6 +1334,7 @@ function handle(el) {
     case 'milk-mode': return update(() => { const v = state.view; if (v?.kind === 'milk') v.draft.mode = el.dataset.value; });
     case 'milk-source': return update(() => { const v = state.view; if (v?.kind === 'milk') v.draft.source = el.dataset.value; });
     case 'save-milk': return saveMilk();
+    case 'save-milk-price': return saveMilkPrice();
     case 'void-milk': return voidMilk(el.dataset.id ?? '');
     case 'save-price': return savePrice();
     case 'price-basis': return update(() => { const v = state.view; if (v?.kind === 'batch') v.priceBasis = /** @type {any} */ (el.dataset.value); });
@@ -2293,7 +2294,7 @@ function renderView() {
   if (v?.kind === 'category') {
     return renderCategoryForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master });
   }
-  if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: milkEntries(state.events).slice(0, 10), master: state.master, problems: v.problems });
+  if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: milkEntries(state.events).slice(0, 10), prices: milkPrices(state.events).slice(0, 12), master: state.master, problems: v.problems });
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
     return renderGroupList(state.master, names);

@@ -758,6 +758,9 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   markiert als „fortgeschrieben“. Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags
   (Europe/Berlin) zählt; keine gespeicherte Zahl.
+- **Milchpreis** (`milk.priceSet`, stornierbar): je Monat in ct/kg (Gesamtpreis mit allen Zuschlägen), rückwirkend eingebbar;
+  Standardmonat ist der Vormonat. Ein späterer Eintrag für denselben Monat ersetzt den früheren. Monat ohne Preis: Preis des
+  letzten früheren Monats, markiert „vorläufig“; ohne jeden früheren Preis kein Erlös.
 - Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.
 
 
