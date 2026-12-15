@@ -18,6 +18,7 @@ export * from './journal.js';
 export * from './unloading.js';
 export * from './wagon.js';
 export * from './bales.js';
+export * from './consumption.js';
 export * from './foldersync.js';
 export * from './supplements.js';
 export * from './compensation.js';

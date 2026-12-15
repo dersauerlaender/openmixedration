@@ -31,7 +31,8 @@ export function renderRangeDetail(r, info) {
     </tbody></table>
     <p class="muted small">Der Zeitraum beginnt mit der ersten Entnahme der letzten ${u.rangeDays} Tage und endet, wenn die letzte aufgebraucht ist: Eine Fütterung reicht für ihre Stunden, Zufütterung bis zum Ende ihres Tagesabschnitts, Ballen nach Bedarf bis zur nächsten Vorlage derselben Gruppen. Eine gerade laufende Vorlage nach Bedarf zählt noch nicht; der Zeitraum endet dann an ihrem Beginn. Sonst mindestens bis jetzt, höchstens ${u.rangeDays} Tage${u.capped ? ' (hier gekürzt)' : ''}. Verwurf und Inventurdifferenzen zählen nicht als Verbrauch, ändern aber den Bestand.</p>` : `
     <h3>Rechnung</h3>
-    <p>${r.basis === 'plan' ? `In den letzten Tagen nichts verbraucht. Gerechnet mit der Ration: ${esc(formatStock(r.perDayFmKg))} je Tag${info.plannedText ? ` (${esc(info.plannedText)})` : ''}.` : 'Kein Verbrauch und keine Menge aus einer Ration bekannt.'}</p>
+    ${r.consumption ? `<p>${r.consumption.basis === 'levels' ? `Aus den Ständen von ${esc(when(r.consumption.from ?? ''))} bis ${esc(when(r.consumption.to ?? ''))}` : 'Aus der Startschätzung'}: ${esc(formatStock(r.consumption.restPerDayFmKg))} je Tag ohne Futteraufnahme, dazu ${esc(formatStock(r.consumption.fedPerDayFmKg))} je Tag gefüttert (Mischwagen, Futter vorlegen, Zufütterung).</p>` : ''}
+    <p>${r.consumption ? '' : r.basis === 'plan' ? `In den letzten Tagen nichts verbraucht. Gerechnet mit der Ration: ${esc(formatStock(r.perDayFmKg))} je Tag${info.plannedText ? ` (${esc(info.plannedText)})` : ''}.` : 'Kein Verbrauch und keine Menge aus einer Ration bekannt.'}</p>
     ${r.daysLeft !== null ? `<p>${esc(formatStock(r.remainingFmKg))} ÷ ${esc(formatStock(r.perDayFmKg))} je Tag = <strong>${n(r.daysLeft)} Tage</strong>${r.emptyOn ? `, leer am ${esc(formatDate(r.emptyOn))}` : ''}.</p>` : ''}`;
   return `<section class="card">
     <h2>${esc(info.name)}</h2>

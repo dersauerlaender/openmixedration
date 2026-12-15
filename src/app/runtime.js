@@ -91,6 +91,7 @@ export function setWorking(r, f) {
  *   | {kind:'batch-new', draft:any, problems:string[]}
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
  *   | {kind:'discard', draft:any, problems:string[]}
+ *   | {kind:'level', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
  *   | {kind:'allowance'}
  *   | {kind:'trough', groupId:string, draft:any, question:any, problems:string[]}

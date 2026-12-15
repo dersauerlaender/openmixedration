@@ -68,6 +68,74 @@ export const batchName = (b, master) => `${master.feed[b.feedId]?.name ?? '?'} �
 
 // ---------- Übersicht ----------
 
+/** Anteil des offenen Ballens als Text @param {number} f */
+export const fractionText = (f) => (f >= 0.999 ? 'voll' : Math.abs(f - 0.75) < 0.01 ? '¾' : Math.abs(f - 0.5) < 0.01 ? '½' : Math.abs(f - 0.25) < 0.01 ? '¼' : f <= 0.001 ? 'leer' : `${Math.round(f * 100)} %`);
+
+/**
+ * Karte „Ohne Futteraufnahme“ (Heu, Einstreu, Lockfutter): Bestand, Verbrauch je Tag, Reichweite, Stände eintragen.
+ * Bestand und Verbrauch rechnet der Kern; hier nur Darstellung.
+ * @param {{feedId:string, name:string, input:string, perDayFmKg?:number, remainingFmKg:number, closedBales:number, open:any, hasLevel:boolean,
+ *   use:any, perDayTotalFmKg:number, daysLeft:number|null, emptyOn:string|null, lastActual:any}[]} items
+ */
+export function renderConsumptionCard(items) {
+  if (!items.length) return '';
+  const row = (/** @type {any} */ x) => {
+    const stockText = x.input === 'bales'
+      ? `${formatStock(x.remainingFmKg)} · ${x.closedBales} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
+      : formatStock(x.remainingFmKg);
+    const basis = x.use?.basis === 'levels' ? `${formatStock(x.perDayTotalFmKg)}/Tag, aus Ständen ${formatDate(x.use.from)}–${formatDate(x.use.to)}`
+      : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag, geschätzt`
+        : x.input === 'bales' ? 'Verbrauch unbekannt, bis ein zweiter Ballen geöffnet oder ein Stand eingetragen wird' : 'Verbrauch unbekannt, bis ein zweiter Stand eingetragen wird';
+    const days = x.daysLeft === null ? '–' : x.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(x.daysLeft)} ${Math.floor(x.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
+    const buttons = x.input === 'bales'
+      ? `<button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="open">Neu geöffnet</button>
+         <button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="fraction">Stand</button>`
+      : `<button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="amount" data-empty="1">Leer</button>
+         <button class="secondary" data-action="new-level" data-feed="${esc(x.feedId)}" data-mode="amount">Stand</button>
+         <button class="secondary" data-action="new-batch" data-feed="${esc(x.feedId)}">Befüllt</button>`;
+    const actual = x.input === 'amount' && x.lastActual
+      ? `<p class="muted small">Zuletzt tatsächlich ${esc(formatStock(x.lastActual.restPerDayFmKg))}/Tag (ohne Fütterungen).
+          ${Math.abs((x.perDayFmKg ?? 0) - x.lastActual.restPerDayFmKg) > 0.5 ? `<button class="link small" data-action="level-adopt" data-feed="${esc(x.feedId)}">Als Startschätzung übernehmen</button>` : ''}</p>` : '';
+    return `<div class="range-row">
+      <span>${esc(x.name)}<br><span class="muted small">${esc(stockText)}</span><br><span class="muted small">${esc(basis)}</span></span>
+      <span class="num"><strong>${esc(days)}</strong><br><span class="muted small">${x.emptyOn ? `leer am ${esc(formatDate(x.emptyOn))}` : ''}</span></span>
+    </div>${actual}<div class="actions-row">${buttons}</div>`;
+  };
+  return `<section class="card"><h2>Ohne Futteraufnahme</h2>${items.map(row).join('')}
+    <p class="muted small">Heu, Einstreu und Lockfutter: Gewogenes zählt zur Futteraufnahme. Den übrigen Verbrauch rechnet die App aus den Ständen, die du einträgst.</p></section>`;
+}
+
+/**
+ * Formular „Stand eintragen“.
+ * @param {{feedId:string, mode:'open'|'fraction'|'amount', date:string, time:string, batchId?:string, kgPerBale?:number, fraction?:number, fmKg?:number}} draft
+ * @param {{master: MasterData, problems: string[], batches: {batchId:string, name:string, remainingCount:number, kgPerBale:number}[], last?: any}} info
+ */
+export function renderLevelForm(draft, info) {
+  const feed = info.master.feed[draft.feedId];
+  const when = `<div class="form">
+      <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
+      <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label></div>`;
+  const body = draft.mode === 'open'
+    ? `<div class="form">
+        <label class="input"><span class="label">Charge des Ballens</span>
+          <select data-bind="batchId" data-rerender><option value="">wählen …</option>${info.batches.map((b) => `<option value="${esc(b.batchId)}" ${b.batchId === draft.batchId ? 'selected' : ''}>${esc(b.name)} · ${b.remainingCount} geschlossen</option>`).join('')}</select></label>
+        <label class="input"><span class="label">Gewicht des Ballens</span>
+          <span class="with-unit"><input data-bind="kgPerBale" data-type="number" type="text" inputmode="decimal" value="${num(draft.kgPerBale)}"> kg FM</span></label></div>
+       <p class="muted small">Der bisher offene Ballen gilt als leer, der neue als voll.</p>`
+    : draft.mode === 'fraction'
+      ? `<div class="input"><span class="label">Wie viel ist vom offenen Ballen noch da?</span>
+          <div class="segmented big">${[[0.75, '¾'], [0.5, '½'], [0.25, '¼'], [0, 'leer']].map(([f, t]) => `<button data-action="level-fraction" data-value="${f}" class="${draft.fraction === f ? 'on' : ''}">${t}</button>`).join('')}</div></div>`
+      : `<div class="form"><label class="input"><span class="label">Bestand jetzt</span>
+          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="0 = leer"> kg FM</span></label></div>
+         <button class="secondary" data-action="level-fraction" data-value="empty">Leer (0 kg)</button>`;
+  return `<section class="card">
+      <h2>${draft.mode === 'open' ? 'Neu geöffnet' : 'Stand'}: ${esc(feed?.name ?? '')}</h2>
+      ${problemList(info.problems)}
+      ${body}${when}
+      <button class="primary big" data-action="save-level">Speichern</button>
+    </section>`;
+}
+
 /**
  * Reichweite je Futtermittel aus aktiven und künftigen Rationen.
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} ranges @param {MasterData} master
@@ -96,7 +164,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({})) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({}), consumption = /** @type {any[]} */ ([])) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -139,7 +207,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${emptyCard}
+  return `${warnings}${renderConsumptionCard(consumption)}${renderRanges(ranges, master, supplementFeeds)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${emptyCard}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 

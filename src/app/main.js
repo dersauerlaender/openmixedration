@@ -130,7 +130,7 @@ import { renderThresholds, sliderText } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
+import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
@@ -180,7 +180,7 @@ import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, al
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
-import { newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1333,6 +1333,10 @@ function handle(el) {
     case 'discard-kg': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.fmKg = Number(el.dataset.value); });
     case 'discard-reason': return update(() => { const v = state.view; if (v?.kind === 'discard') v.draft.reason = el.dataset.value; });
     case 'save-discard': return saveDiscard();
+    case 'new-level': return update(() => { const draft = newLevelDraft(el.dataset.feed ?? '', /** @type {any} */ (el.dataset.mode)); if (el.dataset.empty) draft.fmKg = 0; openView({ kind: 'level', draft, problems: [] }); });
+    case 'level-fraction': return update(() => { const v = state.view; if (v?.kind !== 'level') return; if (el.dataset.value === 'empty') v.draft.fmKg = 0; else v.draft.fraction = Number(el.dataset.value); });
+    case 'save-level': return saveLevel();
+    case 'level-adopt': return adoptEstimate(el.dataset.feed ?? '');
     case 'open-view': return update(() => openView(/** @type {any} */ ({ kind: el.dataset.view })));
     case 'journal-entry': return update(() => openView({ kind: 'entry', id: el.dataset.id ?? '' }));
     case 'void-entry': return voidEntry();
@@ -1998,6 +2002,10 @@ app.addEventListener('change', (ev) => {
   if (el.dataset.bind) {
     setPath(v.draft, el.dataset.bind, boundValue(el));
     // Neue Charge: beim Wechsel des Futtermittels den Preis der letzten Charge vorschlagen
+    if (v.kind === 'level' && el.dataset.bind === 'batchId') {
+      const stat = baleStats()[v.draft.batchId];
+      if (stat) v.draft.kgPerBale = Math.round(stat.kgPerBale);
+    }
     if (v.kind === 'batch-new' && el.dataset.bind === 'feedId' && !Number.isFinite(v.draft.pricePerT)) {
       v.draft.pricePerT = suggestBatchPrice(state.events, v.draft.feedId);
       v.draft.priceProvisional = v.draft.pricePerT !== undefined;
@@ -2105,7 +2113,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2291,6 +2299,11 @@ function renderView() {
     return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary') }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
+  if (v?.kind === 'level') {
+    const stock = currentStock();
+    const batches = Object.values(baleStats()).filter((b) => b.feedId === v.draft.feedId && b.remainingCount > 0).map((b) => ({ batchId: b.batchId, name: batchName(stock.batches[b.batchId], state.master), remainingCount: b.remainingCount, kgPerBale: b.kgPerBale }));
+    return renderLevelForm(v.draft, { master: state.master, problems: v.problems, batches });
+  }
   if (v?.kind === 'settings') {
     const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo() });
     refreshSizes();
@@ -2378,7 +2391,7 @@ function renderTab() {
     const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
       Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])),
-      siloStatuses());
+      siloStatuses(), consumptionItems());
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;

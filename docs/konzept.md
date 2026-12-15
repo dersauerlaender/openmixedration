@@ -292,6 +292,23 @@ Hand ergänzt werden. Zur Futteraufnahme zählt nur, was gewogen bzw. genau beka
   Gruppe; den übrigen Verbrauch rechnet die App aus den Ständen.
 - Freie Fütterung („Futter vorlegen“, kg und ganze Ballen) und Zufütterung bleiben möglich. Ganze Ballen nach Anzahl
   buchen wie bisher geschlossene Ballen vom Hauptlager. Nach einer gewogenen Beladung keine Ballenzahl-Frage.
+- **Stand** (Ereignis `feed.levelRecorded`, Stand 15.12.2026): bekannter Bestand zu einem Zeitpunkt, mit Datum und Uhrzeit.
+  Bei **Menge** der Bestand in kg („Leer“ = 0; „Befüllt“ ist die normale Einlagerung). Bei **Ballen** „Neu geöffnet“
+  (der vorige offene Ballen gilt als leer, der neue als voll, Charge und Ballengewicht werden gewählt) und „Stand“
+  ¾ / ½ / ¼ / leer als Anteil des offenen Ballens. Stand in kg = geschlossene Ballen × Ballengewicht + Anteil × Gewicht
+  des offenen. Geschlossene Ballen = eingelagert − geöffnet − ganz vorgelegt − verworfen (je Charge). Eine Inventur
+  eines solchen Futtermittels zählt nach dem ersten Stand ebenfalls als Stand (ohne Inventurdifferenz-Hinweis).
+- **Abschnitt** zwischen zwei Ständen: Gesamtverbrauch = Stand vorher + Zugänge − ganz vorgelegte Ballen − Verwurf − Stand
+  nachher. Davon der **Fütterungsanteil** (Mischwagen, Futter vorlegen in kg, Zufütterung; gebucht zum Zeitpunkt der
+  Fütterung, mit Gruppe) und der **Rest ohne Futteraufnahme**, gleichmäßig über den Abschnitt verteilt und keiner Gruppe
+  zugeordnet. Ist der Rest negativ („Stand höher als erwartet“), gilt Rest 0 und am Stand der Stand als Bestand.
+- Vor dem ersten Stand gilt das normale Abbuchen. Ab dem ersten Stand buchen kg-Fütterungen vom offenen Ballen (sonst
+  FIFO). Nach dem letzten Stand wird der **Rest je Tag** weitergebucht, höchstens bis der Bestand leer ist: Rest der
+  abgeschlossenen Abschnitte der letzten 14 Tage (mindestens der letzte) ÷ deren Tage, ohne Abschnitt die Startschätzung,
+  sonst keiner. Bei Ballen ist der erste Abschnitt fertig, sobald ein zweiter Ballen geöffnet oder ein Stand eingetragen wird.
+- **Reichweite** = Bestand jetzt ÷ (Rest je Tag + Fütterungen je Tag derselben Tage). Die Karte „Ohne Futteraufnahme“ im
+  Lager zeigt Bestand (bei Ballen „x Ballen + offener ½“), Verbrauch je Tag („aus Ständen 01.12.–09.12.“ bzw. „geschätzt“)
+  und Reichweite; Lockfutter zeigt beim nächsten „Leer“ „Zuletzt tatsächlich x kg/Tag“ mit „Als Startschätzung übernehmen“.
 
 **Futterreste** (Stand 29.11.2026): Beim Start einer Beladung fragt die App nach den Resten seit der letzten
 Mischfütterung dieser Gruppe: „Keine Reste“ oder Menge in kg FM (Schnellwahl 50–300 kg), geschätzt oder gewogen,

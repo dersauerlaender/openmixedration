@@ -106,6 +106,9 @@ button.link { border: none; background: none; padding: 4px 0; min-height: 0; tex
 .segmented { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .segmented button { flex: 1 1 0; min-width: 0; }
 .segmented button.on, .segmented label.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.segmented.big button { font-size: 1.4rem; padding: 18px 8px; }
+.actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.actions-row button { flex: 1 1 0; }
 .segmented.hours button { flex: 1 1 64px; font-variant-numeric: tabular-nums; }
 .hours-free { flex: 1 1 96px; display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; min-height: 48px; background: var(--surface); }
 .hours-free input { width: 100%; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: right; outline: none; }

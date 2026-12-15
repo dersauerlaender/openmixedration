@@ -22,7 +22,7 @@ const freePort = () => new Promise((resolve) => {
 });
 
 /** Erfundener Betrieb: Kühe mit mitgefütterten Jungrindern, zwei Silos, eine Ration mit Feinwaage und Anweisung */
-function fixtureBackup({ compensate = false } = {}) {
+function fixtureBackup({ compensate = false, bales = false } = {}) {
   const dev = '0193d000-0000-7000-8000-00000000d001';
   let n = 0;
   const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
@@ -57,6 +57,12 @@ function fixtureBackup({ compensate = false } = {}) {
     makeEvent({ id: id(), type: EVENT_TYPES.batchStored, deviceId: dev, occurredAt: at, recordedAt: at, payload: { feedId: ids.gras, storageId: ids.silo, fmKg: 100000, pricePerT: 50 } }),
     makeEvent({ id: id(), type: EVENT_TYPES.batchStored, deviceId: dev, occurredAt: at, recordedAt: at, payload: { feedId: ids.ps, storageId: ids.halle, fmKg: 50000, pricePerT: 40 } }),
   ];
+  // Heu in Ballen mit „Verbrauch ohne Futteraufnahme“: 10 Ballen à 320 kg
+  if (bales) {
+    events.push(md('feed', 'f-heu', { name: 'Heu Test', dmFraction: 0.86, stockTracked: true, consumption: { input: 'bales' } }),
+      md('storage', 's-ballen', { name: 'Ballenlager Test', kind: 'bales' }),
+      makeEvent({ id: id(), type: EVENT_TYPES.batchStored, deviceId: dev, occurredAt: at, recordedAt: at, payload: { feedId: 'f-heu', storageId: 's-ballen', fmKg: 3200, count: 10 } }));
+  }
   return createBackup({ events, deviceId: dev, createdAt: at });
 }
 
@@ -479,6 +485,42 @@ test('Klicktest: Charge → „Verfüttern“ öffnet „Futter vorlegen“ mit 
     await page.click('[data-action=bale-save]');
     await page.waitFor("document.body.innerText.includes('400,0 kg vorgelegt (Jungrinder).')", 'gespeichert');
     await page.waitFor("document.querySelector('[data-action=batch-feed]')", 'zurück bei der Charge');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Klicktest: Lager → „Neu geöffnet“ und „Stand“ bei Heu, die Karte „Ohne Futteraufnahme“ zeigt den offenen Ballen', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup({ bales: true })));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.body.innerText.includes('Stand empfangen')", 'Meldung nach dem Einlesen');
+    await page.click('[data-tab=stock]');
+    await page.waitFor("document.querySelector('[data-action=new-level][data-mode=open]')", 'Karte „Ohne Futteraufnahme“');
+    await page.click('[data-action=new-level][data-mode=open]');
+    await page.waitFor("document.body.innerText.includes('Neu geöffnet: Heu Test')", 'Formular Neu geöffnet');
+    // Charge ist vorgewählt, das Ballengewicht (3200 kg / 10 Ballen) vorgeschlagen
+    assert.equal(await page.evaluate("document.querySelector('[data-bind=kgPerBale]').value"), '320');
+    await page.click('[data-action=save-level]');
+    await page.waitFor("document.body.innerText.includes('Stand gespeichert: Heu Test')", 'Stand gespeichert');
+    await page.waitFor("document.body.innerText.includes('9 Ballen + offener voll')", 'Karte zeigt den offenen Ballen');
+    // Anteil: ½
+    await page.click('[data-action=new-level][data-mode=fraction]');
+    await page.waitFor("document.querySelector('[data-action=level-fraction]')", 'Formular Stand');
+    await page.click('[data-action=level-fraction][data-value=\"0.5\"]');
+    await page.click('[data-action=save-level]');
+    await page.waitFor("document.body.innerText.includes('9 Ballen + offener ½')", 'Karte zeigt den halben Ballen');
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {
     await cdp.close();

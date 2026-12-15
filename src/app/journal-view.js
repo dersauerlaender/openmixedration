@@ -75,6 +75,12 @@ export function describe(x, master, byId) {
       return { title: 'Verwurf', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} · ${p.reason ?? ''}${p.feedingId ? ' · während der Fütterung' : ''}`, action: 'open-batch', actionId: p.batchId };
     case 'inventory.counted':
       return { title: p.fmKg === 0 ? 'Als leer gemeldet' : 'Inventur', detail: `${feed(byId.get(p.batchId)?.payload.feedId)} · gezählt ${formatStock(p.fmKg)}`, action: 'open-batch', actionId: p.batchId };
+    case 'feed.levelRecorded': {
+      const fr = (/** @type {number} */ f) => (f >= 0.999 ? 'voll' : Math.abs(f - 0.75) < 0.01 ? '¾' : Math.abs(f - 0.5) < 0.01 ? '½' : Math.abs(f - 0.25) < 0.01 ? '¼' : f <= 0.001 ? 'leer' : `${Math.round(f * 100)} %`);
+      if (p.opened) return { title: 'Stand', detail: `${feed(p.feedId)}: neuer Ballen geöffnet · ${formatKg(p.kgPerBale)}`, action: 'open-batch', actionId: p.batchId };
+      if (p.openFraction !== undefined) return { title: 'Stand', detail: `${feed(p.feedId)}: ${p.openFraction <= 0 ? 'offener Ballen leer' : `Stand ${fr(p.openFraction)} Ballen`}` };
+      return { title: 'Stand', detail: `${feed(p.feedId)}: ${formatStock(p.fmKg)}${p.fmKg === 0 ? ' (leer)' : ''}` };
+    }
     case 'silo.measured':
       return { title: 'Restlänge gemessen', detail: `${store(p.storageId)} · ${String(p.remainingLengthM).replace('.', ',')} m` };
     case 'silo.dimensioned':

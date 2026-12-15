@@ -1,12 +1,12 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { afterPop, currentStock, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 import { baleStats } from './bale-actions.js';
 
@@ -267,4 +267,69 @@ export async function saveSiloDims() {
   await recordEvent(EVENT_TYPES.siloDimensioned, { storageId: v.id, geometry }, occurredOn(v.draft.date));
   state.message = 'Silomaße gespeichert.';
   goBack();
+}
+
+// ---------- Verbrauch ohne Futteraufnahme: Stände ----------
+
+/** Futtermittel mit Verbrauch ohne Futteraufnahme samt Bestand, Verbrauch je Tag und Ballenstand, für die Lager-Karte */
+export function consumptionItems() {
+  const stock = currentStock();
+  const bales = baleStats();
+  const ranges = new Map(feedRanges({ stock, master: state.master, feeds: state.master.feed, today: todayLocal(), asOf: now(), bales }).map((r) => [r.feedId, r]));
+  return activeEntities(state.master.feed).filter((f) => f.consumption && f.stockTracked !== false).map((f) => {
+    const cons = stock.consumption?.[f.id];
+    const r = ranges.get(f.id);
+    const mine = Object.values(bales).filter((b) => b.feedId === f.id);
+    return {
+      feedId: f.id, name: f.name, input: f.consumption?.input ?? 'amount', perDayFmKg: f.consumption?.perDayFmKg,
+      remainingFmKg: stock.feeds[f.id]?.remainingFmKg ?? 0, closedBales: mine.reduce((sum, b) => sum + Math.max(0, b.remainingCount), 0),
+      open: cons?.open ?? null, hasLevel: !!cons, use: r?.consumption ?? null, perDayTotalFmKg: r?.perDayFmKg ?? 0,
+      daysLeft: r?.daysLeft ?? null, emptyOn: r?.emptyOn ?? null, lastActual: cons?.lastActual ?? null,
+    };
+  });
+}
+
+/** @param {string} feedId @param {'open'|'fraction'|'amount'} mode */
+export function newLevelDraft(feedId, mode) {
+  const stats = Object.values(baleStats()).filter((b) => b.feedId === feedId && b.remainingCount > 0).sort((a, b) => a.batchId.localeCompare(b.batchId));
+  const stock = currentStock();
+  const byAge = stats.sort((a, b) => ((stock.batches[a.batchId]?.storedAt ?? '') < (stock.batches[b.batchId]?.storedAt ?? '') ? -1 : 1));
+  const first = byAge[0];
+  return { feedId, mode, date: todayLocal(), time: hhmm(), batchId: first?.batchId ?? '', kgPerBale: first ? Math.round(first.kgPerBale) : undefined };
+}
+
+/** Stand speichern: Neu geöffnet, Anteil des offenen Ballens oder Menge in kg (0 = leer) */
+export async function saveLevel() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'level') return;
+  const d = v.draft;
+  const feed = state.master.feed[d.feedId];
+  /** @type {any} */
+  const payload = { feedId: d.feedId };
+  if (d.mode === 'open') Object.assign(payload, { opened: true, batchId: d.batchId, kgPerBale: d.kgPerBale });
+  else if (d.mode === 'fraction') payload.openFraction = d.fraction;
+  else payload.fmKg = d.fmKg;
+  const problems = validateLevel(payload, feed);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
+  const at = problems.length ? '' : new Date(`${d.date}T${d.time}:00`).toISOString();
+  if (at && at > now()) problems.push('Der Zeitpunkt liegt in der Zukunft.');
+  if (d.mode === 'open' && d.batchId && (baleStats()[d.batchId]?.remainingCount ?? 0) < 1) problems.push('Von dieser Charge sind keine geschlossenen Ballen mehr da.');
+  if (d.mode === 'fraction') {
+    const last = levelPoints(state.events, d.feedId).at(-1);
+    if (!last || last.kind === 'amount' || !(last.openFraction > 0)) problems.push('Es ist kein Ballen offen. Bitte zuerst „Neu geöffnet“ eintragen.');
+  }
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  await recordEvent(EVENT_TYPES.feedLevelRecorded, payload, at);
+  state.message = `Stand gespeichert: ${feed.name}.`;
+  goBack();
+}
+
+/** Zuletzt tatsächlichen Rest je Tag als Startschätzung am Futtermittel übernehmen @param {string} feedId */
+export async function adoptEstimate(feedId) {
+  const feed = /** @type {any} */ (state.master.feed[feedId]);
+  const last = currentStock().consumption?.[feedId]?.lastActual;
+  if (!feed?.consumption || !last) return;
+  const perDayFmKg = Math.round(last.restPerDayFmKg * 10) / 10;
+  await saveMasterData('feed', feed, { ...feed, consumption: { ...feed.consumption, perDayFmKg } });
+  update(() => { state.message = `Startschätzung für ${feed.name}: ${perDayFmKg} kg FM je Tag.`; });
 }

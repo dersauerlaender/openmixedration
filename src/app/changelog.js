@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.78.0', date: '2026-12-15', items: [
+    'Lager: Für Heu, Einstreu und Lockfutter Stände eintragen: bei Ballen „Neu geöffnet“ und „Stand“ (z. B. halber Ballen), sonst „Leer“ oder eine Menge. Gefütterte Mengen buchen vom offenen Ballen ab, den übrigen Verbrauch und die Reichweite rechnet die App aus den Ständen.',
+  ] },
   { version: '0.77.0', date: '2026-12-15', items: [
     'Heu, Einstreu und Lockfutter lassen sich wieder vorlegen und als Zufütterung planen. Fütterungen buchen sie wieder ab.',
   ] },

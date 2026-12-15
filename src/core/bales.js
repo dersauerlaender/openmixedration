@@ -15,7 +15,7 @@ const EPS = 1e-9;
 /**
  * @param {OmrEvent[]} events
  * @returns {Record<string, {batchId:string, feedId:string, storageId:string, storedCount:number, storedFmKg:number, fedCount:number,
- *   discardedCount:number, remainingCount:number, inventoryCountDiff:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, storedWeighed:boolean,
+ *   discardedCount:number, openedCount:number, remainingCount:number, inventoryCountDiff:number, weighedBales:number, weighedFmKg:number, setKgPerBale?:number, kgPerBale:number, storedWeighed:boolean,
  *   basis:'weighed'|'set'|'stored'}>}
  */
 export function baleBatchStats(events) {
@@ -26,7 +26,7 @@ export function baleBatchStats(events) {
     if (e.type !== 'batch.stored' || voided.has(e.id) || !(e.payload.count > 0)) continue;
     out[e.id] = { batchId: e.id, feedId: e.payload.feedId, storageId: e.payload.storageId, storedCount: e.payload.count, storedFmKg: e.payload.fmKg,
       storedWeighed: e.payload.balesWeighed === true,
-      fedCount: 0, discardedCount: 0, remainingCount: 0, weighedBales: 0, weighedFmKg: 0, kgPerBale: 0, basis: 'stored' };
+      fedCount: 0, discardedCount: 0, openedCount: 0, remainingCount: 0, weighedBales: 0, weighedFmKg: 0, kgPerBale: 0, basis: 'stored' };
   }
   // Abgänge mit Zeitpunkt, damit eine Inventur in Stück den Stand zu ihrem Zeitpunkt ersetzen kann
   /** @type {Record<string, {at:string, count:number}[]>} */
@@ -49,6 +49,8 @@ export function baleBatchStats(events) {
     }
     if (e.type === 'discard.recorded' && e.payload.count > 0) { s.discardedCount += e.payload.count; leave(s.batchId, e.occurredAt, e.payload.count); }
     if (e.type === 'batch.baleWeightSet') s.setKgPerBale = e.payload.kgPerBale;
+    // Neu geöffneter Ballen (Verbrauch ohne Futteraufnahme): zählt als verbraucht, der Rest steckt im Stand
+    if (e.type === 'feed.levelRecorded' && e.payload.opened) { s.openedCount += 1; leave(s.batchId, e.occurredAt, 1); }
     if (e.type === 'inventory.counted' && Number.isFinite(e.payload.count)) counts.push(e);
   }
   // Inventur in Stück: Differenz zum Stand zu ihrem Zeitpunkt (einschließlich früherer Inventuren)
@@ -60,7 +62,7 @@ export function baleBatchStats(events) {
   }
   for (const s of Object.values(out)) {
     s.inventoryCountDiff ??= 0;
-    s.remainingCount = s.storedCount - s.fedCount - s.discardedCount + s.inventoryCountDiff;
+    s.remainingCount = s.storedCount - s.fedCount - s.discardedCount - s.openedCount + s.inventoryCountDiff;
     // Gewogene Beladungen schlagen von Hand gesetzt schlägt die Einlagerung (dort gewogen oder geschätzt)
     if (s.weighedBales > 0) { s.kgPerBale = s.weighedFmKg / s.weighedBales; s.basis = 'weighed'; }
     else if (s.setKgPerBale > 0) { s.kgPerBale = s.setKgPerBale; s.basis = 'set'; }
