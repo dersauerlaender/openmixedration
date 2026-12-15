@@ -13,6 +13,9 @@ import { feedingGroupShares } from './unloading.js';
  * @property {number} feedingEur
  * @property {number} supplementEur
  * @property {number} lossEur Verwurf über Chargen
+ * @property {number} consumptionEur Verbrauch ohne Futteraufnahme (Heu, Einstreu, Lockfutter), keiner Gruppe zugeordnet; nicht in
+ *   totalEur und je Tier und Tag, mit Gruppenfilter 0
+ * @property {Record<string, {eur:number, fmKg:number}>} consumptionByFeed dazu je Futtermittel
  * @property {boolean} provisional ein vorläufiger Preis ist enthalten
  * @property {Record<string, {eur:number, closedEur:number}>} byGroup closedEur: nur Anteile mit bekannter Dauer
  * @property {Record<string, {eur:number, fmKg:number}>} byFeed
@@ -48,7 +51,7 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
   const feedingById = new Map(withEffectiveGroups(effectiveFeedings(events), events).map((f) => [f.event.id, f]));
 
   /** @type {FeedCosts} */
-  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {} };
+  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, consumptionEur: 0, consumptionByFeed: {}, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {} };
   for (const c of stock.costLog) {
     const d = localDate(Date.parse(c.at));
     if (d < from || d > to) continue;
@@ -59,6 +62,16 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
 
     if (c.kind === 'discard') {
       out.lossEur += eur;
+      if (priced?.priceProvisional && eur > 0) out.provisional = true;
+      continue;
+    }
+    // Verbrauch ohne Futteraufnahme: keiner Gruppe zugeordnet, nur ohne Gruppenfilter
+    if (c.kind === 'consumption') {
+      if (groupId) continue;
+      out.consumptionEur += eur;
+      const cf = (out.consumptionByFeed[c.feedId] ??= { eur: 0, fmKg: 0 });
+      cf.eur += eur;
+      cf.fmKg += c.fmKg;
       if (priced?.priceProvisional && eur > 0) out.provisional = true;
       continue;
     }

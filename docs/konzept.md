@@ -646,7 +646,10 @@ sich später ändern, die Kosten rechnen sich dann neu.
   des Gefressenen, sobald sie aufgeteilt sind, Stand 12.12.2026), Zufütterung
   bei ihrer Gruppe; je Tier und Tag über die Tiertage wie die TM, offene Vorlagen nach Bedarf noch nicht. Eine
   Restbeladung bleibt bei der Fütterung, bei der sie abgebucht wurde. Verwurf über Chargen zählt als Verlust in €,
-  nicht als Futterkosten. Weide ohne Kosten. Angezeigt in der Auswertung, je Fütterung im Verlauf und in der freien Analyse (gesamt und je Tier und Tag der Hauptgruppe; ohne jeden Preis kein Wert).
+  nicht als Futterkosten. **Ohne Futteraufnahme** (Stand 15.12.2026, Regel 9 oben): der Rest von Heu, Einstreu und Lockfutter
+  zwischen zwei Ständen ist eine eigene Zeile „Ohne Futteraufnahme (keiner Gruppe zugeordnet)“ in der Auswertung, nicht in
+  den Gruppenkosten, nicht in Gesamt und je Tier und Tag, mit Gruppenfilter nicht enthalten; der Fütterungsanteil bleibt
+  bei der Gruppe. Weide ohne Kosten. Angezeigt in der Auswertung, je Fütterung im Verlauf und in der freien Analyse (gesamt und je Tier und Tag der Hauptgruppe; ohne jeden Preis kein Wert).
 
 **Protokoll** im Verlauf: alle Einträge (Fütterungen, Lager, TS-Messungen, Stammdaten-Änderungen mit altem und
 neuem Wert, Stornos), filterbar nach Art, Zeitraum, Gerät und Suchtext.

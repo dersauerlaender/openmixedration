@@ -14,6 +14,7 @@ const feeds = {
   ps: { id: 'ps', name: 'Pressschnitzel', dmFraction: 0.22 },
   min: { id: 'min', name: 'Mineral', dmFraction: 0.95, stockTracked: false },
   kf: { id: 'kf', name: 'Kraftfutter', dmFraction: 0.88 },
+  lock: { id: 'lock', name: 'Lockfutter', dmFraction: 0.88, consumption: { input: 'amount' } },
 };
 const storages = { fs1: { id: 'fs1', name: 'Fahrsilo 1' }, fs2: { id: 'fs2', name: 'Fahrsilo 2' } };
 const NOW = '2026-12-10T08:00:00.000Z';
@@ -155,4 +156,32 @@ test('Kosten je Fütterung: ganz, mit Anteilen je Gruppe; auch mit Gruppenfilter
   close(feedCosts(events, { ...period, groupId: 'jung' }).byFeeding.f1.eur, 50);
   close(/** @type {any} */ (feedingCost(events, 'f2', { feeds, storages, asOf: NOW })).eur, 25);
   assert.equal(feedingCost(events, 'gibtsnicht', { feeds, storages, asOf: NOW }), null);
+});
+
+test('Ohne Futteraufnahme: Rest zwischen zwei Ständen als eigene Zeile, nicht in Gruppen, Gesamt und je Tier und Tag', () => {
+  const level = (d, h, fmKg) => ev(EVENT_TYPES.feedLevelRecorded, day(d, h), { feedId: 'lock', fmKg });
+  const events = [stored('b1', 1, 'lock', 1000, { pricePerT: 100 }), level(1, 8, 1000), feeding(3, { lock: 100 }), level(5, 8, 400)];
+  const atStand = { ...period, asOf: day(5, 8) };
+  const c = feedCosts(events, atStand);
+  // 1000 − 400 − 100 gefüttert = 500 kg Rest × 100 €/t
+  close(c.consumptionEur, 50);
+  close(c.consumptionByFeed.lock.fmKg, 500);
+  // Fütterungsanteil bleibt bei der Gruppe, Gesamt ohne den Rest
+  close(c.byGroup.lakt.eur, 10);
+  close(c.totalEur, 10);
+  assert.deepEqual(Object.keys(c.byGroup), ['lakt']);
+  assert.equal(c.byFeed.lock.fmKg, 100);
+  // Mit Gruppenfilter nicht enthalten
+  const only = feedCosts(events, { ...atStand, groupId: 'lakt' });
+  assert.equal(only.consumptionEur, 0);
+  close(only.totalEur, 10);
+  // Auswertung: Rest nicht je Tier und Tag, Fütterungsanteil schon (10 € über 50 Tiertage)
+  const r = /** @type {any} */ (feedingReport(events, { ...atStand, from: '2026-11-01', to: '2026-11-30' }).costs);
+  close(r.consumptionEur, 50);
+  close(r.perAnimalDayEur, 10 / 50);
+  // Nach dem letzten Stand wird der Rest je Tag weitergebucht, höchstens bis der Bestand (400 kg) leer ist
+  const later = feedCosts(events, period).consumptionEur;
+  assert.ok(later > 50 && later <= 90 + 1e-6, `erhalten ${later}`);
+  // Ohne Preis: Rest 0 €
+  assert.equal(feedCosts([stored('b1', 1, 'lock', 1000), level(1, 8, 1000), level(5, 8, 400)], period).consumptionEur, 0);
 });

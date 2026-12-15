@@ -114,14 +114,16 @@ export function renderReport(r, ui) {
   const costGroups = c ? Object.entries(c.byGroup).sort(([, x], [, y]) => /** @type {any} */ (y).eur - /** @type {any} */ (x).eur) : [];
   const costFeeds = c ? Object.entries(c.byFeed).filter(([, f]) => /** @type {any} */ (f).fmKg > 0).sort(([, x], [, y]) => /** @type {any} */ (y).eur - /** @type {any} */ (x).eur) : [];
   const eurPerAnimal = (/** @type {number|null} */ x) => (x === null ? '–' : formatEuro(x));
-  const costCard = c && (c.totalEur > 0 || Object.keys(c.unpriced).length) ? `
+  const costCard = c && (c.totalEur > 0 || c.consumptionEur > 0 || Object.keys(c.unpriced).length) ? `
     <section class="card">
       <h2>Futterkosten</h2>
       <div class="tiles">
         <div class="tile"><span class="label">Gesamt</span><strong>${formatEuro(c.totalEur)}</strong></div>
         <div class="tile"><span class="label">je Tier und Tag</span><strong>${eurPerAnimal(c.perAnimalDayEur)}</strong></div>
         ${c.supplementEur > 0 ? `<div class="tile"><span class="label">davon Zufütterung</span><strong>${formatEuro(c.supplementEur)}</strong></div>` : ''}
+        ${c.consumptionEur > 0 && !r.groupId ? `<div class="tile"><span class="label">Ohne Futteraufnahme</span><strong>${formatEuro(c.consumptionEur)}</strong></div>` : ''}
       </div>
+      ${c.consumptionEur > 0 && !r.groupId ? '<p class="muted small">Ohne Futteraufnahme: keiner Gruppe zugeordnet (Heu, Einstreu, Lockfutter), nicht in Gesamt und je Tier und Tag.</p>' : ''}
       ${costGroups.length > 1 || r.groupId ? `<table class="summary compact">
         <thead><tr><th>Gruppe</th><th class="num">Kosten</th><th class="num">je Tier und Tag</th></tr></thead>
         <tbody>${costGroups.map(([gid, g]) => `<tr><td>${esc(/** @type {any} */ (g).name !== gid ? /** @type {any} */ (g).name : ui.groups?.find((x) => x.id === gid)?.name ?? gid)}</td><td class="num">${formatEuro(/** @type {any} */ (g).eur)}</td><td class="num">${eurPerAnimal(/** @type {any} */ (g).perAnimalDayEur)}</td></tr>`).join('')}</tbody>

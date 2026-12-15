@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.78.1', date: '2026-12-15', items: [
+    'Futterkosten: Der übrige Verbrauch von Heu, Einstreu und Lockfutter steht als eigene Zeile.',
+  ] },
   { version: '0.78.0', date: '2026-12-15', items: [
     'Lager: Für Heu, Einstreu und Lockfutter Stände eintragen: bei Ballen „Neu geöffnet“ und „Stand“ (z. B. halber Ballen), sonst „Leer“ oder eine Menge. Gefütterte Mengen buchen vom offenen Ballen ab, den übrigen Verbrauch und die Reichweite rechnet die App aus den Ständen.',
   ] },
