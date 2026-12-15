@@ -72,3 +72,20 @@ test('Charge einlagern: Ballenfelder nur bei Ballenlager oder Ballen-Futtermitte
   assert.match(priced, /data-bind="pricePerTDm"[^>]*value="100" class="computed"/);
   assert.match(priced, /data-bind="pricePerT"[^>]*value="86" class=""/);
 });
+
+import { renderBatchDetail } from '../src/app/stock-view.js';
+
+test('Charge-Detail: drei Aktionen sichtbar, Rest und Warnaktionen unter „Weitere Aktionen“, Formulare mit Aktionszeile', () => {
+  const master = { feed: { f1: { id: 'f1', name: 'Heu', dmFraction: 0.86 } }, storage: { s1: { id: 's1', name: 'Halle', kind: 'hall' } } };
+  const b = { id: 'b1', feedId: 'f1', storageId: 's1', storedAt: '2026-10-01T10:00:00Z', storedFmKg: 1000, remainingFmKg: 800, remainingDmKg: 688, fedFmKg: 200, discardedFmKg: 0, movedFmKg: 0 };
+  const h = renderBatchDetail(b, master, {});
+  const [visible, hidden] = h.split('<details');
+  for (const a of ['batch-feed', 'new-discard']) assert.ok(visible.includes(`data-action="${a}"`), a);
+  assert.ok(visible.includes('data-mode="move"'));
+  assert.ok(!visible.includes('batch-empty') && !visible.includes('void-batch'));
+  assert.match(hidden, /secondary danger" data-action="batch-empty"/);
+  assert.match(hidden, /secondary danger" data-action="void-batch"/);
+  const price = renderBatchDetail(b, master, { mode: 'price' });
+  assert.match(price, /class="form-actions"><button class="secondary big" data-action="batch-mode">Abbrechen<\/button><button class="primary big" data-action="save-price">Preis speichern/);
+  assert.ok(!price.includes('data-action="batch-feed"')); // im Formular keine Seitenaktionen
+});

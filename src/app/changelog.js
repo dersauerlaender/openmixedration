@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.4', date: '2026-12-15', items: [
+    'Charge: Oben stehen Verfüttern, Umlagern und Verwurf; Inventur, Preis, Datum, „Als leer melden“ und „Einlagerung stornieren“ stehen unter „Weitere Aktionen“ (die letzten beiden in Rot). Die kleinen Formulare (Inventur, Preis, Datum, Umlagern) haben große Knöpfe mit „Abbrechen“ links.',
+  ] },
   { version: '0.83.3', date: '2026-12-15', items: [
     'Charge einlagern: Preis je t FM und je t TM bedingen sich gegenseitig. Was man in einem Feld eingibt, steht im anderen als berechneter Wert (grau). Der TS-Gehalt steht wieder in der Hauptmaske.',
   ] },

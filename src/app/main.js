@@ -1328,7 +1328,7 @@ function handle(el) {
     case 'move-to': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).moveTo = el.dataset.id; });
     case 'save-move': return saveMove();
     case 'save-stored-date': return saveStoredDate();
-    case 'batch-empty': return confirmDialog('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.', { ok: 'Als leer melden' })
+    case 'batch-empty': return confirmDialog('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.', { ok: 'Als leer melden', danger: true })
       .then((ok) => (ok ? recordInventory(0) : undefined));
     case 'open-milk': return openMilk();
     case 'milk-mode': return update(() => { const v = state.view; if (v?.kind === 'milk') v.draft.mode = el.dataset.value; });

@@ -4,7 +4,7 @@
 import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
-import { actionBar, moreFields } from './form.js';
+import { actionBar, moreFields, pageActions } from './form.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -301,6 +301,22 @@ export function renderBatchForm(draft, info) {
 
 // ---------- Charge ----------
 
+/** Aktionen der Charge-Seite: die häufigsten sichtbar, der Rest unter „Weitere Aktionen“, zerstörende mit Warnfarbe @param {any} b */
+function batchActions(b) {
+  const mode = (/** @type {string} */ label, /** @type {string} */ m) => ({ label, action: 'batch-mode', data: { mode: m } });
+  const feedAct = { label: 'Verfüttern', action: 'batch-feed', data: { batch: b.id } };
+  const discard = { label: 'Verwurf', action: 'new-discard', data: { batch: b.id } };
+  const inStock = b.remainingFmKg > 0.5;
+  return {
+    main: inStock ? [feedAct, mode('Umlagern', 'move'), discard] : [discard, mode('Inventur', 'inventory')],
+    more: [
+      ...(inStock ? [mode('Inventur', 'inventory')] : []), mode('Preis ändern', 'price'), mode('Datum ändern', 'date'),
+      ...(b.empty ? [] : [{ label: 'Als leer melden', action: 'batch-empty', danger: true }]),
+      { label: 'Einlagerung stornieren', action: 'void-batch', danger: true },
+    ],
+  };
+}
+
 /** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'date', priceBasis?: 'fm'|'dm', problems?: string[], bales?: any, moveTo?: string, storages?: {id:string, name:string}[]}} ui */
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
@@ -311,31 +327,31 @@ export function renderBatchDetail(b, master, ui) {
     ? `<div class="form inline-form"><label class="input"><span class="label">Gezählte Ballen</span>
         <span class="with-unit"><input id="inv-count" type="text" inputmode="numeric" placeholder="${ui.bales.remainingCount}"> Stück</span></label>
         <p class="muted small">Bestand in kg = Anzahl × Ballengewicht (≈ ${formatStock(ui.bales.kgPerBale)}). Spätere Fütterungen zählen ab dieser Anzahl weiter.</p>
-        <div class="row"><button class="primary" data-action="save-inventory">Bestand übernehmen</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
+        ${actionBar({ ok: 'Bestand übernehmen', okAction: 'save-inventory', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
     : ui.mode === 'inventory'
     ? `<div class="form inline-form"><label class="input"><span class="label">Gezählter Bestand</span>
         <span class="with-unit"><input id="inv-kg" type="text" inputmode="decimal" placeholder="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
-        <div class="row"><button class="primary" data-action="save-inventory">Bestand übernehmen</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
+        ${actionBar({ ok: 'Bestand übernehmen', okAction: 'save-inventory', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
     : '';
   const price = ui.mode === 'price'
     ? `<div class="form inline-form"><label class="input"><span class="label">Neuer Preis je t ${pb === 'dm' ? 'TM' : 'FM'}</span>
         <span class="with-unit"><input id="price-eur" type="text" inputmode="decimal" value="${num(pb === 'dm' ? bp.dm : bp.fm)}"> €/t</span></label>
         <div class="segmented"><button data-action="price-basis" data-value="fm" class="${pb === 'dm' ? '' : 'on'}">je t FM</button><button data-action="price-basis" data-value="dm" class="${pb === 'dm' ? 'on' : ''}">je t TM</button></div>
         <label class="check"><input id="price-prov" type="checkbox" ${b.priceProvisional ? 'checked' : ''}> vorläufig</label>
-        <div class="row"><button class="primary" data-action="save-price">Preis speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div></div>`
+        ${actionBar({ ok: 'Preis speichern', okAction: 'save-price', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
     : '';
   const chips = (/** @type {{id:string, name:string}[]} */ list, action, on) => `<div class="segmented groups">${list.map((x) => `<button data-action="${action}" data-id="${esc(x.id)}" class="${x.id === on ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
   const dateForm = ui.mode === 'date'
     ? `<div class="form inline-form"><label class="input"><span class="label">Eingelagert am</span>
         <input id="stored-date" type="datetime-local" value="${esc(new Date(b.storedAt).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 16).replace(' ', 'T'))}"></label>
-        <div class="row"><button class="primary" data-action="save-stored-date">Datum speichern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
+        ${actionBar({ ok: 'Datum speichern', okAction: 'save-stored-date', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}
         <p class="muted small">Fütterungen und Verbräuche ab diesem Zeitpunkt buchen von dieser Charge ab, auch nachgetragene. Was davor verbraucht wurde, zählt als Altbestand, solange es noch keine frühere Charge gibt.</p></div>`
     : '';
   const move = ui.mode === 'move'
     ? `<div class="form inline-form">
         <div class="field"><span class="label">Umlagern nach</span>${chips((ui.storages ?? []).filter((x) => x.id !== b.storageId), 'move-to', ui.moveTo)}</div>
         <label class="input"><span class="label">Menge</span><span class="with-unit"><input id="move-kg" type="text" inputmode="decimal" value="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
-        <div class="row"><button class="primary" data-action="save-move">Umlagern</button><button class="secondary" data-action="batch-mode">Abbrechen</button></div>
+        ${actionBar({ ok: 'Umlagern', okAction: 'save-move', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}
         <p class="muted small">Die Menge wird im anderen Lager eine eigene Charge mit gleichem Alter, Preis und TS-Gehalt.</p></div>`
     : '';
   return `
@@ -361,16 +377,7 @@ export function renderBatchDetail(b, master, ui) {
       </table>
       ${inventory}${price}${dateForm}${move}
       ${ui.problems?.length ? `<div class="message">${ui.problems.map(esc).join('<br>')}</div>` : ''}
-      ${ui.mode ? '' : `<div class="row">
-        <button class="secondary" data-action="batch-mode" data-mode="inventory">Inventur</button>
-        <button class="secondary" data-action="new-discard" data-batch="${esc(b.id)}">Verwurf</button>
-        <button class="secondary" data-action="batch-mode" data-mode="price">Preis ändern</button>
-        <button class="secondary" data-action="batch-mode" data-mode="date">Datum ändern</button>
-        ${b.remainingFmKg > 0.5 ? `<button class="secondary" data-action="batch-mode" data-mode="move">Umlagern</button>
-        <button class="secondary" data-action="batch-feed" data-batch="${esc(b.id)}">Verfüttern</button>` : ''}
-      </div>
-      ${b.empty ? '' : '<button class="secondary big" data-action="batch-empty">Als leer melden</button>'}
-      <button class="link danger" data-action="void-batch">Einlagerung stornieren</button>`}
+      ${ui.mode ? '' : pageActions(batchActions(b))}
     </section>`;
 }
 
