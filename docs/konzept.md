@@ -755,7 +755,7 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
 - **Überschneidung** je Tag und Gruppe: Gruppen-Eintrag vor „alle“, bei gleichem Bezug Milchwagen vor anderer Quelle, sonst der
   zuletzt erfasste.
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
-  markiert als „fortgeschrieben“. Lücken vor dem letzten Eintrag bleiben leer.
+  markiert als „vorläufig“ (wie beim Milchpreis). Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags
   (Europe/Berlin) zählt; keine gespeicherte Zahl.
 - **Milchpreis** (`milk.priceSet`, stornierbar): je Monat in ct/kg (Gesamtpreis mit allen Zuschlägen), rückwirkend eingebbar;
@@ -766,7 +766,7 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   ist die Milchmenge je Tag × Milchpreis des Monats. **IOFC Herde** = Milcherlös aller Gruppen − Futterkosten der ganzen Herde
   (alle Gruppen einschließlich Jungvieh und Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf); Jungvieh und Trockensteher
   haben nur Futterkosten, Weide ohne Preis. Ohne Milch oder ohne Milchpreis kein IOFC (Hinweis mit Knopf). Hinweise: Milchmenge
-  fortgeschrieben, Milchpreis vorläufig, geschätzte Futterpreise, Milch nur für einen Teil der Tage. Mit Gruppenfilter nur diese
+  fortgeschrieben (vorläufig), Milchpreis vorläufig, geschätzte Futterpreise, Milch nur für einen Teil der Tage. Mit Gruppenfilter nur diese
   Gruppe, kein IOFC der Herde.
 - Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.
 

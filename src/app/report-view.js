@@ -145,8 +145,9 @@ export function renderReport(r, ui) {
   const gName = (/** @type {string} */ gid) => ui.groups.find((x) => x.id === gid)?.name ?? gid;
   const perDay = (/** @type {number|null} */ x) => (x === null ? '–' : formatEuro(x));
   const ioNotes = io ? [
-    io.carried ? 'Milchmenge teils fortgeschrieben (letzte Menge je Tag).' : '',
-    io.provisional ? 'Vorläufig: Milchpreis eines früheren Monats oder vorläufige Futterpreise.' : '',
+    io.carried ? 'Vorläufig: Milchmenge fortgeschrieben (letzte eingetragene Menge je Tag).' : '',
+    io.priceProvisional ? 'Vorläufig: Milchpreis eines früheren Monats.' : '',
+    io.provisionalFeed ? 'Vorläufig: Futterpreise.' : '',
     io.estimated ? 'Enthält geschätzte Futterpreise.' : '',
     io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
     io.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
@@ -160,14 +161,14 @@ export function renderReport(r, ui) {
       ${!ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
         : !ioHasIofc ? '<p class="muted">Für die Milch fehlt der Milchpreis.</p><button class="secondary" data-action="open-milk">Milchpreis eintragen</button>' : `
       ${r.groupId ? '' : `<div class="tiles">
-        <div class="tile"><span class="label">IOFC Herde</span><strong>${io.herd.iofcEur === null ? '–' : formatEuro(io.herd.iofcEur)}</strong></div>
+        <div class="tile"><span class="label">IOFC Herde${io.provisional ? ' (vorläufig)' : ''}</span><strong>${io.herd.iofcEur === null ? '–' : formatEuro(io.herd.iofcEur)}</strong></div>
         <div class="tile"><span class="label">Milcherlös</span><strong>${formatEuro(io.herd.revenueEur)}</strong></div>
         <div class="tile"><span class="label">Futterkosten Herde</span><strong>${formatEuro(io.herd.feedEur)}</strong></div>
       </div>
       <p class="muted small">Herde: Milcherlös aller laktierenden Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.</p>`}
       <table class="summary compact">
         <thead><tr><th>Gruppe</th><th class="num">je Kuh und Tag</th><th class="num">IOFC</th><th class="num">Milch</th></tr></thead>
-        <tbody>${ioGroups.map(([gid, g]) => `<tr><td>${esc(gName(gid))}</td><td class="num">${perDay(g.perCowDayEur)}</td><td class="num">${g.iofcEur === null ? '–' : formatEuro(g.iofcEur)}</td><td class="num">${formatKg(g.milkKg)}</td></tr>`).join('')}</tbody>
+        <tbody>${ioGroups.map(([gid, g]) => `<tr><td>${esc(gName(gid))}${g.provisional ? '<br><span class="muted small">vorläufig</span>' : ''}</td><td class="num">${perDay(g.perCowDayEur)}</td><td class="num">${g.iofcEur === null ? '–' : formatEuro(g.iofcEur)}</td><td class="num">${formatKg(g.milkKg)}</td></tr>`).join('')}</tbody>
       </table>
       ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}`}
     </section>` : '';

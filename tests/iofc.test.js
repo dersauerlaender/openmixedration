@@ -53,14 +53,24 @@ test('IOFC je Gruppe und Herde von Hand nachgerechnet, mit Fortschreibung und vo
   close(r.herd.feedEur, 82 + 50 + 4);
   close(r.herd.iofcEur, 2250 - 136);
   assert.equal(r.carried, true);
+  assert.equal(r.priceProvisional, true);
   assert.equal(r.provisional, true);
+  assert.equal(r.groups.a.provisional, true);
   assert.equal(r.noPrice, false);
 });
 
 test('Milchpreis des Monats gilt ohne Markierung „vorläufig“', () => {
   const r = iofc([...base, milk(3, 4, { totalKg: 3000 }), price('2026-11', 40)], opts);
   close(r.groups.a.revenueEur, 3000 * 0.4);
-  assert.equal(r.groups.a.provisional, false);
+  assert.equal(r.groups.a.priceProvisional, false);
+  assert.equal(r.priceProvisional, false);
+  // Tag 5 ist fortgeschrieben, die Gruppe damit vorläufig
+  assert.equal(r.groups.a.provisional, true);
+  // Milch bis heute eingetragen: nichts vorläufig
+  const full = iofc([...base, milk(3, 5, { totalKg: 4500 }), price('2026-11', 40)], opts);
+  assert.equal(full.groups.a.carried, false);
+  assert.equal(full.groups.a.provisional, false);
+  assert.equal(full.provisional, false);
 });
 
 test('Ohne Milch oder ohne Milchpreis kein IOFC, mit Hinweis', () => {

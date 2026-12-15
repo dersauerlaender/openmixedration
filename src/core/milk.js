@@ -85,7 +85,7 @@ export function validateMilk(milk, { groups, today }) {
  * - „Alle laktierenden“ als Gesamtmenge enthält die Einzelgruppen-Einträge des Tags: deren Mengen werden abgezogen, der Rest
  *   wird nach Tierzahl auf die übrigen Gruppen verteilt (nie unter 0). „Je Kuh“ gilt für jede Gruppe ohne eigenen Eintrag.
  * - Überschneidungen je Tag und Gruppe: Gruppen-Eintrag vor „alle“, dann Milchwagen vor anderer Quelle, dann der zuletzt erfasste.
- * - Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis `today` dessen Menge, markiert `carried`.
+ * - Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis `today` dessen Menge, markiert `carried` (in der IOFC-Rechnung „vorläufig“).
  * @param {OmrEvent[]} events
  * @param {{from:string, to:string, today:string, groups: Record<string, {id:string, lactating?:boolean}>}} options Datumsangaben YYYY-MM-DD
  * @returns {Record<string, Record<string, {kg:number, carried:boolean}>>}
@@ -221,8 +221,9 @@ export function milkPriceFor(events, month) {
  * @property {number|null} perCowDayEur IOFC je Kuh und Tag
  * @property {number} days Tage im Zeitraum (bis heute)
  * @property {number} milkDays Tage mit Milchmenge
- * @property {boolean} carried Milchmenge zum Teil fortgeschrieben
- * @property {boolean} provisional Milchpreis zum Teil vorläufig (Preis eines früheren Monats)
+ * @property {boolean} carried Milchmenge zum Teil fortgeschrieben (zählt als vorläufig)
+ * @property {boolean} priceProvisional Milchpreis zum Teil vorläufig (Preis eines früheren Monats)
+ * @property {boolean} provisional vorläufig: Milchmenge fortgeschrieben oder Milchpreis eines früheren Monats
  * @property {boolean} noPrice Milch ohne Preis vorhanden
  */
 
@@ -247,7 +248,7 @@ export function iofc(events, { from, to, feeds, storages, groups, asOf, today })
   /** @type {Record<string, GroupIofc>} */
   const byGroup = {};
   for (const g of lactating) {
-    const r = { milkKg: 0, revenueEur: 0, feedEur: costs.byGroup[g]?.eur ?? 0, iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, carried: false, provisional: false, noPrice: false };
+    const r = { milkKg: 0, revenueEur: 0, feedEur: costs.byGroup[g]?.eur ?? 0, iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, carried: false, priceProvisional: false, provisional: false, noPrice: false };
     for (const d of days) {
       r.days += 1;
       r.cowDays += groupAnimalsOn(events, g, d, timelines);
@@ -258,8 +259,9 @@ export function iofc(events, { from, to, feeds, storages, groups, asOf, today })
       if (m.carried) r.carried = true;
       const p = priceOf(d.slice(0, 7));
       if (p.ctPerKg === null) r.noPrice = true;
-      else { r.revenueEur += (m.kg * p.ctPerKg) / 100; if (p.provisional) r.provisional = true; }
+      else { r.revenueEur += (m.kg * p.ctPerKg) / 100; if (p.provisional) r.priceProvisional = true; }
     }
+    r.provisional = r.carried || r.priceProvisional;
     if (r.revenueEur > 0) {
       r.iofcEur = r.revenueEur - r.feedEur;
       r.perCowDayEur = r.cowDays > 0 ? r.iofcEur / r.cowDays : null;
@@ -278,6 +280,8 @@ export function iofc(events, { from, to, feeds, storages, groups, asOf, today })
     groups: byGroup, herd,
     provisional: all.some((r) => r.provisional) || costs.provisional,
     carried: all.some((r) => r.carried),
+    priceProvisional: all.some((r) => r.priceProvisional),
+    provisionalFeed: costs.provisional,
     estimated: Object.keys(costs.estimated).length > 0,
     unpriced: Object.keys(costs.unpriced).length > 0,
     noPrice: all.some((r) => r.noPrice),
