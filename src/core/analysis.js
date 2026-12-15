@@ -7,10 +7,11 @@ import { computeStock, feedingConsumption, localDate } from './stock.js';
 import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset } from './reports.js';
 import { feedingIntake } from './trough.js';
 import { feedCosts } from './costs.js';
+import { iofcByDay } from './milk.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
- * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln'|'€', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean}[]}
+ * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln'|'€', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean}[]}
  */
 export const ANALYSIS_METRICS = Object.freeze([
   { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
@@ -26,6 +27,9 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'troughFm', label: 'Futterreste', unit: 'kg', agg: 'sum' },
   { key: 'costTotal', label: 'Futterkosten', unit: '€', agg: 'sum' },
   { key: 'costPerAnimalDay', label: 'Futterkosten je Tier und Tag', unit: '€', agg: 'animalDay' },
+  { key: 'milkPerCowDay', label: 'Milch je Kuh und Tag', unit: 'kg', agg: 'mean', daily: true },
+  { key: 'iofcPerCowDay', label: 'IOFC je Kuh und Tag', unit: '€', agg: 'mean', daily: true },
+  { key: 'iofcHerd', label: 'IOFC Herde', unit: '€', agg: 'sum', daily: true },
   { key: 'feedFm', label: 'FM je Futtermittel', unit: 'kg', agg: 'sum', needsFeed: true },
   { key: 'feedDeviation', label: 'Abweichung je Futtermittel', unit: 'share', agg: 'ratio', needsFeed: true },
   { key: 'feedDmFraction', label: 'TS-Gehalt je Futtermittel', unit: 'share', agg: 'mean', needsFeed: true },
@@ -41,14 +45,15 @@ const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.k
 
 /** @typedef {{metric:string, feedId?:string}} SeriesSpec */
 
-/** @param {SeriesSpec[]} series @returns {string[]} */
-export function validateAnalysis(series) {
+/** @param {SeriesSpec[]} series @param {'day'|'feeding'} [granularity] @returns {string[]} */
+export function validateAnalysis(series, granularity) {
   const problems = [];
   if (!series.length) problems.push('Bitte mindestens einen Wert wählen.');
   if (series.length > 3) problems.push('Höchstens drei Werte auf einmal.');
   const units = new Set(series.map((s) => metricOf(s.metric)?.unit).filter(Boolean));
   if (units.size > 2) problems.push('Höchstens zwei Einheiten auf einmal (eine je Achse).');
   if (series.some((s) => !metricOf(s.metric))) problems.push('Unbekannter Wert.');
+  if (granularity === 'feeding' && series.some((s) => metricOf(s.metric)?.daily)) problems.push('Milch und IOFC gibt es nur je Tag.');
   if (series.some((s) => metricOf(s.metric)?.needsFeed && !s.feedId)) problems.push('Bitte für jeden Wert je Futtermittel das Futtermittel wählen.');
   return problems;
 }
@@ -160,12 +165,31 @@ function aggregate(agg, parts) {
 }
 
 /**
+ * Milch und IOFC eines Tages. Mit Gruppe nur diese (muss laktierend sein), sonst alle laktierenden Gruppen zusammen;
+ * „IOFC Herde“ gilt immer für die ganze Herde. Ohne Milch oder Milchpreis kein Wert.
+ * @param {string} key @param {import('./milk.js').DayIofc|undefined} day @param {string|undefined} groupId @param {Record<string, any>|undefined} groups
+ * @returns {number|null}
+ */
+function dailyValue(key, day, groupId, groups) {
+  if (!day || !day.counted) return null;
+  if (key === 'iofcHerd') return day.herd.revenueEur > 0 ? day.herd.revenueEur - day.herd.feedEur : null;
+  if (groupId && !groups?.[groupId]?.lactating) return null;
+  const list = Object.entries(day.groups).filter(([gid]) => !groupId || gid === groupId).map(([, g]) => g).filter((g) => g.hasMilk);
+  const cows = list.reduce((s, g) => s + g.cowDays, 0);
+  if (!(cows > 0)) return null;
+  if (key === 'milkPerCowDay') return list.reduce((s, g) => s + g.milkKg, 0) / cows;
+  const revenue = list.reduce((s, g) => s + g.revenueEur, 0);
+  return revenue > 0 ? (revenue - list.reduce((s, g) => s + g.feedEur, 0)) / cows : null;
+}
+
+/**
  * Werte für die freie Analyse.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>, asOf?:string}} options
- *   asOf: „jetzt“ für die Futterkosten (aktueller Chargenpreis); ohne Angabe Ende des Zeitraums
+ * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>, asOf?:string, groups?:Record<string, any>, today?:string}} options
+ *   asOf: „jetzt“ für die Futterkosten (aktueller Chargenpreis); ohne Angabe Ende des Zeitraums;
+ *   groups (Stammdaten-Gruppen) und today für Milch und IOFC (nur je Tag)
  */
-export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages, asOf }) {
+export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages, asOf, groups, today }) {
   // Stunden wie sie zählen: Fressstunden (ohne Zeit mit leerem Trog)
   const all = withEffectiveGroups(effectiveFeedings(events), events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
   const inRange = (/** @type {string} */ at) => { const d = localDate(Date.parse(at)); return d >= from && d <= to; };
@@ -186,6 +210,10 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
   const costs = series.some((s) => s.metric.startsWith('cost'))
     ? feedCosts(events, { from, to, feeds, storages, asOf: asOf ?? endOfLocalDay(to) }).byFeeding : undefined;
 
+  // Milch und IOFC: je Tag, einmal für den Zeitraum
+  const milkDays = series.some((s) => metricOf(s.metric)?.daily) && granularity === 'day' && groups
+    ? new Map(iofcByDay(events, { from, to, feeds, storages, groups, asOf: asOf ?? endOfLocalDay(to), today: today ?? to }).days.map((d) => [d.date, d])) : undefined;
+
   return {
     granularity,
     x,
@@ -194,7 +222,8 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
       const ctx = { feedId: s.feedId, intake, laterOfGroup, costs };
       /** @type {(number|null)[]} */
       let values;
-      if (m.key === 'stockFm') values = stocks.map((st) => st.feeds[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);
+      if (m.daily) values = x.map((p) => dailyValue(m.key, milkDays?.get(p.date), groupId, groups));
+      else if (m.key === 'stockFm') values = stocks.map((st) => st.feeds[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);
       else if (granularity === 'feeding') values = feedings.map((f) => feedingValue(m.key, f, ctx).value);
       else values = x.map((p) => aggregate(m.agg, feedings.filter((f) => localDate(Date.parse(f.occurredAt)) === p.date).map((f) => feedingValue(m.key, f, ctx))));
       return { metric: m.key, feedId: s.feedId, label: m.needsFeed ? `${m.label}: ${feedName(/** @type {string} */ (s.feedId))}` : m.label, unit: m.unit,
@@ -357,6 +386,6 @@ export function applyAnalysisView(c, today) {
 export function validateAnalysisView(v) {
   const problems = [];
   if (!v.name?.trim()) problems.push('Bitte einen Namen für die Ansicht angeben.');
-  problems.push(...validateAnalysis(v.config?.series ?? []));
+  problems.push(...validateAnalysis(v.config?.series ?? [], v.config?.granularity));
   return problems;
 }

@@ -17,9 +17,9 @@ export function renderAnalysisTab() {
     const last = effectiveFeedings(state.events).filter((f) => !f.payload.openEnded).sort((x, y) => (x.occurredAt < y.occurredAt ? 1 : -1))[0];
     a.groupId = last?.payload.groupId ?? state.setup.groupId ?? '';
   }
-  const problems = validateAnalysis(a.series);
+  const problems = validateAnalysis(a.series, a.granularity);
   const feeds = allFeeds();
-  const result = problems.length ? null : analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: now() });
+  const result = problems.length ? null : analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: now(), groups: state.master.feedGroup, today: todayLocal() });
   lastResult = result;
   return renderAnalysis(a, {
     result, problems, metrics: ANALYSIS_METRICS, groups,

@@ -22,6 +22,7 @@ import { feedingGroupShares } from './unloading.js';
  * @property {Record<string, number>} estimated kg FM mit geschätztem Preis je Futtermittel
  * @property {Record<string, number>} unpriced kg FM ohne Preis je Futtermittel
  * @property {Record<string, FeedingCost>} byFeeding je Fütterung (Ereignis-ID), immer ganz, unabhängig vom Gruppenfilter
+ * @property {Record<string, {totalEur:number, consumptionEur:number, lossEur:number, byGroup:Record<string, number>}>} byDay dieselben Kosten je Tag (Europe/Berlin)
  */
 
 /**
@@ -51,7 +52,8 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
   const feedingById = new Map(withEffectiveGroups(effectiveFeedings(events), events).map((f) => [f.event.id, f]));
 
   /** @type {FeedCosts} */
-  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, consumptionEur: 0, consumptionByFeed: {}, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {} };
+  const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, consumptionEur: 0, consumptionByFeed: {}, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {}, byDay: {} };
+  const dayOf = (/** @type {string} */ d) => (out.byDay[d] ??= { totalEur: 0, consumptionEur: 0, lossEur: 0, byGroup: {} });
   for (const c of stock.costLog) {
     const d = localDate(Date.parse(c.at));
     if (d < from || d > to) continue;
@@ -62,6 +64,7 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
 
     if (c.kind === 'discard') {
       out.lossEur += eur;
+      dayOf(d).lossEur += eur;
       if (priced?.priceProvisional && eur > 0) out.provisional = true;
       continue;
     }
@@ -69,6 +72,7 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
     if (c.kind === 'consumption') {
       if (groupId) continue;
       out.consumptionEur += eur;
+      dayOf(d).consumptionEur += eur;
       const cf = (out.consumptionByFeed[c.feedId] ??= { eur: 0, fmKg: 0 });
       cf.eur += eur;
       cf.fmKg += c.fmKg;
@@ -100,6 +104,9 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
       fd.eur += e;
       fd.fmKg += kg;
       out.totalEur += e;
+      const day = dayOf(d);
+      day.totalEur += e;
+      day.byGroup[x.groupId] = (day.byGroup[x.groupId] ?? 0) + e;
       if (c.kind === 'supplement') out.supplementEur += e; else out.feedingEur += e;
       if (!priced) out.unpriced[c.feedId] = (out.unpriced[c.feedId] ?? 0) + kg;
       else if (estimated) out.estimated[c.feedId] = (out.estimated[c.feedId] ?? 0) + kg;

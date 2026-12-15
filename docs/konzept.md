@@ -673,6 +673,10 @@ Summe). Je Tag: Mengen als Summe, Abweichungen gewichtet (Σ Ist ÷ Σ Soll − 
 TM je Tier über die Tiertage, sonst Mittelwert. Höchstens zwei Einheiten; je Einheit ein eigenes Feld mit
 gemeinsamer Zeitachse statt zweier y-Achsen in einem Feld. Linie oder Balken, Tippen zeigt die Werte eines
 Zeitpunkts, Tabelle und CSV (Semikolon, Dezimalkomma, Anteile in %).
+**Milch und IOFC** (Stand 15.12.2026, nur je Tag): „Milch je Kuh und Tag“, „IOFC je Kuh und Tag“ (mit Hauptgruppe nur diese,
+sonst alle laktierenden Gruppen zusammen; Jungvieh ohne Wert) und „IOFC Herde“ (ganze Herde, ohne Gruppenfilter; Futterkosten
+einschließlich Verbrauch ohne Futteraufnahme und Verwurf an dem Tag). Fortgeschriebene Milch zählt mit. Ohne Milch oder
+Milchpreis kein Wert.
 Auf Wunsch (Schalter) stehen zwei Einheiten in einem Feld mit Achse links und rechts; die Werte der rechten Achse
 sind gestrichelt. **Ansichten:** Einstellungen lassen sich unter einem Namen speichern (Stammdaten `analysisView`,
 kommen per Abgleich auf alle Geräte); eine Schnellwahl wie „30 Tage“ bleibt relativ zum Tag des Öffnens.

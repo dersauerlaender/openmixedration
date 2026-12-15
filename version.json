@@ -1,5 +1,5 @@
 {
- "version": "0.82.1",
+ "version": "0.82.2",
  "assets": [
   "./",
   "index.html",
@@ -124,7 +124,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "14330573fd4fda6a",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "940c40fece3b606e",
+  "src/app/version.js": "4fcaded05a8f3a3a",
   "src/app/shell.js": "78963f9442455867",
   "src/core/stock.js": "b1ec5e9e4dc3de00",
   "src/app/stock-view.js": "c19e5182d878ef2f",
@@ -177,11 +177,11 @@
   "src/app/weather-view.js": "27ef9110766f0740",
   "src/core/overview.js": "8f2b38b8e619d165",
   "src/app/home-view.js": "989acdbdacaddccc",
-  "src/core/analysis.js": "55231e650c065577",
+  "src/core/analysis.js": "5ef21b8bd7353dbe",
   "src/app/analysis-view.js": "19a5b3fff061dbca",
-  "src/app/analysis-actions.js": "afd2dcac25280a65",
+  "src/app/analysis-actions.js": "62e533c06ce06dd2",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "55331b541ed4ee1f",
+  "src/app/changelog.js": "666ffdf3bacf2bdb",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "82b5694244cecf5f",
   "src/core/thresholds.js": "1b4c9d869131d846",
@@ -189,10 +189,10 @@
   "src/core/mixdm.js": "ca63c050eb58e6a6",
   "src/app/hold-text.js": "dd10ed51040f663a",
   "src/core/refusalcontrol.js": "b231f33b2d663c99",
-  "src/core/costs.js": "b0b610ee6081da34",
+  "src/core/costs.js": "08361e9cfad26e5e",
   "src/core/eating.js": "ed3b2a599f4c4a84",
   "src/core/consumption.js": "ab109dddb692c85a",
-  "src/core/milk.js": "9995527ebcc4602b",
+  "src/core/milk.js": "9a248f454faf9b50",
   "src/app/milk-actions.js": "fa964dfe6a8a8745",
   "src/app/milk-view.js": "24ceafe14c54e635"
  }

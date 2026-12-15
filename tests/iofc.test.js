@@ -1,7 +1,7 @@
 // IOFC: Milcherlös − Futterkosten je laktierender Gruppe und für die ganze Herde
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, iofc } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, iofc, iofcByDay, analysisSeries, validateAnalysis } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -93,4 +93,44 @@ test('Zeitraum ab morgen oder ohne laktierende Gruppe: leer', () => {
   const future = iofc([...base, milk(3, 4, { totalKg: 3000 }), price('2026-11', 40)], { ...opts, from: ymd(7), to: ymd(9) });
   assert.equal(future.groups.a.days, 0);
   assert.equal(future.groups.a.iofcEur, null);
+});
+
+test('iofcByDay: Summe der Tage passt zum Zeitraum, Futterkosten je Tag', () => {
+  const events = [...base, milk(3, 4, { totalKg: 3000 }), price('2026-10', 50)];
+  const { days } = iofcByDay(events, opts);
+  assert.equal(days.length, 5);
+  close(days[2].groups.a.feedEur, 50); // 3.: Gras 40 + Lockfutter 10
+  close(days[2].groups.b.feedEur, 20);
+  close(days[1].herd.lossEur, 4); // Verwurf am 2.
+  close(days.reduce((s, d) => s + d.herd.feedEur, 0), iofc(events, opts).herd.feedEur);
+  close(days.reduce((s, d) => s + d.groups.a.revenueEur, 0), 1500);
+});
+
+test('Freie Analyse: Milch und IOFC je Tag, nur je Tag wählbar', () => {
+  const events = [...base, milk(3, 4, { totalKg: 3000 }), price('2026-10', 50)];
+  const common = { from: ymd(1), to: ymd(5), granularity: 'day', feeds, storages, groups, asOf: day(5, 8), today: ymd(5) };
+  const r = analysisSeries(events, { ...common, series: [{ metric: 'milkPerCowDay' }, { metric: 'iofcPerCowDay' }, { metric: 'iofcHerd' }] });
+  assert.deepEqual(r.series[0].values.slice(0, 2), [null, null]);
+  close(r.series[0].values[2], 1500 / 60);
+  close(r.series[0].values[4], 1500 / 60); // 5.: fortgeschrieben
+  close(r.series[1].values[2], (750 - 70) / 60); // Futter der laktierenden Gruppen am 3.: 40 + 10 + 20
+  close(r.series[1].values[3], 750 / 60);
+  const days = iofcByDay(events, opts).days;
+  close(r.series[2].values[2], days[2].herd.revenueEur - days[2].herd.feedEur);
+  assert.equal(r.series[2].values[0], null);
+  assert.equal(r.series[0].axis, 'left');
+  assert.equal(r.series[1].axis, 'right'); // € auf der zweiten Achse
+  // mit Gruppe: nur diese, Jungvieh ohne Wert
+  const a = analysisSeries(events, { ...common, groupId: 'a', series: [{ metric: 'milkPerCowDay' }, { metric: 'iofcPerCowDay' }] });
+  close(a.series[0].values[2], 1000 / 40);
+  close(a.series[1].values[2], (500 - 50) / 40);
+  const j = analysisSeries(events, { ...common, groupId: 'j', series: [{ metric: 'milkPerCowDay' }] });
+  assert.ok(j.series[0].values.every((v) => v === null));
+  // ohne Milchpreis kein IOFC
+  const noPrice = analysisSeries([...base, milk(3, 4, { totalKg: 3000 })], { ...common, series: [{ metric: 'milkPerCowDay' }, { metric: 'iofcPerCowDay' }] });
+  close(noPrice.series[0].values[2], 25);
+  assert.ok(noPrice.series[1].values.every((v) => v === null));
+  // Auswahl
+  assert.deepEqual(validateAnalysis([{ metric: 'milkPerCowDay' }], 'day'), []);
+  assert.match(validateAnalysis([{ metric: 'iofcHerd' }], 'feeding').join(), /nur je Tag/);
 });

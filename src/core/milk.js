@@ -212,6 +212,52 @@ export function milkPriceFor(events, month) {
 }
 
 /**
+ * @typedef {Object} DayIofc
+ * @property {string} date
+ * @property {boolean} counted Tag bis heute: nur dann Tiertage und Milch
+ * @property {Record<string, {milkKg:number, revenueEur:number, feedEur:number, cowDays:number, hasMilk:boolean, carried:boolean, priceProvisional:boolean, noPrice:boolean}>} groups je laktierender Gruppe
+ * @property {{revenueEur:number, feedEur:number, consumptionEur:number, lossEur:number}} herd feedEur: alle Gruppen, Verbrauch ohne Futteraufnahme und Verwurf
+ */
+
+/**
+ * Milch, Milcherlös und Futterkosten je Tag und laktierender Gruppe (Grundlage für IOFC und freie Analyse).
+ * @param {OmrEvent[]} events
+ * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string}} options
+ * @returns {{days: DayIofc[], costs: ReturnType<typeof feedCosts>}}
+ */
+export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, today }) {
+  const costs = feedCosts(events, { from, to, feeds, storages, asOf });
+  const milk = milkByDay(events, { from, to, today, groups });
+  const timelines = animalTimelines(events);
+  const prices = /** @type {Record<string, ReturnType<typeof milkPriceFor>>} */ ({});
+  const priceOf = (/** @type {string} */ month) => (prices[month] ??= milkPriceFor(events, month));
+  const lactating = Object.values(groups).filter((g) => g.lactating).map((g) => g.id);
+  /** @type {DayIofc[]} */
+  const days = [];
+  for (const d of from <= to ? eachDay(from, to) : []) {
+    const counted = d <= today;
+    const c = costs.byDay[d];
+    /** @type {DayIofc['groups']} */
+    const byGroup = {};
+    let herdRevenue = 0;
+    for (const g of lactating) {
+      const r = { milkKg: 0, revenueEur: 0, feedEur: c?.byGroup[g] ?? 0, cowDays: counted ? groupAnimalsOn(events, g, d, timelines) : 0, hasMilk: false, carried: false, priceProvisional: false, noPrice: false };
+      const m = milk[d]?.[g];
+      if (m) {
+        r.milkKg = m.kg; r.hasMilk = true; r.carried = m.carried;
+        const p = priceOf(d.slice(0, 7));
+        if (p.ctPerKg === null) r.noPrice = true;
+        else { r.revenueEur = (m.kg * p.ctPerKg) / 100; r.priceProvisional = p.provisional; }
+      }
+      herdRevenue += r.revenueEur;
+      byGroup[g] = r;
+    }
+    days.push({ date: d, counted, groups: byGroup, herd: { revenueEur: herdRevenue, feedEur: (c?.totalEur ?? 0) + (c?.consumptionEur ?? 0) + (c?.lossEur ?? 0), consumptionEur: c?.consumptionEur ?? 0, lossEur: c?.lossEur ?? 0 } });
+  }
+  return { days, costs };
+}
+
+/**
  * @typedef {Object} GroupIofc
  * @property {number} milkKg
  * @property {number} revenueEur Milcherlös (nur Milch mit Preis)
@@ -235,31 +281,24 @@ export function milkPriceFor(events, month) {
  * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string}} options
  *   from/to/today als Datum in Europe/Berlin, asOf = jetzt (Zeitstempel)
  */
-export function iofc(events, { from, to, feeds, storages, groups, asOf, today }) {
-  const costs = feedCosts(events, { from, to, feeds, storages, asOf });
-  const milk = milkByDay(events, { from, to, today, groups });
-  const timelines = animalTimelines(events);
-  const prices = /** @type {Record<string, ReturnType<typeof milkPriceFor>>} */ ({});
-  const priceOf = (/** @type {string} */ month) => (prices[month] ??= milkPriceFor(events, month));
-  const lactating = Object.values(groups).filter((g) => g.lactating).map((g) => g.id);
-  const lastDay = to < today ? to : today;
-  const days = from <= lastDay ? eachDay(from, lastDay) : [];
-
+export function iofc(events, options) {
+  const { days, costs } = iofcByDay(events, options);
+  const lactating = Object.values(options.groups).filter((g) => g.lactating).map((g) => g.id);
   /** @type {Record<string, GroupIofc>} */
   const byGroup = {};
   for (const g of lactating) {
-    const r = { milkKg: 0, revenueEur: 0, feedEur: costs.byGroup[g]?.eur ?? 0, iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, carried: false, priceProvisional: false, provisional: false, noPrice: false };
-    for (const d of days) {
+    const r = { milkKg: 0, revenueEur: 0, feedEur: 0, iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, carried: false, priceProvisional: false, provisional: false, noPrice: false };
+    for (const day of days) {
+      const x = day.groups[g];
+      r.feedEur += x.feedEur;
+      if (!day.counted) continue;
       r.days += 1;
-      r.cowDays += groupAnimalsOn(events, g, d, timelines);
-      const m = milk[d]?.[g];
-      if (!m) continue;
-      r.milkKg += m.kg;
-      r.milkDays += 1;
-      if (m.carried) r.carried = true;
-      const p = priceOf(d.slice(0, 7));
-      if (p.ctPerKg === null) r.noPrice = true;
-      else { r.revenueEur += (m.kg * p.ctPerKg) / 100; if (p.provisional) r.priceProvisional = true; }
+      r.cowDays += x.cowDays;
+      if (!x.hasMilk) continue;
+      r.milkKg += x.milkKg; r.revenueEur += x.revenueEur; r.milkDays += 1;
+      if (x.carried) r.carried = true;
+      if (x.priceProvisional) r.priceProvisional = true;
+      if (x.noPrice) r.noPrice = true;
     }
     r.provisional = r.carried || r.priceProvisional;
     if (r.revenueEur > 0) {

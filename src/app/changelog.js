@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.82.2', date: '2026-12-15', items: [
+    'Freie Analyse: „Milch je Kuh und Tag“, „IOFC je Kuh und Tag“ und „IOFC Herde“ im Verlauf (je Tag).',
+  ] },
   { version: '0.82.1', date: '2026-12-15', items: [
     'IOFC: Fortgeschriebene Milchmenge gilt wie ein fortgeschriebener Milchpreis als vorläufig und ist so markiert.',
   ] },
