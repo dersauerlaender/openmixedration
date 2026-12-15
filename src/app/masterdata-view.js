@@ -3,6 +3,7 @@
 import { archivedEntities, activeEntities, categoryPath } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent } from './format.js';
+import { actionBar, moreFields } from './form.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
@@ -94,17 +95,19 @@ export function renderFeedForm(feed, info) {
             <option value="amount" ${/** @type {any} */ (feed).consumption?.input === 'amount' ? 'selected' : ''}>Menge (Stand in kg, leer)</option>
           </select>
           <span class="muted small">Für Heu, Einstreu, Lockfutter. Gewogene Fütterungen zählen zur Futteraufnahme und buchen vom offenen Ballen ab; den übrigen Verbrauch rechnet die App aus den eingegebenen Ständen.</span></label>
-        <label class="input"><span class="label">Startschätzung (optional, bei Verbrauch ohne Futteraufnahme)</span>
+        <label class="input if-consumption"><span class="label">Startschätzung (optional)</span>
           <span class="with-unit"><input name="consumptionPerDay" type="text" inputmode="decimal" value="${inputNumber(/** @type {any} */ (feed).consumption?.perDayFmKg)}" placeholder="–" style="max-width:100px"> kg FM je Tag</span></label>
-        <label class="input"><span class="label">Reichweite zusammen mit (optional)</span>
+        ${moreFields(`
+        <label class="input"><span class="label">Reichweite zusammen mit</span>
           <input name="rangeGroup" type="text" list="range-groups" value="${esc(/** @type {any} */ (feed).rangeGroup ?? '')}" placeholder="z. B. Ballen 4./5. Schnitt" autocomplete="off">
           <datalist id="range-groups">${(info.rangeGroups ?? []).map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
           <span class="muted small">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
-        <label class="input"><span class="label">An TS-Messung erinnern (optional)</span>
+        <label class="input"><span class="label">An TS-Messung erinnern</span>
           <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
+        `, { open: !!(/** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
       </form>
       ${info.isNew ? '' : '<p class="muted small">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
-      <button class="primary big" data-action="save-feed">Speichern</button>
+      ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
       ${info.dmHistory ?? ''}
       ${info.isNew ? '' : feed.archived
         ? '<button class="secondary big" data-action="archive-feed" data-value="0">Wiederherstellen</button>'

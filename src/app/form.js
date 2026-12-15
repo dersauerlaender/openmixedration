@@ -11,7 +11,7 @@ const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => ` data-${e
  * @param {{ok:string, okAction:string, okData?:object, cancel?:string, cancelAction?:string, cancelData?:object, danger?:boolean, disabled?:boolean}} o
  */
 export function actionBar(o) {
-  const cancel = o.cancel === undefined && !o.cancelAction ? '' : `<button class="secondary big" data-action="${esc(o.cancelAction ?? 'cancel')}"${dataAttrs(o.cancelData)}>${esc(o.cancel ?? 'Abbrechen')}</button>`;
+  const cancel = o.cancel === undefined && !o.cancelAction ? '' : `<button class="secondary big" data-action="${esc(o.cancelAction ?? 'back')}"${dataAttrs(o.cancelData)}>${esc(o.cancel ?? 'Abbrechen')}</button>`;
   const ok = `<button class="primary big${o.danger ? ' danger' : ''}" data-action="${esc(o.okAction)}"${dataAttrs(o.okData)}${o.disabled ? ' disabled' : ''}>${esc(o.ok)}</button>`;
   return `<div class="form-actions">${cancel}${ok}</div>`;
 }

@@ -10,6 +10,10 @@ test('actionBar: Abbrechen links, Hauptaktion rechts, Daten escaped', () => {
   assert.match(h, /class="primary big" data-action="save-batch" data-id="a&quot;b">Einlagern/);
 });
 
+test('actionBar: Abbrechen geht standardmäßig zurück (nicht „cancel“ der Beladung)', () => {
+  assert.match(actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' }), /data-action="back">Abbrechen/);
+});
+
 test('actionBar: ohne Abbrechen nur die Hauptaktion, danger färbt sie', () => {
   const h = actionBar({ ok: 'Verwurf buchen', okAction: 'discard', danger: true });
   assert.ok(!h.includes('Abbrechen'));
@@ -30,4 +34,16 @@ test('pageActions: höchstens 3 sichtbar, Rest und Warnaktionen unter „Weitere
   assert.equal((hidden.match(/<button/g) ?? []).length, 2);
   assert.match(hidden, /secondary danger" data-action="Leer melden"/);
   assert.equal(pageActions({ main: [] }), '');
+});
+
+import { renderFeedForm } from '../src/app/masterdata-view.js';
+
+test('Futtermittel-Formular: Seltenes zugeklappt, öffnet sich bei vorhandenem Wert, Abbrechen vorhanden', () => {
+  const info = { isNew: true, problems: [], usedIn: [] };
+  const neu = renderFeedForm({ stockTracked: true }, info);
+  assert.match(neu, /<details class="extras more-fields"><summary>Weitere Angaben/);
+  assert.match(neu, /data-action="back">Abbrechen/);
+  assert.match(neu, /if-consumption/);
+  const mit = renderFeedForm({ rangeGroup: 'Ballen' }, { ...info, isNew: false });
+  assert.match(mit, /<details class="extras more-fields" open>/);
 });

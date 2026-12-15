@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.1', date: '2026-12-15', items: [
+    'Futtermittel: Das Formular ist kürzer. „Reichweite zusammen mit“ und „An TS-Messung erinnern“ stehen unter „Weitere Angaben“, die Startschätzung erscheint nur bei „Verbrauch ohne Futteraufnahme“. Neu: „Abbrechen“ neben „Speichern“.',
+  ] },
   { version: '0.83.0', date: '2026-12-15', items: [
     'Vorbereitung für einheitliche Knöpfe und kürzere Formulare (noch keine sichtbare Änderung).',
   ] },

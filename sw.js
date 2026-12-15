@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.83.0';
+const VERSION = 'omr-shell-0.83.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,7 +26,7 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': 'b2bcb1f476ba002c',
+  'src/app/style.css': 'd7f77dc6f9b8f596',
   'src/app/main.js': '6bb4f9a0b9c50e3f',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '7f3633c47f5c509d',
@@ -34,7 +34,7 @@ const HASHES = {
   'src/app/store.js': '29b2223d854e0dee',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
   'src/app/home.js': '49b2d6c26dc6f465',
-  'src/app/masterdata-view.js': 'd1489bb3c557ee83',
+  'src/app/masterdata-view.js': '8353e43dc07c0cd8',
   'src/app/ration-view.js': '0896e772037a8387',
   'src/core/index.js': '3744da1a56e56502',
   'src/core/units.js': 'ebd845e947c3d5a6',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '44d00cd37cb3f174',
+  'src/app/version.js': 'c6ae809d4860ed1a',
   'src/app/shell.js': '78963f9442455867',
   'src/core/stock.js': 'b1ec5e9e4dc3de00',
   'src/app/stock-view.js': 'c19e5182d878ef2f',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '19a5b3fff061dbca',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '248b888713dd02f6',
+  'src/app/changelog.js': '3b6aee10afdfa511',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '82b5694244cecf5f',
   'src/core/thresholds.js': '1b4c9d869131d846',
@@ -116,7 +116,7 @@ const HASHES = {
   'src/core/milk.js': '9a248f454faf9b50',
   'src/app/milk-actions.js': 'fa964dfe6a8a8745',
   'src/app/milk-view.js': '24ceafe14c54e635',
-  'src/app/form.js': '02e3ed776c789f00',
+  'src/app/form.js': '6003e7a137fe9e8a',
 };
 
 const SHELL = [

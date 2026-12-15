@@ -615,3 +615,5 @@ button.mini-row { width: 100%; background: none; border: 0; border-top: 1px soli
 .form-actions button.big.primary { flex: 2 1 0; }
 .page-actions { margin-bottom: 4px; }
 details.more-actions .actions-row { padding-bottom: 8px; }
+/* Abhängiges Feld nur zeigen, wenn die Auswahl davor nicht „aus“ ist (Futtermittel: Verbrauch ohne Futteraufnahme) */
+.form:has(select[name=consumptionInput] option[value=""]:checked) .if-consumption { display: none; }
