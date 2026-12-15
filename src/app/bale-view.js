@@ -1,5 +1,6 @@
 // Ballen direkt bei einer Gruppe verbuchen und Ballen nach einer Beladung zählen. Nur Darstellung.
 
+import { actionBar } from './form.js';
 import { esc } from './home.js';
 import { formatKg, formatDate } from './format.js';
 import { holdPlanSentence, holdBasisText, holdGroupsText } from './hold-text.js';
@@ -27,7 +28,7 @@ export function renderBaleFeedingForm(draft, info) {
   const free = info.free ?? [];
   if (!info.batches.length && !info.hiddenCount && !free.length) {
     return `<section class="card"><h2>Futter vorlegen</h2><p class="muted">Es gibt keine Ballencharge mit Stückzahl und kein anderes Futter im Lager. Lagere eine Charge ein, dann kannst du sie hier vorlegen.</p>
-      <button class="primary" data-action="new-batch">Charge einlagern</button></section>`;
+      <button class="primary big" data-action="new-batch">Charge einlagern</button></section>`;
   }
   const kgOf = (/** @type {BaleBatchInfo} */ b) => draft.weights[b.batchId] ?? b.kgPerBale;
   const amountOf = (/** @type {any} */ o) => Math.max(0, draft.amounts?.[o.key] ?? 0);
@@ -41,7 +42,7 @@ export function renderBaleFeedingForm(draft, info) {
     return `<div class="cogroup ${on ? 'on' : ''}">
       <label class="check"><input type="checkbox" data-bale-group="${esc(g.id)}" ${on ? 'checked' : ''}> ${esc(g.name)}${on && animals > 0 ? ` <span class="hint">· ${Math.round((n / animals) * 100)} %</span>` : ''}</label>
       ${on ? `<div class="co-steppers"><span class="co-step"><button data-action="bale-animals-dec" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} verringern">−</button><output>${n}</output><button data-action="bale-animals-inc" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} erhöhen">+</button><span class="hint">Tiere</span></span></div>` : ''}
-      ${!g.onDemand ? `<button class="link small" data-action="new-ration" data-group="${esc(g.id)}" data-mode="bales">Ballen-Ration für ${esc(g.name)} anlegen</button>` : ''}
+      ${!g.onDemand ? `<button class="secondary" data-action="new-ration" data-group="${esc(g.id)}" data-mode="bales">＋ Ballen-Ration für ${esc(g.name)}</button>` : ''}
     </div>`;
   };
   // Gruppen mit gültiger Ballen-Ration; die übrigen eingeklappt (offen, wenn eine davon gewählt ist)
@@ -52,8 +53,8 @@ export function renderBaleFeedingForm(draft, info) {
   const rows = info.batches.map((b) => {
     const n = draft.counts[b.batchId] ?? 0;
     return `<div class="cogroup ${n ? 'on' : ''}">
-      <strong>${esc(b.name)}</strong><br><span class="muted small">${esc(b.storageName)} · ${num(b.remainingCount)} Ballen übrig</span>
-      ${/** @type {any} */ (b).notFor?.length ? `<br><span class="warn-text small">Nicht in der Ration von: ${esc(/** @type {any} */ (b).notFor.join(', '))}</span>` : ''}
+      <strong>${esc(b.name)}</strong><span class="row-sub wrap">${esc(b.storageName)} · ${num(b.remainingCount)} Ballen übrig</span>
+      ${/** @type {any} */ (b).notFor?.length ? `<span class="warn-text small">Nicht in der Ration von: ${esc(/** @type {any} */ (b).notFor.join(', '))}</span>` : ''}
       <div class="co-steppers">${counter('fed', b.batchId, n, 'Ballen', num)}</div>
       ${n ? `<div class="two">
         <label class="input"><span class="label">kg je Ballen ca.</span><input data-bale-weight="${esc(b.batchId)}" type="text" inputmode="decimal" value="${num(kgOf(b))}"></label>
@@ -62,8 +63,8 @@ export function renderBaleFeedingForm(draft, info) {
     </div>`;
   }).join('');
   const freeRows = free.map((o) => `<div class="cogroup ${amountOf(o) > 0 || draft.focusKey === o.key ? 'on' : ''}">
-      <strong>${esc(o.name)}</strong><br><span class="muted small">${o.kind === 'batch' ? `${esc(o.storageName)} · eingelagert ${esc(formatDate(o.storedAt))} · ` : ''}${esc(formatKg(o.remainingFmKg))} Bestand</span>
-      ${o.notFor?.length ? `<br><span class="warn-text small">Nicht in der Ration von: ${esc(o.notFor.join(', '))}</span>` : ''}
+      <strong>${esc(o.name)}</strong><span class="row-sub wrap">${o.kind === 'batch' ? `${esc(o.storageName)} · eingelagert ${esc(formatDate(o.storedAt))} · ` : ''}${esc(formatKg(o.remainingFmKg))} Bestand</span>
+      ${o.notFor?.length ? `<span class="warn-text small">Nicht in der Ration von: ${esc(o.notFor.join(', '))}</span>` : ''}
       <label class="input"><span class="label">Menge kg FM</span><input data-free-amount="${esc(o.key)}" type="text" inputmode="decimal" value="${num(draft.amounts?.[o.key])}" placeholder="0"></label>
     </div>`).join('');
   const freeOpen = free.some((o) => amountOf(o) > 0 || draft.focusKey === o.key);
@@ -83,7 +84,7 @@ export function renderBaleFeedingForm(draft, info) {
       </div>
       <p class="muted">Vorgelegt ≈ <strong>${formatKg(gross)}</strong> FM${disc > 0 ? `, davon ${formatKg(disc)} Verwurf` : ''}${animals > 0 && gross > 0 ? ` · ≈ ${formatKg((gross - disc) / animals)} FM je Tier` : ''}.</p>
       ${info.hold?.estimate ? `<div class="message ok"><strong>${esc(holdPlanSentence(info.hold.estimate))}</strong><br>${(() => { const t = holdGroupsText(info.hold.estimate, (id) => info.groups.find((g) => g.id === id)?.name ?? id); return t ? `${esc(t)}<br>` : ''; })()}<span class="small">Geschätzt aus ${esc(holdBasisText(info.hold.estimate, formatKg))}; ${esc(formatKg(info.hold.estimate.availableDmKg))} TM für ${info.hold.estimate.animals} Tiere. Dann wieder füttern.</span></div>` : info.hold?.hint ? `<p class="muted small">${esc(info.hold.hint)}</p>` : ''}
-      <button class="primary big" data-action="bale-save">Vorlage speichern</button>
+      ${actionBar({ ok: 'Vorlage speichern', okAction: 'bale-save', cancel: 'Abbrechen' })}
     </div>
     <p class="muted small">Du gibst keine Stunden ein: Mit der nächsten Vorlage für diese Gruppen steht fest, wie viel TM je Tier und Tag es waren. Bis dahin ist die Vorlage offen.</p>
   </section>`;
@@ -98,7 +99,7 @@ export function renderBaleCountForm(draft, info) {
   const rows = draft.lines.map((l) => {
     const b = info.batches[l.batchId];
     return `<div class="cogroup on">
-      <strong>${esc(b?.name ?? '')}</strong><br><span class="muted small">${formatKg(l.fmKg)} gewogen · ${b ? `${b.remainingCount} Ballen übrig` : ''}</span>
+      <strong>${esc(b?.name ?? '')}</strong><span class="row-sub wrap">${formatKg(l.fmKg)} gewogen · ${b ? `${b.remainingCount} Ballen übrig` : ''}</span>
       ${l.discardedKg > 0 ? `<p class="message small">In dieser Fütterung als Verwurf eingetragen: ${formatKg(l.discardedKg)}. Ganze verworfene Ballen hier mitzählen.</p>` : ''}
       <div class="co-steppers">${counter('fed', l.batchId, l.fed, 'ganze Ballen verfüttert')}${counter('disc', l.batchId, l.disc, 'verworfen')}</div>
       ${l.fed > 0 ? `<p class="muted small">≈ ${formatKg(l.fmKg / l.fed)} je Ballen</p>` : ''}
@@ -109,8 +110,7 @@ export function renderBaleCountForm(draft, info) {
     <p class="muted">Diese Beladung hatte Ballen. Wie viele ganze Ballen sind es gewesen? Daraus rechnet die App das Ballengewicht und die übrigen Ballen je Charge.</p>
     ${problemList(info.problems)}
     <div class="form">${rows}
-      <button class="primary big" data-action="bale-count-save">Speichern</button>
-      <button class="secondary big" data-action="back">Überspringen</button>
+      ${actionBar({ ok: 'Speichern', okAction: 'bale-count-save', cancel: 'Überspringen' })}
     </div>
   </section>`;
 }

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.9', date: '2026-12-15', items: [
+    'Futter vorlegen, Reste-Abfrage, Zuschlag und „Ballen gezählt?“: unten „Abbrechen“ links und eine Hauptaktion rechts. Bei den Resten ist „Keine Reste“ jetzt ein normaler Knopf, „Weiter zur Beladung“ die Hauptaktion.',
+  ] },
   { version: '0.83.8', date: '2026-12-15', items: [
     'Startseite aufgeräumt: größere Schrift, je Zeile Name und Zahl, darunter höchstens eine Zeile; je Karte höchstens 5 Einträge.',
   ] },

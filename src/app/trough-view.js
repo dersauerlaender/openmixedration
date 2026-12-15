@@ -1,6 +1,7 @@
 // Futterreste seit der letzten Fütterung: im Trog bei der Beladung, in der Raufe beim Ballenvorlegen. Menge (geschätzt
 // oder gewogen) und was damit passiert, auch: an eine andere Gruppe verfüttern. Nur Darstellung.
 
+import { actionBar } from './form.js';
 import { esc } from './home.js';
 import { formatKg, formatPercent } from './format.js';
 import { REST_PERCENT_STEPS, NEGLIGIBLE_REST_SHARE } from '../core/index.js';
@@ -58,10 +59,10 @@ export function renderTroughQuestion(draft, info) {
     ${warn}
     ${info.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
     ${renderEmptySince(draft, { prefix: '' })}
-    <button class="primary big" data-action="trough-none">Keine Reste</button>
+    <button class="secondary big" data-action="trough-none">Keine Reste</button>
     ${renderRestFields(draft, { prefix: '', place: 'im Trog', fedFmKg: info.fedFmKg, actions: ['leave', 'discard', 'store', 'transfer'], leftLastTime: info.leftLastTime, groupName: info.groupName,
       targets: info.targets, temporaryStorages: info.temporaryStorages, hint: `Die neue Fütterung für ${info.groupName} wird um diese Menge gekürzt, alle Futtermittel anteilig.` })}
-    <button class="primary big" data-action="trough-confirm">Weiter zur Beladung</button>
+    ${actionBar({ ok: 'Weiter zur Beladung', okAction: 'trough-confirm', cancel: 'Abbrechen' })}
   </section>`;
 }
 
@@ -126,12 +127,12 @@ export function renderAllowancePage(rows, totalFmKg) {
     const g = r.main ? '' : ` data-group="${esc(r.groupId)}"`;
     return `<div class="cogroup on"><strong>${esc(r.groupName)}</strong>
       <div class="co-steppers"><span class="co-step"><button data-action="${prefix(r.main)}-dec"${g} aria-label="Zuschlag ${esc(r.groupName)} verringern">−</button><output>${formatPercent(r.allowance)}</output><button data-action="${prefix(r.main)}-inc"${g} aria-label="Zuschlag ${esc(r.groupName)} erhöhen">+</button><span class="hint">Zuschlag</span></span></div>
-      <p class="muted small">${esc(sub)}</p>${rest ? `<p class="muted small">${esc(rest)}</p>` : ''}${r.largeChange ? LARGE_CHANGE_HINT : ''}</div>`;
+      <span class="row-sub wrap">${esc(sub)}</span>${rest ? `<span class="row-sub wrap">${esc(rest)}</span>` : ''}${r.largeChange ? LARGE_CHANGE_HINT : ''}</div>`;
   };
   return `<section class="card">
     <h2>Zuschlag</h2>
     ${rows.map(card).join('')}
     <p class="muted">Soll der Fütterung: <strong>${formatKg(totalFmKg)} FM</strong></p>
-    <button class="primary big" data-action="allowance-start">Beladung starten</button>
+    ${actionBar({ ok: 'Beladung starten', okAction: 'allowance-start', cancel: 'Abbrechen' })}
   </section>`;
 }
