@@ -52,11 +52,31 @@ test('Je Kuh und Tag × Tierzahl am Tag, auch bei Änderung mitten im Zeitraum',
   close(m[day(13)].a.kg, 30 * 30);
 });
 
-test('Eintrag für eine Gruppe: nur diese, der Rest von „alle“ geht an die übrigen', () => {
+test('Eintrag für eine Gruppe: wird von „alle“ abgezogen, der Rest geht an die übrigen', () => {
   const events = [...base, milk({ from: day(10), to: day(10), totalKg: 1200 }), milk({ from: day(10), to: day(10), groupId: 'a', totalKg: 900 })];
   const m = milkByDay(events, { ...range, to: day(10), today: day(10) });
   close(m[day(10)].a.kg, 900);
-  close(m[day(10)].b.kg, 1200);
+  close(m[day(10)].b.kg, 300);
+  close(m[day(10)].a.kg + m[day(10)].b.kg, 1200);
+});
+
+test('Rest von „alle“ nach Tierzahl auf mehrere übrige Gruppen, nie unter 0', () => {
+  const three = { ...groups, c: { id: 'c', lactating: true } };
+  const events = [...base, animals('c', 1, 40, 'c1'), milk({ from: day(10), to: day(10), totalKg: 2000 }), milk({ from: day(10), to: day(10), groupId: 'a', totalKg: 800 })];
+  const m = milkByDay(events, { ...range, groups: three, to: day(10), today: day(10) });
+  close(m[day(10)].a.kg, 800);
+  close(m[day(10)].b.kg, 400); // 1200 Rest, b:c = 20:40
+  close(m[day(10)].c.kg, 800);
+  const over = milkByDay([...base, milk({ from: day(10), to: day(10), totalKg: 500 }), milk({ from: day(10), to: day(10), groupId: 'a', totalKg: 900 })], { ...range, to: day(10), today: day(10) });
+  close(over[day(10)].a.kg, 900);
+  close(over[day(10)].b.kg, 0);
+});
+
+test('„Alle“ je Kuh und Tag: Gruppen mit eigenem Eintrag behalten ihren, die anderen bekommen die Menge je Kuh', () => {
+  const events = [...base, milk({ from: day(10), to: day(10), perCowKg: 30 }), milk({ from: day(10), to: day(10), groupId: 'a', totalKg: 900 })];
+  const m = milkByDay(events, { ...range, to: day(10), today: day(10) });
+  close(m[day(10)].a.kg, 900);
+  close(m[day(10)].b.kg, 600);
 });
 
 test('Vorrang: Milchwagen vor anderer Quelle, sonst der zuletzt erfasste', () => {

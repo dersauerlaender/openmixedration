@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.80.1', date: '2026-12-15', items: [
+    'Milch: Trägt man für „alle laktierenden“ eine Gesamtmenge und zusätzlich eine einzelne Gruppe ein, wird die Menge der Gruppe von der Gesamtmenge abgezogen und nur der Rest auf die übrigen Gruppen verteilt.',
+  ] },
   { version: '0.80.0', date: '2026-12-15', items: [
     'Milch: Gruppen lassen sich als „laktierend“ markieren. In der Auswertung gibt es „Milch eintragen“ für einen Zeitraum, je Gruppe oder für alle, als Gesamtmenge oder je Kuh und Tag, bevorzugt aus dem Milchwagen.',
   ] },

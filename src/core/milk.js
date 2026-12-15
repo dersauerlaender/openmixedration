@@ -81,7 +81,8 @@ export function validateMilk(milk, { groups, today }) {
 /**
  * Milchmenge je Tag und laktierender Gruppe.
  * - Mehrtägige Gesamtmengen werden gleichmäßig auf die Tage verteilt, „je Kuh“ × Tierzahl am Tag.
- * - „Alle laktierenden“ wird je Tag nach Tierzahl auf die Gruppen verteilt, die an dem Tag keinen eigenen Eintrag haben.
+ * - „Alle laktierenden“ als Gesamtmenge enthält die Einzelgruppen-Einträge des Tags: deren Mengen werden abgezogen, der Rest
+ *   wird nach Tierzahl auf die übrigen Gruppen verteilt (nie unter 0). „Je Kuh“ gilt für jede Gruppe ohne eigenen Eintrag.
  * - Überschneidungen je Tag und Gruppe: Gruppen-Eintrag vor „alle“, dann Milchwagen vor anderer Quelle, dann der zuletzt erfasste.
  * - Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis `today` dessen Menge, markiert `carried`.
  * @param {OmrEvent[]} events
@@ -118,19 +119,25 @@ export function milkByDay(events, { from, to, today, groups }) {
     const own = Object.fromEntries(lactating.map((g) => [g, covering.filter((e) => e.payload.groupId === g)]));
     const open = lactating.filter((g) => !own[g].length);
     const all = covering.filter((e) => !e.payload.groupId);
+    /** @type {Record<string, number>} */
+    const ownKg = {};
+    for (const g of lactating) {
+      if (!own[g].length) continue;
+      const e = best(own[g]);
+      ownKg[g] = e.payload.perCowKg !== undefined ? e.payload.perCowKg * animals(g, d) : e.payload.totalKg / dayCount(e);
+    }
+    // „Alle laktierenden“ als Gesamtmenge: die Mengen der Einzelgruppen sind darin enthalten, der Rest geht an die übrigen
+    const allEntry = all.length ? best(all) : null;
+    const rest = allEntry && allEntry.payload.totalKg !== undefined
+      ? Math.max(0, allEntry.payload.totalKg / dayCount(allEntry) - Object.values(ownKg).reduce((s, x) => s + x, 0))
+      : 0;
+    const openAnimals = open.reduce((s, x) => s + animals(x, d), 0);
     for (const g of lactating) {
       let kg = null;
-      if (own[g].length) {
-        const e = best(own[g]);
-        kg = e.payload.perCowKg !== undefined ? e.payload.perCowKg * animals(g, d) : e.payload.totalKg / dayCount(e);
-      } else if (all.length && open.includes(g)) {
-        const e = best(all);
-        if (e.payload.perCowKg !== undefined) kg = e.payload.perCowKg * animals(g, d);
-        else {
-          const sum = open.reduce((s, x) => s + animals(x, d), 0);
-          const perDay = e.payload.totalKg / dayCount(e);
-          kg = sum > 0 ? perDay * animals(g, d) / sum : perDay / open.length;
-        }
+      if (g in ownKg) kg = ownKg[g];
+      else if (allEntry && open.includes(g)) {
+        if (allEntry.payload.perCowKg !== undefined) kg = allEntry.payload.perCowKg * animals(g, d);
+        else kg = openAnimals > 0 ? rest * animals(g, d) / openAnimals : rest / open.length;
       }
       if (kg === null) continue;
       (raw[d] ??= {})[g] = kg;

@@ -45,7 +45,7 @@ export function renderMilk(draft, info) {
           <span class="with-unit"><input data-bind="amount" data-type="number" type="text" inputmode="decimal" value="${num(draft.amount)}"> kg</span></label>
         <div class="segmented">${MILK_SOURCES.map((s) => `<button data-action="milk-source" data-value="${s.key}" class="${(draft.source ?? 'tanker') === s.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
       </div>
-      <p class="muted small">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter.</p>
+      <p class="muted small">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter.</p>
       <button class="primary big" data-action="save-milk">Eintragen</button>
     </section>
     ${info.entries.length ? `<section class="card"><h2>Letzte Einträge</h2><div class="list">${info.entries.map(entry).join('')}</div></section>` : ''}`;

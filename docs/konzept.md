@@ -749,7 +749,9 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
 - **Milchmenge** (`milk.recorded`, stornierbar): Zeitraum von–bis (einschließlich), Bezug „alle laktierenden“ (Standard)
   oder eine laktierende Gruppe, Menge gesamt (kg) oder je Kuh und Tag (kg), Quelle Milchwagen (Standard, bevorzugt, bezahlte
   Milch) oder andere. Mehrtägige Gesamtmengen verteilen sich gleichmäßig auf die Tage; „je Kuh“ × Tierzahl der Gruppe am
-  Tag; „alle laktierenden“ nach Tierzahl auf die Gruppen, die an dem Tag keinen eigenen Eintrag haben.
+  Tag; „alle laktierenden“ nach Tierzahl auf die Gruppen. Die Gesamtmenge „alle laktierenden“ enthält die Einzelgruppen-Einträge
+  desselben Tags: deren Mengen werden abgezogen (Stand 15.12.2026), der Rest (nie unter 0) verteilt sich nach Tierzahl auf die
+  übrigen Gruppen. Je Kuh und Tag gilt für jede Gruppe ohne eigenen Eintrag.
 - **Überschneidung** je Tag und Gruppe: Gruppen-Eintrag vor „alle“, bei gleichem Bezug Milchwagen vor anderer Quelle, sonst der
   zuletzt erfasste.
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
