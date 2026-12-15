@@ -724,3 +724,6 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 
 /* Entnahmen der letzten Tage (Rechnung zur Reichweite) */
 .usage-row.faded { opacity: 0.55; }
+/* Zahl rechts mit kleinem Datum darunter (Reichweite: „15 Tage“ / „leer 31.12.26“) */
+.mini-row .num small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); text-align: right; }
+.mini-row.short .num small { color: inherit; }

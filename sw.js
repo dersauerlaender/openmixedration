@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.85.4';
+const VERSION = 'omr-shell-0.85.5';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,7 +26,7 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': 'c7d20ee45b7ca27d',
+  'src/app/style.css': '6a3a8cad6e180a03',
   'src/app/main.js': '45542f05d5582535',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '81d0f9876a271eaf',
@@ -45,10 +45,10 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '29a2a230df76a527',
+  'src/app/version.js': 'a804e60a02c394b5',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'b1ec5e9e4dc3de00',
-  'src/app/stock-view.js': '166918875a3f4677',
+  'src/app/stock-view.js': '3fe626632a5f9ac3',
   'src/core/reports.js': '404afa18643a7323',
   'src/app/report-view.js': 'd8ca2e41d03f71a6',
   'src/app/settings.js': 'dd0f17de28945630',
@@ -97,12 +97,12 @@ const HASHES = {
   'src/app/weather-actions.js': 'e69d06a2b3c5407c',
   'src/app/weather-view.js': '6fb381b1a22bd88c',
   'src/core/overview.js': '8f2b38b8e619d165',
-  'src/app/home-view.js': 'd21484e9fc9c26c7',
+  'src/app/home-view.js': '4541336cab63cb7f',
   'src/core/analysis.js': '5ef21b8bd7353dbe',
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'b28d7d16c1f560d9',
+  'src/app/changelog.js': '9bec78dcf344a52e',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '13ee79ed45e60aea',
   'src/core/thresholds.js': '1b4c9d869131d846',

@@ -1,7 +1,7 @@
 // Startseite: Schnellzugriffe und kompakte Übersichten (Reichweite, Futteraufnahme)
 
 import { esc } from './home.js';
-import { formatStock } from './format.js';
+import { formatStock, formatDate } from './format.js';
 
 /** Mischwagen (Futtermischwagen mit Schnecke) für Gruppen mit Mischration */
 export const MIXER_ICON = `<svg class="feed-icon" viewBox="0 0 64 64" aria-hidden="true">
@@ -92,7 +92,7 @@ export function renderRangeOverview(ranges, feeds, limit = MINI_ROWS) {
   const rows = known.slice(0, limit).map((r) => {
     const d = /** @type {number} */ (r.daysLeft);
     const days = d < 1 ? 'unter 1 Tag' : `${Math.floor(d)} ${Math.floor(d) === 1 ? 'Tag' : 'Tage'}`;
-    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="tab" data-tab="stock"><span class="row-main"><span class="row-name">${esc(/** @type {any} */ (r).name ?? feeds[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">Bestand ${formatStock(r.remainingFmKg)}</span></span><span class="num">${esc(days)}</span></button>`;
+    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="tab" data-tab="stock"><span class="row-main"><span class="row-name">${esc(/** @type {any} */ (r).name ?? feeds[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">Bestand ${formatStock(r.remainingFmKg)}</span></span><span class="num">${esc(days)}${r.emptyOn ? `<small>leer ${esc(formatDate(r.emptyOn))}</small>` : ''}</span></button>`;
   }).join('');
   return `<section class="card mini"><div class="mini-head"><h2>Reichweite</h2><button class="link small" data-action="tab" data-tab="stock">Lager ›</button></div>${rows}${known.length > limit ? `<button class="link small more-link" data-action="tab" data-tab="stock">Alle ${known.length} Futtermittel ›</button>` : ''}</section>`;
 }

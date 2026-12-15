@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.5', date: '2026-12-15', items: [
+    'Reichweite (Lager und Startseite): Unter den Tagen steht, wann das Futtermittel leer ist. „Ohne Futteraufnahme“ ist die zweite Karte im Lager, direkt nach der Reichweite.',
+  ] },
   { version: '0.85.4', date: '2026-12-15', items: [
     'Reichweite, Rechnung: „Entnahmen der letzten Tage“ als Liste in fester Zeilenform. Datum und Art stehen links, die Menge rechts, darunter Gruppen und „bis …“. Die Spalte wird nicht mehr zusammengequetscht.',
   ] },

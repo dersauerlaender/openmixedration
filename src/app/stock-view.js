@@ -100,7 +100,7 @@ export function renderConsumptionCard(items) {
     // Feste Zeilenform wie die Reichweite; die Zeile öffnet „Stand eintragen“ (dort Neu geöffnet / Stand / Leer)
     return `<button class="range-row mini-row${x.daysLeft !== null && x.daysLeft < 7 ? ' short' : ''}" data-action="new-level" data-feed="${esc(x.feedId)}">
       <span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">${esc(stockText)} · ${esc(perDay)}</span></span>
-      <span class="num">${esc(days)} ›</span></button>${actual}`;
+      <span class="num">${esc(days)} ›${x.emptyOn ? `<small>leer ${esc(formatDate(x.emptyOn))}</small>` : ''}</span></button>${actual}`;
   };
   return `<section class="card"><h2>Ohne Futteraufnahme</h2>${items.map(row).join('')}
     <p class="muted small help-text">Heu, Einstreu und Lockfutter: Gewogenes zählt zur Futteraufnahme. Den übrigen Verbrauch rechnet die App aus den Ständen, die du einträgst. Zeile antippen, um einen neu geöffneten Ballen oder einen Stand einzutragen. Der Verbrauch ist bekannt, sobald ein zweiter Ballen geöffnet oder ein zweiter Stand eingetragen ist.</p></section>`;
@@ -163,7 +163,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
     const target = combined ? `data-group="${esc(r.name)}"` : `data-feed="${esc(r.feedId)}"`;
     return `<button class="range-row mini-row${member ? ' member' : ''}${r.daysLeft !== null && r.daysLeft < 7 ? ' short' : ''}" data-action="range-detail" ${target}>
       <span class="row-main"><span class="row-name">${combined ? `${esc(r.name)} <span class="muted">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${esc(sub)}</span></span>
-      <span class="num">${esc(days)} ›</span></button>${supplementFeeds.has(r.feedId) ? `<button class="secondary range-extra" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
+      <span class="num">${esc(days)} ›${r.emptyOn ? `<small>leer ${esc(formatDate(r.emptyOn))}</small>` : ''}</span></button>${supplementFeeds.has(r.feedId) ? `<button class="secondary range-extra" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
   };
   const rows = ranges.map((r) => row(r)).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
@@ -214,7 +214,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${renderConsumptionCard(consumption)}${emptyCard}
+  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${renderConsumptionCard(consumption)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${emptyCard}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
 }
 
