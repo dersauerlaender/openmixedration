@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.4', date: '2026-12-15', items: [
+    'Reichweite, Rechnung: „Entnahmen der letzten Tage“ als Liste in fester Zeilenform. Datum und Art stehen links, die Menge rechts, darunter Gruppen und „bis …“. Die Spalte wird nicht mehr zusammengequetscht.',
+  ] },
   { version: '0.85.3', date: '2026-12-15', items: [
     'Lager: „Ohne Futteraufnahme“ steht unter den Lagerorten statt ganz oben, die Zeilen sehen aus wie bei der Reichweite. Antippen öffnet „Stand eintragen“. Bei Ballen schaltet man dort oben zwischen „Neu geöffnet“ und „Stand“ um, eine neue Lieferung geht über „Lieferung einlagern“.',
   ] },
