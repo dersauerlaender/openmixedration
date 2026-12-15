@@ -697,5 +697,17 @@ table.summary.detail td.num { white-space: normal; overflow-wrap: anywhere; }
 .form .with-unit input { max-width: 180px; }
 /* Große Zahl beim Beladen: lange Werte schrumpfen, damit sie in die Karte passen */
 .goal { container-type: inline-size; }
-.goal-value { font-size: min(var(--big-num), calc(130cqi / var(--chars, 6))); }
-.step.simple .goal-value { font-size: min(calc(var(--big-num) * 1.5), calc(130cqi / var(--chars, 6))); }
+.goal-value { font-size: min(var(--big-num), calc(115cqi / var(--chars, 6))); }
+.step.simple .goal-value { font-size: min(calc(var(--big-num) * 1.5), calc(115cqi / var(--chars, 6))); }
+
+/* ---------- Abstände: einheitlich 12–14 px zwischen Bausteinen ---------- */
+/* Filterkarten (Auswertung, Analyse): Bausteine stehen nicht mehr direkt aneinander */
+.card.filters { display: grid; gap: 12px; }
+.card.filters > .chip-row { margin-bottom: 0; }
+.card.filters > .segmented { margin: 0; }
+.card.filters > button:not(.big) { justify-self: start; }
+/* Seitenaktionen mit Abstand zum Inhalt darüber; zerstörende Aktionen über die ganze Breite */
+.page-actions { margin-top: 14px; }
+details.more-actions .page-actions { margin-top: 4px; }
+details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
+.page-actions button.big { margin: 0; }

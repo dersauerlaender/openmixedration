@@ -1,5 +1,6 @@
 // Fütterung nachtragen oder korrigieren: Ist-Menge je Ladeschritt. Nur Darstellung; Soll und Prüfung im Kern.
 
+import { actionBar } from './form.js';
 import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
 import { formatKg, formatKgRange, formatTarget, devBadge } from './format.js';
@@ -76,7 +77,7 @@ export function renderManualForm(draft, info) {
       ${correction ? `<label class="input"><span class="label">Grund der Korrektur</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. Pressschnitzel falsch eingetippt"></label>
         <p class="muted small">Das Original bleibt erhalten und lässt sich in der Fütterung anzeigen. Lager und Auswertung rechnen mit der Korrektur.</p>`
         : '<p class="muted small">Für Fütterungen, die nicht am Mischwagen erfasst wurden. Die Mengen werden wie eine normale Fütterung gebucht, auch im Lager.</p>'}
-      <button class="primary big" data-action="save-manual" ${r ? '' : 'disabled'}>${correction ? 'Korrektur speichern' : 'Nachtragen'}</button>
+      ${actionBar({ ok: correction ? 'Korrektur speichern' : 'Nachtragen', okAction: 'save-manual', cancel: 'Abbrechen', disabled: !r })}
     </section>`;
 }
 

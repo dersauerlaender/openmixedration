@@ -30,9 +30,9 @@ export function renderSyncCard(info) {
       <h2>Abgleich und Sicherung</h2>
       ${info.conflicts ? `<div class="message reminder"><span>${info.conflicts} ${info.conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten nach dem Abgleich.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>` : ''}
       <p class="${info.backup.remind ? 'warn-text' : 'muted'}">${age} ${info.eventCount} ${info.eventCount === 1 ? 'Eintrag' : 'Einträge'} auf diesem Gerät.</p>
-      <div class="row">
-        <button class="primary" data-action="backup-save">Stand senden</button>
-        <button class="secondary" data-action="backup-load">Stand empfangen</button>
+      <div class="page-actions">
+        <button class="secondary big" data-action="backup-load">Stand empfangen</button>
+        <button class="primary big" data-action="backup-save">Stand senden</button>
       </div>
       <details class="small">
         <summary>So gleichen zwei Geräte ab</summary>
@@ -50,7 +50,7 @@ export function renderSyncCard(info) {
     <section class="card">
       <h2>Dieses Gerät</h2>
       <div class="form inline">
-        <label class="input"><span class="label">Name</span><input id="device-name" type="text" value="${esc(own)}" placeholder="z. B. Handy Christian, Stall-PC"></label>
+        <label class="input"><span class="label">Name</span><input id="device-name" type="text" value="${esc(own)}" placeholder="z. B. Handy, Stall-PC"></label>
         <button class="secondary" data-action="save-device-name">Speichern</button>
       </div>
       ${others.length ? `<p class="muted small">Bekannte andere Geräte: ${others.map((d) => esc(deviceName(info.master, d.id))).join(', ')}</p>` : ''}
@@ -74,7 +74,7 @@ function renderFolderCard(f) {
   if (!f.connected) {
     return `<section class="card">${head}
       <p class="muted">Wähle einen Ordner, den auch die anderen Geräte sehen: ein Netzlaufwerk, einen USB-Stick oder einen Ordner, den Nextcloud, Syncthing oder OneDrive abgleicht. Die App schreibt dort eine Datei für dieses Gerät und liest die Dateien der anderen.</p>
-      <button class="primary" data-action="folder-choose">Ordner wählen</button>
+      <button class="primary big" data-action="folder-choose">Ordner wählen</button>
     </section>`;
   }
   const status = f.running ? 'Gleicht gerade ab …'

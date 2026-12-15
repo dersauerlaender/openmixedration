@@ -1,6 +1,7 @@
 // Rest im Wagen: Hinweis auf der Startseite, Frage beim Start einer neuen Beladung, Entladen und Verwerfen.
 // Nur Darstellung; gerechnet wird im Kern.
 
+import { actionBar } from './form.js';
 import { esc } from './home.js';
 import { formatKg } from './format.js';
 
@@ -69,7 +70,7 @@ export function renderWagonForm(draft, info) {
       <label class="input"><span class="label">Menge in kg FM</span>
         <input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}"></label>
       ${unload ? '' : `<label class="input"><span class="label">Grund (optional)</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. verdorben, Wagen gereinigt"></label>`}
-      <button class="primary big" data-action="wagon-save">${unload ? 'Entladen speichern' : 'Verwerfen speichern'}</button>
+      ${actionBar({ ok: unload ? 'Entladen speichern' : 'Verwerfen speichern', okAction: 'wagon-save', cancel: 'Abbrechen' })}
     </div>
     <p class="muted small">${unload ? 'Zählt in der Auswertung für die gewählte Gruppe, mit der Zusammensetzung der Mischung.' : 'Zählt in der Auswertung als Verlust.'}</p>
   </section>`;
@@ -87,7 +88,7 @@ function renderStoreForm(draft, info, w) {
         : '<p class="message">Es gibt noch kein Zwischenlager.</p><button class="secondary" data-action="create-temporary-storage">Zwischenlager anlegen</button>'}
       <label class="input"><span class="label">Menge in kg FM</span>
         <input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}"></label>
-      <button class="primary big" data-action="wagon-save">Ins Zwischenlager bringen</button>
+      ${actionBar({ ok: 'Ins Zwischenlager bringen', okAction: 'wagon-save', cancel: 'Abbrechen' })}
     </div>
     <p class="muted small">Der Rest behält seine Zusammensetzung und kann in einer Ration als Restbeladung (z. B. „Rest Laktierende“) eingesetzt werden. Weitere Zwischenlager legst du unter Lagerorte an (Art „Zwischenlager“).</p>
   </section>`;

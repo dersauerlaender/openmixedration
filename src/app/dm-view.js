@@ -1,5 +1,6 @@
 // TS-Messung: Formular mit Anleitung je Verfahren, Verlauf je Futtermittel. Nur Darstellung.
 
+import { actionBar } from './form.js';
 import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent, formatDate } from './format.js';
@@ -72,9 +73,9 @@ export function renderDmForm(draft, info) {
           <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" type="time" value="${esc(draft.time)}"></label>
         </div>
         <label class="check"><input data-bind="retroactive" data-type="check" type="checkbox" ${draft.retroactive ? 'checked' : ''}> rückwirkend für Fütterungen ab diesem Zeitpunkt (Auswertungen rechnen die TM neu)</label>
-        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Anschnitt Mitte, Probe aus 5 Stellen"></label>
+        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Anschnitt Mitte"></label>
       </div>
-      <button class="primary big" data-action="save-dm">${estimate ? 'Schätzung speichern' : 'Messung speichern'}</button>
+      ${actionBar({ ok: estimate ? 'Schätzung speichern' : 'Messung speichern', okAction: 'save-dm', cancel: 'Abbrechen' })}
       <p class="muted small">Die Messung wird zum aktuellen TS-Gehalt des Futtermittels für künftige Fütterungen. Gespeicherte Fütterungen behalten ihren Wert, außer „rückwirkend“ ist angekreuzt – dann gilt die Messung in den Auswertungen.</p>
     </section>`;
 }
@@ -115,7 +116,7 @@ function renderMixDmForm(draft, info) {
         </div>
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Probe von 5 Stellen am Futtertisch"></label>
       </div>
-      <button class="primary big" data-action="save-dm" ${options.length ? '' : 'disabled'}>Messung speichern</button>
+      ${actionBar({ ok: 'Messung speichern', okAction: 'save-dm', cancel: 'Abbrechen', disabled: !options.length })}
       <p class="muted small">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Grenzwerte), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
     </section>`;
 }

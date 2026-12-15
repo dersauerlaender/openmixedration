@@ -237,6 +237,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen
     await page.click('[data-action=open-feeding]');
     await page.waitFor("document.body.innerText.includes('Jungrinder')", 'Fütterungsdetail mit Gruppen');
+    await page.click('.more-actions summary'); // Stornieren steht unter „Weitere Aktionen“
     await page.click('button', 'Fütterung stornieren');
     await page.waitFor("document.querySelector('.dialog')", 'Rückfrage');
     await page.click('[data-dialog=cancel]');

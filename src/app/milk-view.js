@@ -1,5 +1,6 @@
 // Milch: Eintrag für einen Zeitraum und die letzten Einträge. Nur Darstellung; Verteilung und Prüfung im Kern.
 
+import { actionBar } from './form.js';
 import { esc } from './home.js';
 import { formatKg, formatDate } from './format.js';
 import { MILK_SOURCES } from '../core/index.js';
@@ -29,7 +30,7 @@ export function renderMilk(draft, info) {
         </div>
       </div>
       <p class="muted small">Gesamtpreis mit allen Zuschlägen, kommt etwa 14 Tage nach Monatsende und lässt sich rückwirkend eintragen. Ein neuer Eintrag für denselben Monat ersetzt den alten. Fehlt ein Monat, rechnet die App vorläufig mit dem letzten bekannten Preis.</p>
-      <button class="primary big" data-action="save-milk-price">Preis eintragen</button>
+      ${actionBar({ ok: 'Preis eintragen', okAction: 'save-milk-price' })}
       ${info.prices.length ? `<div class="list">${info.prices.map((p) => `<div class="list-row"><span>${esc(monthLabel(p.month))}<br><span class="muted small">${esc(formatCt(p.ctPerKg))}</span></span>
         <button class="secondary" data-action="void-milk" data-id="${esc(p.eventId)}">Stornieren</button></div>`).join('')}</div>` : ''}
     </section>`;
@@ -65,7 +66,7 @@ export function renderMilk(draft, info) {
         <div class="segmented">${MILK_SOURCES.map((s) => `<button data-action="milk-source" data-value="${s.key}" class="${(draft.source ?? 'tanker') === s.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
       </div>
       <p class="muted small">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig.</p>
-      <button class="primary big" data-action="save-milk">Eintragen</button>
+      ${actionBar({ ok: 'Eintragen', okAction: 'save-milk', cancel: 'Abbrechen' })}
     </section>
     ${info.entries.length ? `<section class="card"><h2>Letzte Einträge</h2><div class="list">${info.entries.map(entry).join('')}</div></section>` : ''}
     ${priceCard}`;

@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.16', date: '2026-12-15', items: [
+    'Weitere Formulare mit der Knopfzeile unten: TS messen, Nachtragen, Verbrauch eintragen, Milch, Grenzwerte, Wetter und Rest im Wagen. „Fütterung stornieren“ steht rot unter „Weitere Aktionen“.',
+    'Gleichmäßigere Abstände: In Auswertung und Analyse kleben Datum, Gruppe und Schalter nicht mehr aneinander. Aktionen haben Abstand zum Inhalt darüber. Beim Abgleich stehen „Stand empfangen“ und „Stand senden“ gleich groß nebeneinander.',
+    'Entladen: Die große Zahl passt in die Karte. „Verbrauch eintragen“ hat wieder eine Überschrift.',
+  ] },
   { version: '0.83.15', date: '2026-12-15', items: [
     'Keine abgeschnittenen Texte mehr: Lange Auswahlknöpfe (Waage, „Trog leer seit“, Umgang mit Resten) brechen in zwei Zeilen um, Felder passen in ihre Spalte, Platzhalter sind kürzer. Eine sehr große Zahl beim Beladen (z. B. „Zu viel +1.750 kg“) wird kleiner gesetzt und passt in die Karte.',
   ] },

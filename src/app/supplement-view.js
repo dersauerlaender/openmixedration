@@ -1,6 +1,7 @@
 // Zufütterung (Kraftfutterstation, von Hand) und Weide im Rations-Editor, Ist-Verbrauch eintragen.
 // Nur Darstellung; Mengen rechnet der Kern.
 
+import { actionBar } from './form.js';
 import { activeEntities, rationGroupIds, plannedSupplementUse } from '../core/index.js';
 import { esc } from './home.js';
 import { formatKg, formatStock, formatDate } from './format.js';
@@ -123,6 +124,6 @@ export function renderSupplementReadingForm(draft, info) {
         ${info.estimateFmKg !== undefined ? `<p class="muted small">Geschätzt für diesen Zeitraum: ${formatStock(info.estimateFmKg)}</p>` : ''}`}
         <label class="input"><span class="label">Notiz</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="optional"></label>
       </div>
-      <button class="primary big" data-action="save-supplement-reading">Speichern</button>
+      ${actionBar({ ok: 'Speichern', okAction: 'save-supplement-reading', cancel: 'Abbrechen' })}
     </section>`;
 }

@@ -1,5 +1,6 @@
 // Wetter-Hinweise: Einstellungsseite und Hinweis auf dem Startbildschirm
 
+import { actionBar } from './form.js';
 import { esc } from './home.js';
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(x).replace('.', ',') : '');
@@ -60,7 +61,7 @@ export function renderWeatherSettings(draft, problems) {
     ${renderTestResult(draft.test)}
     <p class="muted small">An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.</p>` : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
-    <button class="primary big" data-action="weather-save">Speichern</button>
+    ${actionBar({ ok: 'Speichern', okAction: 'weather-save', cancel: 'Abbrechen' })}
   </section>`;
 }
 

@@ -1,5 +1,6 @@
 // Einstellungen der Grenzwerte: Schieber mit Wert für Toleranzen und Bewertung, Waagenschritt, Feinwaage
 
+import { actionBar } from './form.js';
 import { esc } from './home.js';
 
 const pct = (/** @type {number} */ x) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x * 100)} %`;
@@ -53,6 +54,6 @@ export function renderThresholds(d, problems) {
     ${slider('grades.fair', 'Mittel bis', d.grades.fair, { min: 0, max: 20, step: 0.5, unit: '%' })}
     ${slider('grades.poor', 'Schlecht bis (darüber sehr schlecht)', d.grades.poor, { min: 0, max: 30, step: 0.5, unit: '%' })}
     <p class="muted small">Gilt für alle Geräte. Eine laufende Beladung behält die Werte von ihrem Start.</p>
-    <div class="row"><button class="secondary" data-action="threshold-defaults">Vorgaben</button><button class="primary big" data-action="threshold-save">Speichern</button></div>
+    ${actionBar({ ok: 'Speichern', okAction: 'threshold-save', cancel: 'Vorgaben', cancelAction: 'threshold-defaults' })}
   </section>`;
 }

@@ -1,5 +1,6 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
+import { pageActions } from './form.js';
 import { formatKg, formatPercent, devBadge, formatEuro } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
@@ -166,7 +167,7 @@ export function renderFeedingDetail(entry, ui = {}) {
       ${ui.mixDm ? renderMixDm(ui.mixDm, event.id, !!voided) : ''}
       ${p.carriedOver?.length ? `<p class="muted small">Dazu ${p.carriedOver.map((c) => `${formatKg(c.fmKg)} Rest aus dem Wagen (${esc(c.rationName ?? 'Mischung')})`).join(', ')}.</p>` : ''}
       ${groupsHtml}
-      ${voided ? '' : `${ui.canCorrect ? `<button class="secondary big" data-action="correct-feeding" data-id="${esc(event.id)}">Korrigieren</button>` : ''}
-        <button class="secondary big" data-action="void-feeding" data-id="${esc(event.id)}">Fütterung stornieren</button>`}
+      ${voided ? '' : pageActions({ main: ui.canCorrect ? [{ label: 'Korrigieren', action: 'correct-feeding', data: { id: event.id } }] : [],
+        more: [{ label: 'Fütterung stornieren', action: 'void-feeding', data: { id: event.id }, danger: true }] })}
     </section>`;
 }

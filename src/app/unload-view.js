@@ -6,6 +6,9 @@ import { perAnimalDay } from '../core/index.js';
 
 const SCALE_STEP = 5;
 
+
+/** Große Zahl; lange Werte werden kleiner gesetzt (CSS über --chars), damit sie in die Karte passen @param {string} text */
+const goalValue = (text) => `<span class="goal-value" style="--chars:${text.length}">${text}</span>`;
 /** Weicht das angepasste Soll in der Anzeige vom Plan ab? @param {{targetFmKg:number, plannedFmKg:number}} g */
 const changed = (g) => formatTarget(g.targetFmKg, SCALE_STEP) !== formatTarget(g.plannedFmKg, SCALE_STEP);
 
@@ -43,10 +46,10 @@ export function renderUnload(ev, info) {
       ${simple ? (() => {
         const over = g.unloadedFmKg - g.targetFmKg;
         return over > 0.5
-          ? `<div class="goal shortfall warn"><span class="label">Zu viel</span><span class="goal-value">+${formatReading(over, SCALE_STEP)}</span></div>`
-          : `<div class="goal shortfall"><span class="label">Fehlt:</span><span class="goal-value">${formatReading(g.remainingTargetFmKg, SCALE_STEP)}</span></div>`;
+          ? `<div class="goal shortfall warn"><span class="label">Zu viel</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
+          : `<div class="goal shortfall"><span class="label">Fehlt:</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
       })() : ''}
-      <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span><span class="goal-value">${formatReading(Math.max(0, g.unloadUntil), SCALE_STEP)}</span></div>
+      <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), SCALE_STEP))}</div>
       ${simple ? '' : info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
       ${!simple && !g.done && changed(g) ? `<p class="muted small">Soll angepasst (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)}): ${g.targetFmKg < g.plannedFmKg ? 'Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.' : 'Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.'}</p>` : ''}
       ${(() => {
