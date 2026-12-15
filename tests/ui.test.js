@@ -359,6 +359,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=save-dm]');
     await page.waitFor("document.body.innerText.includes('TS-Schätzung gespeichert: Grassilage Test 31')", 'Schätzung gespeichert');
     await page.click('[data-tab=stock]');
+    // Lagerorte sind zugeklappt: den Lagerort mit der Grassilage aufklappen
+    await page.click('.storage-fold:has([data-action=new-dm][data-feed=f-gras]) > summary');
     await page.waitFor("document.body.innerText.includes('geschätzt (Regen) heute')", 'TS im Lager mit Grund');
 
     // Ballen frei als Ration: Jungrinder bekommen ab heute Ballen statt Mischration, Startseite zeigt „Futter vorlegen“

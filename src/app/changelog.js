@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.6', date: '2026-12-15', items: [
+    'Lager: Die Lagerorte sind zugeklappt und zeigen nur Name, Menge und Füllbalken. Ein Tipp klappt Chargen, TS-Gehalt und Silo-Profil auf. Geöffnete Lagerorte bleiben offen, solange die App läuft.',
+  ] },
   { version: '0.85.5', date: '2026-12-15', items: [
     'Reichweite (Lager und Startseite): Unter den Tagen steht, wann das Futtermittel leer ist. „Ohne Futteraufnahme“ ist die zweite Karte im Lager, direkt nach der Reichweite.',
   ] },

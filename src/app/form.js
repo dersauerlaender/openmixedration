@@ -7,6 +7,8 @@ import { esc } from './home.js';
 const openKeys = new Set();
 /** Zustand merken (vom toggle-Ereignis des Browsers aufgerufen) @param {string} key @param {boolean} open */
 export function rememberMore(key, open) { if (open) openKeys.add(key); else openKeys.delete(key); }
+/** Hat der Nutzer diesen Bereich geöffnet? @param {string} key */
+export const isMoreOpen = (key) => openKeys.has(key);
 
 /** Zusätzliche data-Attribute als HTML: { id: 'x' } → ` data-id="x"`. */
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => ` data-${esc(k)}="${esc(v)}"`).join('');

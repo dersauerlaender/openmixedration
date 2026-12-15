@@ -4,7 +4,7 @@
 import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
-import { actionBar, moreFields, pageActions } from './form.js';
+import { actionBar, moreFields, pageActions, isMoreOpen } from './form.js';
 import { archiveButton } from './masterdata-view.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
 
@@ -201,16 +201,23 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     const rows = batches.map((b) => `<button class="list-row batch ${b.empty ? 'faded' : ''}" data-action="open-batch" data-id="${esc(b.id)}">
         <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${bales[b.id] ? `${bales[b.id].remainingCount} von ${b.count} Ballen übrig` : `${b.count} Stück`}` : ''}${priceText(b, master)}${b.priceProvisional && (b.pricePerT !== undefined || b.pricePerTDm !== undefined) ? ' (vorläufig)' : ''}</span></span>
         <span class="num">${formatStock(b.remainingFmKg)}</span></button>`).join('');
+    // Aufklappbar: zugeklappt Name, Art, Menge und Füllbalken; aufgeklappt Chargen, TS, Silo
+    const key = `storage:${st.id}`;
     return `<section class="card storage">
-      <div class="storage-head">
+      <details class="storage-fold" data-more="${esc(key)}"${isMoreOpen(key) ? ' open' : ''}>
+      <summary>
+        <div class="storage-head">
         <div><h2>${esc(st.name)}</h2><span class="muted small">${esc(kindLabel(st.kind))}${st.weatherExposed ? ' · wetteroffen' : ''}${new Set(batches.filter((b) => !b.empty).map((b) => b.feedId)).size > 1 ? ` · Entnahme ${WITHDRAWAL_MODES.find((m) => m.key === withdrawalMode(st))?.label.toLowerCase()}` : ''}</span></div>
         <div class="storage-total"><strong>${formatStock(s.remainingFmKg)}</strong><span class="muted small">${formatStock(s.remainingDmKg)} TM</span></div>
       </div>
-      ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div><p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
+      ${fill !== null ? `<div class="fill"><div style="width:${(fill * 100).toFixed(1)}%"></div></div>` : ''}
+      </summary>
+      ${fill !== null ? `<p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
       ${dmLines(batches, st, master, dmInfo)}
       ${silos[st.id] ? `<button class="silo-profile" data-action="silo-check" data-id="${esc(st.id)}" aria-label="Restlänge nachmessen">${renderSiloProfile(silos[st.id], { id: `p-${st.id}` })}<span>${renderSiloLine(silos[st.id])}<br><span class="link small">Nachmessen ›</span></span></button>` : ''}
       ${isSiloKind(st.kind) ? `<button class="link" data-action="silo-dims" data-id="${esc(st.id)}">${silos[st.id] ? 'Silomaße ändern' : 'Silomaße eintragen'}</button>` : ''}
+      </details>
     </section>`;
   });
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);

@@ -727,3 +727,15 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 /* Zahl rechts mit kleinem Datum darunter (Reichweite: „15 Tage“ / „leer 31.12.26“) */
 .mini-row .num small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); text-align: right; }
 .mini-row.short .num small { color: inherit; }
+
+/* ---------- Lagerorte aufklappbar: zugeklappt Name, Menge, Füllbalken ---------- */
+.card.storage { padding-top: 12px; padding-bottom: 12px; }
+.storage-fold > summary { display: block; list-style: none; cursor: pointer; }
+.storage-fold > summary::-webkit-details-marker { display: none; }
+.storage-fold > summary h2 { font-size: 18px; }
+.storage-fold > summary h2::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--muted); transition: transform 0.15s; }
+.storage-fold[open] > summary h2::before { transform: rotate(90deg); }
+.storage-fold > summary .storage-head > div:first-child .muted { padding-left: 1.1em; }
+.storage-fold > summary .storage-total strong { font-size: 19px; }
+.storage-fold > summary .fill { margin: 8px 0 0; }
+.storage-fold[open] > summary { margin-bottom: 4px; }
