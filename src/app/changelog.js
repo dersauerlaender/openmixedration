@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.11', date: '2026-12-15', items: [
+    'Fütterung: „Beladung starten“, „Keine Reste“ / „Weiter mit Resten“, „Entladen“ und „Fütterung speichern“ stehen immer unten am Bildschirmrand an derselben Stelle, wie die Waage beim Beladen. Kein Scrollen mehr bis zum Knopf.',
+    'Alle Formulare: Die Knopfzeile mit „Abbrechen“ und „Speichern“ bleibt beim Scrollen unten sichtbar. Lange Knopftexte brechen nicht mehr um.',
+  ] },
   { version: '0.83.10', date: '2026-12-15', items: [
     'Startseite: Bei „Futter im Trog“ war der Gruppenname bei langem Text kaum noch zu sehen. Der Text steht jetzt unter dem Namen.',
   ] },

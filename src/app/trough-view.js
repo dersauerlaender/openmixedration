@@ -59,10 +59,9 @@ export function renderTroughQuestion(draft, info) {
     ${warn}
     ${info.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
     ${renderEmptySince(draft, { prefix: '' })}
-    <button class="secondary big" data-action="trough-none">Keine Reste</button>
     ${renderRestFields(draft, { prefix: '', place: 'im Trog', fedFmKg: info.fedFmKg, actions: ['leave', 'discard', 'store', 'transfer'], leftLastTime: info.leftLastTime, groupName: info.groupName,
       targets: info.targets, temporaryStorages: info.temporaryStorages, hint: `Die neue Fütterung für ${info.groupName} wird um diese Menge gekürzt, alle Futtermittel anteilig.` })}
-    ${actionBar({ ok: 'Weiter zur Beladung', okAction: 'trough-confirm', cancel: 'Abbrechen' })}
+    ${actionBar({ ok: 'Weiter mit Resten', okAction: 'trough-confirm', cancel: 'Keine Reste', cancelAction: 'trough-none', fixed: true })}
   </section>`;
 }
 
@@ -133,6 +132,6 @@ export function renderAllowancePage(rows, totalFmKg) {
     <h2>Zuschlag</h2>
     ${rows.map(card).join('')}
     <p class="muted">Soll der Fütterung: <strong>${formatKg(totalFmKg)} FM</strong></p>
-    ${actionBar({ ok: 'Beladung starten', okAction: 'allowance-start', cancel: 'Abbrechen' })}
+    ${actionBar({ ok: 'Beladung starten', okAction: 'allowance-start', fixed: true })}
   </section>`;
 }

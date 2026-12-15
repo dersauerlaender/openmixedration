@@ -173,12 +173,17 @@ import { renderBaleCountForm } from '../src/app/bale-view.js';
 
 test('Reste-Abfrage, Zuschlag, Ballen zählen: eine Hauptaktion, Abbrechen links', () => {
   const q = renderTroughQuestion({}, { groupName: 'Kühe', previousAt: '2026-12-14T05:00:00Z', leftLastTime: false, temporaryStorages: [], targets: [], problems: [] });
-  assert.match(q, /secondary big" data-action="trough-none">Keine Reste/);
-  assert.match(q, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="trough-confirm">Weiter zur Beladung/);
+  // Ablauf Fütterung: links „Keine Reste“, rechts weiter – an derselben Stelle wie „Beladung starten“ und das Dock
+  assert.match(q, /class="form-actions action-bar"><button class="secondary big" data-action="trough-none">Keine Reste<\/button><button class="primary big" data-action="trough-confirm">Weiter mit Resten/);
   assert.equal((q.match(/class="primary big"/g) ?? []).length, 1);
   const a = renderAllowancePage([{ groupId: 'g1', groupName: 'Kühe', main: true, allowance: 0.06, adjusted: false }], 3500);
-  assert.match(a, /data-action="back">Abbrechen<\/button><button class="primary big" data-action="allowance-start">Beladung starten/);
+  assert.match(a, /class="form-actions action-bar"><button class="primary big" data-action="allowance-start">Beladung starten/);
   const c = renderBaleCountForm({ lines: [{ batchId: 'b1', fmKg: 500, fed: 2, disc: 0, discardedKg: 0 }] }, { batches: { b1: { name: 'Ballen', remainingCount: 10 } }, problems: [] });
   assert.match(c, /data-action="back">Überspringen<\/button><button class="primary big" data-action="bale-count-save">Speichern/);
   assert.match(c, /<strong>Ballen<\/strong><span class="row-sub wrap">/);
+});
+
+test('actionBar fixed: fest am unteren Rand (Klasse action-bar)', () => {
+  assert.match(actionBar({ ok: 'Weiter', okAction: 'x', fixed: true }), /^<div class="form-actions action-bar">/);
+  assert.match(actionBar({ ok: 'Weiter', okAction: 'x' }), /^<div class="form-actions">/);
 });

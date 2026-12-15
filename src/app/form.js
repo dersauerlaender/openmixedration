@@ -13,12 +13,13 @@ const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => ` data-${e
 
 /**
  * Aktionszeile unten im Formular: links „Abbrechen“ (falls `cancel` gesetzt), rechts die Hauptaktion.
- * @param {{ok:string, okAction:string, okData?:object, cancel?:string, cancelAction?:string, cancelData?:object, danger?:boolean, disabled?:boolean}} o
+ * `fixed`: fest am unteren Bildschirmrand (Schritte im Fütterungsablauf: Weiter steht immer an derselben Stelle).
+ * @param {{ok:string, okAction:string, okData?:object, cancel?:string, cancelAction?:string, cancelData?:object, danger?:boolean, disabled?:boolean, fixed?:boolean}} o
  */
 export function actionBar(o) {
   const cancel = o.cancel === undefined && !o.cancelAction ? '' : `<button class="secondary big" data-action="${esc(o.cancelAction ?? 'back')}"${dataAttrs(o.cancelData)}>${esc(o.cancel ?? 'Abbrechen')}</button>`;
   const ok = `<button class="primary big${o.danger ? ' danger' : ''}" data-action="${esc(o.okAction)}"${dataAttrs(o.okData)}${o.disabled ? ' disabled' : ''}>${esc(o.ok)}</button>`;
-  return `<div class="form-actions">${cancel}${ok}</div>`;
+  return `<div class="form-actions${o.fixed ? ' action-bar' : ''}">${cancel}${ok}</div>`;
 }
 
 /**

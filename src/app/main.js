@@ -140,7 +140,7 @@ import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughL
 import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
-import { rememberMore } from './form.js';
+import { rememberMore, actionBar } from './form.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
@@ -652,7 +652,6 @@ function renderSetup() {
     <section class="card">
       ${groupPicker}
       <p class="muted">Ration: ${esc(ration.name)}</p>
-      <button class="primary big start-top" data-action="start">Beladung starten</button>
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
       ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', ration.adjustAllowance ? `Ziel ${formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0))}, beim Start nach Resten angepasst` : last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
       ${allowanceSuggestionHtml()}
@@ -684,6 +683,7 @@ function renderSetup() {
         </tbody>
       </table>
       <p class="muted small">TM je Tier und Tag${perGroup ? ` für ${esc(sg[0].groupName)}` : ''}, wie vorgelegt (mit Restfutter-Zuschlag).${perGroup ? ` FM gesamt für alle Gruppen: ${perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, scaleStep())}`).join(', ')}.` : ''}</p>
+      ${actionBar({ ok: 'Beladung starten', okAction: 'start', fixed: true })}
     </section>
     `;
 }
@@ -1095,8 +1095,7 @@ function renderUnloadQuestion(e, targets) {
       ${multi ? `<div class="field unload-order"><span class="label">Entladereihenfolge</span>
         <ol class="order-list">${unloadOrderRows(inUnloadOrder(groups))}</ol>
         <p class="muted small">Gilt auch als Standard für ${esc(groups[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen. Weicht eine Gruppe vom Soll ab, passt sich das Soll der folgenden Gruppen anteilig an.</p></div>` : ''}
-      <button class="primary big" data-action="start-unload">Entladen</button>
-      <button class="secondary big" data-action="decline-unload">Nicht entladen, zur Übersicht</button>
+      ${actionBar({ ok: 'Entladen', okAction: 'start-unload', cancel: 'Nicht entladen', cancelAction: 'decline-unload', fixed: true })}
     </section>`;
 }
 
@@ -1142,7 +1141,7 @@ function renderSummary(e, targets, opts = {}) {
     </section>
     ${opts.buttons === false ? '' : `<div class="action-bar">${open
       ? '<button class="primary big" data-action="view-step" data-step="__current">Zum offenen Schritt</button>'
-      : '<button class="primary big" data-action="finish">Fütterung speichern</button><button class="secondary big" data-action="start-unload">Doch entladen</button>'}</div>`}`;
+      : '<button class="secondary big" data-action="start-unload">Doch entladen</button><button class="primary big" data-action="finish">Fütterung speichern</button>'}</div>`}`;
 }
 
 // ---------- Aktionen ----------
