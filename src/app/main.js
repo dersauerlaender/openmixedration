@@ -1173,7 +1173,7 @@ function handle(el) {
     case 'usage-export': return exportUsage();
     case 'usage-clear': return confirmDialog('Nutzungsprotokoll löschen? Die Fütterungsdaten bleiben unverändert.', { ok: 'Protokoll löschen', danger: true })
       .then(async (ok) => { if (!ok) return; await clearUsage(); usageCountShown = 0; update(() => { state.message = 'Nutzungsprotokoll gelöscht.'; }); });
-    case 'toggle-help': return update(() => { const k = helpKey(); if (helpShown.has(k)) helpShown.delete(k); else helpShown.add(k); });
+    case 'toggle-help': return update(() => { const k = `${helpKey()}#${el.dataset.help}`; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
     case 'thresholds-open': return update(() => openView({ kind: 'thresholds', draft: structuredClone(limits()), problems: [] }));
@@ -2484,19 +2484,44 @@ function fabActions() {
 
 // ---------- Erklärungen hinter „?“ ----------
 
-/** Seiten, auf denen die Erklärungen eingeblendet sind (bleibt beim Neuzeichnen) */
-const helpShown = new Set();
+/** Geöffnete Erklärungen je Ansicht und Position (bleiben beim Neuzeichnen offen) */
+const helpOpen = new Set();
 const helpKey = () => state.view?.kind ?? (state.active ? 'loading' : `tab:${state.tab}:${state.historyMode ?? ''}`);
 
-/** Karten mit Erklärungen (.help-text) bekommen oben rechts ein „?“; ein Tipp blendet alle Erklärungen der Seite ein oder aus */
+/**
+ * Wo das „?“ zu einer Erklärung hingehört: an die Beschriftung des Felds bzw. an die Überschrift direkt davor.
+ * Ohne passende Stelle null: dann steht das „?“ in einer eigenen kleinen Zeile direkt über dem Text.
+ * @param {Element} t
+ */
+function helpAnchor(t) {
+  const field = t.closest('label.input, div.input');
+  if (field) return field.querySelector(':scope > .label');
+  let p = t.previousElementSibling;
+  while (p?.classList.contains('help-text') || p?.classList.contains('help-row')) p = p.previousElementSibling;
+  if (!p) return null;
+  if (p.matches('h2, h3')) return p;
+  if (p.matches('.mini-head')) return p.querySelector('h2, h3');
+  if (p.matches('label.input, div.input, .field')) return p.querySelector(':scope > .label');
+  if (p.matches('label.check')) return p;
+  return null;
+}
+
+/** Jede Erklärung (.help-text) bekommt ein eigenes „?“ direkt an ihrer Beschriftung; der Text erscheint gleich darunter */
 function addHelpToggles() {
-  const shown = helpShown.has(helpKey());
-  for (const card of /** @type {NodeListOf<HTMLElement>} */ (app.querySelectorAll('.card, .step'))) {
-    if (!card.querySelector('.help-text') || card.querySelector(':scope > .help-toggle')) continue;
-    card.classList.add('has-help');
-    card.classList.toggle('show-help', shown);
-    card.insertAdjacentHTML('afterbegin', `<button class="help-toggle${shown ? ' on' : ''}" data-action="toggle-help" aria-label="Erklärungen ${shown ? 'ausblenden' : 'anzeigen'}" aria-pressed="${shown}">?</button>`);
-  }
+  const view = helpKey();
+  app.querySelectorAll('.help-text').forEach((t, i) => {
+    const open = helpOpen.has(`${view}#${i}`);
+    t.classList.toggle('open', open);
+    t.id = `help-${i}`;
+    const attrs = `data-action="toggle-help" data-help="${i}" aria-expanded="${open}" aria-controls="help-${i}"`;
+    const anchor = helpAnchor(t);
+    if (anchor) {
+      anchor.insertAdjacentHTML('beforeend', `<button type="button" class="help-toggle${open ? ' on' : ''}" ${attrs} aria-label="Erklärung">?</button>`);
+      // Text gleich unter die Beschriftung bzw. Überschrift, nicht erst unter das Eingabefeld
+      if (!anchor.matches('label.check')) anchor.after(t);
+    }
+    else t.insertAdjacentHTML('beforebegin', `<div class="help-row"><button type="button" class="help-toggle labeled${open ? ' on' : ''}" ${attrs}>? Erklärung</button></div>`);
+  });
 }
 
 // ---------- Ansichten und Zurück ----------

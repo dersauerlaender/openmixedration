@@ -261,6 +261,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Stammdaten: Futtermittel anlegen, dann Gruppe ändern
     await page.click('[data-view=feeds]');
     await page.click('[data-action=new-feed]');
+    // Erklärung: „?“ an der Beschriftung öffnet den Text direkt darunter, ein zweiter Tipp schließt ihn
+    await page.click('label.input .label .help-toggle');
+    await page.waitFor("document.querySelector('label.input .label + .help-text.open')", 'Erklärung unter der Beschriftung');
+    await page.click('label.input .label .help-toggle');
+    await page.waitFor("!document.querySelector('.help-text.open')", 'Erklärung wieder zu');
     await page.evaluate("document.querySelector('#md-form [name=name]').value = 'Heu Test'; document.querySelector('#md-form [name=dmPercent]').value = '86'");
     await page.click('[data-action=save-feed]');
     await page.waitFor("document.body.innerText.includes('„Heu Test“ gespeichert.')", 'Futtermittel gespeichert');
