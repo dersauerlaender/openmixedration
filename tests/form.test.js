@@ -89,3 +89,18 @@ test('Charge-Detail: drei Aktionen sichtbar, Rest und Warnaktionen unter „Weit
   assert.match(price, /class="form-actions"><button class="secondary big" data-action="batch-mode">Abbrechen<\/button><button class="primary big" data-action="save-price">Preis speichern/);
   assert.ok(!price.includes('data-action="batch-feed"')); // im Formular keine Seitenaktionen
 });
+
+import { renderDiscardForm, renderLevelForm, renderStorageForm } from '../src/app/stock-view.js';
+import { renderSiloCheck } from '../src/app/silo-view.js';
+
+test('Verwurf, Stand, Lagerort und Silo-Prüfung: Aktionszeile mit Abbrechen links', () => {
+  const master = { feed: { f1: { id: 'f1', name: 'Heu', dmFraction: 0.86 } }, storage: {} };
+  const barOf = (h, ok, action) => assert.match(h, new RegExp(`data-action="back">Abbrechen</button><button class="primary big" data-action="${action}">${ok}`), action);
+  barOf(renderDiscardForm({}, { master, stock: { batches: {} }, problems: [] }), 'Verwurf buchen', 'save-discard');
+  barOf(renderLevelForm({ feedId: 'f1', mode: 'amount' }, { master, batches: [], problems: [] }), 'Speichern', 'save-level');
+  const st = renderStorageForm({ kind: 'hall' }, { isNew: true, problems: [] });
+  barOf(st, 'Speichern', 'save-storage');
+  assert.match(st, /<details class="extras more-fields"><summary>Weitere Angaben/);
+  assert.match(renderStorageForm({ kind: 'hall', capacityFmKg: 5000 }, { isNew: true, problems: [] }), /<details class="extras more-fields" open>/);
+  barOf(renderSiloCheck({}, { storageName: 'Silo', problems: [], measurements: [], density: null, today: '2026-12-15', lengthM: 20 }), 'Messung speichern', 'silo-measure');
+});

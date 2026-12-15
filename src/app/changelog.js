@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.83.5', date: '2026-12-15', items: [
+    'Lager: Verwurf, Stand, Lagerort, Silomaße und Restmengen-Messung haben unten dieselbe Knopfzeile mit „Abbrechen“ links. „Messung speichern“ ist jetzt die Hauptaktion. Beim Lagerort stehen Kapazität, „wetteroffen“, Kammerbreite und Wandhöhe unter „Weitere Angaben“.',
+  ] },
   { version: '0.83.4', date: '2026-12-15', items: [
     'Charge: Oben stehen Verfüttern, Umlagern und Verwurf; Inventur, Preis, Datum, „Als leer melden“ und „Einlagerung stornieren“ stehen unter „Weitere Aktionen“ (die letzten beiden in Rot). Die kleinen Formulare (Inventur, Preis, Datum, Umlagern) haben große Knöpfe mit „Abbrechen“ links.',
   ] },

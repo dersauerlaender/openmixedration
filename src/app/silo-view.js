@@ -1,6 +1,7 @@
 // Silomaße des Silostocks (Formular mit Querschnitt-Grafiken) und Prüfung der Restmenge aus der Restlänge. Nur Darstellung.
 
 import { esc } from './home.js';
+import { actionBar } from './form.js';
 import { formatStock, formatPercent } from './format.js';
 
 /** @param {number|undefined} x */
@@ -87,15 +88,14 @@ export function renderSiloDims(draft, info) {
       ${profile ? `<div class="input"><span class="label">Höhen entlang der Länge</span><div class="segmented">${seg('silo-height-mode', 'sections', !points, 'Abschnitte')}${seg('silo-height-mode', 'points', points, 'Messpunkte')}</div></div>
       <p class="muted small">${points ? 'Höhe an einzelnen Stellen; dazwischen wird linear gerechnet, vor dem ersten und nach dem letzten Punkt gleichbleibend.' : 'Von–bis in m ab dem Siloanfang; die Höhe gilt im Abschnitt als Mittelwert. Die Abschnitte decken das Silo lückenlos von 0 m bis zur Länge ab.'}</p>
       ${rows}
-      <button class="link" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>` : ''}
+      <button class="secondary" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>` : ''}
       <div class="input"><span class="label">Angeschnitten wird</span><div class="segmented">${seg('silo-face', 'start', g.faceAt !== 'end', 'am Anfang (0 m)')}${seg('silo-face', 'end', g.faceAt === 'end', 'am Ende')}</div></div>
       <label class="input"><span class="label">Lagerdichte (optional)</span><span class="with-unit"><input data-bind="geometry.densityKgDmPerM3" data-type="number" type="text" inputmode="decimal" value="${num(g.densityKgDmPerM3)}"> kg TM/m³</span></label>
       <p class="muted small">Leer: aus der eingelagerten Menge ÷ Volumen des ganzen Silos. Das stimmt nur, wenn das Silo voll eingelagert wurde; sonst die Dichte eintragen.</p>
       <label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
       <p class="muted small" id="silo-dims-result"></p>
     </div>
-    <button class="primary big" data-action="save-silo-dims">Maße speichern</button>
-    ${info.prompt ? '<button class="secondary big" data-action="back">Unverändert lassen</button>' : ''}
+    ${actionBar({ ok: 'Maße speichern', okAction: 'save-silo-dims', cancel: info.prompt ? 'Unverändert lassen' : 'Abbrechen' })}
   </section>`;
 }
 
@@ -214,7 +214,7 @@ export function renderSiloCheck(draft, info) {
     ${info.status ? renderSiloProfile(info.status, { id: 'chk', entered: draft.remainingLengthM }) : ''}
     <p class="muted small">Silo ${num(info.lengthM)} m lang. Die Restmenge erscheint nach der Eingabe.${info.status ? ' Gestrichelt: Kante laut Bestand der App, grün: deine Eingabe.' : ''}</p>
     <div id="silo-result">${renderSiloResult(info)}</div>
-    <button class="secondary big" data-action="silo-measure">Messung speichern</button>
+    ${actionBar({ ok: 'Messung speichern', okAction: 'silo-measure', cancel: 'Abbrechen' })}
     ${renderDensity(info.measurements, info.density)}
   </section>`;
 }

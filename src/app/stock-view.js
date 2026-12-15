@@ -139,7 +139,7 @@ export function renderLevelForm(draft, info) {
       <h2>${draft.mode === 'open' ? 'Neu geöffnet' : 'Stand'}: ${esc(feed?.name ?? '')}</h2>
       ${problemList(info.problems)}
       ${body}${when}
-      <button class="primary big" data-action="save-level">Speichern</button>
+      ${actionBar({ ok: 'Speichern', okAction: 'save-level', cancel: 'Abbrechen' })}
     </section>`;
 }
 
@@ -402,7 +402,7 @@ export function renderDiscardForm(draft, info) {
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}"></label>
       </div>
       <p class="muted small">Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert.</p>
-      <button class="primary big" data-action="save-discard">Verwurf buchen</button>
+      ${actionBar({ ok: 'Verwurf buchen', okAction: 'save-discard', cancel: 'Abbrechen' })}
     </section>`;
 }
 
@@ -431,9 +431,6 @@ export function renderStorageForm(draft, info) {
         <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Fahrsilo 1"></label>
         <label class="input"><span class="label">Art</span>
           <select data-bind="kind">${STORAGE_KINDS.map((k) => `<option value="${k.key}" ${k.key === (draft.kind ?? 'bunker') ? 'selected' : ''}>${k.label}</option>`).join('')}</select></label>
-        <label class="input"><span class="label">Kapazität (optional)</span>
-          <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
-        <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
         <div class="input"><span class="label">Reihenfolge der Chargen</span>
           <div class="choice-list">
             <label class="choice ${draft.order !== 'lifo' ? 'on' : ''}"><input type="radio" name="order" value="fifo" data-bind="order" data-rerender ${draft.order !== 'lifo' ? 'checked' : ''}>
@@ -443,13 +440,18 @@ export function renderStorageForm(draft, info) {
           </div></div>
         <div class="input"><span class="label">Entnahme, wenn mehrere Futtermittel im Lager sind</span>
           ${withdrawalChoice(draft.withdrawal ?? (draft.mixed ? 'together' : 'separate'))}</div>
-        ${(draft.kind ?? 'bunker') === 'bunker' ? `<label class="input"><span class="label">Kammerbreite (optional)</span>
+        ${moreFields(`
+        <label class="input"><span class="label">Kapazität</span>
+          <span class="with-unit"><input data-bind="capacityFmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.capacityFmKg)}"> kg FM</span></label>
+        <label class="check"><input data-bind="weatherExposed" data-type="check" type="checkbox" ${draft.weatherExposed ? 'checked' : ''}> wetteroffen (z. B. Fahrsilo ohne Dach)</label>
+        ${(draft.kind ?? 'bunker') === 'bunker' ? `<label class="input"><span class="label">Kammerbreite</span>
           <span class="with-unit"><input data-bind="chamberWidthM" data-type="number" type="text" inputmode="decimal" value="${num(draft.chamberWidthM)}"> m</span></label>
-        <label class="input"><span class="label">Wandhöhe (optional)</span>
+        <label class="input"><span class="label">Wandhöhe</span>
           <span class="with-unit"><input data-bind="wallHeightM" data-type="number" type="text" inputmode="decimal" value="${num(draft.wallHeightM)}"> m</span></label>
         <p class="muted small">Beides sind Vorschläge für die Silomaße. Länge, Höhen und Querschnitt gehören zum jeweiligen Silostock und werden unter Lager beim Silo eingetragen.</p>` : ''}
+        `, { open: !!(draft.capacityFmKg || draft.weatherExposed || draft.chamberWidthM || draft.wallHeightM) })}
       </div>
-      <button class="primary big" data-action="save-storage">Speichern</button>
+      ${actionBar({ ok: 'Speichern', okAction: 'save-storage', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : info.hasStock ? (info.stockBlock ?? '') : `<button class="secondary big" data-action="archive-storage" data-value="${draft.archived ? 0 : 1}">${draft.archived ? 'Wiederherstellen' : 'Archivieren'}</button>`}
     </section>`;
 }
