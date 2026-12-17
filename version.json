@@ -1,5 +1,5 @@
 {
- "version": "0.85.6",
+ "version": "0.85.7",
  "assets": [
   "./",
   "index.html",
@@ -126,7 +126,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "14330573fd4fda6a",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "02dc43cd2c439ad5",
+  "src/app/version.js": "0fa5773f1e4526be",
   "src/app/shell.js": "3c89d9f3e8acc732",
   "src/core/stock.js": "b1ec5e9e4dc3de00",
   "src/app/stock-view.js": "716bab48d0a37825",
@@ -171,7 +171,7 @@
   "src/app/wagon-actions.js": "e3bd288f65ab719c",
   "src/app/journal-actions.js": "7645e29977366f99",
   "src/core/trough.js": "417e871f4c98ab37",
-  "src/app/trough-view.js": "5e88fe717e82e93a",
+  "src/app/trough-view.js": "eae497cf2d207b99",
   "src/core/silo.js": "205e2776705f78fd",
   "src/app/silo-view.js": "9b0a026e7d1e71ee",
   "src/core/weather.js": "fa7d3f610f2cd908",
@@ -183,7 +183,7 @@
   "src/app/analysis-view.js": "e8b1f39f9fbb3356",
   "src/app/analysis-actions.js": "62e533c06ce06dd2",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "97500ca745e78a52",
+  "src/app/changelog.js": "7cf5f15db2015eac",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "13ee79ed45e60aea",
   "src/core/thresholds.js": "1b4c9d869131d846",

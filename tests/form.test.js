@@ -204,3 +204,16 @@ test('Erklärungen sind als Hilfetext markiert (erscheinen erst nach Tipp auf �
   assert.match(q, /help-text">Stunden ohne Futter/);
   assert.match(q, /<p class="muted small">Gefüttert /); // Wert mit Grenze bleibt sichtbar
 });
+
+test('Reste-Abfrage: „Trog leer seit“ zugeklappt unter Weitere Angaben, nur ohne Reste', () => {
+  const info = { groupName: 'Kälber', previousAt: '2026-12-16T07:28:00Z', fedFmKg: 110, leftLastTime: false, temporaryStorages: [], targets: [], problems: [] };
+  const none = renderTroughQuestion({}, info);
+  assert.match(none, /<details class="extras more-fields" data-more="trough-empty"><summary>Weitere Angaben<\/summary><div class="input"><span class="label">Trog leer seit/);
+  assert.ok(none.indexOf('Reste im Trog') < none.indexOf('Trog leer seit'));
+  // unter 1 % zählt als keine Reste: Frage bleibt
+  assert.match(renderTroughQuestion({ fmKg: 1 }, info), /Trog leer seit/);
+  // Reste über der Schwelle: Frage entfällt
+  assert.doesNotMatch(renderTroughQuestion({ fmKg: 50 }, info), /Trog leer seit/);
+  // schon gewählt: aufgeklappt
+  assert.match(renderTroughQuestion({ emptyHours: 4 }, info), /data-more="trough-empty" open>/);
+});

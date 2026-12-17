@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.85.7', date: '2026-12-17', items: [
+    'Futterreste: „Trog leer seit“ steht zugeklappt unter „Weitere Angaben“ unter den Resten und erscheint nur, solange keine Reste (oder unter 1 %) eingetragen sind. Ist schon etwas gewählt, bleibt der Bereich offen.',
+  ] },
   { version: '0.85.6', date: '2026-12-15', items: [
     'Lager: Die Lagerorte sind zugeklappt und zeigen nur Name, Menge und Füllbalken. Ein Tipp klappt Chargen, TS-Gehalt und Silo-Profil auf. Geöffnete Lagerorte bleiben offen, solange die App läuft.',
   ] },

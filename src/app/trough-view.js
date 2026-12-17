@@ -1,10 +1,10 @@
 // Futterreste seit der letzten Fütterung: im Trog bei der Beladung, in der Raufe beim Ballenvorlegen. Menge (geschätzt
 // oder gewogen) und was damit passiert, auch: an eine andere Gruppe verfüttern. Nur Darstellung.
 
-import { actionBar } from './form.js';
+import { actionBar, moreFields } from './form.js';
 import { esc } from './home.js';
 import { formatKg, formatPercent } from './format.js';
-import { REST_PERCENT_STEPS, NEGLIGIBLE_REST_SHARE } from '../core/index.js';
+import { REST_PERCENT_STEPS, NEGLIGIBLE_REST_SHARE, negligibleRest } from '../core/index.js';
 
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '');
@@ -58,12 +58,18 @@ export function renderTroughQuestion(draft, info) {
     <p class="muted">Seit der letzten Fütterung (${esc(whenText(info.previousAt))}).</p>
     ${warn}
     ${info.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
-    ${renderEmptySince(draft, { prefix: '' })}
     ${renderRestFields(draft, { prefix: '', place: 'im Trog', fedFmKg: info.fedFmKg, actions: ['leave', 'discard', 'store', 'transfer'], leftLastTime: info.leftLastTime, groupName: info.groupName,
       targets: info.targets, temporaryStorages: info.temporaryStorages, hint: `Die neue Fütterung für ${info.groupName} wird um diese Menge gekürzt, alle Futtermittel anteilig.` })}
+    ${emptySinceRelevant(draft, info.fedFmKg) ? moreFields(renderEmptySince(draft, { prefix: '' }), { key: 'trough-empty', open: hasEmptySince(draft) }) : ''}
     ${actionBar({ ok: 'Weiter mit Resten', okAction: 'trough-confirm', cancel: 'Keine Reste', cancelAction: 'trough-none', fixed: true })}
   </section>`;
 }
+
+/** „Leer seit“ ist schon gewählt (Stunden oder Uhrzeit) @param {any} d */
+const hasEmptySince = (d) => (d.emptyHours ?? 0) > 0 || /^\d{2}:\d{2}$/.test(d.emptyTime ?? '');
+
+/** „Leer seit“ zählt nur ohne Reste: keine Menge, 0 oder unter der Schwelle @param {any} d @param {number|undefined} fedFmKg */
+const emptySinceRelevant = (d, fedFmKg) => !(Number.isFinite(d.fmKg) && d.fmKg > 0) || negligibleRest({ fedFmKg }, d.fmKg);
 
 /** Schnellwahl „leer seit ca.“: Stunden vor der neuen Fütterung */
 export const EMPTY_HOURS_STEPS = Object.freeze([2, 4, 6, 8]);
