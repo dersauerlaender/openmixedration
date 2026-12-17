@@ -1083,7 +1083,12 @@ function renderTimer(s) {
       ${sub ? `<p class="muted small">${sub}</p>` : ''}
       ${s.done ? `<p class="muted">${timingText[s.timing] ?? ''}</p>` : ''}
     </section>`;
+  // Vor dem Ziel „Fertig“ getippt: erst nachfragen
+  const early = running && /** @type {Active} */ (state.active).ui.confirmTimerStop === s.stepId && !p.reached;
   const action = !st.startedAt ? '<button class="primary huge" data-action="timer-start">Start</button>'
+    : early ? `<p class="timer-early">Erst ${mmss(p.elapsedSeconds)} von ${mmss(s.targetSeconds)} min – trotzdem fertig?</p>
+        <button class="primary huge" data-action="timer-continue">Weiter mischen</button>
+        <button class="secondary big" data-action="timer-stop-anyway">Trotzdem fertig</button>`
     : running ? '<button class="primary huge" data-action="timer-stop">Fertig</button>' : '';
   return { body, dock: action ? `<div class="dock"><div class="dock-actions">${action}</div></div>` : '' };
 }
@@ -1699,7 +1704,15 @@ function handle(el) {
     case 'undo': return update(() => { a.session = undoLastReading(a.session); a.ui.editingReadingId = undefined; a.ui.input = ''; });
     case 'confirm-instruction': return update(() => { if (shown) a.session = completeStep(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
     case 'timer-start': armAlarm(); return update(() => { if (shown) a.session = startTimer(a.session, ration, shown.stepId, now()); });
-    case 'timer-stop': return update(() => { if (shown) a.session = stopTimer(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
+    case 'timer-stop':
+      if (shown) {
+        const step = ration.sequence.steps.find((x) => x.id === shown.stepId);
+        const p = timerProgress(a.session.steps[shown.stepId], step?.kind === 'timer' ? step.targetSeconds : undefined, now());
+        if (p.remainingSeconds !== undefined && !p.reached) return update(() => { a.ui.confirmTimerStop = shown.stepId; });
+      }
+    // falls through
+    case 'timer-stop-anyway': return update(() => { if (shown) a.session = stopTimer(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
+    case 'timer-continue': return update(() => { a.ui.confirmTimerStop = undefined; });
     case 'cancel':
       return confirmDialog('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.', { ok: 'Beladung abbrechen', cancel: 'Weiter beladen', danger: true })
         .then((ok) => { if (ok) update(() => { state.active = null; keepScreenOn(false); }); });

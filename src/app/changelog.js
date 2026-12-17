@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.88.1', date: '2026-12-17', items: [
+    'Zeitschritte: Wer vor dem Ziel auf „Fertig“ tippt, wird gefragt („Erst 0:35 von 10:00 min – trotzdem fertig?“) und kann weiter mischen oder trotzdem abschließen.',
+  ] },
   { version: '0.88.0', date: '2026-12-17', items: [
     'Zeitschritte wie „Nachmischen“ zählen jetzt groß rückwärts bis zum Ziel, mit Balken. Ist die Zeit um, vibriert das Handy, es piept dreimal, die Karte wird grün und zählt weiter („+0:40“). Der Bildschirm bleibt während der Fütterung an, damit der Alarm sicher kommt.',
   ] },
