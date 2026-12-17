@@ -659,7 +659,9 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
 - Verwurf ist während der Beladung über 🗑 in der Kopfleiste buchbar, mit der Charge des aktuellen Schritts als
   Vorschlag. Er wird sofort gebucht und mit der laufenden Fütterung verknüpft; die Beladung bleibt offen.
 - **Futterkosten** (Stand 10.12.2026): vorgelegte Menge je Charge (wie das Lager abbucht) × **aktueller** Preis der
-  Charge in €/t FM; ändert man einen Preis, rechnen sich auch frühere Kosten neu. Vorläufige Preise zählen mit und
+  Charge; ändert man einen Preis, rechnen sich auch frühere Kosten neu. Seit 17.12.2026 in TM: abgebuchte TM × € je t TM
+  (eingegebener TM-Preis, sonst FM-Preis ÷ TS der Charge bei der Einlagerung). Ein nasserer Anschnitt verteuert das
+  Futter so nicht, und eine TS-Änderung verschiebt keine früheren Kosten. Menge ohne Charge mit dem Preis je t FM. Vorläufige Preise zählen mit und
   werden gekennzeichnet. Menge ohne Charge (Altbestand, „ohne Charge“) oder Charge ohne Preis: geschätzt mit dem
   Preis der zuletzt eingelagerten Charge desselben Futtermittels mit Preis, sonst „ohne Preis“ (mit kg ausgewiesen;
   ebenso Futtermittel ohne Lagerführung). Kosten einer Fütterung nach den Gruppenanteilen (Entladen; gemeinsame Vorlagen nach der Aufteilung

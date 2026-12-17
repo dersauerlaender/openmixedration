@@ -323,7 +323,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
 
   /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number} dmFraction */
   const withdraw = (b, at, fmKg, dmFraction) => {
-    logCost(b.feedId, b.id, fmKg, at, fmKg * dmFraction);
+    logCost(b.feedId, b.id, fmKg, at, noDm.has(b.id) ? undefined : fmKg * dmFraction);
     (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: noDm.has(b.id) ? 0 : fmKg * dmFraction, until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
   };
 
@@ -648,6 +648,20 @@ export function batchPrices(batch, feed) {
  */
 export function batchPricePerTFm(batch, feed) {
   return batchPrices(batch, feed).fm;
+}
+
+/**
+ * € je t TM einer Charge für die Kostenrechnung: eingegebener TM-Preis, sonst FM-Preis ÷ Bezugs-TS der Charge (TS bei
+ * der Einlagerung, nicht der aktuelle). So verteuert ein nasserer Anschnitt das Futter nicht und eine TS-Änderung
+ * verschiebt keine früheren Kosten. Ohne TS `undefined`.
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number}} batch
+ * @param {{dmFraction?:number}|undefined} feed
+ * @returns {number|undefined}
+ */
+export function batchPricePerTDm(batch, feed) {
+  if (Number.isFinite(batch.pricePerTDm)) return batch.pricePerTDm;
+  const dmf = batch.refDmFraction ?? batch.dmFraction ?? feed?.dmFraction;
+  return Number.isFinite(batch.pricePerT) && Number.isFinite(dmf) && /** @type {number} */ (dmf) > 0 ? /** @type {number} */ (batch.pricePerT) / /** @type {number} */ (dmf) : undefined;
 }
 
 /**

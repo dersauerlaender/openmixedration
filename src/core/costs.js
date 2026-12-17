@@ -1,8 +1,9 @@
-// Futterkosten: Abbuchungen der Lagerrechnung je Charge × aktueller Preis der Charge (€/t FM).
+// Futterkosten: Abbuchungen der Lagerrechnung je Charge in TM × aktueller Preis der Charge je t TM (FM-Preis ÷ TS der
+// Einlagerung); Mengen ohne TM (ohne Charge) mit dem Preis je t FM.
 // Ohne Charge oder ohne Preis: Preis der zuletzt eingelagerten Charge desselben Futtermittels („geschätzt“),
 // sonst „ohne Preis“. Fütterungen nach Gruppenanteilen, Zufütterung bei ihrer Gruppe, Verwurf als Verlust.
 
-import { computeStock, localDate, batchPricePerTFm } from './stock.js';
+import { computeStock, localDate, batchPricePerTFm, batchPricePerTDm } from './stock.js';
 import { effectiveFeedings } from './events.js';
 import { withEffectiveGroups } from './bales.js';
 import { feedingGroupShares } from './unloading.js';
@@ -60,7 +61,9 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
     const b = c.batchId ? stock.batches[c.batchId] : undefined;
     const priced = b && Number.isFinite(batchPricePerTFm(b, feeds[b.feedId])) ? b : latest[c.feedId];
     const estimated = !!priced && priced !== b;
-    const eur = priced ? (c.fmKg * /** @type {number} */ (batchPricePerTFm(priced, feeds[priced.feedId]))) / 1000 : 0;
+    const perTDm = priced && c.dmKg !== undefined ? batchPricePerTDm(priced, feeds[priced.feedId]) : undefined;
+    const eur = !priced ? 0 : perTDm !== undefined ? (/** @type {number} */ (c.dmKg) * perTDm) / 1000
+      : (c.fmKg * /** @type {number} */ (batchPricePerTFm(priced, feeds[priced.feedId]))) / 1000;
 
     if (c.kind === 'discard') {
       out.lossEur += eur;

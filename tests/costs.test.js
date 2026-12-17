@@ -195,3 +195,22 @@ test('Kosten mit TM-Preis: €/t TM × aktueller TS-Gehalt, spätere TS-Messung 
   // ohne Charge-TS gilt der TS-Gehalt des Futtermittels (30 %)
   close(feedCosts([stored('b1', 1, 'gras', 5000, { pricePerTDm: 200 }), feeding(3, { gras: 1000 })], period).totalEur, 60);
 });
+
+test('Kosten in TM: nasser Anschnitt (niedrigerer TS) kostet je kg TM nicht mehr; Preis je t FM gilt beim TS der Einlagerung', () => {
+  const dmChange = (at, from, to) => ev(EVENT_TYPES.masterDataChanged, at, { entity: 'feed', entityId: 'gras', changes: [{ field: 'dmFraction', from, to }] });
+  const wet = (d, fmKg, dmFraction) => ev(EVENT_TYPES.feedingCompleted, day(d, 7), {
+    groupId: 'lakt', groupName: 'Laktierende', animalCount: 50, hours: 24, items: [{ itemId: 'i', feedId: 'gras' }], feeds: { gras: { name: 'Gras', dmFraction } },
+    steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), feedId: 'gras', fmKg, dmKg: fmKg * dmFraction }] }], totals: { actualFmKg: fmKg },
+  });
+  const f27 = { ...feeds, gras: { ...feeds.gras, dmFraction: 0.27 } };
+  const events = [dmChange(day(1, 5), undefined, 0.29), stored('b1', 1, 'gras', 100000, { pricePerT: 58 }), wet(2, 2900, 0.29), dmChange(day(3, 5), 0.29, 0.27), wet(3, 3115, 0.27)];
+  const c = feedCosts(events, { ...period, feeds: f27 });
+  const perTDm = 58 / 0.29; // 200 € je t TM
+  close(c.byFeeding[events[2].id].eur, 2900 * 0.29 * perTDm / 1000, 1e-6);
+  close(c.byFeeding[events[4].id].eur, 3115 * 0.27 * perTDm / 1000, 1e-6);
+  // Beide Fütterungen haben ≈ gleich viel TM, also ≈ gleiche Kosten (nicht 7 % mehr für Wasser)
+  close(c.byFeeding[events[2].id].eur, c.byFeeding[events[4].id].eur, 0.2);
+  // Preis je t TM eingegeben: unabhängig vom TS
+  const t = feedCosts([dmChange(day(1, 5), undefined, 0.29), stored('b2', 1, 'gras', 100000, { pricePerTDm: 200 }), wet(3, 3115, 0.27)], { ...period, feeds: f27 });
+  close(t.totalEur, 3115 * 0.27 * 0.2, 1e-6);
+});
