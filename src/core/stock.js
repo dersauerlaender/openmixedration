@@ -1,4 +1,7 @@
 // Lager: Bestände je Charge, Lagerort und Futtermittel, immer aus Ereignissen berechnet.
+// Führend ist die TM: Jede Bewegung wird mit dem TS-Gehalt umgerechnet, der zu ihrem Zeitpunkt galt (Fütterung: ihr
+// gespeicherter TS); die Charge behält ihren Bezugs-TS aus der Einlagerung. FM des Bestands ist nur Anzeige (TM ÷
+// aktueller TS). Eine TS-Änderung am Futtermittel ändert so nicht die TM im Lager.
 // Einlagerung legt eine Charge an (ID der Charge = ID des Ereignisses). Fütterungen entnehmen nach FIFO
 // (älteste Charge des Futtermittels zuerst), Verwurf mindert den Bestand ohne als gefüttert zu zählen,
 // Inventur setzt den gezählten Bestand. Stornierte Einträge zählen nicht.
@@ -6,6 +9,7 @@
 import { effectiveFeedings } from './events.js';
 import { berlinDayStart, supplementSummary, supplementUse } from './supplements.js';
 import { levelPoints, consumptionSegments, currentUse, lastActualUse } from './consumption.js';
+import { feedDmTimeline, dmForFeeding } from './dm.js';
 
 /** Keine ausgeschlossenen Chargen @type {Set<string>} */
 const NO_EXCLUSIONS = new Set();
@@ -35,8 +39,15 @@ const DAY_MS = 86_400_000;
  * @property {number} [movedFmKg] in ein anderes Lager umgelagert
  * @property {string} [movedFrom] Charge, aus der diese umgelagert wurde
  * @property {number} inventoryDiffFmKg gezählt minus berechnet, aufsummiert
- * @property {number} remainingFmKg
- * @property {number} remainingDmKg
+ * @property {number} remainingFmKg FM zur Anzeige: Rest-TM ÷ aktueller TS-Gehalt
+ * @property {number} remainingDmKg führend
+ * @property {number} refDmFraction Bezugs-TS: TS der Charge, sonst des Futtermittels zum Einlagerungszeitpunkt
+ * @property {number} storedDmKg
+ * @property {number} fedDmKg
+ * @property {number} discardedDmKg
+ * @property {number} usedDmKg
+ * @property {number} [movedDmKg]
+ * @property {number} inventoryDiffDmKg
  * @property {boolean} empty
  */
 
@@ -107,6 +118,10 @@ export function correctedStoredAt(events) {
  */
 export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const voided = voidedIds(events);
+  // TS-Gehalt zu einem Zeitpunkt: je Futtermittel aus den Stammdaten-Änderungen, sonst der aktuelle
+  const dmTimeline = feedDmTimeline(events);
+  const feedDm = (/** @type {string} */ feedId, /** @type {string} */ at) => dmTimeline(feedId, at, feeds[feedId]?.dmFraction);
+  const dmMeasurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
   const tracked = (feedId) => feeds[feedId]?.stockTracked !== false;
   // Fütterungen in ihrer gültigen (ggf. korrigierten) Fassung
   const effective = new Map(effectiveFeedings(events).map((f) => [f.id, f]));
@@ -161,13 +176,36 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
 
   /** @type {Record<string, BatchStock>} */
   const batches = {};
+  /** Chargen ohne bekannten TS-Gehalt (TM unbekannt, gerechnet mit TS 1) @type {Set<string>} */
+  const noDm = new Set();
+  /**
+   * TS-Gehalt, mit dem eine Fütterung ein Futtermittel abbucht: aus den Waageneingaben (TM ÷ FM), sonst der mit der
+   * Fütterung gespeicherte; eine rückwirkende TS-Messung gilt wie in den Auswertungen.
+   * @param {OmrEvent} e @param {string} feedId
+   */
+  const feedingDm = (e, feedId) => {
+    const p = e.payload;
+    let fm = 0; let dm = 0; let complete = true;
+    const feedOfItem = Object.fromEntries((p.items ?? []).filter((/** @type {any} */ i) => i.feedId).map((/** @type {any} */ i) => [i.itemId, i.feedId]));
+    for (const step of p.steps ?? []) {
+      if (step.kind !== 'load') continue;
+      for (const r of step.readings ?? []) {
+        if ((r.feedId ?? feedOfItem[step.itemId]) !== feedId || !(r.fmKg > 0)) continue;
+        fm += r.fmKg;
+        if (Number.isFinite(r.dmKg)) dm += r.dmKg; else complete = false;
+      }
+    }
+    const stored = complete && fm > EPS && dm > EPS ? dm / fm : p.feeds?.[feedId]?.dmFraction;
+    const ts = dmForFeeding(dmMeasurements, feedId, e.occurredAt, stored);
+    return ts.adjusted ? ts.dmFraction : stored;
+  };
   /** @type {Record<string, {unbookedFmKg:number, unbooked:{at:string, fmKg:number}[], preStockFmKg:number, preStock:{at:string, fmKg:number}[], consumedFmKg:{at:string, fmKg:number, until?:string|null}[]}>} */
   const feedInfo = {};
   /** Entnahmen je Lagerort mit Zeitpunkt (Reichweite, Lagerdichte aus Silomaßen) @type {Record<string, {at:string, fmKg:number, dmKg:number}[]>} */
   const withdrawals = {};
   /** @type {{code:'noStock'|'blockedBySequence'|'noBatchForDiscard', feedId:string, fmKg:number, at:string}[]} */
   const warnings = [];
-  /** Inventurdifferenzen mit Zeitpunkt (für Auswertungen) @type {{at:string, batchId:string, feedId:string, diffFmKg:number}[]} */
+  /** Inventurdifferenzen mit Zeitpunkt (für Auswertungen) @type {{at:string, batchId:string, feedId:string, diffFmKg:number, diffDmKg:number}[]} */
   const inventoryLog = [];
   const infoOf = (feedId) => (feedInfo[feedId] ??= { unbookedFmKg: 0, unbooked: [], consumedFmKg: [], preStockFmKg: 0, preStock: [] });
   /**
@@ -194,14 +232,14 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   let coverUntil = null;
   /**
    * Abbuchungen mit Quelle und Charge, für die Futterkosten (Preis der Charge × Menge)
-   * @type {{sourceId:string, kind:'feeding'|'supplement'|'discard'|'consumption', feedId:string, batchId:string|null, fmKg:number, at:string, groupId?:string}[]}
+   * @type {{sourceId:string, kind:'feeding'|'supplement'|'discard'|'consumption', feedId:string, batchId:string|null, fmKg:number, dmKg?:number, at:string, groupId?:string}[]}
    */
   const costLog = [];
   /** Quelle der gerade gebuchten Entnahme @type {{sourceId:string, kind:'feeding'|'supplement'|'discard'|'consumption', groupId?:string}|null} */
   let source = null;
-  /** @param {string} feedId @param {string|null} batchId @param {number} fmKg @param {string} at */
-  const logCost = (feedId, batchId, fmKg, at) => {
-    if (source && fmKg > EPS) costLog.push({ ...source, feedId, batchId, fmKg, at });
+  /** @param {string} feedId @param {string|null} batchId @param {number} fmKg @param {string} at @param {number} [dmKg] */
+  const logCost = (feedId, batchId, fmKg, at, dmKg) => {
+    if (source && fmKg > EPS) costLog.push({ ...source, feedId, batchId, fmKg, ...(dmKg !== undefined ? { dmKg } : {}), at });
   };
   // Vorlagen nach Bedarf (ohne Stunden) reichen, bis alle ihre Gruppen wieder etwas bekommen; ohne nächste Vorlage
   // laufen sie noch (Ende unbekannt).
@@ -253,19 +291,40 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     let rest = fmKg;
     for (const b of fifo(feedId, storageId, excluded)) {
       if (rest <= EPS) break;
-      const amount = Math.min(rest, b.remainingFmKg);
-      b[field] += amount;
-      b.remainingFmKg -= amount;
-      rest -= amount;
-      withdraw(b, at, amount, dmFraction);
+      rest -= deduct(b, rest, field, at, dmFraction);
     }
     return rest > EPS ? rest : 0;
   };
 
-  /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number} [dmFraction] */
+  /** TS-Gehalt einer Bewegung der Charge zu einem Zeitpunkt: der eigene der Charge, sonst des Futtermittels damals @param {BatchStock} b @param {string} at */
+  const dmAt = (b, at) => b.dmFraction ?? feedDm(b.feedId, at) ?? b.refDmFraction;
+  /** TM der Charge setzen; FM hält während der Rechnung den Bestand beim Bezugs-TS (Reihenfolge, Grenzen) @param {BatchStock} b @param {number} dmKg */
+  const setDm = (b, dmKg) => {
+    b.remainingDmKg = dmKg > EPS * b.refDmFraction ? dmKg : 0;
+    b.remainingFmKg = b.remainingDmKg / b.refDmFraction;
+  };
+  /** @type {Record<string, 'fedDmKg'|'discardedDmKg'|'usedDmKg'>} */
+  const DM_FIELD = { fedFmKg: 'fedDmKg', discardedFmKg: 'discardedDmKg', usedFmKg: 'usedDmKg' };
+  /**
+   * Höchstens fmKg (FM beim TS dieser Bewegung) von einer Charge abbuchen, in TM. Gibt die abgebuchte FM zurück.
+   * @param {BatchStock} b @param {number} fmKg @param {'fedFmKg'|'discardedFmKg'|'usedFmKg'} field @param {string} at
+   * @param {number} [dmFraction] TS der Bewegung (Fütterung), sonst der Charge zu diesem Zeitpunkt; 'ref' = Bezugs-TS
+   */
+  const deduct = (b, fmKg, field, at, dmFraction) => {
+    const dmf = /** @type {any} */ (dmFraction) === 'ref' ? b.refDmFraction : dmFraction > 0 ? /** @type {number} */ (dmFraction) : dmAt(b, at);
+    const amount = Math.min(fmKg, b.remainingDmKg / dmf);
+    if (!(amount > EPS)) return 0;
+    b[field] += amount;
+    b[DM_FIELD[field]] += amount * dmf;
+    setDm(b, b.remainingDmKg - amount * dmf);
+    withdraw(b, at, amount, dmf);
+    return amount;
+  };
+
+  /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number} dmFraction */
   const withdraw = (b, at, fmKg, dmFraction) => {
-    logCost(b.feedId, b.id, fmKg, at);
-    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: fmKg * (dmFraction ?? b.dmFraction ?? feeds[b.feedId]?.dmFraction ?? 0), until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
+    logCost(b.feedId, b.id, fmKg, at, fmKg * dmFraction);
+    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: noDm.has(b.id) ? 0 : fmKg * dmFraction, until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
   };
 
   /** Stände, Zu- und Abgänge je Futtermittel mit Stand @type {Record<string, {last:{at:string, fmKg:number}|null, points:any[], inflows:{at:string, fmKg:number}[], outflows:{at:string, fmKg:number}[], feedings:{at:string, fmKg:number}[], openBatchId?:string, open?:{batchId:string, kgPerBale:number, fraction:number, at:string}}>} */
@@ -289,14 +348,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       source = { sourceId: `@consumption:${feedId}:${toAt}`, kind: 'consumption' };
       let part = kg / n;
       const chosen = openId ? batches[openId] : undefined;
-      if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) {
-        const amount = Math.min(part, chosen.remainingFmKg);
-        chosen.usedFmKg += amount;
-        chosen.remainingFmKg -= amount;
-        part -= amount;
-        withdraw(chosen, at, amount);
-      }
-      if (part > EPS) take(feedId, part, 'usedFmKg', at);
+      if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) part -= deduct(chosen, part, 'usedFmKg', at, /** @type {any} */ ('ref'));
+      if (part > EPS) take(feedId, part, 'usedFmKg', at, undefined, /** @type {any} */ ('ref'));
     }
   };
   /** Stand zu einem Zeitpunkt: den Rest seit dem vorigen Stand buchen, dann gilt der Stand als Bestand (Regel 4) */
@@ -307,14 +360,17 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     if (Math.abs(diff) > EPS) {
       const list = Object.values(batches).filter((b) => b.feedId === feedId).sort(byAge);
       if (diff > 0 && list.length) {
-        list[list.length - 1].remainingFmKg += diff;
-        list[list.length - 1].inventoryDiffFmKg += diff;
+        const b = list[list.length - 1];
+        setDm(b, b.remainingDmKg + diff * b.refDmFraction);
+        b.inventoryDiffFmKg += diff;
+        b.inventoryDiffDmKg += diff * b.refDmFraction;
       } else if (diff < 0) {
         let rest = -diff;
         for (const b of list) {
           const amount = Math.min(rest, b.remainingFmKg);
-          b.remainingFmKg -= amount;
+          setDm(b, b.remainingDmKg - amount * b.refDmFraction);
           b.inventoryDiffFmKg -= amount;
+          b.inventoryDiffDmKg -= amount * b.refDmFraction;
           rest -= amount;
           if (rest <= EPS) break;
         }
@@ -336,23 +392,34 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       : e.type === 'supplement.use' ? p.at ?? e.occurredAt : e.occurredAt;
     if (e.type === 'batch.stored') {
       if (standFeeds.has(p.feedId)) stateOf(p.feedId).inflows.push({ at: e.occurredAt, fmKg: p.fmKg });
+      // Bezugs-TS: der eigene der Charge, sonst der des Futtermittels zum Einlagerungszeitpunkt (ohne TS: 1, TM unbekannt)
+      const known = p.dmFraction > 0 ? p.dmFraction : feedDm(p.feedId, e.occurredAt);
+      const ref = known > 0 ? /** @type {number} */ (known) : 1;
+      if (!(known > 0)) noDm.add(e.id);
       batches[e.id] = {
         id: e.id, feedId: p.feedId, storageId: p.storageId, storedAt: e.occurredAt, storedFmKg: p.fmKg,
         count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, pricePerTDm: p.pricePerTDm, priceProvisional: p.priceProvisional, note: p.note,
-        fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: 0, empty: false,
+        fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: p.fmKg * ref, empty: false,
+        refDmFraction: ref, storedDmKg: p.fmKg * ref, fedDmKg: 0, discardedDmKg: 0, usedDmKg: 0, inventoryDiffDmKg: 0,
       };
     } else if (e.type === 'batch.moved') {
       // Umlagern: Teil der Charge wird eine eigene Charge im anderen Lager, mit Alter, Preis und TS der alten
       const from = batches[p.batchId];
-      const kg = from ? Math.min(p.fmKg, from.remainingFmKg) : 0;
-      if (from && kg > EPS) {
+      // Menge in TM: angegeben, sonst FM mit dem TS der Charge zu diesem Zeitpunkt; höchstens der Bestand
+      const dmKg = from ? Math.min(p.dmKg > 0 ? p.dmKg : p.fmKg * dmAt(from, e.occurredAt), from.remainingDmKg) : 0;
+      if (from && dmKg > EPS) {
+        const kg = dmKg / dmAt(from, e.occurredAt);
         from.movedFmKg = (from.movedFmKg ?? 0) + kg;
-        from.remainingFmKg -= kg;
-        const whole = Math.abs(kg - from.storedFmKg) < EPS;
+        from.movedDmKg = (from.movedDmKg ?? 0) + dmKg;
+        const whole = Math.abs(dmKg - from.storedDmKg) < EPS;
+        setDm(from, from.remainingDmKg - dmKg);
         batches[e.id] = {
-          ...from, id: e.id, storageId: p.toStorageId, storedFmKg: kg, count: whole ? from.count : undefined, movedFrom: from.id,
-          note: from.note, fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, movedFmKg: 0, remainingFmKg: kg, remainingDmKg: 0, empty: false,
+          ...from, id: e.id, storageId: p.toStorageId, storedFmKg: dmKg / from.refDmFraction, storedDmKg: dmKg, count: whole ? from.count : undefined, movedFrom: from.id,
+          note: from.note, fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, movedFmKg: 0, empty: false,
+          fedDmKg: 0, discardedDmKg: 0, usedDmKg: 0, inventoryDiffDmKg: 0, movedDmKg: 0, remainingFmKg: 0, remainingDmKg: 0,
         };
+        setDm(batches[e.id], dmKg);
+        if (noDm.has(from.id)) noDm.add(e.id);
       }
     } else if (e.type === 'batch.priceChanged') {
       const b = batches[p.batchId];
@@ -385,15 +452,10 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         noteFlow(feedId, fmKg, e.occurredAt, !!p.bales?.some((/** @type {any} */ x) => x.feedId === feedId));
         // Von Hand gewählte Charge zuerst (bei Verbrauch ohne Futteraufnahme nach dem ersten Stand der offene Ballen), der Rest nach FIFO
         let open = fmKg;
+        const dmf = feedingDm(e, feedId);
         const chosen = batches[p.batches?.[feedId] ?? (levelState[feedId]?.last ? levelState[feedId].openBatchId : undefined)];
-        if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) {
-          const amount = Math.min(open, chosen.remainingFmKg);
-          chosen.fedFmKg += amount;
-          chosen.remainingFmKg -= amount;
-          open -= amount;
-          withdraw(chosen, e.occurredAt, amount, p.feeds?.[feedId]?.dmFraction);
-        }
-        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, p.feeds?.[feedId]?.dmFraction, excluded) : 0;
+        if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) open -= deduct(chosen, open, 'fedFmKg', e.occurredAt, dmf);
+        const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, dmf, excluded) : 0;
         if (rest) noStock(feedId, rest, e.occurredAt, true);
       }
     } else if (e.type === 'supplement.use') {
@@ -401,8 +463,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       noteFlow(p.feedId, p.fmKg, e.occurredAt);
       infoOf(p.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: p.fmKg, until: coverUntil, kind: 'supplement', source: p.source, label: p.stationName });
       // Zuerst aus dem Lager der Zufütterung, ein Rest nach FIFO aus anderen Lagerorten
-      const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId) : p.fmKg;
-      const rest = first > EPS ? take(p.feedId, first, 'fedFmKg', e.occurredAt) : 0;
+      const sdm = p.dmKg > 0 ? p.dmKg / p.fmKg : undefined;
+      const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId, sdm) : p.fmKg;
+      const rest = first > EPS ? take(p.feedId, first, 'fedFmKg', e.occurredAt, undefined, sdm) : 0;
       if (rest) noStock(p.feedId, rest, e.occurredAt, false);
     } else if (e.type === 'level.point') {
       standAt(p.feedId, e.occurredAt, p.fmKg, p);
@@ -410,9 +473,12 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       noteFlow(p.feedId, p.fmKg, e.occurredAt, true);
       const b = p.batchId ? batches[p.batchId] : undefined;
       if (b) {
+        // Verwurf auf eine Charge: ganz gebucht, höchstens bis der Bestand leer ist
+        const dmf = dmAt(b, e.occurredAt);
         b.discardedFmKg += p.fmKg;
-        b.remainingFmKg = Math.max(0, b.remainingFmKg - p.fmKg);
-        withdraw(b, e.occurredAt, p.fmKg);
+        b.discardedDmKg += p.fmKg * dmf;
+        setDm(b, b.remainingDmKg - p.fmKg * dmf);
+        withdraw(b, e.occurredAt, p.fmKg, dmf);
       } else {
         const rest = take(p.feedId, p.fmKg, 'discardedFmKg', e.occurredAt, p.storageId);
         if (rest) warnings.push({ code: 'noBatchForDiscard', feedId: p.feedId, fmKg: rest, at: e.occurredAt });
@@ -423,9 +489,14 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         // Inventur eines Futtermittels mit Stand zählt als Stand (Regel 2): kein Inventurdifferenz-Hinweis
         standAt(b.feedId, e.occurredAt, feedTotal(b.feedId) - b.remainingFmKg + p.fmKg, { kind: 'inventory' });
       } else if (b) {
-        b.inventoryDiffFmKg += p.fmKg - b.remainingFmKg;
-        inventoryLog.push({ at: e.occurredAt, batchId: b.id, feedId: b.feedId, diffFmKg: p.fmKg - b.remainingFmKg });
-        b.remainingFmKg = p.fmKg;
+        // Gezählte Menge in TM: angegeben, bei Ballen mit dem Bezugs-TS, sonst mit dem TS der Charge zu diesem Zeitpunkt
+        const dmf = p.count !== undefined ? b.refDmFraction : dmAt(b, e.occurredAt);
+        const dmKg = p.dmKg >= 0 && p.dmKg !== null && p.dmKg !== undefined ? p.dmKg : p.fmKg * dmf;
+        const beforeFmKg = b.remainingDmKg / dmf;
+        b.inventoryDiffFmKg += p.fmKg - beforeFmKg;
+        b.inventoryDiffDmKg += dmKg - b.remainingDmKg;
+        inventoryLog.push({ at: e.occurredAt, batchId: b.id, feedId: b.feedId, diffFmKg: p.fmKg - beforeFmKg, diffDmKg: dmKg - b.remainingDmKg });
+        setDm(b, dmKg);
       }
     }
   }
@@ -487,9 +558,14 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     return { daysLeft, emptyOn: localDate(asOfMs + daysLeft * DAY_MS) };
   };
 
-  const dmOf = (b) => b.remainingFmKg * (b.dmFraction ?? feeds[b.feedId]?.dmFraction ?? 0);
+  // FM zur Anzeige: Rest-TM mit dem aktuellen TS-Gehalt (der Charge, sonst des Futtermittels). Ohne bekannten TS
+  // bleibt es bei der FM, die TM ist dann 0.
   for (const b of Object.values(batches)) {
-    b.remainingDmKg = dmOf(b);
+    const current = b.dmFraction ?? feeds[b.feedId]?.dmFraction;
+    if (noDm.has(b.id)) {
+      b.remainingDmKg = 0;
+      b.storedDmKg = 0;
+    } else if (current > 0) b.remainingFmKg = b.remainingDmKg / /** @type {number} */ (current);
     b.empty = b.remainingFmKg <= EPS;
   }
 

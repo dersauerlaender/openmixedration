@@ -159,3 +159,40 @@ export function weatherExposedFeeds(stock, master) {
   }
   return out;
 }
+
+/**
+ * Verlauf der TS-Gehalte je Futtermittel aus den Stammdaten-Änderungen (nicht storniert), für TS zu einem Zeitpunkt.
+ * Gibt eine Funktion (feedId, at, fallback) zurück: TS-Gehalt, der zu `at` galt (letzte Änderung bis `at`; vor der
+ * ersten Änderung deren alter Wert, sonst `fallback`).
+ * @param {OmrEvent[]} events
+ * @returns {(feedId:string, at:string, fallback?:number) => number|undefined}
+ */
+export function feedDmTimeline(events) {
+  const voided = voidedIds(events);
+  /** @type {Map<string, {at:string, from?:number, to:number}[]>} */
+  const byFeed = new Map();
+  for (const e of events) {
+    if (e.type !== 'masterdata.changed' || voided.has(e.id) || e.payload?.entity !== 'feed') continue;
+    const c = (e.payload.changes ?? []).find((/** @type {any} */ x) => x.field === 'dmFraction');
+    if (!c || !(c.to > 0)) continue;
+    const list = byFeed.get(e.payload.entityId) ?? byFeed.set(e.payload.entityId, []).get(e.payload.entityId);
+    list?.push({ at: e.occurredAt, from: c.from, to: c.to });
+  }
+  for (const list of byFeed.values()) list.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  return (feedId, at, fallback) => {
+    const list = byFeed.get(feedId);
+    if (!list?.length) return fallback;
+    let value;
+    for (const x of list) { if (x.at <= at) value = x.to; else break; }
+    if (value !== undefined) return value;
+    return list[0].from > 0 ? list[0].from : fallback;
+  };
+}
+
+/**
+ * TS-Gehalt eines Futtermittels zu einem Zeitpunkt (siehe feedDmTimeline).
+ * @param {OmrEvent[]} events @param {string} feedId @param {string} at @param {number} [fallback]
+ */
+export function feedDmAt(events, feedId, at, fallback) {
+  return feedDmTimeline(events)(feedId, at, fallback);
+}

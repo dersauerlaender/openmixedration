@@ -426,3 +426,69 @@ test('batchPrices: eingegebener Preis bleibt, der andere folgt dem aktuellen TS-
   assert.equal(batchPrices({ pricePerTDm: 200 }, undefined).fm, undefined);
   assert.deepEqual(batchPrices({}, { dmFraction: 0.3 }), {});
 });
+
+// Bestand in TM: TS-Änderungen am Futtermittel ändern die TM im Lager nicht, Entnahmen gehen mit ihrem TS ab
+const dmChange = (at, feedId, from, to) => ev(EVENT_TYPES.masterDataChanged, at, { entity: 'feed', entityId: feedId, changes: [{ field: 'dmFraction', from, to }] });
+/** Fütterung mit gespeichertem TS je Futtermittel, TM je Waageneingabe */
+function feedingDm(d, feedId, fmKg, dmFraction, eventId = id()) {
+  return ev(EVENT_TYPES.feedingCompleted, day(d, 7), {
+    items: [{ itemId: `i-${feedId}`, feedId }], feeds: { [feedId]: { name: feedId, dmFraction } },
+    steps: [{ stepId: `s-${feedId}`, kind: 'load', itemId: `i-${feedId}`, readings: [{ id: id(), feedId, fmKg, dmKg: fmKg * dmFraction }] }], totals: {},
+  }, eventId);
+}
+
+test('Bestand in TM: Senkung des TS (Regen) mindert nicht die TM im Silo, Entnahmen mit ihrem TS (Außensilo 07.–16.12.)', () => {
+  const silage = { gras: { id: 'gras', name: 'Grassilage', dmFraction: 0.27 } };
+  const events = [
+    dmChange(day(1, 5), 'gras', undefined, 0.29),
+    stored('b1', 1, 'gras', 'fs1', 380000),
+    ev(EVENT_TYPES.inventoryCounted, day(7, 6), { batchId: 'b1', fmKg: 312303 }),
+    feedingDm(7, 'gras', 2585, 0.29),
+    dmChange(day(9, 6), 'gras', 0.29, 0.28),
+    feedingDm(9, 'gras', 2555, 0.28),
+    dmChange(day(12, 6), 'gras', 0.28, 0.27),
+    feedingDm(12, 'gras', 2780, 0.27),
+  ];
+  const s = computeStock(events, { feeds: silage, storages, asOf: day(13) });
+  const b = s.batches.b1;
+  const dm = 312303 * 0.29 - 2585 * 0.29 - 2555 * 0.28 - 2780 * 0.27;
+  close(b.refDmFraction, 0.29);
+  close(b.storedDmKg, 380000 * 0.29, 1e-6);
+  close(b.remainingDmKg, dm, 1e-6);
+  close(b.fedFmKg, 2585 + 2555 + 2780);
+  close(b.fedDmKg, 2585 * 0.29 + 2555 * 0.28 + 2780 * 0.27, 1e-6);
+  // FM zur Anzeige mit dem aktuellen TS
+  close(b.remainingFmKg, dm / 0.27, 1e-6);
+  close(s.storages.fs1.remainingDmKg, dm, 1e-6);
+  close(s.feeds.gras.remainingDmKg, dm, 1e-6);
+  // Entnahmen für Lagerdichte und Reichweite mit dem TS der Fütterung
+  close(s.withdrawals.fs1.reduce((x, w) => x + w.dmKg, 0), 2585 * 0.29 + 2555 * 0.28 + 2780 * 0.27, 1e-6);
+});
+
+test('Bestand in TM: Inventur mit dmKg gilt in TM, ohne dmKg mit dem TS zum Zeitpunkt der Inventur', () => {
+  const silage = { gras: { id: 'gras', name: 'Grassilage', dmFraction: 0.25 } };
+  const base = [dmChange(day(1, 5), 'gras', undefined, 0.3), stored('b1', 1, 'gras', 'fs1', 100000), dmChange(day(5, 6), 'gras', 0.3, 0.25)];
+  const a = computeStock([...base, ev(EVENT_TYPES.inventoryCounted, day(6), { batchId: 'b1', fmKg: 80000 })], { feeds: silage, storages, asOf: day(7) });
+  close(a.batches.b1.remainingDmKg, 80000 * 0.25, 1e-6);
+  close(a.batches.b1.inventoryDiffDmKg, 80000 * 0.25 - 100000 * 0.3, 1e-6);
+  const c = computeStock([...base, ev(EVENT_TYPES.inventoryCounted, day(6), { batchId: 'b1', fmKg: 90000, dmKg: 27000 })], { feeds: silage, storages, asOf: day(7) });
+  close(c.batches.b1.remainingDmKg, 27000, 1e-6);
+  close(c.batches.b1.remainingFmKg, 27000 / 0.25, 1e-6);
+});
+
+test('Bestand in TM: Charge mit eigenem TS und Verwurf mit dem TS zum Zeitpunkt des Verwurfs', () => {
+  const silage = { gras: { id: 'gras', name: 'Grassilage', dmFraction: 0.25 } };
+  const events = [
+    dmChange(day(1, 5), 'gras', undefined, 0.3),
+    stored('b1', 1, 'gras', 'fs1', 10000),
+    stored('b2', 2, 'gras', 'fs2', 10000, { dmFraction: 0.4 }),
+    dmChange(day(3, 6), 'gras', 0.3, 0.25),
+    ev(EVENT_TYPES.discardRecorded, day(4), { batchId: 'b1', feedId: 'gras', fmKg: 400, reason: 'Schimmel' }),
+  ];
+  const s = computeStock(events, { feeds: silage, storages, asOf: day(5) });
+  close(s.batches.b1.remainingDmKg, 10000 * 0.3 - 400 * 0.25, 1e-6);
+  close(s.batches.b1.discardedDmKg, 100, 1e-6);
+  close(s.batches.b2.refDmFraction, 0.4);
+  close(s.batches.b2.remainingDmKg, 4000, 1e-6);
+  close(s.batches.b2.remainingFmKg, 10000);
+});

@@ -467,6 +467,13 @@ Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehl
 
 Lagerbestände werden nie gespeichert, sondern aus Einlagerungen, Fütterungen, Verwurf und Inventur berechnet.
 
+**Bestand in TM** (Stand 17.12.2026): Führend ist die TM je Charge. Jede Bewegung wird mit dem TS-Gehalt umgerechnet,
+der zu ihrem Zeitpunkt galt: Einlagerung mit dem TS der Charge, sonst des Futtermittels zum Einlagerungszeitpunkt
+(Bezugs-TS der Charge); Fütterung mit ihrem gespeicherten TS (rückwirkende Messung wie in den Auswertungen); Verwurf,
+Umlagerung und Inventur mit dem TS zu ihrem Zeitpunkt (Inventur und Umlagerung auch direkt in TM, Ballen-Inventur mit
+dem Bezugs-TS). Eine TS-Messung oder -Schätzung ändert nie die TM im Bestand, sie gilt nur für Entnahmen ab ihrem
+„gültig ab“; den Bestand korrigieren Inventur bzw. Silomessung. FM des Bestands ist Anzeige: TM ÷ aktueller TS.
+
 **TS-Messung:** per Heißluftfritteuse oder Mikrowelle aus Nass- und Trockengewicht, mit Erinnerung je Futtermittel.
 Jede Fütterung speichert den damals gültigen TS-Wert; eine neue Messung kann nachvollziehbar rückwirkend gelten.
 Festgelegt (Stand 28.11.2026): Verfahren Mikrowelle, Heißluftfritteuse (ca. 100 °C, 20–30 Minuten, ggf.
