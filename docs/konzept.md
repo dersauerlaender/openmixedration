@@ -641,7 +641,10 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   sie bis jetzt. Sonst mindestens bis jetzt, höchstens 7 Tage. Verwurf und Inventurdifferenzen zählen nicht als
   Verbrauch. „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
   aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.
-  Daraus „reicht ca. x Tage“ und „leer am“.
+  Daraus „reicht ca. x Tage“ und „leer am“. Gerechnet wird in TM (Stand 17.12.2026): Bestand TM ÷ Verbrauch TM je Tag
+  (Fütterungen mit ihrem gespeicherten TS, der Plan mit dem aktuellen TS); FM je Tag steht mit dem aktuellen TS-Gehalt,
+  passend zur FM des Bestands. Eine TS-Änderung verschiebt so nicht die Reichweite in Tagen. Verbrauch aus Ständen
+  (Heu, Einstreu) bleibt in FM.
 - Stornierte Einlagerungen, Fütterungen und Einträge zählen nicht. Ein Lagerort mit Bestand lässt sich nicht
   archivieren.
 - Am Ladeschritt lässt sich die Charge wählen, wenn ein Futtermittel mehrere Chargen mit Bestand hat. Standard ist

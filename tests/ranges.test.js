@@ -161,3 +161,35 @@ test('Reichweitensimulation: nötiger Verbrauch, damit es bis zu einem Datum rei
   assert.equal(requiredUse({ remainingFmKg: 3000, perDayFmKg: 0 }, '2026-12-31', asOf).changePercent, null);
   close(requiredUse({ remainingFmKg: 3000, perDayFmKg: 0 }, '2026-12-31', asOf).restAtCurrentFmKg, 3000);
 });
+
+test('Reichweite in TM: Senkung des TS verkürzt die Reichweite nicht, FM je Tag mit aktuellem TS', () => {
+  const silage = { gras: { id: 'gras', name: 'Grassilage', dmFraction: 0.25 } };
+  const dmChange = (at, from, to) => ev(EVENT_TYPES.masterDataChanged, at, { entity: 'feed', entityId: 'gras', changes: [{ field: 'dmFraction', from, to }] });
+  const fed = (d, fmKg, dmFraction) => ev(EVENT_TYPES.feedingCompleted, day(d, 7), {
+    items: [{ itemId: 'i', feedId: 'gras' }], feeds: { gras: { name: 'gras', dmFraction } }, hours: 24,
+    steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), feedId: 'gras', fmKg, dmKg: fmKg * dmFraction }] }], totals: {},
+  });
+  const events = [dmChange(day(1, 5), undefined, 0.3), ev(EVENT_TYPES.batchStored, day(1), { feedId: 'gras', storageId: 'fs1', fmKg: 30000 }),
+    fed(2, 1000, 0.3), fed(3, 1000, 0.3), dmChange(day(3, 12), 0.3, 0.25), fed(4, 1200, 0.25)];
+  const s = computeStock(events, { feeds: silage, storages, asOf: day(5, 7) });
+  const f = s.feeds.gras;
+  const dm = 30000 * 0.3 - 900;
+  close(f.remainingDmKg, dm, 1e-6);
+  close(f.usePerDayDmKg, 900 / 3, 1e-6);
+  close(f.daysLeft, dm / 300, 1e-6);
+  close(f.usePerDayFmKg, 300 / 0.25, 1e-6);
+  close(s.storages.fs1.daysLeft, dm / 300, 1e-6);
+  // Simulation und „Reichen bis“ rechnen mit derselben Reichweite
+  const r = { remainingFmKg: 30000, remainingDmKg: 6000, perDayFmKg: 1000, perDayDmKg: 250 };
+  close(/** @type {number} */ (simulateRange(r, {}, day(1, 0)).daysLeft), 24);
+  close(/** @type {number} */ (requiredUse(r, '2026-11-14', day(1, 23)).restAtCurrentFmKg), 24000 - 12000);
+});
+
+test('Reichweite zusammenfassen: Tage aus der Summe der TM', () => {
+  const feedsRG = { a: { id: 'a', rangeGroup: 'Ballen' }, b: { id: 'b', rangeGroup: 'Ballen' } };
+  const r = (feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg) => ({ feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, basis: 'actual', daysLeft: remainingDmKg / perDayDmKg, emptyOn: null, rationNames: [] });
+  const [c] = combineRanges([r('a', 1000, 400, 100, 40), r('b', 1000, 200, 100, 20)], feedsRG, day(1));
+  close(c.remainingDmKg, 600);
+  close(c.perDayDmKg, 60);
+  close(c.daysLeft, 10);
+});

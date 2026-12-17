@@ -441,18 +441,18 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
             if (kg <= EPS) continue;
             if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt); continue; }
             noteFlow(c.feedId, kg, e.occurredAt);
-            infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName });
+            infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, dmKg: kg * (c.dmFraction ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName });
             const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);
             if (rest) noStock(c.feedId, rest, e.occurredAt, true);
           }
           continue;
         }
-        infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg, until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: p.baleFeeding ? 'bales' : 'feeding', eventId: e.id, label: p.groupName });
+        const dmf = feedingDm(e, feedId);
+        infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg, dmKg: fmKg * (dmf ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: p.baleFeeding ? 'bales' : 'feeding', eventId: e.id, label: p.groupName });
         // Ganze Ballen nach Anzahl sind ein Abgang, der Rest der Fütterung zählt als Futteraufnahme
         noteFlow(feedId, fmKg, e.occurredAt, !!p.bales?.some((/** @type {any} */ x) => x.feedId === feedId));
         // Von Hand gewählte Charge zuerst (bei Verbrauch ohne Futteraufnahme nach dem ersten Stand der offene Ballen), der Rest nach FIFO
         let open = fmKg;
-        const dmf = feedingDm(e, feedId);
         const chosen = batches[p.batches?.[feedId] ?? (levelState[feedId]?.last ? levelState[feedId].openBatchId : undefined)];
         if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) open -= deduct(chosen, open, 'fedFmKg', e.occurredAt, dmf);
         const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, dmf, excluded) : 0;
@@ -461,7 +461,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     } else if (e.type === 'supplement.use') {
       if (!tracked(p.feedId) || !(p.fmKg > EPS)) continue;
       noteFlow(p.feedId, p.fmKg, e.occurredAt);
-      infoOf(p.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: p.fmKg, until: coverUntil, kind: 'supplement', source: p.source, label: p.stationName });
+      infoOf(p.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: p.fmKg, dmKg: p.dmKg ?? 0, until: coverUntil, kind: 'supplement', source: p.source, label: p.stationName });
       // Zuerst aus dem Lager der Zufütterung, ein Rest nach FIFO aus anderen Lagerorten
       const sdm = p.dmKg > 0 ? p.dmKg / p.fmKg : undefined;
       const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId, sdm) : p.fmKg;
@@ -542,7 +542,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     if (!w) return null;
     const capped = (w.end - w.first) / DAY_MS > rangeDays;
     return { entries: w.entries, from: new Date(capped ? w.end - rangeDays * DAY_MS : w.first).toISOString(), to: new Date(w.end).toISOString(),
-      days: w.days, capped, totalFmKg: w.totalFmKg, rangeDays };
+      days: w.days, capped, totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg, rangeDays };
   };
   const perDay = (/** @type {any[]} */ list) => {
     const w = window(list);
@@ -552,6 +552,11 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     const w = window(list);
     return w ? w.totalDmKg / w.days : 0;
   };
+  /**
+   * Reichweite in TM (Bestand und Verbrauch je Tag in TM); ohne TM (TS unbekannt) in FM.
+   * @param {number} remainingFmKg @param {number} useFmKg @param {number} remainingDmKg @param {number} useDmKg
+   */
+  const rangeDm = (remainingFmKg, useFmKg, remainingDmKg, useDmKg) => (useDmKg > EPS ? range(remainingDmKg, useDmKg) : range(remainingFmKg, useFmKg));
   const range = (remaining, use) => {
     if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
     const daysLeft = remaining / use;
@@ -574,28 +579,36 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   for (const storageId of new Set([...Object.keys(storages), ...Object.values(batches).map((b) => b.storageId)])) {
     const list = Object.values(batches).filter((b) => b.storageId === storageId);
     const remainingFmKg = list.reduce((s, b) => s + b.remainingFmKg, 0);
-    const use = perDay(withdrawals[storageId] ?? []);
+    const remainingDmKg = list.reduce((s, b) => s + b.remainingDmKg, 0);
+    const useDm = perDayDm(withdrawals[storageId] ?? []);
+    // FM je Tag zur Anzeige mit dem TS des Bestands (passt zur FM des Bestands), sonst die entnommene FM
+    const use = useDm > EPS && remainingDmKg > EPS ? (useDm * remainingFmKg) / remainingDmKg : perDay(withdrawals[storageId] ?? []);
     byStorage[storageId] = {
-      remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
+      remainingFmKg, remainingDmKg,
       batchIds: list.sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1)).map((b) => b.id),
-      usePerDayFmKg: use, usePerDayDmKg: perDayDm(withdrawals[storageId] ?? []), ...range(remainingFmKg, use),
+      usePerDayFmKg: use, usePerDayDmKg: useDm, ...rangeDm(remainingFmKg, use, remainingDmKg, useDm),
     };
   }
 
-  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, preStockFmKg:number, recentPreStockFmKg:number, usePerDayFmKg:number, useDays:number, daysLeft:number|null, emptyOn:string|null}>} */
+  /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, usePerDayDmKg:number, unbookedFmKg:number, recentUnbookedFmKg:number, preStockFmKg:number, recentPreStockFmKg:number, usePerDayFmKg:number, useDays:number, daysLeft:number|null, emptyOn:string|null}>} */
   const byFeed = {};
   for (const feedId of new Set([...Object.values(batches).map((b) => b.feedId), ...Object.keys(feedInfo)])) {
     const list = Object.values(batches).filter((b) => b.feedId === feedId);
     const remainingFmKg = list.reduce((s, b) => s + b.remainingFmKg, 0);
     const cons = consumption[feedId];
-    const use = cons && cons.use.basis !== 'none' ? (cons.use.restPerDayFmKg ?? 0) + cons.use.fedPerDayFmKg : perDay(feedInfo[feedId]?.consumedFmKg ?? []);
+    const remainingDmKg = list.reduce((s, b) => s + b.remainingDmKg, 0);
+    // Verbrauch je Tag in TM; FM je Tag zur Anzeige mit dem aktuellen TS. Verbrauch aus Ständen (Heu, Einstreu) in FM.
+    const current = feeds[feedId]?.dmFraction;
+    const standUse = cons && cons.use.basis !== 'none' ? (cons.use.restPerDayFmKg ?? 0) + cons.use.fedPerDayFmKg : null;
+    const useDm = standUse !== null ? standUse * (current ?? 0) : perDayDm(feedInfo[feedId]?.consumedFmKg ?? []);
+    const use = standUse !== null ? standUse : useDm > EPS && current > 0 ? useDm / /** @type {number} */ (current) : perDay(feedInfo[feedId]?.consumedFmKg ?? []);
     byFeed[feedId] = {
-      remainingFmKg, remainingDmKg: list.reduce((s, b) => s + b.remainingDmKg, 0),
+      remainingFmKg, remainingDmKg, usePerDayDmKg: useDm,
       unbookedFmKg: feedInfo[feedId]?.unbookedFmKg ?? 0,
       recentUnbookedFmKg: (feedInfo[feedId]?.unbooked ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
       preStockFmKg: feedInfo[feedId]?.preStockFmKg ?? 0,
       recentPreStockFmKg: (feedInfo[feedId]?.preStock ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
-      usePerDayFmKg: use, useDays: useDays(feedInfo[feedId]?.consumedFmKg ?? []), usage: cons ? null : usageOf(feedInfo[feedId]?.consumedFmKg ?? []), ...range(remainingFmKg, use),
+      usePerDayFmKg: use, useDays: useDays(feedInfo[feedId]?.consumedFmKg ?? []), usage: cons ? null : usageOf(feedInfo[feedId]?.consumedFmKg ?? []), ...rangeDm(remainingFmKg, use, remainingDmKg, useDm),
     };
   }
 

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.87.0', date: '2026-12-17', items: [
+    'Reichweite: wird jetzt in Trockenmasse gerechnet (Bestand TM ÷ Verbrauch TM je Tag). Eine TS-Änderung verschiebt die Tage nicht mehr. Der Verbrauch je Tag in FM steht mit dem aktuellen TS-Gehalt; in der Rechnung steht die TM klein darunter.',
+  ] },
   { version: '0.86.0', date: '2026-12-17', items: [
     'Lager: Der Bestand wird jetzt in Trockenmasse geführt. Senkt man den TS-Gehalt (z. B. Regen am Anschnitt), wird das Silo dadurch nicht mehr „leichter“; nur die Entnahmen ab dann rechnen mit dem neuen TS. Die FM im Lager zeigt, was beim aktuellen TS drin ist, und kann sich deshalb mit einer TS-Änderung verschieben.',
   ] },

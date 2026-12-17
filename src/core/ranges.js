@@ -45,7 +45,7 @@ const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feed
  * zusätzlich die übrige Anzahl und der Verbrauch in Ballen je Tag (über das mittlere Ballengewicht).
  * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,
  *   feeds?: Record<string, any>, bales?: ReturnType<typeof import('./bales.js').baleBatchStats>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
- * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, useDays?:number, basis:'actual'|'plan'|'none',
+ * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, perDayDmKg:number, useDays?:number, basis:'actual'|'plan'|'none',
  *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[], bales?: {remainingCount:number, perDay:number, daysPerBale:number|null},
  *   consumption?: {basis:'levels'|'estimate', restPerDayFmKg:number, fedPerDayFmKg:number, from:string|null, to:string|null, lastActual:{restPerDayFmKg:number, from:string, to:string}|null, open:any}}[]}
  */
@@ -113,18 +113,21 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const basis = actual > 0 ? 'actual' : x.planned > 0 ? 'plan' : 'none';
     const consumption = cons && cons.use.basis !== 'none' && actual > 0 ? { basis: cons.use.basis, restPerDayFmKg: cons.use.restPerDayFmKg ?? 0, fedPerDayFmKg: cons.use.fedPerDayFmKg, from: cons.use.from, to: cons.use.to, lastActual: cons.lastActual, open: cons.open } : undefined;
     const perDayFmKg = basis === 'actual' ? actual : x.planned;
+    // Reichweite in TM: tatsächlicher Verbrauch in TM, Plan mit dem aktuellen TS (wie die Ration rechnet)
+    const remainingDmKg = s?.remainingDmKg ?? 0;
+    const perDayDmKg = basis === 'actual' ? s?.usePerDayDmKg ?? 0 : x.planned * (feeds[feedId]?.dmFraction ?? 0);
     const startsOn = basis === 'plan' ? x.startsOn : undefined;
     let daysLeft = null;
     let emptyOn = null;
     if (perDayFmKg > 0) {
-      daysLeft = remainingFmKg / perDayFmKg;
+      daysLeft = perDayDmKg > 0 ? remainingDmKg / perDayDmKg : remainingFmKg / perDayFmKg;
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
       emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
     }
     const b = baleInfo[feedId];
     const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
     const baleRange = b ? { remainingCount: b.remainingCount, perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } : undefined;
-    return { feedId, remainingFmKg, remainingDmKg: s?.remainingDmKg ?? 0, perDayFmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}), ...(consumption ? { consumption } : {}) };
+    return { feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}), ...(consumption ? { consumption } : {}) };
   });
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }
@@ -161,11 +164,13 @@ export function combineRanges(ranges, feeds, asOf) {
     const basis = actual.length ? 'actual' : plans.length ? 'plan' : 'none';
     const perDayFmKg = basis === 'actual' ? sum(actual.map((m) => m.perDayFmKg)) : basis === 'plan' ? plans[0].perDayFmKg : 0;
     const startsOn = basis === 'plan' ? plans[0].startsOn : undefined;
+    const perDayDmKg = basis === 'actual' ? sum(actual.map((m) => m.perDayDmKg ?? 0)) : basis === 'plan' ? plans[0].perDayDmKg ?? 0 : 0;
     const remainingFmKg = sum(members.map((m) => m.remainingFmKg));
+    const remainingDmKg = sum(members.map((m) => m.remainingDmKg));
     let daysLeft = null;
     let emptyOn = null;
     if (perDayFmKg > 0) {
-      daysLeft = remainingFmKg / perDayFmKg;
+      daysLeft = perDayDmKg > 0 ? remainingDmKg / perDayDmKg : remainingFmKg / perDayFmKg;
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
       emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
     }
@@ -173,7 +178,7 @@ export function combineRanges(ranges, feeds, asOf) {
     const balesPerDay = sum((basis === 'actual' ? actual : plans.slice(0, 1)).map((m) => m.bales?.perDay ?? 0));
     out.push({
       feedId: `@range:${g}`, name: g, members,
-      remainingFmKg, remainingDmKg: sum(members.map((m) => m.remainingDmKg)), perDayFmKg, basis, daysLeft, emptyOn, startsOn,
+      remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, basis, daysLeft, emptyOn, startsOn,
       ...(basis === 'actual' ? { useDays: Math.max(...actual.map((m) => m.useDays ?? 0)) } : {}),
       rationNames: [...new Set(members.flatMap((m) => m.rationNames))],
       ...(withBales.length ? { bales: { remainingCount: sum(withBales.map((m) => m.bales?.remainingCount ?? 0)), perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } } : {}),
@@ -182,19 +187,27 @@ export function combineRanges(ranges, feeds, asOf) {
   return out.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }
 
+/**
+ * Bestand in FM beim TS des Verbrauchs: Rest-TM × FM je Tag ÷ TM je Tag. So rechnen Simulation und „Reichen bis“ in FM
+ * mit derselben Reichweite wie in TM; ohne TM der Bestand in FM.
+ * @param {{remainingFmKg:number, remainingDmKg?:number, perDayFmKg:number, perDayDmKg?:number}} r
+ */
+const usableFmKg = (r) => ((r.perDayDmKg ?? 0) > 1e-9 && r.perDayFmKg > 1e-9 && r.remainingDmKg !== undefined
+  ? (r.remainingDmKg * r.perDayFmKg) / /** @type {number} */ (r.perDayDmKg) : r.remainingFmKg);
+
 /** Ab wann verbraucht wird: jetzt, bei einer künftigen Ration ab ihrem Start @param {{startsOn?:string}} r @param {string} asOf */
 const useStartMs = (r, asOf) => Math.max(Date.parse(asOf), r.startsOn ? berlinDayStart(r.startsOn) : -Infinity);
 
 /**
  * Reichweitensimulation: Wie lange reicht der Bestand, wenn der Verbrauch je Tag um percent % und zusätzlich um
  * kgPerDay kg geändert wird?
- * @param {{remainingFmKg:number, perDayFmKg:number, startsOn?:string}} r
+ * @param {{remainingFmKg:number, remainingDmKg?:number, perDayFmKg:number, perDayDmKg?:number, startsOn?:string}} r
  * @param {{percent?:number, kgPerDay?:number}} change @param {string} asOf
  */
 export function simulateRange(r, change, asOf) {
   const perDayFmKg = Math.max(0, r.perDayFmKg * (1 + (change.percent ?? 0) / 100) + (change.kgPerDay ?? 0));
   const changeKg = perDayFmKg - r.perDayFmKg;
-  const daysLeft = perDayFmKg > 1e-9 ? r.remainingFmKg / perDayFmKg : null;
+  const daysLeft = perDayFmKg > 1e-9 ? usableFmKg(r) / perDayFmKg : null;
   return {
     perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null, daysLeft,
     emptyOn: daysLeft === null ? null : localDate(useStartMs(r, asOf) + daysLeft * DAY_MS),
@@ -205,12 +218,13 @@ export function simulateRange(r, change, asOf) {
  * Welcher Verbrauch je Tag ist nötig (oder möglich), damit der Bestand bis zum Beginn des Tages `date` reicht?
  * restAtCurrentFmKg: Bestand an diesem Tag bei unverändertem Verbrauch (positiv = übrig, negativ = fehlt).
  * null, wenn der Tag nicht nach dem Verbrauchsbeginn liegt.
- * @param {{remainingFmKg:number, perDayFmKg:number, startsOn?:string}} r @param {string} date YYYY-MM-DD @param {string} asOf
+ * @param {{remainingFmKg:number, remainingDmKg?:number, perDayFmKg:number, perDayDmKg?:number, startsOn?:string}} r @param {string} date YYYY-MM-DD @param {string} asOf
  */
 export function requiredUse(r, date, asOf) {
   const days = (berlinDayStart(date) - useStartMs(r, asOf)) / DAY_MS;
   if (!(days > 1e-9)) return null;
-  const perDayFmKg = r.remainingFmKg / days;
+  const remainingFmKg = usableFmKg(r);
+  const perDayFmKg = remainingFmKg / days;
   const changeKg = perDayFmKg - r.perDayFmKg;
-  return { days, perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null, restAtCurrentFmKg: r.remainingFmKg - r.perDayFmKg * days };
+  return { days, perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null, restAtCurrentFmKg: remainingFmKg - r.perDayFmKg * days };
 }
