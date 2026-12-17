@@ -685,7 +685,7 @@ Zeitraum und eine Hauptgruppe (Fütterungen mit Mischwagen; Ballen nach Bedarf z
 Tag vorgelegt bzw. gefressen (nach Futterresten, erst bekannt nach der nächsten Fütterung der Gruppe), FM und TM
 gesamt, Abweichung FM/TM, Beladegenauigkeit (mittlerer Betrag der Abweichung je Futtermittel), Beladedauer (Start
 bis letzte Schaufel), Dauer bis zum Speichern, Tierzahl, Futterreste, je Futtermittel FM, Abweichung, TS-Gehalt,
-Bestand am Tagesende bzw. nach der Fütterung und Schaufelwerte (volle Schaufel Ø, schwerste Schaufel, Zeit je Schaufel Ø,
+Bestand am Tagesende bzw. nach der Fütterung (in TM sowie in FM beim aktuellen TS) und Schaufelwerte (volle Schaufel Ø, schwerste Schaufel, Zeit je Schaufel Ø,
 Anzahl; je Tag: volle Schaufel und Zeit über alle Schaufeln des Tages gewichtet, schwerste als Höchstwert, Anzahl als
 Summe). Je Tag: Mengen als Summe, Abweichungen gewichtet (Σ Ist ÷ Σ Soll − 1),
 TM je Tier über die Tiertage, sonst Mittelwert. Höchstens zwei Einheiten; je Einheit ein eigenes Feld mit

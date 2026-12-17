@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.91.0', date: '2026-12-17', items: [
+    'Freie Analyse: neue Kennzahl „Bestand TM je Futtermittel“. Der Verlauf in TM ändert sich nicht mit dem TS-Gehalt; „Bestand FM je Futtermittel“ zeigt den Bestand beim aktuellen TS.',
+  ] },
   { version: '0.90.0', date: '2026-12-17', items: [
     'Futterkosten: werden jetzt über die Trockenmasse gerechnet (Preis je t FM geteilt durch den TS bei der Einlagerung). Wasser am nassen Anschnitt kostet damit nichts extra, und eine TS-Änderung verschiebt keine früheren Kosten mehr. Bei Silage mit geänderten TS-Werten können sich die Kosten dadurch leicht ändern.',
   ] },

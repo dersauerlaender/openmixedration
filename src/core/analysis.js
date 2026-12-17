@@ -33,7 +33,8 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'feedFm', label: 'FM je Futtermittel', unit: 'kg', agg: 'sum', needsFeed: true },
   { key: 'feedDeviation', label: 'Abweichung je Futtermittel', unit: 'share', agg: 'ratio', needsFeed: true },
   { key: 'feedDmFraction', label: 'TS-Gehalt je Futtermittel', unit: 'share', agg: 'mean', needsFeed: true },
-  { key: 'stockFm', label: 'Bestand je Futtermittel', unit: 'kg', agg: 'last', needsFeed: true },
+  { key: 'stockFm', label: 'Bestand FM je Futtermittel (beim aktuellen TS)', unit: 'kg', agg: 'last', needsFeed: true },
+  { key: 'stockDm', label: 'Bestand TM je Futtermittel', unit: 'kg', agg: 'last', needsFeed: true },
   { key: 'scoopFullKg', label: 'Volle Schaufel je Futtermittel (Ø)', unit: 'kg', agg: 'weighted', needsFeed: true },
   { key: 'scoopMaxKg', label: 'Schwerste Schaufel je Futtermittel', unit: 'kg', agg: 'max', needsFeed: true },
   { key: 'scoopMinutes', label: 'Zeit je Schaufel je Futtermittel (Ø)', unit: 'min', agg: 'weighted', needsFeed: true },
@@ -205,7 +206,7 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
     ? feedings.map((f) => ({ at: f.occurredAt, date: localDate(Date.parse(f.occurredAt)), feedingId: f.event.id }))
     : days(from, to).map((d) => ({ at: endOfLocalDay(d), date: d }));
   // Bestand: einmal je Zeitpunkt rechnen, für alle Futtermittel
-  const stocks = series.some((s) => s.metric === 'stockFm') ? x.map((p) => stockAt(p.at)) : [];
+  const stocks = series.some((s) => s.metric === 'stockFm' || s.metric === 'stockDm') ? x.map((p) => stockAt(p.at)) : [];
   // Futterkosten: einmal für den Zeitraum rechnen
   const costs = series.some((s) => s.metric.startsWith('cost'))
     ? feedCosts(events, { from, to, feeds, storages, asOf: asOf ?? endOfLocalDay(to) }).byFeeding : undefined;
@@ -224,6 +225,7 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
       let values;
       if (m.daily) values = x.map((p) => dailyValue(m.key, milkDays?.get(p.date), groupId, groups));
       else if (m.key === 'stockFm') values = stocks.map((st) => st.feeds[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);
+      else if (m.key === 'stockDm') values = stocks.map((st) => st.feeds[/** @type {string} */ (s.feedId)]?.remainingDmKg ?? 0);
       else if (granularity === 'feeding') values = feedings.map((f) => feedingValue(m.key, f, ctx).value);
       else values = x.map((p) => aggregate(m.agg, feedings.filter((f) => localDate(Date.parse(f.occurredAt)) === p.date).map((f) => feedingValue(m.key, f, ctx))));
       return { metric: m.key, feedId: s.feedId, label: m.needsFeed ? `${m.label}: ${feedName(/** @type {string} */ (s.feedId))}` : m.label, unit: m.unit,

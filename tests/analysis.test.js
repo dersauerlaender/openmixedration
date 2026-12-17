@@ -201,3 +201,14 @@ test('Futterkosten als Werte: je Fütterung und je Tag, je Tier und Tag über di
   // ohne Preise: kein Wert (nicht 0 €)
   assert.equal(analysisSeries(events, { ...base, granularity: 'feeding' }).series[0].values[0], null);
 });
+
+test('analysisSeries: Bestand TM je Futtermittel am Tagesende, unabhängig vom aktuellen TS', () => {
+  const store = ev(EVENT_TYPES.batchStored, '2026-11-19T10:00:00.000Z', { feedId: 'gras', storageId: 's1', fmKg: 100000 });
+  const dmSet = ev(EVENT_TYPES.masterDataChanged, '2026-11-19T09:00:00.000Z', { entity: 'feed', entityId: 'gras', changes: [{ field: 'dmFraction', to: 0.3 }] });
+  // Heute gilt TS 25 %: der TM-Bestand am 19.11. bleibt 30 t, die FM-Reihe zeigt den Bestand beim aktuellen TS
+  const feeds = { gras: { id: 'gras', name: 'Gras', dmFraction: 0.25 } };
+  const r = analysisSeries([dmSet, store], { from: '2026-11-19', to: '2026-11-19', granularity: 'day', series: [{ metric: 'stockDm', feedId: 'gras' }, { metric: 'stockFm', feedId: 'gras' }], feeds, storages: { s1: { id: 's1', name: 'Silo' } } });
+  close(/** @type {number} */ (r.series[0].values[0]), 30000);
+  close(/** @type {number} */ (r.series[1].values[0]), 120000);
+  assert.ok(ANALYSIS_METRICS.some((m) => m.key === 'stockDm'));
+});
