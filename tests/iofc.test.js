@@ -1,7 +1,7 @@
 // IOFC: Milcherlös − Futterkosten je laktierender Gruppe und für die ganze Herde
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, iofc, iofcByDay, analysisSeries, validateAnalysis } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, iofc, iofcByDay, iofcTable, analysisSeries, validateAnalysis, masterDataChange } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -133,4 +133,76 @@ test('Freie Analyse: Milch und IOFC je Tag, nur je Tag wählbar', () => {
   // Auswahl
   assert.deepEqual(validateAnalysis([{ metric: 'milkPerCowDay' }], 'day'), []);
   assert.match(validateAnalysis([{ metric: 'iofcHerd' }], 'feeding').join(), /nur je Tag/);
+});
+
+test('Aufteilung Mischration/Zufütterung, Summe aller laktierenden und Tabelle je Kuh, je Tag, je 100 kg', () => {
+  const events = [...base, milk(3, 4, { totalKg: 3000 }), price('2026-11', 40)];
+  const r = iofc(events, opts);
+  // a: Mischration Gras 1000 kg FM (40 €, 300 kg TM) + Lockfutter 100 kg FM (10 €, 88 kg TM), keine Zufütterung
+  close(r.groups.a.mixEur, 50);
+  close(r.groups.a.supplementEur, 0);
+  close(r.groups.a.mixDmKg, 388);
+  close(r.groups.b.mixDmKg, 150);
+  const l = /** @type {any} */ (r.lactating);
+  close(l.milkKg, 4500);
+  close(l.revenueEur, 1800);
+  close(l.feedEur, 70);
+  close(l.iofcEur, 1730);
+  assert.equal(l.cowDays, 5 * 60);
+  assert.equal(l.days, 5);
+  assert.equal(l.milkDays, 3);
+  close(l.perCowDayEur, 1730 / 300);
+  assert.equal(l.carried, true);
+  const t = Object.fromEntries(iofcTable(l, r.herd).map((x) => [x.key, x]));
+  assert.equal(t.cows.perCow, 1);
+  close(t.cows.perDay, 60);
+  assert.equal(t.cows.per100, null);
+  close(t.milk.perCow, 15);
+  close(t.milk.perDay, 900);
+  assert.equal(t.milk.per100, null);
+  close(t.mixDm.perCow, 538 / 300);
+  close(t.mixDm.per100, 538 / 45);
+  close(t.revenue.per100, 40);
+  close(t.mixCost.perDay, 14);
+  close(t.iofc.per100, 1730 / 45);
+  // Herde: 1800 − (82 + 50 + 4)
+  close(t.herdIofc.perDay, 1664 / 5);
+  close(t.herdIofc.perCow, 1664 / 300);
+  close(t.herdIofc.per100, 1664 / 45);
+  // Ohne Milch: je 100 kg und IOFC null statt Division durch 0
+  const none = iofc(base, opts);
+  const tn = Object.fromEntries(iofcTable(/** @type {any} */ (none.lactating)).map((x) => [x.key, x]));
+  assert.equal(tn.mixCost.per100, null);
+  assert.equal(tn.iofc.perCow, null);
+  assert.equal(tn.herdIofc, undefined);
+  close(tn.mixCost.perDay, 14);
+  // ohne laktierende Gruppe kein Wert
+  assert.equal(iofc(base, { ...opts, groups: { j: { id: 'j' } } }).lactating, null);
+});
+
+test('Zufütterung von Hand: eigene Kosten und TM, nicht in der Mischration', () => {
+  const md = (entity, before, after, at) => ev(EVENT_TYPES.masterDataChanged, at, masterDataChange({ entity, before, after }));
+  const kf = { id: 'kf', name: 'Kraftfutter', dmFraction: 0.88 };
+  const ration = {
+    id: 'r', groupId: 'a', name: 'A', validFrom: '2026-10-01', refusalAllowance: 0, coGroups: [],
+    items: [{ kind: 'feed', id: 'i-gras', feedId: 'gras', amount: { value: 40, basis: 'fm', per: 'animal' } }],
+    sequence: { free: false, timing: false, steps: [{ kind: 'load', id: 's1', itemId: 'i-gras', quantity: { type: 'fixed' } }] },
+    supplements: [{ id: 'z', groupId: 'a', feedId: 'kf', mode: 'manual', amount: { value: 2, basis: 'fm', per: 'animal' } }],
+  };
+  const events = [
+    md('feed', undefined, kf, '2026-10-01T08:00:00.000Z'), md('feed', undefined, feeds.gras, '2026-10-01T08:00:00.000Z'),
+    md('feedGroup', undefined, { id: 'a', name: 'A', animalCount: 10, lactating: true }, '2026-10-01T08:00:00.000Z'),
+    md('ration', undefined, ration, '2026-10-31T23:00:00.000Z'),
+    ev(EVENT_TYPES.batchStored, '2026-10-30T08:00:00.000Z', { feedId: 'kf', storageId: 'fs1', fmKg: 5000, pricePerT: 400 }, 'k1'),
+    stored('b1', 1, 'gras', 20000, 40), feeding(1, 'a', 10, { gras: 400 }),
+    milk(1, 2, { totalKg: 600 }), price('2026-11', 50),
+  ];
+  const r = iofc(events, { ...opts, feeds: { ...feeds, kf }, groups: { a: { id: 'a', lactating: true } }, from: ymd(1), to: ymd(2), today: ymd(2), asOf: day(2, 23) });
+  const a = r.groups.a;
+  // Zufütterung: 2 kg × 10 Tiere × 2 Tage × 0,40 €/kg = 16 €, 40 kg FM × 0,88 TM
+  close(a.supplementEur, 16);
+  close(a.supplementDmKg, 35.2);
+  close(a.mixEur, 16);
+  close(a.mixDmKg, 120);
+  close(a.feedEur, a.mixEur + a.supplementEur);
 });

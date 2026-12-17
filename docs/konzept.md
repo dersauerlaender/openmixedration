@@ -790,6 +790,14 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   haben nur Futterkosten, Weide ohne Preis. Ohne Milch oder ohne Milchpreis kein IOFC (Hinweis mit Knopf). Hinweise: Milchmenge
   fortgeschrieben (vorläufig), Milchpreis vorläufig, geschätzte Futterpreise, Milch nur für einen Teil der Tage. Mit Gruppenfilter nur diese
   Gruppe, kein IOFC der Herde.
+- **IOFC-Tabelle** (Stand 17.12.2026, Vorbild Lely „Marge pro Kuh“): für „alle laktierenden“ (Summe der laktierenden Gruppen)
+  oder eine laktierende Gruppe. Futter getrennt nach **Mischration** (Fütterungen aus dem Mischwagen, inkl. Anteil gemeinsamer
+  Vorlagen) und **Zufütterung** (Station, Roboter, von Hand), je mit vorgelegter TM und Kosten; Weide ohne Preis und nicht in der
+  TM. Spalten: **je Kuh und Tag** (÷ Tiertage), **je Tag** (÷ Tage im Zeitraum bis heute), **je 100 kg Milch** (÷ Milch × 100,
+  ohne Milch kein Wert). Zeilen: laktierende Kühe (je Kuh 1, je Tag Ø Tierzahl), Milch, TM Mischration, TM Zufütterung,
+  Milcherlös, Kosten Mischration, Kosten Zufütterung, IOFC. Bei „alle laktierenden“ zusätzlich **IOFC Herde** über Tiertage,
+  Tage und Milch der laktierenden Gruppen. Verlauf: IOFC je Kuh und Tag je Tag im gewählten Zeitraum, ohne Milch oder Preis
+  eine Lücke, vorläufige Tage markiert.
 - Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.
 
 

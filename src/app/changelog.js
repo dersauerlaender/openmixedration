@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.92.0', date: '2026-12-17', items: [
+    'IOFC: Futterkosten und vorgelegte TM werden jetzt getrennt nach Mischration und Zufütterung gerechnet, auch für alle laktierenden Gruppen zusammen – Grundlage für die neue IOFC-Tabelle in der Auswertung (folgt).',
+  ] },
   { version: '0.91.1', date: '2026-12-17', items: [
     'Lager, Charge: Eingelagert, Gefüttert, Verwurf und Inventurdifferenz zeigen die TM klein dahinter; beim TS-Gehalt steht der TS bei der Einlagerung, wenn er vom aktuellen abweicht. Der umgerechnete Preis (FM ↔ TM) nutzt diesen TS, passend zu den Futterkosten.',
   ] },
