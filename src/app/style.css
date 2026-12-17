@@ -568,6 +568,18 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .spark-avg { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .spark-dot { fill: var(--accent); }
 .spark-prov { stroke-dasharray: 5 4; opacity: .7; }
+.spark-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.spark-tick { font-size: 11px; fill: var(--muted); text-anchor: end; dominant-baseline: middle; }
+.iofc-wrap { overflow-x: auto; }
+table.iofc { font-size: 13.5px; width: 100%; table-layout: fixed; }
+table.iofc th:first-child { width: 38%; }
+table.iofc th { font-size: 12px; line-height: 1.2; white-space: normal; vertical-align: bottom; }
+table.iofc td { white-space: nowrap; hyphens: none; }
+table.iofc td:first-child { white-space: normal; overflow-wrap: normal; word-break: normal; -webkit-hyphens: none; }
+table.iofc td.num { padding-left: 6px; }
+table.iofc tr.sub td { font-size: 13px; color: var(--muted); border-bottom: none; padding-top: 2px; padding-bottom: 2px; }
+table.iofc tr.sub td:first-child { padding-left: 12px; white-space: normal; overflow-wrap: normal; word-break: normal; }
+table.iofc .iofc-toggle { font: inherit; color: inherit; text-decoration: none; padding: 0; display: inline; text-align: left; min-height: 0; }
 .spark-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .mini-row .num { white-space: nowrap; }
 .history.compact .history-row { padding: 8px 0; }

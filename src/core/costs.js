@@ -32,6 +32,7 @@ import { fmToDm } from './units.js';
  * @typedef {Object} GroupSplit
  * @property {number} mixEur @property {number} supplementEur
  * @property {number} mixDmKg @property {number} supplementDmKg TM der Abbuchung (Charge), sonst FM × TS des Futtermittels
+ * @property {Record<string, number>} mixDmByFeed TM Mischration je Futtermittel
  */
 
 /**
@@ -120,8 +121,8 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
       const day = dayOf(d);
       day.totalEur += e;
       day.byGroup[x.groupId] = (day.byGroup[x.groupId] ?? 0) + e;
-      const sp = (day.split[x.groupId] ??= { mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0 });
-      if (c.kind === 'supplement') { sp.supplementEur += e; sp.supplementDmKg += dm * x.share; } else { sp.mixEur += e; sp.mixDmKg += dm * x.share; }
+      const sp = (day.split[x.groupId] ??= { mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: {} });
+      if (c.kind === 'supplement') { sp.supplementEur += e; sp.supplementDmKg += dm * x.share; } else { sp.mixEur += e; sp.mixDmKg += dm * x.share; sp.mixDmByFeed[c.feedId] = (sp.mixDmByFeed[c.feedId] ?? 0) + dm * x.share; }
       if (c.kind === 'supplement') out.supplementEur += e; else out.feedingEur += e;
       if (!priced) out.unpriced[c.feedId] = (out.unpriced[c.feedId] ?? 0) + kg;
       else if (estimated) out.estimated[c.feedId] = (out.estimated[c.feedId] ?? 0) + kg;

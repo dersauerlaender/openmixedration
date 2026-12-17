@@ -1310,6 +1310,7 @@ function handle(el) {
     case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
     case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'report-iofc-group': return update(() => { state.report.iofcGroup = el.dataset.value || undefined; });
+    case 'report-iofc-feeds': return update(() => { state.report.iofcFeeds = !state.report.iofcFeeds; });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
     case 'toggle-empty': return update(() => { state.showEmptyBatches = !state.showEmptyBatches; });
     case 'new-storage': return update(() => openView({ kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
@@ -2447,7 +2448,7 @@ function renderTab() {
     const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed, grades: limits().grades, asOf: now(), storages: state.master.storage });
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     const iofcResult = iofc(state.events, { from: rp.from, to: rp.to, feeds: state.master.feed, storages: state.master.storage, groups: state.master.feedGroup, asOf: now(), today: todayLocal() });
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup });
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();

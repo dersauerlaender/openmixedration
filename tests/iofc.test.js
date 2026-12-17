@@ -143,6 +143,8 @@ test('Aufteilung Mischration/Zufütterung, Summe aller laktierenden und Tabelle 
   close(r.groups.a.supplementEur, 0);
   close(r.groups.a.mixDmKg, 388);
   close(r.groups.b.mixDmKg, 150);
+  close(r.groups.a.mixDmByFeed.gras, 300);
+  close(r.groups.a.mixDmByFeed.lock, 88);
   const l = /** @type {any} */ (r.lactating);
   close(l.milkKg, 4500);
   close(l.revenueEur, 1800);
@@ -162,6 +164,10 @@ test('Aufteilung Mischration/Zufütterung, Summe aller laktierenden und Tabelle 
   assert.equal(t.milk.per100, null);
   close(t.mixDm.perCow, 538 / 300);
   close(t.mixDm.per100, 538 / 45);
+  // aufklappbar: TM Mischration je Futtermittel, nach Menge absteigend, direkt nach mixDm
+  const keys = iofcTable(l).map((x) => x.key + (x.feedId ? `:${x.feedId}` : ''));
+  assert.deepEqual(keys.slice(2, 5), ['mixDm', 'mixDmFeed:gras', 'mixDmFeed:lock']);
+  close(/** @type {number} */ (iofcTable(l)[3].perCow), 450 / 300);
   close(t.revenue.per100, 40);
   close(t.mixCost.perDay, 14);
   close(t.iofc.per100, 1730 / 45);

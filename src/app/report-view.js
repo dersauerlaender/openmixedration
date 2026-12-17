@@ -23,7 +23,7 @@ const weekday = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', da
 
 /**
  * @param {Report} r
- * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string}} ui
+ * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean}} ui
  */
 export function renderReport(r, ui) {
   const controls = `
@@ -156,15 +156,28 @@ export function renderReport(r, ui) {
     ioG.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
     ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.milkDays > 0 && g.milkDays < g.days).map(([gid, g]) => `${gName(gid)}: Milch nur für ${g.milkDays} von ${g.days} Tagen.`),
   ].filter(Boolean) : [];
-  const num2 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const num1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const cell = (/** @type {number|null} */ x, f = num2) => `<td class="num">${x === null ? '–' : f.format(x)}</td>`;
-  const ROWS = /** @type {Record<string, {label:string, cls?:string}>} */ ({
-    cows: { label: 'Laktierende Kühe' }, milk: { label: 'Milch (kg)' },
-    mixDm: { label: 'TM Mischration (kg)' }, supplementDm: { label: 'TM Zufütterung (kg)' },
-    revenue: { label: 'Milcherlös (€)', cls: 'gap' }, mixCost: { label: 'Kosten Mischration (€)' }, supplementCost: { label: 'Kosten Zufütterung (€)' },
-    iofc: { label: 'IOFC (€)', cls: 'gap total' }, herdIofc: { label: 'IOFC Herde (€)<br><span class="muted small">inkl. Jungvieh, Trockensteher, Verbrauch, Verwurf</span>' },
+  const nf = (/** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const N0 = nf(0), N1 = nf(1), N2 = nf(2);
+  const cell = (/** @type {number|null} */ x, /** @type {Intl.NumberFormat} */ f) => `<td class="num">${x === null ? '–' : f.format(x)}</td>`;
+  const feedsOpen = !!ui.iofcFeeds;
+  /** Bezeichnung, Einheit, Zahlenformat je Spalte (je Kuh, je Tag, je 100 kg) */
+  const ROWS = /** @type {Record<string, {label:string, unit:string, f:Intl.NumberFormat[], cls?:string}>} */ ({
+    cows: { label: 'Kühe', unit: '', f: [N0, N1, N1] },
+    milk: { label: 'Milch', unit: 'kg', f: [N1, N0, N1] },
+    mixDm: { label: `<button class="link iofc-toggle" data-action="report-iofc-feeds">${feedsOpen ? '▾' : '▸'} TM Mischration</button>`, unit: 'kg', f: [N1, N0, N1] },
+    mixDmFeed: { label: '', unit: '', f: [N2, N0, N1], cls: 'sub' },
+    supplementDm: { label: 'TM Zufütterung', unit: 'kg', f: [N1, N0, N1] },
+    revenue: { label: 'Milcherlös', unit: '€', f: [N2, N2, N2], cls: 'gap' },
+    mixCost: { label: 'Mischration', unit: '€', f: [N2, N2, N2] },
+    supplementCost: { label: 'Zufütterung', unit: '€', f: [N2, N2, N2] },
+    iofc: { label: 'IOFC', unit: '€', f: [N2, N2, N2], cls: 'gap total' },
+    herdIofc: { label: 'IOFC Herde', unit: '€', f: [N2, N2, N2], cls: 'gap' },
   });
+  const ioLabel = (/** @type {import('../core/milk.js').IofcRow} */ x) => {
+    const d = ROWS[x.key];
+    const name = x.key === 'mixDmFeed' ? esc(ui.feedNames?.[/** @type {string} */ (x.feedId)] ?? x.feedId ?? '') : d.label;
+    return `${name}${d.unit ? `&nbsp;<span class="muted small">${d.unit}</span>` : ''}`;
+  };
   const ioRows = ioG ? iofcTable(ioG, !ioSel && io ? io.herd : undefined) : [];
   const ioLact = io ? Object.keys(io.groups) : [];
   const ioChips = !r.groupId && ioLact.length > 1 ? `<div class="chip-row">
@@ -179,12 +192,15 @@ export function renderReport(r, ui) {
       ${!ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
         : ioG.iofcEur === null ? '<p class="muted">Für die Milch fehlt der Milchpreis.</p><button class="secondary" data-action="open-milk">Milchpreis eintragen</button>' : `
       ${ioChart}
-      <table class="summary compact iofc">
-        <thead><tr><th></th><th class="num">je Kuh und Tag</th><th class="num">${ioSel ? 'Gruppe' : 'Betrieb'} je Tag</th><th class="num">je 100 kg Milch</th></tr></thead>
-        <tbody>${ioRows.map((x) => `<tr class="${ROWS[x.key].cls ?? ''}${x.key === 'herdIofc' ? ' gap' : ''}"><td>${ROWS[x.key].label}</td>${x.key === 'cows' ? `<td class="num">${x.perCow === null ? "–" : "1"}</td>${cell(x.perDay, num1)}<td class="num">–</td>` : `${cell(x.perCow)}${cell(x.perDay)}${cell(x.per100)}`}</tr>`).join('')}</tbody>
-      </table>
+      <div class="iofc-wrap"><table class="summary compact iofc">
+        <thead><tr><th></th><th class="num">je Kuh und Tag</th><th class="num">${ioSel ? 'Gruppe' : 'Betrieb'} je Tag</th><th class="num">je 100&nbsp;kg Milch</th></tr></thead>
+        <tbody>${ioRows.filter((x) => x.key !== 'mixDmFeed' || feedsOpen).map((x) => {
+          const d = ROWS[x.key];
+          return `<tr class="${d.cls ?? ''}"><td>${ioLabel(x)}</td>${cell(x.perCow, d.f[0])}${cell(x.perDay, d.f[1])}${cell(x.per100, d.f[2])}</tr>`;
+        }).join('')}</tbody>
+      </table></div>
       ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}
-      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Je Tag über ${ioG.days} Tage bis heute, je Kuh über die Tiertage.</p>`}
+      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Je Tag über ${ioG.days} Tage bis heute, je Kuh über die Tiertage.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
     </section>` : '';
 
   // Außerhalb des Mischwagens: Zufütterung und Weide
@@ -254,9 +270,11 @@ function iofcChart(series) {
   const pts = series.map((p, i) => ({ i, y: p.perCowDayEur, prov: p.provisional })).filter((p) => p.y !== null);
   if (pts.length < 2) return '';
   const ys = pts.map((p) => /** @type {number} */ (p.y));
-  let lo = Math.min(0, ...ys), hi = Math.max(...ys);
-  if (hi - lo < 1) hi = lo + 1;
-  const W = 300, H = 80, n = Math.max(1, series.length - 1);
+  // y-Achse auf den Wertebereich, mit etwas Rand
+  const min = Math.min(...ys), max = Math.max(...ys);
+  const pad = Math.max((max - min) * 0.15, 0.25);
+  const lo = min - pad, hi = max + pad;
+  const W = 300, H = 90, n = Math.max(1, series.length - 1);
   const x = (/** @type {number} */ i) => ((i / n) * W).toFixed(1);
   const y = (/** @type {number} */ v) => (H - ((v - lo) / (hi - lo)) * H).toFixed(1);
   // Abschnitte zwischen benachbarten Tagen mit Wert; vorläufig, wenn einer der beiden Tage vorläufig ist
@@ -274,11 +292,13 @@ function iofcChart(series) {
   const euro = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   const lastPt = pts[pts.length - 1];
+  const ticks = [max, (min + max) / 2, min];
   return `<p class="row-sub">€ je Kuh und Tag im Zeitraum</p>
-    <svg class="spark" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf IOFC je Kuh und Tag">
-      ${lo < 0 ? `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="spark-avg"/>` : ''}
+    <svg class="spark iofc-chart" viewBox="-36 -8 ${W + 42} ${H + 16}" role="img" aria-label="Verlauf IOFC je Kuh und Tag">
+      ${ticks.map((t) => `<line x1="0" x2="${W}" y1="${y(t)}" y2="${y(t)}" class="spark-grid"/><text x="-5" y="${y(t)}" class="spark-tick">${euro.format(t)}</text>`).join('')}
+      ${lo < 0 && hi > 0 ? `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="spark-avg"/>` : ''}
       ${segs.map((sg) => `<polyline points="${sg.pts.join(' ')}" class="spark-line${sg.prov ? ' spark-prov' : ''}"/>`).join('')}
       <circle cx="${x(lastPt.i)}" cy="${y(/** @type {number} */ (lastPt.y))}" r="3.5" class="spark-dot"/>
     </svg>
-    <div class="spark-legend small"><span class="muted">${fmtDay(series[0].date)}</span><span>${euro.format(Math.min(...ys))} – ${euro.format(Math.max(...ys))} €${segs.some((sg) => sg.prov) ? ' · gestrichelt: vorläufig' : ''}</span><span class="muted">${fmtDay(series[series.length - 1].date)}</span></div>`;
+    <div class="spark-legend small"><span class="muted">${fmtDay(series[0].date)}</span><span>${segs.some((sg) => sg.prov) ? 'gestrichelt: vorläufig' : ''}</span><span class="muted">${fmtDay(series[series.length - 1].date)}</span></div>`;
 }

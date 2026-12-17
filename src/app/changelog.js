@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.92.3', date: '2026-12-17', items: [
+    'IOFC-Karte: Der Verlauf nutzt jetzt den Wertebereich mit Achsenwerten, Schwankungen sind besser zu sehen. „TM Mischration“ lässt sich antippen und zeigt die TM je Futtermittel. Die Tabelle ist schmaler und passt aufs Handy.',
+  ] },
   { version: '0.92.2', date: '2026-12-17', items: [
     'IOFC-Karte: oben der Verlauf „€ je Kuh und Tag“ im gewählten Zeitraum, für alle laktierenden oder die gewählte Gruppe. Tage ohne Milch oder Milchpreis bleiben leer, vorläufige Tage sind gestrichelt.',
   ] },
