@@ -72,6 +72,7 @@ table.targets { margin: 12px 0 4px; }
 table.summary { font-size: 13px; }
 table.summary th, table.summary td { padding: 6px 2px; }
 table.summary td:first-child { padding-right: 6px; }
+table.summary tr.gap td { padding-top: 14px; }
 
 .message { background: var(--warn-soft); color: var(--ink); border-left: 4px solid var(--warn); padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
 .notes { margin: 6px 0; padding-left: 20px; color: var(--warn); font-size: 15px; }

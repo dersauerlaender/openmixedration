@@ -123,7 +123,7 @@ export const state = {
   analysis: { preset: '30d', from: '', to: '', granularity: 'day', chart: 'line', series: [{ metric: 'dmPerAnimalDay' }] },
   /** @type {{categories:string[], preset?:string, from:string, to:string, deviceId:string, q:string, limit:number}} */
   journal: { categories: [], preset: '30d', from: '', to: '', deviceId: '', q: '', limit: 150 },
-  /** @type {{preset?:string, from:string, to:string, groupId:string, selectedDay?:string}} */
+  /** @type {{preset?:string, from:string, to:string, groupId:string, selectedDay?:string, iofcGroup?:string}} */
   report: { preset: '30d', from: '', to: '', groupId: '' },
   /** @type {null | {version:string, assets:string[], newer:boolean}} */
   update: null,

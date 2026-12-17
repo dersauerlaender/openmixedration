@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.92.1', date: '2026-12-17', items: [
+    'Auswertung: Die IOFC-Karte sieht jetzt aus wie „Marge pro Kuh“: Tabelle je Kuh und Tag, je Tag und je 100 kg Milch mit Milch, TM und Kosten getrennt nach Mischration und Zufütterung. Umschalten zwischen allen laktierenden Gruppen und einer einzelnen; darunter der IOFC der ganzen Herde.',
+  ] },
   { version: '0.92.0', date: '2026-12-17', items: [
     'IOFC: Futterkosten und vorgelegte TM werden jetzt getrennt nach Mischration und Zufütterung gerechnet, auch für alle laktierenden Gruppen zusammen – Grundlage für die neue IOFC-Tabelle in der Auswertung (folgt).',
   ] },
