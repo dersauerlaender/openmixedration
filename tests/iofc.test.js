@@ -37,21 +37,23 @@ test('IOFC je Gruppe und Herde von Hand nachgerechnet, mit Fortschreibung und vo
   close(r.groups.a.revenueEur, 1500);
   close(r.groups.a.feedEur, 40 + 10);
   close(r.groups.a.iofcEur, 1450);
-  assert.equal(r.groups.a.cowDays, 5 * 40);
-  close(r.groups.a.perCowDayEur, 1450 / 200);
+  assert.equal(r.groups.a.cowDays, 3 * 40); // nur Tage mit Milch (3.–5.)
+  close(r.groups.a.perCowDayEur, 1450 / 120);
   close(r.groups.b.revenueEur, 750);
   close(r.groups.b.iofcEur, 730);
-  close(r.groups.b.perCowDayEur, 7.3);
+  close(r.groups.b.perCowDayEur, 730 / 60);
   assert.equal(r.groups.j, undefined);
   assert.equal(r.groups.a.milkDays, 3);
-  assert.equal(r.groups.a.days, 5);
-  // Herde: Futter 82 (inkl. Jungvieh) + Verbrauch ohne Futteraufnahme 50 + Verwurf 4
+  assert.equal(r.groups.a.days, 3);
+  assert.equal(r.groups.a.periodDays, 5);
+  // Herde an Tagen mit Milch (3.–5.): Futter 82 (inkl. Jungvieh) + Verbrauch ohne Futteraufnahme 12,5 € je Tag am 3. und 4.;
+  // Verwurf am 2. zählt nicht
   close(r.herd.milkKg, 4500);
   close(r.herd.revenueEur, 2250);
-  close(r.herd.consumptionEur, 50);
-  close(r.herd.lossEur, 4);
-  close(r.herd.feedEur, 82 + 50 + 4);
-  close(r.herd.iofcEur, 2250 - 136);
+  close(r.herd.consumptionEur, 25);
+  close(r.herd.lossEur, 0);
+  close(r.herd.feedEur, 82 + 25);
+  close(r.herd.iofcEur, 2250 - 107);
   assert.equal(r.carried, true);
   assert.equal(r.priceProvisional, true);
   assert.equal(r.provisional, true);
@@ -78,7 +80,7 @@ test('Ohne Milch oder ohne Milchpreis kein IOFC, mit Hinweis', () => {
   assert.equal(noMilk.groups.a.iofcEur, null);
   assert.equal(noMilk.groups.a.perCowDayEur, null);
   assert.equal(noMilk.herd.iofcEur, null);
-  close(noMilk.groups.a.feedEur, 50);
+  close(noMilk.groups.a.feedEur, 0); // ohne Tage mit Milch zählt kein Futter
   const noPrice = iofc([...base, milk(3, 4, { totalKg: 3000 })], opts);
   assert.equal(noPrice.groups.a.iofcEur, null);
   assert.equal(noPrice.herd.iofcEur, null);
@@ -102,7 +104,7 @@ test('iofcByDay: Summe der Tage passt zum Zeitraum, Futterkosten je Tag', () => 
   close(days[2].groups.a.feedEur, 50); // 3.: Gras 40 + Lockfutter 10
   close(days[2].groups.b.feedEur, 20);
   close(days[1].herd.lossEur, 4); // Verwurf am 2.
-  close(days.reduce((s, d) => s + d.herd.feedEur, 0), iofc(events, opts).herd.feedEur);
+  close(days.slice(2).reduce((s, d) => s + d.herd.feedEur, 0), iofc(events, opts).herd.feedEur); // Tage mit Milch: 3.–5.
   close(days.reduce((s, d) => s + d.groups.a.revenueEur, 0), 1500);
 });
 
@@ -150,38 +152,39 @@ test('Aufteilung Mischration/Zufütterung, Summe aller laktierenden und Tabelle 
   close(l.revenueEur, 1800);
   close(l.feedEur, 70);
   close(l.iofcEur, 1730);
-  assert.equal(l.cowDays, 5 * 60);
-  assert.equal(l.days, 5);
+  assert.equal(l.cowDays, 3 * 60); // Tage mit Milch: 3.–5.
+  assert.equal(l.days, 3);
   assert.equal(l.milkDays, 3);
-  close(l.perCowDayEur, 1730 / 300);
+  assert.equal(l.periodDays, 5);
+  close(l.perCowDayEur, 1730 / 180);
   assert.equal(l.carried, true);
   const t = Object.fromEntries(iofcTable(l, r.herd).map((x) => [x.key, x]));
   assert.equal(t.cows.perCow, 1);
   close(t.cows.perDay, 60);
   assert.equal(t.cows.per100, null);
-  close(t.milk.perCow, 15);
-  close(t.milk.perDay, 900);
+  close(t.milk.perCow, 25);
+  close(t.milk.perDay, 1500);
   assert.equal(t.milk.per100, null);
-  close(t.mixDm.perCow, 538 / 300);
+  close(t.mixDm.perCow, 538 / 180);
   close(t.mixDm.per100, 538 / 45);
   // aufklappbar: TM Mischration je Futtermittel, nach Menge absteigend, direkt nach mixDm
   const keys = iofcTable(l).map((x) => x.key + (x.feedId ? `:${x.feedId}` : ''));
   assert.deepEqual(keys.slice(2, 5), ['mixDm', 'mixDmFeed:gras', 'mixDmFeed:lock']);
-  close(/** @type {number} */ (iofcTable(l)[3].perCow), 450 / 300);
+  close(/** @type {number} */ (iofcTable(l)[3].perCow), 450 / 180);
   close(t.revenue.per100, 40);
-  close(t.mixCost.perDay, 14);
+  close(t.mixCost.perDay, 70 / 3);
   close(t.iofc.per100, 1730 / 45);
-  // Herde: 1800 − (82 + 50 + 4)
-  close(t.herdIofc.perDay, 1664 / 5);
-  close(t.herdIofc.perCow, 1664 / 300);
-  close(t.herdIofc.per100, 1664 / 45);
+  // Herde an Tagen mit Milch: 1800 − (82 + 25)
+  close(t.herdIofc.perDay, 1693 / 3);
+  close(t.herdIofc.perCow, 1693 / 180);
+  close(t.herdIofc.per100, 1693 / 45);
   // Ohne Milch: je 100 kg und IOFC null statt Division durch 0
   const none = iofc(base, opts);
   const tn = Object.fromEntries(iofcTable(/** @type {any} */ (none.lactating)).map((x) => [x.key, x]));
   assert.equal(tn.mixCost.per100, null);
   assert.equal(tn.iofc.perCow, null);
   assert.equal(tn.herdIofc, undefined);
-  close(tn.mixCost.perDay, 14);
+  assert.equal(tn.mixCost.perDay, null); // keine Tage mit Milch
   // ohne laktierende Gruppe kein Wert
   assert.equal(iofc(base, { ...opts, groups: { j: { id: 'j' } } }).lactating, null);
 });
@@ -230,4 +233,26 @@ test('iofcSeries: je Tag, Lücke ohne Milch oder Preis, vorläufig markiert; pas
   all.forEach((x, i) => (x.perCowDayEur === null ? assert.equal(an.series[0].values[i], null) : close(x.perCowDayEur, /** @type {number} */ (an.series[0].values[i]))));
   // ohne Milchpreis: alles null
   assert.ok(iofcSeries(iofc([...base, milk(3, 4, { totalKg: 3000 })], opts).days).every((x) => x.perCowDayEur === null));
+});
+
+test('Nur Tage mit Milch zählen: Futterkosten, Tiertage und Tage davor oder ohne Milch bleiben außen vor', () => {
+  // Fütterung am 1. (vor der ersten Milch) und am 3.; Milch nur am 3. und 4., bis heute (5.) fortgeschrieben
+  const events = [...base, feeding(1, 'a', 40, { gras: 1000 }), milk(3, 4, { totalKg: 3000 }), price('2026-11', 40)];
+  const r = iofc(events, opts);
+  const a = r.groups.a;
+  close(a.feedEur, 50); // nicht + 40 € vom 1.
+  close(a.mixDmKg, 388);
+  assert.equal(a.cowDays, 3 * 40);
+  assert.equal(a.days, 3); // Tage mit Milch
+  assert.equal(a.periodDays, 5);
+  close(/** @type {number} */ (a.perCowDayEur), (3 * 1000 * 0.4 - 50) / 120); // 3 Tage × 1000 kg × 0,40 € − 50 €
+  const l = /** @type {any} */ (r.lactating);
+  assert.equal(l.cowDays, 3 * 60);
+  const t = Object.fromEntries(iofcTable(l, r.herd).map((x) => [x.key, x]));
+  close(t.cows.perDay, 60); // Ø Tierzahl an Tagen mit Milch
+  close(t.milk.perDay, 1500); // je Tag mit Milch
+  close(t.milk.perCow, 25);
+  // Herde: Futterkosten nur an Tagen mit Milch (Verwurf am 2. und Futter am 1. zählen nicht)
+  close(r.herd.feedEur, 82 + 25);
+  assert.equal(r.herd.days, 3);
 });

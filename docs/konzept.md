@@ -795,7 +795,9 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   Vorlagen) und **Zufütterung** (Station, Roboter, von Hand), je mit vorgelegter TM und Kosten; Weide ohne Preis und nicht in der
   TM. Spalten: **je Kuh und Tag** (÷ Tiertage), **je Tag** (÷ Tage im Zeitraum bis heute), **je 100 kg Milch** (÷ Milch × 100,
   ohne Milch kein Wert). Zeilen: laktierende Kühe (je Kuh 1, je Tag Ø Tierzahl), Milch, TM Mischration, TM Zufütterung,
-  Milcherlös, Kosten Mischration, Kosten Zufütterung, IOFC. Bei „alle laktierenden“ zusätzlich **IOFC Herde** über Tiertage,
+  Milcherlös, Kosten Mischration, Kosten Zufütterung, IOFC. **Es zählen nur Tage mit Milch** (Stand 17.12.2026): je Gruppe ihre Tage mit Milch, für
+  „alle laktierenden“ und IOFC Herde die Tage, an denen eine laktierende Gruppe Milch hat. Futterkosten, TM und Tiertage an
+  Tagen ohne Milch (z. B. vor dem ersten Milch-Eintrag) bleiben außen vor; Hinweis „Milch nur für x von y Tagen“. Bei „alle laktierenden“ zusätzlich **IOFC Herde** über Tiertage,
   Tage und Milch der laktierenden Gruppen. „TM Mischration“ lässt sich je Futtermittel aufklappen. Verlauf: IOFC je Kuh und Tag
   je Tag im gewählten Zeitraum, y-Achse auf den Wertebereich, ohne Milch oder Preis eine Lücke, vorläufige Tage markiert.
 - Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.

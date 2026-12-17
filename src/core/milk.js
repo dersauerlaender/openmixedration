@@ -268,10 +268,11 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
  * @property {number} mixDmKg vorgelegte TM Mischration @property {number} supplementDmKg TM Zufütterung
  * @property {Record<string, number>} mixDmByFeed TM Mischration je Futtermittel
  * @property {number|null} iofcEur Erlös − Futterkosten; null ohne Milch oder ohne Milchpreis
- * @property {number} cowDays Tiertage im Zeitraum (bis heute)
+ * @property {number} cowDays Tiertage an Tagen mit Milch
  * @property {number|null} perCowDayEur IOFC je Kuh und Tag
- * @property {number} days Tage im Zeitraum (bis heute)
- * @property {number} milkDays Tage mit Milchmenge
+ * @property {number} days Tage mit Milch (bis heute); nur diese Tage zählen für Milch, Futter und Tiertage
+ * @property {number} milkDays wie days
+ * @property {number} periodDays Tage im Zeitraum (bis heute)
  * @property {boolean} carried Milchmenge zum Teil fortgeschrieben (zählt als vorläufig)
  * @property {boolean} priceProvisional Milchpreis zum Teil vorläufig (Preis eines früheren Monats)
  * @property {boolean} provisional vorläufig: Milchmenge fortgeschrieben oder Milchpreis eines früheren Monats
@@ -281,7 +282,9 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
 /**
  * IOFC (Income over Feed Cost = Milcherlös − Futterkosten) je laktierender Gruppe und für die ganze Herde.
  * Herde: Milcherlös aller Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, dazu Verbrauch ohne
- * Futteraufnahme und Verwurf. Je Kuh und Tag über die Tiertage (Tierzahl am Tag) bis heute.
+ * Futteraufnahme und Verwurf. Es zählen nur Tage mit Milch (je Gruppe ihre, für alle laktierenden und die Herde die Tage,
+ * an denen eine laktierende Gruppe Milch hat): Futterkosten und Tiertage an Tagen ohne Milch (z. B. vor der ersten
+ * Milchmenge) verfälschen sonst den IOFC. Je Kuh und Tag über die Tiertage (Tierzahl am Tag).
  * @param {OmrEvent[]} events
  * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string}} options
  *   from/to/today als Datum in Europe/Berlin, asOf = jetzt (Zeitstempel)
@@ -291,9 +294,18 @@ export function iofc(events, options) {
   const lactating = Object.values(options.groups).filter((g) => g.lactating).map((g) => g.id);
   /** @type {Record<string, GroupIofc>} */
   const byGroup = {};
-  const empty = () => ({ milkKg: 0, revenueEur: 0, feedEur: 0, mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: /** @type {Record<string, number>} */ ({}), iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, carried: false, priceProvisional: false, provisional: false, noPrice: false });
-  const addFeeds = (/** @type {Record<string, number>} */ to, /** @type {Record<string, number>} */ from) => { for (const [f, kg] of Object.entries(from)) to[f] = (to[f] ?? 0) + kg; };
+  const empty = () => ({ milkKg: 0, revenueEur: 0, feedEur: 0, mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: /** @type {Record<string, number>} */ ({}), iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, periodDays: 0, carried: false, priceProvisional: false, provisional: false, noPrice: false });
+  /** Einen Gruppen-Tag mit Milch hinzuzählen @param {GroupIofc} r @param {DayIofc['groups'][string]} x */
+  const add = (r, x) => {
+    r.feedEur += x.feedEur; r.mixEur += x.mixEur; r.supplementEur += x.supplementEur; r.mixDmKg += x.mixDmKg; r.supplementDmKg += x.supplementDmKg;
+    for (const [f, kg] of Object.entries(x.mixDmByFeed)) r.mixDmByFeed[f] = (r.mixDmByFeed[f] ?? 0) + kg;
+    r.cowDays += x.cowDays; r.milkKg += x.milkKg; r.revenueEur += x.revenueEur;
+    if (x.carried) r.carried = true;
+    if (x.priceProvisional) r.priceProvisional = true;
+    if (x.noPrice) r.noPrice = true;
+  };
   const finish = (/** @type {GroupIofc} */ r) => {
+    r.milkDays = r.days;
     r.provisional = r.carried || r.priceProvisional;
     if (r.revenueEur > 0) {
       r.iofcEur = r.revenueEur - r.feedEur;
@@ -301,47 +313,34 @@ export function iofc(events, options) {
     }
     return r;
   };
+  const counted = days.filter((d) => d.counted);
   for (const g of lactating) {
     const r = empty();
-    for (const day of days) {
+    r.periodDays = counted.length;
+    for (const day of counted) {
       const x = day.groups[g];
-      r.feedEur += x.feedEur; r.mixEur += x.mixEur; r.supplementEur += x.supplementEur; r.mixDmKg += x.mixDmKg; r.supplementDmKg += x.supplementDmKg; addFeeds(r.mixDmByFeed, x.mixDmByFeed);
-      if (!day.counted) continue;
-      r.days += 1;
-      r.cowDays += x.cowDays;
       if (!x.hasMilk) continue;
-      r.milkKg += x.milkKg; r.revenueEur += x.revenueEur; r.milkDays += 1;
-      if (x.carried) r.carried = true;
-      if (x.priceProvisional) r.priceProvisional = true;
-      if (x.noPrice) r.noPrice = true;
+      r.days += 1;
+      add(r, x);
     }
     byGroup[g] = finish(r);
   }
-  // Alle laktierenden zusammen: Summen; Tage im Zeitraum, Milchtage = Tage, an denen eine Gruppe Milch hat
+  // Alle laktierenden zusammen und Herde: Tage, an denen eine laktierende Gruppe Milch hat; je Tag nur Gruppen mit Milch
   const lact = empty();
-  for (const day of days) {
-    const xs = lactating.map((g) => day.groups[g]);
-    for (const x of xs) { lact.feedEur += x.feedEur; lact.mixEur += x.mixEur; lact.supplementEur += x.supplementEur; lact.mixDmKg += x.mixDmKg; lact.supplementDmKg += x.supplementDmKg; addFeeds(lact.mixDmByFeed, x.mixDmByFeed); }
-    if (!day.counted) continue;
+  lact.periodDays = counted.length;
+  const herdDay = { feedEur: 0, consumptionEur: 0, lossEur: 0 };
+  for (const day of counted) {
+    const xs = lactating.map((g) => day.groups[g]).filter((x) => x.hasMilk);
+    if (!xs.length) continue;
     lact.days += 1;
-    if (xs.some((x) => x.hasMilk)) lact.milkDays += 1;
-    for (const x of xs) {
-      lact.cowDays += x.cowDays;
-      if (!x.hasMilk) continue;
-      lact.milkKg += x.milkKg; lact.revenueEur += x.revenueEur;
-      if (x.carried) lact.carried = true;
-      if (x.priceProvisional) lact.priceProvisional = true;
-      if (x.noPrice) lact.noPrice = true;
-    }
+    for (const x of xs) add(lact, x);
+    herdDay.feedEur += day.herd.feedEur; herdDay.consumptionEur += day.herd.consumptionEur; herdDay.lossEur += day.herd.lossEur;
   }
   finish(lact);
   const all = Object.values(byGroup);
-  const sum = (/** @type {(r:GroupIofc)=>number} */ f) => all.reduce((s, r) => s + f(r), 0);
-  const herdFeedEur = costs.totalEur + costs.consumptionEur + costs.lossEur;
-  const revenueEur = sum((r) => r.revenueEur);
   const herd = {
-    milkKg: sum((r) => r.milkKg), revenueEur, feedEur: herdFeedEur, cowDays: lact.cowDays, days: lact.days, consumptionEur: costs.consumptionEur, lossEur: costs.lossEur,
-    iofcEur: revenueEur > 0 ? revenueEur - herdFeedEur : null,
+    milkKg: lact.milkKg, revenueEur: lact.revenueEur, feedEur: herdDay.feedEur, cowDays: lact.cowDays, days: lact.days, consumptionEur: herdDay.consumptionEur, lossEur: herdDay.lossEur,
+    iofcEur: lact.revenueEur > 0 ? lact.revenueEur - herdDay.feedEur : null,
   };
   return {
     groups: byGroup, lactating: lactating.length ? lact : null, herd, days,

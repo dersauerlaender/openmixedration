@@ -154,7 +154,7 @@ export function renderReport(r, ui) {
     io.estimated ? 'Enthält geschätzte Futterpreise.' : '',
     io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
     ioG.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
-    ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.milkDays > 0 && g.milkDays < g.days).map(([gid, g]) => `${gName(gid)}: Milch nur für ${g.milkDays} von ${g.days} Tagen.`),
+    ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Milch nur für ${g.days} von ${g.periodDays} Tagen – gerechnet wird nur mit diesen Tagen.`),
   ].filter(Boolean) : [];
   const nf = (/** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const N0 = nf(0), N1 = nf(1), N2 = nf(2);
@@ -200,7 +200,7 @@ export function renderReport(r, ui) {
         }).join('')}</tbody>
       </table></div>
       ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}
-      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Je Tag über ${ioG.days} Tage bis heute, je Kuh über die Tiertage.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
+      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Nur Tage mit Milch (${ioG.days}), je Kuh über deren Tiertage.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
     </section>` : '';
 
   // Außerhalb des Mischwagens: Zufütterung und Weide
