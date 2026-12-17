@@ -2,7 +2,7 @@
 // Nur Darstellung; gerechnet wird im Kern (feedingReport).
 
 import { esc } from './home.js';
-import { iofcTable } from '../core/index.js';
+import { iofcTable, iofcSeries } from '../core/index.js';
 import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEuroPerT, formatKg } from './format.js';
 
 /** @typedef {ReturnType<typeof import('../core/reports.js').feedingReport>} Report */
@@ -171,12 +171,14 @@ export function renderReport(r, ui) {
       <button data-action="report-iofc-group" data-value="" class="${ioSel ? '' : 'on'}">Alle laktierenden</button>
       ${ioLact.map((gid) => `<button data-action="report-iofc-group" data-value="${esc(gid)}" class="${ioSel === gid ? 'on' : ''}">${esc(gName(gid))}</button>`).join('')}</div>` : '';
   const ioHasMilk = !!ioG && ioG.milkKg > 0;
+  const ioChart = io && ioG && ioG.iofcEur !== null ? iofcChart(iofcSeries(io.days, ioSel || undefined)) : '';
   const iofcCard = io && ioG && ioGroups.length ? `
     <section class="card">
       <h2>IOFC (Marge je Kuh)</h2>
       ${ioChips}
       ${!ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
         : ioG.iofcEur === null ? '<p class="muted">Für die Milch fehlt der Milchpreis.</p><button class="secondary" data-action="open-milk">Milchpreis eintragen</button>' : `
+      ${ioChart}
       <table class="summary compact iofc">
         <thead><tr><th></th><th class="num">je Kuh und Tag</th><th class="num">${ioSel ? 'Gruppe' : 'Betrieb'} je Tag</th><th class="num">je 100 kg Milch</th></tr></thead>
         <tbody>${ioRows.map((x) => `<tr class="${ROWS[x.key].cls ?? ''}${x.key === 'herdIofc' ? ' gap' : ''}"><td>${ROWS[x.key].label}</td>${x.key === 'cows' ? `<td class="num">${x.perCow === null ? "–" : "1"}</td>${cell(x.perDay, num1)}<td class="num">–</td>` : `${cell(x.perCow)}${cell(x.perDay)}${cell(x.per100)}`}</tr>`).join('')}</tbody>
@@ -242,4 +244,41 @@ export function renderReport(r, ui) {
     </section>` : '';
 
   return controls + overview + costCard + iofcCard + chart + feedTable + extrasCard + accuracy + losses;
+}
+
+/**
+ * Linie IOFC je Kuh und Tag im Zeitraum: Lücken ohne Wert, vorläufige Abschnitte gestrichelt, Nulllinie wenn im Bereich.
+ * @param {{date:string, perCowDayEur:number|null, provisional:boolean}[]} series
+ */
+function iofcChart(series) {
+  const pts = series.map((p, i) => ({ i, y: p.perCowDayEur, prov: p.provisional })).filter((p) => p.y !== null);
+  if (pts.length < 2) return '';
+  const ys = pts.map((p) => /** @type {number} */ (p.y));
+  let lo = Math.min(0, ...ys), hi = Math.max(...ys);
+  if (hi - lo < 1) hi = lo + 1;
+  const W = 300, H = 80, n = Math.max(1, series.length - 1);
+  const x = (/** @type {number} */ i) => ((i / n) * W).toFixed(1);
+  const y = (/** @type {number} */ v) => (H - ((v - lo) / (hi - lo)) * H).toFixed(1);
+  // Abschnitte zwischen benachbarten Tagen mit Wert; vorläufig, wenn einer der beiden Tage vorläufig ist
+  /** @type {{prov:boolean, pts:string[]}[]} */
+  const segs = [];
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1], b = pts[k];
+    if (b.i !== a.i + 1) continue;
+    const prov = a.prov || b.prov;
+    const last = segs.at(-1);
+    const pa = `${x(a.i)},${y(/** @type {number} */ (a.y))}`, pb = `${x(b.i)},${y(/** @type {number} */ (b.y))}`;
+    if (last && last.prov === prov && last.pts.at(-1) === pa) last.pts.push(pb);
+    else segs.push({ prov, pts: [pa, pb] });
+  }
+  const euro = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  const lastPt = pts[pts.length - 1];
+  return `<p class="row-sub">€ je Kuh und Tag im Zeitraum</p>
+    <svg class="spark" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf IOFC je Kuh und Tag">
+      ${lo < 0 ? `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" class="spark-avg"/>` : ''}
+      ${segs.map((sg) => `<polyline points="${sg.pts.join(' ')}" class="spark-line${sg.prov ? ' spark-prov' : ''}"/>`).join('')}
+      <circle cx="${x(lastPt.i)}" cy="${y(/** @type {number} */ (lastPt.y))}" r="3.5" class="spark-dot"/>
+    </svg>
+    <div class="spark-legend small"><span class="muted">${fmtDay(series[0].date)}</span><span>${euro.format(Math.min(...ys))} – ${euro.format(Math.max(...ys))} €${segs.some((sg) => sg.prov) ? ' · gestrichelt: vorläufig' : ''}</span><span class="muted">${fmtDay(series[series.length - 1].date)}</span></div>`;
 }

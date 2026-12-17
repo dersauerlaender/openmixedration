@@ -342,7 +342,7 @@ export function iofc(events, options) {
     iofcEur: revenueEur > 0 ? revenueEur - herdFeedEur : null,
   };
   return {
-    groups: byGroup, lactating: lactating.length ? lact : null, herd,
+    groups: byGroup, lactating: lactating.length ? lact : null, herd, days,
     provisional: all.some((r) => r.provisional) || costs.provisional,
     carried: all.some((r) => r.carried),
     priceProvisional: all.some((r) => r.priceProvisional),
@@ -381,4 +381,25 @@ export function iofcTable(g, herd) {
   ];
   if (herd) rows.push({ key: 'herdIofc', perCow: div(herd.iofcEur, herd.cowDays), perDay: div(herd.iofcEur, herd.days), per100: div(herd.iofcEur, herd.milkKg, 100) });
   return rows;
+}
+
+/**
+ * Verlauf IOFC je Kuh und Tag: je Tag Erlös − Futterkosten der Gruppen mit Milch ÷ deren Tiertage. Ohne Milch, ohne Milchpreis
+ * oder nach heute null. Vorläufig, wenn die Milch fortgeschrieben ist oder der Milchpreis aus einem früheren Monat stammt.
+ * @param {DayIofc[]} days aus `iofcByDay` bzw. `iofc().days`
+ * @param {string} [groupId] nur diese Gruppe, sonst alle laktierenden zusammen
+ * @returns {{date:string, perCowDayEur:number|null, provisional:boolean}[]}
+ */
+export function iofcSeries(days, groupId) {
+  return days.map((day) => {
+    const list = day.counted ? Object.entries(day.groups).filter(([gid]) => !groupId || gid === groupId).map(([, g]) => g).filter((g) => g.hasMilk) : [];
+    const cows = list.reduce((s, g) => s + g.cowDays, 0);
+    const revenue = list.reduce((s, g) => s + g.revenueEur, 0);
+    const ok = cows > 0 && revenue > 0;
+    return {
+      date: day.date,
+      perCowDayEur: ok ? (revenue - list.reduce((s, g) => s + g.feedEur, 0)) / cows : null,
+      provisional: ok && list.some((g) => g.carried || g.priceProvisional),
+    };
+  });
 }

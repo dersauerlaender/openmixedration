@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.92.2', date: '2026-12-17', items: [
+    'IOFC-Karte: oben der Verlauf „€ je Kuh und Tag“ im gewählten Zeitraum, für alle laktierenden oder die gewählte Gruppe. Tage ohne Milch oder Milchpreis bleiben leer, vorläufige Tage sind gestrichelt.',
+  ] },
   { version: '0.92.1', date: '2026-12-17', items: [
     'Auswertung: Die IOFC-Karte sieht jetzt aus wie „Marge pro Kuh“: Tabelle je Kuh und Tag, je Tag und je 100 kg Milch mit Milch, TM und Kosten getrennt nach Mischration und Zufütterung. Umschalten zwischen allen laktierenden Gruppen und einer einzelnen; darunter der IOFC der ganzen Herde.',
   ] },

@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.92.1';
+const VERSION = 'omr-shell-0.92.2';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,7 +26,7 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '9f9b6d24dac46b51',
+  'src/app/style.css': '304235842f249520',
   'src/app/main.js': '7072bdf3cc2e9568',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '81d0f9876a271eaf',
@@ -45,12 +45,12 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '37aa894a944c2c41',
+  'src/app/version.js': 'b028d0293bceba66',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'ef78b868ffe0d125',
   'src/app/stock-view.js': '17997e3bf25450e2',
   'src/core/reports.js': '404afa18643a7323',
-  'src/app/report-view.js': '2000f70b07abc67b',
+  'src/app/report-view.js': 'b9f65a2c9e38b8d0',
   'src/app/settings.js': 'dd0f17de28945630',
   'src/core/manual.js': 'ffd75ecb82aa214f',
   'src/app/manual-view.js': '0b63ef0467fcbf7e',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'ea1600b9226f81fd',
+  'src/app/changelog.js': '38acc95f06697405',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'a056d447393ce855',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -113,7 +113,7 @@ const HASHES = {
   'src/core/costs.js': '871f8ae6af7141ff',
   'src/core/eating.js': 'ed3b2a599f4c4a84',
   'src/core/consumption.js': 'ab109dddb692c85a',
-  'src/core/milk.js': '6a21e2025f2996cb',
+  'src/core/milk.js': 'e19846b2f2d05fca',
   'src/app/milk-actions.js': 'fa964dfe6a8a8745',
   'src/app/milk-view.js': '0d0f46bfb3f55ede',
   'src/app/form.js': 'ad8ca378c924b357',

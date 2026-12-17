@@ -1,7 +1,7 @@
 // IOFC: Milcherlös − Futterkosten je laktierender Gruppe und für die ganze Herde
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, iofc, iofcByDay, iofcTable, analysisSeries, validateAnalysis, masterDataChange } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, iofc, iofcByDay, iofcTable, iofcSeries, analysisSeries, validateAnalysis, masterDataChange } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -205,4 +205,23 @@ test('Zufütterung von Hand: eigene Kosten und TM, nicht in der Mischration', ()
   close(a.mixEur, 16);
   close(a.mixDmKg, 120);
   close(a.feedEur, a.mixEur + a.supplementEur);
+});
+
+test('iofcSeries: je Tag, Lücke ohne Milch oder Preis, vorläufig markiert; passt zur freien Analyse', () => {
+  const events = [...base, milk(3, 4, { totalKg: 3000 }), price('2026-11', 40)];
+  const r = iofc(events, opts);
+  const all = iofcSeries(r.days);
+  assert.deepEqual(all.map((x) => x.date), [1, 2, 3, 4, 5].map(ymd));
+  assert.equal(all[0].perCowDayEur, null);
+  assert.equal(all[0].provisional, false);
+  close(/** @type {number} */ (all[2].perCowDayEur), (600 - 70) / 60);
+  close(/** @type {number} */ (all[3].perCowDayEur), 10);
+  assert.equal(all[3].provisional, false);
+  assert.equal(all[4].provisional, true); // 5.: fortgeschrieben
+  const a = iofcSeries(r.days, 'a');
+  close(/** @type {number} */ (a[2].perCowDayEur), (400 - 50) / 40);
+  const an = analysisSeries(events, { from: ymd(1), to: ymd(5), granularity: 'day', feeds, storages, groups, asOf: day(5, 8), today: ymd(5), series: [{ metric: 'iofcPerCowDay' }] });
+  all.forEach((x, i) => (x.perCowDayEur === null ? assert.equal(an.series[0].values[i], null) : close(x.perCowDayEur, /** @type {number} */ (an.series[0].values[i]))));
+  // ohne Milchpreis: alles null
+  assert.ok(iofcSeries(iofc([...base, milk(3, 4, { totalKg: 3000 })], opts).days).every((x) => x.perCowDayEur === null));
 });

@@ -567,6 +567,7 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 .spark-line { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .spark-avg { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .spark-dot { fill: var(--accent); }
+.spark-prov { stroke-dasharray: 5 4; opacity: .7; }
 .spark-legend { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .mini-row .num { white-space: nowrap; }
 .history.compact .history-row { padding: 8px 0; }
