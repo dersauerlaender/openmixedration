@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -196,7 +196,7 @@ export async function saveStorage() {
 export function siloInfo(storageId) {
   const st = /** @type {any} */ (state.master.storage[storageId]);
   const stock = currentStock();
-  const status = siloStatus({ events: state.events, stock, storage: st, feeds: state.master.feed });
+  const status = siloStatus({ events: state.events, stock, storage: st, feeds: state.master.feed, limits: thresholdsOf(state.master).silo });
   return { st, stock, status, measurements: status?.measurements ?? [], density: status?.density ?? { sections: [], overall: null }, geometry: status?.geometry ?? null, batchIds: status?.batchIds ?? [] };
 }
 
@@ -207,7 +207,7 @@ export function siloStatuses() {
   const out = {};
   for (const st of activeEntities(state.master.storage)) {
     if (!isSiloKind(st.kind)) continue;
-    const status = siloStatus({ events: state.events, stock, storage: /** @type {any} */ (st), feeds: state.master.feed });
+    const status = siloStatus({ events: state.events, stock, storage: /** @type {any} */ (st), feeds: state.master.feed, limits: thresholdsOf(state.master).silo });
     if (status) out[st.id] = status;
   }
   return out;
@@ -243,7 +243,7 @@ export async function saveSiloInventory() {
   const c = siloCheckOf(v);
   if (!c || c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = ['Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.']; });
   if (!(await recordSiloMeasurement(v))) return;
-  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), note: `aus Restlänge ${String(v.draft.remainingLengthM).replace('.', ',')} m` }, occurredOn(v.draft.date));
+  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), ...(c.estimatedDmKg !== null ? { dmKg: Math.round(c.estimatedDmKg) } : {}), note: `aus Restlänge ${String(v.draft.remainingLengthM).replace('.', ',')} m` }, occurredOn(v.draft.date));
   state.message = `Inventur gespeichert: ${Math.round(c.estimatedFmKg / 100) / 10} t laut Restlänge.`.replace('.', ',');
   goBack();
 }

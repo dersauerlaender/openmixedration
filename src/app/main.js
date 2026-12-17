@@ -127,7 +127,7 @@ import { renderEntry } from './journal-view.js';
 import { renderTroughQuestion, renderBaleRest, renderAllowancePage, LARGE_CHANGE_HINT } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.js';
 import { renderRangeDetail, renderSimResult } from './range-view.js';
-import { renderThresholds, sliderText } from './thresholds-view.js';
+import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
@@ -1829,7 +1829,7 @@ app.addEventListener('input', (ev) => {
   if (v?.kind !== 'thresholds' || !el.dataset.threshold) return;
   const raw = Number(el.value);
   const [a, b] = el.dataset.threshold.split('.');
-  const value = el.dataset.unit === 'kg' || el.dataset.unit === 'count' ? raw : Math.round(raw * 10) / 1000;
+  const value = RAW_UNITS.includes(el.dataset.unit ?? '') ? raw : Math.round(raw * 10) / 1000;
   if (b) v.draft[a][b] = value; else v.draft[a] = value;
   const out = document.querySelector(`[data-threshold-out="${el.dataset.threshold}"]`);
   if (out) out.textContent = sliderText(el.dataset.unit ?? '', raw);

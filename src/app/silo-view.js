@@ -99,6 +99,10 @@ export function renderSiloDims(draft, info) {
   </section>`;
 }
 
+/** Hinweis bei ungewöhnlicher Dichte aus dem Verbrauch (sie gilt trotzdem) @param {any} x Abschnitt oder gesamt */
+export const implausibleText = (x) => (x?.implausible === 'high' ? 'Dichte ungewöhnlich hoch – Messungen und Silomaße prüfen.'
+  : x?.implausible === 'low' ? 'Dichte ungewöhnlich niedrig – Messungen und Silomaße prüfen.' : '');
+
 const DENSITY_NOTE = { measured: 'Dichte aus dem Verbrauch', given: 'Dichte eingetragen', stored: 'Dichte aus der Einlagerung' };
 
 /**
@@ -142,7 +146,8 @@ export function renderSiloLine(status) {
   if (f.faceAtM === null) return '<span class="muted small">Für die Anschnittkante fehlt die Lagerdichte. Bei den Silomaßen eintragen oder eine Restlänge messen.</span>';
   const adv = f.advanceCmPerDay === null ? '' : ` · Vorschub ${Math.round(f.advanceCmPerDay)} cm/Tag`;
   const how = f.estimated ? `geschätzt, ${DENSITY_NOTE[/** @type {keyof typeof DENSITY_NOTE} */ (f.densitySource)] ?? ''}` : `Dichte ${f.densitySource === 'measured' ? 'aus dem Verbrauch' : DENSITY_NOTE[/** @type {keyof typeof DENSITY_NOTE} */ (f.densitySource)]?.replace('Dichte ', '')}`;
-  return `<span class="small"><strong>Kante bei ${num(f.faceAtM)} m</strong> · Rest ${num(f.remainingLengthM)} m${adv}</span><br><span class="muted small">${esc(how)}${f.clamped ? ' · mehr als das Silo fasst, Dichte prüfen' : ''}</span>`;
+  const odd = f.densitySource === 'measured' ? implausibleText(status.density?.overall) : '';
+  return `<span class="small"><strong>Kante bei ${num(f.faceAtM)} m</strong> · Rest ${num(f.remainingLengthM)} m${adv}</span><br><span class="muted small">${esc(how)}${f.clamped ? ' · mehr als das Silo fasst, Dichte prüfen' : ''}</span>${odd ? `<br><span class="small warn-text">${esc(odd)}</span>` : ''}`;
 }
 
 /** Karte „Silos“ in der Reichweite: Restlänge und Vorschub je Silo mit Maßen @param {{name:string, status:any}[]} silos */
@@ -172,13 +177,15 @@ function renderDensity(measurements, density) {
       rechnet die App die tatsächliche Dichte.</p>`;
   }
   const rows = density.sections.map((x) => `<tr><td>${day(x.from)} → ${day(x.to)}<br><span class="muted small">${num(x.fromLengthM)} → ${num(x.toLengthM)} m · ${m3(x.volumeM3)} m³ · ${formatStock(x.dmKg)} TM</span></td>
-      <td class="num">${x.densityKgDmPerM3 === null ? '–' : `${Math.round(x.densityKgDmPerM3)} kg/m³`}</td></tr>`).join('');
+      <td class="num">${x.densityKgDmPerM3 === null ? '–' : `${Math.round(x.densityKgDmPerM3)} kg/m³${x.implausible ? ' ⚠' : ''}`}</td></tr>`).join('');
   const o = density.overall;
   return `<h3>Lagerdichte aus dem Verbrauch</h3>
     <p class="muted small">Gespeichert: ${measurements.map((m) => `${day(m.at)} ${num(m.remainingLengthM)} m`).join(' · ')}</p>
     ${rows ? `<table class="summary compact"><tbody>${rows}
       ${o ? `<tr class="total"><td>Gesamt ${day(o.from)} → ${day(o.to)}</td><td class="num">${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³</td></tr>` : ''}</tbody></table>` : ''}
-    <p class="muted small">${o ? 'Die Restmenge oben rechnet mit der Gesamtdichte.' : 'Für eine Dichte braucht es zwei Messungen mit Verbrauch dazwischen.'}</p>`;
+    ${o && o.implausible ? `<p class="message">${esc(implausibleText(o))} Die App rechnet trotzdem mit ${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³.</p>` : ''}
+    ${density.pending ? `<p class="muted small">Seit ${day(density.pending.fromAt)} (${num(density.pending.fromLengthM)} m) ${num(density.pending.advanceM)} m Vorschub. Für die Dichte zählen Messungen erst ab ${num(density.pending.minAdvanceM)} m Abstand (oder 10 % des Silos), Zwischenstände werden übersprungen.</p>` : ''}
+    <p class="muted small">${o ? 'Die Restmenge oben rechnet mit der Gesamtdichte.' : 'Für eine Dichte braucht es zwei Messungen mit genug Vorschub und Verbrauch dazwischen; bis dahin gilt die eingetragene Dichte.'}</p>`;
 }
 
 /** Ergebnis der Prüfung (wird bei der Eingabe ohne Neuzeichnen der Seite ersetzt) @param {any} info */
@@ -192,8 +199,9 @@ export function renderSiloResult(info) {
         <tr><td><strong>Restmenge laut Maß</strong></td><td class="num"><strong>${formatStock(c.estimatedFmKg)}</strong></td></tr>
         <tr><td>Bestand laut App</td><td class="num">${formatStock(info.stockFmKg)}</td></tr>
         ${info.face && info.face.remainingLengthM !== null && Number.isFinite(info.enteredLengthM) ? `<tr><td>Restlänge laut App</td><td class="num">${num(info.face.remainingLengthM)} m (${info.enteredLengthM - info.face.remainingLengthM > 0 ? '+' : ''}${num(info.enteredLengthM - info.face.remainingLengthM)} m)</td></tr>` : ''}
-        <tr class="total"><td>Abweichung</td><td class="num">${(c.diffFmKg ?? 0) > 0 ? '+' : ''}${formatStock(/** @type {number} */ (c.diffFmKg))} (${formatPercent(/** @type {number} */ (c.diffShare), true)})</td></tr>
+        <tr class="total"><td>Abweichung</td><td class="num">${(c.diffFmKg ?? 0) > 0 ? '+' : ''}${formatStock(/** @type {number} */ (c.diffFmKg))} (${formatPercent(/** @type {number} */ (c.diffShare), true)})${c.diffDmKg !== null ? `<br><span class="muted small">${c.diffDmKg > 0 ? '+' : ''}${esc(formatStock(c.diffDmKg))} TM</span>` : ''}</td></tr>
       </tbody></table>
+      <p class="muted small">Verglichen wird in TM; die FM von Maß und Bestand stehen mit dem aktuellen TS-Gehalt.</p>
       ${info.canInventory ? `<button class="secondary big" data-action="silo-inventory">Restmenge als Inventur übernehmen</button>` : '<p class="muted small">Mehrere Chargen im Silo: eine Inventur bitte je Charge eintragen.</p>'}`;
   return result;
 }

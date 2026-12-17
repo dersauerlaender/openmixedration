@@ -361,3 +361,41 @@ test('siloStatus: Maße, Messungen des Silostocks, Dichte und Kante; null ohne S
   assert.equal(siloStatus({ events: [], stock, storage, feeds: {} }), null); // keine Maße
   assert.equal(siloStatus({ events, stock: { ...stock, batches: {} }, storage, feeds: {} }), null); // leeres Lager
 });
+
+test('siloDensity: nur Messungen mit Mindestabstand, dazwischen übersprungen; unplausible Dichte markiert statt gestrichen', () => {
+  const geometry = { lengthM: 40, widthM: 10, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }], faceAt: 'start' };
+  const at = (d) => `2026-12-${String(d).padStart(2, '0')}T08:00:00.000Z`;
+  // 1 m = 25 m³; 1 m Vorschub reicht nicht (unter 3 m und unter 10 % von 1000 m³)
+  const short = siloDensity({ geometry, measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'b', at: at(16), remainingLengthM: 28 }],
+    withdrawals: [{ at: at(10), fmKg: 1, dmKg: 7470 }] });
+  assert.equal(short.overall, null);
+  assert.equal(short.sections.length, 0);
+  close(short.pending?.advanceM ?? 0, 1);
+  assert.equal(short.pending?.minAdvanceM, 3);
+  // 29 → 28 → 22: Paar 29 → 22, die 28 wird übersprungen
+  const w = [{ at: at(10), fmKg: 1, dmKg: 5000 }, { at: at(20), fmKg: 1, dmKg: 30000 }];
+  const d = siloDensity({ geometry, measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'b', at: at(16), remainingLengthM: 28 }, { id: 'c', at: at(25), remainingLengthM: 22 }], withdrawals: w });
+  assert.equal(d.sections.length, 1);
+  assert.equal(d.sections[0].fromLengthM, 29);
+  assert.equal(d.sections[0].toLengthM, 22);
+  close(d.overall?.densityKgDmPerM3 ?? 0, 35000 / 175);
+  assert.equal(d.overall?.implausible, undefined);
+  assert.equal(d.pending, null);
+  // 433 kg TM/m³ bei genug Vorschub: wird verwendet, aber markiert
+  const high = siloDensity({ geometry, measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'c', at: at(25), remainingLengthM: 25 }], withdrawals: [{ at: at(10), fmKg: 1, dmKg: 43300 }] });
+  close(high.overall?.densityKgDmPerM3 ?? 0, 433);
+  assert.equal(high.overall?.implausible, 'high');
+  // Mindestabstand über den Anteil am Volumen (10 % = 100 m³ = 4 m bei einem anderen Grenzwert für Meter)
+  const share = siloDensity({ geometry, measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'c', at: at(25), remainingLengthM: 25 }], withdrawals: [{ at: at(10), fmKg: 1, dmKg: 20000 }],
+    limits: { minAdvanceM: 10, minVolumeShare: 0.1, minDensity: 120, maxDensity: 320 } });
+  close(share.overall?.densityKgDmPerM3 ?? 0, 200);
+});
+
+test('siloCheck: Abweichung in TM; FM von Maß und Bestand mit demselben TS', () => {
+  const geometry = { lengthM: 40, widthM: 10, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }], faceAt: 'start', densityKgDmPerM3: 200 };
+  const c = siloCheck({ geometry, remainingLengthM: 20, stockFmKg: 100000 / 0.25, stockDmKg: 100000, storedDmKg: 0 });
+  close(c.estimatedDmKg ?? 0, 100000); // 500 m³ × 200
+  close(c.diffDmKg ?? 1, 0);
+  close(c.diffShare ?? 1, 0);
+  close(c.estimatedFmKg ?? 0, 400000);
+});

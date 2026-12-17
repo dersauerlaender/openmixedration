@@ -3,8 +3,9 @@
 
 /**
  * @typedef {{below:number, above:number}} Tolerance Anteil unter bzw. über dem Soll
- * @typedef {{load:Tolerance, unload:Tolerance, grades:{excellent:number, good:number, fair:number, poor:number}, scaleStepKg:number, fineScaleLimitKg:number, mixDm:{diff:number, feedLimit:number}, refusalControl:RefusalControl}} Thresholds
+ * @typedef {{load:Tolerance, unload:Tolerance, grades:{excellent:number, good:number, fair:number, poor:number}, scaleStepKg:number, fineScaleLimitKg:number, mixDm:{diff:number, feedLimit:number}, refusalControl:RefusalControl, silo:SiloLimits}} Thresholds
  * @typedef {{feedings:number, maxStep:number, suggestAbove:number, suggestAfter:number}} RefusalControl
+ * @typedef {{minAdvanceM:number, minVolumeShare:number, minDensity:number, maxDensity:number}} SiloLimits
  */
 
 /** @type {Readonly<Thresholds>} */
@@ -25,6 +26,9 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
   // Restfutter-Regelung: Mittel über so viele Fütterungen, größte Änderung des Zuschlags je Fütterung (Anteil),
   // Vorschlag zur Rationsanpassung ab so viel Abweichung vom Ziel (Anteil) bei so vielen Fütterungen in Folge
   refusalControl: Object.freeze({ feedings: 3, maxStep: 0.02, suggestAbove: 0.05, suggestAfter: 3 }),
+  // Lagerdichte aus dem Verbrauch: nur zwischen Messungen mit mindestens so viel Vorschub (m) oder Anteil am
+  // Silovolumen; außerhalb minDensity–maxDensity (kg TM/m³) gilt sie, wird aber als ungewöhnlich markiert
+  silo: Object.freeze({ minAdvanceM: 3, minVolumeShare: 0.1, minDensity: 120, maxDensity: 320 }),
 });
 
 const num = (/** @type {any} */ x, /** @type {number} */ d) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
@@ -41,6 +45,10 @@ export function normalizeThresholds(t) {
     refusalControl: {
       feedings: num(t?.refusalControl?.feedings, d.refusalControl.feedings), maxStep: num(t?.refusalControl?.maxStep, d.refusalControl.maxStep),
       suggestAbove: num(t?.refusalControl?.suggestAbove, d.refusalControl.suggestAbove), suggestAfter: num(t?.refusalControl?.suggestAfter, d.refusalControl.suggestAfter),
+    },
+    silo: {
+      minAdvanceM: num(t?.silo?.minAdvanceM, d.silo.minAdvanceM), minVolumeShare: num(t?.silo?.minVolumeShare, d.silo.minVolumeShare),
+      minDensity: num(t?.silo?.minDensity, d.silo.minDensity), maxDensity: num(t?.silo?.maxDensity, d.silo.maxDensity),
     },
   };
 }
@@ -63,6 +71,10 @@ export function validateThresholds(t) {
   if (!(rc.maxStep > 0 && rc.maxStep <= 0.2)) problems.push('Restfutter-Regelung: größte Änderung je Fütterung über 0 bis 20 Prozentpunkte.');
   if (!(rc.suggestAbove > 0 && rc.suggestAbove <= 0.5)) problems.push('Restfutter-Regelung: Vorschlag ab über 0 bis 50 Prozentpunkten Abweichung.');
   if (!whole(rc.suggestAfter)) problems.push('Restfutter-Regelung: Vorschlag nach 1 bis 20 Fütterungen in Folge.');
+  const si = t.silo;
+  if (!(si.minAdvanceM >= 0 && si.minAdvanceM <= 50)) problems.push('Lagerdichte: Mindestvorschub 0 bis 50 m.');
+  if (!(si.minVolumeShare >= 0 && si.minVolumeShare <= 1)) problems.push('Lagerdichte: Mindestanteil am Volumen 0 bis 100 %.');
+  if (!(si.minDensity > 0 && si.minDensity < si.maxDensity && si.maxDensity <= 1000)) problems.push('Lagerdichte: üblicher Bereich muss aufsteigen (höchstens 1000 kg TM/m³).');
   return problems;
 }
 

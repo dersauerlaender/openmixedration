@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.89.0', date: '2026-12-17', items: [
+    'Silo, Restmenge prüfen: Die Abweichung wird in Trockenmasse verglichen, „Als Inventur übernehmen“ speichert die TM mit. Zwischenstände kann man jederzeit messen; für die Lagerdichte aus dem Verbrauch zählen aber nur Messungen mit mindestens 3 m Vorschub (oder 10 % des Silos) Abstand – vorher gilt die eingetragene Dichte. Eine ungewöhnlich hohe oder niedrige Dichte gilt weiter, ist aber markiert. Die Grenzen stehen in den Einstellungen unter „Lagerdichte aus dem Verbrauch“.',
+  ] },
   { version: '0.88.1', date: '2026-12-17', items: [
     'Zeitschritte: Wer vor dem Ziel auf „Fertig“ tippt, wird gefragt („Erst 0:35 von 10:00 min – trotzdem fertig?“) und kann weiter mischen oder trotzdem abschließen.',
   ] },

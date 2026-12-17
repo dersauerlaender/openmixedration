@@ -3,6 +3,8 @@
 // gleichbleibend). Aus der gemessenen Restlänge und der Lagerdichte ergibt sich die Restmenge, zum Abgleich mit dem
 // Bestand aus den Ereignissen. Die Maße gehören zum Silostock (Ereignis silo.dimensioned), nicht zum Lagerort.
 
+import { DEFAULT_THRESHOLDS } from './thresholds.js';
+
 const EPS = 1e-9;
 const STEPS = 4000;
 const DAY_MS = 86_400_000;
@@ -152,11 +154,13 @@ export function siloCheck({ geometry: g, remainingLengthM, stockFmKg, stockDmKg,
   const dmFraction = stockFmKg > EPS ? stockDmKg / stockFmKg : null;
   const estimatedDmKg = densityKgDmPerM3 === null ? null : remainingVolumeM3 * densityKgDmPerM3;
   const estimatedFmKg = estimatedDmKg === null || !dmFraction ? null : estimatedDmKg / dmFraction;
+  // Verglichen wird in TM; die FM von Maß und Bestand stehen mit demselben TS (dem des Bestands)
   return {
     fullVolumeM3, remainingVolumeM3, densityKgDmPerM3, densitySource,
     estimatedDmKg, estimatedFmKg,
+    diffDmKg: estimatedFmKg === null || estimatedDmKg === null ? null : estimatedDmKg - stockDmKg,
     diffFmKg: estimatedFmKg === null ? null : estimatedFmKg - stockFmKg,
-    diffShare: estimatedFmKg === null || !(stockFmKg > EPS) ? null : estimatedFmKg / stockFmKg - 1,
+    diffShare: estimatedFmKg === null || estimatedDmKg === null || !(stockDmKg > EPS) ? null : estimatedDmKg / stockDmKg - 1,
   };
 }
 
@@ -192,7 +196,8 @@ function stockOfSilo(/** @type {any} */ stock, /** @type {string} */ storageId, 
   const s = stock.storages[storageId] ?? { remainingFmKg: 0, remainingDmKg: 0 };
   const only = batchIds ? new Set(batchIds) : null;
   const batches = Object.entries(stock.batches).filter(([id, b]) => /** @type {any} */ (b).storageId === storageId && (!only || only.has(id)));
-  const storedDmKg = batches.reduce((x, [, b]) => x + /** @type {any} */ (b).storedFmKg * (/** @type {any} */ (b).dmFraction ?? feeds[/** @type {any} */ (b).feedId]?.dmFraction ?? 0), 0);
+  // Eingelagerte TM der Charge (Bezugs-TS); ältere Bestandsrechnung ohne storedDmKg: FM × TS
+  const storedDmKg = batches.reduce((x, [, b]) => x + (/** @type {any} */ (b).storedDmKg ?? /** @type {any} */ (b).storedFmKg * (/** @type {any} */ (b).dmFraction ?? feeds[/** @type {any} */ (b).feedId]?.dmFraction ?? 0)), 0);
   return { stockFmKg: /** @type {number} */ (s.remainingFmKg), stockDmKg: /** @type {number} */ (s.remainingDmKg), storedDmKg, usePerDayDmKg: /** @type {number} */ (s.usePerDayDmKg ?? 0),
     openBatchIds: batches.filter(([, b]) => /** @type {any} */ (b).remainingFmKg > 0.5).map(([id]) => id) };
 }
@@ -218,20 +223,40 @@ export function siloMeasurements(events, storageId, sinceAt) {
 
 /**
  * Lagerdichte aus dem Verbrauch: zwischen zwei Messungen entnommene TM (Fütterung und Verwurf, aus der
- * Bestandsrechnung) ÷ entnommenes Volumen. Je Abschnitt zwischen aufeinanderfolgenden Messungen und gesamt von der
- * ersten bis zur letzten. Eine erste Messung mit der ganzen Silolänge am Tag des Anschnitts gilt als „voll“.
- * @param {{geometry:SiloGeometry, measurements:{id:string, at:string, remainingLengthM:number}[], withdrawals:{at:string, dmKg:number}[]}} input
+ * Bestandsrechnung) ÷ entnommenes Volumen. Es zählen nur Messungen mit Mindestabstand (minAdvanceM Vorschub oder
+ * minVolumeShare des Silovolumens): Abschnitte von einer Messung zur nächsten, die weit genug weg ist (Messungen
+ * dazwischen werden übersprungen), gesamt von der ersten bis zur letzten, die weit genug weg ist. Eine Dichte außerhalb
+ * minDensity–maxDensity gilt, ist aber markiert (implausible 'low'/'high'). pending: Vorschub seit der letzten
+ * verwendeten Messung, solange die neueste noch zu nah ist. Eine erste Messung mit der ganzen Silolänge am Tag des
+ * Anschnitts gilt als „voll“.
+ * @param {{geometry:SiloGeometry, measurements:{id:string, at:string, remainingLengthM:number}[], withdrawals:{at:string, dmKg:number}[], limits?:import('./thresholds.js').SiloLimits}} input
  */
-export function siloDensity({ geometry: g, measurements, withdrawals }) {
+export function siloDensity({ geometry: g, measurements, withdrawals, limits = DEFAULT_THRESHOLDS.silo }) {
+  const fullVolumeM3 = siloVolume(g);
   const between = (/** @type {any} */ a, /** @type {any} */ b) => {
     const volumeM3 = remainingVolume(g, a.remainingLengthM) - remainingVolume(g, b.remainingLengthM);
     const dmKg = withdrawals.filter((w) => w.at > a.at && w.at <= b.at).reduce((s, w) => s + w.dmKg, 0);
-    return { from: a.at, to: b.at, fromLengthM: a.remainingLengthM, toLengthM: b.remainingLengthM, volumeM3, dmKg,
-      densityKgDmPerM3: volumeM3 > 0.5 && dmKg > EPS ? dmKg / volumeM3 : null };
+    const densityKgDmPerM3 = volumeM3 > 0.5 && dmKg > EPS ? dmKg / volumeM3 : null;
+    const implausible = densityKgDmPerM3 === null ? undefined : densityKgDmPerM3 < limits.minDensity ? 'low' : densityKgDmPerM3 > limits.maxDensity ? 'high' : undefined;
+    return { from: a.at, to: b.at, fromLengthM: a.remainingLengthM, toLengthM: b.remainingLengthM, volumeM3, dmKg, densityKgDmPerM3, ...(implausible ? { implausible } : {}) };
   };
-  const sections = measurements.slice(1).map((m, i) => between(measurements[i], m));
-  const overall = measurements.length > 1 ? between(measurements[0], /** @type {any} */ (measurements.at(-1))) : null;
-  return { sections, overall: overall && overall.densityKgDmPerM3 !== null ? overall : null };
+  /** Weit genug auseinander? @param {any} a @param {any} b */
+  const farEnough = (a, b) => Math.abs(a.remainingLengthM - b.remainingLengthM) >= limits.minAdvanceM - EPS
+    || Math.abs(remainingVolume(g, a.remainingLengthM) - remainingVolume(g, b.remainingLengthM)) >= limits.minVolumeShare * fullVolumeM3 - EPS;
+  /** @type {any[]} */
+  const sections = [];
+  let anchor = measurements[0];
+  for (const m of measurements.slice(1)) {
+    if (!farEnough(anchor, m)) continue;
+    sections.push(between(anchor, m));
+    anchor = m;
+  }
+  const last = measurements.at(-1);
+  const overall = sections.length ? between(measurements[0], anchor) : null;
+  const pending = last && anchor && last !== anchor
+    ? { fromAt: anchor.at, fromLengthM: anchor.remainingLengthM, toLengthM: last.remainingLengthM, advanceM: Math.abs(anchor.remainingLengthM - last.remainingLengthM), minAdvanceM: limits.minAdvanceM }
+    : null;
+  return { sections, overall: overall && overall.densityKgDmPerM3 !== null ? overall : null, pending };
 }
 
 /** @param {{remainingLengthM:any, lengthM:number, date:string, today:string}} m @returns {string[]} */
@@ -438,14 +463,14 @@ export function siloProfile(g, steps = 40) {
 /**
  * Alles zum aktuellen Silostock eines Lagerorts auf einmal: gültige Maße, Messungen seit dem Beginn, Dichte aus dem
  * Verbrauch, virtuelle Anschnittkante samt Vorschub und das Profil zum Zeichnen. null ohne Silostock oder ohne Maße.
- * @param {{events:import('./events.js').OmrEvent[], stock:any, storage:{id:string, geometry?:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>}} input
+ * @param {{events:import('./events.js').OmrEvent[], stock:any, storage:{id:string, geometry?:SiloGeometry}, feeds:Record<string, {dmFraction?:number}>, limits?:import('./thresholds.js').SiloLimits}} input
  */
-export function siloStatus({ events, stock, storage, feeds }) {
+export function siloStatus({ events, stock, storage, feeds, limits }) {
   const current = currentSiloGeometry({ events, stock, storage });
   const geometry = current?.geometry;
   if (!current || !geometry) return null;
   const measurements = siloMeasurements(events, storage.id, current.startAt);
-  const density = siloDensity({ geometry, measurements, withdrawals: stock.withdrawals?.[storage.id] ?? [] });
+  const density = siloDensity({ geometry, measurements, withdrawals: stock.withdrawals?.[storage.id] ?? [], limits });
   const face = siloFaceFor({ stock, storage: { id: storage.id, geometry }, feeds, measurements, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds: current.batchIds });
   return { geometry, startAt: current.startAt, batchIds: current.batchIds, measurements, density, face, profile: siloProfile(geometry) };
 }

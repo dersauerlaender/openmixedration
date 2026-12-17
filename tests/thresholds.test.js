@@ -12,6 +12,7 @@ test('Vorgaben wie bisher: 5 % unten und oben, Bewertung 1/3/5/7 %, Waage 5 kg, 
     grades: { excellent: 0.01, good: 0.03, fair: 0.05, poor: 0.07 }, scaleStepKg: 5, fineScaleLimitKg: 10,
     mixDm: { diff: 0.02, feedLimit: 0.6 },
     refusalControl: { feedings: 3, maxStep: 0.02, suggestAbove: 0.05, suggestAfter: 3 },
+    silo: { minAdvanceM: 3, minVolumeShare: 0.1, minDensity: 120, maxDensity: 320 },
   });
   // Fehlende Angaben aus den Vorgaben
   assert.deepEqual(normalizeThresholds({ load: { above: 0.08 } }).load, { below: 0.05, above: 0.08 });
@@ -28,6 +29,7 @@ test('validateThresholds: Bereiche und aufsteigende Bewertungsstufen', () => {
   const rc = DEFAULT_THRESHOLDS.refusalControl;
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, feedings: 0 } }).length, 1);
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, feedings: 2.5 } }).length, 1);
+  assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, silo: { ...DEFAULT_THRESHOLDS.silo, minDensity: 400 } }).length, 1);
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, maxStep: 0 } }).length, 1);
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, suggestAbove: 0.6 } }).length, 1);
   assert.equal(validateThresholds({ ...DEFAULT_THRESHOLDS, refusalControl: { ...rc, suggestAfter: 0 } }).length, 1);
