@@ -297,6 +297,25 @@ export function stopTimer(session, ration, stepId, at) {
 }
 
 /**
+ * Stand eines Zeitschritts zum Zeitpunkt `at`: vergangene Zeit, Restzeit bis zum Ziel, Zeit darüber, Anteil für den
+ * Fortschrittsbalken (0–1). Ohne Ziel nur die vergangene Zeit.
+ * @param {{startedAt?:string, stoppedAt?:string}|undefined} state @param {number|undefined} targetSeconds @param {string} at
+ * @returns {{elapsedSeconds:number, remainingSeconds?:number, overSeconds:number, share?:number, reached:boolean}}
+ */
+export function timerProgress(state, targetSeconds, at) {
+  const end = state?.stoppedAt ?? at;
+  const elapsedSeconds = state?.startedAt ? Math.max(0, (Date.parse(end) - Date.parse(state.startedAt)) / 1000) : 0;
+  if (!(typeof targetSeconds === 'number' && targetSeconds > 0)) return { elapsedSeconds, overSeconds: 0, reached: false };
+  return {
+    elapsedSeconds,
+    remainingSeconds: Math.max(0, targetSeconds - elapsedSeconds),
+    overSeconds: Math.max(0, elapsedSeconds - targetSeconds),
+    share: Math.min(1, elapsedSeconds / targetSeconds),
+    reached: !!state?.startedAt && elapsedSeconds >= targetSeconds,
+  };
+}
+
+/**
  * Menge je Eingabe in kg FM.
  * @param {LoadingSession} session
  * @returns {Map<string, number>}

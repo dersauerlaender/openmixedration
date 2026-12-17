@@ -415,7 +415,7 @@ einer Kategorie-Position.
 | --- | --- | --- |
 | Ladeschritt | Futtermittel oder Kategorie; Menge fest, als Bereich oder als Rest bis zum Gesamtziel | Grassilage 500–700 kg FM |
 | Anweisung | Text, muss vor dem Weiterladen bestätigt werden | Mischschnecke an, Zapfwelle 520 U/min |
-| Zeitschritt | Dauer mit Timer, optional Mindest- und Höchstzeit | Nachmischen 10 min |
+| Zeitschritt | Dauer mit Timer (Countdown bis zum Ziel, dann Alarm mit Vibration und Ton, zählt danach weiter), optional Mindest- und Höchstzeit | Nachmischen 10 min |
 
 Ein Futtermittel kann auf mehrere Ladeschritte verteilt werden; der letzte Teil rechnet mit dem Ist der
 vorherigen. Die Zeitmessung lässt sich je Beladereihenfolge einschalten.

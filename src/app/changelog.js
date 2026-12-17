@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.88.0', date: '2026-12-17', items: [
+    'Zeitschritte wie „Nachmischen“ zählen jetzt groß rückwärts bis zum Ziel, mit Balken. Ist die Zeit um, vibriert das Handy, es piept dreimal, die Karte wird grün und zählt weiter („+0:40“). Der Bildschirm bleibt während der Fütterung an, damit der Alarm sicher kommt.',
+  ] },
   { version: '0.87.0', date: '2026-12-17', items: [
     'Reichweite: wird jetzt in Trockenmasse gerechnet (Bestand TM ÷ Verbrauch TM je Tag). Eine TS-Änderung verschiebt die Tage nicht mehr. Der Verbrauch je Tag in FM steht mit dem aktuellen TS-Gehalt; in der Rechnung steht die TM klein darunter.',
   ] },

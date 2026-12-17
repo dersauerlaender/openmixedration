@@ -1,5 +1,5 @@
 {
- "version": "0.87.0",
+ "version": "0.88.0",
  "assets": [
   "./",
   "index.html",
@@ -98,7 +98,8 @@
   "src/app/milk-actions.js",
   "src/app/milk-view.js",
   "src/app/form.js",
-  "src/app/usage-log.js"
+  "src/app/usage-log.js",
+  "src/app/alarm.js"
  ],
  "hashes": {
   "./": "86d71d6708ed43d2",
@@ -107,8 +108,8 @@
   "icons/icon.svg": "f6c6908446c38ac1",
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
-  "src/app/style.css": "0cf18dad9aad3fef",
-  "src/app/main.js": "45542f05d5582535",
+  "src/app/style.css": "4696b87af94649a8",
+  "src/app/main.js": "dbba526535ba6ae7",
   "src/app/format.js": "b76fbd62cae5c0c3",
   "src/app/demo-data.js": "81d0f9876a271eaf",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -121,12 +122,12 @@
   "src/core/units.js": "ebd845e947c3d5a6",
   "src/core/ration.js": "598b5170aaffb46e",
   "src/core/sequence.js": "03f9bd7724997d71",
-  "src/core/loading.js": "1afc42ab20126bbf",
+  "src/core/loading.js": "7f1fa0097d4c3718",
   "src/core/events.js": "364a303cf12d998b",
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "14330573fd4fda6a",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "1c129f97d00598bb",
+  "src/app/version.js": "9595a4c87cf1dff9",
   "src/app/shell.js": "3c89d9f3e8acc732",
   "src/core/stock.js": "dd157f1b3f157cc8",
   "src/app/stock-view.js": "716bab48d0a37825",
@@ -183,7 +184,7 @@
   "src/app/analysis-view.js": "e8b1f39f9fbb3356",
   "src/app/analysis-actions.js": "62e533c06ce06dd2",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "fa871a33c92a39d1",
+  "src/app/changelog.js": "2602f13a3fec8790",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "a056d447393ce855",
   "src/core/thresholds.js": "1b4c9d869131d846",
@@ -198,6 +199,7 @@
   "src/app/milk-actions.js": "fa964dfe6a8a8745",
   "src/app/milk-view.js": "0d0f46bfb3f55ede",
   "src/app/form.js": "ad8ca378c924b357",
-  "src/app/usage-log.js": "19c1b3fa71543e17"
+  "src/app/usage-log.js": "19c1b3fa71543e17",
+  "src/app/alarm.js": "84c51f0beeae2629"
  }
 }

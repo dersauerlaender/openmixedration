@@ -114,6 +114,7 @@ import {
   compensatedGroupTargets,
   rationSupplements,
   sectionsForKind,
+  timerProgress,
 } from '../core/index.js';
 import { renderSupplementReadingForm } from './supplement-view.js';
 import { renderUnload, renderUnloadSummary, renderCoGroups, renderReserves, wrongWayOverlay } from './unload-view.js';
@@ -192,6 +193,7 @@ import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraf
 /** @typedef {import('./runtime.js').Active} Active */
 /** @typedef {import('./runtime.js').View} View */
 import { keepScreenOn } from './wakelock.js';
+import { armAlarm, ringAlarm } from './alarm.js';
 
 // Schlüssel in localStorage sind im Demo-Modus getrennt (omr-demo-…), siehe settings.js
 const ACTIVE_KEY = localKey('activeLoading');
@@ -1060,18 +1062,25 @@ function renderInstruction(s) {
   };
 }
 
-/** @param {any} s */
+/** @param {number} sec */
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+/** Zeitschritt: mit Ziel als Countdown mit Balken, danach „+m:ss drüber“; ohne Ziel als Stoppuhr @param {any} s */
 function renderTimer(s) {
   const st = /** @type {Active} */ (state.active).session.steps[s.stepId] ?? {};
   const running = st.startedAt && !st.stoppedAt;
-  const elapsed = st.startedAt ? ((st.stoppedAt ? Date.parse(st.stoppedAt) : Date.now()) - Date.parse(st.startedAt)) / 1000 : 0;
-  const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  const p = timerProgress(st, s.targetSeconds, now());
   const timingText = { ok: 'Zeit eingehalten.', tooShort: 'Kürzer als die Mindestzeit.', tooLong: 'Länger als die Höchstzeit.' };
+  const countdown = running && p.remainingSeconds !== undefined;
+  const value = !countdown ? mmss(p.elapsedSeconds) : p.reached ? `+${mmss(p.overSeconds)}` : mmss(Math.ceil(/** @type {number} */ (p.remainingSeconds)));
+  const label = !countdown ? 'Zeit' : p.reached ? 'Ziel erreicht' : 'Noch';
+  const sub = s.targetSeconds ? `Ziel ${mmss(s.targetSeconds)} min${countdown ? ` · läuft ${mmss(p.elapsedSeconds)}` : ''}` : '';
   const body = `
-    <section class="step">
+    <section class="step${countdown && p.reached ? ' timer-reached' : ''}">
       <h2 class="feed">${esc(s.label)}</h2>
-      ${s.targetSeconds ? `<p class="muted">Ziel ${mmss(s.targetSeconds)} min</p>` : ''}
-      <div class="goal"><span class="label">Zeit</span><span class="goal-value">${mmss(elapsed)}</span></div>
+      <div class="goal"><span class="label">${label}</span><span class="goal-value">${value}</span></div>
+      ${p.share !== undefined && st.startedAt ? `<div class="bar"><div class="bar-fill" style="width:${(p.share * 100).toFixed(1)}%"></div></div>` : ''}
+      ${sub ? `<p class="muted small">${sub}</p>` : ''}
       ${s.done ? `<p class="muted">${timingText[s.timing] ?? ''}</p>` : ''}
     </section>`;
   const action = !st.startedAt ? '<button class="primary huge" data-action="timer-start">Start</button>'
@@ -1689,7 +1698,7 @@ function handle(el) {
       });
     case 'undo': return update(() => { a.session = undoLastReading(a.session); a.ui.editingReadingId = undefined; a.ui.input = ''; });
     case 'confirm-instruction': return update(() => { if (shown) a.session = completeStep(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
-    case 'timer-start': return update(() => { if (shown) a.session = startTimer(a.session, ration, shown.stepId, now()); });
+    case 'timer-start': armAlarm(); return update(() => { if (shown) a.session = startTimer(a.session, ration, shown.stepId, now()); });
     case 'timer-stop': return update(() => { if (shown) a.session = stopTimer(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
     case 'cancel':
       return confirmDialog('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.', { ok: 'Beladung abbrechen', cancel: 'Weiter beladen', danger: true })
@@ -2655,7 +2664,22 @@ function render() {
   // Laufende Zeitschritte jede Sekunde aktualisieren
   const running = state.active && Object.values(state.active.session.steps).some((x) => x.startedAt && !x.stoppedAt);
   if (running && !ticker) ticker = setInterval(() => render(), 1000);
+  if (running) checkTimerAlarms(/** @type {Active} */ (state.active));
   if (!running && ticker) { clearInterval(ticker); ticker = undefined; }
+}
+
+/** Zeitschritte, die schon Alarm gegeben haben (Fütterung:Schritt) */
+const alarmed = new Set();
+
+/** Einmal Alarm geben, sobald ein laufender Zeitschritt sein Ziel erreicht (auch wenn ein anderer Schritt gezeigt wird) @param {Active} a */
+function checkTimerAlarms(a) {
+  for (const step of a.ration.sequence.steps) {
+    if (step.kind !== 'timer') continue;
+    const st = a.session.steps[step.id];
+    const key = `${a.feedingId}:${step.id}`;
+    if (!st?.startedAt || st.stoppedAt || alarmed.has(key)) continue;
+    if (timerProgress(st, step.targetSeconds, now()).reached) { alarmed.add(key); ringAlarm(); }
+  }
 }
 
 /** Ältere gespeicherte Stände an das aktuelle Format anpassen @param {any} setup */

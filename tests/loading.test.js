@@ -18,6 +18,7 @@ import {
   loadingEndedAt,
   openDraftHint,
   decreasedScaleReading,
+  timerProgress,
 } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation, heiferGrassItem } from './fixtures.js';
 
@@ -452,4 +453,19 @@ test('Hinweis auf offenen Entwurf: erst nach 30 Minuten ohne Eingabe, Uhrzeit = 
   // Ohne abgeschlossenen Ladeschritt gilt der Start
   const fresh = openDraftHint({ session: empty, unloadReadings: [], startedAt, now: '2026-10-09T07:00:00.000Z' });
   assert.deepEqual(fresh, { feedingAt: startedAt, idleMinutes: 60 });
+});
+
+test('timerProgress: Countdown bis zum Ziel, danach Zeit darüber', () => {
+  const st = { startedAt: '2026-12-17T07:00:00.000Z' };
+  assert.deepEqual(timerProgress(undefined, 600, '2026-12-17T07:00:35.000Z'), { elapsedSeconds: 0, remainingSeconds: 600, overSeconds: 0, share: 0, reached: false });
+  const p = timerProgress(st, 600, '2026-12-17T07:00:35.000Z');
+  assert.equal(p.remainingSeconds, 565);
+  assert.equal(p.reached, false);
+  assert.ok(Math.abs(/** @type {number} */ (p.share) - 35 / 600) < 1e-9);
+  const over = timerProgress(st, 600, '2026-12-17T07:10:40.000Z');
+  assert.deepEqual(over, { elapsedSeconds: 640, remainingSeconds: 0, overSeconds: 40, share: 1, reached: true });
+  // gestoppt: Stand zum Stopp, nicht zum Jetzt
+  assert.equal(timerProgress({ ...st, stoppedAt: '2026-12-17T07:05:00.000Z' }, 600, '2026-12-17T08:00:00.000Z').elapsedSeconds, 300);
+  // ohne Ziel nur vergangene Zeit
+  assert.deepEqual(timerProgress(st, undefined, '2026-12-17T07:01:00.000Z'), { elapsedSeconds: 60, overSeconds: 0, reached: false });
 });
