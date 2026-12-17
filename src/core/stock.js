@@ -620,14 +620,15 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
 }
 
 /**
- * Preise einer Charge: eingegeben je t FM oder je t TM, das andere mit dem aktuellen TS-Gehalt der Charge
- * (sonst des Futtermittels) berechnet. Ohne TS-Gehalt ist der nicht eingegebene Preis `undefined`.
- * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number}} batch
+ * Preise einer Charge: eingegeben je t FM oder je t TM, das andere mit dem TS-Gehalt der Charge berechnet (eigener,
+ * sonst bei der Einlagerung, sonst des Futtermittels). Ohne TS-Gehalt ist der nicht eingegebene Preis `undefined`.
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number}} batch
  * @param {{dmFraction?:number}|undefined} feed
  * @returns {{fm?:number, dm?:number, basis?:'fm'|'dm'}}
  */
 export function batchPrices(batch, feed) {
-  const dmf = batch.dmFraction ?? feed?.dmFraction;
+  // Charge aus der Bestandsrechnung: TS bei der Einlagerung (wie die Kosten), sonst der eigene bzw. des Futtermittels
+  const dmf = batch.dmFraction ?? batch.refDmFraction ?? feed?.dmFraction;
   const dmOk = Number.isFinite(dmf) && /** @type {number} */ (dmf) > 0;
   if (Number.isFinite(batch.pricePerTDm)) {
     const dm = /** @type {number} */ (batch.pricePerTDm);
@@ -641,8 +642,8 @@ export function batchPrices(batch, feed) {
 }
 
 /**
- * € je t FM einer Charge für die Kostenrechnung (TM-Preis × aktueller TS-Gehalt).
- * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number}} batch
+ * € je t FM einer Charge für die Kostenrechnung ohne TM-Menge (TM-Preis × TS-Gehalt wie batchPrices).
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number}} batch
  * @param {{dmFraction?:number}|undefined} feed
  * @returns {number|undefined}
  */

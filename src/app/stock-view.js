@@ -8,6 +8,9 @@ import { actionBar, moreFields, pageActions, isMoreOpen } from './form.js';
 import { archiveButton } from './masterdata-view.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
 
+/** TM klein hinter einer FM-Menge (Bestand wird in TM geführt, FM-Zeilen addieren sich nur bei gleichem TS) @param {number|undefined} dmKg */
+const tmOf = (dmKg) => (Number.isFinite(dmKg) && Math.abs(/** @type {number} */ (dmKg)) > 0.5 ? ` <span class="muted small">(${formatStock(/** @type {number} */ (dmKg))} TM)</span>` : '');
+
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 /** @typedef {ReturnType<typeof import('../core/stock.js').computeStock>} Stock */
 
@@ -368,17 +371,17 @@ export function renderBatchDetail(b, master, ui) {
       ${problemList(ui.problems ?? [])}
       <table class="summary detail">
         <tbody>
-          ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : ''))}
+          ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : '') + tmOf(b.storedDmKg))}
           ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen${ui.bales.inventoryCountDiff ? `, Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` : ''})`) : ''}
           ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row('nach Bestand', `≈ ${Math.round(b.remainingFmKg / ui.bales.kgPerBale)} Ballen (nicht gezählte Beladungen)`) : ''}
           ${ui.bales ? row('Ballengewicht', `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? `(gewogen, ${ui.bales.weighedBales} Ballen)` : '(aus der Einlagerung)'}`) : ''}
-          ${row('Gefüttert', formatStock(b.fedFmKg))}
-          ${row('Verwurf', formatStock(b.discardedFmKg))}
+          ${row('Gefüttert', formatStock(b.fedFmKg) + tmOf(b.fedDmKg))}
+          ${row('Verwurf', formatStock(b.discardedFmKg) + tmOf(b.discardedDmKg))}
           ${b.movedFmKg > 0.5 ? row('Umgelagert', formatStock(b.movedFmKg)) : ''}${b.movedFrom ? row('Herkunft', 'umgelagert') : ''}
-          ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}`) : ''}
+          ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}${tmOf(b.inventoryDiffDmKg)}`) : ''}
           <tr class="total"><td>Bestand</td><td class="num">${formatStock(b.remainingFmKg)}</td></tr>
           ${row('Bestand TM', formatStock(b.remainingDmKg))}
-          ${row('TS-Gehalt', b.dmFraction !== undefined ? formatPercent(b.dmFraction) : `${formatPercent(master.feed[b.feedId]?.dmFraction ?? 0)} (Futtermittel)`)}
+          ${row('TS-Gehalt', b.dmFraction !== undefined ? formatPercent(b.dmFraction) : `${formatPercent(master.feed[b.feedId]?.dmFraction ?? 0)} (Futtermittel)${b.refDmFraction && Math.abs(b.refDmFraction - (master.feed[b.feedId]?.dmFraction ?? 0)) > 0.0005 ? ` · bei Einlagerung ${formatPercent(b.refDmFraction)}` : ''}`)}
           ${row('Preis', bp.basis ? `${formatEuroPerT(bp.basis === 'dm' ? bp.dm : bp.fm)} ${bp.basis === 'dm' ? 'TM' : 'FM'}${bp.basis === 'dm' ? (bp.fm !== undefined ? ` (${formatEuroPerT(bp.fm)} FM)` : '') : (bp.dm !== undefined ? ` (${formatEuroPerT(bp.dm)} TM)` : '')}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
         </tbody>
       </table>

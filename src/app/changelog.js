@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.91.1', date: '2026-12-17', items: [
+    'Lager, Charge: Eingelagert, Gefüttert, Verwurf und Inventurdifferenz zeigen die TM klein dahinter; beim TS-Gehalt steht der TS bei der Einlagerung, wenn er vom aktuellen abweicht. Der umgerechnete Preis (FM ↔ TM) nutzt diesen TS, passend zu den Futterkosten.',
+  ] },
   { version: '0.91.0', date: '2026-12-17', items: [
     'Freie Analyse: neue Kennzahl „Bestand TM je Futtermittel“. Der Verlauf in TM ändert sich nicht mit dem TS-Gehalt; „Bestand FM je Futtermittel“ zeigt den Bestand beim aktuellen TS.',
   ] },

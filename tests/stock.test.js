@@ -425,6 +425,8 @@ test('batchPrices: eingegebener Preis bleibt, der andere folgt dem aktuellen TS-
   assert.equal(batchPrices({ pricePerT: 70 }, { dmFraction: 0.35 }).basis, 'fm');
   assert.equal(batchPrices({ pricePerTDm: 200 }, undefined).fm, undefined);
   assert.deepEqual(batchPrices({}, { dmFraction: 0.3 }), {});
+  // Charge aus der Bestandsrechnung: Umrechnung mit dem TS bei der Einlagerung, nicht dem aktuellen
+  close(batchPrices({ pricePerT: 58, refDmFraction: 0.29 }, { dmFraction: 0.27 }).dm ?? 0, 200);
 });
 
 // Bestand in TM: TS-Änderungen am Futtermittel ändern die TM im Lager nicht, Entnahmen gehen mit ihrem TS ab
