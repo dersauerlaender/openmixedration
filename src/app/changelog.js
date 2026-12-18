@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.92.5', date: '2026-12-18', items: [
+    'Startseite: „Futter im Trog“ zeigt bei mehr als 5 Gruppen die übrigen jetzt unter „Alle … Gruppen anzeigen“ zum Aufklappen.',
+  ] },
   { version: '0.92.4', date: '2026-12-17', items: [
     'IOFC: Gerechnet wird nur noch mit Tagen, für die Milch eingetragen ist. Vorher zählten Tierzahl und Futterkosten auch an Tagen ohne Milch mit (z. B. vor dem ersten Milch-Eintrag), dadurch waren Milch und IOFC je Kuh viel zu niedrig.',
   ] },

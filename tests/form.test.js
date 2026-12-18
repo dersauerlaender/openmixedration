@@ -163,7 +163,11 @@ test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeil
   assert.match(quick, /<span class="row-sub">keine gültige Ration<\/span>/);
 
   const troughs = renderTroughLevels(Array.from({ length: 8 }, (_, i) => ({ name: `Gruppe ${i}`, text: 'ca. 3.624,8 kg FM · leer ca. Mi., 19:16', empty: false })));
-  assert.equal((troughs.match(/class="mini-row/g) ?? []).length, 5);
+  // die ersten 5 sichtbar, alle weiteren aufklappbar
+  assert.equal((troughs.split('<details')[0].match(/class="mini-row/g) ?? []).length, 5);
+  assert.equal((troughs.match(/class="mini-row/g) ?? []).length, 8);
+  assert.match(troughs, /<summary>Alle 8 Gruppen anzeigen<\/summary>/);
+  assert.ok(!renderTroughLevels([{ name: 'A', text: 'x', empty: false }]).includes('<details'));
   // langer Text steht als Unterzeile, der Name bleibt lesbar
   assert.match(troughs, /<span class="row-name">Gruppe 0<\/span><span class="row-sub">ca\. 3\.624,8 kg FM/);
 });
