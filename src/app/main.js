@@ -1632,7 +1632,7 @@ function handle(el) {
           const dmFraction = percentToFraction(value);
           a.session = changeDmFraction(a.session, ration, feedId, dmFraction, now());
           a.ui.editingDmFeedId = undefined;
-          keepDmInMasterData(feedId, dmFraction);
+          keepDmInMasterData(feedId, dmFraction, loadingBatch(feedId, a));
         } else if (a.ui.editingReadingId) {
           a.session = correctReading(a.session, a.ui.editingReadingId, value);
           a.ui.editingReadingId = undefined;
@@ -1724,6 +1724,12 @@ function handle(el) {
     case 'finish':
       return finishFeeding();
   }
+}
+
+/** Charge, von der ein Futtermittel in dieser Beladung abgebucht wird (gewählt oder FIFO) @param {string} feedId @param {Active} a */
+function loadingBatch(feedId, a) {
+  const stock = currentStock();
+  return stock.batches[a.session.batchChoice?.[feedId] ?? ''] ?? fifoBatch(stock, feedId, /** @type {any} */ (ration).excludedBatchIds);
 }
 
 /** Charge des aktuellen Ladeschritts (gewählt oder FIFO), als Vorschlag für einen Verwurf während der Beladung */

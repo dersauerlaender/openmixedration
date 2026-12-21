@@ -14,7 +14,7 @@ export const DM_METHODS = /** @type {const} */ (['microwave', 'fryer', 'oven', '
 /**
  * Gründe einer Schätzung. 'other' braucht einen eigenen Text (reasonText).
  * Vorbereitet für Wetterdaten: Eine Schätzung trägt optional das Lager (storageId) und ihre Quelle (source): 'manual'
- * von Hand; später 'weather' für einen aus lokalen Wetterdaten vorgeschlagenen und bestätigten Wert.
+ * von Hand, 'loading' beim Laden geändert; später 'weather' für einen aus lokalen Wetterdaten vorgeschlagenen und bestätigten Wert.
  */
 export const DM_ESTIMATE_REASONS = /** @type {const} */ (['rain', 'sun', 'other']);
 
@@ -92,16 +92,18 @@ export function dmReminders({ events, master, today, thresholds }) {
       if (i.kind === 'category') i.feeds.forEach((f) => inRations.add(f.feedId));
     }
   }
+  /** Letzte Messung; eine Änderung beim Laden ersetzt keine */
+  const lastDm = (/** @type {string} */ feedId) => dmHistory(events, feedId).find((e) => e.payload.source !== 'loading');
   const due = [];
   for (const feedId of inRations) {
     const feed = /** @type {any} */ (master.feed[feedId]);
     const interval = feed?.dmIntervalDays;
     if (!feed || feed.archived || !(interval > 0)) continue;
-    const last = dmHistory(events, feedId)[0];
+    const last = lastDm(feedId);
     const days = last ? daysBetween(localDate(Date.parse(last.payload.validFrom)), today) : null;
     if ((days === null || days >= interval) && !mix.some((m) => m.feedId === feedId)) due.push({ feedId, days, intervalDays: interval });
   }
-  const lastDays = (/** @type {string} */ feedId) => { const l = dmHistory(events, feedId)[0]; return l ? daysBetween(localDate(Date.parse(l.payload.validFrom)), today) : null; };
+  const lastDays = (/** @type {string} */ feedId) => { const l = lastDm(feedId); return l ? daysBetween(localDate(Date.parse(l.payload.validFrom)), today) : null; };
   return [
     ...mix.map((m) => ({ feedId: m.feedId, days: lastDays(m.feedId), reason: /** @type {const} */ ('mix'), mix: { measured: m.measured, computed: m.computed, at: m.at } })),
     ...due.sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity)),
@@ -132,7 +134,9 @@ export function dmForFeeding(measurements, feedId, feedingAt, stored) {
  */
 export function dmStatus(events, feed, today) {
   const last = dmHistory(events, feed.id)[0];
-  if (!last) return { dmFraction: feed.dmFraction ?? null, kind: 'masterdata', ageDays: null };
+  // Nach dem Zurückstellen auf den Ursprungswert stammt der Wert nicht mehr aus der letzten Schätzung
+  const reset = last?.payload.method === 'estimate' && feed.dmFraction !== undefined && !sameDm(feed.dmFraction, last.payload.dmFraction);
+  if (!last || reset) return { dmFraction: feed.dmFraction ?? null, kind: 'masterdata', ageDays: null };
   const p = last.payload;
   return {
     dmFraction: feed.dmFraction ?? p.dmFraction,
@@ -195,4 +199,105 @@ export function feedDmTimeline(events) {
  */
 export function feedDmAt(events, feedId, at, fallback) {
   return feedDmTimeline(events)(feedId, at, fallback);
+}
+
+// ---------- Geschätzter TS-Gehalt und Ursprungswert ----------
+
+/** TS-Gehalte gleich (gerechnet wird mit Anteilen aus eingegebenen Prozenten) @param {number} a @param {number} b */
+const sameDm = (a, b) => Math.abs(a - b) < 1e-6;
+
+/** Stammdaten-Änderungen des TS-Gehalts, älteste zuerst @param {OmrEvent[]} events @param {string} feedId @param {Set<string>} voided */
+function dmChanges(events, feedId, voided) {
+  return events
+    .filter((e) => e.type === 'masterdata.changed' && !voided.has(e.id) && e.payload?.entity === 'feed' && e.payload.entityId === feedId)
+    .flatMap((e) => (e.payload.changes ?? []).filter((/** @type {any} */ c) => c.field === 'dmFraction' && c.to > 0).map((/** @type {any} */ c) => ({ at: e.occurredAt, from: c.from, to: c.to })))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
+/**
+ * Letzter nicht geschätzter TS-Gehalt des Futtermittels bis `until`. Eine Änderung zählt als geschätzt, wenn sie zu einer
+ * Schätzung gehört oder der TS davor schon geschätzt war (Änderungen beim Laden aus älteren Versionen tragen keine Markierung).
+ * @param {OmrEvent[]} events @param {string} feedId @param {string|undefined} until @param {Set<string>} voided
+ * @returns {number|undefined}
+ */
+function lastKnownDm(events, feedId, until, voided) {
+  const changes = dmChanges(events, feedId, voided);
+  const upTo = (/** @type {string} */ at) => until === undefined || at <= until;
+  const measured = dmHistory(events, feedId).map((e) => ({ at: e.payload.validFrom, to: e.payload.dmFraction, method: e.payload.method }));
+  // Bei gleicher Zeit zuerst die Messung oder Schätzung, dann die zugehörige Stammdaten-Änderung
+  const steps = [...measured.reverse(), ...changes.map((c) => ({ ...c, method: '' }))].filter((x) => upTo(x.at)).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  /** @type {number|undefined} */
+  let base;
+  let estimated = false;
+  /** @type {number|undefined} Wert der letzten Schätzung */
+  let pending;
+  for (const x of steps) {
+    if (x.method === 'estimate') pending = x.to;
+    else if (x.method) { base = x.to; estimated = false; pending = undefined; }
+    else if (base !== undefined && (estimated || (pending !== undefined && sameDm(pending, x.to)))) estimated = !sameDm(base, x.to);
+    else base = x.to;
+  }
+  // Vor der ersten Änderung: deren alter Wert, sonst der erste bekannte
+  return base ?? (changes[0]?.from > 0 ? changes[0].from : changes[0]?.to);
+}
+
+/**
+ * Ursprungswert des TS-Gehalts: der letzte, der keine Schätzung ist. TS der Charge bei der Einlagerung (eigener Wert, sonst der
+ * des Futtermittels), ersetzt durch die neueste Messung oder den neuesten Laborwert danach (mit Lager nur für Chargen dort).
+ * Ohne Charge der letzte nicht geschätzte Wert des Futtermittels.
+ * @param {OmrEvent[]} events @param {string} feedId
+ * @param {{storedAt:string, storageId:string, dmFraction?:number}} [batch] Charge, von der geladen wird
+ * @returns {{dmFraction:number, origin:'stored'|'measured'|'lab'|'masterdata'}|null}
+ */
+export function dmBase(events, feedId, batch) {
+  const m = dmHistory(events, feedId).find((e) => e.payload.method !== 'estimate'
+    && (!batch || (e.payload.validFrom > batch.storedAt && (!e.payload.storageId || e.payload.storageId === batch.storageId))));
+  if (m) return { dmFraction: m.payload.dmFraction, origin: m.payload.method === 'lab' ? 'lab' : 'measured' };
+  const own = batch?.dmFraction;
+  const dm = own && own > 0 ? own : lastKnownDm(events, feedId, batch?.storedAt, voidedIds(events));
+  return dm === undefined ? null : { dmFraction: dm, origin: batch ? 'stored' : 'masterdata' };
+}
+
+/**
+ * Geschätzter TS-Gehalt: solange der aktuelle Wert vom Ursprungswert abweicht. Sonst null, auch wenn sich Charge und
+ * Futtermittel nur von Anfang an unterscheiden, ohne dass der TS danach geändert wurde.
+ * @param {OmrEvent[]} events @param {{id:string, dmFraction?:number}} feed
+ * @param {{storedAt:string, storageId:string, dmFraction?:number}} [batch]
+ * @returns {{current:number, base:number, origin:'stored'|'measured'|'lab'|'masterdata', since?:string, reason?:string, reasonText?:string}|null}
+ *   since: seit wann der Wert ohne Unterbrechung abweicht; reason: Grund der letzten Schätzung in dieser Zeit
+ */
+export function dmEstimate(events, feed, batch) {
+  const base = dmBase(events, feed.id, batch);
+  const current = feed.dmFraction;
+  if (!base || !(current && current > 0) || sameDm(current, base.dmFraction)) return null;
+  let since;
+  for (const c of dmChanges(events, feed.id, voidedIds(events)).reverse()) {
+    if (sameDm(c.to, base.dmFraction) || (batch && c.at <= batch.storedAt)) break;
+    since = c.at;
+  }
+  if (!since) {
+    const known = lastKnownDm(events, feed.id, undefined, voidedIds(events));
+    if (known === undefined || sameDm(known, current)) return null;
+  }
+  const last = dmHistory(events, feed.id)[0]?.payload;
+  // „gültig ab“ ist auf Minuten genau, die Stammdaten-Änderung folgt Sekunden später
+  const reason = last?.method === 'estimate' && since && last.validFrom.slice(0, 16) >= since.slice(0, 16) ? { reason: last.reason, reasonText: last.reasonText } : {};
+  return { current, base: base.dmFraction, origin: base.origin, since, ...reason };
+}
+
+/**
+ * Beim Laden geänderter TS-Gehalt als Schätzung (`dm.measured`). Grund der laufenden Schätzung, sonst „beim Laden geändert“.
+ * Zurück auf den Ursprungswert ist keine Schätzung: null.
+ * @param {OmrEvent[]} events @param {{id:string, dmFraction?:number}} feed @param {number} dmFraction neuer Wert
+ * @param {{storedAt:string, storageId:string, dmFraction?:number}|undefined} batch @param {string} at
+ */
+export function loadingDmEstimate(events, feed, dmFraction, batch, at) {
+  const base = dmBase(events, feed.id, batch);
+  if (base && sameDm(base.dmFraction, dmFraction)) return null;
+  const running = dmEstimate(events, feed, batch);
+  return {
+    feedId: feed.id, method: 'estimate', dmFraction, validFrom: `${at.slice(0, 16)}:00.000Z`, source: 'loading',
+    ...(batch ? { storageId: batch.storageId } : {}),
+    ...(running?.reason ? { reason: running.reason, ...(running.reasonText ? { reasonText: running.reasonText } : {}) } : { reason: 'other', reasonText: 'beim Laden geändert' }),
+  };
 }

@@ -501,6 +501,14 @@ Futtermittels und kann rückwirkend gelten. Die Lagerübersicht zeigt je Lager u
 Herkunft und Alter („gemessen vor 3 Tagen“, „geschätzt (Regen) heute“); Antippen öffnet Messen oder Schätzen mit
 diesem Lager. Das Formular nennt die wetteroffenen Lager, in denen das Futtermittel liegt.
 
+**Ursprungswert und geschätzter TS** (Stand 21.12.2026): Ursprungswert ist der letzte TS-Gehalt, der keine Schätzung ist, und
+zwar je Charge: der TS bei der Einlagerung (eigener Wert der Charge, sonst der des Futtermittels; war dieser gerade geschätzt, der
+letzte nicht geschätzte davor), ersetzt durch die neueste Messung oder den neuesten Laborwert danach. Eine Messung mit Lager
+gilt dafür nur für Chargen in diesem Lager; umgelagerte Chargen behalten ihren Ursprungswert. Ein TS gilt als geschätzt, solange
+er nach einer Änderung vom Ursprungswert abweicht. Ein beim Laden geänderter TS gilt bis zur nächsten Änderung und wird als
+Schätzung gespeichert (`source: 'loading'`, Grund der laufenden Schätzung, sonst „beim Laden geändert“); er ersetzt keine fällige
+Messung. Zurück auf den Ursprungswert ist keine Schätzung.
+
 **Vorbereitet: Wetterdaten für wetteroffene Silos.** Eine Messung oder Schätzung speichert optional das Lager
 (`storageId`); eine Schätzung zusätzlich ihre Quelle (`source`: `manual` von Hand, später `weather`). Geplant ist,
 aus lokalen Wetterdaten (eigene Wetterstation) für Futtermittel in wetteroffenen Lagern eine Schätzung

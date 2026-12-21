@@ -1,7 +1,7 @@
 // Stammdaten speichern: Futtermittel, Gruppen, Archivieren, Storno von Einträgen. Jede Änderung ist ein Ereignis
 // (Stammdaten-Änderung); gerechnet und geprüft wird im Kern.
 
-import { masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
+import { loadingDmEstimate, masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
 import { state, now, reloadEvents, update, goBack, recordEvent, currentStock } from './runtime.js';
 import { parseInput } from './format.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
@@ -11,13 +11,18 @@ import * as store from './store.js';
 /** @typedef {import('./runtime.js').View} View */
 
 /**
- * Ein in der Beladung geänderter TS-Gehalt gilt auch für künftige Fütterungen: als Stammdaten-Änderung speichern.
- * @param {string} feedId @param {number} dmFraction
+ * Ein in der Beladung geänderter TS-Gehalt gilt auch für künftige Fütterungen: als Schätzung und Stammdaten-Änderung
+ * speichern. Zurück auf den Ursprungswert ist keine Schätzung.
+ * @param {string} feedId @param {number} dmFraction @param {any} [batch] Charge, von der geladen wird
  */
-export function keepDmInMasterData(feedId, dmFraction) {
+export function keepDmInMasterData(feedId, dmFraction, batch) {
   const before = state.master.feed[feedId];
   if (!before) return; // z. B. ältere Beladung mit Beispieldaten
-  saveMasterData('feed', before, { ...before, dmFraction })
+  if (before.dmFraction === dmFraction) return;
+  const at = now();
+  const estimate = loadingDmEstimate(state.events, before, dmFraction, batch, at);
+  (estimate ? store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.dmMeasured, deviceId: state.deviceId, occurredAt: estimate.validFrom, recordedAt: at, payload: estimate })) : Promise.resolve())
+    .then(() => saveMasterData('feed', before, { ...before, dmFraction }))
     .then(reloadEvents)
     .catch((err) => update(() => { state.message = `TS-Gehalt konnte nicht dauerhaft gespeichert werden: ${err}`; }));
 }

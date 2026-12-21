@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.94.0';
+const VERSION = 'omr-shell-0.95.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '16e51b9903a2b4e6',
-  'src/app/main.js': '0ac0cebf3b9ca0d5',
+  'src/app/main.js': '1631ae222ce94610',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '81d0f9876a271eaf',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '1d9285e7c4033ec1',
+  'src/app/version.js': '37eb49ad4d609409',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'ef78b868ffe0d125',
   'src/app/stock-view.js': '17997e3bf25450e2',
@@ -57,7 +57,7 @@ const HASHES = {
   'src/core/sync.js': 'ab3eaea5856a5efa',
   'src/app/sync-view.js': '051766f9fa6dac6e',
   'src/core/ranges.js': 'f270244e99c857c2',
-  'src/core/dm.js': '4e67ce4c590dd743',
+  'src/core/dm.js': '4a753483ca694a17',
   'src/app/dm-view.js': 'a4eaa5c057d0c8a5',
   'src/core/journal.js': '54a5d1a5682ff2fc',
   'src/app/journal-view.js': '6ec76b73032273bb',
@@ -76,7 +76,7 @@ const HASHES = {
   'src/core/setup.js': '37ab1788561c8518',
   'src/app/dialog.js': '0667bc1c23fa1113',
   'src/app/runtime.js': '6320d14224f07786',
-  'src/app/masterdata-actions.js': '55b3a4d3749f6ec2',
+  'src/app/masterdata-actions.js': 'f0f957d6416afc3a',
   'src/app/stock-actions.js': 'bda2f4040bdd9cb1',
   'src/app/dm-actions.js': '0c71430fcce3af3a',
   'src/app/manual-actions.js': 'b85582945cb43493',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'fdc959f720835405',
+  'src/app/changelog.js': '87ee07db16567ba1',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'a056d447393ce855',
   'src/core/thresholds.js': '10dde05e6392c4d3',
