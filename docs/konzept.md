@@ -110,7 +110,7 @@ Mischung. Intern wird pro Tier gespeichert; „pro Gruppe“ wird über die Refe
 jede Ration mit der aktuellen Tierzahl skaliert. Alle Mengen, auch Mindest- und Höchstmengen, können in FM
 eingegeben werden; gerechnet wird intern in TM.
 
-**Futtermittel:** TS-Gehalt, Kategorie, Lagerführung ja/nein, Standardpreis, später Inhaltsstoffe. Aus eigener
+**Futtermittel:** TS-Gehalt, Kategorie, Lagerführung ja/nein, selbst erzeugt ja/nein, Standardpreis, später Inhaltsstoffe. Aus eigener
 Anlage, CSV-Import (Mustertabelle) oder später aus einer Community-Datenbank.
 
 ## Fütterungsablauf
@@ -827,6 +827,10 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   Tagen ohne Milch (z. B. vor dem ersten Milch-Eintrag) bleiben außen vor; Hinweis „Milch nur für x von y Tagen“. Bei „alle laktierenden“ zusätzlich **IOFC Herde** über Tiertage,
   Tage und Milch der laktierenden Gruppen. „TM Mischration“ lässt sich je Futtermittel aufklappen. Verlauf: IOFC je Kuh und Tag
   je Tag im gewählten Zeitraum, y-Achse auf den Wertebereich, ohne Milch oder Preis eine Lücke, vorläufige Tage markiert.
+- **IOFC Zukauf** (Stand 21.12.2026, Zeile unter dem IOFC, je laktierender Gruppe und für alle laktierenden): Milcherlös − Kosten nur
+  der zugekauften Futtermittel (Mischration und Zufütterung). Eigenes Futter verursacht andere Kosten und zählt hier nicht. Welche
+  Futtermittel eigene sind, steht am Futtermittel („Selbst erzeugt“, `homeGrown`, Standard aus = Zukauf); es gilt der aktuelle Stand,
+  auch für frühere Fütterungen. Ist keines markiert, weist die Karte darauf hin.
 - Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern. Dort auch die
   Roboter-Tabelle: Datei wählen, Vorschau mit neuen, geänderten und ausgelassenen Tagen, dann „Einlesen“. Die Abweichung der Schätzung zum
   Milchwagen steht dabei, gerechnet nur über Abholungen, deren Tage alle einen Roboterwert haben.

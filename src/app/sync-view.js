@@ -94,7 +94,7 @@ function renderFolderCard(f) {
 }
 
 const FIELD_LABELS = {
-  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', categoryId: 'Kategorie', animalCount: 'Tierzahl',
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', animalCount: 'Tierzahl',
   refusalAllowance: 'Restfutter-Zuschlag', defaultIntervalHours: 'Stunden', validFrom: 'Gültig ab', items: 'Positionen',
   sequence: 'Beladereihenfolge', groupId: 'Gruppe', archived: 'Archiviert', kind: 'Art', capacityFmKg: 'Kapazität',
   weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie',

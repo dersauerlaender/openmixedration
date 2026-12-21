@@ -153,6 +153,7 @@ export function renderReport(r, ui) {
     ioG.priceProvisional ? 'Vorläufig: Milchpreis eines früheren Monats.' : '',
     io.provisionalFeed ? 'Vorläufig: Futterpreise.' : '',
     io.estimated ? 'Enthält geschätzte Futterpreise.' : '',
+    io.homeGrownMarked ? '' : 'IOFC Zukauf: Noch kein Futtermittel ist als „Selbst erzeugt“ markiert (Stammdaten → Futtermittel), deshalb zählt alles als Zukauf.',
     io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
     ioG.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
     ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Milch nur für ${g.days} von ${g.periodDays} Tagen – gerechnet wird nur mit diesen Tagen.`),
@@ -172,6 +173,7 @@ export function renderReport(r, ui) {
     mixCost: { label: 'Mischration', unit: '€', f: [N2, N2, N2] },
     supplementCost: { label: 'Zufütterung', unit: '€', f: [N2, N2, N2] },
     iofc: { label: 'IOFC', unit: '€', f: [N2, N2, N2], cls: 'gap total' },
+    iofcPurchased: { label: 'IOFC Zukauf', unit: '€', f: [N2, N2, N2], cls: 'total' },
     herdIofc: { label: 'IOFC Herde', unit: '€', f: [N2, N2, N2], cls: 'gap' },
   });
   const ioLabel = (/** @type {import('../core/milk.js').IofcRow} */ x) => {
@@ -201,7 +203,7 @@ export function renderReport(r, ui) {
         }).join('')}</tbody>
       </table></div>
       ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}
-      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Nur Tage mit Milch (${ioG.days}), je Kuh über deren Tiertage.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
+      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Nur Tage mit Milch (${ioG.days}), je Kuh über deren Tiertage. IOFC Zukauf: ohne die Kosten selbst erzeugter Futtermittel.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
     </section>` : '';
 
   // Außerhalb des Mischwagens: Zufütterung und Weide

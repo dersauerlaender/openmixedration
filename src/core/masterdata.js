@@ -142,6 +142,7 @@ export function validateFeed(feed, feeds) {
   }
   const interval = /** @type {any} */ (feed).dmIntervalDays;
   if (interval !== undefined && !(Number.isInteger(interval) && interval >= 1 && interval <= 365)) problems.push('Die Erinnerung zur TS-Messung braucht ganze Tage zwischen 1 und 365.');
+  if (feed.homeGrown !== undefined && typeof feed.homeGrown !== 'boolean') problems.push('Selbst erzeugt muss ja oder nein sein.');
   const c = /** @type {any} */ (feed).consumption;
   if (c !== undefined) {
     if (!['bales', 'amount'].includes(c?.input)) problems.push('Verbrauch ohne Futteraufnahme: Bitte Ballen oder Menge wählen.');

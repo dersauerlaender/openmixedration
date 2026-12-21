@@ -7,6 +7,7 @@
  * @property {string} [categoryId]
  * @property {number} dmFraction TS-Gehalt als Anteil 0–1
  * @property {boolean} [stockTracked] Lagerführung (Standard: ja)
+ * @property {boolean} [homeGrown] selbst erzeugt: zählt nicht in „IOFC Zukauf“ (ohne Angabe Zukauf)
  * @property {{input:'bales'|'amount', perDayFmKg?:number}} [consumption] Verbrauch ohne Futteraufnahme: Bestand folgt
  *   eingegebenen Ständen (Ballen oder Menge); gewogene Fütterungen zählen zur Futteraufnahme und buchen ab (vom offenen
  *   Ballen bzw. Stand, vor dem ersten Stand normal); perDayFmKg = Startschätzung

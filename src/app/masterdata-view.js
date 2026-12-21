@@ -76,7 +76,7 @@ export function renderFeedList(master, showArchived) {
 }
 
 /**
- * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
+ * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, homeGrown?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
  * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string, rangeGroups?: string[]}} info
  */
 export function renderFeedForm(feed, info) {
@@ -94,6 +94,7 @@ export function renderFeedForm(feed, info) {
             .map((c) => ({ c, path: categoryPath(c.id, info.categories ?? {}) })).sort((a, b) => a.path.localeCompare(b.path, 'de'))
             .map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === feed.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
         <label class="check"><input name="stockTracked" type="checkbox" ${feed.stockTracked === false ? '' : 'checked'}> Lagerführung (Bestand aus Chargen)</label>
+        <label class="check"><input name="homeGrown" type="checkbox" ${feed.homeGrown ? 'checked' : ''}> Selbst erzeugt (zählt nicht in „IOFC Zukauf“)</label>
         <label class="input"><span class="label">Verbrauch ohne Futteraufnahme</span>
           <select name="consumptionInput">
             <option value="" ${/** @type {any} */ (feed).consumption ? '' : 'selected'}>aus</option>

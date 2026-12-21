@@ -44,6 +44,8 @@ test('Futtermittel-Formular: Seltenes zugeklappt, öffnet sich bei vorhandenem W
   assert.match(neu, /<details class="extras more-fields" data-more="feed"><summary>Weitere Angaben/);
   assert.match(neu, /data-action="back">Abbrechen/);
   assert.match(neu, /if-consumption/);
+  assert.doesNotMatch(neu, /name="homeGrown" type="checkbox" checked/);
+  assert.match(renderFeedForm({ homeGrown: true }, info), /name="homeGrown" type="checkbox" checked/);
   const mit = renderFeedForm({ rangeGroup: 'Ballen' }, { ...info, isNew: false });
   assert.match(mit, /<details class="extras more-fields" data-more="feed" open>/);
 });

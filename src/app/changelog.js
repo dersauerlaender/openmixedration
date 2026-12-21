@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.100.0', date: '2026-12-21', items: [
+    'IOFC-Karte: neue Zeile „IOFC Zukauf“ – Milcherlös minus nur das zugekaufte Futter. Dafür beim Futtermittel „Selbst erzeugt“ ankreuzen (Stammdaten → Futtermittel); gilt auch für frühere Fütterungen. Ohne Häkchen zählt ein Futtermittel als Zukauf.',
+  ] },
   { version: '0.99.0', date: '2026-12-21', items: [
     'Startseite: Hinweis, wenn sich die Zahl der melkenden Kühe laut Roboter-Tabelle ändert, die Tierzahl der laktierenden Gruppe aber noch nicht angepasst ist. Die Tierzahl ändert sich nie von selbst.',
   ] },

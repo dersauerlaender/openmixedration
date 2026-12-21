@@ -214,6 +214,9 @@ test('Zufütterung von Hand: eigene Kosten und TM, nicht in der Mischration', ()
   close(a.mixEur, 16);
   close(a.mixDmKg, 120);
   close(a.feedEur, a.mixEur + a.supplementEur);
+  // Zufütterung als selbst erzeugt markiert (z. B. eigenes Getreide): nur Gras bleibt als Zukauf
+  const o = iofc(events, { ...opts, feeds: { ...feeds, kf: { ...kf, homeGrown: true } }, groups: { a: { id: 'a', lactating: true } }, from: ymd(1), to: ymd(2), today: ymd(2), asOf: day(2, 23) }).groups.a;
+  close(o.iofcPurchasedEur, o.revenueEur - 16);
 });
 
 test('iofcSeries: je Tag, Lücke ohne Milch oder Preis, vorläufig markiert; passt zur freien Analyse', () => {
@@ -255,4 +258,31 @@ test('Nur Tage mit Milch zählen: Futterkosten, Tiertage und Tage davor oder ohn
   // Herde: Futterkosten nur an Tagen mit Milch (Verwurf am 2. und Futter am 1. zählen nicht)
   close(r.herd.feedEur, 82 + 25);
   assert.equal(r.herd.days, 3);
+});
+
+test('IOFC Zukauf: Kosten selbst erzeugter Futtermittel zählen nicht, in Mischration und Zufütterung', () => {
+  const events = [...base, milk(3, 4, { totalKg: 3000 }), price('2026-11', 40)];
+  const own = { ...feeds, gras: { ...feeds.gras, homeGrown: true } };
+  const r = iofc(events, { ...opts, feeds: own });
+  // a: Erlös 1200, Gras 40 € (eigen), Lockfutter 10 € (Zukauf); b: Erlös 600, nur Gras 20 €
+  close(r.groups.a.homeGrownEur, 40);
+  close(r.groups.a.iofcEur, 1150);
+  close(r.groups.a.iofcPurchasedEur, 1190);
+  close(r.groups.b.iofcPurchasedEur, 600);
+  const l = /** @type {any} */ (r.lactating);
+  close(l.iofcEur, 1730); // normaler IOFC unverändert
+  close(l.iofcPurchasedEur, 1790);
+  assert.equal(r.homeGrownMarked, true);
+  const rows = iofcTable(l, r.herd);
+  assert.deepEqual(rows.slice(-3).map((x) => x.key), ['iofc', 'iofcPurchased', 'herdIofc']);
+  const p = rows[rows.length - 2];
+  close(p.perCow, 1790 / 180);
+  close(p.perDay, 1790 / 3);
+  close(p.per100, 1790 / 45);
+  // nichts markiert: alles Zukauf
+  const none = iofc(events, opts);
+  assert.equal(none.homeGrownMarked, false);
+  close(/** @type {any} */ (none.lactating).iofcPurchasedEur, 1730);
+  // ohne Milchpreis kein Wert
+  assert.equal(iofc([...base, milk(3, 4, { totalKg: 3000 })], { ...opts, feeds: own }).groups.a.iofcPurchasedEur, null);
 });
