@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.96.0', date: '2026-12-21', items: [
+    'Beladen: Der TS-Gehalt steht als kleiner Knopf in der Kopfzeile, auch in der Einfachansicht. Antippen öffnet ein Menü: TS ändern, bei geschätztem TS (~) zurück auf den Ursprungswert, Charge wechseln.',
+  ] },
   { version: '0.95.0', date: '2026-12-21', items: [
     'TS-Gehalt: Beim Laden geänderte Werte werden als Schätzung gespeichert. Die App kennt jetzt den Ursprungswert je Charge (TS bei der Einlagerung oder eine neuere Messung bzw. ein Laborwert). Knopf zum Zurückstellen und Hinweis folgen.',
   ] },

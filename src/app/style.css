@@ -284,7 +284,22 @@ body.loading .badge { display: none; }
 .ts-btn { flex: none; min-height: 34px; padding: 4px 12px; border-radius: 17px; font-size: 15px; font-variant-numeric: tabular-nums; background: var(--surface); border: 1px solid var(--line); }
 .ts-btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .ts-btn.static { display: inline-flex; align-items: center; color: var(--muted); border-style: dashed; }
-.display.editing-dm { border-color: var(--accent); }
+/* Beladen: TS-Knopf in der Kopfzeile und sein Menü */
+.step.simple .step-head { align-items: center; }
+.step-head .ts-btn { margin-left: auto; min-height: 36px; padding: 4px 10px; white-space: nowrap; color: var(--ink); }
+.step-head .ts-btn.static { color: var(--muted); }
+.step-head .ts-btn + .view-toggle { margin-left: 0; }
+.ts-btn.estimated { background: var(--warn-soft); border-color: var(--warn); }
+.scrim-close { position: absolute; inset: 0; background: none; border: 0; border-radius: 0; }
+.feed-menu { position: relative; }
+.feed-menu h2 { margin: 0 0 12px; font-size: 20px; }
+.feed-menu p { font-size: 15px; margin: 8px 0; }
+.feed-menu button.big { margin: 0; }
+.feed-menu .form-actions { position: static; margin: 16px 0 0; padding: 0; border: 0; background: none; }
+.feed-menu .batch-line { margin: 12px 0 0; }
+.dm-stepper { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; align-items: center; margin-top: 4px; }
+.dm-stepper .with-unit { display: flex; align-items: center; gap: 6px; }
+.dm-stepper .with-unit input { flex: 1; min-width: 0; width: 100%; margin: 0; text-align: center; font-size: 24px; font-weight: 700; }
 
 /* Rations-Editor */
 .ration-form select, .ration-form input[type=text], .ration-form input[type=date] {

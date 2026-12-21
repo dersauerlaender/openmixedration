@@ -74,6 +74,7 @@ import {
   validateTroughEntry,
   weatherExposedFeeds,
   dmStatus,
+  dmEstimate,
   mainGroupDmPerAnimalDay,
   dmHistory,
   dmReminders,
@@ -154,6 +155,7 @@ import { formatKg, formatPercent, formatTarget, formatReading, parseInput, forma
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
+import { feedMenuButton, percentInput, renderFeedMenu } from './feed-menu-view.js';
 import { keepDmInMasterData, saveMasterData, saveFeed, saveGroup, setArchived, voidEntry, archive, startPendingSelect, takePendingSelect } from './masterdata-actions.js';
 import {
   state,
@@ -897,10 +899,13 @@ function renderLoadStep(e, s, a) {
   // TS-Gehalt des (gewählten) Futtermittels, änderbar solange es offene Schritte hat
   const dmFeedId = isCategory ? selectedFeedId : item?.kind === 'feed' ? item.feedId : undefined;
   const dmEditable = !!dmFeedId && feedsInOpenSteps(a.session, ration).includes(dmFeedId);
-  const dmButton = dmFeedId
-    ? dmEditable
-      ? `<button class="ts-btn ${a.ui.editingDmFeedId ? 'on' : ''}" data-action="edit-dm" data-feed="${esc(dmFeedId)}">TS ${formatPercent(feeds[dmFeedId].dmFraction)}</button>`
-      : `<span class="ts-btn static">TS ${formatPercent(feeds[dmFeedId].dmFraction)}</span>`
+  const dmFeed = dmFeedId ? feeds[dmFeedId] : undefined;
+  // Schätzung nur für echte Futtermittel, nicht für Reste oder Mischsilos
+  const estimate = dmFeed && dmFeedId && state.master.feed[dmFeedId] ? dmEstimate(state.events, dmFeed, loadingBatch(dmFeedId, a)) : null;
+  const dmButton = dmFeed && dmFeedId ? feedMenuButton({ feedId: dmFeedId, dmFraction: dmFeed.dmFraction, estimate, editable: dmEditable, short: simple }) : '';
+  const menu = a.ui.feedMenu;
+  const menuHtml = menu && dmFeedId === menu.feedId && dmEditable
+    ? renderFeedMenu({ name: itemLabel(s.itemId, selectedFeedId), input: menu.input, problem: menu.problem, estimate, batchHtml: batchLine(dmFeedId, a) })
     : '';
 
   const warning = e.warnings.find((w) => ids.includes(w.readingId)) ? '<p class="message">Die Waage zeigt weniger als vorher. Bitte die Eingabe prüfen.</p>' : '';
@@ -910,13 +915,13 @@ function renderLoadStep(e, s, a) {
       <div class="step-head">
         <span class="step-no">${simple ? `${esc(itemLabel(s.itemId, selectedFeedId))}${s.done ? ' · abgeschlossen' : ''}` : `Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}`}</span>
         ${simple ? '' : `<span class="step-next">${esc(nextStepText(e, s.stepId))}</span>`}
+        ${simple ? dmButton : ''}
         ${viewToggle(simple)}
       </div>
       ${simple ? nameIntro(itemLabel(s.itemId, selectedFeedId)) : `<div class="feed-row">
         <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
         ${dmButton}
       </div>`}
-      ${!simple && dmFeedId && !s.done ? batchLine(dmFeedId, a) : ''}
       ${feedPicker}
       ${simple ? shortfallRow(s, isCategory, selectedFeedId) : ''}
       <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value" style="--chars:${goalChars(goal)}">${goal}</span></div>
@@ -926,18 +931,18 @@ function renderLoadStep(e, s, a) {
       ${simple ? '' : categoryNotes(s)}
       ${lastHtml}
       ${simple ? '' : olderHtml}
-    </section>`;
+    </section>
+    ${menuHtml}`;
 
   // Dock
   const input = a.ui.input;
   const base = s.scaleBase;
-  const editingDm = !!a.ui.editingDmFeedId;
-  const displayLabel = editingDm ? 'Neuer TS-Gehalt' : a.ui.editingReadingId ? 'Korrektur' : fine ? 'Menge Feinwaage' : 'Waage';
+  const displayLabel = a.ui.editingReadingId ? 'Korrektur' : fine ? 'Menge Feinwaage' : 'Waage';
   const displayValue = input
     ? `<span class="display-value">${esc(input)}</span>`
     : `<span class="display-value placeholder">${fine ? '0' : esc(formatKg(base).replace(' kg', ''))}</span>`;
   const lastId = ids.at(-1);
-  const overlayOpen = !s.done && lastId && lastId !== a.ui.dismissedReadingId && !a.ui.editingReadingId && !editingDm
+  const overlayOpen = !s.done && lastId && lastId !== a.ui.dismissedReadingId && !a.ui.editingReadingId
     && ['completeOrTopUp', 'nextOrCorrect', 'overload'].includes(s.suggestion);
   const confirmOffer = !s.done && a.ui.confirmCompensation === s.stepId ? stepCompensationOffer(a, s.stepId) : null;
 
@@ -945,7 +950,7 @@ function renderLoadStep(e, s, a) {
     ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-step">Schritt wieder öffnen</button>
         <button class="secondary big" data-action="view-step" data-step="__current">Zum aktuellen Schritt</button></div></div>`
     : `<div class="dock">
-      <div class="display ${editingDm ? 'editing-dm' : ''}"><span class="label">${displayLabel}</span>${displayValue}<span class="unit">${editingDm ? '%' : 'kg'}</span></div>
+      <div class="display"><span class="label">${displayLabel}</span>${displayValue}<span class="unit">kg</span></div>
       <div class="dock-body">
         <div class="dockrow">
           <button class="secondary" data-action="undo" ${ids.length ? '' : 'disabled'}>↶ Letzte löschen</button>
@@ -1627,13 +1632,7 @@ function handle(el) {
       return update(() => {
         const value = parseInput(a.ui.input);
         if (!Number.isFinite(value)) throw new Error('Bitte eine Zahl eingeben');
-        if (a.ui.editingDmFeedId) {
-          const feedId = a.ui.editingDmFeedId;
-          const dmFraction = percentToFraction(value);
-          a.session = changeDmFraction(a.session, ration, feedId, dmFraction, now());
-          a.ui.editingDmFeedId = undefined;
-          keepDmInMasterData(feedId, dmFraction, loadingBatch(feedId, a));
-        } else if (a.ui.editingReadingId) {
+        if (a.ui.editingReadingId) {
           a.session = correctReading(a.session, a.ui.editingReadingId, value);
           a.ui.editingReadingId = undefined;
           a.ui.dismissedReadingId = undefined;
@@ -1660,10 +1659,10 @@ function handle(el) {
         a.ui.wrongWay = undefined;
         window.scrollTo(0, 0);
         a.ui.editingReadingId = undefined;
-        a.ui.editingDmFeedId = undefined;
+        a.ui.feedMenu = undefined;
         a.ui.input = '';
       });
-    case 'select-feed': return update(() => { a.ui.selectedFeedId = el.dataset.feed; a.ui.editingDmFeedId = undefined; if (!a.ui.editingReadingId) a.ui.input = ''; });
+    case 'select-feed': return update(() => { a.ui.selectedFeedId = el.dataset.feed; if (!a.ui.editingReadingId) a.ui.input = ''; });
     case 'dismiss': return update(() => { a.ui.dismissedReadingId = lastId; });
     case 'complete-step':
       return update(() => {
@@ -1695,17 +1694,31 @@ function handle(el) {
         if (!r) return;
         if (a.ui.editingReadingId === r.id) { a.ui.editingReadingId = undefined; a.ui.input = ''; return; }
         a.ui.editingReadingId = r.id;
-        a.ui.editingDmFeedId = undefined;
         a.ui.input = String(r.value).replace('.', ',');
       });
-    case 'edit-dm':
-      return update(() => {
-        if (a.ui.editingDmFeedId) { a.ui.editingDmFeedId = undefined; a.ui.input = ''; return; }
-        const feedId = el.dataset.feed ?? '';
-        a.ui.editingReadingId = undefined;
-        a.ui.editingDmFeedId = feedId;
-        a.ui.input = String(Math.round(feeds[feedId].dmFraction * 1000) / 10).replace('.', ',');
-      });
+    case 'feed-menu': return update(() => { const feedId = el.dataset.feed ?? ''; a.ui.feedMenu = { feedId, input: percentInput(feeds[feedId].dmFraction) }; });
+    case 'feed-menu-close': return update(() => { a.ui.feedMenu = undefined; });
+    case 'feed-menu-step': return update(() => {
+      const m = a.ui.feedMenu;
+      if (!m) return;
+      const value = parseInput(m.input);
+      const from = Number.isFinite(value) ? value : feeds[m.feedId].dmFraction * 100;
+      m.input = percentInput(Math.min(100, Math.max(1, from + Number(el.dataset.value))) / 100);
+      m.problem = undefined;
+    });
+    case 'feed-menu-reset':
+    case 'feed-menu-save': return update(() => {
+      const m = a.ui.feedMenu;
+      if (!m) return;
+      const batch = loadingBatch(m.feedId, a);
+      const base = action === 'feed-menu-reset' ? dmEstimate(state.events, feeds[m.feedId], batch)?.base : undefined;
+      let dmFraction;
+      try { dmFraction = base ?? percentToFraction(parseInput(m.input)); } catch { m.problem = 'Der TS-Gehalt muss über 0 % und höchstens 100 % sein.'; return; }
+      a.ui.feedMenu = undefined;
+      if (Math.abs(dmFraction - feeds[m.feedId].dmFraction) < 1e-6) return;
+      a.session = changeDmFraction(a.session, ration, m.feedId, dmFraction, now());
+      keepDmInMasterData(m.feedId, dmFraction, batch);
+    });
     case 'undo': return update(() => { a.session = undoLastReading(a.session); a.ui.editingReadingId = undefined; a.ui.input = ''; });
     case 'confirm-instruction': return update(() => { if (shown) a.session = completeStep(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
     case 'timer-start': armAlarm(); return update(() => { if (shown) a.session = startTimer(a.session, ration, shown.stepId, now()); });
@@ -1996,6 +2009,13 @@ app.addEventListener('change', (ev) => {
     if (el.checked) set.add(id); else set.delete(id);
     state.setup.coGroups = [...set];
   });
+});
+
+// TS-Gehalt im Menü beim Laden: Eingabe merken, ohne neu zu zeichnen (das Feld behält den Fokus)
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const m = state.active?.ui.feedMenu;
+  if (m && el.dataset.feedDm !== undefined) m.input = el.value;
 });
 
 // Chargenwahl am Ladeschritt

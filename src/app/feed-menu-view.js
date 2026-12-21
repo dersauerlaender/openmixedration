@@ -1,0 +1,47 @@
+// Beladen: Knopf mit dem TS-Gehalt in der Kopfzeile und sein Menü (TS ändern, zurück auf den Ursprungswert, Charge).
+// Nur Darstellung.
+
+import { esc } from './home.js';
+import { formatPercent, formatDate } from './format.js';
+import { REASON_LABELS } from './dm-view.js';
+
+/** @typedef {ReturnType<typeof import('../core/index.js').dmEstimate>} DmEstimate */
+
+/** Prozentzahl für ein Eingabefeld, z. B. „28,5“ @param {number} fraction */
+export const percentInput = (fraction) => String(Math.round(fraction * 1000) / 10).replace('.', ',');
+
+/** Grund und Beginn der Schätzung, z. B. „geschätzt seit 20.12.26 (Regen)“ @param {NonNullable<DmEstimate>} e */
+export function estimateText(e) {
+  const reason = e.reason === 'other' ? e.reasonText : REASON_LABELS[/** @type {keyof typeof REASON_LABELS} */ (e.reason)];
+  return `geschätzt${e.since ? ` seit ${formatDate(e.since)}` : ''}${reason ? ` (${reason})` : ''}`;
+}
+
+/** @param {{feedId:string, dmFraction:number, estimate:DmEstimate, editable:boolean, short?:boolean}} o short: ohne „TS“ davor (Einfachansicht) */
+export function feedMenuButton(o) {
+  const text = `${o.estimate ? '~' : ''}${formatPercent(o.dmFraction)}`;
+  const label = o.short ? text : `TS ${text}`;
+  if (!o.editable) return `<span class="ts-btn static">${label}</span>`;
+  return `<button class="ts-btn ${o.estimate ? 'estimated' : ''}" data-action="feed-menu" data-feed="${esc(o.feedId)}" aria-label="TS-Gehalt ${text}${o.estimate ? ', geschätzt' : ''}, Menü öffnen">${label} ▾</button>`;
+}
+
+/**
+ * @param {{name:string, input:string, problem?:string, estimate:DmEstimate, batchHtml:string}} o input: Eingabe in Prozent; batchHtml: fertiges HTML zur Charge
+ */
+export function renderFeedMenu(o) {
+  return `<div class="dialog-scrim">
+    <button class="scrim-close" data-action="feed-menu-close" aria-label="Menü schließen"></button>
+    <div class="dialog feed-menu" role="dialog" aria-modal="true" aria-label="${esc(o.name)}">
+      <h2>${esc(o.name)}</h2>
+      ${o.problem ? `<div class="message">${esc(o.problem)}</div>` : ''}
+      <span class="label">TS-Gehalt</span>
+      <div class="dm-stepper">
+        <button class="secondary big" data-action="feed-menu-step" data-value="-1">−1</button>
+        <span class="with-unit"><input data-feed-dm type="text" inputmode="decimal" aria-label="TS-Gehalt in Prozent" value="${esc(o.input)}"> %</span>
+        <button class="secondary big" data-action="feed-menu-step" data-value="1">+1</button>
+      </div>
+      ${o.estimate ? `<p class="muted small">${esc(estimateText(o.estimate))}</p>
+      <button class="secondary big" data-action="feed-menu-reset">Zurück auf ${formatPercent(o.estimate.base)}</button>` : ''}
+      ${o.batchHtml}
+      <div class="form-actions"><button class="secondary big" data-action="feed-menu-close">Abbrechen</button><button class="primary big" data-action="feed-menu-save">Übernehmen</button></div>
+    </div></div>`;
+}

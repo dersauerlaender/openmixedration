@@ -106,6 +106,20 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Einfachansicht (Standard): „Fehlt:“ über „Laden bis“
     assert.match(await page.text('.step.simple .goal.shortfall'), /Fehlt:/);
 
+    // TS-Knopf: Menü, −1 ergibt eine Schätzung, „Zurück auf“ stellt den Wert bei der Einlagerung wieder her
+    const goalBeforeDm = await goal();
+    assert.match(await page.text('[data-action=feed-menu]'), /^30\s%/);
+    await page.click('[data-action=feed-menu]');
+    await page.click('[data-action=feed-menu-step][data-value="-1"]');
+    await page.click('[data-action=feed-menu-save]');
+    await page.waitFor("/~29/.test(document.querySelector('.ts-btn.estimated')?.innerText ?? '')", 'TS geschätzt');
+    assert.notEqual(await goal(), goalBeforeDm);
+    await page.click('[data-action=feed-menu]');
+    await page.waitFor("document.querySelector('.feed-menu')?.innerText.includes('beim Laden geändert')", 'Grund im Menü');
+    await page.click('[data-action=feed-menu-reset]');
+    await page.waitFor("!document.querySelector('.ts-btn.estimated') && !document.querySelector('.feed-menu')", 'TS zurückgestellt');
+    assert.equal(await goal(), goalBeforeDm);
+
     // Schritt 1 in zwei Schaufeln; dazwischen neu laden: die Beladung bleibt mit der Eingabe erhalten
     const target1 = await goal();
     await type(500);

@@ -1,5 +1,5 @@
 {
- "version": "0.95.0",
+ "version": "0.96.0",
  "assets": [
   "./",
   "index.html",
@@ -100,7 +100,8 @@
   "src/app/form.js",
   "src/app/usage-log.js",
   "src/app/alarm.js",
-  "src/core/robotimport.js"
+  "src/core/robotimport.js",
+  "src/app/feed-menu-view.js"
  ],
  "hashes": {
   "./": "4eaea3e862bf0da2",
@@ -109,8 +110,8 @@
   "icons/icon.svg": "f6c6908446c38ac1",
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
-  "src/app/style.css": "16e51b9903a2b4e6",
-  "src/app/main.js": "1631ae222ce94610",
+  "src/app/style.css": "a6afa321772813d6",
+  "src/app/main.js": "c971aed0c9c96ce9",
   "src/app/format.js": "b76fbd62cae5c0c3",
   "src/app/demo-data.js": "81d0f9876a271eaf",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -128,7 +129,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "14330573fd4fda6a",
   "src/core/rationedit.js": "d0465cc77a28f481",
-  "src/app/version.js": "37eb49ad4d609409",
+  "src/app/version.js": "d59eec2c58ea2468",
   "src/app/shell.js": "3c89d9f3e8acc732",
   "src/core/stock.js": "ef78b868ffe0d125",
   "src/app/stock-view.js": "17997e3bf25450e2",
@@ -158,7 +159,7 @@
   "src/core/compensation.js": "950edd2870114b4b",
   "src/core/setup.js": "37ab1788561c8518",
   "src/app/dialog.js": "0667bc1c23fa1113",
-  "src/app/runtime.js": "6320d14224f07786",
+  "src/app/runtime.js": "6ccbce4932bc0f55",
   "src/app/masterdata-actions.js": "f0f957d6416afc3a",
   "src/app/stock-actions.js": "bda2f4040bdd9cb1",
   "src/app/dm-actions.js": "0c71430fcce3af3a",
@@ -185,7 +186,7 @@
   "src/app/analysis-view.js": "e8b1f39f9fbb3356",
   "src/app/analysis-actions.js": "62e533c06ce06dd2",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "87ee07db16567ba1",
+  "src/app/changelog.js": "c9661ada9478d7d4",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "a056d447393ce855",
   "src/core/thresholds.js": "10dde05e6392c4d3",
@@ -202,6 +203,7 @@
   "src/app/form.js": "ad8ca378c924b357",
   "src/app/usage-log.js": "19c1b3fa71543e17",
   "src/app/alarm.js": "84c51f0beeae2629",
-  "src/core/robotimport.js": "7f36c0914b131ecf"
+  "src/core/robotimport.js": "7f36c0914b131ecf",
+  "src/app/feed-menu-view.js": "246f5f8584cf5bca"
  }
 }
