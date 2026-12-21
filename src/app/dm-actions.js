@@ -47,6 +47,11 @@ export function supplementFeedIds() {
   return [...new Set(activeEntities(state.master.ration).flatMap((r) => rationSupplements(r).map((x) => x.feedId)))].filter((id) => state.master.feed[id]);
 }
 
+/** Futtermittel, die in den aktiven Rationen an einer Station (z. B. Melkroboter) gefüttert werden */
+export function stationFeedIds() {
+  return [...new Set(activeEntities(state.master.feedGroup).flatMap((g) => rationSupplements(rationOfGroup(g.id)).filter((x) => x.mode === 'station').map((x) => x.feedId)))].filter((id) => state.master.feed[id]);
+}
+
 /** Letzter Ist-Verbrauch eines Futtermittels @param {string} feedId */
 export function lastSupplementReading(feedId) {
   const voided = new Set(state.events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));

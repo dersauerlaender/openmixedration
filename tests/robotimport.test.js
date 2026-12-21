@@ -1,7 +1,7 @@
 // Roboter-Tabelle: lesen, Plan für den Import, Vorrang Milchwagen (alle Zahlen erfunden)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, parseRobotTable, planRobotImport, robotTankerDeviation, milkByDay, iofcByDay, validateMilk, ROBOT_TEMPLATE } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, parseRobotTable, planRobotImport, robotTankerDeviation, planRobotFeed, suggestRobotFeeds, supplementSummary, supplementUse, milkByDay, iofcByDay, validateMilk, ROBOT_TEMPLATE } from '../src/core/index.js';
 
 let n = 0;
 const ev = (type, occurredAt, payload, id = `0195c000-0000-7000-8000-${String(++n).padStart(12, '0')}`) => makeEvent({ id, type, deviceId: 'dev', occurredAt, recordedAt: occurredAt, payload });
@@ -77,4 +77,59 @@ test('Abweichung zum Milchwagen nur über vollständig abgedeckte Abholungen', (
   assert.equal(robotTankerDeviation(events.slice(0, 2), groups), null);
   // zwei laktierende Gruppen: der Eintrag nur für „a“ ist nicht vergleichbar
   assert.equal(robotTankerDeviation(events, { ...groups, b: { id: 'b', lactating: true } }), null);
+});
+
+// ---------- Kraftfutter ----------
+
+const feedTable = (rows) => parseRobotTable(`Roboter Adresse;Datum;Milchertrag gesamt;Separierte Milch;Futteraufnahme 2;Futteraufnahme 1\n${rows.join('\n')}\n`);
+const consumed = (payload, id) => ev(EVENT_TYPES.supplementConsumed, '2026-12-13T06:00:00.000Z', payload, id);
+
+test('Kraftfutter je Spalte und Tag, leere Spalten fallen weg, zwei Roboter werden addiert', () => {
+  const r = feedTable(['101;2026-12-10;1000;50;;200.5', '102;2026-12-10;900;40;;100,25', '101;2026-12-11;1000;50;;']);
+  assert.deepEqual(r.feedColumns, ['Futteraufnahme 1']);
+  assert.deepEqual(r.days.map((d) => d.feeds), [{ 'Futteraufnahme 1': 300.75 }, undefined]);
+  assert.deepEqual(parseRobotTable(`${ROBOT_TEMPLATE}10.12.2026;1000;50;40;180\n`).days[0].feeds, { Kraftfutter: 180 });
+});
+
+test('Unlesbares Kraftfutter: Tag bleibt für die Milch, mit Hinweis', () => {
+  const r = feedTable(['101;2026-12-10;1000;50;;abc']);
+  assert.equal(r.days.length, 1);
+  assert.equal(r.days[0].feeds, undefined);
+  assert.match(r.notes[0], /Kraftfutter nicht lesbar/);
+});
+
+test('Zuordnung: wie zuletzt, sonst das einzige Futtermittel an einer Station', () => {
+  assert.deepEqual(suggestRobotFeeds(['F1'], [], ['mlf']), { F1: 'mlf' });
+  assert.deepEqual(suggestRobotFeeds(['F1'], [], ['mlf', 'mais']), { F1: '' });
+  assert.deepEqual(suggestRobotFeeds(['F1', 'F2'], [], ['mlf']), { F1: '', F2: '' });
+  const last = consumed({ feedId: 'mais', from: '2026-12-10', to: '2026-12-10', fmKg: 1, source: 'robot', columns: ['F1'] });
+  assert.deepEqual(suggestRobotFeeds(['F1', 'F2'], [last], ['mlf', 'mais']), { F1: 'mais', F2: 'mlf' });
+});
+
+test('Plan Kraftfutter: Tage von Hand bleiben, gleiche bleiben, geänderte und neu zugeordnete werden ersetzt', () => {
+  const day = (d, kg) => ({ date: `2026-12-${d}`, totalKg: 1000, separatedKg: 50, cows: 50, feeds: { F1: kg } });
+  const o = { today, feedOfColumn: { F1: 'mlf' } };
+  const hand = consumed({ feedId: 'mlf', from: '2026-12-09', to: '2026-12-10', fmKg: 500 });
+  const first = planRobotFeed([day('08', 250), day('10', 250), day('11', 260), day('12', 270), day('14', 50)], [feeding('09'), hand], o);
+  assert.deepEqual(first.covered, ['2026-12-10']);
+  assert.deepEqual(first.create.map((x) => x.payload), [
+    { feedId: 'mlf', from: '2026-12-11', to: '2026-12-11', fmKg: 260, source: 'robot', columns: ['F1'] },
+    { feedId: 'mlf', from: '2026-12-12', to: '2026-12-12', fmKg: 270, source: 'robot', columns: ['F1'] },
+  ]);
+  const events = [feeding('09'), hand, ...first.create.map((c, i) => consumed(c.payload, `k${i}`))];
+  const again = planRobotFeed([day('11', 260), day('12', 275)], events, o);
+  assert.deepEqual([again.create.length, again.same, again.replace.map((x) => x.eventIds)], [0, 1, [['k1']]]);
+  const moved = planRobotFeed([day('11', 260)], events, { today, feedOfColumn: { F1: 'mais' } });
+  assert.deepEqual(moved.replace.map((x) => [x.payload.feedId, x.eventIds]), [['mais', ['k0']]]);
+  assert.equal(planRobotFeed([day('11', 260)], events, { today, feedOfColumn: { F1: '' } }).create.length, 0);
+});
+
+test('Eingelesenes Kraftfutter ersetzt die Schätzung des Tags', () => {
+  const master = (entity, entityId, obj) => ev(EVENT_TYPES.masterDataChanged, '2026-12-08T06:00:00.000Z', { entity, entityId, changes: Object.entries(obj).map(([field, to]) => ({ field, to })) });
+  const events = [master('feed', 'mlf', { name: 'MLF', dmFraction: 0.88 }), master('feedGroup', 'a', { name: 'Kühe', animalCount: 50 }),
+    master('ration', 'r', { groupId: 'a', validFrom: '2026-12-01', items: [], supplements: [{ id: 's', groupId: 'a', feedId: 'mlf', mode: 'station', amount: { value: 5, basis: 'fm', per: 'animal' } }] }),
+    consumed({ feedId: 'mlf', from: '2026-12-10', to: '2026-12-10', fmKg: 280, source: 'robot', columns: ['F1'] })];
+  const s = (d) => supplementSummary(supplementUse(events, { asOf: '2026-12-13T12:00:00.000Z' }), { from: d, to: d, groupId: 'a' }).feeds[0];
+  close(s('2026-12-10').fmKg, 280); close(s('2026-12-11').fmKg, 250);
+  assert.equal(s('2026-12-10').source, 'actual');
 });

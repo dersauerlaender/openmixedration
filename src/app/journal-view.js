@@ -62,7 +62,7 @@ export function describe(x, master, byId) {
       return { title: 'Einlagerung korrigiert', detail: p.storedAt ? `eingelagert am ${new Date(p.storedAt).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}` : '', action: 'open-batch', actionId: p.batchId };
     case 'supplement.consumed': {
       const d = (/** @type {string} */ x) => new Date(`${x}T12:00:00Z`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      return { title: 'Verbrauch Zufütterung', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} vom ${d(p.from)} bis ${d(p.to)}${p.note ? ` · ${p.note}` : ''}` };
+      return { title: 'Verbrauch Zufütterung', detail: `${feed(p.feedId)} · ${formatStock(p.fmKg)} ${p.from === p.to ? `am ${d(p.from)}` : `vom ${d(p.from)} bis ${d(p.to)}`}${p.source === 'robot' ? ' · Roboter-Tabelle' : ''}${p.note ? ` · ${p.note}` : ''}` };
     }
     case 'batch.moved':
       return { title: 'Umgelagert', detail: `${formatKg(p.fmKg)} nach ${master.storage[p.toStorageId]?.name ?? '?'}`, action: 'open-batch', actionId: p.batchId };

@@ -1,10 +1,11 @@
 // Import von Tageswerten aus der Robotersoftware (z. B. Lely Horizon „Roboter täglich“) oder der eigenen Vorlage.
 // Milch: Ablieferung je Tag geschätzt = Milch gesamt − separierte Milch (`milk.recorded`, Quelle `robot`).
+// Kraftfutter: Betriebssumme je Tag und Spalte als Ist-Verbrauch der Zufütterung (`supplement.consumed`, Quelle `robot`).
 
 import { localDate, voidedIds } from './stock.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
-/** @typedef {{date:string, totalKg:number, separatedKg:number, cows:number|null}} RobotDay cows: melkende Kühe, null bei mehreren Robotern oder ohne Angabe */
+/** @typedef {{date:string, totalKg:number, separatedKg:number, cows:number|null, feeds?:Record<string, number>}} RobotDay cows: melkende Kühe, null bei mehreren Robotern oder ohne Angabe; feeds: kg FM je Kraftfutter-Spalte */
 
 /** Spaltenüberschriften je Wert: Lely Horizon und eigene Vorlage (verglichen ohne Groß-/Kleinschreibung) */
 const COLUMNS = {
@@ -15,8 +16,11 @@ const COLUMNS = {
   cows: ['anz. kühe gemolken', 'kühe gemolken'],
 };
 
+/** Kraftfutter-Spalten: „Futteraufnahme 1“ bis „5“ (Lely) oder „Kraftfutter“, „Kraftfutter 2“ … (eigene Vorlage) */
+const FEED_COLUMN = /^(futteraufnahme|kraftfutter)( \d+)?$/;
+
 /** Eigene Vorlage (Semikolon, damit Excel sie auf Deutsch richtig öffnet) */
-export const ROBOT_TEMPLATE = 'Datum;Milch gesamt;Milch separiert;Kühe gemolken\r\n';
+export const ROBOT_TEMPLATE = 'Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter\r\n';
 
 /** CSV zerlegen, Anführungszeichen beachten @param {string} text @param {string} sep @returns {string[][]} */
 function splitCsv(text, sep) {
@@ -63,7 +67,8 @@ function parseDate(s) {
  * bleiben außen vor. Mehrere Roboter werden je Tag addiert (Kühe nicht: eine Kuh kann an zwei Robotern melken).
  * Ein Tag mit unlesbarer oder widersprüchlicher Zeile wird ganz ausgelassen und gemeldet.
  * @param {string} text
- * @returns {{days: RobotDay[], problems: string[], notes: string[]}} problems: nichts lesbar; notes: Hinweise zu einzelnen Tagen
+ * @returns {{days: RobotDay[], feedColumns: string[], problems: string[], notes: string[]}} feedColumns: Kraftfutter-Spalten mit Mengen;
+ *   problems: nichts lesbar; notes: Hinweise zu einzelnen Tagen
  */
 export function parseRobotTable(text) {
   const clean = text.replace(/^\ufeff/, '').normalize('NFC');
@@ -73,12 +78,15 @@ export function parseRobotTable(text) {
   const names = head.map((h) => h.toLowerCase());
   const col = Object.fromEntries(Object.entries(COLUMNS).map(([k, list]) => [k, names.findIndex((n) => list.includes(n))]));
   const missing = [col.date < 0 ? '„Datum“' : '', col.total < 0 ? '„Milchertrag gesamt“ (oder „Milch gesamt“)' : '', col.separated < 0 ? '„Separierte Milch“ (oder „Milch separiert“)' : ''].filter(Boolean);
-  if (missing.length) return { days: [], problems: [`In der Datei fehlt die Spalte ${missing.join(' und ')}.`], notes: [] };
+  const feedCols = head.map((label, i) => ({ label, i })).filter((c) => FEED_COLUMN.test(names[c.i]));
+  if (missing.length) return { days: [], feedColumns: [], problems: [`In der Datei fehlt die Spalte ${missing.join(' und ')}.`], notes: [] };
 
-  /** @type {Map<string, Map<string, {totalKg:number, separatedKg:number, cows:number|null}>>} */
+  /** @type {Map<string, Map<string, {totalKg:number, separatedKg:number, cows:number|null, feeds:Record<string, number>}>>} */
   const byDay = new Map();
   /** @type {Map<string, string>} */
   const bad = new Map();
+  /** @type {Set<string>} Tage, deren Kraftfutter nicht lesbar ist; die Milch bleibt */
+  const badFeed = new Set();
   for (const r of rows) {
     const date = parseDate(r[col.date]);
     if (!date) continue;
@@ -87,20 +95,37 @@ export function parseRobotTable(text) {
     if (totalKg === null) { bad.set(date, 'keine Milchmenge'); continue; }
     if (Number.isNaN(totalKg) || Number.isNaN(separatedKg)) { bad.set(date, 'Menge nicht lesbar'); continue; }
     if (separatedKg >= totalKg) { bad.set(date, 'separierte Milch nicht kleiner als die Gesamtmenge'); continue; }
+    /** @type {Record<string, number>} */
+    const feeds = {};
+    for (const c of feedCols) {
+      const kg = parseNumber(r[c.i]);
+      if (Number.isNaN(kg)) badFeed.add(date); else if (kg) feeds[c.label] = kg;
+    }
     const robot = col.robot >= 0 ? r[col.robot] ?? '' : '';
     const list = byDay.get(date) ?? new Map();
     const old = list.get(robot);
-    if (old && (old.totalKg !== totalKg || old.separatedKg !== separatedKg)) bad.set(date, 'zwei verschiedene Zeilen');
-    list.set(robot, { totalKg, separatedKg, cows: Number.isNaN(cows) ? null : cows });
+    if (old && (old.totalKg !== totalKg || old.separatedKg !== separatedKg || JSON.stringify(old.feeds) !== JSON.stringify(feeds))) bad.set(date, 'zwei verschiedene Zeilen');
+    list.set(robot, { totalKg, separatedKg, cows: Number.isNaN(cows) ? null : cows, feeds });
     byDay.set(date, list);
   }
   const days = [...byDay].filter(([date]) => !bad.has(date)).map(([date, list]) => {
     const xs = [...list.values()];
-    return { date, totalKg: xs.reduce((s, x) => s + x.totalKg, 0), separatedKg: xs.reduce((s, x) => s + x.separatedKg, 0), cows: xs.length === 1 ? xs[0].cows : null };
+    /** @type {Record<string, number>} */
+    const feeds = {};
+    if (!badFeed.has(date)) for (const x of xs) for (const [k, kg] of Object.entries(x.feeds)) feeds[k] = (feeds[k] ?? 0) + kg;
+    return { date, totalKg: xs.reduce((s, x) => s + x.totalKg, 0), separatedKg: xs.reduce((s, x) => s + x.separatedKg, 0), cows: xs.length === 1 ? xs[0].cows : null, ...(Object.keys(feeds).length ? { feeds } : {}) };
   }).sort((a, b) => (a.date < b.date ? -1 : 1));
-  const notes = [...bad].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, why]) => `${date.split('-').reverse().join('.')}: ${why}, Tag ausgelassen.`);
-  return { days, problems: days.length ? [] : ['In der Datei steht kein Tag mit lesbarer Milchmenge.'], notes };
+  const label = (/** @type {string} */ date) => date.split('-').reverse().join('.');
+  const notes = [
+    ...[...bad].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, why]) => `${label(date)}: ${why}, Tag ausgelassen.`),
+    ...[...badFeed].filter((d) => !bad.has(d)).sort().map((d) => `${label(d)}: Kraftfutter nicht lesbar, nur die Milch übernommen.`),
+  ];
+  return { days, feedColumns: feedCols.map((c) => c.label).filter((k) => days.some((d) => d.feeds?.[k])), problems: days.length ? [] : ['In der Datei steht kein Tag mit lesbarer Milchmenge.'], notes };
 }
+
+/** Tag der ersten Fütterung in der App, '' ohne @param {OmrEvent[]} events @param {Set<string>} voided */
+const firstFeedingDate = (events, voided) => events.filter((e) => e.type === 'feeding.completed' && !voided.has(e.id))
+  .map((e) => localDate(Date.parse(e.occurredAt))).sort()[0] ?? '';
 
 /** Geschätzte Ablieferung eines Tags in kg @param {RobotDay} d */
 export const estimatedDeliveryKg = (d) => d.totalKg - d.separatedKg;
@@ -114,15 +139,12 @@ export const estimatedDeliveryKg = (d) => d.totalKg - d.separatedKg;
  */
 export function planRobotImport(days, events, { today }) {
   const voided = voidedIds(events);
-  let firstFeeding = '';
+  const firstFeeding = firstFeedingDate(events, voided);
   /** @type {Map<string, OmrEvent[]>} */
   const known = new Map();
   for (const e of events) {
     if (voided.has(e.id)) continue;
-    if (e.type === 'feeding.completed') {
-      const d = localDate(Date.parse(e.occurredAt));
-      if (!firstFeeding || d < firstFeeding) firstFeeding = d;
-    } else if (e.type === 'milk.recorded' && e.payload.source === 'robot') known.set(e.payload.from, [...(known.get(e.payload.from) ?? []), e]);
+    if (e.type === 'milk.recorded' && e.payload.source === 'robot') known.set(e.payload.from, [...(known.get(e.payload.from) ?? []), e]);
   }
   /** @type {ReturnType<typeof planRobotImport>} */
   const plan = { create: [], replace: [], same: 0, incomplete: 0, beforeFeeding: 0 };
@@ -137,6 +159,68 @@ export function planRobotImport(days, events, { today }) {
     else if (old.length === 1 && equal(old[0])) plan.same += 1;
     else plan.replace.push({ date: d.date, payload, eventIds: old.map((e) => e.id) });
   }
+  return plan;
+}
+
+/** Nicht stornierte Kraftfutter-Einträge aus der Roboter-Tabelle @param {OmrEvent[]} events */
+function robotFeedEvents(events) {
+  const voided = voidedIds(events);
+  return events.filter((e) => e.type === 'supplement.consumed' && e.payload.source === 'robot' && !voided.has(e.id));
+}
+
+/**
+ * Vorschlag, welches Futtermittel zu welcher Spalte gehört: wie beim letzten Einlesen; sonst, wenn nur eine Spalte und nur
+ * ein Futtermittel an einer Station übrig sind, dieses. '' = nicht übernehmen.
+ * @param {string[]} columns @param {OmrEvent[]} events @param {string[]} stationFeedIds Futtermittel an Stationen der aktiven Rationen
+ * @returns {Record<string, string>}
+ */
+export function suggestRobotFeeds(columns, events, stationFeedIds) {
+  const known = robotFeedEvents(events).sort((a, b) => (a.recordedAt < b.recordedAt ? 1 : -1));
+  /** @type {Record<string, string>} */
+  const out = Object.fromEntries(columns.map((c) => [c, known.find((e) => e.payload.columns?.includes(c))?.payload.feedId ?? '']));
+  const open = columns.filter((c) => !out[c]);
+  const free = [...new Set(stationFeedIds)].filter((id) => !Object.values(out).includes(id));
+  if (open.length === 1 && free.length === 1) out[open[0]] = free[0];
+  return out;
+}
+
+/**
+ * Kraftfutter aus der Tabelle als Ist-Verbrauch je Tag. Mehrere Spalten für dasselbe Futtermittel werden addiert.
+ * Ausgelassen wie bei der Milch, dazu Tage mit einem Ist-Verbrauch von Hand (`covered`): Zeiträume dürfen sich nicht überschneiden.
+ * Wird eine Spalte einem anderen Futtermittel zugeordnet, ersetzt das die früheren Robotereinträge dieser Spalte.
+ * @param {RobotDay[]} days @param {OmrEvent[]} events
+ * @param {{today:string, feedOfColumn:Record<string, string>}} context Futtermittel je Spalte, '' = nicht übernehmen
+ * @returns {{create: {date:string, payload:any}[], replace: {date:string, payload:any, eventIds:string[]}[], same:number, covered:string[]}}
+ */
+export function planRobotFeed(days, events, { today, feedOfColumn }) {
+  const voided = voidedIds(events);
+  const firstFeeding = firstFeedingDate(events, voided);
+  const known = robotFeedEvents(events);
+  const manual = events.filter((e) => e.type === 'supplement.consumed' && e.payload.source !== 'robot' && !voided.has(e.id));
+  /** @type {Set<string>} */
+  const covered = new Set();
+  /** @type {ReturnType<typeof planRobotFeed>} */
+  const plan = { create: [], replace: [], same: 0, covered: [] };
+  for (const d of days) {
+    if (d.date >= today || !firstFeeding || d.date < firstFeeding) continue;
+    /** @type {Map<string, {fmKg:number, columns:string[]}>} */
+    const byFeed = new Map();
+    for (const [column, kg] of Object.entries(d.feeds ?? {})) {
+      const feedId = feedOfColumn[column];
+      if (!feedId) continue;
+      const x = byFeed.get(feedId) ?? { fmKg: 0, columns: [] };
+      byFeed.set(feedId, { fmKg: x.fmKg + kg, columns: [...x.columns, column] });
+    }
+    for (const [feedId, { fmKg, columns }] of byFeed) {
+      if (manual.some((e) => e.payload.feedId === feedId && e.payload.from <= d.date && e.payload.to >= d.date)) { covered.add(d.date); continue; }
+      const payload = { feedId, from: d.date, to: d.date, fmKg, source: 'robot', columns };
+      const old = known.filter((e) => e.payload.from === d.date && (e.payload.feedId === feedId || e.payload.columns?.some((/** @type {string} */ c) => columns.includes(c))));
+      if (!old.length) plan.create.push({ date: d.date, payload });
+      else if (old.length === 1 && old[0].payload.feedId === feedId && old[0].payload.fmKg === fmKg) plan.same += 1;
+      else plan.replace.push({ date: d.date, payload, eventIds: old.map((e) => e.id) });
+    }
+  }
+  plan.covered = [...covered].sort();
   return plan;
 }
 

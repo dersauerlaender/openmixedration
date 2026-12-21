@@ -82,6 +82,11 @@ diesem Zeitpunkt − eingegebener Bestand (alle Lagerorte des Futtermittels; Ein
 stecken im Bestand laut App). Gespeichert wird der so berechnete Verbrauch als Ist-Verbrauch für den Zeitraum, der
 eingegebene Bestand steht zusätzlich im Ereignis (`stockFmKg`). Ist das Ergebnis nicht größer als 0, fragt die App
 nach einer fehlenden Einlagerung.
+Aus der **Roboter-Tabelle** (Stand 21.12.2026, siehe „Milch und IOFC“) kommt der Ist-Verbrauch je Tag als Betriebssumme
+(`source: 'robot'`, `columns`): Spalten „Futteraufnahme 1“ bis „5“ (Lely) oder „Kraftfutter“ (Vorlage). Jede Spalte mit Mengen wird
+einem Futtermittel zugeordnet; vorgeschlagen wird die Zuordnung vom letzten Einlesen, sonst das einzige Futtermittel an einer
+Station. Tage mit einem Ist-Verbrauch von Hand werden ausgelassen und genannt. Für heute, Tage vor der ersten Fütterung und erneutes
+Einlesen gilt dasselbe wie bei der Milch.
 
 **Weide:** je Gruppe der Ration Weidezeit (h/Tag), Aufwuchs in drei Stufen (wenig, mittel, viel) und die
 geschätzte Aufnahme in kg TM je Tier und Tag, gültig ab dem Speichern. Die Weide ändert die Mischration nicht.

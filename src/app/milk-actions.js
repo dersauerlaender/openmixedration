@@ -1,10 +1,11 @@
 // Milch speichern: Eintrag für einen Zeitraum, Roboter-Tabelle einlesen, Storno. Verteilung und Prüfung rechnet der Kern.
 
-import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotImport, ROBOT_TEMPLATE, validateMilk, validateMilkPrice } from '../core/index.js';
+import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotFeed, planRobotImport, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, goBack } from './runtime.js';
 import * as store from './store.js';
+import { stationFeedIds } from './dm-actions.js';
 
 /** Gestern als Standard: die Milchwagen-Abrechnung kommt für den Vortag @returns {string} */
 const yesterday = () => new Date(Date.parse(`${todayLocal()}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -51,7 +52,7 @@ export async function loadRobotFile(file) {
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
     const table = parseRobotTable(text);
-    update(() => openView({ kind: 'robot-import', fileName: file.name, table }));
+    update(() => openView({ kind: 'robot-import', fileName: file.name, table, feedOfColumn: suggestRobotFeeds(table.feedColumns, state.events, stationFeedIds()) }));
   } catch (err) {
     update(() => { state.message = `Datei konnte nicht gelesen werden: ${err instanceof Error ? err.message : err}`; });
   }
@@ -73,14 +74,17 @@ export async function saveRobotImport() {
   if (v?.kind !== 'robot-import' || importing) return;
   importing = true;
   try {
-    const plan = planRobotImport(v.table.days, state.events, { today: todayLocal() });
+    const today = todayLocal();
+    const plan = planRobotImport(v.table.days, state.events, { today });
+    const feed = planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn });
     const add = (/** @type {string} */ type, /** @type {any} */ payload, /** @type {string} */ occurredAt) => store.addEvent(makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt, recordedAt: now(), payload }));
     // Erst der neue Wert, dann das Storno: bricht es dazwischen ab, gilt schon der neue, erneutes Einlesen räumt auf
     for (const x of [...plan.create, ...plan.replace]) await add(EVENT_TYPES.milkRecorded, x.payload, occurredOn(x.date));
-    for (const x of plan.replace) for (const eventId of x.eventIds) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle neu eingelesen' }, now());
+    for (const x of [...feed.create, ...feed.replace]) await add(EVENT_TYPES.supplementConsumed, x.payload, now());
+    for (const x of [...plan.replace, ...feed.replace]) for (const eventId of x.eventIds) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle neu eingelesen' }, now());
     await reloadEvents();
-    const n = plan.create.length + plan.replace.length;
-    state.message = `Milch für ${n} ${n === 1 ? 'Tag' : 'Tage'} aus der Roboter-Tabelle eingelesen.`;
+    const count = (/** @type {{create:any[], replace:any[]}} */ p) => { const n = new Set([...p.create, ...p.replace].map((x) => x.date)).size; return n ? `${n} ${n === 1 ? 'Tag' : 'Tage'}` : ''; };
+    state.message = `Aus der Roboter-Tabelle eingelesen: ${[count(plan) && `Milch für ${count(plan)}`, count(feed) && `Kraftfutter für ${count(feed)}`].filter(Boolean).join(', ')}.`;
     goBack();
   } catch (err) {
     await reloadEvents();

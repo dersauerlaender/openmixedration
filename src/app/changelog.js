@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.98.0', date: '2026-12-21', items: [
+    'Roboter-Tabelle: Auch das Kraftfutter wird eingelesen („Futteraufnahme 1“ bis „5“ aus Lely Horizon oder „Kraftfutter“ aus der Vorlage) und gilt als Ist-Verbrauch der Zufütterung. Das Futtermittel je Spalte wählst du einmal, die App merkt es sich.',
+  ] },
   { version: '0.97.0', date: '2026-12-21', items: [
     'Startseite: Hinweis „TS geschätzt“, solange der TS-Gehalt eines Futtermittels aus den aktiven Rationen auf einer Schätzung beruht, mit Knopf zurück auf den Ursprungswert (z. B. nach dem Aufdecken des Silos).',
   ] },

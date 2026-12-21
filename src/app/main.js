@@ -132,7 +132,7 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { milkEntries, milkPrices, iofc, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderMilk, renderRobotImport } from './milk-view.js';
 import { downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -188,7 +188,7 @@ import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, 
 import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
-import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
+import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, stationFeedIds, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
 import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
@@ -2012,6 +2012,13 @@ app.addEventListener('change', (ev) => {
   });
 });
 
+// Roboter-Tabelle: Futtermittel einer Kraftfutter-Spalte zuordnen
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind === 'robot-import' && el.dataset.robotFeed !== undefined) update(() => { v.feedOfColumn = { ...v.feedOfColumn, [el.dataset.robotFeed ?? '']: el.value }; });
+});
+
 // TS-Gehalt im Menü beim Laden: Eingabe merken, ohne neu zu zeichnen (das Feld behält den Fokus)
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -2211,7 +2218,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Milch einlesen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2371,7 +2378,12 @@ function renderView() {
     return renderCategoryForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master });
   }
   if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: milkEntries(state.events).filter((e) => e.payload.source !== 'robot').slice(0, 10), robotEntries: milkEntries(state.events).filter((e) => e.payload.source === 'robot').sort((a, b) => (a.payload.from < b.payload.from ? 1 : -1)).slice(0, 31), deviation: robotTankerDeviation(state.events, state.master.feedGroup), prices: milkPrices(state.events).slice(0, 12), master: state.master, problems: v.problems });
-  if (v?.kind === 'robot-import') return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today: todayLocal() }));
+  if (v?.kind === 'robot-import') {
+    const today = todayLocal();
+    const station = stationFeedIds();
+    const feeds = [...station.map((id) => state.master.feed[id]), ...activeEntities(state.master.feed).filter((f) => !station.includes(f.id))];
+    return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today }), planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn }), feeds);
+  }
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
     return renderGroupList(state.master, names);

@@ -576,7 +576,7 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
   const file = join(dir, 'test.omr.json'), csv = join(dir, 'roboter.csv');
   writeFileSync(file, JSON.stringify(createBackup({ events, deviceId: 'dev', createdAt: '2026-11-04T06:00:00.000Z' })));
   // Excel speichert mit Windows-Zeichensatz: „ü“ in der Überschrift
-  writeFileSync(csv, Buffer.from('Datum;Milch gesamt;Milch separiert;Kühe gemolken\n01.11.2026;900;0;40\n03.11.2026;1060;50;40\n04.11.2026;1000,5;40,5;40\n', 'latin1'));
+  writeFileSync(csv, Buffer.from('Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter\n01.11.2026;900;0;40;\n03.11.2026;1060;50;40;200\n04.11.2026;1000,5;40,5;40;\n', 'latin1'));
   const port = await freePort();
   const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
   const cdp = await launchChrome(/** @type {string} */ (chrome));
@@ -594,11 +594,14 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
     await page.setFile('#robot-file', csv);
     await page.waitFor("document.body.innerText.includes('2 Tage zum Einlesen')", 'Vorschau');
     assert.ok(await page.evaluate("document.body.innerText.includes('1 Tag vor der ersten Fütterung')"));
+    // Kraftfutter-Spalte von Hand zuordnen
+    await page.evaluate("(() => { const s = document.querySelector('[data-robot-feed]'); s.value = 'f-gras'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    await page.waitFor("document.body.innerText.includes('1 Tag zum Einlesen')", 'Vorschau Kraftfutter');
     await page.click('[data-action=save-robot-import]');
-    await page.waitFor("document.body.innerText.includes('Milch für 2 Tage aus der Roboter-Tabelle eingelesen')", 'Meldung');
+    await page.waitFor("document.body.innerText.includes('eingelesen: Milch für 2 Tage, Kraftfutter für 1 Tag.')", 'Meldung');
     await page.waitFor("/\\+1\\s% \\(1 Abholung\\)/.test(document.body.innerText)", 'Abweichung zum Milchwagen');
     await page.setFile('#robot-file', csv);
-    await page.waitFor("document.body.innerText.includes('Nichts Neues in der Datei')", 'nichts Neues');
+    await page.waitFor("document.body.innerText.split('Nichts Neues in der Datei').length === 3", 'nichts Neues');
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {
     await cdp.close();

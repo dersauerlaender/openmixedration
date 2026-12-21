@@ -18,31 +18,54 @@ const problemList = (/** @type {string[]} */ problems) => (problems?.length ? `<
 /** @param {number} x Anteil */
 const signedPercent = (x) => new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(x);
 
+/** @param {string[]} dates sortiert; „04.12.26–17.12.26“ */
+const dateSpan = (dates) => (dates.length > 1 ? `${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : formatDate(dates[0]));
+
 /**
- * Vorschau vor dem Einlesen der Roboter-Tabelle.
- * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>}} v
+ * Vorschau vor dem Einlesen der Roboter-Tabelle: Milch und Kraftfutter.
+ * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>, feedOfColumn: Record<string, string>}} v
  * @param {ReturnType<typeof import('../core/index.js').planRobotImport>} plan
+ * @param {ReturnType<typeof import('../core/index.js').planRobotFeed>} feedPlan
+ * @param {{id:string, name:string}[]} feeds Auswahl, Futtermittel an Stationen zuerst
  */
-export function renderRobotImport(v, plan) {
-  const rows = [...plan.create.map((x) => ({ ...x, mark: '' })), ...plan.replace.map((x) => ({ ...x, mark: ' (geändert)' }))].sort((a, b) => (a.date < b.date ? 1 : -1));
+export function renderRobotImport(v, plan, feedPlan, feeds) {
+  const sorted = (/** @type {{create:any[], replace:any[]}} */ p) => [...p.create.map((x) => ({ ...x, mark: '' })), ...p.replace.map((x) => ({ ...x, mark: ' (geändert)' }))].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const rows = sorted(plan), feedRows = sorted(feedPlan);
   const days = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
-  const skipped = [
-    plan.same ? `${days(plan.same)} schon eingelesen, unverändert.` : '',
-    plan.beforeFeeding ? `${days(plan.beforeFeeding)} vor der ersten Fütterung in der App ausgelassen.` : '',
-    plan.incomplete ? 'Der heutige Tag ist noch unvollständig und wird ausgelassen.' : '',
-    ...v.table.notes,
-  ].filter(Boolean);
+  const headline = (/** @type {any[]} */ list) => `<p><strong>${list.length ? `${days(new Set(list.map((x) => x.date)).size)} zum Einlesen` : 'Nichts Neues in der Datei.'}</strong></p>`;
+  const hints = (/** @type {string[]} */ list) => (list.some(Boolean) ? `<p class="muted small">${list.filter(Boolean).map(esc).join('<br>')}</p>` : '');
+  const same = (/** @type {number} */ n) => (n ? `${days(n)} schon eingelesen, unverändert.` : '');
+  const name = (/** @type {string} */ id) => feeds.find((f) => f.id === id)?.name ?? '';
+  const several = new Set(feedRows.map((x) => x.payload.feedId)).size > 1;
+  const ok = v.table.problems.length === 0;
   return `
     <section class="card">
       <h2>Roboter-Tabelle einlesen</h2>
       <p class="muted small">${esc(v.fileName)}</p>
       ${problemList(v.table.problems)}
-      ${v.table.problems.length ? '' : `<p><strong>${rows.length ? `${days(rows.length)} zum Einlesen` : 'Nichts Neues in der Datei.'}</strong></p>`}
-      ${skipped.length ? `<p class="muted small">${skipped.map(esc).join('<br>')}</p>` : ''}
+      ${hints([
+        plan.beforeFeeding ? `${days(plan.beforeFeeding)} vor der ersten Fütterung in der App ausgelassen.` : '',
+        plan.incomplete ? 'Der heutige Tag ist noch unvollständig und wird ausgelassen.' : '',
+        ...v.table.notes,
+      ])}
+    </section>
+    ${ok && v.table.feedColumns.length ? `<section class="card">
+      <h2>Kraftfutter</h2>
+      <div class="form">${v.table.feedColumns.map((c) => `<label class="input"><span class="label">Spalte „${esc(c)}“ ist</span>
+        <select data-robot-feed="${esc(c)}"><option value="">nicht übernehmen</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === v.feedOfColumn[c] ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`).join('')}</div>
+      ${Object.values(v.feedOfColumn).some(Boolean) ? headline(feedRows) : ''}
+      ${hints([same(feedPlan.same), feedPlan.covered.length ? `${days(feedPlan.covered.length)} (${dateSpan(feedPlan.covered)}) schon von Hand eingetragen und ausgelassen. Sollen die Roboterwerte gelten, den Eintrag im Verlauf stornieren und neu einlesen.` : ''])}
+      ${feedRows.length ? `<table class="summary compact"><thead><tr><th>Tag</th>${several ? '<th>Futter</th>' : ''}<th class="num">Verbrauch</th></tr></thead><tbody>
+        ${feedRows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td>${several ? `<td>${esc(name(x.payload.feedId))}</td>` : ''}<td class="num">${esc(formatKg(x.payload.fmKg))}</td></tr>`).join('')}</tbody></table>` : ''}
+    </section>` : ''}
+    ${ok ? `<section class="card">
+      <h2>Milch</h2>
+      ${headline(rows)}
+      ${hints([same(plan.same)])}
       ${rows.length ? `<table class="summary compact"><thead><tr><th>Tag</th><th class="num">gesamt</th><th class="num">separiert</th><th class="num">Ablieferung</th></tr></thead><tbody>
         ${rows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td><td class="num">${esc(formatKg(x.payload.robot.totalKg))}</td><td class="num">${esc(formatKg(x.payload.robot.separatedKg))}</td><td class="num">${esc(formatKg(x.payload.totalKg))}</td></tr>`).join('')}</tbody></table>` : ''}
-      ${rows.length ? actionBar({ ok: 'Einlesen', okAction: 'save-robot-import', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}
-    </section>`;
+    </section>` : ''}
+    ${rows.length || feedRows.length ? actionBar({ ok: 'Einlesen', okAction: 'save-robot-import', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}`;
 }
 
 /**
@@ -100,7 +123,7 @@ export function renderMilk(draft, info) {
     </section>
     <section class="card">
       <h2>Aus Roboter-Tabelle</h2>
-      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV, z. B. aus Lely Horizon mit den Spalten „Datum“, „Milchertrag gesamt“, „Separierte Milch“ und „Anz. Kühe gemolken“. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor.</p>
+      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV, z. B. aus Lely Horizon mit den Spalten „Datum“, „Milchertrag gesamt“, „Separierte Milch“ und „Anz. Kühe gemolken“. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor. Kraftfutter kommt aus „Futteraufnahme 1“ bis „5“ (Betriebssumme je Tag) und gilt als Ist-Verbrauch der Zufütterung.</p>
       ${info.deviation ? `<p class="muted small">Schätzung gegen Milchwagen: ${esc(signedPercent(info.deviation.deviation))} (${info.deviation.count} ${info.deviation.count === 1 ? 'Abholung' : 'Abholungen'})</p>` : ''}
       ${pageActions({ main: [{ label: 'Vorlage', action: 'robot-template' }, { label: 'Datei einlesen', action: 'robot-load' }] })}
       ${moreFields(info.robotEntries.length ? `<div class="list">${info.robotEntries.map(entry).join('')}</div>` : '', { title: `Eingelesene Tage (letzte ${info.robotEntries.length})`, key: 'robot-days' })}
