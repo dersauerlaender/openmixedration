@@ -133,8 +133,8 @@ import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
 import { milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
-import { renderMilk, renderRobotImport } from './milk-view.js';
-import { downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
+import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
+import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -1367,6 +1367,7 @@ function handle(el) {
     case 'milk-source': return update(() => { const v = state.view; if (v?.kind === 'milk') v.draft.source = el.dataset.value; });
     case 'save-milk': return saveMilk();
     case 'save-milk-price': return saveMilkPrice();
+    case 'confirm-cows': return confirmCows();
     case 'robot-load': return document.getElementById('robot-file')?.click();
     case 'robot-template': return downloadRobotTemplate();
     case 'save-robot-import': return saveRobotImport();
@@ -2529,7 +2530,7 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
+  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */

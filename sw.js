@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.98.0';
+const VERSION = 'omr-shell-0.99.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,8 +26,8 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': 'e8ff2dfcca138ae5',
-  'src/app/main.js': '146992da0e108321',
+  'src/app/style.css': '7cadcf0a1f1345ad',
+  'src/app/main.js': '9d5e05cefe2cdc71',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '81d0f9876a271eaf',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '14330573fd4fda6a',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '3b2ed3801be0819e',
+  'src/app/version.js': '8f0b87d419d4a25d',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'ef78b868ffe0d125',
   'src/app/stock-view.js': '17997e3bf25450e2',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '2b3d19873c8313ba',
+  'src/app/changelog.js': '5418f293640b734d',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'a056d447393ce855',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -114,12 +114,12 @@ const HASHES = {
   'src/core/eating.js': 'ed3b2a599f4c4a84',
   'src/core/consumption.js': 'ab109dddb692c85a',
   'src/core/milk.js': '783d0174fbdab60b',
-  'src/app/milk-actions.js': 'be96ee26e018e5a7',
-  'src/app/milk-view.js': '1e2ebbf6f266f18a',
+  'src/app/milk-actions.js': '92fc7af3fec32139',
+  'src/app/milk-view.js': '303e43555ff62052',
   'src/app/form.js': 'ad8ca378c924b357',
   'src/app/usage-log.js': '19c1b3fa71543e17',
   'src/app/alarm.js': '84c51f0beeae2629',
-  'src/core/robotimport.js': '5df0523901174d99',
+  'src/core/robotimport.js': 'b10532114460098c',
   'src/app/feed-menu-view.js': '31d5a901ad766055',
 };
 

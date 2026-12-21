@@ -799,7 +799,10 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   fortgeschrieben, die Auswertung nennt sie „geschätzt (Roboter)“. Mehrere Roboter werden je Tag addiert, die Kühe nicht.
   Nicht übernommen werden der laufende Tag und Tage vor der ersten Fütterung in der App (Milch ohne Futterkosten).
   Erneutes Einlesen: gleiche Werte bleiben, geänderte ersetzen den alten Robotereintrag (Storno); Einträge von Hand bleiben.
-  Die Kuhzahl ändert nie die Tierzahl der Gruppe, weil dort auch Tiere ohne Milch mitlaufen können.
+  Die Kuhzahl ändert nie die Tierzahl der Gruppe, weil dort auch Tiere ohne Milch mitlaufen können. Hat sie sich geändert, seit
+  die Tierzahl der laktierenden Gruppen zuletzt angepasst wurde (der Folgetag zählt noch dazu, weil der Roboter oft erst dann
+  nachzieht), fragt die Startseite nach: „Tierzahl ändern“ oder „Passt so“ (gilt je Gerät bis zur nächsten Änderung). Verglichen
+  wird nur die Änderung, nicht der Unterschied zur Gruppe. Mit mehreren Robotern gibt es keine Kuhzahl und keinen Hinweis.
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
   markiert als „vorläufig“ (wie beim Milchpreis). Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags

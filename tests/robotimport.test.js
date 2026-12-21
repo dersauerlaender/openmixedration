@@ -1,7 +1,7 @@
 // Roboter-Tabelle: lesen, Plan für den Import, Vorrang Milchwagen (alle Zahlen erfunden)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, parseRobotTable, planRobotImport, robotTankerDeviation, planRobotFeed, suggestRobotFeeds, supplementSummary, supplementUse, milkByDay, iofcByDay, validateMilk, ROBOT_TEMPLATE } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, parseRobotTable, planRobotImport, robotTankerDeviation, planRobotFeed, robotCowChange, suggestRobotFeeds, supplementSummary, supplementUse, milkByDay, iofcByDay, validateMilk, ROBOT_TEMPLATE } from '../src/core/index.js';
 
 let n = 0;
 const ev = (type, occurredAt, payload, id = `0195c000-0000-7000-8000-${String(++n).padStart(12, '0')}`) => makeEvent({ id, type, deviceId: 'dev', occurredAt, recordedAt: occurredAt, payload });
@@ -132,4 +132,26 @@ test('Eingelesenes Kraftfutter ersetzt die Schätzung des Tags', () => {
   const s = (d) => supplementSummary(supplementUse(events, { asOf: '2026-12-13T12:00:00.000Z' }), { from: d, to: d, groupId: 'a' }).feeds[0];
   close(s('2026-12-10').fmKg, 280); close(s('2026-12-11').fmKg, 250);
   assert.equal(s('2026-12-10').source, 'actual');
+});
+
+// ---------- Hinweis zur Kuhzahl ----------
+
+test('Kuhzahl: Hinweis nur bei Änderung seit der letzten Anpassung der Gruppe', () => {
+  const cows = (d, n2, id) => ev(EVENT_TYPES.milkRecorded, '2026-12-13T06:00:00.000Z', { from: `2026-12-${d}`, to: `2026-12-${d}`, source: 'robot', totalKg: 900, robot: { totalKg: 950, separatedKg: 50, ...(n2 ? { cows: n2 } : {}) } }, id);
+  const count = (d, to) => ev(EVENT_TYPES.masterDataChanged, `2026-12-${d}T06:00:00.000Z`, { entity: 'feedGroup', entityId: 'a', changes: [{ field: 'animalCount', to }] });
+  const g = { a: { id: 'a', name: 'Kühe', animalCount: 53, lactating: true } };
+  // Gruppe am 02. angepasst, der Roboter zieht am 03. nach: 50 ist der Bezug. 3 Tiere ohne Milch laufen mit
+  const base = [count('02', 53), cows('01', 52), cows('02', 52), cows('03', 50), cows('04', 50)];
+  assert.equal(robotCowChange(base, g), null);
+  const events = [...base, cows('05', 47), cows('06', 47)];
+  assert.deepEqual(robotCowChange(events, g), { cows: 47, before: 50, since: '2026-12-05', date: '2026-12-06', groups: [{ id: 'a', name: 'Kühe', animalCount: 53 }] });
+  // „Passt so“ gilt bis zur nächsten Änderung, Anpassen der Gruppe beendet den Hinweis ebenso
+  const ok = { date: '2026-12-06', cows: 47 };
+  assert.equal(robotCowChange(events, g, ok), null);
+  assert.deepEqual([robotCowChange([...events, cows('07', 48)], g, ok).before, robotCowChange([...events, cows('07', 48)], g, ok).since], [47, '2026-12-07']);
+  assert.equal(robotCowChange([...events, count('07', 50)], g), null);
+  // wieder wie vorher: kein Hinweis; ohne laktierende Gruppe oder ohne Kuhzahl auch nicht
+  assert.equal(robotCowChange([...events, cows('07', 50)], g), null);
+  assert.equal(robotCowChange(events, { a: { ...g.a, lactating: false } }), null);
+  assert.equal(robotCowChange([count('02', 53), cows('03', 0), cows('04', 0)], g), null);
 });

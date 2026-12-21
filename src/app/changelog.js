@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.99.0', date: '2026-12-21', items: [
+    'Startseite: Hinweis, wenn sich die Zahl der melkenden Kühe laut Roboter-Tabelle ändert, die Tierzahl der laktierenden Gruppe aber noch nicht angepasst ist. Die Tierzahl ändert sich nie von selbst.',
+  ] },
   { version: '0.98.0', date: '2026-12-21', items: [
     'Roboter-Tabelle: Auch das Kraftfutter wird eingelesen („Futteraufnahme 1“ bis „5“ aus Lely Horizon oder „Kraftfutter“ aus der Vorlage) und gilt als Ist-Verbrauch der Zufütterung. Das Futtermittel je Spalte wählst du einmal, die App merkt es sich.',
   ] },

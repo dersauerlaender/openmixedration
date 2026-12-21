@@ -3,6 +3,7 @@
 // Kraftfutter: Betriebssumme je Tag und Spalte als Ist-Verbrauch der Zufütterung (`supplement.consumed`, Quelle `robot`).
 
 import { localDate, voidedIds } from './stock.js';
+import { animalTimelines } from './milk.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {{date:string, totalKg:number, separatedKg:number, cows:number|null, feeds?:Record<string, number>}} RobotDay cows: melkende Kühe, null bei mehreren Robotern oder ohne Angabe; feeds: kg FM je Kraftfutter-Spalte */
@@ -248,4 +249,34 @@ export function robotTankerDeviation(events, groups) {
     count += 1; tankerKg += p.totalKg; robotKg += sum;
   }
   return count ? { count, tankerKg, robotKg, deviation: robotKg / tankerKg - 1 } : null;
+}
+
+/** Folgetag @param {string} date */
+const dayAfter = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Hinweis, wenn sich die Zahl der melkenden Kühe laut Roboter geändert hat, die Tierzahl der laktierenden Gruppen seither aber
+ * nicht. Verglichen wird nur die Änderung, nie die Zahl selbst: in der Gruppe können Tiere ohne Milch mitlaufen.
+ * Bezug ist die Kuhzahl bei der letzten Änderung der Tierzahl (bis zum Folgetag, weil der Roboter oft erst dann nachzieht)
+ * oder die zuletzt mit „Passt so“ bestätigte.
+ * @param {OmrEvent[]} events @param {Record<string, {id:string, name:string, animalCount?:number, lactating?:boolean, archived?:boolean}>} groups
+ * @param {{date:string, cows:number}|null} [confirmed] bestätigter Stand: letzter Robotertag und Kuhzahl
+ * @returns {{cows:number, before:number, since:string, date:string, groups:{id:string, name:string, animalCount:number}[]}|null} date: letzter Robotertag
+ */
+export function robotCowChange(events, groups, confirmed = null) {
+  const lactating = Object.values(groups).filter((g) => g.lactating && !g.archived);
+  const voided = voidedIds(events);
+  const days = events.filter((e) => e.type === 'milk.recorded' && e.payload.source === 'robot' && e.payload.robot?.cows > 0 && !voided.has(e.id))
+    .map((e) => ({ date: /** @type {string} */ (e.payload.from), cows: /** @type {number} */ (e.payload.robot.cows) })).sort((a, b) => (a.date < b.date ? -1 : 1));
+  if (!lactating.length || !days.length) return null;
+  const timelines = animalTimelines(events);
+  const changed = lactating.flatMap((g) => (timelines.get(g.id) ?? []).map((x) => x.day)).sort().at(-1) ?? '';
+  const before = confirmed && confirmed.date >= changed
+    ? confirmed.cows
+    : (changed && days.filter((d) => d.date <= dayAfter(changed)).at(-1) || days[0]).cows;
+  const last = days[days.length - 1];
+  if (last.cows === before) return null;
+  let since = last.date;
+  for (const d of [...days].reverse()) { if (d.cows !== last.cows) break; since = d.date; }
+  return { cows: last.cows, before, since, date: last.date, groups: lactating.map((g) => ({ id: g.id, name: g.name, animalCount: g.animalCount ?? 0 })) };
 }

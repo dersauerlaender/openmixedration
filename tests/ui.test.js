@@ -576,7 +576,7 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
   const file = join(dir, 'test.omr.json'), csv = join(dir, 'roboter.csv');
   writeFileSync(file, JSON.stringify(createBackup({ events, deviceId: 'dev', createdAt: '2026-11-04T06:00:00.000Z' })));
   // Excel speichert mit Windows-Zeichensatz: „ü“ in der Überschrift
-  writeFileSync(csv, Buffer.from('Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter\n01.11.2026;900;0;40;\n03.11.2026;1060;50;40;200\n04.11.2026;1000,5;40,5;40;\n', 'latin1'));
+  writeFileSync(csv, Buffer.from('Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter\n01.11.2026;900;0;40;\n03.11.2026;1060;50;40;200\n04.11.2026;1000,5;40,5;38;\n', 'latin1'));
   const port = await freePort();
   const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
   const cdp = await launchChrome(/** @type {string} */ (chrome));
@@ -602,6 +602,11 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
     await page.waitFor("/\\+1\\s% \\(1 Abholung\\)/.test(document.body.innerText)", 'Abweichung zum Milchwagen');
     await page.setFile('#robot-file', csv);
     await page.waitFor("document.body.innerText.split('Nichts Neues in der Datei').length === 3", 'nichts Neues');
+    // Kuhzahl 40 → 38: Hinweis auf der Startseite, „Passt so“ blendet ihn aus
+    await page.reload();
+    await page.waitFor("document.querySelector('.cow-hint')?.innerText.includes('38 statt 40 melkende Kühe')", 'Hinweis Kuhzahl');
+    await page.click('.cow-hint [data-action=confirm-cows]');
+    await page.waitFor("!document.querySelector('.cow-hint')", 'Hinweis bestätigt');
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {
     await cdp.close();

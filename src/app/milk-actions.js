@@ -1,11 +1,12 @@
 // Milch speichern: Eintrag für einen Zeitraum, Roboter-Tabelle einlesen, Storno. Verteilung und Prüfung rechnet der Kern.
 
-import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotFeed, planRobotImport, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkPrice } from '../core/index.js';
+import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotFeed, planRobotImport, robotCowChange, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, goBack } from './runtime.js';
 import * as store from './store.js';
 import { stationFeedIds } from './dm-actions.js';
+import { localKey } from './settings.js';
 
 /** Gestern als Standard: die Milchwagen-Abrechnung kommt für den Vortag @returns {string} */
 const yesterday = () => new Date(Date.parse(`${todayLocal()}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -65,6 +66,21 @@ export function downloadRobotTemplate() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// „Passt so“ zur Kuhzahl gilt je Gerät, bis sich die Zahl laut Roboter wieder ändert
+const COWS_KEY = localKey('robotCows');
+
+/** Hinweis zur geänderten Kuhzahl laut Roboter oder null */
+export function cowChange() {
+  let confirmed = null;
+  try { confirmed = JSON.parse(localStorage.getItem(COWS_KEY) ?? 'null'); } catch { /* ohne Speicher erscheint der Hinweis wieder */ }
+  return robotCowChange(state.events, state.master.feedGroup, confirmed);
+}
+
+export function confirmCows() {
+  const c = cowChange();
+  update(() => { try { if (c) localStorage.setItem(COWS_KEY, JSON.stringify({ date: c.date, cows: c.cows })); } catch { /* egal */ } });
 }
 
 let importing = false;

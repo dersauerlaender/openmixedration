@@ -18,6 +18,18 @@ const problemList = (/** @type {string[]} */ problems) => (problems?.length ? `<
 /** @param {number} x Anteil */
 const signedPercent = (x) => new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(x);
 
+/** Hinweis auf der Startseite: Kuhzahl laut Roboter geändert @param {ReturnType<typeof import('../core/index.js').robotCowChange>} c */
+export function renderCowHint(c) {
+  if (!c) return '';
+  return `<section class="message cow-hint">
+    <strong>Laut Roboter ${c.cows} statt ${c.before} melkende Kühe</strong> (seit ${formatDate(c.since)}).
+    In der App: ${c.groups.map((g) => `${esc(g.name)} ${g.animalCount}`).join(', ')}. Stimmt das noch?
+    <div class="row">
+      ${c.groups.map((g) => `<button class="secondary" data-action="edit-group" data-id="${esc(g.id)}">${c.groups.length > 1 ? `${esc(g.name)} ändern` : 'Tierzahl ändern'}</button>`).join('')}
+      <button class="secondary" data-action="confirm-cows">Passt so</button>
+    </div></section>`;
+}
+
 /** @param {string[]} dates sortiert; „04.12.26–17.12.26“ */
 const dateSpan = (dates) => (dates.length > 1 ? `${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : formatDate(dates[0]));
 
