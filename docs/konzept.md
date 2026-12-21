@@ -510,6 +510,8 @@ Schätzung gespeichert (`source: 'loading'`, Grund der laufenden Schätzung, son
 Messung. Zurück auf den Ursprungswert ist keine Schätzung.
 Beim Laden steht der TS als kleiner Knopf in der Kopfzeile (Einfach- und Detailansicht), geschätzt mit „~“ und Warnfarbe.
 Er öffnet ein Menü mit TS (±1 oder freie Eingabe), „Zurück auf …“ bei geschätztem TS und der Charge.
+Die Startseite zeigt „TS geschätzt“ für Futtermittel der aktiven Rationen, bezogen auf die Charge, von der als Nächstes geladen
+wird: Wert, seit wann, Grund und „Zurück auf …“; Antippen des Futtermittels öffnet Messen oder Schätzen.
 
 **Vorbereitet: Wetterdaten für wetteroffene Silos.** Eine Messung oder Schätzung speichert optional das Lager
 (`storageId`); eine Schätzung zusätzlich ihre Quelle (`source`: `manual` von Hand, später `weather`). Geplant ist,

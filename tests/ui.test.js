@@ -376,6 +376,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Lagerorte sind zugeklappt: den Lagerort mit der Grassilage aufklappen
     await page.click('.storage-fold:has([data-action=new-dm][data-feed=f-gras]) > summary');
     await page.waitFor("document.body.innerText.includes('geschätzt (Regen) heute')", 'TS im Lager mit Grund');
+    // Startseite: Hinweis mit dem Weg zurück auf die letzte Messung (32 %)
+    await page.click('[data-tab=feed]');
+    await page.waitFor("/Grassilage Test[\\s\\S]*31[\\s\\S]*Regen[\\s\\S]*32/.test(document.querySelector('.estimate-card')?.innerText ?? '')", 'Karte TS geschätzt');
+    await page.click('.estimate-card [data-action=dm-reset][data-feed=f-gras]');
+    await page.waitFor("!document.querySelector('.estimate-card') && document.body.innerText.includes('TS-Gehalt Grassilage Test: wieder 32')", 'TS zurückgestellt');
 
     // Ballen frei als Ration: Jungrinder bekommen ab heute Ballen statt Mischration, Startseite zeigt „Futter vorlegen“
     await page.click('[data-tab=master]');

@@ -1,10 +1,10 @@
 // TS-Messung und eingetragener Verbrauch der Zufütterung: Entwürfe, Vorschau und Speichern.
 // Der TS-Gehalt und die Schätzung kommen aus dem Kern.
 
-import { activeEntities, dmFromWeights, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement, supplementUseFromStock } from '../core/index.js';
+import { activeEntities, dmEstimate, dmFromWeights, fifoBatch, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement, supplementUseFromStock } from '../core/index.js';
 import { formatPercent, formatStock } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
-import { goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 
 /** Futtermittel aus den heute gültigen Rationen (für die Auswahl zuerst) */
 export function feedsInActiveRations() {
@@ -15,6 +15,31 @@ export function feedsInActiveRations() {
     }
   }
   return ids;
+}
+
+/** Futtermittel der aktiven Rationen mit geschätztem TS, bezogen auf die Charge, von der als Nächstes geladen wird */
+export function estimatedFeeds() {
+  const stock = currentStock();
+  const excluded = activeEntities(state.master.feedGroup).flatMap((g) => /** @type {any} */ (rationOfGroup(g.id))?.excludedBatchIds ?? []);
+  return feedsInActiveRations().flatMap((feedId) => {
+    const feed = state.master.feed[feedId];
+    const estimate = feed ? dmEstimate(state.events, feed, fifoBatch(stock, feedId, excluded) ?? fifoBatch(stock, feedId)) : null;
+    return estimate ? [{ feedId, name: feed.name, estimate }] : [];
+  });
+}
+
+/** TS von der Startseite aus auf den Ursprungswert zurückstellen (Stammdaten-Änderung, keine Schätzung) @param {string} feedId */
+export async function resetDm(feedId) {
+  const row = estimatedFeeds().find((x) => x.feedId === feedId);
+  if (!row) return;
+  const feed = state.master.feed[feedId];
+  try {
+    await saveMasterData('feed', feed, { ...feed, dmFraction: row.estimate.base });
+    await reloadEvents();
+    update(() => { state.message = `TS-Gehalt ${feed.name}: wieder ${formatPercent(row.estimate.base)}.`; });
+  } catch (err) {
+    update(() => { state.message = `TS-Gehalt konnte nicht gespeichert werden: ${err}`; });
+  }
 }
 
 /** Futtermittel mit Zufütterung in nicht archivierten Rationen */

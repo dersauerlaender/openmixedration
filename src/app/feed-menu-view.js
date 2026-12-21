@@ -1,5 +1,5 @@
 // Beladen: Knopf mit dem TS-Gehalt in der Kopfzeile und sein Menü (TS ändern, zurück auf den Ursprungswert, Charge).
-// Nur Darstellung.
+// Startseite: Karte „TS geschätzt“. Nur Darstellung.
 
 import { esc } from './home.js';
 import { formatPercent, formatDate } from './format.js';
@@ -44,4 +44,15 @@ export function renderFeedMenu(o) {
       ${o.batchHtml}
       <div class="form-actions"><button class="secondary big" data-action="feed-menu-close">Abbrechen</button><button class="primary big" data-action="feed-menu-save">Übernehmen</button></div>
     </div></div>`;
+}
+
+/** Karte auf der Startseite, nur solange ein TS geschätzt ist @param {{feedId:string, name:string, estimate:NonNullable<DmEstimate>}[]} rows */
+export function renderEstimateCard(rows) {
+  if (!rows.length) return '';
+  return `<section class="card estimate-card">
+    <h2>TS geschätzt</h2>
+    ${rows.map((r) => `<div class="estimate-row">
+      <button class="estimate-feed" data-action="new-dm" data-feed="${esc(r.feedId)}">${esc(r.name)}<br><span class="muted small">${formatPercent(r.estimate.current)} ${esc(estimateText(r.estimate).replace(/^geschätzt ?/, ''))}</span></button>
+      <button class="secondary" data-action="dm-reset" data-feed="${esc(r.feedId)}" aria-label="${esc(r.name)} zurück auf ${formatPercent(r.estimate.base)}">↶ ${formatPercent(r.estimate.base)}</button></div>`).join('')}
+  </section>`;
 }

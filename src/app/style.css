@@ -290,6 +290,10 @@ body.loading .badge { display: none; }
 .step-head .ts-btn.static { color: var(--muted); }
 .step-head .ts-btn + .view-toggle { margin-left: 0; }
 .ts-btn.estimated { background: var(--warn-soft); border-color: var(--warn); }
+.estimate-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.estimate-row + .estimate-row { border-top: 1px solid var(--line); }
+.estimate-feed { flex: 1; min-width: 0; min-height: 44px; text-align: left; line-height: 1.35; background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+.estimate-row > .secondary { flex: none; white-space: nowrap; min-height: 44px; }
 .scrim-close { position: absolute; inset: 0; background: none; border: 0; border-radius: 0; }
 .feed-menu { position: relative; }
 .feed-menu h2 { margin: 0 0 12px; font-size: 20px; }

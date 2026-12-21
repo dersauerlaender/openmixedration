@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.97.0', date: '2026-12-21', items: [
+    'Startseite: Hinweis „TS geschätzt“, solange der TS-Gehalt eines Futtermittels aus den aktiven Rationen auf einer Schätzung beruht, mit Knopf zurück auf den Ursprungswert (z. B. nach dem Aufdecken des Silos).',
+  ] },
   { version: '0.96.0', date: '2026-12-21', items: [
     'Beladen: Der TS-Gehalt steht als kleiner Knopf in der Kopfzeile, auch in der Einfachansicht. Antippen öffnet ein Menü: TS ändern, bei geschätztem TS (~) zurück auf den Ursprungswert, Charge wechseln.',
   ] },

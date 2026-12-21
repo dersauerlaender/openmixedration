@@ -155,7 +155,7 @@ import { formatKg, formatPercent, formatTarget, formatReading, parseInput, forma
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
-import { feedMenuButton, percentInput, renderFeedMenu } from './feed-menu-view.js';
+import { feedMenuButton, percentInput, renderEstimateCard, renderFeedMenu } from './feed-menu-view.js';
 import { keepDmInMasterData, saveMasterData, saveFeed, saveGroup, setArchived, voidEntry, archive, startPendingSelect, takePendingSelect } from './masterdata-actions.js';
 import {
   state,
@@ -188,7 +188,7 @@ import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, 
 import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
-import { draftDm, feedsInActiveRations, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
+import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
 import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
@@ -1228,6 +1228,7 @@ function handle(el) {
     });
     case 'journal-more': return update(() => { state.journal.limit += 300; });
     case 'confirm-withdrawal': return confirmWithdrawal();
+    case 'dm-reset': return resetDm(el.dataset.feed ?? '');
     case 'new-dm': return update(() => {
       const draft = newDmDraft(el.dataset.feed, el.dataset.storage, el.dataset.feeding);
       openView({ kind: 'dm', draft, problems: [] });
@@ -2516,7 +2517,7 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
+  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */
