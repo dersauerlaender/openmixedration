@@ -3,6 +3,7 @@
 import { esc } from './home.js';
 import { formatStock, formatPercent, formatEuroPerT, formatKg, formatDate } from './format.js';
 import { deviceName } from './sync-view.js';
+import { MILK_SOURCES } from '../core/index.js';
 import { monthLabel, formatCt } from './milk-view.js';
 import { METHOD_LABELS } from './dm-view.js';
 
@@ -94,7 +95,7 @@ export function describe(x, master, byId) {
     case 'milk.recorded': {
       const days = p.from === p.to ? formatDate(p.from) : `${formatDate(p.from)}–${formatDate(p.to)}`;
       const amount = p.totalKg !== undefined ? formatKg(p.totalKg) : `${formatKg(p.perCowKg)} je Kuh und Tag`;
-      return { title: 'Milch', detail: `${amount} (${p.source === 'tanker' ? 'Milchwagen' : 'andere Quelle'}) · ${days} · ${p.groupId ? master.feedGroup[p.groupId]?.name ?? p.groupId : 'alle laktierenden'}` };
+      return { title: 'Milch', detail: `${amount} (${MILK_SOURCES.find((s) => s.key === p.source)?.label ?? 'andere Quelle'}) · ${days} · ${p.groupId ? master.feedGroup[p.groupId]?.name ?? p.groupId : 'alle laktierenden'}` };
     }
     case 'mix.dmMeasured':
       return { title: `TS der Mischung gemessen: ${formatPercent(p.dmFraction)}`, detail: p.computedDmFraction ? `berechnet ${formatPercent(p.computedDmFraction)}` : '' };

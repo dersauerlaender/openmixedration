@@ -774,8 +774,15 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   Tag; „alle laktierenden“ nach Tierzahl auf die Gruppen. Die Gesamtmenge „alle laktierenden“ enthält die Einzelgruppen-Einträge
   desselben Tags: deren Mengen werden abgezogen (Stand 15.12.2026), der Rest (nie unter 0) verteilt sich nach Tierzahl auf die
   übrigen Gruppen. Je Kuh und Tag gilt für jede Gruppe ohne eigenen Eintrag.
-- **Überschneidung** je Tag und Gruppe: Gruppen-Eintrag vor „alle“, bei gleichem Bezug Milchwagen vor anderer Quelle, sonst der
-  zuletzt erfasste.
+- **Überschneidung** je Tag und Gruppe: Gruppen-Eintrag vor „alle“, bei gleichem Bezug Milchwagen vor Roboter vor anderer
+  Quelle, sonst der zuletzt erfasste.
+- **Roboter-Tabelle** (Stand 21.12.2026, z. B. Lely Horizon „Roboter täglich“ oder eigene Vorlage): je Tag ein Eintrag für alle
+  laktierenden mit Quelle `robot`; Menge = Milch gesamt − separierte Milch als Schätzung der Ablieferung, die Rohwerte und die
+  Zahl der gemolkenen Kühe stehen dabei (`robot`). Milchwagen-Mengen gehen immer vor, auch später eingetragene. Solche Tage gelten nicht als
+  fortgeschrieben, die Auswertung nennt sie „geschätzt (Roboter)“. Mehrere Roboter werden je Tag addiert, die Kühe nicht.
+  Nicht übernommen werden der laufende Tag und Tage vor der ersten Fütterung in der App (Milch ohne Futterkosten).
+  Erneutes Einlesen: gleiche Werte bleiben, geänderte ersetzen den alten Robotereintrag (Storno); Einträge von Hand bleiben.
+  Die Kuhzahl ändert nie die Tierzahl der Gruppe, weil dort auch Tiere ohne Milch mitlaufen können.
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
   markiert als „vorläufig“ (wie beim Milchpreis). Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.93.0', date: '2026-12-21', items: [
+    'Milch: Vorbereitung für das Einlesen der Roboter-Tabelle (z. B. Lely Horizon). Die Ablieferung je Tag wird aus Gesamtmenge minus separierter Milch geschätzt; Milchwagen-Mengen gehen immer vor. Das Einlesen folgt.',
+  ] },
   { version: '0.92.5', date: '2026-12-18', items: [
     'Startseite: „Futter im Trog“ zeigt bei mehr als 5 Gruppen die übrigen jetzt unter „Alle … Gruppen anzeigen“ zum Aufklappen.',
   ] },

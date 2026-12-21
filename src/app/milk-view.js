@@ -63,7 +63,7 @@ export function renderMilk(draft, info) {
           <button data-action="milk-mode" data-value="perCow" class="${mode === 'perCow' ? 'on' : ''}">je Kuh und Tag</button></div>
         <label class="input"><span class="label">${mode === 'total' ? 'Milchmenge gesamt' : 'Milchmenge je Kuh und Tag'}</span>
           <span class="with-unit"><input data-bind="amount" data-type="number" type="text" inputmode="decimal" value="${num(draft.amount)}"> kg</span></label>
-        <div class="segmented">${MILK_SOURCES.map((s) => `<button data-action="milk-source" data-value="${s.key}" class="${(draft.source ?? 'tanker') === s.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
+        <div class="segmented">${MILK_SOURCES.filter((s) => s.key !== 'robot').map((s) => `<button data-action="milk-source" data-value="${s.key}" class="${(draft.source ?? 'tanker') === s.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
       </div>
       <p class="muted small help-text">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig.</p>
       ${actionBar({ ok: 'Eintragen', okAction: 'save-milk', cancel: 'Abbrechen' })}

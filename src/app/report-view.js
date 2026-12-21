@@ -148,6 +148,7 @@ export function renderReport(r, ui) {
   const ioSel = r.groupId ? r.groupId : ui.iofcGroup && io?.groups[ui.iofcGroup] ? ui.iofcGroup : '';
   const ioG = io ? (ioSel ? io.groups[ioSel] : io.lactating) : null;
   const ioNotes = io && ioG ? [
+    ioG.milkEstimated ? 'Milchmenge zum Teil geschätzt (Roboter: gesamt minus separiert).' : '',
     ioG.carried ? 'Vorläufig: Milchmenge fortgeschrieben (letzte eingetragene Menge je Tag).' : '',
     ioG.priceProvisional ? 'Vorläufig: Milchpreis eines früheren Monats.' : '',
     io.provisionalFeed ? 'Vorläufig: Futterpreise.' : '',

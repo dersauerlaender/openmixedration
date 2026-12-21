@@ -6,9 +6,10 @@ import { feedCosts } from './costs.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
-/** Quellen der Milchmenge, Milchwagen (bezahlte Milch) ist die bevorzugte */
+/** Quellen der Milchmenge nach Vorrang: Milchwagen (bezahlte Milch), Roboter (geschätzte Ablieferung, nur aus dem Import), andere */
 export const MILK_SOURCES = /** @type {const} */ ([
   { key: 'tanker', label: 'Milchwagen' },
+  { key: 'robot', label: 'Roboter, geschätzt' },
   { key: 'other', label: 'andere Quelle' },
 ]);
 
@@ -84,23 +85,25 @@ export function validateMilk(milk, { groups, today }) {
  * - Mehrtägige Gesamtmengen werden gleichmäßig auf die Tage verteilt, „je Kuh“ × Tierzahl am Tag.
  * - „Alle laktierenden“ als Gesamtmenge enthält die Einzelgruppen-Einträge des Tags: deren Mengen werden abgezogen, der Rest
  *   wird nach Tierzahl auf die übrigen Gruppen verteilt (nie unter 0). „Je Kuh“ gilt für jede Gruppe ohne eigenen Eintrag.
- * - Überschneidungen je Tag und Gruppe: Gruppen-Eintrag vor „alle“, dann Milchwagen vor anderer Quelle, dann der zuletzt erfasste.
+ * - Überschneidungen je Tag und Gruppe: Gruppen-Eintrag vor „alle“, dann Milchwagen vor Roboter vor anderer Quelle, dann der zuletzt erfasste.
  * - Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis `today` dessen Menge, markiert `carried` (in der IOFC-Rechnung „vorläufig“).
+ * - `estimated`: Menge stammt aus der Roboter-Tabelle.
  * @param {OmrEvent[]} events
  * @param {{from:string, to:string, today:string, groups: Record<string, {id:string, lactating?:boolean}>}} options Datumsangaben YYYY-MM-DD
- * @returns {Record<string, Record<string, {kg:number, carried:boolean}>>}
+ * @returns {Record<string, Record<string, {kg:number, carried:boolean, estimated?:boolean}>>}
  */
 export function milkByDay(events, { from, to, today, groups }) {
   const voided = voidedIds(events);
   const entries = events.filter((e) => e.type === 'milk.recorded' && !voided.has(e.id) && DAY.test(e.payload.from) && DAY.test(e.payload.to) && e.payload.to >= e.payload.from);
   const lactating = Object.values(groups).filter((g) => g.lactating).map((g) => g.id);
-  /** @type {Record<string, Record<string, {kg:number, carried:boolean}>>} */
+  /** @type {Record<string, Record<string, {kg:number, carried:boolean, estimated?:boolean}>>} */
   const out = {};
   if (!entries.length || !lactating.length) return out;
   const timelines = animalTimelines(events);
   const animals = (/** @type {string} */ g, /** @type {string} */ d) => groupAnimalsOn(events, g, d, timelines);
-  /** Rang: Gruppen-Eintrag vor „alle“, Milchwagen vor anderer Quelle, dann zuletzt erfasst */
-  const rank = (/** @type {OmrEvent} */ e) => `${e.payload.groupId ? 0 : 1}|${e.payload.source === 'tanker' ? 0 : 1}`;
+  /** Rang: Gruppen-Eintrag vor „alle“, dann die Quelle (Milchwagen, Roboter, andere), dann zuletzt erfasst */
+  const sourceRank = (/** @type {string} */ s) => (s === 'tanker' ? 0 : s === 'robot' ? 1 : 2);
+  const rank = (/** @type {OmrEvent} */ e) => `${e.payload.groupId ? 0 : 1}|${sourceRank(e.payload.source)}`;
   const best = (/** @type {OmrEvent[]} */ list) => list.reduce((a, b) => {
     const ra = rank(a), rb = rank(b);
     if (ra !== rb) return ra < rb ? a : b;
@@ -114,6 +117,8 @@ export function milkByDay(events, { from, to, today, groups }) {
   const lastDayOf = {};
   /** @type {Record<string, Record<string, number>>} */
   const raw = {};
+  /** @type {Set<string>} Tag|Gruppe mit Menge aus der Roboter-Tabelle */
+  const fromRobot = new Set();
   for (const d of eachDay(first < from ? first : from, last)) {
     const covering = entries.filter((e) => e.payload.from <= d && d <= e.payload.to);
     if (!covering.length) continue;
@@ -142,13 +147,14 @@ export function milkByDay(events, { from, to, today, groups }) {
       }
       if (kg === null) continue;
       (raw[d] ??= {})[g] = kg;
+      if (!(g in ownKg) && allEntry?.payload.source === 'robot') fromRobot.add(`${d}|${g}`);
       lastDayOf[g] = d;
     }
   }
   for (const d of eachDay(from, to)) {
     for (const g of lactating) {
       const own = raw[d]?.[g];
-      if (own !== undefined) { (out[d] ??= {})[g] = { kg: own, carried: false }; continue; }
+      if (own !== undefined) { (out[d] ??= {})[g] = { kg: own, carried: false, ...(fromRobot.has(`${d}|${g}`) ? { estimated: true } : {}) }; continue; }
       const l = lastDayOf[g];
       if (l && d > l && d <= today) (out[d] ??= {})[g] = { kg: raw[l][g], carried: true };
     }
@@ -215,7 +221,7 @@ export function milkPriceFor(events, month) {
  * @typedef {Object} DayIofc
  * @property {string} date
  * @property {boolean} counted Tag bis heute: nur dann Tiertage und Milch
- * @property {Record<string, {milkKg:number, revenueEur:number, feedEur:number, mixEur:number, supplementEur:number, mixDmKg:number, supplementDmKg:number, mixDmByFeed:Record<string, number>, cowDays:number, hasMilk:boolean, carried:boolean, priceProvisional:boolean, noPrice:boolean}>} groups je laktierender Gruppe;
+ * @property {Record<string, {milkKg:number, revenueEur:number, feedEur:number, mixEur:number, supplementEur:number, mixDmKg:number, supplementDmKg:number, mixDmByFeed:Record<string, number>, cowDays:number, hasMilk:boolean, carried:boolean, milkEstimated:boolean, priceProvisional:boolean, noPrice:boolean}>} groups je laktierender Gruppe;
  *   feedEur = mixEur (Mischration) + supplementEur (Zufütterung)
  * @property {{revenueEur:number, feedEur:number, consumptionEur:number, lossEur:number}} herd feedEur: alle Gruppen, Verbrauch ohne Futteraufnahme und Verwurf
  */
@@ -243,10 +249,10 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
     let herdRevenue = 0;
     for (const g of lactating) {
       const sp = c?.split[g];
-      const r = { milkKg: 0, revenueEur: 0, feedEur: c?.byGroup[g] ?? 0, mixEur: sp?.mixEur ?? 0, supplementEur: sp?.supplementEur ?? 0, mixDmKg: sp?.mixDmKg ?? 0, supplementDmKg: sp?.supplementDmKg ?? 0, mixDmByFeed: sp?.mixDmByFeed ?? {}, cowDays: counted ? groupAnimalsOn(events, g, d, timelines) : 0, hasMilk: false, carried: false, priceProvisional: false, noPrice: false };
+      const r = { milkKg: 0, revenueEur: 0, feedEur: c?.byGroup[g] ?? 0, mixEur: sp?.mixEur ?? 0, supplementEur: sp?.supplementEur ?? 0, mixDmKg: sp?.mixDmKg ?? 0, supplementDmKg: sp?.supplementDmKg ?? 0, mixDmByFeed: sp?.mixDmByFeed ?? {}, cowDays: counted ? groupAnimalsOn(events, g, d, timelines) : 0, hasMilk: false, carried: false, milkEstimated: false, priceProvisional: false, noPrice: false };
       const m = milk[d]?.[g];
       if (m) {
-        r.milkKg = m.kg; r.hasMilk = true; r.carried = m.carried;
+        r.milkKg = m.kg; r.hasMilk = true; r.carried = m.carried; r.milkEstimated = !!m.estimated;
         const p = priceOf(d.slice(0, 7));
         if (p.ctPerKg === null) r.noPrice = true;
         else { r.revenueEur = (m.kg * p.ctPerKg) / 100; r.priceProvisional = p.provisional; }
@@ -274,6 +280,7 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
  * @property {number} milkDays wie days
  * @property {number} periodDays Tage im Zeitraum (bis heute)
  * @property {boolean} carried Milchmenge zum Teil fortgeschrieben (zählt als vorläufig)
+ * @property {boolean} milkEstimated Milchmenge zum Teil aus der Roboter-Tabelle geschätzt
  * @property {boolean} priceProvisional Milchpreis zum Teil vorläufig (Preis eines früheren Monats)
  * @property {boolean} provisional vorläufig: Milchmenge fortgeschrieben oder Milchpreis eines früheren Monats
  * @property {boolean} noPrice Milch ohne Preis vorhanden
@@ -294,13 +301,14 @@ export function iofc(events, options) {
   const lactating = Object.values(options.groups).filter((g) => g.lactating).map((g) => g.id);
   /** @type {Record<string, GroupIofc>} */
   const byGroup = {};
-  const empty = () => ({ milkKg: 0, revenueEur: 0, feedEur: 0, mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: /** @type {Record<string, number>} */ ({}), iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, periodDays: 0, carried: false, priceProvisional: false, provisional: false, noPrice: false });
+  const empty = () => ({ milkKg: 0, revenueEur: 0, feedEur: 0, mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: /** @type {Record<string, number>} */ ({}), iofcEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, periodDays: 0, carried: false, milkEstimated: false, priceProvisional: false, provisional: false, noPrice: false });
   /** Einen Gruppen-Tag mit Milch hinzuzählen @param {GroupIofc} r @param {DayIofc['groups'][string]} x */
   const add = (r, x) => {
     r.feedEur += x.feedEur; r.mixEur += x.mixEur; r.supplementEur += x.supplementEur; r.mixDmKg += x.mixDmKg; r.supplementDmKg += x.supplementDmKg;
     for (const [f, kg] of Object.entries(x.mixDmByFeed)) r.mixDmByFeed[f] = (r.mixDmByFeed[f] ?? 0) + kg;
     r.cowDays += x.cowDays; r.milkKg += x.milkKg; r.revenueEur += x.revenueEur;
     if (x.carried) r.carried = true;
+    if (x.milkEstimated) r.milkEstimated = true;
     if (x.priceProvisional) r.priceProvisional = true;
     if (x.noPrice) r.noPrice = true;
   };
