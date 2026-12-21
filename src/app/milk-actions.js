@@ -1,8 +1,10 @@
-// Milch speichern: Eintrag für einen Zeitraum, Storno. Verteilung und Prüfung rechnet der Kern.
+// Milch speichern: Eintrag für einen Zeitraum, Roboter-Tabelle einlesen, Storno. Verteilung und Prüfung rechnet der Kern.
 
-import { EVENT_TYPES, validateMilk, validateMilkPrice } from '../core/index.js';
+import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotImport, ROBOT_TEMPLATE, validateMilk, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
-import { occurredOn, openView, recordEvent, state, todayLocal, update, goBack } from './runtime.js';
+import { uuidv7 } from './ids.js';
+import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, goBack } from './runtime.js';
+import * as store from './store.js';
 
 /** Gestern als Standard: die Milchwagen-Abrechnung kommt für den Vortag @returns {string} */
 const yesterday = () => new Date(Date.parse(`${todayLocal()}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -39,6 +41,53 @@ export async function saveMilkPrice() {
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.milkPriceSet, price);
   update(() => { v.problems = []; v.draft.priceCt = undefined; state.message = 'Milchpreis eingetragen.'; });
+}
+
+/** Datei lesen (UTF-8, sonst Windows-Zeichensatz wie bei Excel) und die Vorschau öffnen @param {File} file */
+export async function loadRobotFile(file) {
+  if (state.view?.kind !== 'milk') return;
+  try {
+    const bytes = await file.arrayBuffer();
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
+    const table = parseRobotTable(text);
+    update(() => openView({ kind: 'robot-import', fileName: file.name, table }));
+  } catch (err) {
+    update(() => { state.message = `Datei konnte nicht gelesen werden: ${err instanceof Error ? err.message : err}`; });
+  }
+}
+
+export function downloadRobotTemplate() {
+  const url = URL.createObjectURL(new Blob([`\ufeff${ROBOT_TEMPLATE}`], { type: 'text/csv' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: 'openmixedration-vorlage-roboter.csv' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+let importing = false;
+
+export async function saveRobotImport() {
+  const v = state.view;
+  if (v?.kind !== 'robot-import' || importing) return;
+  importing = true;
+  try {
+    const plan = planRobotImport(v.table.days, state.events, { today: todayLocal() });
+    const add = (/** @type {string} */ type, /** @type {any} */ payload, /** @type {string} */ occurredAt) => store.addEvent(makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt, recordedAt: now(), payload }));
+    // Erst der neue Wert, dann das Storno: bricht es dazwischen ab, gilt schon der neue, erneutes Einlesen räumt auf
+    for (const x of [...plan.create, ...plan.replace]) await add(EVENT_TYPES.milkRecorded, x.payload, occurredOn(x.date));
+    for (const x of plan.replace) for (const eventId of x.eventIds) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle neu eingelesen' }, now());
+    await reloadEvents();
+    const n = plan.create.length + plan.replace.length;
+    state.message = `Milch für ${n} ${n === 1 ? 'Tag' : 'Tage'} aus der Roboter-Tabelle eingelesen.`;
+    goBack();
+  } catch (err) {
+    await reloadEvents();
+    update(() => { state.message = `Einlesen abgebrochen, bitte wiederholen: ${err instanceof Error ? err.message : err}`; });
+  } finally {
+    importing = false;
+  }
 }
 
 /** @param {string} id */

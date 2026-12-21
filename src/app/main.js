@@ -131,9 +131,9 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { milkEntries, milkPrices, iofc } from '../core/index.js';
-import { renderMilk } from './milk-view.js';
-import { openMilk, saveMilk, saveMilkPrice, voidMilk } from './milk-actions.js';
+import { milkEntries, milkPrices, iofc, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { renderMilk, renderRobotImport } from './milk-view.js';
+import { downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -1361,6 +1361,9 @@ function handle(el) {
     case 'milk-source': return update(() => { const v = state.view; if (v?.kind === 'milk') v.draft.source = el.dataset.value; });
     case 'save-milk': return saveMilk();
     case 'save-milk-price': return saveMilkPrice();
+    case 'robot-load': return document.getElementById('robot-file')?.click();
+    case 'robot-template': return downloadRobotTemplate();
+    case 'save-robot-import': return saveRobotImport();
     case 'void-milk': return voidMilk(el.dataset.id ?? '');
     case 'save-price': return savePrice();
     case 'price-basis': return update(() => { const v = state.view; if (v?.kind === 'batch') v.priceBasis = /** @type {any} */ (el.dataset.value); });
@@ -2173,8 +2176,15 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
   input.value = '';
 });
 
+document.getElementById('robot-file')?.addEventListener('change', (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  if (!input.files?.[0]) return;
+  loadRobotFile(input.files[0]);
+  input.value = '';
+});
+
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { 'supplement-reading': 'Verbrauch', milk: 'Milch', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Milch einlesen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2333,7 +2343,8 @@ function renderView() {
   if (v?.kind === 'category') {
     return renderCategoryForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master });
   }
-  if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: milkEntries(state.events).slice(0, 10), prices: milkPrices(state.events).slice(0, 12), master: state.master, problems: v.problems });
+  if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: milkEntries(state.events).filter((e) => e.payload.source !== 'robot').slice(0, 10), robotEntries: milkEntries(state.events).filter((e) => e.payload.source === 'robot').sort((a, b) => (a.payload.from < b.payload.from ? 1 : -1)).slice(0, 31), deviation: robotTankerDeviation(state.events, state.master.feedGroup), prices: milkPrices(state.events).slice(0, 12), master: state.master, problems: v.problems });
+  if (v?.kind === 'robot-import') return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today: todayLocal() }));
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
     return renderGroupList(state.master, names);

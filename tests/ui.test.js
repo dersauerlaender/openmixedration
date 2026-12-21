@@ -545,3 +545,45 @@ test('Klicktest: Lager → „Neu geöffnet“ und „Stand“ bei Heu, die Kart
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const backup = fixtureBackup();
+  const extra = (id, type, payload) => makeEvent({ id, type, deviceId: 'dev', occurredAt: '2026-11-02T06:00:00.000Z', recordedAt: '2026-11-02T06:00:00.000Z', payload });
+  const events = [...backup.events,
+    extra('0193d000-0000-7000-8000-0000000e0001', EVENT_TYPES.masterDataChanged, { entity: 'feedGroup', entityId: 'g-kuehe', changes: [{ field: 'lactating', to: true }] }),
+    extra('0193d000-0000-7000-8000-0000000e0002', EVENT_TYPES.feedingCompleted, { groupId: 'g-kuehe', groupName: 'Kühe', animalCount: 40, hours: 24, items: [{ kind: 'feed', id: 'i', feedId: 'f-gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: 'r', at: '2026-11-02T06:00:00.000Z', feedId: 'f-gras', scaleBefore: 0, scaleAfter: 1000, fmKg: 1000, dmKg: 300, mode: 'direct' }] }], totals: { actualFmKg: 1000 } }),
+    extra('0193d000-0000-7000-8000-0000000e0003', EVENT_TYPES.milkRecorded, { from: '2026-11-03', to: '2026-11-03', source: 'tanker', totalKg: 1000 })];
+  const file = join(dir, 'test.omr.json'), csv = join(dir, 'roboter.csv');
+  writeFileSync(file, JSON.stringify(createBackup({ events, deviceId: 'dev', createdAt: '2026-11-04T06:00:00.000Z' })));
+  // Excel speichert mit Windows-Zeichensatz: „ü“ in der Überschrift
+  writeFileSync(csv, Buffer.from('Datum;Milch gesamt;Milch separiert;Kühe gemolken\n01.11.2026;900;0;40\n03.11.2026;1060;50;40\n04.11.2026;1000,5;40,5;40\n', 'latin1'));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    await page.click('[data-tab=history]');
+    await page.click('[data-action=history-mode][data-value=report], [data-action=history-mode][data-mode=report]');
+    await page.waitFor("document.querySelector('[data-action=open-milk]')", 'Knopf Milch eintragen');
+    await page.click('[data-action=open-milk]');
+    await page.waitFor("document.querySelector('[data-action=robot-load]')", 'Karte Roboter-Tabelle');
+    await page.setFile('#robot-file', csv);
+    await page.waitFor("document.body.innerText.includes('2 Tage zum Einlesen')", 'Vorschau');
+    assert.ok(await page.evaluate("document.body.innerText.includes('1 Tag vor der ersten Fütterung')"));
+    await page.click('[data-action=save-robot-import]');
+    await page.waitFor("document.body.innerText.includes('Milch für 2 Tage aus der Roboter-Tabelle eingelesen')", 'Meldung');
+    await page.waitFor("/\\+1\\s% \\(1 Abholung\\)/.test(document.body.innerText)", 'Abweichung zum Milchwagen');
+    await page.setFile('#robot-file', csv);
+    await page.waitFor("document.body.innerText.includes('Nichts Neues in der Datei')", 'nichts Neues');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

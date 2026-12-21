@@ -807,7 +807,9 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   Tagen ohne Milch (z. B. vor dem ersten Milch-Eintrag) bleiben außen vor; Hinweis „Milch nur für x von y Tagen“. Bei „alle laktierenden“ zusätzlich **IOFC Herde** über Tiertage,
   Tage und Milch der laktierenden Gruppen. „TM Mischration“ lässt sich je Futtermittel aufklappen. Verlauf: IOFC je Kuh und Tag
   je Tag im gewählten Zeitraum, y-Achse auf den Wertebereich, ohne Milch oder Preis eine Lücke, vorläufige Tage markiert.
-- Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern.
+- Eingabe in der Ansicht „Milch“ (Knopf „Milch eintragen“ in der Auswertung); Standardzeitraum ist gestern. Dort auch die
+  Roboter-Tabelle: Datei wählen, Vorschau mit neuen, geänderten und ausgelassenen Tagen, dann „Einlesen“. Die Abweichung der Schätzung zum
+  Milchwagen steht dabei, gerechnet nur über Abholungen, deren Tage alle einen Roboterwert haben.
 
 
 ## Technische Architektur

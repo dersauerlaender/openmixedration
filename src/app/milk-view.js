@@ -1,6 +1,6 @@
 // Milch: Eintrag für einen Zeitraum und die letzten Einträge. Nur Darstellung; Verteilung und Prüfung im Kern.
 
-import { actionBar } from './form.js';
+import { actionBar, moreFields, pageActions } from './form.js';
 import { esc } from './home.js';
 import { formatKg, formatDate } from './format.js';
 import { MILK_SOURCES } from '../core/index.js';
@@ -15,9 +15,39 @@ export const formatCt = (ct) => `${new Intl.NumberFormat('de-DE', { maximumFract
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 const problemList = (/** @type {string[]} */ problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
 
+/** @param {number} x Anteil */
+const signedPercent = (x) => new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(x);
+
+/**
+ * Vorschau vor dem Einlesen der Roboter-Tabelle.
+ * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>}} v
+ * @param {ReturnType<typeof import('../core/index.js').planRobotImport>} plan
+ */
+export function renderRobotImport(v, plan) {
+  const rows = [...plan.create.map((x) => ({ ...x, mark: '' })), ...plan.replace.map((x) => ({ ...x, mark: ' (geändert)' }))].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const days = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+  const skipped = [
+    plan.same ? `${days(plan.same)} schon eingelesen, unverändert.` : '',
+    plan.beforeFeeding ? `${days(plan.beforeFeeding)} vor der ersten Fütterung in der App ausgelassen.` : '',
+    plan.incomplete ? 'Der heutige Tag ist noch unvollständig und wird ausgelassen.' : '',
+    ...v.table.notes,
+  ].filter(Boolean);
+  return `
+    <section class="card">
+      <h2>Roboter-Tabelle einlesen</h2>
+      <p class="muted small">${esc(v.fileName)}</p>
+      ${problemList(v.table.problems)}
+      ${v.table.problems.length ? '' : `<p><strong>${rows.length ? `${days(rows.length)} zum Einlesen` : 'Nichts Neues in der Datei.'}</strong></p>`}
+      ${skipped.length ? `<p class="muted small">${skipped.map(esc).join('<br>')}</p>` : ''}
+      ${rows.length ? `<table class="summary compact"><thead><tr><th>Tag</th><th class="num">gesamt</th><th class="num">separiert</th><th class="num">Ablieferung</th></tr></thead><tbody>
+        ${rows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td><td class="num">${esc(formatKg(x.payload.robot.totalKg))}</td><td class="num">${esc(formatKg(x.payload.robot.separatedKg))}</td><td class="num">${esc(formatKg(x.payload.totalKg))}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${rows.length ? actionBar({ ok: 'Einlesen', okAction: 'save-robot-import', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}
+    </section>`;
+}
+
 /**
  * @param {any} draft {from, to, groupId, mode: 'total'|'perCow', amount, source}
- * @param {{groups: {id:string, name:string}[], entries: any[], prices: {month:string, ctPerKg:number, eventId:string}[], master: MasterData, problems: string[]}} info lactating groups, recent entries, Milchpreise
+ * @param {{groups: {id:string, name:string}[], entries: any[], robotEntries: any[], deviation: ReturnType<typeof import('../core/index.js').robotTankerDeviation>, prices: {month:string, ctPerKg:number, eventId:string}[], master: MasterData, problems: string[]}} info lactating groups, recent entries, Milchpreise
  */
 export function renderMilk(draft, info) {
   const priceCard = `
@@ -67,6 +97,13 @@ export function renderMilk(draft, info) {
       </div>
       <p class="muted small help-text">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig.</p>
       ${actionBar({ ok: 'Eintragen', okAction: 'save-milk', cancel: 'Abbrechen' })}
+    </section>
+    <section class="card">
+      <h2>Aus Roboter-Tabelle</h2>
+      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV, z. B. aus Lely Horizon mit den Spalten „Datum“, „Milchertrag gesamt“, „Separierte Milch“ und „Anz. Kühe gemolken“. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor.</p>
+      ${info.deviation ? `<p class="muted small">Schätzung gegen Milchwagen: ${esc(signedPercent(info.deviation.deviation))} (${info.deviation.count} ${info.deviation.count === 1 ? 'Abholung' : 'Abholungen'})</p>` : ''}
+      ${pageActions({ main: [{ label: 'Vorlage', action: 'robot-template' }, { label: 'Datei einlesen', action: 'robot-load' }] })}
+      ${moreFields(info.robotEntries.length ? `<div class="list">${info.robotEntries.map(entry).join('')}</div>` : '', { title: `Eingelesene Tage (letzte ${info.robotEntries.length})`, key: 'robot-days' })}
     </section>
     ${info.entries.length ? `<section class="card"><h2>Letzte Einträge</h2><div class="list">${info.entries.map(entry).join('')}</div></section>` : ''}
     ${priceCard}`;

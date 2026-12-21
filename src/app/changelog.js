@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.94.0', date: '2026-12-21', items: [
+    'Milch: Roboter-Tabelle einlesen (CSV, z. B. aus Lely Horizon, oder eigene Vorlage). Die App schätzt die Ablieferung je Tag als Gesamtmenge minus separierte Milch und zeigt vorher, was übernommen wird. Milchwagen-Mengen gehen immer vor; die Abweichung dazu steht in der Ansicht „Milch“.',
+  ] },
   { version: '0.93.0', date: '2026-12-21', items: [
     'Milch: Vorbereitung für das Einlesen der Roboter-Tabelle (z. B. Lely Horizon). Die Ablieferung je Tag wird aus Gesamtmenge minus separierter Milch geschätzt; Milchwagen-Mengen gehen immer vor. Das Einlesen folgt.',
   ] },
