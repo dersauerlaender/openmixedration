@@ -807,3 +807,8 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 .review-head h3 { margin: 0; }
 .review-head .secondary { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; }
 .review-steps { margin: 4px 0; padding-left: 24px; }
+
+/* ---------- Ration: Tierzahl zum Umrechnen der Gruppen-Mengen ---------- */
+.entry-animals { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
+.entry-animals small { display: block; font-size: 14px; color: var(--muted); }
+.entry-animals input { flex: 0 0 96px; width: 96px; text-align: center; }

@@ -112,7 +112,7 @@ function reviewBody(draft, master, info) {
 
 /**
  * @param {any} draft
- * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null}} info
+ * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, entryAnimals?:number}} info
  */
 export function renderRationWizard(draft, info) {
   const { step, master } = info;
@@ -127,7 +127,7 @@ export function renderRationWizard(draft, info) {
         ${info.sourceId ? '<p class="muted small">Futtermittel, Mengen, Reihenfolge und Zusätzliches sind übernommen. Die alte Ration bleibt, wie sie ist.</p>' : ''}</div>
       ${info.sourceId && !info.fromReview ? '<button class="secondary" data-action="ration-to-review">Direkt zum Prüfen ›</button>' : ''}`,
     items: () => `<p class="muted small">Welche Futtermittel kommen in den Mischwagen, und wie viel davon am Tag?</p>
-      ${rationItemFields(draft, master)}
+      ${rationItemFields(draft, master, info.entryAnimals)}
       ${hasFeeds ? '' : '<button class="secondary" data-action="new-feed">Futtermittel anlegen</button>'}
       <div id="ration-animal">${renderPerAnimal(draft, master)}</div>`,
     sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.</p>${rationSequenceFields(draft, master)}`,

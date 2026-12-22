@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.104.0', date: '2026-12-22', items: [
+    'Ration: Wechselst du bei einem Futtermittel zwischen FM und TM, je Tier, Gruppe oder 1000 kg Mischung, rechnet die App den Wert gleich um. Die Ration selbst bleibt gleich.',
+    'Ration: Über den Futtermitteln steht jetzt die Tierzahl zum Umrechnen und lässt sich ändern. Mengen für die Gruppe passen sich sofort an, die Menge je Tier bleibt. Die Tierzahl der Gruppe in den Stammdaten ändert sich dadurch nicht.',
+  ] },
   { version: '0.103.0', date: '2026-12-22', items: [
     'Neue Ration Schritt für Schritt: „＋ Neue Ration“ führt jetzt durch Grundlage, Futtermittel, Beladereihenfolge, Dauer und Zusätzliches und zeigt am Ende alles zum Prüfen. Bei „Ballen frei“ sind es drei Schritte. Fehler stehen gleich im jeweiligen Schritt.',
     'Eine neue Ration beginnt mit der bisherigen Ration der Gruppe. Wer nur wenig ändert, kommt mit „Direkt zum Prüfen“ schneller ans Ziel. Unter „Beginnen mit“ lässt sich eine andere Ration oder eine leere wählen.',

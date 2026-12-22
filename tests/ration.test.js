@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fmToDm, dmToFm, percentToFraction, amountToDmPerAnimal, feedingTargets, rationPerAnimal, validateCategoryItem } from '../src/core/index.js';
+import { changeItemUnit, entryAnimalCount, withEntryAnimals, fmToDm, dmToFm, percentToFraction, amountToDmPerAnimal, feedingTargets, rationPerAnimal, validateCategoryItem } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferGrassItem } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-9) =>
@@ -115,4 +115,74 @@ test('Mindest- und Höchstmengen dürfen in FM angegeben sein', () => {
   item.feeds[1].min = { value: 200 / 0.38, basis: 'fm', per: 'group', referenceAnimalCount: 30 };
   const r = validateCategoryItem(item, feeds);
   close(r.minDmKg, 200 / 30, 1e-9);
+});
+
+const U = { fmGroup: { basis: 'fm', per: 'group' }, dmGroup: { basis: 'dm', per: 'group' }, fmAnimal: { basis: 'fm', per: 'animal' }, dmAnimal: { basis: 'dm', per: 'animal' }, fmMix: { basis: 'fm', per: 'mix1000' } };
+const dmList = (r) => rationPerAnimal(r, feeds).map((x) => x.dmKg);
+const sameRation = (a, b) => dmList(a).forEach((x, i) => close(x, dmList(b)[i], 1e-7));
+
+test('Bezug wechseln: Wert wird umgerechnet, die Ration bleibt gleich', () => {
+  const r = lactatingRation();
+  const i = r.items.findIndex((x) => x.feedId === 'ps');
+  assert.deepEqual([r.items[i].amount.value, r.items[i].amount.referenceAnimalCount], [840, 60]);
+  const animal = changeItemUnit(r, i, U.fmAnimal, feeds, 60);
+  assert.deepEqual(animal.items[i].amount, { value: 14, ...U.fmAnimal }); // 840 ÷ 60, ohne Tierzahl
+  const dm = changeItemUnit(r, i, U.dmAnimal, feeds, 60);
+  close(dm.items[i].amount.value, 14 * feeds.ps.dmFraction);
+  const dmGroup = changeItemUnit(dm, i, U.dmGroup, feeds, 50); // zurück auf Gruppe, andere Tierzahl
+  close(dmGroup.items[i].amount.value, 14 * feeds.ps.dmFraction * 50);
+  assert.equal(dmGroup.items[i].amount.referenceAnimalCount, 50);
+  for (const x of [animal, dm, dmGroup]) sameRation(x, r);
+  // Reihum durch alle Bezüge und zurück: wieder genau 840
+  const round = [U.dmGroup, U.fmMix, U.dmAnimal, U.fmAnimal, U.fmGroup].reduce((x, u) => changeItemUnit(x, i, u, feeds, 60), r);
+  assert.equal(round.items[i].amount.value, 840);
+  assert.equal(r.items[i].amount.per, 'group'); // Eingabe unverändert
+});
+
+test('Bezug wechseln: andere Positionen je 1000 kg Mischung behalten ihre Menge', () => {
+  const r = lactatingRation();
+  const one = changeItemUnit(r, 0, U.fmMix, feeds, 60);
+  const two = changeItemUnit(one, 1, U.fmMix, feeds, 60);
+  sameRation(one, r);
+  sameRation(two, r);
+  sameRation(changeItemUnit(two, 1, U.fmGroup, feeds, 60), r);
+});
+
+test('Bezug wechseln ohne Menge oder Futtermittel: nichts erfinden', () => {
+  const r = { ...lactatingRation(), items: [
+    { kind: 'feed', id: 'a', feedId: 'ps', amount: { value: NaN, ...U.fmGroup, referenceAnimalCount: 60 } },
+    { kind: 'feed', id: 'b', feedId: '', amount: { value: 120, ...U.fmGroup, referenceAnimalCount: 60 } },
+  ] };
+  assert.ok(Number.isNaN(changeItemUnit(r, 0, U.dmAnimal, feeds, 60).items[0].amount.value));
+  assert.equal(changeItemUnit(r, 1, U.fmAnimal, feeds, 60).items[1].amount.value, 2); // geht ohne TS-Gehalt
+  assert.equal(changeItemUnit(r, 1, U.dmGroup, feeds, 60).items[1].amount.value, 120); // braucht den TS-Gehalt: bleibt stehen
+  assert.equal(changeItemUnit(r, 1, U.fmMix, feeds, 60).items[1].amount.value, 120); // keine übrige Mischung
+});
+
+test('Kategorie-Position: Ziel und Grenzen werden mit umgerechnet', () => {
+  const item = structuredClone(heiferGrassItem());
+  item.feeds[0].max = { ...item.target, value: item.target.value / 2 };
+  const r = { ...lactatingRation(), items: [item] };
+  const before = validateCategoryItem(item, feeds);
+  const other = item.target.basis === 'dm' ? U.fmAnimal : U.dmAnimal;
+  const next = changeItemUnit(r, 0, other, feeds, 30).items[0];
+  assert.equal(next.target.per, 'animal');
+  assert.equal(next.feeds[0].max.per, 'animal');
+  const after = validateCategoryItem(next, feeds);
+  close(after.targetDmKg, before.targetDmKg, 1e-7);
+  if (Number.isFinite(before.maxDmKg)) close(after.maxDmKg, before.maxDmKg, 1e-7);
+});
+
+test('Tierzahl zum Umrechnen: Gruppen-Mengen folgen, die Ration bleibt gleich', () => {
+  const r = changeItemUnit(lactatingRation(), 0, U.dmAnimal, feeds, 60);
+  assert.equal(entryAnimalCount(r, 99), 60);
+  const r57 = withEntryAnimals(r, 57);
+  const i = r.items.findIndex((x) => x.feedId === 'ps');
+  assert.equal(r57.items[i].amount.value, 798);
+  assert.equal(entryAnimalCount(r57, 99), 57);
+  assert.deepEqual(r57.items[0], r.items[0]); // je Tier bleibt stehen
+  sameRation(r57, r);
+  // Zwischenstände beim Tippen („5“, dann „57“, dann zurück) hinterlassen keinen Rest
+  assert.equal(withEntryAnimals(withEntryAnimals(withEntryAnimals(r, 5), 57), 60).items[i].amount.value, 840);
+  assert.equal(entryAnimalCount({ ...r, items: [] }, 12), 12);
 });

@@ -132,11 +132,11 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { replacedRation, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
-import { renderRationList, renderRationForm, renderRationPreview, AMOUNT_UNITS } from './ration-view.js';
+import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
 import { troughLevelText } from './hold-text.js';
@@ -1453,14 +1453,12 @@ function handle(el) {
     case 'archive-ration': return archiveRation(Number(el.dataset.value) === 1);
     case 'ration-add-item': return editDraft((d) => {
       const prev = /** @type {any} */ (d.items.filter((i) => i.kind === 'feed').at(-1))?.amount;
-      const group = state.master.feedGroup[d.groupId];
       const amount = prev ? { basis: prev.basis, per: prev.per } : { basis: 'fm', per: 'group' };
-      d.items.push(/** @type {any} */ ({ kind: 'feed', id: uuidv7(), feedId: '', amount: { ...amount, value: NaN, ...(amount.per === 'group' ? { referenceAnimalCount: group?.animalCount } : {}) } }));
+      d.items.push(/** @type {any} */ ({ kind: 'feed', id: uuidv7(), feedId: '', amount: { ...amount, value: NaN, ...(amount.per === 'group' ? { referenceAnimalCount: entryAnimals(d) } : {}) } }));
       return syncSequence(d, uuidv7);
     });
     case 'ration-add-category': return editDraft((d) => {
-      const group = state.master.feedGroup[d.groupId];
-      d.items.push(/** @type {any} */ ({ kind: 'category', id: uuidv7(), categoryId: '', target: { value: NaN, basis: 'dm', per: 'group', referenceAnimalCount: group?.animalCount }, feeds: [] }));
+      d.items.push(/** @type {any} */ ({ kind: 'category', id: uuidv7(), categoryId: '', target: { value: NaN, basis: 'dm', per: 'group', referenceAnimalCount: entryAnimals(d) }, feeds: [] }));
       return syncSequence(d, uuidv7);
     });
     case 'ration-remove-item': return editDraft((d) => { d.items.splice(Number(el.dataset.index), 1); return syncSequence(d, uuidv7); });
@@ -2068,6 +2066,34 @@ app.addEventListener('change', (ev) => {
 // Sonst ändert sich die Höhe genau in dem Moment, in dem man auf „Speichern“ tippt, und der Tipp geht ins Leere.
 /** @type {ReturnType<typeof setTimeout>|undefined} */
 let liveTimer;
+/** Tierzahl, auf die sich Mengen „Gruppe“ in der Ration gerade beziehen @param {any} draft @returns {number|undefined} */
+const entryAnimals = (draft) => /** @type {any} */ (state.view)?.entryAnimals ?? entryAnimalCount(draft, state.master.feedGroup[draft.groupId]?.animalCount);
+
+// Tierzahl zum Umrechnen: Mengen „Gruppe“ gleich beim Tippen anpassen, ohne neu zu zeichnen (Tastatur bleibt offen)
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  if (el.dataset.entryAnimals === undefined || v?.kind !== 'ration') return;
+  const n = parseInput(el.value);
+  if (!Number.isInteger(n) || n < 1) return;
+  v.entryAnimals = n;
+  v.draft = withEntryAnimals(v.draft, n);
+  const show = (/** @type {string} */ sel, /** @type {number|undefined} */ x) => { const field = /** @type {HTMLInputElement|null} */ (document.querySelector(sel)); if (field) field.value = amountText(x); };
+  v.draft.items.forEach((/** @type {any} */ item, /** @type {number} */ i) => {
+    if (item.kind !== 'category') return show(`[data-bind="items.${i}.amount.value"]`, item.amount?.value);
+    show(`[data-bind="items.${i}.target.value"]`, item.target.value);
+    for (const f of item.feeds) for (const k of ['min', 'max']) if (f[k]) show(`[data-limit="${i}:${f.feedId}:${k}"]`, f[k].value);
+  });
+  document.querySelectorAll('.item-row > .ref').forEach((x) => x.remove());
+  refreshRationPreview(v.draft);
+});
+// Leeres oder ungültiges Feld beim Verlassen: wieder die geltende Tierzahl zeigen
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  if (el.dataset.entryAnimals !== undefined && v?.kind === 'ration') el.value = String(entryAnimals(v.draft) ?? '');
+});
+
 /** Zielgewichte (Maske) bzw. Menge je Tier (Eingabehilfe) beim Tippen aktualisieren @param {any} draft */
 function refreshRationPreview(draft) {
   const targets = document.getElementById('ration-preview');
@@ -2167,17 +2193,10 @@ app.addEventListener('change', (ev) => {
     return;
   }
   if (el.dataset.unit !== undefined) {
-    const item = /** @type {any} */ (v.draft.items[Number(el.dataset.unit)]);
     const unit = AMOUNT_UNITS.find((u) => u.key === el.value);
-    if (!item || !unit) return;
-    const key = item.kind === 'category' ? 'target' : 'amount';
-    const spec = { ...item[key], basis: unit.basis, per: unit.per };
-    if (unit.per === 'group') spec.referenceAnimalCount ??= state.master.feedGroup[v.draft.groupId]?.animalCount;
-    else delete spec.referenceAnimalCount;
-    item[key] = spec;
-    // Grenzen einer Kategorie-Position folgen dem Bezug des Ziels
-    if (item.kind === 'category') for (const f of item.feeds) for (const k of ['min', 'max']) if (f[k]) f[k] = { ...spec, value: f[k].value };
-    return update(() => {});
+    if (!unit) return;
+    // Der Wert wird umgerechnet, die Ration bleibt gleich
+    return update(() => { v.draft = changeItemUnit(v.draft, Number(el.dataset.unit), unit, masterForRations().feed, entryAnimals(v.draft)); });
   }
   if (el.dataset.catFeed !== undefined) {
     const [index, feedId] = el.dataset.catFeed.split(':');
@@ -2441,10 +2460,10 @@ function renderView() {
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
     if (v.step) {
       return renderRationWizard(v.draft, { step: v.step, fromReview: v.fromReview, sourceId: v.flow?.sourceId ?? '', problems: v.problems, master: masterForRations(),
-        batches: exclusionCandidates(v.draft), replaced: replacedRation(state.master.ration, v.draft) });
+        batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft) });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
-    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml });
+    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals });
   }
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {

@@ -157,3 +157,93 @@ export function validateCategoryItem(item, feedsById) {
   if (maxDmKg < targetDmKg - eps) errors.push('Summe der Höchstmengen liegt unter dem Ziel');
   return { valid: errors.length === 0, errors, targetDmKg, minDmKg, maxDmKg };
 }
+
+/** Rechenrest beim Hin- und Herrechnen abschneiden (840 bleibt 840), weit unter jeder Anzeige @param {number} x */
+const clean = (x) => Number(x.toPrecision(12));
+
+/** @param {any} item */
+const specOf = (item) => (item.kind === 'category' ? item.target : item.amount);
+
+/** TS-Gehalt einer Position zum Umrechnen, null ohne (gültiges) Futtermittel @param {any} item @param {Record<string, Feed>} feedsById */
+function itemDm(item, feedsById) {
+  try { return item.kind === 'category' ? categoryReferenceDm(item, feedsById) : getFeed(feedsById, item.feedId).dmFraction; } catch { return null; }
+}
+
+/**
+ * Mengenangabe in einen anderen Bezug umrechnen, die Menge je Tier und Tag bleibt gleich. Ohne gültige Menge oder wenn der
+ * TS-Gehalt bzw. die übrige Mischung fehlt, bleibt der Wert stehen.
+ * @param {any} spec
+ * @param {{basis:'fm'|'dm', per:'animal'|'group'|'mix1000'}} unit
+ * @param {{dmFraction:number|null, animalCount?:number, baseFmKg:number}} ctx `animalCount`: neue Tierzahl bei „Gruppe“, `baseFmKg`: FM je Tier der übrigen Mischung
+ */
+export function convertAmount(spec, unit, { dmFraction, animalCount, baseFmKg }) {
+  const { referenceAnimalCount: oldCount, ...rest } = spec;
+  const count = unit.per === 'group' ? animalCount ?? oldCount : undefined;
+  const out = { ...rest, basis: unit.basis, per: unit.per, ...(unit.per === 'group' ? { referenceAnimalCount: count } : {}) };
+  // kg je Tier und Tag, die in einer Einheit des Bezugs stecken
+  const share = (/** @type {string} */ per, /** @type {number|undefined} */ n) => (per === 'animal' ? 1 : per === 'group' ? 1 / /** @type {number} */ (n) : baseFmKg / 1000);
+  const basis = spec.basis === unit.basis ? 1 : dmFraction === null ? NaN : unit.basis === 'dm' ? dmFraction : 1 / dmFraction;
+  const value = (spec.value * share(spec.per, oldCount) * basis) / share(unit.per, count);
+  if (Number.isFinite(value) && (value > 0 || spec.value === 0)) out.value = clean(value);
+  return out;
+}
+
+/** FM je Tier und Tag aller vollständigen Positionen außer „je 1000 kg Mischung“ @param {any[]} items @param {Record<string, Feed>} feedsById */
+function mixBaseFm(items, feedsById) {
+  return items.reduce((sum, i) => {
+    const spec = specOf(i);
+    const dm = itemDm(i, feedsById);
+    if (!spec || spec.per === 'mix1000' || dm === null) return sum;
+    try { return sum + dmToFm(amountToDmPerAnimal(spec, dm), dm); } catch { return sum; }
+  }, 0);
+}
+
+/**
+ * Bezug einer Position wechseln (FM/TM, je Tier, Gruppe oder 1000 kg Mischung). Die Ration bleibt gleich: Der Wert wird
+ * umgerechnet, ebenso die Grenzen einer Kategorie-Position. Positionen „je 1000 kg Mischung“ folgen, wenn sich dadurch die übrige
+ * Mischung ändert, auf die sie sich beziehen.
+ * @template {Ration} T
+ * @param {T} ration @param {number} index @param {{basis:'fm'|'dm', per:'animal'|'group'|'mix1000'}} unit
+ * @param {Record<string, Feed>} feedsById @param {number|undefined} animalCount Tierzahl für „Gruppe“
+ * @returns {T}
+ */
+export function changeItemUnit(ration, index, unit, feedsById, animalCount) {
+  const item = /** @type {any} */ (ration.items[index]);
+  if (!item || !specOf(item)) return ration;
+  const before = mixBaseFm(ration.items, feedsById);
+  // Übrige Mischung aus Sicht dieser Position
+  const others = mixBaseFm(ration.items.filter((_, i) => i !== index), feedsById);
+  const ctx = { dmFraction: itemDm(item, feedsById), animalCount, baseFmKg: others };
+  const changed = item.kind === 'category'
+    ? { ...item, target: convertAmount(item.target, unit, ctx), feeds: item.feeds.map((/** @type {any} */ f) => {
+      const dmFraction = feedsById[f.feedId]?.dmFraction ?? null;
+      return { ...f, ...(f.min ? { min: convertAmount(f.min, unit, { ...ctx, dmFraction }) } : {}), ...(f.max ? { max: convertAmount(f.max, unit, { ...ctx, dmFraction }) } : {}) };
+    }) }
+    : { ...item, amount: convertAmount(item.amount, unit, ctx) };
+  const items = ration.items.map((x, i) => (i === index ? changed : x));
+  const after = mixBaseFm(items, feedsById);
+  if (before > 0 && after > 0 && before !== after) {
+    items.forEach((x, i) => {
+      const spec = specOf(x);
+      if (i !== index && spec?.per === 'mix1000' && spec.value > 0) items[i] = /** @type {any} */ ({ ...x, amount: { ...spec, value: clean((spec.value * before) / after) } });
+    });
+  }
+  return { ...ration, items };
+}
+
+/** Tierzahl, auf die sich die Gruppen-Mengen der Ration beziehen (erste Position), sonst `fallback` @param {Ration} ration @param {number|undefined} fallback */
+export function entryAnimalCount(ration, fallback) {
+  return ration.items.map(specOf).find((s) => s?.per === 'group' && s.referenceAnimalCount > 0)?.referenceAnimalCount ?? fallback;
+}
+
+/**
+ * Gruppen-Mengen auf eine andere Tierzahl umrechnen; die Mengen je Tier und damit die Ration bleiben gleich.
+ * @template {Ration} T
+ * @param {T} ration @param {number} animalCount @returns {T}
+ */
+export function withEntryAnimals(ration, animalCount) {
+  const scale = (/** @type {any} */ s) => (s?.per !== 'group' ? s : { ...s, referenceAnimalCount: animalCount, value: s.referenceAnimalCount > 0 && Number.isFinite(s.value) ? clean((s.value / s.referenceAnimalCount) * animalCount) : s.value });
+  return { ...ration, items: ration.items.map((/** @type {any} */ i) => (i.kind === 'category'
+    ? { ...i, target: scale(i.target), feeds: i.feeds.map((/** @type {any} */ f) => ({ ...f, ...(f.min ? { min: scale(f.min) } : {}), ...(f.max ? { max: scale(f.max) } : {}) })) }
+    : i.amount ? { ...i, amount: scale(i.amount) } : i)) };
+}

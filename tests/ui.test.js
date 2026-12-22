@@ -693,6 +693,20 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
     await page.click('[data-action=ration-next]');
     await page.waitFor("document.querySelector('.wizard .message')?.innerText.includes('Grassilage Test: Menge muss größer als 0 sein')", 'Meldung im Schritt');
     await set('[data-bind="items.0.amount.value"]', '12');
+    // Bezug wechseln rechnet um; die Tierzahl passt Gruppen-Mengen schon beim Tippen an
+    const unit = await value('[data-unit="0"]');
+    await set('[data-unit="0"]', 'fm-animal');
+    const perAnimal = await value('[data-bind="items.0.amount.value"]');
+    await set('[data-unit="0"]', 'fm-group');
+    const num = (/** @type {string} */ x) => Number(x.replace('.', '').replace(',', '.'));
+    const herd = num(await value('[data-entry-animals]'));
+    const inGroup = num(await value('[data-bind="items.0.amount.value"]'));
+    assert.ok(Math.abs(inGroup - num(perAnimal) * herd) < 0.05 * herd, `${inGroup} = ${perAnimal} × ${herd}`);
+    await page.evaluate(`(() => { const el = document.querySelector('[data-entry-animals]'); el.value = '${herd * 2}'; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    assert.ok(Math.abs(num(await value('[data-bind="items.0.amount.value"]')) - inGroup * 2) < 0.01);
+    await page.evaluate(`(() => { const el = document.querySelector('[data-entry-animals]'); el.value = '${herd}'; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await set('[data-unit="0"]', unit);
+    assert.equal(await value('[data-bind="items.0.amount.value"]'), '12');
     await page.click('[data-action=ration-next]');
     await step('Beladereihenfolge');
     await page.click('[data-action=ration-move-step][data-index="0"][data-delta="1"]');

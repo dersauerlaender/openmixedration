@@ -1,7 +1,7 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget } from './format.js';
@@ -29,6 +29,9 @@ const dateText = (iso) => (iso ? new Intl.DateTimeFormat('de-DE', { day: '2-digi
 
 /** Zahl für ein Eingabefeld @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
+
+/** Menge wie im Eingabefeld @param {number|undefined} x */
+export const amountText = (x) => num(x);
 
 /** @param {string[]} problems */
 const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
@@ -135,16 +138,19 @@ export function rationDurationFields(draft) {
         ${draft.adjustAllowance ? '<p class="muted small">Der Zuschlag oben ist das Ziel. Beim Start passt die App ihn an die Reste der letzten Fütterungen an; die Ration ändert sich nicht.</p>' : ''}`;
 }
 
-/** Positionen mit Menge und Bezug @param {Ration} draft @param {MasterData} master */
-export function rationItemFields(draft, master) {
+/**
+ * Positionen mit Menge und Bezug, darüber die Tierzahl, auf die sich Mengen „Gruppe“ beziehen.
+ * @param {Ration} draft @param {MasterData} master @param {number} [entryAnimals] beim Bearbeiten eingegebene Tierzahl
+ */
+export function rationItemFields(draft, master, entryAnimals) {
   const feeds = activeEntities(master.feed, { includeArchived: true }).filter((f) => !f.archived || draft.items.some((i) => i.kind === 'feed' && i.feedId === f.id));
-  const group = master.feedGroup[draft.groupId];
+  const animals = entryAnimals ?? entryAnimalCount(draft, master.feedGroup[draft.groupId]?.animalCount);
   const items = draft.items.map((item, i) => {
-    if (item.kind === 'category') return renderCategoryItem(item, i, master, group);
+    if (item.kind === 'category') return renderCategoryItem(item, i, master, animals);
     if (item.kind !== 'feed') {
       return `<div class="item-row static"><span>Ration als Baustein</span><span class="muted small">Bearbeitung folgt</span></div>`;
     }
-    const refNote = item.amount.per === 'group' ? `<span class="muted small ref">bezogen auf ${item.amount.referenceAnimalCount ?? '?'} Tiere</span>` : '';
+    const refNote = item.amount.per === 'group' && item.amount.referenceAnimalCount !== animals ? `<span class="muted small ref">bezogen auf ${item.amount.referenceAnimalCount ?? '?'} Tiere</span>` : '';
     return `<div class="item-row">
         <select data-bind="items.${i}.feedId" data-rerender aria-label="Futtermittel">
           <option value="">Futtermittel wählen …</option>
@@ -160,7 +166,9 @@ export function rationItemFields(draft, master) {
         ${refNote}
       </div>`;
   });
-  return `      <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
+  return `      <label class="entry-animals"><span>Tierzahl zum Umrechnen<small>Die Menge je Tier bleibt gleich.</small></span>
+        <input data-entry-animals type="text" inputmode="numeric" value="${num(animals)}"></label>
+      <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
       ${feeds.length ? `<div class="row"><button class="secondary" data-action="ration-add-item">+ Futtermittel</button>
         ${activeEntities(master.feedCategory).length ? '<button class="secondary" data-action="ration-add-category">+ Kategorie</button>' : ''}</div>
         ${activeEntities(master.feedCategory).length ? '' : '<p class="muted small">Für Kategorie-Positionen (z. B. Grassilage frei aus mehreren Silos) zuerst unter Stammdaten Kategorien anlegen und den Futtermitteln zuordnen.</p>'}`
@@ -235,7 +243,7 @@ export const rationBaleFields = (draft, master) => renderBaleFeeds(/** @type {an
 
 /**
  * @param {Ration} draft
- * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string}} info `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
+ * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number}} info `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
  */
 export function renderRationForm(draft, info) {
   const { master } = info;
@@ -276,7 +284,7 @@ ${rationDurationFields(draft)}
       </div>
 
       <h3>Futtermittel</h3>
-${rationItemFields(draft, master)}
+${rationItemFields(draft, master, info.entryAnimals)}
 
       <h3>Beladereihenfolge</h3>
 ${rationSequenceFields(draft, master)}
@@ -331,9 +339,9 @@ export function renderRationPreview(draft, master) {
 /**
  * Kategorie-Position: Kategorie, Ziel (ohne „je 1000 kg Mischung“), aktive Futtermittel mit optionalen Grenzen.
  * Grenzen haben denselben Bezug wie das Ziel.
- * @param {any} item @param {number} i @param {MasterData} master @param {any} group
+ * @param {any} item @param {number} i @param {MasterData} master @param {number|undefined} animals Tierzahl zum Umrechnen
  */
-function renderCategoryItem(item, i, master, group) {
+function renderCategoryItem(item, i, master, animals) {
   const cats = activeEntities(master.feedCategory).map((c) => ({ c, path: categoryPath(c.id, master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
   const candidates = item.categoryId ? feedsInCategory(item.categoryId, master.feed, master.feedCategory) : [];
   // Aktive Futtermittel, die (inzwischen) nicht mehr in der Kategorie sind, bleiben sichtbar
@@ -357,7 +365,7 @@ function renderCategoryItem(item, i, master, group) {
       <select data-unit="${i}" aria-label="Bezug">
         ${AMOUNT_UNITS.filter((u) => u.per !== 'mix1000').map((u) => `<option value="${u.key}" ${u.key === unitKey(item.target) ? 'selected' : ''}>${u.label}</option>`).join('')}
       </select>
-      ${item.target.per === 'group' ? `<span class="muted small ref">bezogen auf ${item.target.referenceAnimalCount ?? group?.animalCount ?? '?'} Tiere</span>` : ''}
+      ${item.target.per === 'group' && item.target.referenceAnimalCount !== animals ? `<span class="muted small ref">bezogen auf ${item.target.referenceAnimalCount ?? '?'} Tiere</span>` : ''}
       <div class="cat-feeds">
         <span class="label">Aktive Futtermittel · Mindest- und Höchstmenge optional, in ${esc(unit)}</span>
         ${feedRows || '<p class="muted small">In dieser Kategorie gibt es noch keine Futtermittel. Ordne sie unter Stammdaten › Futtermittel zu.</p>'}

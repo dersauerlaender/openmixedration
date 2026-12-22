@@ -81,7 +81,7 @@ export function setWorking(r, f) {
  *   | {kind:'groups'}
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}
- *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[], flow?:RationFlow, step?:import('./ration-wizard.js').WizardStep, fromReview?:boolean}
+ *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[], flow?:RationFlow, step?:import('./ration-wizard.js').WizardStep, fromReview?:boolean, entryAnimals?:number}
  *   | {kind:'settings'}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
@@ -263,7 +263,7 @@ window.addEventListener('popstate', () => {
     const left = /** @type {any} */ (state.view);
     const next = /** @type {any} */ (viewStack.pop() ?? null);
     // Eingabehilfe: jeder Schritt ist eine Ansicht, alle zeigen denselben Entwurf
-    if (isWizardView(left) && isWizardView(next)) Object.assign(next, { draft: left.draft, problems: [] });
+    if (isWizardView(left) && isWizardView(next)) Object.assign(next, { draft: left.draft, entryAnimals: left.entryAnimals, problems: [] });
     else if (hooks.holdView(left)) {
       // Erst nachfragen: Ansicht samt Eintrag im Browserverlauf wiederherstellen
       if (next) viewStack.push(next);

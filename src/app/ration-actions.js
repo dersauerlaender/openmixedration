@@ -52,6 +52,7 @@ function applySource(v, sourceId, mode) {
   const { groupId, name, validFrom } = v.draft;
   const source = state.master.ration[sourceId];
   v.draft = source ? rationFromTemplate(source, { id: uuidv7(), name, validFrom, groupId }) : { ...emptyRation(groupId, mode), name, validFrom };
+  v.entryAnimals = undefined;
   Object.assign(v.flow, { sourceId: source ? sourceId : '', baseline: contentOf(v.draft) });
 }
 

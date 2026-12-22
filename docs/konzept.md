@@ -114,7 +114,9 @@ Quellen und Regeln werden vorher mit dem Nutzer abgestimmt; geschützte Tabellen
 **Bezugsgrößen:** Standard ist kg TM pro Tier und Tag. Eingabe auch in FM, pro Gruppe oder je 1000 kg FM
 Mischung. Intern wird pro Tier gespeichert; „pro Gruppe“ wird über die Referenz-Tierzahl umgerechnet, damit
 jede Ration mit der aktuellen Tierzahl skaliert. Alle Mengen, auch Mindest- und Höchstmengen, können in FM
-eingegeben werden; gerechnet wird intern in TM.
+eingegeben werden; gerechnet wird intern in TM. Beim Wechsel des Bezugs wird der eingetragene Wert umgerechnet, die Ration bleibt gleich
+(auch Mindest- und Höchstmengen). Über den Positionen steht die Tierzahl, auf die sich Mengen „pro Gruppe“ beziehen. Sie dient nur der
+Eingabe: Eine Änderung rechnet diese Mengen um, die Menge pro Tier und die Tierzahl der Gruppe bleiben (Stand 22.12.2026).
 
 **Futtermittel:** TS-Gehalt, Kategorie, Lagerführung ja/nein, selbst erzeugt ja/nein, Standardpreis, später Inhaltsstoffe. Aus eigener
 Anlage, CSV-Import (Mustertabelle) oder später aus einer Community-Datenbank.
