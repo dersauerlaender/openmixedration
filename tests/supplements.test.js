@@ -247,3 +247,23 @@ test('Verbrauch aus dem Lagerbestand zu einem Zeitpunkt: seit dem letzten Eintra
   // Ohne früheren Eintrag: die 7 Tage bis zum Stand
   assert.equal(supplementUseFromStock(list.filter((e) => e.type !== EVENT_TYPES.supplementConsumed), { ...opts, date: '2026-11-08', now: '2026-11-09T08:00:00.000Z', stockFmKg: 0 }).from, '2026-11-02');
 });
+
+test('Rechnung zur Reichweite: Zufütterung steht je Tag einmal, auch wenn Stammdaten mehrmals am Tag gespeichert wurden', () => {
+  // Am 3. November mehrmals gespeichert (z. B. Futtermittel angekreuzt), dazu eine Einlagerung am selben Tag
+  const saves = ['15:46:00', '15:46:05', '15:46:09', '20:15:00'].map((t, i) => md('feed', { ...gras, name: `Gras ${i}` }, { ...gras, name: `Gras ${i + 1}` }, `2026-11-03T${t}.000Z`));
+  const stored = ev(EVENT_TYPES.batchStored, '2026-11-03T06:00:00.000Z', { feedId: 'kf194', storageId: 's-robot', fmKg: 9000 });
+  const at = '2026-11-04T16:32:00.000Z';
+  const run = (list) => { const m = projectMasterData(list); return computeStock(list, { feeds: m.feed, storages: m.storage, asOf: at }).feeds.kf194; };
+  const plain = run(base());
+  const s = run([...base(), ...saves, stored]);
+  // 1. bis 4. November: vier Zeilen, voller Tag 240 kg (60 Tiere × 4 kg)
+  assert.equal(s.usage.entries.length, 4);
+  const day3 = s.usage.entries[2];
+  assert.equal(day3.at, '2026-11-02T23:00:00.000Z');
+  assert.equal(day3.until, '2026-11-03T23:00:00.000Z');
+  close(day3.fmKg, 240);
+  // Summe, Zeitraum und Verbrauch je Tag bleiben gleich
+  close(s.usage.totalFmKg, plain.usage.totalFmKg);
+  close(s.usage.days, plain.usage.days);
+  close(s.usage.entries.reduce((x, e) => x + e.fmKg, 0), s.usage.totalFmKg);
+});

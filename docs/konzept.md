@@ -649,6 +649,7 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
 - Tagesverbräuche der Zufütterung (geschätzt oder Ist-Wert, z. B. aus der Roboter-Software) werden anteilig über
   ihren Zeitraum gebucht: Einlagerung, Umlagerung, Verwurf und Inventur desselben Futtermittels teilen den Abschnitt,
   jeder Teil geht vom Bestand seines Zeitpunkts ab. So passt eine Inventur mitten am Tag.
+  Die Liste der Entnahmen in der Rechnung zur Reichweite zeigt Zufütterung je Tag als eine Zeile (Stand 22.12.2026).
 - Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
 - Inventur gilt je Charge: Der gezählte Bestand ersetzt den berechneten, die Differenz wird als
   Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.

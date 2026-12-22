@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.100.4', date: '2026-12-22', items: [
+    'Reichweite, Rechnung: Zufütterung wie Kraftfutter am Roboter steht jetzt je Tag in einer Zeile. Bisher gab es nach jeder Änderung in den Stammdaten eine weitere, oft mit 0 kg. Summe und Reichweite waren richtig und ändern sich nicht.',
+  ] },
   { version: '0.100.3', date: '2026-12-22', items: [
     'Abgleich mehrerer Geräte: Kein falscher Konflikt mehr, wenn ein Wert geändert, wieder zurückgestellt und später auf einem anderen Gerät neu geändert wird (z. B. TS 29 → 28 → 29 %, dann 27 %).',
   ] },

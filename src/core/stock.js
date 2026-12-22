@@ -539,12 +539,33 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     return { entries: inWindow, counted, first, end, days: Math.min(rangeDays, Math.max(1, (end - first) / DAY_MS)), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
   };
   const useDays = (/** @type {any[]} */ list) => window(list)?.days ?? 0;
+  /**
+   * Zufütterung je Tag (Europe/Berlin), Art und Station zu einer Entnahme zusammenfassen: Gebucht wird sie in Abschnitten, die
+   * an jeder Stammdaten-Änderung, Einlagerung und Inventur enden. Für die Anzeige zählt der Tag.
+   * @param {any[]} entries
+   */
+  const mergeSupplementDays = (entries) => {
+    /** @type {Map<string, any>} */
+    const days = new Map();
+    const out = [];
+    for (const w of entries) {
+      if (w.kind !== 'supplement') { out.push(w); continue; }
+      const key = `${localDate(Date.parse(w.at))}|${w.source}|${w.label ?? ''}`;
+      const d = days.get(key);
+      if (!d) { const first = { ...w }; days.set(key, first); out.push(first); continue; }
+      d.fmKg += w.fmKg;
+      d.dmKg += w.dmKg;
+      if (w.at < d.at) d.at = w.at;
+      if (w.until > d.until) d.until = w.until;
+    }
+    return out;
+  };
   /** Rechnung zum Verbrauch je Tag: Entnahmen im Zeitraum, von–bis, Summe und Tage @param {any[]} list */
   const usageOf = (list) => {
     const w = window(list);
     if (!w) return null;
     const capped = (w.end - w.first) / DAY_MS > rangeDays;
-    return { entries: w.entries, from: new Date(capped ? w.end - rangeDays * DAY_MS : w.first).toISOString(), to: new Date(w.end).toISOString(),
+    return { entries: mergeSupplementDays(w.entries), from: new Date(capped ? w.end - rangeDays * DAY_MS : w.first).toISOString(), to: new Date(w.end).toISOString(),
       days: w.days, capped, totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg, rangeDays };
   };
   const perDay = (/** @type {any[]} */ list) => {

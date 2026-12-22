@@ -5,7 +5,20 @@ import { formatStock, formatDate } from './format.js';
 
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const n = (/** @type {number} */ x, d = 1) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: d }).format(x);
-const KIND = { feeding: 'Fütterung', bales: 'Ballen vorgelegt', supplement: 'Zufütterung' };
+const KIND = { feeding: 'Fütterung', bales: 'Ballen vorgelegt' };
+
+const day = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const clock = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+
+/** Zufütterung: eine Zeile je Tag; Uhrzeiten nur, wenn es kein ganzer Tag ist (z. B. heute) @param {any} w */
+function supplementRow(w) {
+  const time = [clock(w.at) === '00:00' ? '' : `ab ${clock(w.at)}`, clock(w.until) === '00:00' ? '' : `bis ${clock(w.until)}`].filter(Boolean).join(' ');
+  const sub = [w.label, time].filter(Boolean).join(' · ');
+  return `<div class="mini-row usage-row">
+      <span class="row-main"><span class="row-name">${esc(day(w.at))} · Zufütterung</span>
+        <span class="row-sub">${esc([w.source === 'actual' ? 'Ist' : 'geschätzt', sub].filter(Boolean).join(' · '))}</span></span>
+      <span class="num">${esc(formatStock(w.fmKg))}</span></div>`;
+}
 
 /**
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>[number]} r
@@ -17,11 +30,11 @@ export function renderRangeDetail(r, info) {
   // Laufende Vorlage nach Bedarf zählt nicht, solange es fertige gibt
   const skipsRunning = (u?.entries ?? []).some((/** @type {any} */ w) => !w.running) && (u?.entries ?? []).some((/** @type {any} */ w) => w.running);
   // Feste Zeilenform: Zeitpunkt und Art | Menge, darunter Gruppen und „bis …“ (je eine Zeile, zu lang → „…“)
-  const rows = (u?.entries ?? []).map((/** @type {any} */ w) => `<div class="mini-row usage-row${w.running && skipsRunning ? ' faded' : ''}">
-      <span class="row-main"><span class="row-name">${esc(when(w.at))} · ${esc(KIND[/** @type {keyof typeof KIND} */ (w.kind)] ?? '')}${w.kind === 'supplement' ? (w.source === 'actual' ? ' · Ist' : ' · geschätzt') : ''}</span>
+  const rows = (u?.entries ?? []).map((/** @type {any} */ w) => (w.kind === 'supplement' ? supplementRow(w) : `<div class="mini-row usage-row${w.running && skipsRunning ? ' faded' : ''}">
+      <span class="row-main"><span class="row-name">${esc(when(w.at))} · ${esc(KIND[/** @type {keyof typeof KIND} */ (w.kind)] ?? '')}</span>
         ${w.label ? `<span class="row-sub">${esc(w.label)}</span>` : ''}
         <span class="row-sub">${w.until ? `bis ${esc(when(w.until))}` : skipsRunning ? 'läuft noch, zählt erst ab der nächsten Vorlage' : 'läuft noch'}</span></span>
-      <span class="num">${esc(formatStock(w.fmKg))}</span></div>`).join('');
+      <span class="num">${esc(formatStock(w.fmKg))}</span></div>`)).join('');
   const calc = r.basis === 'actual' && u ? `
     <h3>Rechnung</h3>
     <table class="summary"><tbody>
