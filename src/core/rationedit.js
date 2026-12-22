@@ -3,7 +3,7 @@
 
 import { isBaleRation, validateBaleFeeds } from './balerations.js';
 import { validateCategoryItem, feedingTargets } from './ration.js';
-import { rationGroupIds } from './masterdata.js';
+import { activeRation, rationCoGroups, rationGroupIds } from './masterdata.js';
 import { canCompensateAt } from './compensation.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
@@ -238,4 +238,32 @@ export function removeStep(ration, stepId) {
 export function copyRation(ration, { id, name, validFrom }) {
   const { validTo, archived, ...rest } = structuredClone(ration);
   return { ...rest, id, name, validFrom };
+}
+
+/**
+ * Neue Ration nach einer Vorlage, auch für eine andere Gruppe: Zufütterung und Weide der bisherigen Hauptgruppe gelten dann
+ * für die neue. Ist die neue Hauptgruppe in der Vorlage mitgefüttert, entfallen ihre Angaben dort.
+ * @param {any} source @param {{id:string, name:string, validFrom:string, groupId:string}} input
+ * @returns {any}
+ */
+export function rationFromTemplate(source, { id, name, validFrom, groupId }) {
+  const { virtual, ...r } = /** @type {any} */ (copyRation(source, { id, name, validFrom }));
+  if (r.groupId === groupId) return r;
+  const move = (/** @type {any[]|undefined} */ list) => list?.filter((x) => x.groupId !== groupId).map((x) => (x.groupId === source.groupId ? { ...x, groupId } : x));
+  const co = rationCoGroups(r).filter((g) => g.groupId !== groupId);
+  delete r.groupIds;
+  return { ...r, groupId, coGroups: co.length ? co : undefined, supplements: move(r.supplements), pasture: move(r.pasture) };
+}
+
+/**
+ * Welche Ration der Gruppe löst eine neue mit diesem Startdatum ab? `endsOn`: ihr letzter Tag, null bei gleichem Start.
+ * @param {Record<string, any>} rations @param {{id:string, groupId:string, validFrom:string}} draft
+ * @returns {{name:string, endsOn:string|null}|null}
+ */
+export function replacedRation(rations, draft) {
+  if (!DATE.test(draft.validFrom ?? '')) return null;
+  const own = Object.fromEntries(Object.entries(rations).filter(([id, r]) => id !== draft.id && r.groupId === draft.groupId));
+  const old = activeRation(own, draft.groupId, draft.validFrom);
+  if (!old) return null;
+  return { name: old.name, endsOn: old.validFrom === draft.validFrom ? null : new Date(Date.parse(`${draft.validFrom}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10) };
 }

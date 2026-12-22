@@ -1,0 +1,151 @@
+// Eingabehilfe für neue Rationen: dieselbe Ration wie in der Maske (ration-view.js), aber Abschnitt für Abschnitt.
+// Nur Darstellung und Schrittfolge; Prüfen und Rechnen übernimmt der Kern, Ablauf in ration-actions.js.
+
+import { activeEntities, isBaleRation, categoryPath, rationCoGroups, rationSupplements, rationPasture, rationPerAnimal } from '../core/index.js';
+import { formatKg, formatPercent } from './format.js';
+import { esc } from './home.js';
+import { actionBar } from './form.js';
+import { MODE_LABELS, renderRationExtras } from './supplement-view.js';
+import { rationModeSwitch, rationBaseFields, rationItemFields, rationSequenceFields, rationDurationFields, rationMoreFields, rationBaleFields, renderRationPreview } from './ration-view.js';
+
+/** @typedef {import('../core/types.js').Ration} Ration */
+/** @typedef {import('../core/masterdata.js').MasterData} MasterData */
+/** @typedef {'base'|'items'|'sequence'|'duration'|'extras'|'bales'|'review'} WizardStep */
+
+const TITLES = { base: 'Grundlage', items: 'Futtermittel', sequence: 'Beladereihenfolge', duration: 'Dauer und Futterreste', extras: 'Zusätzlich', bales: 'Erlaubte Ballen', review: 'Prüfen und speichern' };
+
+/** Schritte je Art der Ration @param {any} draft @returns {WizardStep[]} */
+export const wizardSteps = (draft) => (isBaleRation(draft) ? ['base', 'bales', 'review'] : ['base', 'items', 'sequence', 'duration', 'extras', 'review']);
+
+/** @param {any} draft @param {WizardStep} step @returns {WizardStep} */
+export const nextWizardStep = (draft, step) => {
+  const steps = wizardSteps(draft);
+  return steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)];
+};
+
+const dateText = (/** @type {string} */ iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const n1 = (/** @type {number} */ x, d = 2) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: d }).format(x);
+const n0 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
+const n2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x);
+const problemList = (/** @type {string[]} */ p) => (p?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${p.map(esc).join('<br>')}</div>` : '');
+
+/**
+ * Auswahl „Beginnen mit“: leer oder eine vorhandene Ration, die der Gruppe zuerst.
+ * @param {Ration} draft @param {MasterData} master @param {string} sourceId
+ */
+export function rationSourceField(draft, master, sourceId) {
+  const all = activeEntities(master.ration).sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
+  const option = (/** @type {any} */ r) => `<option value="${esc(r.id)}" ${r.id === sourceId ? 'selected' : ''}>${esc(r.name)} (${esc(dateText(r.validFrom ?? '').replace(/\d\d(\d\d)$/, '$1'))})</option>`;
+  const own = all.filter((r) => r.groupId === draft.groupId);
+  const others = all.filter((r) => r.groupId !== draft.groupId);
+  if (!all.length) return '';
+  return `<label class="input"><span class="label">Beginnen mit</span>
+      <select data-ration-source>
+        <option value="" ${sourceId ? '' : 'selected'}>leerer Ration</option>
+        ${own.length ? `<optgroup label="Rationen dieser Gruppe">${own.map(option).join('')}</optgroup>` : ''}
+        ${others.length ? `<optgroup label="Rationen anderer Gruppen">${others.map(option).join('')}</optgroup>` : ''}
+      </select></label>`;
+}
+
+/** Welche Ration löst die neue ab? @param {{name:string, endsOn:string|null}|null} replaced @param {string} validFrom */
+export function replacedText(replaced, validFrom) {
+  if (!replaced) return '';
+  return replaced.endsOn ? `Löst ab ${dateText(validFrom)} „${replaced.name}“ ab. Diese gilt noch bis ${dateText(replaced.endsOn)}.` : `Ersetzt „${replaced.name}“, die am selben Tag beginnt.`;
+}
+
+/** Name einer Position @param {any} item @param {MasterData} master */
+const itemName = (item, master) => (item.kind === 'category' ? `${item.categoryId && master.feedCategory[item.categoryId] ? categoryPath(item.categoryId, master.feedCategory) : 'Kategorie'} (frei)` : master.feed[item.feedId]?.name ?? '?');
+
+/**
+ * Mitlaufend beim Eintragen: kg TM und FM je Tier und Tag. Positionen ohne Futtermittel oder Menge fehlen noch.
+ * @param {Ration} draft @param {MasterData} master
+ */
+export function renderPerAnimal(draft, master) {
+  const ready = draft.items.filter((/** @type {any} */ i) => (i.kind === 'feed' ? master.feed[i.feedId] && i.amount?.value > 0 : i.kind === 'category' && i.categoryId && i.target?.value > 0));
+  const open = draft.items.length - ready.length;
+  let rows;
+  try { rows = rationPerAnimal({ ...draft, items: ready }, master.feed); } catch { rows = null; }
+  if (!ready.length || !rows || rows.some((r) => !Number.isFinite(r.dmKg))) return '<p class="muted">Sobald Mengen eingetragen sind, steht hier die Menge je Tier und Tag.</p>';
+  const sum = (/** @type {'dmKg'|'fmKg'} */ k) => rows.reduce((s, r) => s + r[k], 0);
+  return `<table class="targets">
+      <thead><tr><th>Je Tier und Tag</th><th class="num">kg FM</th><th class="num">kg TM</th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr><td>${esc(itemName(ready[i], master))}</td><td class="num">${n2(r.fmKg)}</td><td class="num">${n2(r.dmKg)}</td></tr>`).join('')}
+        <tr class="total"><td>Gesamt</td><td class="num">${n2(sum('fmKg'))}</td><td class="num">${n2(sum('dmKg'))}</td></tr></tbody></table>
+    ${open ? `<p class="muted small">${open === 1 ? 'Eine Position ist' : `${open} Positionen sind`} noch unvollständig und nicht mitgerechnet.</p>` : ''}`;
+}
+
+/** Ein Schritt der Beladereihenfolge als Text @param {any} step @param {Ration} draft @param {MasterData} master */
+function stepText(step, draft, master) {
+  if (step.kind === 'instruction') return step.text ?? '';
+  if (step.kind === 'timer') return `${step.label ?? ''}${step.targetSeconds > 0 ? `, ${n1(step.targetSeconds / 60, 1).replace(/,0$/, '')} min` : ''}`;
+  const item = draft.items.find((x) => x.id === step.itemId);
+  const q = step.quantity;
+  const qty = q.type === 'range' ? `, ${n0(q.minFmKg)}–${n0(q.maxFmKg)} kg` : q.type === 'remainder' ? ', Rest' : q.fmKg !== undefined ? `, ${formatKg(q.fmKg)}` : '';
+  return `${item ? itemName(item, master) : '?'}${qty}`;
+}
+
+/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[]}} info */
+function reviewBody(draft, master, info) {
+  const block = (/** @type {WizardStep} */ step, /** @type {string} */ html) => `<div class="review-block"><div class="review-head"><h3>${TITLES[step]}</h3>
+      <button class="secondary" data-action="ration-edit-step" data-step="${step}" aria-label="${TITLES[step]} ändern">Ändern</button></div>${html}</div>`;
+  const line = (/** @type {string} */ t) => `<p>${esc(t)}</p>`;
+  const group = master.feedGroup[draft.groupId];
+  const base = `<p><strong>${esc(draft.name)}</strong><br>${esc(group?.name ?? '')} · gültig ab ${esc(draft.validFrom ? dateText(draft.validFrom) : '?')}</p>${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}`;
+  const excluded = info.batches.filter((b) => (draft.excludedBatchIds ?? []).includes(b.id)).map((b) => b.name);
+  const excludedLine = excluded.length ? line(`Ausgeschlossene Chargen: ${excluded.join(', ')}`) : '';
+  if (isBaleRation(draft)) {
+    const allowed = (draft.baleFeeds ?? []).filter((/** @type {any} */ x) => x.feedId || x.categoryId)
+      .map((/** @type {any} */ x) => (x.categoryId ? `alle aus ${master.feedCategory[x.categoryId] ? categoryPath(x.categoryId, master.feedCategory) : '?'}` : master.feed[x.feedId]?.name ?? '?'));
+    return block('base', base) + block('bales', line(allowed.length ? allowed.join(', ') : 'Alle Ballen werden angeboten.') + excludedLine);
+  }
+  const extras = [
+    ...rationSupplements(draft).map((s) => `${master.feed[s.feedId]?.name ?? '?'}: ${n1(s.amount?.value ?? NaN)} kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier und Tag, ${s.mode === 'station' ? s.stationName || MODE_LABELS.station : MODE_LABELS.manual} (${master.feedGroup[s.groupId]?.name ?? '?'})`),
+    ...rationPasture(draft).map((p) => `Weide ${master.feedGroup[p.groupId]?.name ?? '?'}: ${n1(p.hoursPerDay, 1)} h am Tag, ${n1(p.dmKgPerAnimal)} kg TM je Tier`),
+    ...(rationCoGroups(draft).length ? [`Mitgefüttert: ${rationCoGroups(draft).map((c) => master.feedGroup[c.groupId]?.name ?? '?').join(', ')}`] : []),
+  ];
+  return block('base', base)
+    + block('items', `<p class="muted small">Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}, mit Zuschlag und für die eingestellten Stunden</p>${renderRationPreview(draft, master)}`)
+    + block('sequence', `<ol class="review-steps">${draft.sequence.steps.map((/** @type {any} */ s) => `<li>${esc(stepText(s, draft, master))}</li>`).join('')}</ol>`)
+    + block('duration', line(`Für ${n1(draft.defaultIntervalHours ?? 24, 1).replace(/,0$/, '')} Stunden, Restfutter-Zuschlag ${formatPercent(draft.refusalAllowance).replace(' ', '\u00a0')}${draft.adjustAllowance ? ', nach Resten angepasst' : ''}`))
+    + block('extras', (extras.map(line).join('') || (excluded.length ? '' : '<p class="muted">Nichts eingetragen.</p>')) + excludedLine);
+}
+
+/**
+ * @param {any} draft
+ * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null}} info
+ */
+export function renderRationWizard(draft, info) {
+  const { step, master } = info;
+  const steps = wizardSteps(draft);
+  const no = steps.indexOf(step) + 1;
+  const hasFeeds = activeEntities(master.feed).length > 0;
+  const body = {
+    base: () => `${rationModeSwitch(draft)}
+      <div class="form">${rationBaseFields(draft, master)}
+        ${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}
+        ${rationSourceField(draft, master, info.sourceId)}
+        ${info.sourceId ? '<p class="muted small">Futtermittel, Mengen, Reihenfolge und Zusätzliches sind übernommen. Die alte Ration bleibt, wie sie ist.</p>' : ''}</div>
+      ${info.sourceId && !info.fromReview ? '<button class="secondary" data-action="ration-to-review">Direkt zum Prüfen ›</button>' : ''}`,
+    items: () => `<p class="muted small">Welche Futtermittel kommen in den Mischwagen, und wie viel davon am Tag?</p>
+      ${rationItemFields(draft, master)}
+      ${hasFeeds ? '' : '<button class="secondary" data-action="new-feed">Futtermittel anlegen</button>'}
+      <div id="ration-animal">${renderPerAnimal(draft, master)}</div>`,
+    sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.</p>${rationSequenceFields(draft, master)}`,
+    duration: () => `<div class="form">${rationDurationFields(draft)}</div>
+      <p class="muted small">Um den Zuschlag wird mehr geladen, als die Tiere fressen sollen. So wird der Trog nicht leer.</p>`,
+    extras: () => `<p class="muted small">Alles hier ist freiwillig. Ohne Eingabe einfach weiter.</p>${renderRationExtras(draft, master)}${rationMoreFields(draft, master, info.batches)}`,
+    bales: () => `<p class="muted small">Beim Vorlegen werden nur diese Ballen angeboten. Ohne Eintrag sind es alle.</p>${rationBaleFields(draft, master)}${rationMoreFields(draft, master, info.batches)}`,
+    review: () => reviewBody(draft, master, info),
+  }[step];
+  const bar = step === 'review' ? actionBar({ cancel: 'Zurück', ok: 'Speichern', okAction: 'save-ration', fixed: true })
+    : actionBar({ cancel: step === 'base' && !info.fromReview ? 'Abbrechen' : 'Zurück', ok: info.fromReview ? 'Fertig' : 'Weiter', okAction: 'ration-next', fixed: true });
+  return `<section class="card ration-form wizard">
+      <p class="wizard-step">${info.fromReview ? 'Ändern' : `Schritt ${no} von ${steps.length}`}</p>
+      <div class="wizard-bar" aria-hidden="true"><span style="width:${Math.round((no / steps.length) * 100)}%"></span></div>
+      <h2>${TITLES[step]}</h2>
+      ${problemList(info.problems)}
+      ${body()}
+      <button class="link" data-action="ration-as-form">Alles auf einer Seite</button>
+    </section>
+    ${bar}`;
+}

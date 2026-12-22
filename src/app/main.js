@@ -132,7 +132,7 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { replacedRation, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -185,7 +185,8 @@ import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatches
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
-import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates } from './ration-actions.js';
+import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
+import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
 import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
@@ -1440,6 +1441,11 @@ function handle(el) {
     case 'ration-apply-allowance': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: { ...structuredClone(state.master.ration[el.dataset.id ?? '']), refusalAllowance: Number(el.dataset.value) }, problems: [] }));
     case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
     case 'save-ration': return saveRation();
+    case 'ration-next': return nextRationStep();
+    case 'ration-to-review': return openRationStep('review');
+    case 'ration-edit-step': return openRationStep(/** @type {any} */ (el.dataset.step), true);
+    case 'ration-as-form': return rationAsForm();
+    case 'ration-as-wizard': return rationAsWizard();
     case 'ration-mode': return editDraft((d) => ({ ...d, mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
     case 'ration-add-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: [.../** @type {any} */ (d).baleFeeds ?? [], {}] }));
     case 'ration-remove-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: /** @type {any} */ (d).baleFeeds.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== Number(el.dataset.index)) }));
@@ -2062,6 +2068,14 @@ app.addEventListener('change', (ev) => {
 // Sonst ändert sich die Höhe genau in dem Moment, in dem man auf „Speichern“ tippt, und der Tipp geht ins Leere.
 /** @type {ReturnType<typeof setTimeout>|undefined} */
 let liveTimer;
+/** Zielgewichte (Maske) bzw. Menge je Tier (Eingabehilfe) beim Tippen aktualisieren @param {any} draft */
+function refreshRationPreview(draft) {
+  const targets = document.getElementById('ration-preview');
+  if (targets) targets.innerHTML = renderRationPreview(draft, masterForRations());
+  const animal = document.getElementById('ration-animal');
+  if (animal) animal.innerHTML = renderPerAnimal(draft, masterForRations());
+}
+
 // „Weitere Angaben“: geöffnet lassen, auch wenn das Formular neu gezeichnet wird (toggle steigt nicht auf, daher Capture)
 app.addEventListener('toggle', (ev) => {
   const d = /** @type {HTMLDetailsElement} */ (ev.target);
@@ -2112,8 +2126,7 @@ app.addEventListener('input', (ev) => {
       if (box) box.innerHTML = renderSiloResult(siloCheckInfo(v));
     }
     if (v.kind === 'ration') {
-      const preview = document.getElementById('ration-preview');
-      if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
+      refreshRationPreview(v.draft);
     }
   }, 150);
 });
@@ -2122,8 +2135,15 @@ app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLSelectElement} */ (ev.target);
   const v = /** @type {any} */ (state.view);
   if (!v?.draft) return;
+  if (el.dataset.rationSource !== undefined) return void chooseRationSource(el.value);
   if (el.dataset.bind) {
+    const before = v.draft[el.dataset.bind];
     setPath(v.draft, el.dataset.bind, boundValue(el));
+    // Neue Ration: Gruppe und Start bestimmen Vorlage, vorgeschlagenen Namen und die abgelöste Ration
+    if (v.kind === 'ration' && v.flow && ['groupId', 'validFrom'].includes(el.dataset.bind)) {
+      const field = el.dataset.bind;
+      return update(() => rationBaseChanged(field, before));
+    }
     // Neue Charge: beim Wechsel des Futtermittels den Preis der letzten Charge vorschlagen
     if (v.kind === 'level' && el.dataset.bind === 'batchId') {
       const stat = baleStats()[v.draft.batchId];
@@ -2143,8 +2163,7 @@ app.addEventListener('change', (ev) => {
     if (el.dataset.rerender !== undefined) return update(() => {});
     if (v.kind === 'manual') return refreshManual(v.draft);
     if (v.kind !== 'ration') return;
-    const preview = document.getElementById('ration-preview');
-    if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
+    refreshRationPreview(v.draft);
     return;
   }
   if (el.dataset.unit !== undefined) {
@@ -2175,8 +2194,7 @@ app.addEventListener('change', (ev) => {
     const value = parseInput(el.value);
     if (Number.isFinite(value) && value > 0) entry[kind] = { ...item.target, value };
     else delete entry[kind];
-    const preview = document.getElementById('ration-preview');
-    if (preview) preview.innerHTML = renderRationPreview(v.draft, masterForRations());
+    refreshRationPreview(v.draft);
     return;
   }
   if (el.dataset.qty !== undefined) {
@@ -2421,7 +2439,12 @@ function renderView() {
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
-    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft) });
+    if (v.step) {
+      return renderRationWizard(v.draft, { step: v.step, fromReview: v.fromReview, sourceId: v.flow?.sourceId ?? '', problems: v.problems, master: masterForRations(),
+        batches: exclusionCandidates(v.draft), replaced: replacedRation(state.master.ration, v.draft) });
+    }
+    const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
+    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml });
   }
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {
@@ -2881,7 +2904,7 @@ async function seedDemoDatabase() {
   try { localStorage.setItem(BACKUP_KEY, state.lastBackupAt); } catch { /* egal */ }
 }
 
-setHooks({ render, persist, afterReload: () => scheduleFolderSync() });
+setHooks({ render, persist, afterReload: () => scheduleFolderSync(), holdView: holdRationWizard });
 
 async function init() {
   applyTheme();

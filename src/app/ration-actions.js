@@ -1,27 +1,144 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
-import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, validateRation, validateRationExtras, isBaleRation, rationAllowsBatch } from '../core/index.js';
+import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData } from './masterdata-actions.js';
-import { allFeeds, currentStock, openView, rationOfGroup, state, todayLocal, update } from './runtime.js';
+import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, state, todayLocal, update, wizardDepth } from './runtime.js';
+import { nextWizardStep } from './ration-wizard.js';
+import { localKey } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
 
-/** @param {string} groupId */
-/** @param {string} groupId @param {'bales'} [mode] Art vorgeben (z. B. aus dem Ballenformular) */
-export function newRationDraft(groupId, mode) {
+/** Dieses Gerät legt Rationen lieber in der Maske an („Alles auf einer Seite“) */
+const FORM_KEY = localKey('rationAsForm');
+const prefersForm = () => { try { return localStorage.getItem(FORM_KEY) === '1'; } catch { return false; } };
+const setPrefersForm = (/** @type {boolean} */ on) => { try { if (on) localStorage.setItem(FORM_KEY, '1'); else localStorage.removeItem(FORM_KEY); } catch { /* privater Modus */ } };
+
+/** Leerer Entwurf mit den Vorgaben der bisherigen Ration @param {string} groupId @param {'bales'} [mode] @returns {any} */
+function emptyRation(groupId, mode) {
   const current = rationOfGroup(groupId);
-  /** @type {import('../core/types.js').Ration} */
-  const draft = {
+  return {
     id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
     refusalAllowance: current?.refusalAllowance ?? 0, ...(current?.adjustAllowance ? { adjustAllowance: true } : {}), defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
     // Gruppe bekommt gerade Ballen frei: neue Ration gleicher Art vorschlagen
-    ...(isBaleRation(current) ? { mode: 'bales', baleFeeds: structuredClone(/** @type {any} */ (current).baleFeeds ?? []) } : mode === 'bales' ? { mode: 'bales', baleFeeds: [] } : {}),
+    ...(mode === 'bales' || isBaleRation(current) ? { mode: 'bales', baleFeeds: [] } : {}),
   };
-  openView({ kind: 'ration', draft, problems: [] });
+}
+
+/** Vorschlag für den Namen: Gruppe und Startmonat, bei schon vergebenem Namen mit Tag @param {string} groupId @param {string} validFrom */
+function suggestRationName(groupId, validFrom) {
+  const group = state.master.feedGroup[groupId]?.name;
+  if (!group || !/^\d{4}-\d{2}-\d{2}$/.test(validFrom ?? '')) return '';
+  const date = (/** @type {Intl.DateTimeFormatOptions} */ o) => new Intl.DateTimeFormat('de-DE', { ...o, timeZone: 'UTC' }).format(new Date(`${validFrom}T00:00:00Z`));
+  const name = `${group} ${date({ month: 'short', year: 'numeric' })}`;
+  return Object.values(state.master.ration).some((r) => r.name === name) ? `${group} ${date({ day: '2-digit', month: '2-digit', year: 'numeric' })}` : name;
+}
+
+/** Fachlicher Inhalt ohne Name, Gruppe und Start: zeigt, ob schon etwas eingetragen ist @param {any} d */
+const contentOf = (d) => JSON.stringify({ ...d, id: undefined, name: undefined, groupId: undefined, validFrom: undefined });
+const isTouched = (/** @type {any} */ v) => contentOf(v.draft) !== v.flow.baseline;
+
+/** Vorgabe beim Anlegen: die gültige eigene Ration der Gruppe, sonst leer @param {string} groupId @param {'bales'} [mode] */
+function defaultSource(groupId, mode) {
+  const r = rationOfGroup(groupId);
+  return r && r.groupId === groupId && (mode !== 'bales' || isBaleRation(r)) ? r.id : '';
+}
+
+/** Entwurf mit Vorlage (oder leer) neu beginnen; Name und Start bleiben @param {any} v @param {string} sourceId @param {'bales'} [mode] */
+function applySource(v, sourceId, mode) {
+  const { groupId, name, validFrom } = v.draft;
+  const source = state.master.ration[sourceId];
+  v.draft = source ? rationFromTemplate(source, { id: uuidv7(), name, validFrom, groupId }) : { ...emptyRation(groupId, mode), name, validFrom };
+  Object.assign(v.flow, { sourceId: source ? sourceId : '', baseline: contentOf(v.draft) });
+}
+
+/** Vorgeschlagenen Namen nachziehen, solange er nicht von Hand geändert ist @param {any} v */
+function refreshName(v) {
+  const name = suggestRationName(v.draft.groupId, v.draft.validFrom);
+  if ((v.draft.name ?? '') === v.flow.autoName) v.draft.name = name;
+  v.flow.autoName = name;
+}
+
+/** Neue Ration: Eingabehilfe, oder die Maske, wenn dieses Gerät sie bevorzugt @param {string} groupId @param {'bales'} [mode] Art vorgeben (z. B. aus dem Ballenformular) */
+export function newRationDraft(groupId, mode) {
+  const v = /** @type {any} */ ({ kind: 'ration', draft: emptyRation(groupId, mode), problems: [], flow: { sourceId: '', baseline: '', autoName: '' } });
+  applySource(v, defaultSource(groupId, mode), mode);
+  refreshName(v);
+  if (!prefersForm()) v.step = 'base';
+  openView(v);
+}
+
+/** Vorlage gewählt; schon Eingetragenes nur nach Rückfrage überschreiben @param {string} sourceId */
+export async function chooseRationSource(sourceId) {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration' || !v.flow) return;
+  const ok = !isTouched(v) || await confirmDialog('Deine bisherigen Eingaben werden durch die Auswahl ersetzt.', { ok: 'Ersetzen' });
+  update(() => { if (ok) applySource(v, sourceId, isBaleRation(v.draft) ? 'bales' : undefined); });
+}
+
+/** Gruppe oder Start beim Anlegen geändert @param {string} field @param {string} before vorige Gruppe */
+export function rationBaseChanged(field, before) {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration' || !v.flow) return;
+  if (field === 'groupId' && before !== v.draft.groupId) {
+    // Noch nichts eingetragen: mit der Ration der neuen Gruppe beginnen. Sonst den Entwurf auf die neue Gruppe umstellen.
+    if (!isTouched(v)) applySource(v, defaultSource(v.draft.groupId));
+    else v.draft = rationFromTemplate({ ...v.draft, groupId: before }, { id: v.draft.id, name: v.draft.name, validFrom: v.draft.validFrom, groupId: v.draft.groupId });
+  }
+  refreshName(v);
+}
+
+/** Weiter: nur den gezeigten Schritt prüfen */
+export function nextRationStep() {
+  const v = /** @type {any} */ (state.view);
+  if (!isWizardView(v)) return;
+  const problems = problemsOf(normalizeRation(v.draft)).filter((p) => p.section === v.step).map((p) => p.text);
+  if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
+  v.problems = [];
+  if (v.fromReview) return goBack();
+  openRationStep(nextWizardStep(v.draft, v.step));
+}
+
+/** @param {import('./ration-wizard.js').WizardStep} step @param {boolean} [fromReview] danach zurück zum Prüfen */
+export function openRationStep(step, fromReview = false) {
+  const v = /** @type {any} */ (state.view);
+  if (!isWizardView(v)) return;
+  update(() => openView({ ...v, step, fromReview, problems: [] }));
+}
+
+/** „Alles auf einer Seite“: gleicher Entwurf in der Maske; das Gerät merkt sich die Wahl */
+export function rationAsForm() {
+  if (!isWizardView(state.view)) return;
+  setPrefersForm(true);
+  const toForm = () => update(() => { const v = /** @type {any} */ (state.view); if (isWizardView(v)) { delete v.step; delete v.fromReview; } });
+  const depth = wizardDepth();
+  if (depth === 1) { toForm(); window.scrollTo(0, 0); return; }
+  afterPop(toForm);
+  goBackTimes(depth - 1);
+}
+
+/** „Schritt für Schritt“: aus der Maske in die Eingabehilfe */
+export function rationAsWizard() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration' || !v.flow) return;
+  setPrefersForm(false);
+  update(() => { v.step = 'base'; v.problems = []; });
+  window.scrollTo(0, 0);
+}
+
+/** Eingabehilfe mit Eingaben verlassen: erst nachfragen @param {any} v @returns {boolean} true = Ansicht bleibt vorerst */
+export function holdRationWizard(v) {
+  if (!isWizardView(v) || !v.flow || v.flow.done || v.fromReview) return false;
+  if (!isTouched(v) && (v.draft.name ?? '') === v.flow.autoName) return false;
+  confirmDialog('Neue Ration verwerfen? Deine Eingaben gehen verloren.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then((ok) => {
+    if (!ok || state.view !== v) return;
+    v.flow.done = true;
+    goBack();
+  });
+  return true;
 }
 
 export function copyRationDraft() {
@@ -40,24 +157,18 @@ export function editDraft(fn) {
   update(() => { v.draft = fn(v.draft); });
 }
 
-export async function saveRation() {
-  const v = state.view;
-  if (v?.kind !== 'ration') return;
-  /** @type {any} */
-  const draft = { ...v.draft, name: (v.draft.name ?? '').trim() };
-  // Übernommene Ballen-Ration (aus „Ballen nach Bedarf“): wird jetzt eine eigene Ration
-  const fromDerived = !!draft.virtual;
-  if (fromDerived) { draft.id = uuidv7(); delete draft.virtual; }
+/**
+ * Entwurf so, wie er gespeichert wird: leere Angaben weg, Mengen mitgefütterter Gruppen in kg TM je Tier.
+ * @param {any} input @returns {any}
+ */
+function normalizeRation(input) {
+  const draft = { ...input, name: (input.name ?? '').trim() };
   draft.excludedBatchIds = draft.excludedBatchIds?.length ? draft.excludedBatchIds : undefined;
   if (isBaleRation(draft)) {
     // Ballen frei: keine Positionen, keine Beladung, kein Restfutter-Zuschlag
     Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, adjustAllowance: undefined, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined });
     draft.baleFeeds = (draft.baleFeeds ?? []).filter((/** @type {any} */ x) => x.feedId || x.categoryId);
-    const problems = validateRation(draft, allFeeds(), state.master.feedGroup, state.master.feedCategory);
-    if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
-    await commitMasterData('ration', fromDerived ? undefined : state.master.ration[draft.id], draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`);
-    if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
-    return;
+    return draft;
   }
   draft.mode = undefined;
   draft.baleFeeds = undefined;
@@ -79,14 +190,29 @@ export async function saveRation() {
   const sup = rationSupplements(draft).map((/** @type {any} */ x) => ({ ...x, stationName: x.mode === 'station' ? x.stationName?.trim() || undefined : undefined, storageId: x.storageId || undefined }));
   draft.supplements = sup.length ? sup : undefined;
   draft.pasture = draft.pasture?.length ? draft.pasture : undefined;
-  const problems = [...validateRation(draft, allFeeds(), state.master.feedGroup), ...validateRationExtras(draft, allFeeds(), state.master.storage)];
+  return draft;
+}
+
+/** Meldungen mit Abschnitt für einen Entwurf aus normalizeRation @param {any} draft @returns {{section:string, text:string}[]} */
+const problemsOf = (draft) => (isBaleRation(draft) ? rationProblems(draft, allFeeds(), state.master.feedGroup, state.master.feedCategory)
+  : [...rationProblems(draft, allFeeds(), state.master.feedGroup), ...validateRationExtras(draft, allFeeds(), state.master.storage).map((text) => ({ section: 'extras', text }))]);
+
+export async function saveRation() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration') return;
+  const draft = normalizeRation(v.draft);
+  // Übernommene Ballen-Ration (aus „Ballen nach Bedarf“): wird jetzt eine eigene Ration
+  const fromDerived = !!draft.virtual;
+  if (fromDerived) { draft.id = uuidv7(); delete draft.virtual; }
+  const problems = problemsOf(draft).map((p) => p.text);
   if (problems.length) {
     update(() => { v.problems = problems; });
     window.scrollTo(0, 0);
     return;
   }
   const before = fromDerived ? undefined : state.master.ration[draft.id];
-  await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`);
+  if (v.flow) v.flow.done = true;
+  await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`, wizardDepth());
   // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen
   if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
 }

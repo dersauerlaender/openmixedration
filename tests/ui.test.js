@@ -423,8 +423,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=new-ration][data-group=g-jung]');
     await page.click('[data-action=ration-mode][data-value=bales]');
     await fill('[data-bind=name]', 'Jungrinder Ballen');
+    await page.click('[data-action=ration-next]');
     await page.click('[data-action=ration-add-bale-feed]');
     await page.evaluate(`(() => { const s = document.querySelector('[data-bale-feed="0"]'); s.value = 'feed:f-gras'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.click('[data-action=ration-next]');
+    await page.waitFor("document.querySelector('.review-block')?.innerText.includes('Jungrinder Ballen')", 'Prüfen');
     await page.click('[data-action=save-ration]');
     await page.waitFor("document.body.innerText.includes('„Jungrinder Ballen“ gespeichert.')", 'Ballen-Ration gespeichert');
     assert.match(await page.evaluate('document.body.innerText'), /Jungrinder Ballen[\s\S]*Ballen · 1/);
@@ -643,6 +646,114 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
     await page.waitFor("document.querySelector('.cow-hint')?.innerText.includes('38 statt 40 melkende Kühe')", 'Hinweis Kuhzahl');
     await page.click('.cow-hint [data-action=confirm-cows]');
     await page.waitFor("!document.querySelector('.cow-hint')", 'Hinweis bestätigt');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prüfen, ändern, speichern; Maske mit demselben Entwurf', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup()));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    const set = (/** @type {string} */ sel, /** @type {string} */ value) => page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.value = ${JSON.stringify(value)}; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    const step = (/** @type {string} */ title) => page.waitFor(`document.querySelector('.wizard h2')?.innerText === ${JSON.stringify(title)}`, `Schritt ${title}`);
+    const value = (/** @type {string} */ sel) => page.evaluate(`document.querySelector(${JSON.stringify(sel)}).value`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    await page.click('[data-tab=master]');
+    await page.click('[data-action=open-view][data-view=rations]');
+
+    // Bisherige Ration ist vorausgewählt, Name vorgeschlagen, abgelöste Ration genannt
+    await page.click('[data-action=new-ration][data-group=g-kuehe]');
+    await step('Grundlage');
+    assert.equal(await value('[data-ration-source]'), 'r-test');
+    assert.match(await value('[data-bind=name]'), /^Kühe /);
+    assert.match(await page.text('.wizard'), /Löst ab .* „Testration“ ab/);
+    // Unverändert verlassen: keine Nachfrage
+    await page.click('[data-action=back]');
+    await page.waitFor("!document.querySelector('.wizard') && document.querySelector('[data-action=new-ration]')", 'Liste ohne Nachfrage');
+    await page.click('[data-action=new-ration][data-group=g-kuehe]');
+    await step('Grundlage');
+    await set('[data-bind=name]', 'Winter');
+    await page.click('[data-action=ration-next]');
+    await step('Futtermittel');
+
+    // Fehler dieses Schritts hält auf, danach geht es weiter
+    await set('[data-bind="items.0.amount.value"]', '0');
+    await page.click('[data-action=ration-next]');
+    await page.waitFor("document.querySelector('.wizard .message')?.innerText.includes('Grassilage Test: Menge muss größer als 0 sein')", 'Meldung im Schritt');
+    await set('[data-bind="items.0.amount.value"]', '12');
+    await page.click('[data-action=ration-next]');
+    await step('Beladereihenfolge');
+    await page.click('[data-action=ration-move-step][data-index="0"][data-delta="1"]');
+    // Zurück über den Browserverlauf: Eingaben bleiben, auch die aus dem späteren Schritt
+    await page.evaluate('history.back()');
+    await step('Futtermittel');
+    assert.equal(await value('[data-bind="items.0.amount.value"]'), '12');
+    await page.click('[data-action=ration-next]');
+    await step('Beladereihenfolge');
+    assert.match(await page.text('.seq-step'), /Mineral Test/);
+    await page.click('[data-action=ration-next]');
+    await step('Dauer und Futterreste');
+    await page.click('[data-action=ration-next]');
+    await step('Zusätzlich');
+    await page.click('[data-action=ration-next]');
+    await step('Prüfen und speichern');
+
+    // Ändern führt zum Schritt und zurück zum Prüfen
+    await page.click('[data-action=ration-edit-step][data-step=duration]');
+    await step('Dauer und Futterreste');
+    await set('[data-bind=refusalAllowance]', '5');
+    await page.click('[data-action=ration-next]');
+    await step('Prüfen und speichern');
+    assert.match(await page.text('.wizard'), /Restfutter-Zuschlag 5/);
+    await page.click('[data-action=save-ration]');
+    await page.waitFor("document.body.innerText.includes('„Winter“ gespeichert.') && !document.querySelector('.wizard')", 'gespeichert, zurück in der Liste');
+    assert.ok(await page.has('.list-row', 'Winter'));
+    assert.ok(await page.has('.list-row', 'Testration'));
+    // Gespeichert wie über die Maske: Menge, Reihenfolge und Mitfüttern stimmen
+    await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => b.innerText.includes('Winter')).click()");
+    await page.waitFor("document.querySelector('[data-action=copy-ration]')", 'bestehende Ration öffnet in der Maske');
+    assert.equal(await value('[data-bind="items.0.amount.value"]'), '12');
+    assert.match(await page.text('.seq-step'), /Mineral Test/);
+    assert.ok(await page.evaluate("document.querySelector('[data-ration-group=g-jung]').checked"));
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Liste');
+
+    // Mit Eingaben verlassen: Nachfrage; „Weiter bearbeiten“ behält alles
+    await page.click('[data-action=new-ration][data-group=g-jung]');
+    await step('Grundlage');
+    assert.equal(await value('[data-ration-source]'), '');
+    await set('[data-bind=name]', 'Probe');
+    await page.click('[data-action=back]');
+    await page.click('[data-dialog=cancel]');
+    assert.equal(await value('[data-bind=name]'), 'Probe');
+    // Mitten drin in die Maske wechseln: gleicher Entwurf, das Gerät merkt es sich
+    await page.click('[data-action=ration-next]');
+    await step('Futtermittel');
+    await page.click('[data-action=ration-add-item]');
+    await set('[data-bind="items.0.feedId"]', 'f-gras');
+    await set('[data-bind="items.0.amount.value"]', '100');
+    await page.click('[data-action=ration-as-form]');
+    await page.waitFor("!document.querySelector('.wizard') && document.querySelector('[data-action=ration-as-wizard]')", 'Maske');
+    assert.equal(await value('[data-bind=name]'), 'Probe');
+    assert.equal(await value('[data-bind="items.0.amount.value"]'), '100');
+    await page.click('[data-action=save-ration]');
+    await page.waitFor("document.body.innerText.includes('„Probe“ gespeichert.') && document.querySelector('[data-action=new-ration]')", 'aus der Maske gespeichert');
+    await page.click('[data-action=new-ration][data-group=g-jung]');
+    await page.waitFor("document.querySelector('[data-action=ration-as-wizard]')", 'Maske gemerkt');
+    await page.click('[data-action=ration-as-wizard]');
+    await step('Grundlage');
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {
     await cdp.close();

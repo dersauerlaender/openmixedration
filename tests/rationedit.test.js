@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rationProblems, validateRation, syncSequence, splitStep, moveStep, removeStep, copyRation, feedingTargets } from '../src/core/index.js';
+import { rationFromTemplate, replacedRation, rationProblems, validateRation, syncSequence, splitStep, moveStep, removeStep, copyRation, feedingTargets } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation } from './fixtures.js';
 
 const groups = { 'g-lakt': { id: 'g-lakt', name: 'Laktierende', animalCount: 60 }, 'g-rinder': { id: 'g-rinder', name: 'Rinder', animalCount: 30 } };
@@ -138,4 +138,28 @@ test('Jede Meldung nennt den Abschnitt der Ration, in dem man sie behebt', () =>
   assert.deepEqual(at({ ...r, coGroups: [{ groupId: other, canFeedAlone: false }] }), ['extras']);
   assert.deepEqual(at({ ...r, coGroups: [{ groupId: 'weg', dmKgPerAnimal: 1, canFeedAlone: false }] }), ['extras']);
   assert.deepEqual(rationProblems({ ...r, name: '' }, feeds, groups).map((p) => p.text), validateRation({ ...r, name: '' }, feeds, groups));
+});
+
+test('Vorlage für eine andere Gruppe: Zufütterung und Weide ziehen um, die neue Hauptgruppe wird nicht zusätzlich mitgefüttert', () => {
+  const src = { ...lactatingRation(), groupId: 'a', coGroups: [{ groupId: 'b', dmKgPerAnimal: 5, canFeedAlone: false }, { groupId: 'c', dmKgPerAnimal: 6, canFeedAlone: true }],
+    supplements: [{ id: 's1', groupId: 'a', feedId: 'x' }, { id: 's2', groupId: 'b', feedId: 'y' }, { id: 's3', groupId: 'c', feedId: 'z' }], pasture: [{ groupId: 'a' }, { groupId: 'b' }], virtual: true };
+  const input = { id: 'neu', name: 'Neu', validFrom: '2026-12-22' };
+  const r = rationFromTemplate(src, { ...input, groupId: 'b' });
+  assert.equal(r.groupId, 'b');
+  assert.deepEqual(r.coGroups.map((g) => g.groupId), ['c']);
+  assert.deepEqual(r.supplements.map((s) => [s.id, s.groupId]), [['s1', 'b'], ['s3', 'c']]);
+  assert.deepEqual(r.pasture, [{ groupId: 'b' }]);
+  assert.ok(!('virtual' in r));
+  assert.equal(src.supplements[0].groupId, 'a'); // Vorlage unverändert
+  // Gleiche Gruppe: alles bleibt
+  assert.deepEqual(rationFromTemplate(src, { ...input, groupId: 'a' }).coGroups, src.coGroups);
+});
+
+test('Abgelöste Ration: die am Start gültige der Gruppe, sie endet am Vortag', () => {
+  const rations = { alt: { id: 'alt', name: 'Alt', groupId: 'g', validFrom: '2026-01-01', items: [] }, jetzt: { id: 'jetzt', name: 'Jetzt', groupId: 'g', validFrom: '2026-11-01', items: [] },
+    fremd: { id: 'fremd', name: 'Fremd', groupId: 'h', validFrom: '2026-12-01', items: [], coGroups: [{ groupId: 'g' }] } };
+  assert.deepEqual(replacedRation(rations, { id: 'n', groupId: 'g', validFrom: '2027-01-01' }), { name: 'Jetzt', endsOn: '2026-12-31' });
+  assert.deepEqual(replacedRation(rations, { id: 'n', groupId: 'g', validFrom: '2026-11-01' }), { name: 'Jetzt', endsOn: null });
+  assert.equal(replacedRation(rations, { id: 'n', groupId: 'g', validFrom: '2025-01-01' }), null);
+  assert.equal(replacedRation(rations, { id: 'n', groupId: 'g', validFrom: '' }), null);
 });

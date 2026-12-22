@@ -2,7 +2,7 @@
 // (Stammdaten-Änderung); gerechnet und geprüft wird im Kern.
 
 import { loadingDmEstimate, masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
-import { state, now, reloadEvents, update, goBack, recordEvent, currentStock } from './runtime.js';
+import { state, now, reloadEvents, update, goBackTimes, recordEvent, currentStock } from './runtime.js';
 import { parseInput } from './format.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -134,14 +134,15 @@ export function takePendingSelect() {
 /**
  * @param {import('../core/masterdata.js').MasterDataEntity} entity
  * @param {any} before @param {any} after @param {View} nextView (nur Dokumentation: zurück geht es über den Ansichtsstapel) @param {string} okText
+ * @param {number} [depth] so viele Ansichten schließen (Eingabehilfe: alle Schritte)
  */
-export async function commitMasterData(entity, before, after, nextView, okText) {
+export async function commitMasterData(entity, before, after, nextView, okText, depth = 1) {
   try {
     const changed = await saveMasterData(entity, before, after);
     if (pendingSelect && !before) pendingSelect.id = after.id;
     await reloadEvents();
     state.message = changed ? okText : 'Keine Änderung.';
-    goBack();
+    goBackTimes(depth);
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
   }

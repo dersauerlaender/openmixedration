@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.103.0', date: '2026-12-22', items: [
+    'Neue Ration Schritt für Schritt: „＋ Neue Ration“ führt jetzt durch Grundlage, Futtermittel, Beladereihenfolge, Dauer und Zusätzliches und zeigt am Ende alles zum Prüfen. Bei „Ballen frei“ sind es drei Schritte. Fehler stehen gleich im jeweiligen Schritt.',
+    'Eine neue Ration beginnt mit der bisherigen Ration der Gruppe. Wer nur wenig ändert, kommt mit „Direkt zum Prüfen“ schneller ans Ziel. Unter „Beginnen mit“ lässt sich eine andere Ration oder eine leere wählen.',
+    '„Alles auf einer Seite“ wechselt in die gewohnte Maske, das Gerät merkt sich die Wahl. Bestehende Rationen öffnen weiter dort.',
+  ] },
   { version: '0.102.3', date: '2026-12-22', items: [
     'Vorbereitung für die Eingabehilfe bei Rationen: Die Maske ist intern in Abschnitte aufgeteilt. An Aussehen und Bedienung ändert sich nichts.',
   ] },

@@ -235,7 +235,7 @@ export const rationBaleFields = (draft, master) => renderBaleFeeds(/** @type {an
 
 /**
  * @param {Ration} draft
- * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string}} info
+ * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string}} info `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
  */
 export function renderRationForm(draft, info) {
   const { master } = info;
@@ -248,7 +248,7 @@ export function renderRationForm(draft, info) {
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${/** @type {any} */ (draft).virtual ? '<p class="message small">Übernommen aus der früheren Einstellung „Ballen nach Bedarf“ der Gruppe. Mit dem Speichern wird daraus eine eigene Ration.</p>' : ''}
       ${problemList(info.problems)}
-      ${rationModeSwitch(draft)}`;
+      ${rationModeSwitch(draft)}${info.sourceHtml ?? ''}`;
   const footer = `
       ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
       ${info.isNew || /** @type {any} */ (draft).virtual ? '' : rationPageActions(draft)}
@@ -269,7 +269,7 @@ ${rationBaseFields(draft, master)}
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${problemList(info.problems)}
-      ${rationModeSwitch(draft)}
+      ${rationModeSwitch(draft)}${info.sourceHtml ?? ''}
       <div class="form">
 ${rationBaseFields(draft, master)}
 ${rationDurationFields(draft)}

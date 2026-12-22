@@ -54,6 +54,12 @@ Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgele
 Mindest- und Höchstmengen möglich. Beim Speichern gilt: Summe der Mindestmengen ≤ Ziel ≤ Summe der Höchstmengen.
 Kategorien sind hierarchisch, z. B. Grundfutter › Grassilage.
 
+**Eingabehilfe** (Stand 22.12.2026): Eine neue Ration wird Schritt für Schritt angelegt (Grundlage, Futtermittel, Beladereihenfolge,
+Dauer und Futterreste, Zusätzliches, Prüfen; bei „Ballen frei“ Grundlage, Ballen, Prüfen). Sie füllt denselben Entwurf wie die Maske,
+mit denselben Prüfungen. „Alles auf einer Seite“ wechselt in die Maske, das Gerät merkt sich die Wahl; bestehende Rationen öffnen
+immer in der Maske. Vorausgewählt ist die gültige Ration der Gruppe als Vorlage, ohne eigene Ration beginnt sie leer. Wird eine Ration
+für eine andere Gruppe übernommen, gelten Zufütterung und Weide der bisherigen Hauptgruppe für die neue.
+
 **Neue Ration aus bestehender:** Eine Ration lässt sich samt Beladereihenfolge kopieren. „Futtermittel
 austauschen“ ersetzt ein Futtermittel in Ration und Beladereihenfolge auf einmal.
 

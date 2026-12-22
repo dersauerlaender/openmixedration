@@ -11,7 +11,7 @@ import { localKey } from './settings.js';
 export const BACKUP_KEY = localKey('lastBackupAt');
 
 /** Von main.js gesetzt: neu zeichnen, laufende Beladung sichern, nach dem Neuladen der Ereignisse (Ordnerabgleich) */
-const hooks = { render: () => {}, persist: () => {}, afterReload: () => {} };
+const hooks = { render: () => {}, persist: () => {}, afterReload: () => {}, /** Nachfrage vor dem Verlassen nötig? @type {(v: any) => boolean} */ holdView: () => false };
 
 /** @param {Partial<typeof hooks>} h */
 export function setHooks(h) {
@@ -65,6 +65,14 @@ export function setWorking(r, f) {
  */
 
 /**
+ * @typedef {Object} RationFlow Zustand beim Anlegen einer Ration, von allen Schritten geteilt
+ * @property {string} sourceId Vorlage, leer = ohne
+ * @property {string} baseline Inhalt direkt nach dem Anlegen bzw. Übernehmen (zeigt, ob schon etwas geändert ist)
+ * @property {string} autoName vorgeschlagener Name
+ * @property {boolean} [done] gespeichert oder verworfen: ohne Nachfrage verlassen
+ */
+
+/**
  * @typedef {null
  *   | {kind:'feeding', id:string, showOriginal?:boolean}
  *   | {kind:'manual', draft:any, problems:string[]}
@@ -73,7 +81,7 @@ export function setWorking(r, f) {
  *   | {kind:'groups'}
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}
- *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[]}
+ *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[], flow?:RationFlow, step?:import('./ration-wizard.js').WizardStep, fromReview?:boolean}
  *   | {kind:'settings'}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
@@ -221,6 +229,17 @@ export function goBack() {
   if (state.view) history.back();
 }
 
+/** Schritt der Eingabehilfe für Rationen? @param {any} v */
+export const isWizardView = (v) => v?.kind === 'ration' && !!v.step;
+
+/** Wie viele Ansichten der Eingabehilfe liegen übereinander? Mindestens 1 (die gezeigte Ansicht) */
+export function wizardDepth() {
+  if (!isWizardView(state.view)) return 1;
+  let n = 1;
+  while (n <= viewStack.length && isWizardView(viewStack[viewStack.length - n])) n++;
+  return n;
+}
+
 /** Alle Unterseiten schließen, zurück zum Hauptbereich (z. B. nach dem Start einer Beladung) */
 export function closeViews() {
   goBackTimes(viewStack.length + (state.view ? 1 : 0));
@@ -240,7 +259,19 @@ export function afterPop(fn) {
 
 window.addEventListener('popstate', () => {
   state.fabOpen = false;
-  if (state.view) state.view = viewStack.pop() ?? null;
+  if (state.view) {
+    const left = /** @type {any} */ (state.view);
+    const next = /** @type {any} */ (viewStack.pop() ?? null);
+    // Eingabehilfe: jeder Schritt ist eine Ansicht, alle zeigen denselben Entwurf
+    if (isWizardView(left) && isWizardView(next)) Object.assign(next, { draft: left.draft, problems: [] });
+    else if (hooks.holdView(left)) {
+      // Erst nachfragen: Ansicht samt Eintrag im Browserverlauf wiederherstellen
+      if (next) viewStack.push(next);
+      history.pushState({ omr: viewStack.length + 1 }, '');
+      return;
+    }
+    state.view = next;
+  }
   // Zurück aus einem anderen Bereich (Lager, Verlauf, Stammdaten): zur Startseite
   else if (state.tab !== 'feed') state.tab = 'feed';
   hooks.render();

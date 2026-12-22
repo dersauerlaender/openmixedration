@@ -794,3 +794,16 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 .compact-row .label { display: block; }
 .compact-value { font-size: 16px; overflow-wrap: anywhere; }
 .compact-row .secondary { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; }
+
+/* ---------- Eingabehilfe für Rationen ---------- */
+.wizard-step { margin: 0; color: var(--muted); font-size: 15px; }
+.wizard-bar { height: 6px; margin: 6px 0 12px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.wizard-bar span { display: block; height: 100%; background: var(--accent); }
+.wizard > .link { display: block; margin-top: 16px; }
+.wizard > .secondary { margin-top: 12px; }
+.review-block { padding: 10px 0; border-top: 1px solid var(--line); }
+.review-block p { margin: 4px 0; }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.review-head h3 { margin: 0; }
+.review-head .secondary { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; }
+.review-steps { margin: 4px 0; padding-left: 24px; }
