@@ -1,6 +1,7 @@
 // Lager: Übersicht je Lagerort, Charge einlagern, Chargen-Details, Verwurf, Lagerorte. Nur Darstellung;
 // Bestände rechnet der Kern (computeStock).
 
+import { arrangeButton, hiddenTiles, renderTiles, stockTiles } from './tiles.js';
 import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
@@ -174,7 +175,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({}), consumption = /** @type {any[]} */ ([])) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({}), consumption = /** @type {any[]} */ ([]), layout = /** @type {import('./tiles.js').TileLayout} */ ({})) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -194,10 +195,13 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
   // Leere Lagerorte ohne Chargen kompakt am Ende, außer „Leere Chargen anzeigen“ ist an
   const stockOf = (/** @type {any} */ st) => stock.storages[st.id] ?? { remainingFmKg: 0, remainingDmKg: 0, batchIds: [], daysLeft: null, emptyOn: null };
   const isEmpty = (/** @type {any} */ st) => !showEmpty && !stockOf(st).batchIds.some((id) => !stock.batches[id]?.empty);
-  const emptyStorages = storages.filter(isEmpty);
+  const tiles = stockTiles(storages);
+  const hidden = hiddenTiles(tiles, layout);
+  const emptyStorages = storages.filter((st) => isEmpty(st) && !hidden.has(`storage:${st.id}`));
   const emptyCard = emptyStorages.length ? `<section class="card storage empty-storages"><h2>Leere Lagerorte</h2><div class="list">${emptyStorages.map((st) => `<div class="list-row static">
       <span>${esc(st.name)}<br><span class="muted small">${esc(kindLabel(st.kind))}${st.capacityFmKg ? ` · ${formatStock(st.capacityFmKg)}` : ''}</span></span><span class="num muted">0 kg</span></div>`).join('')}</div></section>` : '';
-  const cards = storages.filter((st) => !isEmpty(st)).map((st) => {
+  const card = (/** @type {any} */ st) => {
+    if (isEmpty(st)) return '';
     const s = stockOf(st);
     const batches = s.batchIds.map((id) => stock.batches[id]).filter((b) => showEmpty || !b.empty);
     const fill = st.capacityFmKg ? Math.max(0, Math.min(1, s.remainingFmKg / st.capacityFmKg)) : null;
@@ -222,10 +226,17 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       ${isSiloKind(st.kind) ? `<button class="link" data-action="silo-dims" data-id="${esc(st.id)}">${silos[st.id] ? 'Silomaße ändern' : 'Silomaße eintragen'}</button>` : ''}
       </details>
     </section>`;
-  });
+  };
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
-  return `${warnings}${renderRanges(ranges, master, supplementFeeds)}${renderConsumptionCard(consumption)}${renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] })))}${cards.join('')}${emptyCard}
-    ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}`;
+  const body = renderTiles(tiles, layout, {
+    ranges: () => renderRanges(ranges, master, supplementFeeds),
+    consumption: () => renderConsumptionCard(consumption),
+    silos: () => renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] }))),
+    ...Object.fromEntries(storages.map((st) => [`storage:${st.id}`, () => card(st)])),
+    empty: () => emptyCard,
+  });
+  return `${warnings}${body}
+    ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}${arrangeButton('stock', tiles, layout)}`;
 }
 
 /**

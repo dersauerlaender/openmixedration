@@ -77,6 +77,7 @@ export function setWorking(r, f) {
  *   | {kind:'settings'}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
+ *   | {kind:'arrange', area:'feed'|'stock', selected?:string}
  *   | {kind:'thresholds', draft:any, problems:string[]}
  *   | {kind:'range-detail', feedId?:string, group?:string, sim:{mode:'change'|'date', percent:number, kg:string, date:string}}
  *   | {kind:'weather', draft:any, problems:string[]}

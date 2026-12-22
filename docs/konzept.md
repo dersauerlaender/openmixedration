@@ -130,6 +130,12 @@ vorlegen“. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Be
 drei Fütterungen, eine Kurve TM je Tier und Tag (vorgelegt) der letzten 14 Tage für die gewählte Gruppe und die
 knappsten Reichweiten aus dem Lager.
 
+**Kacheln anordnen** (Stand 22.12.2026): Auf der Startseite und im Lager legt jeder Nutzer Reihenfolge und Sichtbarkeit der
+Kacheln selbst fest, im Lager auch je Lagerort. Das gilt je Gerät und gehört nicht zu Sicherung oder Abgleich. Warnungen und Hinweise
+stehen immer oben und lassen sich nicht ausblenden, ebenso „Füttern“ (sonst ließe sich keine Beladung mehr starten). Der Knopf am
+Seitenende nennt die Zahl der ausgeblendeten Kacheln. Ausblenden ändert keine Rechnung. Ein neuer Lagerort steht hinter seinem
+Vorgänger aus der Standard-Reihenfolge.
+
 1. Gruppe wählen. Tierzahl, Restfutter-%, Waagenmodus und die mitgefütterten Gruppen werden aus der letzten
    Fütterung vorgeschlagen. Festgelegt: Werte, die man auf dem Startbildschirm ändert, bleiben je Gruppe gespeichert,
    auch ohne Fütterung; ohne gespeicherte Werte gelten die der letzten Fütterung, sonst Gruppe und Ration. Die

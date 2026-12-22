@@ -240,6 +240,27 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     // Zuklappen wird genauso gemerkt
     await page.click('[data-more="storage:s-silo"] summary');
     await page.waitFor("localStorage.getItem('omr-openStorages') === '[]'", 'Zuklappen gemerkt');
+    // Kacheln anordnen: Halle ganz nach oben, Reichweite ausblenden; gilt auch nach einem Neustart
+    const heads = "[...document.querySelectorAll('#app .card h2')].map((h) => h.firstChild.textContent.trim())";
+    await page.click('[data-action=open-arrange]');
+    await page.click('[data-action=tile-select][data-tile="storage:s-halle"]');
+    await page.click('[data-action=tile-move][data-value=top]');
+    await page.click('[data-action=tile-toggle][data-tile=ranges]');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.body.innerText.includes('Kacheln anordnen (1 ausgeblendet)')", 'zurück im Lager');
+    await page.evaluate('location.reload()');
+    await sleep(300);
+    await page.waitFor("document.querySelector('[data-action=open-setup]')", 'Startseite nach Neuladen');
+    await page.click('[data-tab=stock]');
+    await page.waitFor("document.querySelector('[data-action=open-arrange][data-value=stock]')", 'Lager nach Neuladen');
+    const arranged = await page.evaluate(heads);
+    assert.equal(arranged[0], 'Halle Test');
+    assert.ok(!arranged.includes('Reichweite je Futtermittel'));
+    await page.click('[data-action=open-arrange]');
+    await page.click('[data-action=tiles-reset]');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Standard wiederhergestellt');
+    assert.equal((await page.evaluate(heads))[0], 'Reichweite je Futtermittel');
 
     // Freie Analyse: Diagramm und Beladestatistik der Fütterung von heute, zweiter Wert mit eigener Einheit
     await page.click('[data-tab=history]');

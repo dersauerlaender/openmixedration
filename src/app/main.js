@@ -143,6 +143,7 @@ import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { rememberMore, openStorageKeys, actionBar } from './form.js';
+import { HOME_TILES, arrangeButton, moveTile, renderArrange, renderTiles, stockTiles, toggleTile } from './tiles.js';
 import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage } from './usage-log.js';
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
@@ -204,6 +205,10 @@ const DEVICE_KEY = 'omr-deviceId';
 const SETUP_BY_GROUP_KEY = localKey('setupByGroup');
 /** Aufgeklappte Lagerorte, je Gerät */
 const OPEN_STORAGES_KEY = localKey('openStorages');
+/** Reihenfolge und ausgeblendete Kacheln, je Gerät */
+const TILES_KEY = localKey('tiles');
+/** @type {{feed?:import('./tiles.js').TileLayout, stock?:import('./tiles.js').TileLayout}} */
+let tileLayouts = {};
 /** Grenzwerte (Einstellungen, für alle Geräte) */
 const limits = () => thresholdsOf(state.master);
 /** Waagenschritt: in einer laufenden Beladung der beim Start gültige, sonst aus den Einstellungen */
@@ -1320,6 +1325,19 @@ function handle(el) {
     case 'report-iofc-group': return update(() => { state.report.iofcGroup = el.dataset.value || undefined; });
     case 'report-iofc-feeds': return update(() => { state.report.iofcFeeds = !state.report.iofcFeeds; });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
+    case 'open-arrange': return update(() => openView({ kind: 'arrange', area: el.dataset.value === 'stock' ? 'stock' : 'feed' }));
+    case 'tile-select': return update(() => { if (state.view?.kind === 'arrange') state.view.selected = state.view.selected === el.dataset.tile ? undefined : el.dataset.tile; });
+    case 'tile-toggle': case 'tile-move': case 'tiles-reset': {
+      const v = state.view;
+      if (v?.kind !== 'arrange') return;
+      const layout = tileLayouts[v.area] ?? {};
+      update(() => setTileLayout(v.area, action === 'tiles-reset' ? {}
+        : action === 'tile-toggle' ? toggleTile(tilesOf(v.area), layout, el.dataset.tile ?? '')
+          : moveTile(tilesOf(v.area), layout, v.selected ?? '', /** @type {any} */ (el.dataset.value))));
+      // Verschobene Zeile im Bild halten (lange Listen)
+      if (action === 'tile-move') document.querySelector('.tile-row.on')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     case 'toggle-empty': return update(() => { state.showEmptyBatches = !state.showEmptyBatches; });
     case 'new-storage': return update(() => openView({ kind: 'storage', draft: { kind: 'bunker' }, problems: [] }));
     case 'edit-storage': return update(() => {
@@ -2225,7 +2243,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restmenge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -2444,6 +2462,7 @@ function renderView() {
     return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, plannedText: r.rationNames.join(', '), sim: v.sim, simResult });
   }
   if (v?.kind === 'changelog') return renderChangelog();
+  if (v?.kind === 'arrange') return renderArrange(tilesOf(v.area), tileLayouts[v.area] ?? {}, v);
   if (v?.kind === 'weather') return renderWeatherSettings(v.draft, v.problems);
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
@@ -2474,17 +2493,33 @@ function renderHome(history) {
   const onDemand = onDemandSummary();
   if (!groups.length && !onDemand) return renderChangelogTile() + renderEmptyStart();
   const rows = groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) }));
-  const quick = renderQuickStart({ groups: rows, onDemand, nowMs: Date.now() });
-  // Kurve für die Gruppe mit der jüngsten Fütterung (sonst die erste)
-  const latest = rows.filter((r) => r.status).sort((x, y) => (/** @type {any} */ (x.status).at < /** @type {any} */ (y.status).at ? 1 : -1))[0];
-  const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
-  const spark = main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
-  const ranges = combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
-  // Virtueller Trog je Gruppe
-  const active = activeEntities(state.master.feedGroup);
-  const troughs = renderTroughLevels(troughLevels(state.events, new Date().toISOString(), active.map((g) => g.id))
-    .map((l) => ({ name: active.find((g) => g.id === l.groupId)?.name ?? l.groupId, text: troughLevelText(l, Date.now(), formatKg), empty: l.empty })));
-  return quick + troughs + renderChangelogTile() + renderHistory(history, { limit: 3, compact: true, link: true }) + spark + renderRangeOverview(ranges, state.master.feed);
+  return renderTiles(HOME_TILES, tileLayouts.feed, {
+    quick: () => renderQuickStart({ groups: rows, onDemand, nowMs: Date.now() }),
+    // Virtueller Trog je Gruppe
+    troughs: () => {
+      const active = activeEntities(state.master.feedGroup);
+      return renderTroughLevels(troughLevels(state.events, new Date().toISOString(), active.map((g) => g.id))
+        .map((l) => ({ name: active.find((g) => g.id === l.groupId)?.name ?? l.groupId, text: troughLevelText(l, Date.now(), formatKg), empty: l.empty })));
+    },
+    news: () => renderChangelogTile(),
+    history: () => renderHistory(history, { limit: 3, compact: true, link: true }),
+    intake: () => {
+      // Kurve für die Gruppe mit der jüngsten Fütterung (sonst die erste)
+      const latest = rows.filter((r) => r.status).sort((x, y) => (/** @type {any} */ (x.status).at < /** @type {any} */ (y.status).at ? 1 : -1))[0];
+      const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
+      return main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
+    },
+    ranges: () => renderRangeOverview(combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now()), state.master.feed),
+  }) + arrangeButton('feed', HOME_TILES, tileLayouts.feed);
+}
+
+/** Kacheln eines Bereichs in der Standard-Reihenfolge @param {'feed'|'stock'} area */
+const tilesOf = (area) => (area === 'feed' ? HOME_TILES : stockTiles(activeEntities(state.master.storage)));
+
+/** Anordnung eines Bereichs ändern und auf diesem Gerät merken @param {'feed'|'stock'} area @param {import('./tiles.js').TileLayout} layout */
+function setTileLayout(area, layout) {
+  tileLayouts = { ...tileLayouts, [area]: layout };
+  try { localStorage.setItem(TILES_KEY, JSON.stringify(tileLayouts)); } catch { /* privater Modus: nur für diese Sitzung */ }
 }
 
 function renderTab() {
@@ -2512,7 +2547,7 @@ function renderTab() {
     const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
       Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])),
-      siloStatuses(), consumptionItems());
+      siloStatuses(), consumptionItems(), tileLayouts.stock);
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
@@ -2868,6 +2903,7 @@ async function init() {
   let setup = readLocal(SETUP_KEY);
   state.setupByGroup = readLocal(SETUP_BY_GROUP_KEY) ?? {};
   for (const key of readLocal(OPEN_STORAGES_KEY) ?? []) rememberMore(key, true);
+  tileLayouts = readLocal(TILES_KEY) ?? {};
   const local = readLocal(ACTIVE_KEY);
   if (local?.rev) candidates.push(local);
   try {

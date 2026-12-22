@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.102.0', date: '2026-12-22', items: [
+    'Startseite und Lager selbst einrichten: Ganz unten auf der Seite „Kacheln anordnen“ antippen, dann Kacheln verschieben oder ausblenden, im Lager auch jeden Lagerort einzeln. Gilt nur auf diesem Gerät und lässt sich auf den Standard zurücksetzen. Warnungen und Hinweise stehen immer oben, „Füttern“ bleibt immer sichtbar.',
+  ] },
   { version: '0.101.0', date: '2026-12-22', items: [
     'Lager: Aufgeklappte Lagerorte bleiben auch nach einem Neustart der App offen, bis du sie wieder zuklappst (je Gerät).',
   ] },
