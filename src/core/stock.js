@@ -83,8 +83,11 @@ export const levelTracked = (feed) => !!feed?.consumption && feed.stockTracked !
 const chronological = (a, b) =>
   a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
+/** Einmal angelegt: Das Anlegen ist teuer, localDate läuft je Auswertung tausendfach */
+const DATE_FORMAT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' });
+
 /** Datum (YYYY-MM-DD) in Europe/Berlin @param {number} ms */
-export const localDate = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date(ms));
+export const localDate = (ms) => DATE_FORMAT.format(new Date(ms));
 
 /** IDs stornierter Ereignisse @param {OmrEvent[]} events */
 export function voidedIds(events) {

@@ -99,11 +99,14 @@ export function plannedSupplementUse(ration, feeds, groupId, animalCount) {
 
 // ---------- Zeit ----------
 
+/** Einmal angelegt, weil das Anlegen teuer ist */
+const WALL_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
 /** Versatz von Europe/Berlin gegenüber UTC in ms zu einem Zeitpunkt @param {number} ms */
 function berlinOffset(ms) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(WALL_FORMAT.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
   const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
   return wall - Math.floor(ms / 1000) * 1000;
 }

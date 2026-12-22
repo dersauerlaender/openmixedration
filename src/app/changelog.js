@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.100.2', date: '2026-12-22', items: [
+    'Startseite, Lager und Auswertung rechnen deutlich schneller. Das macht sich vor allem bemerkbar, wenn sich über Monate viele Fütterungen ansammeln.',
+  ] },
   { version: '0.100.1', date: '2026-12-22', items: [
     'Korrigiert: Wurde eine ältere Fütterung nachgetragen, hielt die App sie für die letzte. Die Frage nach Futterresten und der Zuschlag nach Resten richten sich jetzt nach dem Zeitpunkt der Fütterung, nicht nach dem Eintragen.',
   ] },
