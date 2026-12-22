@@ -142,7 +142,7 @@ import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughL
 import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
-import { rememberMore, actionBar } from './form.js';
+import { rememberMore, openStorageKeys, actionBar } from './form.js';
 import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage } from './usage-log.js';
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
@@ -202,6 +202,8 @@ const ACTIVE_KEY = localKey('activeLoading');
 const SETUP_KEY = localKey('lastSetup');
 const DEVICE_KEY = 'omr-deviceId';
 const SETUP_BY_GROUP_KEY = localKey('setupByGroup');
+/** Aufgeklappte Lagerorte, je Gerät */
+const OPEN_STORAGES_KEY = localKey('openStorages');
 /** Grenzwerte (Einstellungen, für alle Geräte) */
 const limits = () => thresholdsOf(state.master);
 /** Waagenschritt: in einer laufenden Beladung der beim Start gültige, sonst aus den Einstellungen */
@@ -2042,7 +2044,11 @@ let liveTimer;
 // „Weitere Angaben“: geöffnet lassen, auch wenn das Formular neu gezeichnet wird (toggle steigt nicht auf, daher Capture)
 app.addEventListener('toggle', (ev) => {
   const d = /** @type {HTMLDetailsElement} */ (ev.target);
-  if (d?.dataset?.more) rememberMore(d.dataset.more, d.open);
+  if (!d?.dataset?.more) return;
+  rememberMore(d.dataset.more, d.open);
+  if (d.dataset.more.startsWith('storage:')) {
+    try { localStorage.setItem(OPEN_STORAGES_KEY, JSON.stringify(openStorageKeys())); } catch { /* privater Modus: nur für diese Sitzung */ }
+  }
 }, true);
 
 app.addEventListener('input', (ev) => {
@@ -2861,6 +2867,7 @@ async function init() {
   }
   let setup = readLocal(SETUP_KEY);
   state.setupByGroup = readLocal(SETUP_BY_GROUP_KEY) ?? {};
+  for (const key of readLocal(OPEN_STORAGES_KEY) ?? []) rememberMore(key, true);
   const local = readLocal(ACTIVE_KEY);
   if (local?.rev) candidates.push(local);
   try {

@@ -126,7 +126,7 @@ test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategor
   assert.match(c, /more-actions[\s\S]*danger" data-action="archive-category"/);
 });
 
-import { rememberMore } from '../src/app/form.js';
+import { rememberMore, openStorageKeys } from '../src/app/form.js';
 import { renderRationList, renderRationForm } from '../src/app/ration-view.js';
 
 test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offen', () => {
@@ -135,6 +135,16 @@ test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offe
   assert.match(moreFields('<p>x</p>', { key: 'k1' }), /data-more="k1" open>/);
   rememberMore('k1', false);
   assert.ok(!moreFields('<p>x</p>', { key: 'k1' }).includes(' open'));
+});
+
+test('Aufgeklappte Lagerorte werden dauerhaft gemerkt, Bereiche in Formularen nicht', () => {
+  rememberMore('storage:s1', true);
+  rememberMore('storage:s2', true);
+  rememberMore('batch', true);
+  rememberMore('storage:s2', false);
+  assert.deepEqual(openStorageKeys(), ['storage:s1']);
+  rememberMore('storage:s1', false);
+  rememberMore('batch', false);
 });
 
 test('Ration: „＋ Neue Ration“ oben, Aktionszeile, Kopieren sichtbar, Archivieren rot unter „Weitere Aktionen“', () => {

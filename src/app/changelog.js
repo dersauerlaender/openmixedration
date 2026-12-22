@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.101.0', date: '2026-12-22', items: [
+    'Lager: Aufgeklappte Lagerorte bleiben auch nach einem Neustart der App offen, bis du sie wieder zuklappst (je Gerät).',
+  ] },
   { version: '0.100.4', date: '2026-12-22', items: [
     'Reichweite, Rechnung: Zufütterung wie Kraftfutter am Roboter steht jetzt je Tag in einer Zeile. Bisher gab es nach jeder Änderung in den Stammdaten eine weitere, oft mit 0 kg. Summe und Reichweite waren richtig und ändern sich nicht.',
   ] },

@@ -10,6 +10,9 @@ export function rememberMore(key, open) { if (open) openKeys.add(key); else open
 /** Hat der Nutzer diesen Bereich geöffnet? @param {string} key */
 export const isMoreOpen = (key) => openKeys.has(key);
 
+/** Aufgeklappte Lagerorte (Schlüssel „storage:<ID>“) überstehen einen Neustart, anders als Bereiche in Formularen */
+export const openStorageKeys = () => [...openKeys].filter((k) => k.startsWith('storage:'));
+
 /** Zusätzliche data-Attribute als HTML: { id: 'x' } → ` data-id="x"`. */
 const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => ` data-${esc(k)}="${esc(v)}"`).join('');
 

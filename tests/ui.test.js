@@ -226,6 +226,20 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=back]');
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'zurück im Lager');
     assert.ok(!(await page.has('.card', 'Mineral Test')), 'ohne Lagerführung keine Reichweite');
+    // Aufgeklappter Lagerort bleibt auch nach einem Neustart offen, die anderen bleiben zu
+    const silo = "document.querySelector('[data-more=\"storage:s-silo\"]')";
+    assert.equal(await page.evaluate(`${silo}.open`), false);
+    await page.click('[data-more="storage:s-silo"] summary');
+    await page.waitFor("(localStorage.getItem('omr-openStorages') ?? '').includes('s-silo')", 'Lagerort gemerkt');
+    await page.evaluate('location.reload()');
+    await sleep(300);
+    await page.waitFor("document.querySelector('[data-action=open-setup]')", 'Startseite nach Neuladen');
+    await page.click('[data-tab=stock]');
+    await page.waitFor(`${silo}?.open === true`, 'Lagerort nach Neustart offen');
+    assert.equal(await page.evaluate("document.querySelector('[data-more=\"storage:s-halle\"]').open"), false);
+    // Zuklappen wird genauso gemerkt
+    await page.click('[data-more="storage:s-silo"] summary');
+    await page.waitFor("localStorage.getItem('omr-openStorages') === '[]'", 'Zuklappen gemerkt');
 
     // Freie Analyse: Diagramm und Beladestatistik der Fütterung von heute, zweiter Wert mit eigener Einheit
     await page.click('[data-tab=history]');
