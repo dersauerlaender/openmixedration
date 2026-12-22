@@ -257,6 +257,7 @@ Futter in geschätzten kg FM vorlegen (z. B. Reste vom Fahrsilo für die Nacht):
 beliebigem Lager, ein Mischlager (Entnahme „zusammen“) als Ganzes, bei „nacheinander“ nur die vorderste Charge. Die
 Vorlage ist wie bei Ballen nach Bedarf (ohne Stunden, reicht bis zur nächsten Fütterung derselben Gruppen) und zählt in
 Lager und Reichweite des Futtermittels. Verwurf wird bei diesen Positionen weiter über die Charge erfasst.
+Gruppen, Zeitpunkt sowie Gewicht und Verwurf je Charge sind vorbelegt und stehen als eine Zeile mit „Ändern“ (Stand 22.12.2026).
 
 **Haltedauer von Ballen-Vorlagen** (Stand 01.12.2026): Die Schätzung zeigt, wann Ballen wahrscheinlich leer sind,
 an drei Stellen: in der Fütterung einer offenen Vorlage („Wahrscheinlich leer in x Stunden um y Uhr (Datum)“, nach Ablauf

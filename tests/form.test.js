@@ -185,7 +185,7 @@ test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeil
 });
 
 import { renderTroughQuestion, renderAllowancePage } from '../src/app/trough-view.js';
-import { renderBaleCountForm } from '../src/app/bale-view.js';
+import { renderBaleCountForm, renderBaleFeedingForm } from '../src/app/bale-view.js';
 
 test('Reste-Abfrage, Zuschlag, Ballen zählen: eine Hauptaktion, Abbrechen links', () => {
   const q = renderTroughQuestion({}, { groupName: 'Kühe', previousAt: '2026-12-14T05:00:00Z', leftLastTime: false, temporaryStorages: [], targets: [], problems: [] });
@@ -232,4 +232,23 @@ test('Reste-Abfrage: „Trog leer seit“ zugeklappt unter Weitere Angaben, nur 
   assert.doesNotMatch(renderTroughQuestion({ fmKg: 50 }, info), /Trog leer seit/);
   // schon gewählt: aufgeklappt
   assert.match(renderTroughQuestion({ emptyHours: 4 }, info), /data-more="trough-empty" open>/);
+});
+
+test('Futter vorlegen: vorbelegte Gruppen, Zeitpunkt und Gewicht als eine Zeile, mit „Ändern“ aufgeklappt', () => {
+  const info = { groups: [{ id: 'g1', name: 'Jungvieh', animalCount: 20, onDemand: true }, { id: 'g2', name: 'Kälber', animalCount: 10, onDemand: true }],
+    batches: [{ batchId: 'b1', name: 'Heulage', storageName: 'Ballenlager', remainingCount: 9, kgPerBale: 600, basis: 'weighed' }], problems: [] };
+  const draft = { groupIds: ['g1'], animals: { g1: 22 }, date: '2026-12-22', time: '20:24', counts: { b1: 1 }, weights: {}, discards: { b1: 40 }, amounts: {} };
+  const c = renderBaleFeedingForm(draft, info);
+  assert.match(c, /<strong>Jungvieh<\/strong> · 22 Tiere/);
+  assert.match(c, /Di\., 22\.12\., 20:24/);
+  assert.match(c, /600,0 kg je Ballen · 40,0 kg Verwurf/);
+  assert.ok(!/data-bale-group|data-bind="date"|data-bale-weight/.test(c));
+  const open = renderBaleFeedingForm({ ...draft, open: { groups: true, time: true, 'weight:b1': true } }, info);
+  assert.match(open, /data-bale-group="g2"/);
+  assert.match(open, /data-bind="date"/);
+  assert.match(open, /data-bale-weight="b1"/);
+  // Ohne gewählte Gruppe bzw. ohne gültigen Zeitpunkt gleich aufgeklappt
+  const empty = renderBaleFeedingForm({ ...draft, groupIds: [], time: '' }, info);
+  assert.match(empty, /data-bale-group="g1"/);
+  assert.match(empty, /data-bind="time"/);
 });

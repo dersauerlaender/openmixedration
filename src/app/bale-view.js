@@ -15,13 +15,19 @@ const problemList = (/** @type {string[]} */ p) => (p.length ? `<div class="mess
 /** Zähler mit − und + @param {string} kind @param {string} batchId @param {number} value @param {string} label */
 const counter = (kind, batchId, value, label, fmt = (/** @type {number} */ x) => String(x)) => `<span class="co-step"><button data-action="bale-dec" data-kind="${kind}" data-batch="${esc(batchId)}" aria-label="${esc(label)} weniger">−</button><output>${fmt(value)}</output><button data-action="bale-inc" data-kind="${kind}" data-batch="${esc(batchId)}" aria-label="${esc(label)} mehr">+</button><span class="hint">${esc(label)}</span></span>`;
 
+/** Vorbelegte Angabe als eine Zeile mit „Ändern“ @param {string} key @param {string} label @param {string} html bereits escapt */
+const compactRow = (key, label, html) => `<div class="compact-row"><span class="row-main">${label ? `<span class="label">${esc(label)}</span>` : ''}<span class="compact-value">${html}</span></span>
+      <button class="secondary" data-action="bale-open" data-value="${esc(key)}" aria-label="${esc(label || 'Gewicht und Verwurf')} ändern">Ändern</button></div>`;
+
+const whenText = (/** @type {string} */ date, /** @type {string} */ time) => `${new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))}, ${time}`;
+
 const weightText = (/** @type {BaleBatchInfo} */ b) => `≈ ${formatKg(b.kgPerBale)} je Ballen ${b.basis === 'weighed' ? '(gewogen)' : '(aus der Einlagerung)'}`;
 
 /**
  * Futter vorlegen (nach Bedarf): Gruppen, je Charge Ballen in halben Schritten, Ballengewicht und Verwurf, dazu
  * anderes Futter in geschätzten kg FM.
  * Keine Stunden: wie lange es reicht, ergibt sich aus der nächsten Vorlage.
- * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>, amounts:Record<string, number|undefined>, focusKey?:string}} draft
+ * @param {{groupIds:string[], animals:Record<string, number>, date:string, time:string, counts:Record<string, number>, weights:Record<string, number|undefined>, discards:Record<string, number|undefined>, amounts:Record<string, number|undefined>, focusKey?:string, open?:Record<string, boolean>}} draft `open`: mit „Ändern“ aufgeklappte Angaben (groups, time, weight:<Charge>)
  * @param {{groups:{id:string, name:string, animalCount:number, onDemand:boolean}[], batches:BaleBatchInfo[], hiddenCount?:number, free?:any[], problems:string[], restHtml?:string, hold?:{estimate?:any, hint?:string}}} info
  */
 export function renderBaleFeedingForm(draft, info) {
@@ -50,13 +56,23 @@ export function renderBaleFeedingForm(draft, info) {
   const others = info.groups.filter((g) => !g.onDemand);
   const groupRows = (baleGroups.map(groupRow).join('') || '<p class="muted small">Noch keine Gruppe hat eine Ballen-Ration. Lege unten eine an oder wähle eine Gruppe ohne.</p>')
     + (others.length ? `<details class="more-groups" ${others.some((g) => draft.groupIds.includes(g.id)) || !baleGroups.length ? 'open' : ''}><summary>Weitere Gruppen (ohne Ballen-Ration)</summary>${others.map(groupRow).join('')}</details>` : '');
+  // Vorbelegt und selten geändert: Gruppen und Zeitpunkt stehen als eine Zeile, bis man „Ändern“ antippt
+  const groupsField = chosen.length && !draft.open?.groups
+    ? compactRow('groups', 'Gruppen', `<strong>${esc(chosen.map((g) => g.name).join(', '))}</strong> · ${animals} Tiere`)
+    : `<div class="field cogroups"><span class="label">Gruppen (verteilt nach Tierzahl)</span>${groupRows}</div>`;
+  const timeField = draft.date && draft.time && !draft.open?.time
+    ? compactRow('time', 'Zeitpunkt', `<strong>${esc(whenText(draft.date, draft.time))}</strong>`)
+    : `<div class="two">
+        <label class="input"><span class="label">Datum</span><input data-bind="date" data-rerender type="date" value="${esc(draft.date)}"></label>
+        <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" data-rerender type="time" value="${esc(draft.time)}"></label>
+      </div>`;
   const rows = info.batches.map((b) => {
     const n = draft.counts[b.batchId] ?? 0;
     return `<div class="cogroup ${n ? 'on' : ''}">
       <strong>${esc(b.name)}</strong><span class="row-sub wrap">${esc(b.storageName)} · ${num(b.remainingCount)} Ballen übrig</span>
       ${/** @type {any} */ (b).notFor?.length ? `<span class="warn-text small">Nicht in der Ration von: ${esc(/** @type {any} */ (b).notFor.join(', '))}</span>` : ''}
       <div class="co-steppers">${counter('fed', b.batchId, n, 'Ballen', num)}</div>
-      ${n ? `<div class="two">
+      ${n && !draft.open?.[`weight:${b.batchId}`] ? compactRow(`weight:${b.batchId}`, '', `${esc(formatKg(kgOf(b)))} je Ballen · ${(draft.discards[b.batchId] ?? 0) > 0 ? `${esc(formatKg(draft.discards[b.batchId] ?? 0))} Verwurf` : 'kein Verwurf'}`) : n ? `<div class="two">
         <label class="input"><span class="label">kg je Ballen ca.</span><input data-bale-weight="${esc(b.batchId)}" type="text" inputmode="decimal" value="${num(kgOf(b))}"></label>
         <label class="input"><span class="label">Verwurf kg</span><input data-bale-discard="${esc(b.batchId)}" type="text" inputmode="decimal" value="${num(draft.discards[b.batchId])}" placeholder="0"></label>
       </div><p class="muted small">${b.basis === 'weighed' ? 'Gewicht aus gewogenen Ballen dieser Charge.' : b.basis === 'set' ? 'Gewicht von dir für diese Charge eingetragen.' : 'Gewicht aus Einlagerung ÷ Stückzahl.'} Eine Änderung gilt für die ganze Charge.</p>` : ''}
@@ -73,15 +89,12 @@ export function renderBaleFeedingForm(draft, info) {
     <h2>Futter vorlegen</h2>
     ${problemList(info.problems)}
     <div class="form">
-      <div class="field cogroups"><span class="label">Gruppen (verteilt nach Tierzahl)</span>${groupRows}</div>
+      ${groupsField}
       ${info.restHtml ?? ''}
       <div class="field cogroups"><span class="label">Ballen</span>${rows || `<p class="muted small">${noBales}</p>`}
         ${info.hiddenCount ? `<button class="link small" data-action="bale-show-all">${info.hiddenCount} weitere Ballen zeigen (nicht in der Ration)</button>` : ''}</div>
       ${free.length ? `<details class="more-groups" ${freeOpen ? 'open' : ''}><summary>Weiteres Futter (kg FM, geschätzt)</summary>${freeRows}</details>` : ''}
-      <div class="two">
-        <label class="input"><span class="label">Datum</span><input data-bind="date" data-rerender type="date" value="${esc(draft.date)}"></label>
-        <label class="input"><span class="label">Uhrzeit</span><input data-bind="time" data-rerender type="time" value="${esc(draft.time)}"></label>
-      </div>
+      ${timeField}
       <p class="muted">Vorgelegt ≈ <strong>${formatKg(gross)}</strong> FM${disc > 0 ? `, davon ${formatKg(disc)} Verwurf` : ''}${animals > 0 && gross > 0 ? ` · ≈ ${formatKg((gross - disc) / animals)} FM je Tier` : ''}.</p>
       ${info.hold?.estimate ? `<div class="message ok"><strong>${esc(holdPlanSentence(info.hold.estimate))}</strong><br>${(() => { const t = holdGroupsText(info.hold.estimate, (id) => info.groups.find((g) => g.id === id)?.name ?? id); return t ? `${esc(t)}<br>` : ''; })()}<span class="small">Geschätzt aus ${esc(holdBasisText(info.hold.estimate, formatKg))}; ${esc(formatKg(info.hold.estimate.availableDmKg))} TM für ${info.hold.estimate.animals} Tiere. Dann wieder füttern.</span></div>` : info.hold?.hint ? `<p class="muted small">${esc(info.hold.hint)}</p>` : ''}
       ${actionBar({ ok: 'Vorlage speichern', okAction: 'bale-save', cancel: 'Abbrechen' })}

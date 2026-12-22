@@ -1289,6 +1289,7 @@ function handle(el) {
       if (v?.kind === 'bales') v.draft.counts[id] = Math.max(0, (v.draft.counts[id] ?? 0) + d / 2);
       if (v?.kind === 'bale-count') { const l = v.draft.lines.find((/** @type {any} */ x) => x.batchId === id); if (l) { const k = el.dataset.kind === 'disc' ? 'disc' : 'fed'; l[k] = Math.max(0, l[k] + d); } }
     });
+    case 'bale-open': return update(() => { if (state.view?.kind === 'bales') state.view.draft.open = { ...state.view.draft.open, [el.dataset.value ?? '']: true }; });
     case 'bale-save': return saveBaleFeeding();
     case 'bale-count-save': return saveBaleCount();
     case 'new-manual': return update(() => openView({ kind: 'manual', draft: newManualDraft(), problems: [] }));
@@ -1994,6 +1995,8 @@ app.addEventListener('change', (ev) => {
     update(() => {
       const set = new Set(v.draft.groupIds);
       if (el.checked) set.add(el.dataset.baleGroup); else set.delete(el.dataset.baleGroup);
+      // Beim Auswählen offen bleiben, auch wenn anfangs keine Gruppe gewählt war
+      v.draft.open = { ...v.draft.open, groups: true };
       v.draft.groupIds = [...set];
     });
   }

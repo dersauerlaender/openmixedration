@@ -787,3 +787,10 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 .tile-row .secondary { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; }
 .tile-row > .muted { flex: none; }
 .action-bar.tile-bar button.big { flex: 1 1 0; padding: 0 6px; font-size: 16px; }
+
+/* ---------- Futter vorlegen: vorbelegte Angaben als eine Zeile mit „Ändern“ ---------- */
+.compact-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.compact-row .row-main { flex: 1 1 auto; min-width: 0; }
+.compact-row .label { display: block; }
+.compact-value { font-size: 16px; overflow-wrap: anywhere; }
+.compact-row .secondary { flex: none; min-height: 44px; padding: 0 12px; font-size: 15px; }

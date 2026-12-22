@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.102.1';
+const VERSION = 'omr-shell-0.102.2';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,8 +26,8 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '39043304800f1cc6',
-  'src/app/main.js': '87ff04e50ff0906c',
+  'src/app/style.css': 'adcb6a64385c7cd4',
+  'src/app/main.js': '59c2052e1279dff1',
   'src/app/format.js': 'b76fbd62cae5c0c3',
   'src/app/demo-data.js': '81d0f9876a271eaf',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': 'd0465cc77a28f481',
-  'src/app/version.js': '13c8de9c2bb10c0b',
+  'src/app/version.js': 'dc1b5f1cd973b993',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'e3e4f4379e9fd5e7',
   'src/app/stock-view.js': '7e3568839c8f1ed3',
@@ -67,7 +67,7 @@ const HASHES = {
   'src/core/wagon.js': 'a9b6a49d83a8ee12',
   'src/app/wagon-view.js': '7d27665518944f12',
   'src/core/bales.js': '4471fe7b5aadd71c',
-  'src/app/bale-view.js': 'd177fed463727773',
+  'src/app/bale-view.js': '94a3d277d9e389fb',
   'src/core/foldersync.js': '489df83e892ba7b2',
   'src/app/folder-sync.js': 'dddfb2b772e884b3',
   'src/core/supplements.js': 'c599796d37ac482c',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '20a8464976ebbc9a',
+  'src/app/changelog.js': '23fa2e590ea01451',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9c1a35b1ef65b877',
   'src/core/thresholds.js': '10dde05e6392c4d3',

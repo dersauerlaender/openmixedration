@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.102.2', date: '2026-12-22', items: [
+    'Futter vorlegen ist kürzer: Gruppen, Zeitpunkt sowie Ballengewicht und Verwurf stehen als eine Zeile da und lassen sich mit „Ändern“ aufklappen. Reste und Ballenzahl sind dadurch meist ohne langes Scrollen erreichbar. Zum Nachtragen beim Zeitpunkt auf „Ändern“ tippen.',
+  ] },
   { version: '0.102.1', date: '2026-12-22', items: [
     'Nutzungsprotokoll: „Lager“ und „Füttern“ tragen nicht mehr zusätzlich den zuletzt gewählten Bereich des Verlaufs im Namen. Das betrifft nur die Auswertung des Protokolls.',
   ] },

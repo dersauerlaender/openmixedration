@@ -549,6 +549,7 @@ test('Klicktest: Charge → „Verfüttern“ öffnet „Futter vorlegen“ mit 
     // Menge bei der hervorgehobenen Charge für eine Gruppe eintragen
     await page.click('input[data-bale-group="g-jung"]');
     await page.waitFor("document.querySelector('input[data-bale-group=\"g-jung\"]').checked", 'Gruppe gewählt');
+    assert.ok(await page.has('.cogroup', 'Kühe'), 'Liste bleibt beim Auswählen offen, für weitere Gruppen');
     await page.evaluate(`(() => { const el = document.querySelector('.cogroup.on [data-free-amount]'); el.value = '400'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await page.waitFor("document.body.innerText.includes('Vorgelegt ≈ 400')", 'Summe mit kg');
     await page.click('[data-action=bale-save]');
