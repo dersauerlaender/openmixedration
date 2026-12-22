@@ -395,3 +395,10 @@ test('validateEmptyAt: zwischen voriger und neuer Fütterung', () => {
   assert.equal(validateEmptyAt(dec(4, 8), c).length, 1);
   assert.equal(validateEmptyAt('x', c).length, 1);
 });
+
+test('Nachgetragene ältere Fütterung ist nicht die letzte: Reste-Frage bezieht sich auf die zuletzt gefütterte', () => {
+  const f20 = feeding(20);
+  const f21 = feeding(21);
+  const late = feeding(18); // später erfasst (höhere ID), aber früher gefüttert
+  assert.equal(troughQuestion([f20, f21, late], 'g-lakt').previousFeedingId, f21.id);
+});

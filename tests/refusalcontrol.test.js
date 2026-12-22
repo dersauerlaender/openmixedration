@@ -203,3 +203,13 @@ test('Hinweis bei großer Änderung von Hand: mehr als der größte Schritt der 
   assert.equal(largeManualChange(-0.03, settings), true);
   assert.equal(largeManualChange(undefined, settings), false);
 });
+
+test('Nachgetragene ältere Fütterung: letzter Zuschlag und Regelung richten sich nach der Fütterungszeit', () => {
+  const f20 = feeding(20, 0.06);
+  const f21 = feeding(21, 0.05, { payload: { trough: rest(f20, 0) } });
+  const late = feeding(18, 0.02);
+  const events = [f20, f21, late];
+  assert.equal(lastFeedingAllowance(events, 'g-lakt'), 0.05);
+  const input = { groupId: 'g-lakt', target: 0.06, settings };
+  assert.deepEqual(adjustedAllowance(events, input), adjustedAllowance([late, f20, f21], input));
+});

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.100.1', date: '2026-12-22', items: [
+    'Korrigiert: Wurde eine ältere Fütterung nachgetragen, hielt die App sie für die letzte. Die Frage nach Futterresten und der Zuschlag nach Resten richten sich jetzt nach dem Zeitpunkt der Fütterung, nicht nach dem Eintragen.',
+  ] },
   { version: '0.100.0', date: '2026-12-21', items: [
     'IOFC-Karte: neue Zeile „IOFC Zukauf“ – Milcherlös minus nur das zugekaufte Futter. Dafür beim Futtermittel „Selbst erzeugt“ ankreuzen (Stammdaten → Futtermittel); gilt auch für frühere Fütterungen. Ohne Häkchen zählt ein Futtermittel als Zukauf.',
   ] },

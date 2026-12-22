@@ -234,9 +234,11 @@ export function resolveFeedings(events) {
 }
 
 /**
- * Gültige, nicht stornierte Fütterungen (für Lager und Auswertungen).
+ * Gültige, nicht stornierte Fütterungen (für Lager und Auswertungen), nach Fütterungszeit, älteste zuerst. Die Ereignisse
+ * selbst stehen in der Reihenfolge der Erfassung; eine nachgetragene Fütterung gehört aber an ihren Zeitpunkt.
  * @param {OmrEvent[]} events
  */
 export function effectiveFeedings(events) {
-  return resolveFeedings(events).filter((f) => !f.voided);
+  return resolveFeedings(events).filter((f) => !f.voided)
+    .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
 }
