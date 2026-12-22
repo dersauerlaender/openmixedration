@@ -144,7 +144,7 @@ import { renderChangelogTile, renderChangelog, markChangelogSeen } from './chang
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { rememberMore, openStorageKeys, actionBar } from './form.js';
 import { HOME_TILES, arrangeButton, moveTile, renderArrange, renderTiles, stockTiles, toggleTile } from './tiles.js';
-import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage } from './usage-log.js';
+import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage, viewKeyOf } from './usage-log.js';
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
@@ -2603,7 +2603,7 @@ function fabActions() {
 
 /** Geöffnete Erklärungen je Ansicht und Position (bleiben beim Neuzeichnen offen) */
 const helpOpen = new Set();
-const helpKey = () => state.view?.kind ?? (state.active ? 'loading' : `tab:${state.tab}:${state.historyMode ?? ''}`);
+const helpKey = () => viewKeyOf(state);
 
 /**
  * Wo das „?“ zu einer Erklärung hingehört: an die Beschriftung des Felds bzw. an die Überschrift direkt davor.

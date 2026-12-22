@@ -12,6 +12,12 @@ export const USAGE_MAX_ENTRIES = 50_000;
 const SAFE_DATA = ['mode', 'tab', 'view', 'kind', 'step'];
 
 /**
+ * Schlüssel der gezeigten Ansicht. Nur der Reiter „Verlauf“ hat eigene Bereiche (Fütterungen, Auswertung, Analyse, Protokoll).
+ * @param {{view?:{kind:string}|null, active?:any, tab:string, historyMode?:string}} s
+ */
+export const viewKeyOf = (s) => s.view?.kind ?? (s.active ? 'loading' : s.tab === 'history' ? `tab:history:${s.historyMode ?? ''}` : `tab:${s.tab}`);
+
+/**
  * Eintrag für einen Tipp. Nur die Aktion und sichere Navigationsangaben, kein Text des Knopfs (könnte Namen enthalten).
  * @param {{action?:string, data?:Record<string,string|undefined>, tag:string, x:number, y:number, vw:number, vh:number, scrolled:boolean, fixed:boolean}} t
  * @param {{view:string, session:string, at:number}} ctx

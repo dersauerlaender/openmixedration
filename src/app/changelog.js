@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.102.1', date: '2026-12-22', items: [
+    'Nutzungsprotokoll: „Lager“ und „Füttern“ tragen nicht mehr zusätzlich den zuletzt gewählten Bereich des Verlaufs im Namen. Das betrifft nur die Auswertung des Protokolls.',
+  ] },
   { version: '0.102.0', date: '2026-12-22', items: [
     'Startseite und Lager selbst einrichten: Ganz unten auf der Seite „Kacheln anordnen“ antippen, dann Kacheln verschieben oder ausblenden, im Lager auch jeden Lagerort einzeln. Gilt nur auf diesem Gerät und lässt sich auf den Standard zurücksetzen. Warnungen und Hinweise stehen immer oben, „Füttern“ bleibt immer sichtbar.',
   ] },

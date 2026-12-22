@@ -1,7 +1,7 @@
 // Nutzungsprotokoll: Einträge enthalten nie eingegebene Werte, IDs oder Namen; Exportformat mit Version
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tapEntry, inputEntry, viewEntry, usageExport, USAGE_FORMAT, USAGE_FORMAT_VERSION } from '../src/app/usage-log.js';
+import { tapEntry, inputEntry, viewEntry, usageExport, USAGE_FORMAT, USAGE_FORMAT_VERSION, viewKeyOf } from '../src/app/usage-log.js';
 
 const ctx = { view: 'trough', session: 's1', at: 1000 };
 
@@ -30,4 +30,11 @@ test('Export: eigenes Format mit Version', () => {
   assert.equal(f.format, USAGE_FORMAT);
   assert.equal(f.formatVersion, USAGE_FORMAT_VERSION);
   assert.equal(f.entryCount, 1);
+});
+
+test('Ansichts-Schlüssel: der Bereich des Verlaufs steht nur beim Verlauf', () => {
+  assert.equal(viewKeyOf({ view: null, active: null, tab: 'stock', historyMode: 'journal' }), 'tab:stock');
+  assert.equal(viewKeyOf({ view: null, active: null, tab: 'history', historyMode: 'journal' }), 'tab:history:journal');
+  assert.equal(viewKeyOf({ view: null, active: {}, tab: 'feed' }), 'loading');
+  assert.equal(viewKeyOf({ view: { kind: 'bales' }, active: {}, tab: 'feed' }), 'bales');
 });
