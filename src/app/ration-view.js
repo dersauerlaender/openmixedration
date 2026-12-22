@@ -102,16 +102,43 @@ function renderCoGroupFields(draft, groups, master) {
     <p class="muted small help-text">Diese Gruppen bekommen einen Teil derselben Mischung. Gespeichert wird je Tier in TM; ändert sich der TS-Gehalt, passt sich die FM-Menge an. Beim Start lassen sie sich mitfüttern, jede mit eigener Tierzahl und eigenem Restfutter. Der Zuschlag hier ist das Ziel; beim Start gilt der zuletzt gefütterte, außer er wird nach Resten angepasst.</p></div>`;
 }
 
-/**
- * @param {Ration} draft
- * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string}} info
- */
-export function renderRationForm(draft, info) {
-  const { master } = info;
-  const feeds = activeEntities(master.feed, { includeArchived: true }).filter((f) => !f.archived || draft.items.some((i) => i.kind === 'feed' && i.feedId === f.id));
-  const groups = activeEntities(master.feedGroup);
-  const group = master.feedGroup[draft.groupId];
+/** Art der Ration: Mischration oder Ballen frei @param {Ration} draft */
+export function rationModeSwitch(draft) {
+  const bales = /** @type {any} */ (draft).mode === 'bales';
+  return `<div class="segmented">
+      <button data-action="ration-mode" data-value="mix" class="${bales ? '' : 'on'}">Mischration</button>
+      <button data-action="ration-mode" data-value="bales" class="${bales ? 'on' : ''}">Ballen frei</button></div>`;
+}
 
+/** Name, Gruppe und Start @param {Ration} draft @param {MasterData} master */
+export function rationBaseFields(draft, master) {
+  const groups = activeEntities(master.feedGroup);
+  return `        <label class="input"><span class="label">Name</span>
+          <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
+        <div class="two">
+          <label class="input"><span class="label">Gruppe</span>
+            <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+          <label class="input"><span class="label">Gültig ab</span>
+            <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
+        </div>`;
+}
+
+/** Restfutter-Zuschlag und Stunden je Fütterung @param {Ration} draft */
+export function rationDurationFields(draft) {
+  return `        <div class="two">
+          <label class="input"><span class="label">Restfutter-Zuschlag</span>
+            <span class="with-unit"><input data-bind="refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(draft.refusalAllowance * 100)}"> %</span></label>
+          <label class="input"><span class="label">Fütterung für</span>
+            <span class="with-unit"><input data-bind="defaultIntervalHours" data-type="number" type="text" inputmode="decimal" value="${num(draft.defaultIntervalHours ?? 24)}"> h</span></label>
+        </div>
+        <label class="check small"><input type="checkbox" data-bind="adjustAllowance" data-type="check" data-rerender ${draft.adjustAllowance ? 'checked' : ''}> Zuschlag nach Resten anpassen</label>
+        ${draft.adjustAllowance ? '<p class="muted small">Der Zuschlag oben ist das Ziel. Beim Start passt die App ihn an die Reste der letzten Fütterungen an; die Ration ändert sich nicht.</p>' : ''}`;
+}
+
+/** Positionen mit Menge und Bezug @param {Ration} draft @param {MasterData} master */
+export function rationItemFields(draft, master) {
+  const feeds = activeEntities(master.feed, { includeArchived: true }).filter((f) => !f.archived || draft.items.some((i) => i.kind === 'feed' && i.feedId === f.id));
+  const group = master.feedGroup[draft.groupId];
   const items = draft.items.map((item, i) => {
     if (item.kind === 'category') return renderCategoryItem(item, i, master, group);
     if (item.kind !== 'feed') {
@@ -133,7 +160,15 @@ export function renderRationForm(draft, info) {
         ${refNote}
       </div>`;
   });
+  return `      <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
+      ${feeds.length ? `<div class="row"><button class="secondary" data-action="ration-add-item">+ Futtermittel</button>
+        ${activeEntities(master.feedCategory).length ? '<button class="secondary" data-action="ration-add-category">+ Kategorie</button>' : ''}</div>
+        ${activeEntities(master.feedCategory).length ? '' : '<p class="muted small">Für Kategorie-Positionen (z. B. Grassilage frei aus mehreren Silos) zuerst unter Stammdaten Kategorien anlegen und den Futtermitteln zuordnen.</p>'}`
+        : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}`;
+}
 
+/** Beladereihenfolge mit Anweisungen und Zeiten @param {Ration} draft @param {MasterData} master */
+export function rationSequenceFields(draft, master) {
   const loadCount = new Map();
   for (const s of draft.sequence.steps) if (s.kind === 'load') loadCount.set(s.itemId, (loadCount.get(s.itemId) ?? 0) + 1);
   const itemLabel = (itemId) => {
@@ -180,18 +215,40 @@ export function renderRationForm(draft, info) {
     const kind = step.kind === 'load' ? '' : step.kind === 'instruction' ? 'Anweisung' : 'Zeit';
     return `<li class="seq-step"><div class="seq-head"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${tools}</div>${body}</li>`;
   });
+  return `      <ol class="sequence">${steps.join('')}</ol>
+      <div class="row">
+        <button class="secondary" data-action="ration-add-step" data-kind="instruction">+ Anweisung</button>
+        <button class="secondary" data-action="ration-add-step" data-kind="timer">+ Zeit</button>
+      </div>
+      <p class="muted small help-text">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p>`;
+}
+
+/** Mitgefütterte Gruppen und ausgeschlossene Chargen, eingeklappt @param {Ration} draft @param {MasterData} master @param {any[]} batches */
+export function rationMoreFields(draft, master, batches) {
+  const groups = activeEntities(master.feedGroup);
+  const co = /** @type {any} */ (draft).mode !== 'bales' && groups.length > 1 ? renderCoGroupFields(draft, groups, master) : '';
+  return rationMore(draft, `${co}${renderExclusions(draft, batches)}`);
+}
+
+/** Erlaubte Ballen @param {Ration} draft @param {MasterData} master */
+export const rationBaleFields = (draft, master) => renderBaleFeeds(/** @type {any} */ (draft).baleFeeds ?? [], master);
+
+/**
+ * @param {Ration} draft
+ * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string}} info
+ */
+export function renderRationForm(draft, info) {
+  const { master } = info;
+  const group = master.feedGroup[draft.groupId];
 
   const bales = /** @type {any} */ (draft).mode === 'bales';
-  const modeSwitch = `<div class="segmented">
-      <button data-action="ration-mode" data-value="mix" class="${bales ? '' : 'on'}">Mischration</button>
-      <button data-action="ration-mode" data-value="bales" class="${bales ? 'on' : ''}">Ballen frei</button></div>`;
   const head = `
     <section class="card ration-form">
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${/** @type {any} */ (draft).virtual ? '<p class="message small">Übernommen aus der früheren Einstellung „Ballen nach Bedarf“ der Gruppe. Mit dem Speichern wird daraus eine eigene Ration.</p>' : ''}
       ${problemList(info.problems)}
-      ${modeSwitch}`;
+      ${rationModeSwitch(draft)}`;
   const footer = `
       ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
       ${info.isNew || /** @type {any} */ (draft).virtual ? '' : rationPageActions(draft)}
@@ -199,18 +256,11 @@ export function renderRationForm(draft, info) {
   if (bales) {
     return `${head}
       <div class="form">
-        <label class="input"><span class="label">Name</span>
-          <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
-        <div class="two">
-          <label class="input"><span class="label">Gruppe</span>
-            <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
-          <label class="input"><span class="label">Gültig ab</span>
-            <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
-        </div>
+${rationBaseFields(draft, master)}
       </div>
       <h3>Ballen für diese Gruppe</h3>
-      ${renderBaleFeeds(/** @type {any} */ (draft).baleFeeds ?? [], master)}
-      ${rationMore(draft, renderExclusions(draft, info.batches ?? []))}
+      ${rationBaleFields(draft, master)}
+      ${rationMoreFields(draft, master, info.batches ?? [])}
       <p class="muted small help-text">Beim Vorlegen werden nur Ballen dieser Futtermittel bzw. Kategorien angeboten, ohne die ausgeschlossenen Chargen. Wie lange die Ballen reichen, ergibt sich aus der nächsten Vorlage.</p>
       ${footer}`;
   }
@@ -219,47 +269,24 @@ export function renderRationForm(draft, info) {
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${problemList(info.problems)}
-      ${modeSwitch}
+      ${rationModeSwitch(draft)}
       <div class="form">
-        <label class="input"><span class="label">Name</span>
-          <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
-        <div class="two">
-          <label class="input"><span class="label">Gruppe</span>
-            <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
-          <label class="input"><span class="label">Gültig ab</span>
-            <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
-        </div>
-        <div class="two">
-          <label class="input"><span class="label">Restfutter-Zuschlag</span>
-            <span class="with-unit"><input data-bind="refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(draft.refusalAllowance * 100)}"> %</span></label>
-          <label class="input"><span class="label">Fütterung für</span>
-            <span class="with-unit"><input data-bind="defaultIntervalHours" data-type="number" type="text" inputmode="decimal" value="${num(draft.defaultIntervalHours ?? 24)}"> h</span></label>
-        </div>
-        <label class="check small"><input type="checkbox" data-bind="adjustAllowance" data-type="check" data-rerender ${draft.adjustAllowance ? 'checked' : ''}> Zuschlag nach Resten anpassen</label>
-        ${draft.adjustAllowance ? '<p class="muted small">Der Zuschlag oben ist das Ziel. Beim Start passt die App ihn an die Reste der letzten Fütterungen an; die Ration ändert sich nicht.</p>' : ''}
+${rationBaseFields(draft, master)}
+${rationDurationFields(draft)}
       </div>
 
       <h3>Futtermittel</h3>
-      <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
-      ${feeds.length ? `<div class="row"><button class="secondary" data-action="ration-add-item">+ Futtermittel</button>
-        ${activeEntities(master.feedCategory).length ? '<button class="secondary" data-action="ration-add-category">+ Kategorie</button>' : ''}</div>
-        ${activeEntities(master.feedCategory).length ? '' : '<p class="muted small">Für Kategorie-Positionen (z. B. Grassilage frei aus mehreren Silos) zuerst unter Stammdaten Kategorien anlegen und den Futtermitteln zuordnen.</p>'}`
-        : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}
+${rationItemFields(draft, master)}
 
       <h3>Beladereihenfolge</h3>
-      <ol class="sequence">${steps.join('')}</ol>
-      <div class="row">
-        <button class="secondary" data-action="ration-add-step" data-kind="instruction">+ Anweisung</button>
-        <button class="secondary" data-action="ration-add-step" data-kind="timer">+ Zeit</button>
-      </div>
-      <p class="muted small help-text">„Aufteilen“ lädt ein Futtermittel in mehreren Schritten, z. B. erst 500–700 kg, später den Rest. „Fehlbeladung ausgleichen“: Liegt dieser Schritt außerhalb der Toleranz, bietet die App an, die folgenden Futtermittel im gleichen Verhältnis anzupassen (nur bei fester Menge, nicht beim letzten Ladeschritt).</p>
+${rationSequenceFields(draft, master)}
 
       <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
       <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>
       <div id="ration-preview">${renderRationPreview(draft, master)}</div>
 
       ${renderRationExtras(draft, master)}
-      ${rationMore(draft, `${groups.length > 1 ? renderCoGroupFields(draft, groups, master) : ''}${renderExclusions(draft, info.batches ?? [])}`)}
+      ${rationMoreFields(draft, master, info.batches ?? [])}
 
       ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : rationPageActions(draft)}

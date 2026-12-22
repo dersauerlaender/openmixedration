@@ -38,39 +38,42 @@ function checkAmount(spec, what) {
   return null;
 }
 
+/** @typedef {'base'|'items'|'sequence'|'duration'|'extras'|'bales'} RationSection Abschnitt der Ration, zu dem eine Meldung gehört */
+
 /**
- * Prüft eine Ration vor dem Speichern. Leere Liste = in Ordnung.
+ * Prüft eine Ration vor dem Speichern, je Meldung mit dem Abschnitt, in dem man sie behebt. Leere Liste = in Ordnung.
  * Die Meldungen nennen Futtermittel und Schrittnummern, damit man sie in der Oberfläche zuordnen kann.
  * @param {Ration} ration
  * @param {Record<string, Feed>} feedsById
  * @param {Record<string, {id:string, name:string}>} groupsById
  * @param {Record<string, any>} [categoriesById] für Ballen-Rationen mit Kategorien
- * @returns {string[]}
+ * @returns {{section:RationSection, text:string}[]}
  */
-export function validateRation(ration, feedsById, groupsById, categoriesById = {}) {
-  /** @type {string[]} */
+export function rationProblems(ration, feedsById, groupsById, categoriesById = {}) {
+  /** @type {{section:RationSection, text:string}[]} */
   const problems = [];
-  if (typeof ration.name !== 'string' || !ration.name.trim()) problems.push('Bitte einen Namen eingeben.');
+  const add = (/** @type {RationSection} */ section, /** @type {string} */ text) => { problems.push({ section, text }); };
+  if (typeof ration.name !== 'string' || !ration.name.trim()) add('base', 'Bitte einen Namen eingeben.');
   const groupIds = rationGroupIds(ration);
-  if (!groupIds.length || groupIds.some((g) => !groupsById[g])) problems.push('Bitte die Gruppe(n) auswählen.');
+  if (!groupIds.length || groupIds.some((g) => !groupsById[g])) add(ration.groupId && groupsById[ration.groupId] ? 'extras' : 'base', 'Bitte die Gruppe(n) auswählen.');
   for (const g of /** @type {any} */ (ration).coGroups ?? []) {
-    if (g.groupId === ration.groupId) problems.push('Die Hauptgruppe kann nicht zusätzlich mitgefüttert werden.');
-    else if (groupsById[g.groupId] && !(g.dmKgPerAnimal > 0)) problems.push(`${groupsById[g.groupId].name}: Bitte die Menge der Mischung je Tag angeben.`);
+    if (g.groupId === ration.groupId) add('extras', 'Die Hauptgruppe kann nicht zusätzlich mitgefüttert werden.');
+    else if (groupsById[g.groupId] && !(g.dmKgPerAnimal > 0)) add('extras', `${groupsById[g.groupId].name}: Bitte die Menge der Mischung je Tag angeben.`);
     if (groupsById[g.groupId] && g.refusalAllowance !== undefined && !(g.refusalAllowance >= 0 && g.refusalAllowance < 1)) {
-      problems.push(`${groupsById[g.groupId].name}: Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.`);
+      add('extras', `${groupsById[g.groupId].name}: Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.`);
     }
   }
-  if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) problems.push('Bitte ein Datum für „Gültig ab“ eingeben.');
+  if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) add('base', 'Bitte ein Datum für „Gültig ab“ eingeben.');
   // Ballen frei: keine Positionen und keine Beladung, nur erlaubte Futtermittel bzw. Kategorien
-  if (isBaleRation(ration)) return [...problems, ...validateBaleFeeds(ration, feedsById, categoriesById)];
+  if (isBaleRation(ration)) return [...problems, ...validateBaleFeeds(ration, feedsById, categoriesById).map((text) => ({ section: /** @type {const} */ ('bales'), text }))];
   if (!(typeof ration.refusalAllowance === 'number' && ration.refusalAllowance >= 0 && ration.refusalAllowance < 1)) {
-    problems.push('Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.');
+    add('duration', 'Der Restfutter-Zuschlag muss zwischen 0 und 100 % liegen.');
   }
   if (ration.defaultIntervalHours !== undefined && !(positive(ration.defaultIntervalHours) && ration.defaultIntervalHours <= 240)) {
-    problems.push('Die Stunden bis zur nächsten Fütterung müssen zwischen 0 und 240 liegen.');
+    add('duration', 'Die Stunden bis zur nächsten Fütterung müssen zwischen 0 und 240 liegen.');
   }
   if (!ration.items.length) {
-    problems.push('Die Ration braucht mindestens ein Futtermittel.');
+    add('items', 'Die Ration braucht mindestens ein Futtermittel.');
     return problems;
   }
 
@@ -78,19 +81,19 @@ export function validateRation(ration, feedsById, groupsById, categoriesById = {
   let itemsOk = true;
   for (const item of ration.items) {
     if (item.kind === 'feed') {
-      if (!feedsById[item.feedId]) { problems.push('Bitte für jede Position ein Futtermittel auswählen.'); itemsOk = false; continue; }
+      if (!feedsById[item.feedId]) { add('items', 'Bitte für jede Position ein Futtermittel auswählen.'); itemsOk = false; continue; }
       const p = checkAmount(item.amount, 'Menge');
-      if (p) { problems.push(`${itemName(item, feedsById)}: ${p}.`); itemsOk = false; }
+      if (p) { add('items', `${itemName(item, feedsById)}: ${p}.`); itemsOk = false; }
     } else if (item.kind === 'category') {
       const p = checkAmount(item.target, 'Ziel');
-      if (p) { problems.push(`Kategorie-Position: ${p}.`); itemsOk = false; continue; }
-      if (item.feeds.some((f) => !feedsById[f.feedId])) { problems.push('Kategorie-Position: unbekanntes Futtermittel.'); itemsOk = false; continue; }
+      if (p) { add('items', `Kategorie-Position: ${p}.`); itemsOk = false; continue; }
+      if (item.feeds.some((f) => !feedsById[f.feedId])) { add('items', 'Kategorie-Position: unbekanntes Futtermittel.'); itemsOk = false; continue; }
       try {
         const r = validateCategoryItem(item, feedsById);
-        r.errors.forEach((e) => problems.push(`Kategorie-Position: ${e}.`));
+        r.errors.forEach((e) => add('items', `Kategorie-Position: ${e}.`));
         if (!r.valid) itemsOk = false;
       } catch (err) {
-        problems.push(`Kategorie-Position: ${err instanceof Error ? err.message : err}.`);
+        add('items', `Kategorie-Position: ${err instanceof Error ? err.message : err}.`);
         itemsOk = false;
       }
     }
@@ -102,29 +105,29 @@ export function validateRation(ration, feedsById, groupsById, categoriesById = {
   const stepNumbers = new Map();
   ration.sequence.steps.forEach((step, index) => {
     const no = index + 1;
-    if (step.kind === 'instruction' && !step.text?.trim()) problems.push(`Schritt ${no}: Anweisung ohne Text.`);
-    if (/** @type {any} */ (step).compensate && !canCompensateAt(ration, step.id)) problems.push(`Schritt ${no}: Ausgleich einer Fehlbeladung geht nur bei fester Menge eines Futtermittels und nicht beim letzten Ladeschritt.`);
+    if (step.kind === 'instruction' && !step.text?.trim()) add('sequence', `Schritt ${no}: Anweisung ohne Text.`);
+    if (/** @type {any} */ (step).compensate && !canCompensateAt(ration, step.id)) add('sequence', `Schritt ${no}: Ausgleich einer Fehlbeladung geht nur bei fester Menge eines Futtermittels und nicht beim letzten Ladeschritt.`);
     if (step.kind === 'timer') {
-      if (!step.label?.trim()) problems.push(`Schritt ${no}: Zeitschritt ohne Bezeichnung.`);
-      if (!positive(step.targetSeconds)) problems.push(`Schritt ${no}: Dauer muss größer als 0 sein.`);
+      if (!step.label?.trim()) add('sequence', `Schritt ${no}: Zeitschritt ohne Bezeichnung.`);
+      if (!positive(step.targetSeconds)) add('sequence', `Schritt ${no}: Dauer muss größer als 0 sein.`);
     }
     if (step.kind !== 'load') return;
-    if (!itemsById.has(step.itemId)) { problems.push(`Schritt ${no}: gehört zu keiner Position.`); return; }
+    if (!itemsById.has(step.itemId)) { add('sequence', `Schritt ${no}: gehört zu keiner Position.`); return; }
     stepNumbers.set(step.itemId, [...(stepNumbers.get(step.itemId) ?? []), no]);
   });
   for (const item of ration.items) {
     if (item.kind === 'ration') continue;
     const name = itemName(item, feedsById);
     const numbers = stepNumbers.get(item.id) ?? [];
-    if (!numbers.length) { problems.push(`${name} hat keinen Ladeschritt.`); continue; }
+    if (!numbers.length) { add('sequence', `${name} hat keinen Ladeschritt.`); continue; }
     numbers.forEach((no, i) => {
       const q = /** @type {import('./types.js').LoadLoadStep} */ (ration.sequence.steps[no - 1]).quantity;
       const label = `Schritt ${no} (${name})`;
-      if (q.type === 'remainder' && (i !== numbers.length - 1 || numbers.length < 2)) problems.push(`${label}: „Rest“ geht nur als letzter von mehreren Schritten.`);
-      if (q.type === 'fixed' && q.fmKg === undefined && numbers.length > 1) problems.push(`${label}: Die Position ist aufgeteilt, bitte eine Menge oder einen Bereich angeben.`);
-      if (q.type === 'fixed' && q.fmKg !== undefined && !positive(q.fmKg)) problems.push(`${label}: Menge muss größer als 0 sein.`);
+      if (q.type === 'remainder' && (i !== numbers.length - 1 || numbers.length < 2)) add('sequence', `${label}: „Rest“ geht nur als letzter von mehreren Schritten.`);
+      if (q.type === 'fixed' && q.fmKg === undefined && numbers.length > 1) add('sequence', `${label}: Die Position ist aufgeteilt, bitte eine Menge oder einen Bereich angeben.`);
+      if (q.type === 'fixed' && q.fmKg !== undefined && !positive(q.fmKg)) add('sequence', `${label}: Menge muss größer als 0 sein.`);
       if (q.type === 'range' && !(Number.isFinite(q.minFmKg) && Number.isFinite(q.maxFmKg) && q.minFmKg >= 0 && q.maxFmKg > 0 && q.maxFmKg >= q.minFmKg)) {
-        problems.push(`${label}: Bereich bitte mit „von“ kleiner oder gleich „bis“ angeben.`);
+        add('sequence', `${label}: Bereich bitte mit „von“ kleiner oder gleich „bis“ angeben.`);
       }
     });
   }
@@ -134,11 +137,19 @@ export function validateRation(ration, feedsById, groupsById, categoriesById = {
     try {
       feedingTargets(ration, feedsById, { animalCount: 1 });
     } catch (err) {
-      problems.push(`Die Ration lässt sich nicht berechnen: ${err instanceof Error ? err.message : err}`);
+      // Bei ungültigem Zuschlag liegt es daran, nicht an den Futtermitteln
+      add(problems.some((p) => p.section === 'duration') ? 'duration' : 'items', `Die Ration lässt sich nicht berechnen: ${err instanceof Error ? err.message : err}`);
     }
   }
   return problems;
 }
+
+/**
+ * Meldungen ohne Abschnitt, siehe rationProblems.
+ * @param {Ration} ration @param {Record<string, Feed>} feedsById @param {Record<string, {id:string, name:string}>} groupsById @param {Record<string, any>} [categoriesById]
+ * @returns {string[]}
+ */
+export const validateRation = (ration, feedsById, groupsById, categoriesById = {}) => rationProblems(ration, feedsById, groupsById, categoriesById).map((p) => p.text);
 
 /** @param {Ration} ration @param {LoadStep[]} steps @returns {Ration} */
 const withSteps = (ration, steps) => ({ ...structuredClone(ration), sequence: { ...structuredClone(ration.sequence), steps } });

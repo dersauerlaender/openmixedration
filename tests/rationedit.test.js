@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateRation, syncSequence, splitStep, moveStep, removeStep, copyRation, feedingTargets } from '../src/core/index.js';
+import { rationProblems, validateRation, syncSequence, splitStep, moveStep, removeStep, copyRation, feedingTargets } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferRation } from './fixtures.js';
 
 const groups = { 'g-lakt': { id: 'g-lakt', name: 'Laktierende', animalCount: 60 }, 'g-rinder': { id: 'g-rinder', name: 'Rinder', animalCount: 30 } };
@@ -121,4 +121,21 @@ test('copyRation übernimmt Positionen und Reihenfolge mit neuer ID, Name und St
   // gleiche Zielmengen
   const t = (x) => feedingTargets(x, feeds, { animalCount: 60 }).totalFmKg;
   assert.equal(t(copyRation(lactatingRation(), { id: 'x', name: 'x', validFrom: '2026-12-01' })), t(lactatingRation()));
+});
+
+test('Jede Meldung nennt den Abschnitt der Ration, in dem man sie behebt', () => {
+  const at = (r) => rationProblems(r, feeds, groups).map((p) => p.section);
+  const r = lactatingRation();
+  assert.deepEqual(at(r), []);
+  assert.deepEqual(at({ ...r, name: ' ', validFrom: '' }), ['base', 'base']);
+  assert.deepEqual([...new Set(at({ ...r, refusalAllowance: NaN, defaultIntervalHours: 0 }))], ['duration']);
+  assert.deepEqual(at({ ...r, items: [], sequence: { ...r.sequence, steps: [] } }), ['items']);
+  const step = structuredClone(r);
+  step.sequence.steps.push({ kind: 'instruction', id: 'x', text: '' });
+  assert.deepEqual(at(step), ['sequence']);
+  // Mitgefütterte Gruppe ohne Menge: Hauptgruppe ist in Ordnung, also „Zusätzlich“
+  const other = Object.keys(groups).find((g) => g !== r.groupId);
+  assert.deepEqual(at({ ...r, coGroups: [{ groupId: other, canFeedAlone: false }] }), ['extras']);
+  assert.deepEqual(at({ ...r, coGroups: [{ groupId: 'weg', dmKgPerAnimal: 1, canFeedAlone: false }] }), ['extras']);
+  assert.deepEqual(rationProblems({ ...r, name: '' }, feeds, groups).map((p) => p.text), validateRation({ ...r, name: '' }, feeds, groups));
 });
