@@ -78,3 +78,17 @@ test('summarizeImport zählt neue Einträge nach Art und Gerät', () => {
   assert.deepEqual(s.byKind, { feeding: 3, stock: 2, masterData: 1, other: 0 });
   assert.deepEqual(s.byDevice, { pc: 5, handy2: 1 });
 });
+
+test('Zurück auf den alten Wert und Tage später auf dem anderen Gerät geändert ist kein Konflikt', () => {
+  const at = (dm) => ({ ...gras, dmFraction: dm });
+  const base = change('feed', undefined, at(0.29), 0, 'handy');
+  const rain = change('feed', at(0.29), at(0.28), 5, 'handy');
+  const back = change('feed', at(0.28), at(0.29), 10, 'handy');
+  const onPc = change('feed', at(0.29), at(0.27), 20, 'pc'); // hat alles davor gesehen
+  assert.deepEqual(masterDataConflicts([base, rain, back, onPc]), []);
+  // Danach wirklich gleichzeitig: nur die Änderungen dieser Runde stehen im Konflikt
+  const late = change('feed', at(0.29), at(0.3), 25, 'handy'); // kannte die Änderung am PC nicht
+  const [c, ...more] = masterDataConflicts([base, rain, back, onPc, late]);
+  assert.equal(more.length, 0);
+  assert.deepEqual(c.changes.map((x) => [x.deviceId, x.to]), [['pc', 0.27], ['handy', 0.3]]);
+});

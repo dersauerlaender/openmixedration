@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.100.3', date: '2026-12-22', items: [
+    'Abgleich mehrerer Geräte: Kein falscher Konflikt mehr, wenn ein Wert geändert, wieder zurückgestellt und später auf einem anderen Gerät neu geändert wird (z. B. TS 29 → 28 → 29 %, dann 27 %).',
+  ] },
   { version: '0.100.2', date: '2026-12-22', items: [
     'Startseite, Lager und Auswertung rechnen deutlich schneller. Das macht sich vor allem bemerkbar, wenn sich über Monate viele Fütterungen ansammeln.',
   ] },

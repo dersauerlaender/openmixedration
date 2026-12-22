@@ -878,7 +878,8 @@ Empfangen nennt, was von welchem Gerät neu ist.
 **Konflikte bei Stammdaten:** Ändern zwei Geräte dasselbe Feld vom selben Ausgangswert aus auf verschiedene Werte,
 ist das ein Konflikt. Es gilt die zuletzt erfasste Änderung; die App meldet den Konflikt, bis jemand ihn bestätigt
 oder den anderen Wert wählt (Ereignis `masterdata.conflictResolved`, wird mit abgeglichen). Nacheinander
-gemachte Änderungen und Änderungen verschiedener Felder sind kein Konflikt.
+gemachte Änderungen und Änderungen verschiedener Felder sind kein Konflikt. Als nacheinander gilt eine Änderung, deren
+Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früher schon einmal hatte (Stand 22.12.2026).
 
 **Sync-Ziele** (alle mit demselben versionierten, optional verschlüsselten Format; niemand wird gebunden):
 

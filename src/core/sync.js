@@ -22,26 +22,38 @@ import { projectMasterData } from './masterdata.js';
 /**
  * Offene Konflikte bei Stammdaten. Konflikt = mindestens zwei Änderungen desselben Felds von verschiedenen
  * Geräten mit demselben Ausgangswert (sie kannten sich also nicht) und verschiedenen neuen Werten.
+ * Eine Änderung, die an den zuletzt erfassten Wert anschließt, ist nacheinander gemacht (z. B. 29 → 28 → 29, dann 27 %).
  * @param {OmrEvent[]} events
  * @returns {FieldConflict[]}
  */
 export function masterDataConflicts(events) {
   const resolved = new Set(events.filter((e) => e.type === 'masterdata.conflictResolved').flatMap((e) => e.payload.eventIds ?? []));
-  /** @type {Map<string, {eventId:string, deviceId:string, recordedAt:string, entity:string, entityId:string, field:string, from:any, to:any}[]>} */
-  const groups = new Map();
+  /** @typedef {{eventId:string, deviceId:string, recordedAt:string, entity:string, entityId:string, field:string, from:any, to:any}} Change */
+  /** Änderungen vom selben Ausgangswert aus, die sich nicht kannten @type {Change[][]} */
+  const groups = [];
+  /** Jüngste Gruppe je Feld und Ausgangswert @type {Map<string, Change[]>} */
+  const open = new Map();
+  /** Zuletzt erfasster Wert je Feld @type {Map<string, string>} */
+  const latest = new Map();
   const sorted = events.filter((e) => e.type === 'masterdata.changed')
     .sort((a, b) => (a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : 1));
   for (const e of sorted) {
     const { entity, entityId, changes } = e.payload;
     for (const c of changes) {
-      const key = `${entity}|${entityId}|${c.field}|${stableStringify(c.from ?? null)}`;
-      groups.set(key, [...(groups.get(key) ?? []), { eventId: e.id, deviceId: e.deviceId, recordedAt: e.recordedAt, entity, entityId, field: c.field, from: c.from, to: c.to }]);
+      const field = `${entity}|${entityId}|${c.field}`;
+      const from = stableStringify(c.from ?? null);
+      const key = `${field}|${from}`;
+      // Schließt die Änderung an den zuletzt erfassten Wert an, kannte sie ihn: neue Gruppe
+      let list = latest.get(field) === from ? undefined : open.get(key);
+      if (!list) { list = []; groups.push(list); open.set(key, list); }
+      list.push({ eventId: e.id, deviceId: e.deviceId, recordedAt: e.recordedAt, entity, entityId, field: c.field, from: c.from, to: c.to });
+      latest.set(field, stableStringify(c.to ?? null));
     }
   }
   const master = /** @type {any} */ (projectMasterData(events));
   /** @type {FieldConflict[]} */
   const conflicts = [];
-  for (const list of groups.values()) {
+  for (const list of groups) {
     const devices = new Set(list.map((c) => c.deviceId));
     const values = new Set(list.map((c) => stableStringify(c.to ?? null)));
     if (devices.size < 2 || values.size < 2) continue;
