@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.105.2', date: '2026-12-23', items: [
+    'Beladen, Einfachansicht: Ist bei einer freien Kategorie (z. B. Grassilage) zu viel geladen, steht jetzt „Zu viel“ mit der Menge da statt „erreicht“. Höchst- und Mindestmengen stehen kurz am Knopf des Futtermittels.',
+    'Beladen und Entladen, Einfachansicht: „Fehlt“ und „Laden bis“ bleiben auch auf kleineren Handys über dem Ziffernblock sichtbar, ebenso der Knopf „Komplett leer“.',
+  ] },
   { version: '0.105.1', date: '2026-12-23', items: [
     'Neue Beladung: Es gilt jetzt immer die zuletzt geänderte Tierzahl. Änderst du sie unter „Gruppen“ oder auf einem anderen Gerät, steht sie auch bei mitgefütterten Gruppen gleich richtig in der Beladung.',
   ] },

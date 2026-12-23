@@ -346,6 +346,11 @@ test('„Laden bis“ bleibt bei Überladung im Bereich und je Futtermittel das 
   const r1 = step(evaluateLoading(hs, heifers, feeds, ht), 'r1');
   close(r1.loadUntil.byFeed.ecken, before);
   close(r1.category.remainingDmKg, 0);
+  // Zu viel: Überschuss in kg FM je Futtermittel, vorher 0
+  close(r1.category.overFmByFeed.ecken, (r1.actualDmKg - r1.category.targetDmKg) / 0.28);
+  assert.ok(r1.category.overFmByFeed.ecken > 1000);
+  hs = addReading(startLoading({ scaleMode: 'cumulative' }), heifers, { id: 'q5', value: 400, at: at(), feedId: 'ecken' });
+  close(step(evaluateLoading(hs, heifers, feeds, ht), 'r1').category.overFmByFeed.ecken, 0);
 });
 
 test('„Laden bis“ bei der Additionswaage beginnt je Schritt bei 0', () => {

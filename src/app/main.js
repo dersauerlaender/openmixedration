@@ -827,7 +827,9 @@ function shortfallRow(s, isCategory, selectedFeedId) {
   let value;
   let warn = false;
   if (isCategory) {
-    value = s.category.remainingDmKg > 0 ? fmt(s.category.remainingFmByFeed[/** @type {string} */ (selectedFeedId)] ?? 0) : 'erreicht';
+    const over = s.category.overFmByFeed[/** @type {string} */ (selectedFeedId)] ?? 0;
+    if (over > 0.5) { label = 'Zu viel'; value = `+${fmt(over)}`; warn = true; }
+    else value = s.category.remainingDmKg > 0 ? fmt(s.category.remainingFmByFeed[/** @type {string} */ (selectedFeedId)] ?? 0) : 'erreicht';
   } else {
     const limit = s.target.type === 'range' ? s.target.maxFmKg : s.target.fmKg ?? 0;
     const over = s.actualFmKg - limit;
@@ -835,7 +837,7 @@ function shortfallRow(s, isCategory, selectedFeedId) {
     else if (s.target.type === 'range' && !(s.remaining.toMinFmKg > 0)) { label = 'Noch möglich'; value = fmt(s.remaining.toMaxFmKg); }
     else value = fmt(s.target.type === 'range' ? s.remaining.toMinFmKg : s.remaining.fmKg);
   }
-  return `<div class="goal shortfall ${warn ? 'warn' : ''}"><span class="label">${label}</span><span class="goal-value" style="--chars:${goalChars(value)}">${value}</span></div>`;
+  return `<div class="goal shortfall ${warn ? 'warn' : ''}" style="--label:${label.length}"><span class="label">${label}</span><span class="goal-value" style="--chars:${goalChars(value)}">${value}</span></div>`;
 }
 
 /** Name des nächsten Schritts nach dem gezeigten */
@@ -874,7 +876,7 @@ function renderLoadStep(e, s, a) {
     goal = formatReading(s.loadUntil.byFeed[/** @type {string} */ (selectedFeedId)], scaleStep());
     barHtml = bar({ ist: s.actualDmKg, soll: s.category.targetDmKg, rest: s.category.remainingDmKg, unit: 'TM' });
   } else if (s.target.type === 'range') {
-    goalLabel += ' höchstens';
+    goalLabel += simple ? ' max.' : ' höchstens';
     goal = formatReading(s.loadUntil.maxFmKg, scaleStep());
     barHtml = bar({ ist: s.actualFmKg, soll: s.target.maxFmKg, rest: s.remaining.toMinFmKg > 0 ? s.remaining.toMinFmKg : s.remaining.toMaxFmKg, min: s.target.minFmKg, max: s.target.maxFmKg, unit: 'FM' });
   } else {
@@ -884,7 +886,7 @@ function renderLoadStep(e, s, a) {
 
   const feedPicker = isCategory
     ? `<div class="segmented feeds">${item.feeds
-        .map((f) => `<button data-action="select-feed" data-feed="${f.feedId}" class="${f.feedId === selectedFeedId ? 'on' : ''}">${esc(feeds[f.feedId].name)}<small>${formatTarget(s.category.remainingFmByFeed[f.feedId], scaleStep())}</small></button>`)
+        .map((f) => `<button data-action="select-feed" data-feed="${f.feedId}" class="${f.feedId === selectedFeedId ? 'on' : ''}">${esc(feeds[f.feedId].name)}<small>${formatTarget(s.category.remainingFmByFeed[f.feedId], scaleStep())}${simple ? categoryLimitText(s, f.feedId) : ''}</small></button>`)
         .join('')}</div>`
     : '';
 
@@ -924,18 +926,18 @@ function renderLoadStep(e, s, a) {
   const body = `
     <section class="step ${simple ? 'simple' : ''}">
       <div class="step-head">
-        <span class="step-no">${simple ? `${esc(itemLabel(s.itemId, selectedFeedId))}${s.done ? ' · abgeschlossen' : ''}` : `Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}`}</span>
+        <span class="step-no">${simple ? `<span class="feed">${esc(isCategory ? itemLabel(s.itemId) : itemLabel(s.itemId, selectedFeedId))}</span>${s.done ? ' · abgeschlossen' : ''}` : `Schritt ${index}/${e.steps.length}${s.done ? ' · abgeschlossen' : ''}`}</span>
         ${simple ? '' : `<span class="step-next">${esc(nextStepText(e, s.stepId))}</span>`}
         ${simple ? dmButton : ''}
         ${viewToggle(simple)}
       </div>
-      ${simple ? nameIntro(itemLabel(s.itemId, selectedFeedId)) : `<div class="feed-row">
+      ${simple ? (isCategory || ids.length ? '' : nameIntro(itemLabel(s.itemId, selectedFeedId))) : `<div class="feed-row">
         <h2 class="feed">${esc(itemLabel(s.itemId, selectedFeedId))}</h2>
         ${dmButton}
       </div>`}
       ${feedPicker}
       ${simple ? shortfallRow(s, isCategory, selectedFeedId) : ''}
-      <div class="goal"><span class="label">${goalLabel}</span><span class="goal-value" style="--chars:${goalChars(goal)}">${goal}</span></div>
+      <div class="goal" style="--label:${goalLabel.length}"><span class="label">${goalLabel}</span><span class="goal-value" style="--chars:${goalChars(goal)}">${goal}</span></div>
       ${simple ? '' : barHtml}
       ${warning}
       ${simple ? '' : compensationBox(loadTargets(a), s.stepId)}
@@ -1020,6 +1022,12 @@ function restLine(feedId, groupId, a) {
       <option value="">automatisch: zuerst im Wagen</option>
       ${[...byPlace.entries()].map(([k, kg]) => `<option value="${esc(k)}" ${k === chosen ? 'selected' : ''}>${esc(label(k))} (${formatKg(kg)})</option>`).join('')}
     </select></label>`;
+}
+
+/** Einfachansicht: Höchst- oder Mindestmenge kurz am Auswahlknopf des Futtermittels @param {any} s @param {string} feedId */
+function categoryLimitText(s, feedId) {
+  const code = s.category.notes.find((/** @type {any} */ n) => n.feedId === feedId)?.code;
+  return code ? ` <span class="limit ${code}">${{ maxExceeded: 'über max.', maxReached: 'max. erreicht', minMissing: 'min. fehlt' }[/** @type {'maxExceeded'|'maxReached'|'minMissing'} */ (code)]}</span>` : '';
 }
 
 /** @param {any} s */

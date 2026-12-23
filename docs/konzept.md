@@ -461,6 +461,8 @@ Futtermittel. Jede Eingabe hat einen Zeitstempel und lässt sich korrigieren ode
 | mehr als 5 % über Soll | Schaufel dem nächsten Schritt zuordnen, Eingabe korrigieren oder Überladung übernehmen |
 
 Bei Kategorie-Positionen meldet die App zusätzlich erreichte Höchst- oder fehlende Mindestmengen.
+In der Einfachansicht steht das kurz am Auswahlknopf des Futtermittels; über dem Soll zeigt die große Zeile „Zu viel“ in
+kg FM des gewählten Futtermittels (Stand 23.12.2026).
 
 **Festgelegte Details der Erfassung** (Stand 28.11.2026):
 

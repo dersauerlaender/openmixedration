@@ -134,8 +134,13 @@ button.link { border: none; background: none; padding: 4px 0; min-height: 0; tex
 .step.simple .step-no { font-size: 16px; font-weight: 600; color: var(--ink); }
 .step.simple .name-intro { overflow: hidden; animation: name-intro 4s ease-in forwards; }
 @keyframes name-intro { 0%, 85% { opacity: 1; max-height: 80px; } 100% { opacity: 0; max-height: 0; margin: 0; } }
-.step.simple .goal .label { font-size: 24px; font-weight: 600; }
-.step.simple .goal-value { font-size: calc(var(--big-num) * 1.5); }
+.step.simple .goal .label { font-size: 20px; font-weight: 600; white-space: nowrap; }
+.step.simple .group-name { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.step.simple .limit { font-weight: 700; white-space: nowrap; }
+.step.simple .limit::before { content: '· '; }
+.step.simple .segmented.feeds { margin: 4px 0; }
+.step.simple .segmented.feeds button { min-height: 44px; padding: 5px 8px; text-align: left; line-height: 1.15; font-size: 15px; }
+.step.simple .last { margin-top: 4px; }
 .step.simple .goal.shortfall.warn .goal-value { color: var(--warn); }
 .step.simple .last .reading { font-size: 22px; }
 .goal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -237,9 +242,11 @@ body.with-actionbar main { padding-bottom: calc(150px + env(safe-area-inset-bott
 
 .badge { white-space: nowrap; }
 body.loading .badge { display: none; }
-@media (max-height: 720px) {
+@media (max-height: 790px) {
   :root { --dock-h: 400px; --big-num: 34px; }
   .keypad button { font-size: 26px; }
+  body.with-dock main { padding-top: 4px; }
+  .step.simple { padding-top: 6px; }
 }
 
 .totals { margin-top: 10px; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
@@ -734,7 +741,9 @@ table.summary.detail td.num { white-space: normal; overflow-wrap: anywhere; }
 /* Große Zahl beim Beladen: lange Werte schrumpfen, damit sie in die Karte passen */
 .goal { container-type: inline-size; }
 .goal-value { font-size: min(var(--big-num), calc(115cqi / var(--chars, 6))); }
-.step.simple .goal-value { font-size: min(calc(var(--big-num) * 1.5), calc(115cqi / var(--chars, 6))); }
+/* Einfachansicht: Fehlmenge am größten, „Laden bis“ darunter kleiner; Platz für die Beschriftung bleibt frei */
+.step.simple .goal-value { font-size: min(calc(var(--big-num) * 1.1), calc((100cqi - var(--label, 9) * 11.5px - 12px) / var(--chars, 6) / 0.58)); }
+.step.simple .goal.shortfall .goal-value { font-size: min(calc(var(--big-num) * 1.4), calc((100cqi - var(--label, 9) * 11.5px - 12px) / var(--chars, 6) / 0.58)); }
 
 /* ---------- Abstände: einheitlich 12–14 px zwischen Bausteinen ---------- */
 /* Filterkarten (Auswertung, Analyse): Bausteine stehen nicht mehr direkt aneinander */

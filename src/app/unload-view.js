@@ -38,18 +38,18 @@ export function renderUnload(ev, info) {
   const body = `
     <section class="step ${simple ? 'simple' : ''}">
       <div class="step-head">
-        <span class="step-no">${simple ? (g.done ? 'abgeschlossen' : '') : `Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}`}</span>
+        <span class="step-no">${simple ? `<span class="feed group-name">${esc(name(g.groupId))}</span>${g.done ? ' · abgeschlossen' : ''}` : `Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}`}</span>
         ${simple ? '' : `<span class="step-next">${next ? `Danach: ${esc(name(next.groupId))}` : 'Danach: Übersicht'}</span>`}
         <button class="link view-toggle" data-action="toggle-simple-view">${simple ? 'Details' : 'Einfach'}</button>
       </div>
-      <div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2>${simple ? '' : `<span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span>`}</div>
+      ${simple ? '' : `<div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>`}
       ${simple ? (() => {
         const over = g.unloadedFmKg - g.targetFmKg;
         return over > 0.5
-          ? `<div class="goal shortfall warn"><span class="label">Zu viel</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
-          : `<div class="goal shortfall"><span class="label">Fehlt:</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
+          ? `<div class="goal shortfall warn" style="--label:7"><span class="label">Zu viel</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
+          : `<div class="goal shortfall" style="--label:6"><span class="label">Fehlt:</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
       })() : ''}
-      <div class="goal"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), SCALE_STEP))}</div>
+      <div class="goal" style="--label:${cumulative ? 12 : 9}"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), SCALE_STEP))}</div>
       ${simple ? '' : info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
       ${!simple && !g.done && changed(g) ? `<p class="muted small">Soll angepasst (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)}): ${g.targetFmKg < g.plannedFmKg ? 'Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.' : 'Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.'}</p>` : ''}
       ${(() => {

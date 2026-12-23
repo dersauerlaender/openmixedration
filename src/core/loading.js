@@ -493,7 +493,7 @@ export function evaluateLoading(session, ration, feedsById, targets) {
     /** @type {{min:number, max:number}} */
     let bounds;
     let actualForBounds;
-    /** @type {undefined | {targetDmKg:number, remainingDmKg:number, remainingFmByFeed:Record<string, number>, notes:{feedId:string, code:'maxReached'|'maxExceeded'|'minMissing', limitDmKg:number}[]}} */
+    /** @type {undefined | {targetDmKg:number, remainingDmKg:number, remainingFmByFeed:Record<string, number>, overFmByFeed:Record<string, number>, notes:{feedId:string, code:'maxReached'|'maxExceeded'|'minMissing', limitDmKg:number}[]}} */
     let category;
     if (item?.kind === 'category') {
       const targetDmKg = /** @type {any} */ (targetByItem.get(item.id)).dmKg;
@@ -502,11 +502,14 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       const remainingDmKg = Math.max(0, targetDmKg - actualDmKg);
       /** @type {Record<string, number>} */
       const remainingFmByFeed = {};
+      /** Menge über dem Soll in kg FM, ausgedrückt je Futtermittel @type {Record<string, number>} */
+      const overFmByFeed = {};
       /** @type {{feedId:string, code:'maxReached'|'maxExceeded'|'minMissing', limitDmKg:number}[]} */
       const notes = [];
       for (const limit of item.feeds) {
         const feed = feedsById[limit.feedId];
         remainingFmByFeed[limit.feedId] = dmToFm(remainingDmKg, feed.dmFraction);
+        overFmByFeed[limit.feedId] = dmToFm(Math.max(0, actualDmKg - targetDmKg), feed.dmFraction);
         const loaded = byFeed[limit.feedId]?.dmKg ?? 0;
         const scale = (spec) => {
           const perAnimal = spec.per === 'group' ? spec.value / spec.referenceAnimalCount : spec.value;
@@ -523,7 +526,7 @@ export function evaluateLoading(session, ration, feedsById, targets) {
           if (loaded < minDm * (1 - 1e-9)) notes.push({ feedId: limit.feedId, code: 'minMissing', limitDmKg: minDm });
         }
       }
-      category = { targetDmKg, remainingDmKg, remainingFmByFeed, notes };
+      category = { targetDmKg, remainingDmKg, remainingFmByFeed, overFmByFeed, notes };
     } else {
       bounds = target.type === 'range' ? { min: target.minFmKg ?? 0, max: target.maxFmKg ?? 0 } : { min: target.fmKg ?? 0, max: target.fmKg ?? 0 };
       actualForBounds = actualFmKg;
