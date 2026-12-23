@@ -115,20 +115,27 @@ export function renderReport(r, ui) {
   const kgList = (/** @type {Record<string, number>} */ m) => Object.entries(m).map(([feedId, kg]) => `${esc(nameOf(feedId))} ${formatStock(kg)}`).join(', ');
   const costGroups = c ? Object.entries(c.byGroup).sort(([, x], [, y]) => /** @type {any} */ (y).eur - /** @type {any} */ (x).eur) : [];
   const costFeeds = c ? Object.entries(c.byFeed).filter(([, f]) => /** @type {any} */ (f).fmKg > 0).sort(([, x], [, y]) => /** @type {any} */ (y).eur - /** @type {any} */ (x).eur) : [];
+  // Ohne jeden Preis kein Betrag (0,00 € wäre falsch); teilweise ohne Preis steht die Menge dabei
+  const groupRow = (/** @type {string} */ name, /** @type {any} */ g) => {
+    const none = !(g.pricedFmKg > 0) && g.unpricedFmKg > 0;
+    const missing = g.unpricedFmKg > 0.5 ? `<br><span class="muted small">${none ? 'ohne Preis' : `${formatStock(g.unpricedFmKg)} ohne Preis`}</span>` : '';
+    return `<tr><td>${esc(name)}${missing}</td><td class="num">${none ? '–' : formatEuro(g.eur)}</td><td class="num">${none ? '–' : eurPerAnimal(g.perAnimalDayEur)}</td></tr>`;
+  };
   const eurPerAnimal = (/** @type {number|null} */ x) => (x === null ? '–' : formatEuro(x));
+  const noPrices = costGroups.every(([, g]) => !(/** @type {any} */ (g).pricedFmKg > 0));
   const costCard = c && (c.totalEur > 0 || c.consumptionEur > 0 || Object.keys(c.unpriced).length) ? `
     <section class="card">
       <h2>Futterkosten</h2>
       <div class="tiles">
-        <div class="tile"><span class="label">Gesamt</span><strong>${formatEuro(c.totalEur)}</strong></div>
-        <div class="tile"><span class="label">je Tier und Tag</span><strong>${eurPerAnimal(c.perAnimalDayEur)}</strong></div>
+        <div class="tile"><span class="label">Gesamt</span><strong>${noPrices ? '–' : formatEuro(c.totalEur)}</strong></div>
+        <div class="tile"><span class="label">je Tier und Tag</span><strong>${noPrices ? '–' : eurPerAnimal(c.perAnimalDayEur)}</strong></div>
         ${c.supplementEur > 0 ? `<div class="tile"><span class="label">davon Zufütterung</span><strong>${formatEuro(c.supplementEur)}</strong></div>` : ''}
         ${c.consumptionEur > 0 && !r.groupId ? `<div class="tile"><span class="label">Ohne Futteraufnahme</span><strong>${formatEuro(c.consumptionEur)}</strong></div>` : ''}
       </div>
       ${c.consumptionEur > 0 && !r.groupId ? '<p class="muted small">Ohne Futteraufnahme: keiner Gruppe zugeordnet (Heu, Einstreu, Lockfutter), nicht in Gesamt und je Tier und Tag.</p>' : ''}
       ${costGroups.length > 1 || r.groupId ? `<table class="summary compact">
         <thead><tr><th>Gruppe</th><th class="num">Kosten</th><th class="num">je Tier und Tag</th></tr></thead>
-        <tbody>${costGroups.map(([gid, g]) => `<tr><td>${esc(/** @type {any} */ (g).name !== gid ? /** @type {any} */ (g).name : ui.groups?.find((x) => x.id === gid)?.name ?? gid)}</td><td class="num">${formatEuro(/** @type {any} */ (g).eur)}</td><td class="num">${eurPerAnimal(/** @type {any} */ (g).perAnimalDayEur)}</td></tr>`).join('')}</tbody>
+        <tbody>${costGroups.map(([gid, g]) => groupRow(/** @type {any} */ (g).name !== gid ? /** @type {any} */ (g).name : ui.groups?.find((x) => x.id === gid)?.name ?? gid, g)).join('')}</tbody>
       </table>` : ''}
       <table class="summary compact">
         <thead><tr><th>Futtermittel</th><th class="num">Kosten</th><th class="num">Anteil</th><th class="num">Ø Preis</th></tr></thead>

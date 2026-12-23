@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.1', date: '2026-12-23', items: [
+    'Futterkosten: Hat das Futter einer Gruppe keinen Preis, steht jetzt „–“ und „ohne Preis“ statt 0,00 €. Fehlt der Preis nur für einen Teil, steht die Menge dabei. Auch in der einzelnen Fütterung.',
+  ] },
   { version: '0.108.0', date: '2026-12-23', items: [
     'Silo: Kante und Restlänge rechnen jetzt ab deiner letzten Messung weiter (gemessene Länge minus das seitdem entnommene Futter) statt aus dem ganzen Bestand. Nach einer späteren Einlagerung, Umlagerung oder Inventur gilt wieder der Bestand. Bestand und Reichweite in Tagen bleiben gleich.',
   ] },

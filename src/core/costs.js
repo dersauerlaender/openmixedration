@@ -20,7 +20,8 @@ import { feedingPeriods, splitByDay } from './eating.js';
  *   totalEur und je Tier und Tag, mit Gruppenfilter 0
  * @property {Record<string, {eur:number, fmKg:number}>} consumptionByFeed dazu je Futtermittel
  * @property {boolean} provisional ein vorläufiger Preis ist enthalten
- * @property {Record<string, {eur:number, closedEur:number}>} byGroup closedEur: nur Anteile mit bekannter Dauer
+ * @property {Record<string, {eur:number, closedEur:number, pricedFmKg:number, unpricedFmKg:number}>} byGroup closedEur: nur Anteile mit bekannter Dauer;
+ *   pricedFmKg/unpricedFmKg: Menge mit und ohne Preis
  * @property {Record<string, {eur:number, fmKg:number}>} byFeed
  * @property {Record<string, number>} estimated kg FM mit geschätztem Preis je Futtermittel
  * @property {Record<string, number>} unpriced kg FM ohne Preis je Futtermittel
@@ -131,8 +132,9 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, sp
       const part = x.share * share;
       const e = eur * part;
       const kg = c.fmKg * part;
-      const g = (out.byGroup[x.groupId] ??= { eur: 0, closedEur: 0 });
+      const g = (out.byGroup[x.groupId] ??= { eur: 0, closedEur: 0, pricedFmKg: 0, unpricedFmKg: 0 });
       g.eur += e;
+      if (priced) g.pricedFmKg += kg; else g.unpricedFmKg += kg;
       if (x.closed) g.closedEur += e;
       const fd = (out.byFeed[c.feedId] ??= { eur: 0, fmKg: 0 });
       fd.eur += e;

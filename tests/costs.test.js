@@ -214,3 +214,14 @@ test('Kosten in TM: nasser Anschnitt (niedrigerer TS) kostet je kg TM nicht mehr
   const t = feedCosts([dmChange(day(1, 5), undefined, 0.29), stored('b2', 1, 'gras', 100000, { pricePerTDm: 200 }), wet(3, 3115, 0.27)], { ...period, feeds: f27 });
   close(t.totalEur, 3115 * 0.27 * 0.2, 1e-6);
 });
+
+test('Je Gruppe steht, welche Menge einen Preis hat und welche nicht', () => {
+  const events = [stored('b1', 1, 'gras', 5000, { pricePerT: 40 }), feeding(3, { gras: 1000, min: 20 }), feeding(3, { min: 30 }, { groupId: 'jung', groupName: 'Jungvieh' })];
+  const c = feedCosts(events, period);
+  close(c.byGroup.lakt.eur, 40);
+  close(c.byGroup.lakt.pricedFmKg, 1000);
+  close(c.byGroup.lakt.unpricedFmKg, 20);
+  close(c.byGroup.jung.eur, 0);
+  close(c.byGroup.jung.pricedFmKg, 0);
+  close(c.byGroup.jung.unpricedFmKg, 30);
+});

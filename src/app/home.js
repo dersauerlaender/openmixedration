@@ -102,14 +102,16 @@ function renderFeedingCost(cost, p, shares) {
   const mainEur = main ? cost.byGroup[main.groupId] ?? 0 : 0;
   const perDay = main ? perAnimalDay(mainEur, { animalCount: main.animalCount, hours: main.hours }) : null;
   const perAnimal = main?.animalCount ? mainEur / main.animalCount : null;
+  // Futter ganz ohne Preis: kein Betrag statt 0,00 €
+  const none = !(cost.eur > 0) && cost.unpricedFmKg > 0.5;
   const notes = [
     cost.provisional ? 'vorläufiger Preis' : '',
     cost.estimatedFmKg > 0.5 ? `${formatKg(cost.estimatedFmKg)} mit geschätztem Preis` : '',
     cost.unpricedFmKg > 0.5 ? `${formatKg(cost.unpricedFmKg)} ohne Preis` : '',
   ].filter(Boolean);
   const who = shares.length > 1 && main ? `${esc(main.groupName)}: ` : '';
-  const each = perDay !== null ? `${who}${formatEuro(perDay)} je Tier und Tag` : perAnimal !== null ? `${who}${formatEuro(perAnimal)} je Tier` : '';
-  return `<div class="totals"><div class="totals-row"><span class="label">Futterkosten</span><span class="num">${formatEuro(cost.eur)}</span><strong></strong>
+  const each = none ? '' : perDay !== null ? `${who}${formatEuro(perDay)} je Tier und Tag` : perAnimal !== null ? `${who}${formatEuro(perAnimal)} je Tier` : '';
+  return `<div class="totals"><div class="totals-row"><span class="label">Futterkosten</span><span class="num">${none ? '–' : formatEuro(cost.eur)}</span><strong></strong>
     <span class="sub">${[each, ...notes].filter(Boolean).map(esc).join(' · ')}</span></div></div>`;
 }
 

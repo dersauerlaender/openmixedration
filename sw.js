@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.108.0';
+const VERSION = 'omr-shell-0.108.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -33,7 +33,7 @@ const HASHES = {
   'src/app/ids.js': 'e58f75f4605b3b81',
   'src/app/store.js': '29b2223d854e0dee',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
-  'src/app/home.js': '327b256fa791721e',
+  'src/app/home.js': '42c3b6a58f530299',
   'src/app/masterdata-view.js': 'eb017e8dbb0cd2a6',
   'src/app/ration-view.js': 'efd0fb3ba216c3a7',
   'src/core/index.js': '9a805fa3d91061b1',
@@ -45,12 +45,12 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': '9169040ba08d122a',
-  'src/app/version.js': '90099e40a51e4545',
+  'src/app/version.js': '0c5e2a9b5984c55c',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'e3e4f4379e9fd5e7',
   'src/app/stock-view.js': 'c3a01738d86b02b6',
   'src/core/reports.js': 'd7087f4e6d0c087c',
-  'src/app/report-view.js': '2b6496cde9fb5b65',
+  'src/app/report-view.js': '205fd3a11f46000b',
   'src/app/settings.js': 'dd0f17de28945630',
   'src/core/manual.js': 'ffd75ecb82aa214f',
   'src/app/manual-view.js': '58a1889c2e774431',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '8ce47e058e8c94f0',
+  'src/app/changelog.js': 'add052d93794e54f',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9c1a35b1ef65b877',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -110,7 +110,7 @@ const HASHES = {
   'src/core/mixdm.js': 'ca63c050eb58e6a6',
   'src/app/hold-text.js': 'dd10ed51040f663a',
   'src/core/refusalcontrol.js': 'ce5a29ad523f7ee7',
-  'src/core/costs.js': '2ad18b159fc570b8',
+  'src/core/costs.js': '23a1b12e94bf8cea',
   'src/core/eating.js': '1343aafa3c549d9e',
   'src/core/consumption.js': 'ab109dddb692c85a',
   'src/core/milk.js': '9f96b933fc89dfa7',
