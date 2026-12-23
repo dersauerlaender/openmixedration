@@ -88,7 +88,7 @@ test('Charge-Detail: drei Aktionen sichtbar, Rest und Warnaktionen unter „Weit
   assert.match(hidden, /secondary danger" data-action="batch-empty"/);
   assert.match(hidden, /secondary danger" data-action="void-batch"/);
   const price = renderBatchDetail(b, master, { mode: 'price' });
-  assert.match(price, /class="form-actions"><button class="secondary big" data-action="batch-mode">Abbrechen<\/button><button class="primary big" data-action="save-price">Preis speichern/);
+  assert.match(price, /class="form-actions"><button class="secondary big" data-action="batch-mode">Abbrechen<\/button><button class="primary big" data-action="save-price">Speichern/);
   assert.ok(!price.includes('data-action="batch-feed"')); // im Formular keine Seitenaktionen
 });
 

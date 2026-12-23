@@ -49,9 +49,9 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
       // Startseite: nur die Marken, die den Eintrag selbst betreffen; Reste und Trog stehen im Detail
       const compactMarks = marks.filter((m) => m === 'nachgetragen' || m === 'korrigiert' || m === 'storniert');
       return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
-      <span class="h-main">${esc(shortTime(occurredAt))} · ${esc(p.rationName)}</span>
+      <span class="h-main">${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${animalsText(p)} · ${hoursText(p)} · TM ${devBadge(p.totals.deviationDm)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
+      <span class="h-sub">${esc(shortTime(occurredAt))} · TM ${devBadge(p.totals.deviationDm)} · ${animalsText(p)} · ${hoursText(p)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
     </button>`;
     }
     // Feste Zeilenform: Ration | Menge, darunter Zeitpunkt und Tiere, dann Kennzahlen und Abweichung

@@ -93,7 +93,7 @@ export function renderConsumptionCard(items) {
   if (!items.length) return '';
   const row = (/** @type {any} */ x) => {
     const stockText = x.input === 'bales'
-      ? `${formatStock(x.remainingFmKg)} · ${x.closedBales} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
+      ? `${x.closedBales} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
       : formatStock(x.remainingFmKg);
     const perDay = x.use?.basis === 'levels' ? `${formatStock(x.perDayTotalFmKg)}/Tag`
       : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag geschätzt` : 'Verbrauch noch unbekannt';
@@ -103,7 +103,7 @@ export function renderConsumptionCard(items) {
           ${Math.abs((x.perDayFmKg ?? 0) - x.lastActual.restPerDayFmKg) > 0.5 ? `<button class="link small" data-action="level-adopt" data-feed="${esc(x.feedId)}">Als Startschätzung übernehmen</button>` : ''}</p>` : '';
     // Feste Zeilenform wie die Reichweite; die Zeile öffnet „Stand eintragen“ (dort Neu geöffnet / Stand / Leer)
     return `<button class="range-row mini-row${x.daysLeft !== null && x.daysLeft < 7 ? ' short' : ''}" data-action="new-level" data-feed="${esc(x.feedId)}">
-      <span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">${esc(stockText)} · ${esc(perDay)}</span></span>
+      <span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">${esc(perDay)} · ${esc(stockText)}</span></span>
       <span class="num">${esc(days)} ›${x.emptyOn ? `<small>leer ${esc(formatDate(x.emptyOn))}</small>` : ''}</span></button>${actual}`;
   };
   return `<section class="card"><h2>Ohne Futteraufnahme</h2>${items.map(row).join('')}
@@ -156,13 +156,11 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
   /** @param {any} r @param {boolean} [member] */
   const row = (r, member = false) => {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
-    const perDay = r.bales?.perDay ?? 0;
-    const baleText = r.bales ? `${r.bales.remainingCount} Ballen${perDay > 0 ? ` · ${perDay >= 1 ? `≈ ${num(Math.round(perDay * 10) / 10)} Ballen/Tag` : `≈ 1 Ballen alle ${num(Math.round((r.bales.daysPerBale ?? 0) * 10) / 10)} Tage`}` : ''}` : '';
-    const ud = Math.round((r.useDays ?? 7) * 10) / 10;
-    const perDayText = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag verbraucht, über ${ud === 1 ? '1 Tag' : `${num(ud)} Tage`}` : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}` : 'Verbrauch unbekannt';
+    const baleText = r.bales ? `${r.bales.remainingCount} Ballen` : '';
+    const perDayText = r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag` : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}` : 'Verbrauch unbekannt';
     // Feste Zeilenform (Muster 8): Name | Tage, darunter eine Zeile; Rechnung und Simulation hinter der Zeile
-    // Leer-Datum steht in der Rechnung; die Tage rechts sagen dasselbe
-    const sub = [baleText || formatStock(r.remainingFmKg), perDayText].filter(Boolean).join(' · ');
+    // Der gesuchte Wert, der Verbrauch je Tag, steht vorn; Zeitraum und Ballen je Tag stehen in der Rechnung
+    const sub = [perDayText, baleText || formatStock(r.remainingFmKg)].filter(Boolean).join(' · ');
     const combined = r.members?.length > 1;
     const target = combined ? `data-group="${esc(r.name)}"` : `data-feed="${esc(r.feedId)}"`;
     return `<button class="range-row mini-row${member ? ' member' : ''}${r.daysLeft !== null && r.daysLeft < 7 ? ' short' : ''}" data-action="range-detail" ${target}>
@@ -348,24 +346,24 @@ export function renderBatchDetail(b, master, ui) {
     ? `<div class="form inline-form"><label class="input"><span class="label">Gezählte Ballen</span>
         <span class="with-unit"><input id="inv-count" type="text" inputmode="numeric" placeholder="${ui.bales.remainingCount}"> Stück</span></label>
         <p class="muted small">Bestand in kg = Anzahl × Ballengewicht (≈ ${formatStock(ui.bales.kgPerBale)}). Spätere Fütterungen zählen ab dieser Anzahl weiter.</p>
-        ${actionBar({ ok: 'Bestand übernehmen', okAction: 'save-inventory', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
+        ${actionBar({ ok: 'Übernehmen', okAction: 'save-inventory', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
     : ui.mode === 'inventory'
     ? `<div class="form inline-form"><label class="input"><span class="label">Gezählter Bestand</span>
         <span class="with-unit"><input id="inv-kg" type="text" inputmode="decimal" placeholder="${num(Math.round(b.remainingFmKg))}"> kg FM</span></label>
-        ${actionBar({ ok: 'Bestand übernehmen', okAction: 'save-inventory', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
+        ${actionBar({ ok: 'Übernehmen', okAction: 'save-inventory', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
     : '';
   const price = ui.mode === 'price'
     ? `<div class="form inline-form"><label class="input"><span class="label">Neuer Preis je t ${pb === 'dm' ? 'TM' : 'FM'}</span>
         <span class="with-unit"><input id="price-eur" type="text" inputmode="decimal" value="${num(pb === 'dm' ? bp.dm : bp.fm)}"> €/t</span></label>
         <div class="segmented"><button data-action="price-basis" data-value="fm" class="${pb === 'dm' ? '' : 'on'}">je t FM</button><button data-action="price-basis" data-value="dm" class="${pb === 'dm' ? 'on' : ''}">je t TM</button></div>
         <label class="check"><input id="price-prov" type="checkbox" ${b.priceProvisional ? 'checked' : ''}> vorläufig</label>
-        ${actionBar({ ok: 'Preis speichern', okAction: 'save-price', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
+        ${actionBar({ ok: 'Speichern', okAction: 'save-price', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}</div>`
     : '';
   const chips = (/** @type {{id:string, name:string}[]} */ list, action, on) => `<div class="segmented groups">${list.map((x) => `<button data-action="${action}" data-id="${esc(x.id)}" class="${x.id === on ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>`;
   const dateForm = ui.mode === 'date'
     ? `<div class="form inline-form"><label class="input"><span class="label">Eingelagert am</span>
         <input id="stored-date" type="datetime-local" value="${esc(new Date(b.storedAt).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 16).replace(' ', 'T'))}"></label>
-        ${actionBar({ ok: 'Datum speichern', okAction: 'save-stored-date', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}
+        ${actionBar({ ok: 'Speichern', okAction: 'save-stored-date', cancel: 'Abbrechen', cancelAction: 'batch-mode' })}
         <p class="muted small help-text">Fütterungen und Verbräuche ab diesem Zeitpunkt buchen von dieser Charge ab, auch nachgetragene. Was davor verbraucht wurde, zählt als Altbestand, solange es noch keine frühere Charge gibt.</p></div>`
     : '';
   const move = ui.mode === 'move'
@@ -383,7 +381,7 @@ export function renderBatchDetail(b, master, ui) {
       <table class="summary detail">
         <tbody>
           ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : '') + tmOf(b.storedDmKg))}
-          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen${ui.bales.openedCount ? `, ${ui.bales.openedCount} geöffnet` : ''}${ui.bales.inventoryCountDiff ? `, Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` : ''})`) : ''}
+          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} ${(() => { const t = [[ui.bales.fedCount, 'verfüttert'], [ui.bales.openedCount, 'geöffnet'], [ui.bales.discardedCount, 'verworfen']].filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`); if (ui.bales.inventoryCountDiff) t.push(`Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}`); return t.length ? `(${t.join(', ')})` : ''; })()}`) : ''}
           ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row('nach Bestand', `≈ ${Math.round(b.remainingFmKg / ui.bales.kgPerBale)} Ballen (nicht gezählte Beladungen)`) : ''}
           ${ui.bales ? row('Ballengewicht', `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? `(gewogen, ${ui.bales.weighedBales} Ballen)` : '(aus der Einlagerung)'}`) : ''}
           ${row('Gefüttert', formatStock(b.fedFmKg) + tmOf(b.fedDmKg))}

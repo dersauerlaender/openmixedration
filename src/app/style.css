@@ -821,3 +821,7 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 .entry-animals { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 12px; }
 .entry-animals small { display: block; font-size: 14px; color: var(--muted); }
 .entry-animals input { flex: 0 0 96px; width: 96px; text-align: center; }
+
+/* Unterzeilen mit Fälligkeit, Verbrauch oder Reichweite brechen um, statt den wichtigen Teil abzuschneiden */
+.quick-row .row-sub, .range-row .row-sub, .card.mini .mini-row:not(button) .row-sub { white-space: normal; }
+.history.compact .h-sub { white-space: normal; }

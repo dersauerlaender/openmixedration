@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.3', date: '2026-12-23', items: [
+    'Lager, Reichweite: Der Verbrauch je Tag steht jetzt vorn und ganz lesbar, daneben der Bestand. Ballen je Tag und der Zeitraum stehen in der Rechnung.',
+    'Startseite: Wann die nächste Fütterung dran ist und ob der Trog wohl leer ist, wird nicht mehr abgeschnitten. Letzte Fütterungen zeigen zuerst die Ration, darunter Zeit und TM-Abweichung.',
+    'Knöpfe wie „Bestand übernehmen“ oder „Datum speichern“ waren abgeschnitten und heißen jetzt kurz „Übernehmen“ und „Speichern“.',
+  ] },
   { version: '0.108.2', date: '2026-12-23', items: [
     'Charge mit geöffneten Ballen (z. B. Heu): Die Aufstellung geht jetzt auf. Geöffnete Ballen und der Verbrauch ohne Futteraufnahme stehen als eigene Angaben da.',
   ] },

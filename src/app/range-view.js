@@ -39,7 +39,7 @@ export function renderRangeDetail(r, info) {
     <h3>Rechnung</h3>
     <table class="summary"><tbody>
       <tr><td>Verbraucht im Zeitraum</td><td class="num">${esc(formatStock(u.totalFmKg))}${u.totalDmKg ? `<br><span class="muted small">${esc(formatStock(u.totalDmKg))} TM</span>` : ''}</td></tr>
-      <tr><td>Zeitraum<br><span class="muted small">${esc(when(u.from))} bis ${esc(when(u.to))}</span></td><td class="num">${n(u.days, 2)} Tage</td></tr>
+      <tr><td>Zeitraum<br><span class="muted small">${esc(when(u.from))} bis ${esc(when(u.to))}</span></td><td class="num">${n(u.days, 2)} ${n(u.days, 2) === '1' ? 'Tag' : 'Tage'}</td></tr>
       <tr class="total"><td>Verbrauch je Tag</td><td class="num">${esc(formatStock(r.perDayFmKg))}${r.perDayDmKg ? `<br><span class="muted small">${esc(formatStock(r.perDayDmKg))} TM</span>` : ''}</td></tr>
       <tr><td>Bestand jetzt</td><td class="num">${esc(formatStock(r.remainingFmKg))}${r.remainingDmKg ? `<br><span class="muted small">${esc(formatStock(r.remainingDmKg))} TM</span>` : ''}</td></tr>
       <tr class="total"><td>Reichweite</td><td class="num">${r.daysLeft === null ? '–' : `${n(r.daysLeft)} Tage`}</td></tr>
