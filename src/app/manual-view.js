@@ -83,10 +83,12 @@ export function renderManualForm(draft, info) {
 
 /** Zusammenfassung unter den Schritten @param {{totalFmKg:number, totalDmKg:number}} targets @param {any} totals aus dem Kern @param {any[]} [items] Positionen */
 export function manualSummary(targets, totals, items) {
+  // Ohne Eingabe noch keine Bewertung (−100 % wäre nur Lärm)
+  const empty = !(totals.actualFmKg > 0);
   // Feste Tabelle mit gleicher Höhe: Die Summe ändert sich beim Verlassen eines Felds, dabei darf der Knopf
   // darunter nicht springen, sonst geht der Tipp auf „Nachtragen“ ins Leere.
   return `<table class="manual-totals"><tbody>
-    <tr><td>FM</td><td class="num">Soll ${formatTarget(targets.totalFmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualFmKg)}</strong></td><td class="num">${fmDevBadge(totals.deviationFm, items)}</td></tr>
-    <tr><td>TM</td><td class="num">Soll ${formatTarget(targets.totalDmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualDmKg)}</strong></td><td class="num">${devBadge(totals.deviationDm)}</td></tr>
+    <tr><td>FM</td><td class="num">Soll ${formatTarget(targets.totalFmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualFmKg)}</strong></td><td class="num">${fmDevBadge(empty ? null : totals.deviationFm, items)}</td></tr>
+    <tr><td>TM</td><td class="num">Soll ${formatTarget(targets.totalDmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualDmKg)}</strong></td><td class="num">${devBadge(empty ? null : totals.deviationDm)}</td></tr>
   </tbody></table>`;
 }

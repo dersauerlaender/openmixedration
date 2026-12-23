@@ -1,7 +1,7 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { pageActions } from './form.js';
-import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro } from './format.js';
+import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro, formatStock } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
@@ -50,16 +50,16 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
       const compactMarks = marks.filter((m) => m === 'nachgetragen' || m === 'korrigiert' || m === 'storniert');
       return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(p.rationName)}</span>
-      <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
+      <span class="h-num">${formatStock(p.totals.actualFmKg)}</span>
       <span class="h-sub">${esc(shortTime(occurredAt))} · TM ${devBadge(p.totals.deviationDm)} · ${animalsText(p)} · ${hoursText(p)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
     </button>`;
     }
     // Feste Zeilenform: Ration | Menge, darunter Zeitpunkt und Tiere, dann Kennzahlen und Abweichung
     return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(p.rationName)}</span>
-      <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
+      <span class="h-num">${formatStock(p.totals.actualFmKg)}</span>
       <span class="h-sub">${esc(dateTime(occurredAt))} · ${animalsText(p)} · ${hoursText(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
-      <span class="h-dev">${dmPerAnimal(p)} · FM ${fmDevBadge(p.totals.deviationFm, p.items)} · TM ${devBadge(p.totals.deviationDm)}</span>
+      <span class="h-dev">${dmPerAnimal(p)}${p.totals.deviationFm === null && p.totals.deviationDm === null ? '' : ` · FM ${fmDevBadge(p.totals.deviationFm, p.items)} · TM ${devBadge(p.totals.deviationDm)}`}</span>
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';

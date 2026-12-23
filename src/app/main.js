@@ -2562,7 +2562,7 @@ function renderHome(history) {
     troughs: () => {
       const active = activeEntities(state.master.feedGroup);
       return renderTroughLevels(troughLevels(state.events, new Date().toISOString(), active.map((g) => g.id))
-        .map((l) => ({ name: active.find((g) => g.id === l.groupId)?.name ?? l.groupId, text: troughLevelText(l, Date.now(), formatKg), empty: l.empty })));
+        .map((l) => ({ name: active.find((g) => g.id === l.groupId)?.name ?? l.groupId, text: troughLevelText(l, Date.now(), formatStock), empty: l.empty })));
     },
     news: () => renderChangelogTile(),
     history: () => renderHistory(history, { limit: 3, compact: true, link: true }),

@@ -10,6 +10,7 @@
   --warn: #9a5b00;
   --warn-soft: #f6e6c8;
   --track: #e7e2d3;
+  --danger-ink: #a3261c; /* rote Schrift; dunkel heller, damit sie lesbar bleibt */
   --dock-h: 452px;
   --big-num: 40px;
 }
@@ -26,6 +27,7 @@
   --warn: #e0b84a;
   --warn-soft: #3d3220;
   --track: #2b362f;
+  --danger-ink: #ff9d91;
 }
 
 * { box-sizing: border-box; }
@@ -388,7 +390,7 @@ details.extras > summary { cursor: pointer; font-weight: 700; color: var(--muted
 .segmented.wrap { flex-wrap: wrap; }
 .segmented.wrap button { flex: 1 1 auto; }
 .inline-form { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
-.link.danger { color: #b3261e; margin-top: 12px; }
+.link.danger { color: var(--danger-ink); margin-top: 12px; }
 .card select, .card input[type=date] { font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-height: 46px; width: 100%; }
 .batch-line { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
 .batch-line select { flex: 1; min-height: 40px; padding: 6px 8px; font-size: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-width: 0; }
@@ -535,7 +537,7 @@ body.demo-mode .topbar-icon, body.demo-mode .topbar-btn { color: #fff; }
 
 /* Ziehen am oberen Rand soll die App nicht neu laden */
 html, body { overscroll-behavior-y: none; }
-button.danger { color: var(--danger, #a3261c); border-color: currentColor; }
+button.danger { color: var(--danger-ink); border-color: currentColor; }
 button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-color: var(--danger, #a3261c); }
 
 /* Startseite: Ballen nach Bedarf, kompakt */
@@ -825,3 +827,21 @@ details.more-actions .page-actions button.danger { grid-column: 1 / -1; }
 /* Unterzeilen mit Fälligkeit, Verbrauch oder Reichweite brechen um, statt den wichtigen Teil abzuschneiden */
 .quick-row .row-sub, .range-row .row-sub, .card.mini .mini-row:not(button) .row-sub { white-space: normal; }
 .history.compact .h-sub { white-space: normal; }
+
+/* Felder außerhalb von .form sehen aus wie alle anderen */
+.card .input > input[type=text], .card input[type=month], .card input[type=datetime-local] {
+  font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; min-height: 46px; width: 100%; box-sizing: border-box; min-width: 0;
+}
+/* Zahl und Einheit bleiben zusammen */
+.storage-total strong, .storage-total span, .dm-lines strong { white-space: nowrap; }
+.storage-total { flex: none; }
+.tile { min-width: 0; padding: 10px 8px; }
+.tile strong { font-size: 17px; white-space: nowrap; }
+.tile .label { overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
+.mini-row .num { text-align: right; }
+/* Kontrollkästchen überall gleich groß */
+input[type=checkbox] { width: 22px; height: 22px; flex: none; vertical-align: middle; }
+/* Vier Kacheln: zwei je Zeile, damit auch fünfstellige Beträge passen */
+.tiles:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
+/* „November 2026“ und das Kalendersymbol passen nebeneinander */
+.card input[type=month] { font-size: 16px; padding: 10px 6px; }

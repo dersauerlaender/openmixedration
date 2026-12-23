@@ -254,7 +254,7 @@ export function renderSettings(info) {
         <li>Alle Daten bleiben auf diesem Gerät. Es gibt keinen Server, kein Konto und kein Tracking.</li>
         <li>Weitergegeben wird nur, was du selbst als Sicherungsdatei teilst.</li>
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
-        <li>Wetter-Hinweise sind aus. Eingeschaltet gehen nur die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky).</li>
+        <li>Wetter-Hinweise sind freiwillig. Nur wenn du sie einschaltest, gehen die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky).</li>
       </ul>
       <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen und keine fremden Bibliotheken.</p>
     </section>

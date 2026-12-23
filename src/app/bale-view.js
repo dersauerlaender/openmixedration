@@ -2,7 +2,7 @@
 
 import { actionBar } from './form.js';
 import { esc } from './home.js';
-import { formatKg, formatDate } from './format.js';
+import { formatKg, formatDate, formatStock } from './format.js';
 import { holdPlanSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 
 const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 10) / 10).replace('.', ',') : '');
@@ -79,7 +79,7 @@ export function renderBaleFeedingForm(draft, info) {
     </div>`;
   }).join('');
   const freeRows = free.map((o) => `<div class="cogroup ${amountOf(o) > 0 || draft.focusKey === o.key ? 'on' : ''}">
-      <strong>${esc(o.name)}</strong><span class="row-sub wrap">${o.kind === 'batch' ? `${esc(o.storageName)} · eingelagert ${esc(formatDate(o.storedAt))} · ` : ''}${esc(formatKg(o.remainingFmKg))} Bestand</span>
+      <strong>${esc(o.name)}</strong><span class="row-sub wrap">${o.kind === 'batch' ? `${esc(o.storageName)} · eingelagert ${esc(formatDate(o.storedAt))} · ` : ''}${esc(formatStock(o.remainingFmKg))} Bestand</span>
       ${o.notFor?.length ? `<span class="warn-text small">Nicht in der Ration von: ${esc(o.notFor.join(', '))}</span>` : ''}
       <label class="input"><span class="label">Menge kg FM</span><input data-free-amount="${esc(o.key)}" type="text" inputmode="decimal" value="${num(draft.amounts?.[o.key])}" placeholder="0"></label>
     </div>`).join('');

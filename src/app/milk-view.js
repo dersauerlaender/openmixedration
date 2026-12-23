@@ -97,7 +97,7 @@ export function renderMilk(draft, info) {
       <p class="muted small help-text">Gesamtpreis mit allen Zuschlägen, kommt etwa 14 Tage nach Monatsende und lässt sich rückwirkend eintragen. Ein neuer Eintrag für denselben Monat ersetzt den alten. Fehlt ein Monat, rechnet die App vorläufig mit dem letzten bekannten Preis.</p>
       ${actionBar({ ok: 'Preis eintragen', okAction: 'save-milk-price' })}
       ${info.prices.length ? `<div class="list">${info.prices.map((p) => `<div class="list-row"><span>${esc(monthLabel(p.month))}<br><span class="muted small">${esc(formatCt(p.ctPerKg))}</span></span>
-        <button class="secondary" data-action="void-milk" data-id="${esc(p.eventId)}">Stornieren</button></div>`).join('')}</div>` : ''}
+        <button class="secondary danger" data-action="void-milk" data-id="${esc(p.eventId)}">Stornieren</button></div>`).join('')}</div>` : ''}
     </section>`;
   if (!info.groups.length) {
     return `<section class="card"><h2>Milch</h2>
@@ -110,7 +110,7 @@ export function renderMilk(draft, info) {
     const amount = p.totalKg !== undefined ? formatKg(p.totalKg) : `${formatKg(p.perCowKg)} je Kuh und Tag`;
     const who = p.groupId ? info.master.feedGroup[p.groupId]?.name ?? '' : 'alle laktierenden';
     return `<div class="list-row"><span>${esc(amount)}<br><span class="muted small">${esc(days)} · ${esc(who)} · ${esc(MILK_SOURCES.find((s) => s.key === p.source)?.label ?? '')}</span></span>
-      <button class="secondary" data-action="void-milk" data-id="${esc(e.id)}">Stornieren</button></div>`;
+      <button class="secondary danger" data-action="void-milk" data-id="${esc(e.id)}">Stornieren</button></div>`;
   };
   return `
     <section class="card">

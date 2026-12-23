@@ -136,7 +136,7 @@ export function renderJournalList(entries, info) {
     const actionId = feeding ? d.actionId : x.event.id;
     rows.push(`<${action ? `button class="journal-row" data-action="${action}" data-id="${esc(actionId ?? '')}"` : 'div class="journal-row"'}>
       <span class="j-main"><strong>${esc(d.title)}</strong>${d.detail ? ` · ${esc(d.detail)}` : ''}</span>
-      <span class="j-sub muted small">${esc(dateTime(x.event.occurredAt))} · ${esc(who)}</span>
+      <span class="j-sub muted small">${esc(dateTime(x.event.occurredAt))}${x.event.deviceId === info.ownDeviceId ? '' : ` · ${esc(who)}`}</span>
     </${action ? 'button' : 'div'}>`);
     if (rows.length >= info.limit) break;
   }

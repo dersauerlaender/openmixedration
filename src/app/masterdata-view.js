@@ -168,8 +168,10 @@ export function renderGroupForm(group, info) {
 export function renderCategoryList(master) {
   const cats = activeEntities(master.feedCategory);
   const depth = (c) => { let d = 0; for (let p = c.parentId; p && master.feedCategory[p] && d < 10; p = master.feedCategory[p].parentId) d++; return d; };
+  const within = (cid, id) => { for (let c = cid, i = 0; c && i < 10; c = master.feedCategory[c]?.parentId, i++) if (c === id) return true; return false; };
   const sorted = cats.map((c) => ({ c, path: categoryPath(c.id, master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
-  const count = (id) => activeEntities(master.feed).filter((f) => f.categoryId === id).length;
+  // Mit allen Unterkategorien: Grundfutter zählt auch Grassilage und Maissilage
+  const count = (id) => activeEntities(master.feed).filter((f) => within(f.categoryId, id)).length;
   return `
     <section class="card">
       <h2>Kategorien</h2>
@@ -191,7 +193,7 @@ export function renderCategoryForm(draft, info) {
       <div class="form">
         <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Grassilage"></label>
         <label class="input"><span class="label">Gehört zu (optional)</span>
-          <select data-bind="parentId"><option value="">keiner (oberste Ebene)</option>${others.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === draft.parentId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
+          <select data-bind="parentId"><option value="">keine (oberste Ebene)</option>${others.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === draft.parentId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-category', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : archiveButton('archive-category', draft.archived)}

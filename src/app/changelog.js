@@ -3,6 +3,14 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.4', date: '2026-12-23', items: [
+    'Dunkle Darstellung: Rote Knöpfe wie „Archivieren“ und „Stornieren“ sind jetzt gut lesbar.',
+    'Zahl und Einheit bleiben zusammen, z. B. bei Lagermengen, TS und Kosten. Mengen stehen auf der Startseite, im Verlauf und beim Futter im Trog ohne Nachkommastelle.',
+    'Kontrollkästchen sind überall gleich groß und besser zu treffen. Einige Felder, z. B. der Monat beim Milchpreis, sehen jetzt aus wie die anderen.',
+    'Protokoll: Das eigene Gerät steht nicht mehr in jeder Zeile, nur noch ein anderes.',
+    'Fütterung nachtragen: Vor der ersten Eingabe steht keine rote Abweichung mehr da.',
+    'Kategorien zählen Futtermittel aus Unterkategorien mit.',
+  ] },
   { version: '0.108.3', date: '2026-12-23', items: [
     'Lager, Reichweite: Der Verbrauch je Tag steht jetzt vorn und ganz lesbar, daneben der Bestand. Ballen je Tag und der Zeitraum stehen in der Rechnung.',
     'Startseite: Wann die nächste Fütterung dran ist und ob der Trog wohl leer ist, wird nicht mehr abgeschnitten. Letzte Fütterungen zeigen zuerst die Ration, darunter Zeit und TM-Abweichung.',
