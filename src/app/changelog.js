@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.105.0', date: '2026-12-23', items: [
+    'Neue Beladung: Wird der Zuschlag nach Resten angepasst, stellst du bei der Hauptgruppe mit − und + jetzt sichtbar das Restfutter-Ziel ein. Der daraus berechnete Zuschlag steht klein daneben.',
+    'Zuschlag nach Resten reagiert schneller: Die Reste der letzten Fütterung zählen am meisten, jede ältere Fütterung nur halb so viel wie die danach.',
+  ] },
   { version: '0.104.0', date: '2026-12-22', items: [
     'Ration: Wechselst du bei einem Futtermittel zwischen FM und TM, je Tier, Gruppe oder 1000 kg Mischung, rechnet die App den Wert gleich um. Die Ration selbst bleibt gleich.',
     'Ration: Über den Futtermitteln steht jetzt die Tierzahl zum Umrechnen und lässt sich ändern. Mengen für die Gruppe passen sich sofort an, die Menge je Tier bleibt. Die Tierzahl der Gruppe in den Stammdaten ändert sich dadurch nicht.',

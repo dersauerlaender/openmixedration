@@ -1,7 +1,7 @@
 // Restfutter-Regelung: Zuschlag beim Start aus den Resten der letzten Mischfütterungen der Gruppe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry, coGroupAllowance, lastFeedingAllowance, largeManualChange } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, adjustedAllowance, allowanceSuggestion, residueRecords, feedingBaseDmKg, feedingAllowance, troughNoneEntry, coGroupAllowance, lastFeedingAllowance, largeManualChange, weightedEatenShare } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -54,6 +54,13 @@ test('„Keine Reste“ zählt als 0: der Zuschlag steigt, höchstens um den Sch
   close(adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 } }).allowance, 0.04);
 });
 
+test('Gewichtetes Mittel: letzte Fütterung zählt am meisten, jede ältere halb so viel', () => {
+  close(weightedEatenShare([{ eatenShare: 0.9 }]), 0.9);
+  close(weightedEatenShare([{ eatenShare: 1 }, { eatenShare: 1 }, { eatenShare: 1 }]), 1);
+  close(weightedEatenShare([{ eatenShare: 1 }, { eatenShare: 1 }, { eatenShare: 0.93 }]), 0.96); // (1 + 2 + 4 × 0,93) ÷ 7
+  close(weightedEatenShare([{ eatenShare: 0.93 }, { eatenShare: 1 }, { eatenShare: 1 }]), 0.99);
+});
+
 test('Mittel über die letzten N Fütterungen mit Reste-Angabe', () => {
   const f1 = feeding(1, 0.02);
   const f2 = feeding(2, 0.02, { payload: { trough: rest(f1, 120) } }); // gefressen 0,90 – fällt bei N = 3 heraus
@@ -62,7 +69,7 @@ test('Mittel über die letzten N Fütterungen mit Reste-Angabe', () => {
   const f5 = feeding(5, 0.02, { payload: { trough: rest(f4, 0) } }); // 1,02
   const a = adjustedAllowance([f1, f2, f3, f4, f5], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 } });
   assert.equal(a.feedings, 3);
-  close(a.allowance, 1.0 * 1.02 - 1);
+  close(a.allowance, 0.03); // (1,00 + 2 × 0,98 + 4 × 1,02) ÷ 7 = 1,0057 → × 1,02 − 1 = 2,58 % → 3 %
   const one = adjustedAllowance([f1, f2, f3, f4, f5], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, feedings: 1, maxStep: 0.2 } });
   close(one.allowance, 0.04); // 1,02 × 1,02 − 1 = 4,04 % → 4 %
 });
@@ -76,7 +83,7 @@ test('Gerade erfasste, noch nicht gespeicherte Angaben zählen mit', () => {
   assert.equal(r.length, 2);
   close(r[1].eatenShare, 0.96);
   const a = adjustedAllowance([f1, f2], { groupId: 'g-lakt', target: 0.02, settings: { ...settings, maxStep: 0.2 }, pending });
-  close(a.allowance, -0.01); // 0,97 × 1,02 − 1 = −1,06 % → −1 %
+  close(a.allowance, -0.01); // (0,98 + 2 × 0,96) ÷ 3 × 1,02 − 1 = −1,4 % → −1 %
   // „Keine Reste“ gerade erfasst
   close(residueRecords([f1, f2], 'g-lakt', [rest(f2, 0)])[1].eatenShare, 1.02);
 });

@@ -49,7 +49,7 @@ export function renderThresholds(d, problems) {
     ${slider('mixDm.feedLimit', 'Nur Futtermittel mit TS unter', d.mixDm.feedLimit, { min: 20, max: 95, step: 5, unit: '%', hint: 'Futtermittel darüber (Kraftfutter, Heu, Stroh) ändern sich kaum und werden nicht erinnert.' })}
     <h2>Restfutter-Regelung</h2>
     <p class="muted small">Für Rationen mit „Zuschlag nach Resten anpassen“.</p>
-    ${slider('refusalControl.feedings', 'Mittel über die letzten', d.refusalControl.feedings, { min: 1, max: 10, step: 1, unit: 'count', hint: 'Fütterungen der Gruppe mit Angabe zu den Resten.' })}
+    ${slider('refusalControl.feedings', 'Mittel über die letzten', d.refusalControl.feedings, { min: 1, max: 10, step: 1, unit: 'count', hint: 'Fütterungen der Gruppe mit Angabe zu den Resten. Die letzte zählt am meisten, jede ältere halb so viel wie die danach.' })}
     ${slider('refusalControl.maxStep', 'Größte Änderung je Fütterung', d.refusalControl.maxStep, { min: 0.5, max: 10, step: 0.5, unit: 'pp' })}
     ${slider('refusalControl.suggestAbove', 'Ration anpassen vorschlagen ab', d.refusalControl.suggestAbove, { min: 1, max: 20, step: 0.5, unit: 'pp', hint: 'Abweichung des angepassten Zuschlags vom Ziel.' })}
     ${slider('refusalControl.suggestAfter', 'bei so vielen Fütterungen in Folge', d.refusalControl.suggestAfter, { min: 1, max: 10, step: 1, unit: 'count' })}

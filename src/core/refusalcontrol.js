@@ -107,8 +107,24 @@ export function lastFeedingAllowance(events, groupId) {
 }
 
 /**
- * Zuschlag für die nächste Beladung der Gruppe. Mittel des Anteils gefressen der letzten N Fütterungen mit
- * Reste-Angabe; neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den Schritt anders als der Zuschlag der
+ * Gewichtetes Mittel des Anteils gefressen: Die letzte Fütterung zählt am meisten, jede ältere halb so viel wie die
+ * danach (bei 3 Fütterungen 4 : 2 : 1), damit die Regelung schnell auf geänderte Reste reagiert.
+ * @param {{eatenShare:number}[]} records älteste zuerst, mindestens eine
+ */
+export function weightedEatenShare(records) {
+  let sum = 0;
+  let weights = 0;
+  records.forEach((r, i) => {
+    const w = 0.5 ** (records.length - 1 - i);
+    sum += w * r.eatenShare;
+    weights += w;
+  });
+  return sum / weights;
+}
+
+/**
+ * Zuschlag für die nächste Beladung der Gruppe. Gewichtetes Mittel des Anteils gefressen der letzten N Fütterungen
+ * mit Reste-Angabe (weightedEatenShare); neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den Schritt anders als der Zuschlag der
  * letzten Fütterung der Gruppe, auf ganze Prozentpunkte gerundet. Ohne Fütterung mit Reste-Angabe gilt das Ziel. Eine Änderung von Hand beim Start
  * (offset) verschiebt das Ziel für diese Fütterung: Sie kommt zum angepassten Zuschlag dazu, die Regelung bleibt an.
  * @param {import('./events.js').OmrEvent[]} events
@@ -119,8 +135,7 @@ export function lastFeedingAllowance(events, groupId) {
 export function adjustedAllowance(events, { groupId, target, settings, pending, offset = 0 }) {
   const records = residueRecords(events, groupId, pending).slice(-Math.max(1, Math.floor(settings.feedings)));
   if (!records.length) return { allowance: Math.max(-0.5, target + offset), target: target + offset, adjusted: false, feedings: 0 };
-  const mean = records.reduce((s, r) => s + r.eatenShare, 0) / records.length;
-  let allowance = mean * (1 + target) - 1;
+  let allowance = weightedEatenShare(records) * (1 + target) - 1;
   const prev = lastFeedingAllowance(events, groupId);
   if (prev !== undefined) allowance = Math.min(prev + settings.maxStep, Math.max(prev - settings.maxStep, allowance));
   // Auf ganze Punkte gerundet (Beladung und Anzeige gleich); Untergrenze wie bei der Eingabe auf dem Startbildschirm

@@ -361,7 +361,8 @@ Ist in der Ration „Zuschlag nach Resten anpassen“ eingeschaltet (Vorgabe aus
 Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert sich nicht.
 - Grundlage sind die letzten N Mischfütterungen der Gruppe mit erfasster Reste-Angabe (geschätzt oder gewogen,
   „Keine Reste“ zählt als 0). Je Fütterung: Anteil gefressen = gefressen (wie in der Auswertung) ÷ Basis-Soll
-  (Soll ohne Zuschlag). Die Anteile werden gemittelt.
+  (Soll ohne Zuschlag). Die Anteile werden gewichtet gemittelt (Stand 23.12.2026): Die letzte Fütterung zählt am
+  meisten, jede ältere halb so viel wie die danach (bei 3 Fütterungen 4 : 2 : 1).
 - Neuer Zuschlag = Mittel × (1 + Ziel) − 1, höchstens um den eingestellten Schritt anders als der Zuschlag der
   letzten Fütterung, auf ganze Prozentpunkte gerundet (Stand 02.12.2026; geladen und angezeigt wird derselbe Wert). Beispiel: Ziel 2 %, tatsächlich 4 % Rest → Zuschlag 0 %. Bei Rest 0 steigt er dadurch
   automatisch, höchstens um den Schritt.
@@ -374,7 +375,8 @@ Start einer Beladung an die tatsächlichen Reste an; die Ration selbst ändert s
   Kürzung durch im Trog gelassene Reste und ohne Ausgleich einer Fehlbeladung.
 - Den Zuschlag beim Start von Hand ändern verschiebt das Ziel für diese Fütterung um den Wert; die Anpassung bleibt
   an und kommt dazu (z. B. angepasst 0 %, von Hand +5 → 5 %, Ziel 7 %). Jedes − oder + verschiebt um genau einen
-  Punkt. Untergrenze wie bei der Eingabe −50 %.
+  Punkt. Untergrenze wie bei der Eingabe −50 %. Auf dem Startbildschirm steht bei der Hauptgruppe mit Anpassung das
+  Ziel zwischen − und + („Restfutter-Ziel“), der angepasste Zuschlag klein darunter (Stand 23.12.2026).
 - Verschiebt die Änderung von Hand das Ziel um mehr als den größten Schritt, weist die App (Startbildschirm und
   Zuschlag-Seite) darauf hin: für einmalig mehr oder weniger lieber die Fütterungszeit anpassen (z. B. 26 h statt
   24 h), für dauerhaft die Ration.

@@ -22,7 +22,7 @@ const freePort = () => new Promise((resolve) => {
 });
 
 /** Erfundener Betrieb: Kühe mit mitgefütterten Jungrindern, zwei Silos, eine Ration mit Feinwaage und Anweisung */
-function fixtureBackup({ compensate = false, bales = false } = {}) {
+function fixtureBackup({ compensate = false, bales = false, adjust = false } = {}) {
   const dev = '0193d000-0000-7000-8000-00000000d001';
   let n = 0;
   const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
@@ -40,7 +40,7 @@ function fixtureBackup({ compensate = false, bales = false } = {}) {
     md('storage', ids.silo, { name: 'Fahrsilo Test', kind: 'bunker', geometry: { lengthM: 50, widthM: 10, heights: [{ fromM: 0, toM: 50, heightM: 2 }], faceAt: 'start', densityKgDmPerM3: 250 } }),
     md('storage', ids.halle, { name: 'Halle Test', kind: 'bunker' }),
     md('ration', ids.ration, {
-      name: 'Testration', groupId: ids.kuehe, validFrom: '2026-11-01', refusalAllowance: 0, defaultIntervalHours: 24,
+      name: 'Testration', groupId: ids.kuehe, validFrom: '2026-11-01', refusalAllowance: adjust ? 0.01 : 0, ...(adjust ? { adjustAllowance: true } : {}), defaultIntervalHours: 24,
       coGroups: [{ groupId: ids.jung, dmKgPerAnimal: 6, referenceAnimalCount: 10, canFeedAlone: false }],
       items: [
         { kind: 'feed', id: 'i-gras', feedId: ids.gras, amount: { value: 10, basis: 'dm', per: 'animal' } },
@@ -772,6 +772,32 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
   } finally {
     await cdp.close();
     server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Restfutter-Regelung: − und + stellen auf dem Startbildschirm das Ziel ein, der Zuschlag steht daneben', { skip: !chrome && 'Chrome nicht gefunden (CHROME_PATH setzen)', timeout: 60_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup({ adjust: true })));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    await page.waitFor("document.querySelector('[data-action=refusal-inc]')", 'Seite Neue Beladung');
+    const field = () => page.evaluate("document.querySelector('[data-action=refusal-inc]').closest('.stepper').innerText.replace(/\\s+/g, ' ')");
+    assert.match(await field(), /Restfutter-Ziel Zuschlag 1 %, nach Resten angepasst.* 1 % /);
+    await page.click('[data-action=refusal-inc]');
+    assert.match(await field(), /Restfutter-Ziel Zuschlag 2 %.* 2 % /);
+  } finally {
+    server.kill();
+    await cdp.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

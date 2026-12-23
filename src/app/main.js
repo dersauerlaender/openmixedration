@@ -667,7 +667,9 @@ function renderSetup() {
       ${groupPicker}
       <p class="muted">Ration: ${esc(ration.name)}</p>
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
-      ${stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', ration.adjustAllowance ? `Ziel ${formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0))}, beim Start nach Resten angepasst` : last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
+      ${ration.adjustAllowance
+    ? stepper('Restfutter-Ziel', formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0)), 'refusal', `Zuschlag ${formatPercent(s.refusalAllowance)}, nach Resten angepasst`)
+    : stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
       ${allowanceSuggestionHtml()}
       ${coHtml}
       ${largeChangeHintHtml()}
