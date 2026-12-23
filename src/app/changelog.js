@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.2', date: '2026-12-23', items: [
+    'Charge mit geöffneten Ballen (z. B. Heu): Die Aufstellung geht jetzt auf. Geöffnete Ballen und der Verbrauch ohne Futteraufnahme stehen als eigene Angaben da.',
+  ] },
   { version: '0.108.1', date: '2026-12-23', items: [
     'Futterkosten: Hat das Futter einer Gruppe keinen Preis, steht jetzt „–“ und „ohne Preis“ statt 0,00 €. Fehlt der Preis nur für einen Teil, steht die Menge dabei. Auch in der einzelnen Fütterung.',
   ] },

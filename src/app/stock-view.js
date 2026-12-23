@@ -383,10 +383,11 @@ export function renderBatchDetail(b, master, ui) {
       <table class="summary detail">
         <tbody>
           ${row('Eingelagert', formatStock(b.storedFmKg) + (b.count ? ` · ${b.count} Stück` : '') + tmOf(b.storedDmKg))}
-          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen${ui.bales.inventoryCountDiff ? `, Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` : ''})`) : ''}
+          ${ui.bales ? row('Ballen übrig', `${ui.bales.remainingCount} von ${ui.bales.storedCount} (${ui.bales.fedCount} verfüttert, ${ui.bales.discardedCount} verworfen${ui.bales.openedCount ? `, ${ui.bales.openedCount} geöffnet` : ''}${ui.bales.inventoryCountDiff ? `, Inventur ${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` : ''})`) : ''}
           ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row('nach Bestand', `≈ ${Math.round(b.remainingFmKg / ui.bales.kgPerBale)} Ballen (nicht gezählte Beladungen)`) : ''}
           ${ui.bales ? row('Ballengewicht', `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? `(gewogen, ${ui.bales.weighedBales} Ballen)` : '(aus der Einlagerung)'}`) : ''}
           ${row('Gefüttert', formatStock(b.fedFmKg) + tmOf(b.fedDmKg))}
+          ${b.usedFmKg > 0.5 ? row('Ohne Futteraufnahme', formatStock(b.usedFmKg) + tmOf(b.usedDmKg)) : ''}
           ${row('Verwurf', formatStock(b.discardedFmKg) + tmOf(b.discardedDmKg))}
           ${b.movedFmKg > 0.5 ? row('Umgelagert', formatStock(b.movedFmKg)) : ''}${b.movedFrom ? row('Herkunft', 'umgelagert') : ''}
           ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}${tmOf(b.inventoryDiffDmKg)}`) : ''}
