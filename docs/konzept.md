@@ -466,8 +466,8 @@ kg FM des gewählten Futtermittels (Stand 23.12.2026).
 
 **Festgelegte Details der Erfassung** (Stand 28.11.2026):
 
-- Innerhalb eines Bereichs (z. B. 500–700 kg) lautet der Vorschlag „abschließen oder nachladen“, ab der Obergrenze
-  „weiter“.
+- Innerhalb eines Bereichs (z. B. 500–700 kg) lautet der Vorschlag „abschließen oder nachladen“ mit der
+  Überschrift „Im Zielbereich“ (Stand 23.12.2026), ab der Obergrenze „weiter“.
 - „Schaufel dem nächsten Schritt zuordnen“ wird nur angeboten, wenn der Schritt vor der letzten Schaufel schon im
   Zielbereich war. Ist eine einzelne Schaufel zu groß, bleiben Korrigieren oder Übernehmen.
 - Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM. Das gilt auch für die Abweichung je

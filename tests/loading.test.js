@@ -112,6 +112,8 @@ for (const scaleMode of /** @type {const} */ (['cumulative', 'perStep'])) {
 
     close(step(e, 's1').actualFmKg, 640);
     assert.equal(step(e, 's1').suggestion, 'completeOrTopUp');
+    assert.equal(step(e, 's1').inRange, true, '640 kg liegen im Bereich 500–700 kg');
+    assert.equal(step(e, 's4').inRange, false, 'festes Soll hat keinen Bereich');
     close(step(e, 's2').actualFmKg, 3.55);
     assert.equal(step(e, 's2').fineScale, true);
     // Rest-Soll richtet sich nach den 640 kg aus Schritt 1
@@ -473,4 +475,13 @@ test('timerProgress: Countdown bis zum Ziel, danach Zeit darüber', () => {
   assert.equal(timerProgress({ ...st, stoppedAt: '2026-12-17T07:05:00.000Z' }, 600, '2026-12-17T08:00:00.000Z').elapsedSeconds, 300);
   // ohne Ziel nur vergangene Zeit
   assert.deepEqual(timerProgress(st, undefined, '2026-12-17T07:01:00.000Z'), { elapsedSeconds: 60, overSeconds: 0, reached: false });
+});
+
+test('Knapp unter der Untergrenze: noch nicht im Zielbereich', () => {
+  const { ration, targets, session } = loadReference('perStep');
+  const readings = session.readings.map((r) => (r.stepId === 's1' ? { ...r, value: r.value * (490 / 640) } : r));
+  const s = step(evaluateLoading({ ...session, readings }, ration, feeds, targets), 's1');
+  close(s.actualFmKg, 490);
+  assert.equal(s.suggestion, 'completeOrTopUp');
+  assert.equal(s.inRange, false);
 });

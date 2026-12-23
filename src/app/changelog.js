@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.6', date: '2026-12-23', items: [
+    'Beladen mit Bereich (z. B. 500–700 kg): Liegt die Menge darin, steht jetzt „Im Zielbereich“ statt „Fast am Ziel“.',
+  ] },
   { version: '0.108.5', date: '2026-12-23', items: [
     'Ein Name für dieselbe Sache: Im ＋-Menü heißt „Ballen verbuchen“ jetzt wie auf der Startseite „Futter vorlegen“. Der Knopf im Formular heißt „Speichern“.',
     'Beladen: Statt des Mülleimers steht oben jetzt ein Knopf „Verwurf“, damit er nicht nach Löschen der Beladung aussieht.',

@@ -1061,7 +1061,7 @@ function overlay(s, e) {
   let title = '';
   let buttons = '';
   if (s.suggestion === 'completeOrTopUp') {
-    title = `Fast am Ziel${dev}`;
+    title = s.inRange ? 'Im Zielbereich' : `Fast am Ziel${dev}`;
     buttons = `${nextPreview(e, s)}<button class="primary" data-action="complete-step">Schritt abschließen</button>
       <button class="secondary" data-action="dismiss">Nachladen</button>`;
   } else if (s.suggestion === 'nextOrCorrect') {

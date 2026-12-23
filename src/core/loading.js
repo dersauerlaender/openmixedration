@@ -535,6 +535,8 @@ export function evaluateLoading(session, ration, feedsById, targets) {
     // Waagenschritt nur bei FM-Zielen, die die Waage anzeigt (nicht Feinwaage, nicht Kategorie in TM)
     const stepKg = item?.kind === 'category' || fineScale ? 0 : session.scaleStep ?? 0;
     const suggestion = readings.length ? classify(actualForBounds, bounds, session.tolerance, stepKg) : 'continue';
+    // Bei einem Bereich (z. B. 500–700 kg): Liegt das Ist schon darin?
+    const inRange = bounds.max > bounds.min && actualForBounds >= bounds.min - 1e-9 && actualForBounds <= bounds.max + 1e-9;
     const reference = bounds.max > 0 ? (actualForBounds < bounds.min ? bounds.min : actualForBounds > bounds.max ? bounds.max : actualForBounds) : 0;
     const deviation = reference > 0 ? actualForBounds / reference - 1 : null;
 
@@ -573,6 +575,7 @@ export function evaluateLoading(session, ration, feedsById, targets) {
       stepId: step.id,
       kind: step.kind,
       itemId: step.itemId,
+      inRange,
       target,
       scaleBase: base,
       loadUntil,
