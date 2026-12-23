@@ -6,6 +6,8 @@ import { formatStock, formatPercent } from './format.js';
 
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
+/** Gerechnete Längen auf 10 cm, genauer lässt sich am Silo nicht messen @param {any} x */
+const num1 = (x) => num(typeof x === 'number' ? Math.round(x * 10) / 10 : x);
 
 const SECTION_LABELS = /** @type {Record<string, {label:string, sub:string}>} */ ({
   chamber: { label: 'Kammer', sub: 'feste Wände, leicht gewölbt' },
@@ -125,7 +127,7 @@ export function renderSiloProfile(status, { id = 'p', entered } = {}) {
   const clip = (/** @type {string} */ name, /** @type {number[]|null} */ r) => (r ? `<clipPath id="${id}-${name}"><rect x="${xAt(r[0]).toFixed(1)}" y="0" width="${Math.max(0, (r[1] - r[0]) * sx).toFixed(1)}" height="${base + 2}"/></clipPath>` : '');
   const line = (/** @type {number} */ m, /** @type {string} */ cls) => `<line class="${cls}" x1="${xAt(m).toFixed(1)}" y1="14" x2="${xAt(m).toFixed(1)}" y2="${base + 4}"/>`;
   const anchor = (/** @type {number} */ m) => (xAt(m) < 70 ? 'start' : xAt(m) > W - 60 ? 'end' : 'middle');
-  const virtual = face.faceAtM === null ? '' : `${line(face.faceAtM, 'vface')}<text x="${xAt(face.faceAtM).toFixed(1)}" y="9" text-anchor="${anchor(face.faceAtM)}">Rest ${num(face.remainingLengthM)} m${face.estimated ? ' (berechnet)' : ''}</text>`;
+  const virtual = face.faceAtM === null ? '' : `${line(face.faceAtM, 'vface')}<text x="${xAt(face.faceAtM).toFixed(1)}" y="9" text-anchor="${anchor(face.faceAtM)}">Rest ${num1(face.remainingLengthM)} m${face.estimated ? ' (berechnet)' : ''}</text>`;
   const last = face.lastMeasured;
   const measured = last ? `${line(last.faceAtM, 'mface')}<text x="${xAt(last.faceAtM).toFixed(1)}" y="${base + 24}" text-anchor="${anchor(last.faceAtM)}">gemessen ${day(last.at)}: ${num(last.remainingLengthM)} m</text>` : '';
   const typed = Number.isFinite(entered) && /** @type {number} */ (entered) >= 0 && /** @type {number} */ (entered) <= L
@@ -147,15 +149,23 @@ export function renderSiloLine(status) {
   const adv = f.advanceCmPerDay === null ? '' : ` · Vorschub ${Math.round(f.advanceCmPerDay)} cm/Tag`;
   const how = f.estimated ? `geschätzt, ${DENSITY_NOTE[/** @type {keyof typeof DENSITY_NOTE} */ (f.densitySource)] ?? ''}` : `Dichte ${f.densitySource === 'measured' ? 'aus dem Verbrauch' : DENSITY_NOTE[/** @type {keyof typeof DENSITY_NOTE} */ (f.densitySource)]?.replace('Dichte ', '')}`;
   const odd = f.densitySource === 'measured' ? implausibleText(status.density?.overall) : '';
-  return `<span class="small"><strong>Kante bei ${num(f.faceAtM)} m</strong> · Rest ${num(f.remainingLengthM)} m${adv}</span><br><span class="muted small">${esc(how)}${f.clamped ? ' · mehr als das Silo fasst, Dichte prüfen' : ''}</span>${odd ? `<br><span class="small warn-text">${esc(odd)}</span>` : ''}`;
+  return `<span class="small"><strong>Kante bei ${num1(f.faceAtM)} m</strong> · Rest ${num1(f.remainingLengthM)} m${adv}</span><br><span class="muted small">${f.basis === 'measured' ? `${lengthSource(f)} · ` : ''}${esc(how)}${f.clamped ? ' · mehr als das Silo fasst, Dichte prüfen' : ''}</span>${odd ? `<br><span class="small warn-text">${esc(odd)}</span>` : ''}`;
+}
+
+/** Herkunft der Restlänge: gemessen, von der Messung aus weitergerechnet oder aus dem Bestand @param {any} f */
+function lengthSource(f) {
+  const last = f.lastMeasured;
+  if (!last) return 'aus dem Bestand berechnet';
+  if (f.basis !== 'measured') return `aus dem Bestand berechnet, zuletzt gemessen ${day(last.at)}`;
+  return Math.abs(f.remainingLengthM - last.remainingLengthM) < 0.05 ? `gemessen ${day(last.at)}` : `ab ${num(last.remainingLengthM)} m (${day(last.at)}) gerechnet`;
 }
 
 /** Karte „Silos“ in der Reichweite: Restlänge und Vorschub je Silo mit Maßen @param {{name:string, status:any}[]} silos */
 export function renderSiloRanges(silos) {
   const rows = silos.filter((x) => x.status.face.remainingLengthM !== null).map((x) => {
     const f = x.status.face;
-    return `<div class="range-row"><span>${esc(x.name)}<br><span class="muted small">${f.estimated ? 'berechnet' : 'berechnet, zuletzt gemessen ' + day(f.lastMeasured.at)}</span></span>
-      <span class="num"><strong>${num(f.remainingLengthM)} m</strong><br><span class="muted small">${f.advanceCmPerDay === null ? 'Vorschub unbekannt' : `${Math.round(f.advanceCmPerDay)} cm/Tag`}</span></span></div>`;
+    return `<div class="range-row"><span>${esc(x.name)}<br><span class="muted small">${lengthSource(f)}</span></span>
+      <span class="num"><strong>${num1(f.remainingLengthM)} m</strong><br><span class="muted small">${f.advanceCmPerDay === null ? 'Vorschub unbekannt' : `${Math.round(f.advanceCmPerDay)} cm/Tag`}</span></span></div>`;
   }).join('');
   return rows ? `<section class="card"><h2>Silos: Restlänge und Vorschub</h2>${rows}</section>` : '';
 }

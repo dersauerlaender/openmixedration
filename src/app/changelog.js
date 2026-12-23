@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.0', date: '2026-12-23', items: [
+    'Silo: Kante und Restlänge rechnen jetzt ab deiner letzten Messung weiter (gemessene Länge minus das seitdem entnommene Futter) statt aus dem ganzen Bestand. Nach einer späteren Einlagerung, Umlagerung oder Inventur gilt wieder der Bestand. Bestand und Reichweite in Tagen bleiben gleich.',
+  ] },
   { version: '0.107.1', date: '2026-12-23', items: [
     'Fütterungen mit freier Kategorie (z. B. Grassilage frei) werden überall in TM bewertet: Die Abweichung in FM steht noch da, aber ohne Farbe. In der Mischgenauigkeit zählt für diese Fütterungen die TM.',
   ] },

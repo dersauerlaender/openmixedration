@@ -621,7 +621,11 @@ des ganzen Stocks (nur richtig, wenn voll eingelagert).
 *Virtuelle Anschnittkante:* Aus dem Bestand an TM des Silostocks und der Dichte ergibt sich das Restvolumen, daraus
 rückwärts über das Höhenprofil die Restlänge. Angezeigt: Kante bei x m ab Siloanfang, Restlänge in m, Restvolumen und
 Vorschub in cm/Tag (Entnahmen der letzten 7 Tage wie bei der Reichweite, umgerechnet über das Profil an der Kante).
-Ohne Messung im aktuellen Stock ist die Kante als „geschätzt“ markiert, mit Herkunft der Dichte. Die
+Ohne Messung im aktuellen Stock ist die Kante als „geschätzt“ markiert, mit Herkunft der Dichte.
+**Von der letzten Messung aus** (Stand 23.12.2026): Gibt es eine Messung im aktuellen Stock, zählt deren Restvolumen minus die seitdem
+entnommene TM ÷ Dichte, nicht der Bestand. So bleibt die Kante nah an der Wirklichkeit, und die Dichte nähert sich mit jeder weiteren
+Messung an. Wurde nach der Messung eingelagert, umgelagert oder eine Inventur gemacht, gilt wieder der Bestand. Bestand und Reichweite in
+Tagen ändern sich dadurch nicht. Gerechnete Längen stehen auf 10 cm genau da. Die
 **Reichweitenübersicht** zeigt je Lagerort mit Maßen Restlänge und Vorschub.
 
 *Darstellung:* Längsschnitt (SVG) mit Höhenprofil, Rest gefüllt, entnommener Teil hell, virtuelle Kante gestrichelt

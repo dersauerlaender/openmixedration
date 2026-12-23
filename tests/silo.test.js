@@ -356,7 +356,22 @@ test('siloStatus: Maße, Messungen des Silostocks, Dichte und Kante; null ohne S
   close(s?.density.overall?.densityKgDmPerM3 ?? 0, 225); // 45 t TM aus 200 m³
   assert.equal(s?.face.densitySource, 'measured');
   assert.equal(s?.face.estimated, false);
-  close(s?.face.remainingLengthM ?? 0, 60000 / 225 / 25); // 10,67 m
+  // Seit der letzten Messung nichts entnommen: die gemessene Länge gilt, nicht der Bestand (60 t ÷ 225 ÷ 25 = 10,67 m)
+  close(s?.face.remainingLengthM ?? 0, 32);
+  assert.equal(s?.face.basis, 'measured');
+  // 11,25 t TM seit der Messung ÷ 225 = 50 m³ → 2 m weniger
+  const used = { ...stock, withdrawals: { s1: [...stock.withdrawals.s1, { at: '2026-11-12T07:00:00.000Z', fmKg: 1, dmKg: 11250 }] } };
+  const opt = { events, storage, feeds: { gras: { dmFraction: 0.3 } } };
+  close(siloStatus({ ...opt, stock: used })?.face.remainingLengthM ?? 0, 30);
+  close(siloStatus({ ...opt, stock: used })?.face.faceAtM ?? 0, 10);
+  // Danach Inventur, Einlagerung oder Umlagerung: wieder aus dem Bestand; stornierte Umlagerung und ältere Inventur ändern nichts
+  const fromStock = (/** @type {any} */ x) => { const f = siloStatus({ ...opt, stock: used, ...x })?.face; assert.equal(f?.basis, 'stock'); return f?.remainingLengthM ?? 0; };
+  close(fromStock({ stock: { ...used, inventoryLog: [{ at: '2026-11-13T08:00:00.000Z', batchId: 'b1' }] } }), 60000 / 225 / 25);
+  assert.equal(siloStatus({ ...opt, stock: { ...used, inventoryLog: [{ at: '2026-11-01T08:00:00.000Z', batchId: 'b1' }] } })?.face.basis, 'measured');
+  fromStock({ stock: { ...used, batches: { ...used.batches, b2: { storageId: 's1', feedId: 'gras', storedAt: '2026-11-13T08:00:00.000Z', storedFmKg: 1000, remainingFmKg: 1000, empty: false } } } });
+  const moved = ev('mv', 'batch.moved', '2026-11-13T08:00:00.000Z', { batchId: 'b1', toStorageId: 's2', fmKg: 1000 });
+  fromStock({ events: [...events, moved] });
+  assert.equal(siloStatus({ ...opt, stock: used, events: [...events, moved, ev('vo', 'entry.voided', '2026-11-13T09:00:00.000Z', { eventId: 'mv' })] })?.face.basis, 'measured');
   assert.equal(s?.profile.length, 41);
   assert.equal(siloStatus({ events: [], stock, storage, feeds: {} }), null); // keine Maße
   assert.equal(siloStatus({ events, stock: { ...stock, batches: {} }, storage, feeds: {} }), null); // leeres Lager
