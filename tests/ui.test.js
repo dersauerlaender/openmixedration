@@ -801,3 +801,50 @@ test('Restfutter-Regelung: − und + stellen auf dem Startbildschirm das Ziel ei
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Tierzahl: auf dem Startbildschirm geändert bleibt sie gemerkt, eine spätere Änderung der Gruppe gilt auch bei mitgefütterten', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  const backup = fixtureBackup();
+  writeFileSync(file, JSON.stringify(backup));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    const load = async () => {
+      await page.goto(`http://localhost:${port}/`);
+      await page.setFile('#backup-file', file);
+      await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    };
+    const openSetup = async () => {
+      await page.waitFor("document.querySelector('[data-action=open-setup][data-id=g-kuehe]')", 'Startseite');
+      await page.click('[data-action=open-setup][data-id=g-kuehe]');
+      await page.waitFor("document.querySelector('[data-action=animals-inc]')", 'Seite Neue Beladung');
+    };
+    const counts = () => page.evaluate("[...document.querySelectorAll('[data-action=animals-inc], [data-action=co-animals-inc]')].map((b) => b.parentElement.querySelector('output').innerText).join('|')");
+    await load();
+    await openSetup();
+    if (!(await page.evaluate("document.querySelector('[data-cogroup=g-jung]').checked"))) await page.click('[data-cogroup=g-jung]');
+    await page.waitFor("document.querySelector('[data-action=co-animals-inc]')", 'mitgefütterte Gruppe eingeschaltet');
+    await page.click('[data-action=animals-inc]');
+    await page.click('[data-action=co-animals-inc]');
+    assert.equal(await counts(), '41|11');
+    await page.goto(`http://localhost:${port}/`);
+    await openSetup();
+    assert.equal(await counts(), '41|11');
+    // Danach auf einem anderen Gerät in den Gruppen geändert
+    const at = new Date().toISOString();
+    const change = (n, entityId, to) => makeEvent({ id: `0193d000-0000-7000-8000-0000000099${n}`, type: EVENT_TYPES.masterDataChanged, deviceId: backup.deviceId, occurredAt: at, recordedAt: at,
+      payload: { entity: 'feedGroup', entityId, changes: [{ field: 'animalCount', to }] } });
+    writeFileSync(file, JSON.stringify(createBackup({ events: [...backup.events, change('01', 'g-kuehe', 38), change('02', 'g-jung', 6)], deviceId: backup.deviceId, createdAt: at })));
+    await load();
+    await openSetup();
+    assert.equal(await counts(), '38|6');
+  } finally {
+    server.kill();
+    await cdp.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

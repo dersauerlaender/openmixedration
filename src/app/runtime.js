@@ -36,6 +36,7 @@ export function setWorking(r, f) {
 /**
  * @typedef {Object} Setup
  * @property {number} animalCount
+ * @property {string} [animalCountAt] Zeitpunkt, zu dem die Tierzahl auf dem Startbildschirm geändert wurde
  * @property {number} refusalAllowance
  * @property {number} hours Stunden bis zur nächsten Fütterung
  * @property {'cumulative'|'perStep'} scaleMode
@@ -124,7 +125,7 @@ export const state = {
   tab: 'feed',
   fabOpen: false,
   showEmptyBatches: false,
-  /** Starteinstellungen je Gruppe, auch ohne gestartete Fütterung gemerkt @type {Record<string, {animalCount:number, refusalAllowance:number, hours:number, scaleMode:string}>} */
+  /** Starteinstellungen je Gruppe, auch ohne gestartete Fütterung gemerkt @type {Record<string, {animalCount:number, animalCountAt?:string, refusalAllowance:number, hours:number, scaleMode:string}>} */
   setupByGroup: {},
   /** @type {'list'|'report'|'journal'|'analysis'} */
   historyMode: 'list',

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.105.1', date: '2026-12-23', items: [
+    'Neue Beladung: Es gilt jetzt immer die zuletzt geänderte Tierzahl. Änderst du sie unter „Gruppen“ oder auf einem anderen Gerät, steht sie auch bei mitgefütterten Gruppen gleich richtig in der Beladung.',
+  ] },
   { version: '0.105.0', date: '2026-12-23', items: [
     'Neue Beladung: Wird der Zuschlag nach Resten angepasst, stellst du bei der Hauptgruppe mit − und + jetzt sichtbar das Restfutter-Ziel ein. Der daraus berechnete Zuschlag steht klein daneben.',
     'Zuschlag nach Resten reagiert schneller: Die Reste der letzten Fütterung zählen am meisten, jede ältere Fütterung nur halb so viel wie die danach.',

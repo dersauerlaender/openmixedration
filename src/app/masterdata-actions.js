@@ -76,7 +76,6 @@ export async function saveGroup() {
   const problems = validateFeedGroup(after, state.master.feedGroup);
   if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
   await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
-  if (state.setup.groupId === after.id) update(() => { state.setup.animalCount = after.animalCount; });
 }
 
 /** Archivieren oder wiederherstellen aus dem Archiv @param {import('../core/masterdata.js').MasterDataEntity} entity @param {string} id @param {boolean} archived */

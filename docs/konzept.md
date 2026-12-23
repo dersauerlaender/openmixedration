@@ -144,7 +144,7 @@ stehen immer oben und lassen sich nicht ausblenden, ebenso „Füttern“ (sonst
 Seitenende nennt die Zahl der ausgeblendeten Kacheln. Ausblenden ändert keine Rechnung. Ein neuer Lagerort steht hinter seinem
 Vorgänger aus der Standard-Reihenfolge.
 
-1. Gruppe wählen. Tierzahl, Restfutter-%, Waagenmodus und die mitgefütterten Gruppen werden aus der letzten
+1. Gruppe wählen. Restfutter-%, Waagenmodus und die mitgefütterten Gruppen werden aus der letzten
    Fütterung vorgeschlagen. Festgelegt: Werte, die man auf dem Startbildschirm ändert, bleiben je Gruppe gespeichert,
    auch ohne Fütterung; ohne gespeicherte Werte gelten die der letzten Fütterung, sonst Gruppe und Ration. Die
    Stunden kommen immer aus dem Standardabstand der Ration (sonst 24 h), auch nach einer Fütterung mit anderer
@@ -170,7 +170,9 @@ Intern bleibt das genaue Soll. Mengen unter 10 kg (Feinwaage-Grenze, einstellbar
 z. B. Frischhaltekonzentrat mit 1 kg je 1000 kg FM Mischung.
 
 **Tierzahl beim Start:** Eine beim Start geänderte Tierzahl wird auch in die Stammdaten der Gruppe übernommen
-(Stammdaten-Änderung als Ereignis), für die Hauptgruppe und jede mitgefütterte Gruppe.
+(Stammdaten-Änderung als Ereignis), für die Hauptgruppe und jede mitgefütterte Gruppe. Vorgeschlagen wird immer die
+zuletzt geänderte Tierzahl, egal ob sie in der Gruppe, auf dem Startbildschirm oder auf einem anderen Gerät geändert
+wurde (Stand 23.12.2026).
 
 **Mitfüttern:** Eine Ration hat eine Hauptgruppe und kann mitgefütterte Gruppen haben. Für jede mitgefütterte
 Gruppe gibt man in der Ration die Menge der Mischung in kg FM je Tag für die Gruppe und die Tierzahl dazu ein

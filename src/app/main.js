@@ -187,7 +187,7 @@ import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBac
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
-import { applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
+import { animalCountFor, applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, stationFeedIds, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
@@ -247,6 +247,8 @@ function syncContext() {
     if (first) applyGroupDefaults(first.id);
     else state.setup.groupId = undefined;
   }
+  // Tierzahl inzwischen in der Gruppe geändert (hier oder auf einem anderen Gerät): die neuere gilt
+  if (state.setup.groupId) state.setup.animalCount = animalCountFor(state.setup.groupId, state.setup);
   setWorking(/** @type {any} */ (state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined), feeds);
 }
 
@@ -423,9 +425,8 @@ function coGroupCandidates() {
 
 /** Einstellungen einer mitgefütterten Gruppe (gemerkt oder aus Gruppe und Ration) @param {string} groupId */
 function coGroupValues(groupId) {
-  const saved = state.setupByGroup[groupId];
   return {
-    animalCount: saved?.animalCount ?? state.master.feedGroup[groupId]?.animalCount ?? 0,
+    animalCount: animalCountFor(groupId),
     // Eigenes Ziel aus der Ration (Vorgabe 0, die Menge ist schon die vorgelegte), mitgeschleift oder nach Resten angepasst
     refusalAllowance: coGroupAllowanceFor(ration, groupId).allowance,
   };
@@ -1489,8 +1490,8 @@ function handle(el) {
     case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
     case 'backup-save': return saveBackup();
     case 'backup-load': return document.getElementById('backup-file')?.click();
-    case 'animals-dec': return update(() => { s.animalCount = Math.max(0, s.animalCount - 1); });
-    case 'animals-inc': return update(() => { s.animalCount += 1; });
+    case 'animals-dec': return update(() => { s.animalCount = Math.max(0, s.animalCount - 1); s.animalCountAt = now(); });
+    case 'animals-inc': return update(() => { s.animalCount += 1; s.animalCountAt = now(); });
     case 'refusal-dec': case 'refusal-inc': return update(() => {
       const before = s.refusalAllowance;
       const step = action === 'refusal-dec' ? -0.01 : 0.01;
@@ -1510,6 +1511,7 @@ function handle(el) {
       const step = action === 'co-refusal-dec' ? -0.01 : action === 'co-refusal-inc' ? 0.01 : 0;
       const atFloor = step < 0 && v.refusalAllowance <= -0.5;
       const saved = { ...(state.setupByGroup[g] ?? { hours: s.hours, scaleMode: s.scaleMode }), animalCount: v.animalCount };
+      if (action.startsWith('co-animals')) saved.animalCountAt = now();
       // Mit Restfutter-Regelung verschiebt die Änderung das Ziel um genau einen Punkt, sonst gilt der Wert (und wird mitgeschleift)
       if (coGroupAllowanceFor(ration, g).adjusted) { if (step && !atFloor) saved.refusalOffset = Math.round(((saved.refusalOffset ?? 0) + step) * 100) / 100; }
       else saved.refusalAllowance = step ? Math.max(-0.5, Math.round((v.refusalAllowance + step) * 100) / 100) : v.refusalAllowance;
