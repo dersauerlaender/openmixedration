@@ -170,6 +170,10 @@ import {
   update,
   openView,
   goBack,
+  hasUnsavedInput,
+  noteTyping,
+  isWizardView,
+  userBack,
   closeViews,
   allFeeds,
   masterForRations,
@@ -1234,7 +1238,7 @@ function handle(el) {
         document.getElementById('update-overlay')?.remove();
         update(() => { state.message = `Update fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
       });
-    case 'back': return goBack();
+    case 'back': return userBack();
     case 'journal-cat': return update(() => {
       const k = el.dataset.value ?? '';
       const c = state.journal.categories;
@@ -1494,7 +1498,7 @@ function handle(el) {
     case 'select-group': return update(() => { applyGroupDefaults(el.dataset.id ?? ''); });
     case 'open-setup': return update(() => { const id = el.dataset.id ?? ''; if (id && id !== state.setup.groupId) applyGroupDefaults(id); openView({ kind: 'setup' }); });
     case 'open-feeding': return update(() => openView({ kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }));
-    case 'close-view': return goBack();
+    case 'close-view': return userBack();
     case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
     case 'backup-save': return saveBackup();
     case 'backup-load': return document.getElementById('backup-file')?.click();
@@ -1848,6 +1852,8 @@ function setPath(obj, path, value) {
 
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
 // Protokoll: Zeitraum und Gerät neu zeichnen, Suche nur die Liste (Tastatur bleibt offen)
+// Für die Rückfrage bei „Zurück“ mit ungespeicherten Eingaben
+app.addEventListener('input', noteTyping);
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
   const key = el.dataset.journal;
@@ -2935,7 +2941,19 @@ async function seedDemoDatabase() {
   try { localStorage.setItem(BACKUP_KEY, state.lastBackupAt); } catch { /* egal */ }
 }
 
-setHooks({ render, persist, afterReload: () => scheduleFolderSync(), holdView: holdRationWizard });
+/** Vor dem Verlassen nachfragen? Eingabehilfe für Rationen mit eigener Frage, sonst jedes Formular mit Eingaben @param {any} v @returns {boolean} true = Ansicht bleibt vorerst */
+function holdView(v) {
+  // Rückfrage steht schon da: „Zurück“ schließt nur sie
+  const open = /** @type {HTMLElement|null} */ (document.querySelector('.dialog-scrim [data-dialog="cancel"]'));
+  if (open) { open.click(); return true; }
+  if (isWizardView(v)) return holdRationWizard(v);
+  if (!hasUnsavedInput(v)) return false;
+  confirmDialog('Eingaben verwerfen? Sie sind noch nicht gespeichert.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then((ok) => {
+    if (ok && state.view === v) goBack();
+  });
+  return true;
+}
+setHooks({ render, persist, afterReload: () => scheduleFolderSync(), holdView });
 
 async function init() {
   applyTheme();

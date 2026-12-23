@@ -174,6 +174,9 @@ export function update(fn) {
     state.message = err instanceof Error ? err.message : String(err);
   }
   hooks.render();
+  // Beim ersten Zeichnen ergänzen manche Formulare Vorgaben im Entwurf: erst danach zählen Änderungen
+  if (justOpened && justOpened === state.view) trackDraft(justOpened);
+  justOpened = null;
   hooks.persist();
 }
 
@@ -217,16 +220,45 @@ export const occurredOn = (date) => (date === todayLocal() ? now() : new Date(`$
 /** @type {View[]} */
 const viewStack = [];
 
+// ---------- Ungespeicherte Eingaben ----------
+
+/** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
+const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'weather']);
+/** Stand des Entwurfs beim Öffnen je Ansicht @type {WeakMap<object, string>} */
+const openedDrafts = new WeakMap();
+/** Stand des Entwurfs merken; danach zählt nur, was sich seitdem geändert hat @param {any} v */
+export function trackDraft(v) { if (GUARDED.has(v?.kind) && v.draft) openedDrafts.set(v, JSON.stringify(v.draft)); }
+/** Gerade geöffnete Ansicht, noch nicht gezeichnet @type {any} */
+let justOpened = null;
+/** Ansichten, in deren Felder getippt wurde; Futtermittel und Gruppe übernehmen ihre Felder erst beim Speichern in den Entwurf @type {WeakSet<object>} */
+const typedInto = new WeakSet();
+/** Eingabe in einem Feld der gezeigten Ansicht */
+export function noteTyping() { const v = /** @type {any} */ (state.view); if (v && ['feed', 'group'].includes(v.kind)) typedInto.add(v); }
+/** Wurde im Formular etwas eingegeben, das noch nicht gespeichert ist? @param {any} v */
+export const hasUnsavedInput = (v) => typedInto.has(v) || (openedDrafts.has(v) && openedDrafts.get(v) !== JSON.stringify(v.draft));
+/** Das nächste Schließen kommt von der App selbst (gespeichert, archiviert, verworfen): nicht nachfragen */
+let leaving = false;
+
 /** @param {View} v */
 export function openView(v) {
   if (state.view) viewStack.push(state.view);
   state.view = v;
+  trackDraft(v);
+  justOpened = v;
   state.fabOpen = false;
   history.pushState({ omr: viewStack.length + 1 }, '');
   window.scrollTo(0, 0);
 }
 
+/** Ansicht schließen, z. B. nach dem Speichern. „Zurück“ und „Abbrechen“ des Nutzers: `userBack` */
 export function goBack() {
+  if (!state.view) return;
+  leaving = true;
+  history.back();
+}
+
+/** „Zurück“ oder „Abbrechen“ in der App; wie die Zurück-Taste, fragt bei ungespeicherten Eingaben nach */
+export function userBack() {
   if (state.view) history.back();
 }
 
@@ -250,7 +282,7 @@ export function closeViews() {
 export function goBackTimes(n) {
   const steps = Math.min(n, viewStack.length + (state.view ? 1 : 0));
   for (let i = 1; i < steps; i++) viewStack.pop();
-  if (steps) history.go(-steps);
+  if (steps) { leaving = true; history.go(-steps); }
 }
 
 /** Einmal ausführen, wenn die nächste Rückwärts-Navigation fertig ist (nach goBack/goBackTimes, z. B. um eine Nachfrage zu öffnen) @param {() => void} fn */
@@ -260,12 +292,14 @@ export function afterPop(fn) {
 
 window.addEventListener('popstate', () => {
   state.fabOpen = false;
+  const byApp = leaving;
+  leaving = false;
   if (state.view) {
     const left = /** @type {any} */ (state.view);
     const next = /** @type {any} */ (viewStack.pop() ?? null);
     // Eingabehilfe: jeder Schritt ist eine Ansicht, alle zeigen denselben Entwurf
     if (isWizardView(left) && isWizardView(next)) Object.assign(next, { draft: left.draft, entryAnimals: left.entryAnimals, problems: [] });
-    else if (hooks.holdView(left)) {
+    else if (!byApp && hooks.holdView(left)) {
       // Erst nachfragen: Ansicht samt Eintrag im Browserverlauf wiederherstellen
       if (next) viewStack.push(next);
       history.pushState({ omr: viewStack.length + 1 }, '');

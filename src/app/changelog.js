@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.106.0', date: '2026-12-23', items: [
+    'Formulare fragen jetzt nach, bevor Eingaben verloren gehen: Hast du etwas eingetragen und tippst auf „Zurück“ oder „Abbrechen“, kannst du verwerfen oder weiter bearbeiten. Ohne Änderung schließt das Formular wie bisher sofort.',
+  ] },
   { version: '0.105.3', date: '2026-12-23', items: [
     'Lager: Wird der TS-Gehalt nach einer Messung von Hand geändert, steht jetzt „geändert“ mit der letzten Messung daneben (z. B. „geändert · gemessen 29 % vor 9 Tagen“). Bisher sah der neue Wert wie gemessen aus.',
   ] },

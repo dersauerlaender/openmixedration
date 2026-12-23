@@ -741,6 +741,19 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
     assert.equal(await value('[data-bind="items.0.amount.value"]'), '12');
     assert.match(await page.text('.seq-step'), /Mineral Test/);
     assert.ok(await page.evaluate("document.querySelector('[data-ration-group=g-jung]').checked"));
+    // Maske mit Eingaben verlassen: nachfragen; „Weiter bearbeiten“ behält alles, „Verwerfen“ schließt
+    await set('[data-bind=name]', 'Winter neu');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('.dialog')?.innerText.includes('Eingaben verwerfen?')", 'Rückfrage');
+    await page.click('[data-dialog=cancel]');
+    assert.equal(await value('[data-bind=name]'), 'Winter neu');
+    await page.click('[data-action=back]');
+    await page.click('[data-dialog=ok]');
+    await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Liste nach dem Verwerfen');
+    assert.ok(!(await page.has('.list-row', 'Winter neu')));
+    // Ohne Änderung keine Rückfrage
+    await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => b.innerText.includes('Winter')).click()");
+    await page.waitFor("document.querySelector('[data-action=copy-ration]')", 'Maske');
     await page.click('[data-action=back]');
     await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Liste');
 

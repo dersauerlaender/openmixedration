@@ -3,7 +3,7 @@
 import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotFeed, planRobotImport, robotCowChange, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
-import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, goBack } from './runtime.js';
+import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, trackDraft, update, goBack } from './runtime.js';
 import * as store from './store.js';
 import { stationFeedIds } from './dm-actions.js';
 import { localKey } from './settings.js';
@@ -42,7 +42,7 @@ export async function saveMilkPrice() {
   const problems = validateMilkPrice(price, { today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.milkPriceSet, price);
-  update(() => { v.problems = []; v.draft.priceCt = undefined; state.message = 'Milchpreis eingetragen.'; });
+  update(() => { v.problems = []; v.draft.priceCt = undefined; if (!Number.isFinite(v.draft.amount)) trackDraft(v); state.message = 'Milchpreis eingetragen.'; });
 }
 
 /** Datei lesen (UTF-8, sonst Windows-Zeichensatz wie bei Excel) und die Vorschau öffnen @param {File} file */

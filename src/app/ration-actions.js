@@ -6,7 +6,7 @@ import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData } from './masterdata-actions.js';
-import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, state, todayLocal, update, wizardDepth } from './runtime.js';
+import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, state, todayLocal, trackDraft, update, wizardDepth } from './runtime.js';
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
@@ -147,6 +147,7 @@ export function copyRationDraft() {
   if (v?.kind !== 'ration' || !v.id) return;
   const source = state.master.ration[v.id];
   state.view = { kind: 'ration', draft: copyRation(source, { id: uuidv7(), name: `${source.name} (Kopie)`, validFrom: todayLocal() }), problems: [] };
+  trackDraft(state.view);
   state.message = 'Kopie angelegt, noch nicht gespeichert. Bitte Name und „Gültig ab“ prüfen.';
   window.scrollTo(0, 0);
 }
