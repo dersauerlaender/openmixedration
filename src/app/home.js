@@ -1,7 +1,7 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { pageActions } from './form.js';
-import { formatKg, formatPercent, devBadge, formatEuro } from './format.js';
+import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
@@ -59,7 +59,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
       <span class="h-main">${esc(p.rationName)}</span>
       <span class="h-num">${formatKg(p.totals.actualFmKg)}</span>
       <span class="h-sub">${esc(dateTime(occurredAt))} · ${animalsText(p)} · ${hoursText(p)}${marks.length ? ` · ${marks.join(' · ')}` : ''}</span>
-      <span class="h-dev">${dmPerAnimal(p)} · FM ${devBadge(p.totals.deviationFm)} · TM ${devBadge(p.totals.deviationDm)}</span>
+      <span class="h-dev">${dmPerAnimal(p)} · FM ${fmDevBadge(p.totals.deviationFm, p.items)} · TM ${devBadge(p.totals.deviationDm)}</span>
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';
@@ -157,7 +157,7 @@ export function renderFeedingDetail(entry, ui = {}) {
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${esc(dmPerAnimal(p).replace(' TM/Tier', '') || '–')}</strong>
         <span class="muted small">${shares.length > 1 ? `${esc(shares.find((g) => g.groupId === p.groupId)?.groupName ?? '')} · ` : ''}Soll ${esc(formatKg(perAnimalDay(t.targetDmKg * ((p.groups?.[0]?.targetFmKg ?? t.targetFmKg) / (t.targetFmKg || 1)), p) ?? 0))} · vorgelegt, mit Restfutter-Zuschlag</span></div>
       <div class="totals">
-        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
+        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${fmDevBadge(t.deviationFm, p.items)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>

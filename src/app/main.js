@@ -152,7 +152,7 @@ import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSetting
 import { renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref } from './settings.js';
 import { confirmDialog } from './dialog.js';
-import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge, setSeverityGrades } from './format.js';
+import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge, fmDevBadge, setSeverityGrades } from './format.js';
 import { renderReport } from './report-view.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
@@ -1134,7 +1134,7 @@ function renderUnloadQuestion(e, targets) {
   return `
     <section class="card">
       <h2>Beladung abgeschlossen</h2>
-      <p>Im Wagen: <strong>${formatKg(sum.total.actualFmKg + (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0))}</strong> ${devBadge(sum.total.deviationFm)}</p>
+      <p>Im Wagen: <strong>${formatKg(sum.total.actualFmKg + (a.carriedOver ?? []).reduce((x, c) => x + c.fmKg, 0))}</strong> ${fmDevBadge(sum.total.deviationFm, sum.items)}</p>
       ${(/** @type {any} */ (targets).adjustment?.extraFmKg ?? 0) > 0.5 ? `<p>Ausgeglichen: <strong>+${formatKg(/** @type {any} */ (targets).adjustment.extraFmKg)}</strong> mehr als geplant. Wohin damit?</p>
         <div class="segmented"><button data-action="compensation-mode" data-value="main" class="${/** @type {any} */ (a.session).adjust?.unloadMode !== 'rest' ? 'on' : ''}">an ${esc(groups[0]?.groupName ?? a.groupName ?? 'Hauptgruppe')}</button>
         <button data-action="compensation-mode" data-value="rest" class="${/** @type {any} */ (a.session).adjust?.unloadMode === 'rest' ? 'on' : ''}">als Rest im Wagen</button></div>` : ''}
@@ -1179,7 +1179,7 @@ function renderSummary(e, targets, opts = {}) {
       <div class="hero"><span class="label">TM je Tier und Tag</span><strong>${formatKg(perAnimalDay(t.actualDmKg * share, state.active?.setup ?? state.setup) ?? 0)}</strong>
         <span class="muted small">Soll ${formatKg(perAnimalDay(t.targetDmKg * share, state.active?.setup ?? state.setup) ?? 0)}${shareNote}</span></div>
       <div class="totals">
-        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${devBadge(t.deviationFm)}</strong>
+        <div class="totals-row"><span class="label">Gesamt FM</span><span class="num">${formatKg(t.actualFmKg)}</span><strong>${fmDevBadge(t.deviationFm, sum.items)}</strong>
           <span class="sub">Soll ${formatKg(t.targetFmKg)} · ${signedKg(t.deviationFmKg)}</span></div>
         <div class="totals-row"><span class="label">Gesamt TM</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">Soll ${formatKg(t.targetDmKg)} · ${signedKg(t.deviationDmKg)}</span></div>

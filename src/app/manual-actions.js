@@ -114,7 +114,7 @@ export function manualPreview(d) {
     }
     let n = 0;
     const p = buildManualFeedingPayload({ ration, feedsById: feeds, setup, amounts: actual, completedAt: new Date().toISOString(), newId: () => `vorschau-${++n}` });
-    return { stepTargets: byStep, summary: manualSummary(targets, p.totals) };
+    return { stepTargets: byStep, summary: manualSummary(targets, p.totals, p.items) };
   } catch {
     return { stepTargets: byStep, summary: 'Soll erscheint, sobald Tierzahl, Restfutter und Stunden stimmen.' };
   }

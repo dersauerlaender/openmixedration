@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.107.0';
+const VERSION = 'omr-shell-0.107.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,13 +27,13 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': 'feb5eb81c93563fe',
-  'src/app/main.js': 'c02724f6ace974a8',
-  'src/app/format.js': 'b76fbd62cae5c0c3',
+  'src/app/main.js': '6c57350d9662525a',
+  'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '8cd133725e934444',
   'src/app/ids.js': 'e58f75f4605b3b81',
   'src/app/store.js': '29b2223d854e0dee',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
-  'src/app/home.js': '887c263575c5a758',
+  'src/app/home.js': '327b256fa791721e',
   'src/app/masterdata-view.js': 'eb017e8dbb0cd2a6',
   'src/app/ration-view.js': 'efd0fb3ba216c3a7',
   'src/core/index.js': '9a805fa3d91061b1',
@@ -45,15 +45,15 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': '9169040ba08d122a',
-  'src/app/version.js': '5903e12fb46141e7',
+  'src/app/version.js': 'ffb83a64de89aac0',
   'src/app/shell.js': '3c89d9f3e8acc732',
   'src/core/stock.js': 'e3e4f4379e9fd5e7',
   'src/app/stock-view.js': 'c3a01738d86b02b6',
-  'src/core/reports.js': '404afa18643a7323',
-  'src/app/report-view.js': '8fb85049136e2f57',
+  'src/core/reports.js': 'd7087f4e6d0c087c',
+  'src/app/report-view.js': '2b6496cde9fb5b65',
   'src/app/settings.js': 'dd0f17de28945630',
   'src/core/manual.js': 'ffd75ecb82aa214f',
-  'src/app/manual-view.js': '0b63ef0467fcbf7e',
+  'src/app/manual-view.js': '58a1889c2e774431',
   'src/core/sync.js': '02d76392de9a2e85',
   'src/app/sync-view.js': '520d8ee2d072a2a9',
   'src/core/ranges.js': 'f270244e99c857c2',
@@ -79,7 +79,7 @@ const HASHES = {
   'src/app/masterdata-actions.js': 'a0cd399e8f9170ad',
   'src/app/stock-actions.js': 'bda2f4040bdd9cb1',
   'src/app/dm-actions.js': '8c48c53a82fb8521',
-  'src/app/manual-actions.js': 'b85582945cb43493',
+  'src/app/manual-actions.js': 'd376c151503ad1ad',
   'src/app/category-actions.js': '9c77a89bb50c8aef',
   'src/app/start-setup.js': 'a0c01a77b5efcafd',
   'src/app/ration-actions.js': '1483bfc8ae78a62a',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '550ccfc00595224b',
+  'src/app/changelog.js': '36489f440492a3ef',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9c1a35b1ef65b877',
   'src/core/thresholds.js': '10dde05e6392c4d3',

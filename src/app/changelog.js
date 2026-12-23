@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.107.1', date: '2026-12-23', items: [
+    'Fütterungen mit freier Kategorie (z. B. Grassilage frei) werden überall in TM bewertet: Die Abweichung in FM steht noch da, aber ohne Farbe. In der Mischgenauigkeit zählt für diese Fütterungen die TM.',
+  ] },
   { version: '0.107.0', date: '2026-12-23', items: [
     'IOFC: Es zählen nur noch vollständige Tage. Der heutige Tag bleibt draußen, ebenso Tage, an denen die Gruppe nicht durchgehend gefüttert war. Bisher sprang die Kurve am letzten Tag nach oben.',
     'IOFC: Futterkosten einer Fütterung für mehr als 24 Stunden verteilen sich jetzt auf die ganze Zeit, z. B. bei 48 h auf zwei Tage. Kommt die nächste Fütterung bis zu 12 Stunden später als geplant, reicht die vorige bis dahin. Die Karte „Futterkosten“ zählt weiter am Tag der Fütterung.',

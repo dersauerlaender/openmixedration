@@ -17,6 +17,13 @@ import { feedCosts } from './costs.js';
 const EPS = 1e-9;
 
 /**
+ * Wird die Fütterung in TM bewertet? Mit einer freien Kategorie (`basis: 'dm'`) beruht das FM-Soll nur auf einem mittleren
+ * TS-Gehalt, die FM-Abweichung sagt dann nichts über die Genauigkeit.
+ * @param {{basis?:string}[]|undefined} items Positionen der Fütterung
+ */
+export const ratedInDm = (items) => (items ?? []).some((i) => i.basis === 'dm');
+
+/**
  * Farbstufe einer Abweichung nach Betrag: unter 1 % sehr gut, bis 3 % gut, bis 5 % noch im Rahmen,
  * bis 7 % auffällig, darüber schlecht.
  * @param {number|null|undefined} deviation Anteil, z. B. 0.012
@@ -173,9 +180,11 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
     }
 
     const t = p.totals ?? {};
-    if (Number.isFinite(t.deviationFm)) devFm.push(Math.abs(t.deviationFm));
+    // Mit freier Kategorie zählt die Abweichung in TM, sonst in FM
+    const inDm = ratedInDm(p.items);
+    if (!inDm && Number.isFinite(t.deviationFm)) devFm.push(Math.abs(t.deviationFm));
     if (Number.isFinite(t.deviationDm)) devDm.push(Math.abs(t.deviationDm));
-    severityCounts[deviationSeverity(t.deviationFm, grades)] += 1;
+    severityCounts[deviationSeverity(inDm ? t.deviationDm : t.deviationFm, grades)] += 1;
     for (const item of p.items ?? []) {
       if (item.feedId && Number.isFinite(item.deviation)) (devByFeed[item.feedId] ??= []).push(Math.abs(item.deviation));
     }

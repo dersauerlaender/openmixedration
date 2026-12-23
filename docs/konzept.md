@@ -754,7 +754,9 @@ Zeitschritts; Abstände über 20 Minuten sind Pause und zählen nicht.
 - Mengen in FM aus den Waageneingaben, TM mit dem TS-Gehalt, der in der Fütterung gespeichert ist.
 - „Vorgelegt je Tier und Tag“ = Menge ÷ Tiertage (Tierzahl × Stunden ÷ 24), inklusive Restfutter-Zuschlag.
   Die echte TM-Aufnahme folgt, wenn Futterreste zurückgewogen werden.
-- Mischgenauigkeit: Mittel der Beträge der Abweichungen je Fütterung (gesamt FM und TM) und je Futtermittel.
+- Mischgenauigkeit: Mittel der Beträge der Abweichungen je Fütterung (gesamt FM und TM) und je Futtermittel. Fütterungen mit freier
+  Kategorie werden in TM bewertet (Stand 23.12.2026): Ihre FM-Abweichung steht ohne Farbe da und zählt nicht in Mittel und Höchstwert
+  FM; in der Verteilung nach Farbstufen zählt ihre TM-Abweichung.
 - Farbstufen der Abweichung, immer zusammen mit dem Prozentwert: unter 1 % dunkelgrün, bis 3 % hellgrün,
   bis 5 % gelb, bis 7 % orange, darüber rot. Sie gelten auch in Historie, Detail und Zusammenfassung.
 - Verluste: Verwurf nach Grund und Futtermittel, Inventurdifferenzen (gezählt minus berechnet) im Zeitraum.

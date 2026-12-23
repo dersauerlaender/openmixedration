@@ -1,4 +1,4 @@
-import { deviationSeverity } from '../core/reports.js';
+import { deviationSeverity, ratedInDm } from '../core/reports.js';
 
 /** Bewertungsstufen der Abweichung (aus den Einstellungen; setzt main.js vor dem Zeichnen) */
 let grades;
@@ -104,3 +104,12 @@ export function devBadge(dev, signed = true) {
   return `<span class="sev sev-${deviationSeverity(dev, grades)}">${formatPercent(dev, signed)}</span>`;
 }
 
+
+/**
+ * FM-Abweichung einer Fütterung: mit freier Kategorie ohne Farbe, weil dort die TM zählt
+ * @param {number|null|undefined} dev @param {{basis?:string}[]|undefined} items Positionen der Fütterung
+ */
+export function fmDevBadge(dev, items) {
+  if (!ratedInDm(items) || dev === null || dev === undefined || !Number.isFinite(dev)) return devBadge(dev);
+  return `<span class="sev sev-none">${formatPercent(dev, true)}</span>`;
+}

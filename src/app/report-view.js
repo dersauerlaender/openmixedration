@@ -237,14 +237,14 @@ export function renderReport(r, ui) {
         <div class="tile"><span class="label">Ø Abweichung TM</span><strong>${devBadge(a.meanAbsDeviationDm, false)}</strong></div>
         <div class="tile"><span class="label">größte FM</span><strong>${devBadge(a.maxAbsDeviationFm, false)}</strong></div>
       </div>
-      <p class="label">Fütterungen nach Abweichung gesamt FM</p>
+      <p class="label">Fütterungen nach Abweichung gesamt FM (mit freier Kategorie: TM)</p>
       <div class="sev-dist">${['excellent', 'good', 'fair', 'poor', 'bad'].map((k) => `<span class="sev sev-${k}">${SEVERITY_TEXT[/** @type {keyof typeof SEVERITY_TEXT} */ (k)]}: ${counts[k] ?? 0}</span>`).join('')}</div>
       <table class="summary">
         <thead><tr><th>Futtermittel</th><th class="num">Ø Abweichung</th></tr></thead>
         <tbody>${Object.entries(a.byFeed).sort(([, x], [, y]) => y.meanAbsDeviation - x.meanAbsDeviation)
           .map(([feedId, d]) => `<tr><td>${esc(r.byFeed[feedId]?.name ?? feedId)}</td><td class="num">${devBadge(d.meanAbsDeviation, false)}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="muted small help-text">Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %.</p>
+      <p class="muted small help-text">Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %. Fütterungen mit freier Kategorie (z. B. Grassilage) werden in TM bewertet und zählen nicht bei der Abweichung FM.</p>
     </section>` : '';
 
   // Verluste

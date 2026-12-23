@@ -99,6 +99,19 @@ test('feedingReport: Mischgenauigkeit als mittlere absolute Abweichung, gesamt u
   assert.equal(counts, 2);
 });
 
+test('feedingReport: Fütterung mit freier Kategorie wird in TM bewertet, ihre FM-Abweichung zählt nicht', () => {
+  const a = referenceFeeding('2026-10-09T05:00:00.000Z');
+  const free = referenceFeeding('2026-10-10T05:00:00.000Z');
+  const p = free.payload;
+  const b = { ...free, payload: { ...p, items: [{ ...p.items[0], basis: 'dm' }, ...p.items.slice(1)], totals: { ...p.totals, deviationFm: 0.175, deviationDm: 0.028 } } };
+  const r = feedingReport([a, b], { from: '2026-10-09', to: '2026-10-10' });
+  close(r.accuracy.meanAbsDeviationFm, Math.abs(a.payload.totals.deviationFm));
+  close(r.accuracy.maxAbsDeviationFm, Math.abs(a.payload.totals.deviationFm));
+  close(r.accuracy.meanAbsDeviationDm, (Math.abs(a.payload.totals.deviationDm) + 0.028) / 2);
+  assert.equal(r.accuracy.severityCounts.bad, 0);
+  assert.equal(r.accuracy.severityCounts.good, 1);
+});
+
 test('feedingReport: Filter nach Gruppe', () => {
   const r = feedingReport([referenceFeeding('2026-10-09T05:00:00.000Z')], { from: '2026-10-09', to: '2026-10-09', groupId: 'andere' });
   assert.equal(r.feedingCount, 0);

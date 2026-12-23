@@ -3,7 +3,7 @@
 import { actionBar } from './form.js';
 import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
-import { formatKg, formatKgRange, formatTarget, devBadge } from './format.js';
+import { formatKg, formatKgRange, formatTarget, devBadge, fmDevBadge } from './format.js';
 
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
@@ -81,12 +81,12 @@ export function renderManualForm(draft, info) {
     </section>`;
 }
 
-/** Zusammenfassung unter den Schritten @param {{totalFmKg:number, totalDmKg:number}} targets @param {any} totals aus dem Kern */
-export function manualSummary(targets, totals) {
+/** Zusammenfassung unter den Schritten @param {{totalFmKg:number, totalDmKg:number}} targets @param {any} totals aus dem Kern @param {any[]} [items] Positionen */
+export function manualSummary(targets, totals, items) {
   // Feste Tabelle mit gleicher Höhe: Die Summe ändert sich beim Verlassen eines Felds, dabei darf der Knopf
   // darunter nicht springen, sonst geht der Tipp auf „Nachtragen“ ins Leere.
   return `<table class="manual-totals"><tbody>
-    <tr><td>FM</td><td class="num">Soll ${formatTarget(targets.totalFmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualFmKg)}</strong></td><td class="num">${devBadge(totals.deviationFm)}</td></tr>
+    <tr><td>FM</td><td class="num">Soll ${formatTarget(targets.totalFmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualFmKg)}</strong></td><td class="num">${fmDevBadge(totals.deviationFm, items)}</td></tr>
     <tr><td>TM</td><td class="num">Soll ${formatTarget(targets.totalDmKg, 5)}</td><td class="num"><strong>${formatKg(totals.actualDmKg)}</strong></td><td class="num">${devBadge(totals.deviationDm)}</td></tr>
   </tbody></table>`;
 }
