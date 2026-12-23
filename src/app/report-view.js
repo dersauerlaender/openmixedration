@@ -156,7 +156,7 @@ export function renderReport(r, ui) {
     io.homeGrownMarked ? '' : 'IOFC Zukauf: Noch kein Futtermittel ist als „Selbst erzeugt“ markiert (Stammdaten → Futtermittel), deshalb zählt alles als Zukauf.',
     io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
     ioG.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
-    ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Milch nur für ${g.days} von ${g.periodDays} Tagen – gerechnet wird nur mit diesen Tagen.`),
+    ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Gerechnet mit ${g.days} von ${g.periodDays} Tagen. An den übrigen fehlt Milch oder die Gruppe war nicht den ganzen Tag gefüttert.`),
   ].filter(Boolean) : [];
   const nf = (/** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const N0 = nf(0), N1 = nf(1), N2 = nf(2);
@@ -187,12 +187,14 @@ export function renderReport(r, ui) {
       <button data-action="report-iofc-group" data-value="" class="${ioSel ? '' : 'on'}">Alle laktierenden</button>
       ${ioLact.map((gid) => `<button data-action="report-iofc-group" data-value="${esc(gid)}" class="${ioSel === gid ? 'on' : ''}">${esc(gName(gid))}</button>`).join('')}</div>` : '';
   const ioHasMilk = !!ioG && ioG.milkKg > 0;
+  const ioMilkDays = !!io && io.days.some((d) => ioGroups.some(([gid]) => d.groups[gid]?.hasMilk));
   const ioChart = io && ioG && ioG.iofcEur !== null ? iofcChart(iofcSeries(io.days, ioSel || undefined)) : '';
   const iofcCard = io && ioG && ioGroups.length ? `
     <section class="card">
       <h2>IOFC (Marge je Kuh)</h2>
       ${ioChips}
-      ${!ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
+      ${!ioHasMilk && ioMilkDays ? '<p class="muted">Noch kein vollständiger Tag im Zeitraum: Es zählen nur vergangene Tage mit Milch, an denen durchgehend gefüttert war.</p>'
+        : !ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
         : ioG.iofcEur === null ? '<p class="muted">Für die Milch fehlt der Milchpreis.</p><button class="secondary" data-action="open-milk">Milchpreis eintragen</button>' : `
       ${ioChart}
       <div class="iofc-wrap"><table class="summary compact iofc">
@@ -203,7 +205,7 @@ export function renderReport(r, ui) {
         }).join('')}</tbody>
       </table></div>
       ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}
-      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Nur Tage mit Milch (${ioG.days}), je Kuh über deren Tiertage. IOFC Zukauf: ohne die Kosten selbst erzeugter Futtermittel.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
+      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Es zählen nur vollständige Tage mit Milch (${ioG.days}), nicht der heutige; eine Fütterung für mehr als einen Tag wird auf die Zeit verteilt, für die sie reicht. IOFC Zukauf: ohne die Kosten selbst erzeugter Futtermittel.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
     </section>` : '';
 
   // Außerhalb des Mischwagens: Zufütterung und Weide

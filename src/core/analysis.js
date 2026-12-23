@@ -7,7 +7,7 @@ import { computeStock, feedingConsumption, localDate } from './stock.js';
 import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset } from './reports.js';
 import { feedingIntake } from './trough.js';
 import { feedCosts } from './costs.js';
-import { iofcByDay } from './milk.js';
+import { iofcByDay, iofcGroupsOfDay } from './milk.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
@@ -173,9 +173,10 @@ function aggregate(agg, parts) {
  */
 function dailyValue(key, day, groupId, groups) {
   if (!day || !day.counted) return null;
-  if (key === 'iofcHerd') return day.herd.revenueEur > 0 ? day.herd.revenueEur - day.herd.feedEur : null;
+  if (key === 'iofcHerd') return iofcGroupsOfDay(day).length && day.herd.revenueEur > 0 ? day.herd.revenueEur - day.herd.feedEur : null;
   if (groupId && !groups?.[groupId]?.lactating) return null;
-  const list = Object.entries(day.groups).filter(([gid]) => !groupId || gid === groupId).map(([, g]) => g).filter((g) => g.hasMilk);
+  // Milch zählt an jedem Tag, IOFC nur an vollständigen
+  const list = key === 'milkPerCowDay' ? Object.entries(day.groups).filter(([gid]) => !groupId || gid === groupId).map(([, g]) => g).filter((g) => g.hasMilk) : iofcGroupsOfDay(day, groupId);
   const cows = list.reduce((s, g) => s + g.cowDays, 0);
   if (!(cows > 0)) return null;
   if (key === 'milkPerCowDay') return list.reduce((s, g) => s + g.milkKg, 0) / cows;

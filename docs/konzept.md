@@ -733,7 +733,7 @@ Zeitpunkts, Tabelle und CSV (Semikolon, Dezimalkomma, Anteile in %).
 **Milch und IOFC** (Stand 15.12.2026, nur je Tag): „Milch je Kuh und Tag“, „IOFC je Kuh und Tag“ (mit Hauptgruppe nur diese,
 sonst alle laktierenden Gruppen zusammen; Jungvieh ohne Wert) und „IOFC Herde“ (ganze Herde, ohne Gruppenfilter; Futterkosten
 einschließlich Verbrauch ohne Futteraufnahme und Verwurf an dem Tag). Fortgeschriebene Milch zählt mit. Ohne Milch oder
-Milchpreis kein Wert.
+Milchpreis kein Wert, beim IOFC auch an unvollständigen Tagen (siehe „Milch und IOFC“).
 Auf Wunsch (Schalter) stehen zwei Einheiten in einem Feld mit Achse links und rechts; die Werte der rechten Achse
 sind gestrichelt. **Ansichten:** Einstellungen lassen sich unter einem Namen speichern (Stammdaten `analysisView`,
 kommen per Abgleich auf alle Geräte); eine Schnellwahl wie „30 Tage“ bleibt relativ zum Tag des Öffnens.
@@ -849,6 +849,12 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   Tagen ohne Milch (z. B. vor dem ersten Milch-Eintrag) bleiben außen vor; Hinweis „Milch nur für x von y Tagen“. Bei „alle laktierenden“ zusätzlich **IOFC Herde** über Tiertage,
   Tage und Milch der laktierenden Gruppen. „TM Mischration“ lässt sich je Futtermittel aufklappen. Verlauf: IOFC je Kuh und Tag
   je Tag im gewählten Zeitraum, y-Achse auf den Wertebereich, ohne Milch oder Preis eine Lücke, vorläufige Tage markiert.
+- **Nur vollständige Tage** (Stand 23.12.2026): Für den IOFC zählt ein Tag nur, wenn er vorbei ist und die Gruppe von 0 bis 24 Uhr
+  mit Futter abgedeckt war; der laufende Tag zählt nie. Für „alle laktierenden“ und die Herde müssen alle laktierenden Gruppen mit
+  Milch an dem Tag vollständig sein. Kosten und TM einer Fütterung verteilen sich für den IOFC **nach Stunden auf die Zeit, für die sie
+  reicht**: die gespeicherte Dauer (z. B. 48 h), bis zu 12 h länger, wenn die nächste Fütterung der Gruppe später kommt. Vorlagen nach
+  Bedarf reichen bis zur nächsten Fütterung der Gruppe; die laufende verteilt sich bis jetzt, zählt aber nicht als vollständig. Das gilt für alle
+  Gruppen, auch Jungvieh in der Herde. Die Karte „Futterkosten“ zählt weiter ganz am Tag der Fütterung.
 - **IOFC Zukauf** (Stand 21.12.2026, Zeile unter dem IOFC, je laktierender Gruppe und für alle laktierenden): Milcherlös − Kosten nur
   der zugekauften Futtermittel (Mischration und Zufütterung). Eigenes Futter verursacht andere Kosten und zählt hier nicht. Welche
   Futtermittel eigene sind, steht am Futtermittel („Selbst erzeugt“, `homeGrown`, Standard aus = Zukauf); es gilt der aktuelle Stand,

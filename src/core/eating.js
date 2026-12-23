@@ -4,6 +4,8 @@
 
 import { effectiveFeedings } from './events.js';
 import { feedingGroupShares } from './unloading.js';
+import { localDate } from './stock.js';
+import { berlinDayStart } from './supplements.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -72,4 +74,88 @@ export function eatingHours(events) {
     out.set(f.event.id, per);
   }
   return out;
+}
+
+/** Kommt die nächste Fütterung höchstens so viel später als geplant, reicht die vorige bis dahin (verspätet gefüttert) */
+export const LATE_FEEDING_HOURS = 12;
+
+/**
+ * Wie lange das Futter einer Fütterung je Gruppe reicht, um Futterkosten auf Tage zu verteilen (Stand 23.12.2026):
+ * die gespeicherte Dauer („Fütterung für“), bis zu 12 h länger, wenn die nächste Fütterung der Gruppe später kommt.
+ * Vorlagen nach Bedarf reichen bis zur nächsten Fütterung der Gruppe; die laufende bis `asOf`, ihr Ende ist offen.
+ * @param {OmrEvent[]} events @param {string} asOf
+ * @returns {Map<string, Map<string, {fromMs:number, toMs:number, open:boolean}>>} je Fütterung (Ereignis-ID) und Gruppe
+ */
+export function feedingPeriods(events, asOf) {
+  const feedings = effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
+  const onDemand = onDemandHours(events);
+  /** Nächste Fütterung je Gruppe, von hinten nach vorn gefüllt @type {Map<string, number>} */
+  const nextOf = new Map();
+  /** @type {Map<string, Map<string, {fromMs:number, toMs:number, open:boolean}>>} */
+  const out = new Map();
+  for (const f of [...feedings].reverse()) {
+    const fromMs = Date.parse(f.occurredAt);
+    const od = onDemand.get(f.event.id);
+    /** @type {Map<string, {fromMs:number, toMs:number, open:boolean}>} */
+    const per = new Map();
+    const shares = feedingGroupShares(f.payload);
+    for (const sh of shares) {
+      const g = /** @type {string} */ (sh.groupId);
+      const next = nextOf.get(g);
+      const hours = od ? od.get(g) ?? null : sh.hours;
+      if (hours === null || hours === undefined) { per.set(g, { fromMs, toMs: Math.max(fromMs, Date.parse(asOf)), open: true }); continue; }
+      const planned = fromMs + hours * 3600_000;
+      const late = next !== undefined && next > planned && next - planned <= LATE_FEEDING_HOURS * 3600_000;
+      per.set(g, { fromMs, toMs: late ? next : planned, open: false });
+    }
+    for (const sh of shares) nextOf.set(/** @type {string} */ (sh.groupId), fromMs);
+    out.set(f.event.id, per);
+  }
+  return out;
+}
+
+/** Folgetag @param {string} date */
+const dayAfter = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Zeitraum nach Stunden auf Kalendertage (Europe/Berlin) verteilen; die Anteile ergeben zusammen 1.
+ * @param {number} fromMs @param {number} toMs @returns {{date:string, share:number}[]}
+ */
+export function splitByDay(fromMs, toMs) {
+  let date = localDate(fromMs);
+  if (!(toMs > fromMs)) return [{ date, share: 1 }];
+  const out = [];
+  for (let t = fromMs; t < toMs;) {
+    const next = dayAfter(date);
+    const end = Math.min(toMs, berlinDayStart(next));
+    out.push({ date, share: (end - t) / (toMs - fromMs) });
+    t = end;
+    date = next;
+  }
+  return out;
+}
+
+/**
+ * Ist der Tag für die Gruppe von 0 bis 24 Uhr mit Futter abgedeckt? Laufende Vorlagen nach Bedarf zählen nicht.
+ * @param {ReturnType<typeof feedingPeriods>} periods @returns {(groupId:string, date:string) => boolean}
+ */
+export function fedAllDay(periods) {
+  /** @type {Map<string, {fromMs:number, toMs:number}[]>} */
+  const byGroup = new Map();
+  for (const per of periods.values()) for (const [g, x] of per) {
+    if (x.open) continue;
+    const list = byGroup.get(g);
+    if (list) list.push(x); else byGroup.set(g, [x]);
+  }
+  for (const list of byGroup.values()) list.sort((a, b) => a.fromMs - b.fromMs);
+  return (groupId, date) => {
+    let t = berlinDayStart(date);
+    const end = berlinDayStart(dayAfter(date));
+    for (const x of byGroup.get(groupId) ?? []) {
+      if (x.fromMs > t + 60_000) break; // Lücke
+      t = Math.max(t, x.toMs);
+      if (t >= end - 60_000) return true;
+    }
+    return false;
+  };
 }

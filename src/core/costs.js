@@ -8,6 +8,7 @@ import { effectiveFeedings } from './events.js';
 import { withEffectiveGroups } from './bales.js';
 import { feedingGroupShares } from './unloading.js';
 import { fmToDm } from './units.js';
+import { feedingPeriods, splitByDay } from './eating.js';
 
 /**
  * @typedef {Object} FeedCosts
@@ -48,11 +49,12 @@ import { fmToDm } from './units.js';
 /**
  * Futterkosten im Zeitraum. `asOf` ist „jetzt“: Preise gelten in ihrem aktuellen Stand, auch für frühere Fütterungen.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, feeds:Record<string, any>, storages:Record<string, any>, asOf:string}} options
- *   from/to als Datum in Europe/Berlin
+ * @param {{from:string, to:string, groupId?:string, feeds:Record<string, any>, storages:Record<string, any>, asOf:string, spread?:boolean}} options
+ *   from/to als Datum in Europe/Berlin; spread: Kosten der Fütterungen auf die Zeit verteilen, für die sie reichen (für den IOFC),
+ *   sonst zählen sie ganz am Tag der Fütterung; `byFeeding` bleibt dann leer
  * @returns {FeedCosts}
  */
-export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) {
+export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, spread = false }) {
   const stock = computeStock(events, { feeds, storages, asOf });
   /** Zuletzt eingelagerte Charge mit Preis je Futtermittel @type {Record<string, any>} */
   const latest = {};
@@ -65,9 +67,23 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
   /** @type {FeedCosts} */
   const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, consumptionEur: 0, consumptionByFeed: {}, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {}, byDay: {} };
   const dayOf = (/** @type {string} */ d) => (out.byDay[d] ??= { totalEur: 0, consumptionEur: 0, lossEur: 0, byGroup: {}, split: {} });
+  const periods = spread ? feedingPeriods(events, asOf) : null;
+  /** Tage im Zeitraum mit ihrem Anteil an den Kosten einer Gruppe @type {Map<string, {date:string, share:number}[]>} */
+  const spreadCache = new Map();
+  const daysOf = (/** @type {string} */ feedingId, /** @type {string} */ gid, /** @type {string} */ d) => {
+    const key = `${feedingId}|${gid}`;
+    let days = spreadCache.get(key);
+    if (!days) {
+      const p = periods?.get(feedingId)?.get(gid);
+      days = (p ? splitByDay(p.fromMs, p.toMs) : [{ date: d, share: 1 }]).filter((x) => x.date >= from && x.date <= to);
+      spreadCache.set(key, days);
+    }
+    return days;
+  };
   for (const c of stock.costLog) {
     const d = localDate(Date.parse(c.at));
-    if (d < from || d > to) continue;
+    const spreadThis = !!periods && c.kind !== 'supplement' && c.kind !== 'discard' && c.kind !== 'consumption';
+    if (d > to || (d < from && !spreadThis)) continue;
     const b = c.batchId ? stock.batches[c.batchId] : undefined;
     const priced = b && Number.isFinite(batchPricePerTFm(b, feeds[b.feedId])) ? b : latest[c.feedId];
     const estimated = !!priced && priced !== b;
@@ -99,19 +115,22 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
       const f = feedingById.get(c.sourceId);
       if (!f) continue;
       parts = feedingGroupShares(f.payload).map((g) => ({ groupId: g.groupId, share: g.share, closed: g.hours !== null }));
-      const fc = (out.byFeeding[c.sourceId] ??= { eur: 0, provisional: false, estimatedFmKg: 0, unpricedFmKg: 0, byGroup: {} });
-      fc.eur += eur;
-      if (priced?.priceProvisional && eur > 0) fc.provisional = true;
-      if (!priced) fc.unpricedFmKg += c.fmKg;
-      else if (estimated) fc.estimatedFmKg += c.fmKg;
-      for (const x of parts) fc.byGroup[x.groupId] = (fc.byGroup[x.groupId] ?? 0) + eur * x.share;
+      if (!spread) {
+        const fc = (out.byFeeding[c.sourceId] ??= { eur: 0, provisional: false, estimatedFmKg: 0, unpricedFmKg: 0, byGroup: {} });
+        fc.eur += eur;
+        if (priced?.priceProvisional && eur > 0) fc.provisional = true;
+        if (!priced) fc.unpricedFmKg += c.fmKg;
+        else if (estimated) fc.estimatedFmKg += c.fmKg;
+        for (const x of parts) fc.byGroup[x.groupId] = (fc.byGroup[x.groupId] ?? 0) + eur * x.share;
+      }
     }
     if (groupId) parts = parts.filter((x) => x.groupId === groupId);
     const dfr = feeds[c.feedId]?.dmFraction;
     const dm = c.dmKg ?? (Number.isFinite(dfr) && dfr > 0 && dfr <= 1 ? fmToDm(c.fmKg, dfr) : 0);
-    for (const x of parts) {
-      const e = eur * x.share;
-      const kg = c.fmKg * x.share;
+    for (const x of parts) for (const { date, share } of spreadThis ? daysOf(c.sourceId, x.groupId, d) : [{ date: d, share: 1 }]) {
+      const part = x.share * share;
+      const e = eur * part;
+      const kg = c.fmKg * part;
       const g = (out.byGroup[x.groupId] ??= { eur: 0, closedEur: 0 });
       g.eur += e;
       if (x.closed) g.closedEur += e;
@@ -119,12 +138,12 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf }) 
       fd.eur += e;
       fd.fmKg += kg;
       out.totalEur += e;
-      const day = dayOf(d);
+      const day = dayOf(date);
       day.totalEur += e;
       day.byGroup[x.groupId] = (day.byGroup[x.groupId] ?? 0) + e;
       const sp = (day.split[x.groupId] ??= { mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: {}, homeGrownEur: 0 });
       if (feeds[c.feedId]?.homeGrown) sp.homeGrownEur += e;
-      if (c.kind === 'supplement') { sp.supplementEur += e; sp.supplementDmKg += dm * x.share; } else { sp.mixEur += e; sp.mixDmKg += dm * x.share; sp.mixDmByFeed[c.feedId] = (sp.mixDmByFeed[c.feedId] ?? 0) + dm * x.share; }
+      if (c.kind === 'supplement') { sp.supplementEur += e; sp.supplementDmKg += dm * part; } else { sp.mixEur += e; sp.mixDmKg += dm * part; sp.mixDmByFeed[c.feedId] = (sp.mixDmByFeed[c.feedId] ?? 0) + dm * part; }
       if (c.kind === 'supplement') out.supplementEur += e; else out.feedingEur += e;
       if (!priced) out.unpriced[c.feedId] = (out.unpriced[c.feedId] ?? 0) + kg;
       else if (estimated) out.estimated[c.feedId] = (out.estimated[c.feedId] ?? 0) + kg;
