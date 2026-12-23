@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_THRESHOLDS, normalizeThresholds, validateThresholds, classify, deviationSeverity, startLoading, makeEvent, EVENT_TYPES, projectMasterData, thresholdsOf,
 } from '../src/core/index.js';
+import { renderThresholds } from '../src/app/thresholds-view.js';
 
 test('Vorgaben wie bisher: 5 % unten und oben, Bewertung 1/3/5/7 %, Waage 5 kg, Feinwaage unter 10 kg; TS der Mischung 2 Prozentpunkte, Futtermittel unter 60 %', () => {
   assert.deepEqual(DEFAULT_THRESHOLDS, {
@@ -70,4 +71,12 @@ test('thresholdsOf: aus den Stammdaten (Einstellung „thresholds“), sonst Vor
   assert.deepEqual(t.load, { below: 0.03, above: 0.07 });
   assert.equal(t.scaleStepKg, 10);
   assert.deepEqual(t.unload, DEFAULT_THRESHOLDS.unload);
+});
+
+test('Formular: neben „Speichern“ steht „Abbrechen“, die Vorgaben sind ein eigener Knopf', () => {
+  const html = renderThresholds(normalizeThresholds(undefined), []);
+  const bar = html.slice(html.indexOf('class="form-actions'));
+  assert.match(bar, /data-action="back"[^>]*>Abbrechen/);
+  assert.ok(!bar.includes('threshold-defaults'));
+  assert.match(html, /data-action="threshold-defaults">Vorgaben wiederherstellen/);
 });

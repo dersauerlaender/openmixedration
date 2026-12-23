@@ -1220,7 +1220,8 @@ function handle(el) {
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
     case 'thresholds-open': return update(() => openView({ kind: 'thresholds', draft: structuredClone(limits()), problems: [] }));
     case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
-    case 'threshold-defaults': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); });
+    case 'threshold-defaults': return confirmDialog('Alle Grenzwerte auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
+      .then((ok) => { if (ok) update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); }); });
     case 'threshold-save': return saveThresholds();
     case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed, group: el.dataset.group, sim: { mode: 'change', percent: 0, kg: '', date: '' } }));
     case 'sim-mode': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'range-detail') v.sim.mode = el.dataset.value; });

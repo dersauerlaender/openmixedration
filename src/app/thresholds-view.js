@@ -66,6 +66,7 @@ export function renderThresholds(d, problems) {
     ${slider('grades.fair', 'Mittel bis', d.grades.fair, { min: 0, max: 20, step: 0.5, unit: '%' })}
     ${slider('grades.poor', 'Schlecht bis (darüber sehr schlecht)', d.grades.poor, { min: 0, max: 30, step: 0.5, unit: '%' })}
     <p class="muted small help-text">Gilt für alle Geräte. Eine laufende Beladung behält die Werte von ihrem Start.</p>
-    ${actionBar({ ok: 'Speichern', okAction: 'threshold-save', cancel: 'Vorgaben', cancelAction: 'threshold-defaults' })}
+    <button class="link" data-action="threshold-defaults">Vorgaben wiederherstellen</button>
+    ${actionBar({ ok: 'Speichern', okAction: 'threshold-save', cancel: 'Abbrechen' })}
   </section>`;
 }

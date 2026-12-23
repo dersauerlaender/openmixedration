@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.7', date: '2026-12-23', items: [
+    'Grenzwerte: Neben „Speichern“ steht jetzt „Abbrechen“. „Vorgaben wiederherstellen“ ist ein eigener Knopf unten und fragt vorher nach.',
+  ] },
   { version: '0.108.6', date: '2026-12-23', items: [
     'Beladen mit Bereich (z. B. 500–700 kg): Liegt die Menge darin, steht jetzt „Im Zielbereich“ statt „Fast am Ziel“.',
   ] },
