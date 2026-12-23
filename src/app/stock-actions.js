@@ -310,7 +310,7 @@ export function consumptionItems() {
     return {
       feedId: f.id, name: f.name, input: f.consumption?.input ?? 'amount', perDayFmKg: f.consumption?.perDayFmKg,
       remainingFmKg: stock.feeds[f.id]?.remainingFmKg ?? 0, closedBales: mine.reduce((sum, b) => sum + Math.max(0, b.remainingCount), 0),
-      open: cons?.open ?? null, hasLevel: !!cons, use: r?.consumption ?? null, perDayTotalFmKg: r?.perDayFmKg ?? 0,
+      open: cons?.open ?? null, hasLevel: !!cons, use: r?.consumption ?? null, perDayTotalFmKg: r?.perDayFmKg ?? 0, basis: r?.basis ?? 'none',
       daysLeft: r?.daysLeft ?? null, emptyOn: r?.emptyOn ?? null, lastActual: cons?.lastActual ?? null,
     };
   });

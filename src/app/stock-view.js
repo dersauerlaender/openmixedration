@@ -96,7 +96,8 @@ export function renderConsumptionCard(items) {
       ? `${x.closedBales} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
       : formatStock(x.remainingFmKg);
     const perDay = x.use?.basis === 'levels' ? `${formatStock(x.perDayTotalFmKg)}/Tag`
-      : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag geschätzt` : 'Verbrauch noch unbekannt';
+      : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag geschätzt`
+        : x.perDayTotalFmKg > 0 ? `${formatStock(x.perDayTotalFmKg)}/Tag ${x.basis === 'plan' ? 'laut Ration' : 'gefüttert'}` : 'Verbrauch noch unbekannt';
     const days = x.daysLeft === null ? '–' : x.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(x.daysLeft)} ${Math.floor(x.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
     const actual = x.input === 'amount' && x.lastActual
       ? `<p class="muted small">Zuletzt tatsächlich ${esc(formatStock(x.lastActual.restPerDayFmKg))}/Tag (ohne Fütterungen).
@@ -113,7 +114,7 @@ export function renderConsumptionCard(items) {
 /**
  * Formular „Stand eintragen“.
  * @param {{feedId:string, mode:'open'|'fraction'|'amount', date:string, time:string, batchId?:string, kgPerBale?:number, fraction?:number, fmKg?:number}} draft
- * @param {{master: MasterData, problems: string[], batches: {batchId:string, name:string, remainingCount:number, kgPerBale:number}[], last?: any}} info
+ * @param {{master: MasterData, problems: string[], batches: {batchId:string, name:string, remainingCount:number, kgPerBale:number}[], last?: any, hasRange?: boolean}} info
  */
 export function renderLevelForm(draft, info) {
   const feed = info.master.feed[draft.feedId];
@@ -143,15 +144,17 @@ export function renderLevelForm(draft, info) {
       ${problemList(info.problems)}
       ${body}${when}
       ${actionBar({ ok: 'Speichern', okAction: 'save-level', cancel: 'Abbrechen' })}
-      ${pageActions({ main: [{ label: 'Lieferung einlagern', action: 'new-batch', data: { feed: draft.feedId } }] })}
+      ${pageActions({ main: [{ label: 'Lieferung einlagern', action: 'new-batch', data: { feed: draft.feedId } },
+        ...(info.hasRange ? [{ label: 'Reichweite berechnen', action: 'range-detail', data: { feed: draft.feedId } }] : [])] })}
     </section>`;
 }
 
 /**
  * Reichweite je Futtermittel aus aktiven und künftigen Rationen.
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} ranges @param {MasterData} master
+ * @param {Set<string>} [supplementFeeds] @param {boolean} [elsewhere] weitere Futtermittel stehen in „Ohne Futteraufnahme“
  */
-function renderRanges(ranges, master, supplementFeeds = new Set()) {
+function renderRanges(ranges, master, supplementFeeds = new Set(), elsewhere = false) {
   if (!ranges.length) return '';
   /** @param {any} r @param {boolean} [member] */
   const row = (r, member = false) => {
@@ -169,7 +172,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set()) {
   };
   const rows = ranges.map((r) => row(r)).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
-    <p class="muted small help-text">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.</p></section>`;
+    <p class="muted small help-text">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.${elsewhere ? ' Heu, Einstreu und Lockfutter stehen mit ihrer Reichweite in der Karte „Ohne Futteraufnahme“.' : ''}</p></section>`;
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
@@ -226,8 +229,12 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     </section>`;
   };
   const anyEmpty = Object.values(stock.batches).some((b) => b.empty);
+  // Jedes Futtermittel nur an einer Stelle: Was in „Ohne Futteraufnahme“ steht, entfällt hier. Ist die Kachel ausgeblendet,
+  // bleibt es hier; ebenso gemeinsame Reichweiten und Zufütterung (hat hier ihren eigenen Knopf).
+  const inCard = new Set(hidden.has('consumption') ? [] : consumption.map((c) => c.feedId));
+  const ownRanges = ranges.filter((/** @type {any} */ r) => r.members?.length > 1 || supplementFeeds.has(r.feedId) || !inCard.has(r.feedId));
   const body = renderTiles(tiles, layout, {
-    ranges: () => renderRanges(ranges, master, supplementFeeds),
+    ranges: () => renderRanges(ownRanges, master, supplementFeeds, ownRanges.length < ranges.length),
     consumption: () => renderConsumptionCard(consumption),
     silos: () => renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] }))),
     ...Object.fromEntries(storages.map((st) => [`storage:${st.id}`, () => card(st)])),

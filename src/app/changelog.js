@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.109.1', date: '2026-12-23', items: [
+    'Lager: Heu, Einstreu und Lockfutter stehen nur noch in der Karte „Ohne Futteraufnahme“, weiter mit Verbrauch, Bestand und Reichweite. Die Rechnung öffnest du dort über die Zeile und „Reichweite berechnen“.',
+    'Die Karte nennt jetzt auch den Verbrauch je Tag, wenn bisher nur Fütterungen und noch keine Stände eingetragen sind.',
+  ] },
   { version: '0.109.0', date: '2026-12-23', items: [
     'Startseite: Welche Gruppe die Kurve „Futteraufnahme“ zeigt, lässt sich jetzt fest einstellen, unter „Kacheln anordnen“. Ohne Einstellung bleibt es bei der zuletzt gefütterten Gruppe.',
   ] },

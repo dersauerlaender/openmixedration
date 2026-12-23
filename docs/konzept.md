@@ -331,7 +331,9 @@ Hand ergänzt werden. Zur Futteraufnahme zählt nur, was gewogen bzw. genau beka
   sonst keiner. Bei Ballen ist der erste Abschnitt fertig, sobald ein zweiter Ballen geöffnet oder ein Stand eingetragen wird.
 - **Reichweite** = Bestand jetzt ÷ (Rest je Tag + Fütterungen je Tag derselben Tage). Die Karte „Ohne Futteraufnahme“ im
   Lager zeigt Bestand (bei Ballen „x Ballen + offener ½“), Verbrauch je Tag („aus Ständen 01.12.–09.12.“ bzw. „geschätzt“)
-  und Reichweite; Lockfutter zeigt beim nächsten „Leer“ „Zuletzt tatsächlich x kg/Tag“ mit „Als Startschätzung übernehmen“.
+  und Reichweite. Diese Futtermittel stehen im Lager nur dort und nicht noch einmal unter „Reichweite je Futtermittel“
+  (Stand 23.12.2026); die Rechnung öffnet „Reichweite berechnen“ im Formular des Standes. Ist die Karte ausgeblendet, stehen
+  sie wieder bei den Reichweiten. Lockfutter zeigt beim nächsten „Leer“ „Zuletzt tatsächlich x kg/Tag“ mit „Als Startschätzung übernehmen“.
 
 **Futterreste** (Stand 29.11.2026): Beim Start einer Beladung fragt die App nach den Resten seit der letzten
 Mischfütterung dieser Gruppe: „Keine Reste“ oder Menge in kg FM (Schnellwahl 50–300 kg), geschätzt oder gewogen,

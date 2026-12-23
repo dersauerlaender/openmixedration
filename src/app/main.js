@@ -2510,7 +2510,7 @@ function renderView() {
   if (v?.kind === 'level') {
     const stock = currentStock();
     const batches = Object.values(baleStats()).filter((b) => b.feedId === v.draft.feedId && b.remainingCount > 0).map((b) => ({ batchId: b.batchId, name: batchName(stock.batches[b.batchId], state.master), remainingCount: b.remainingCount, kgPerBale: b.kgPerBale }));
-    return renderLevelForm(v.draft, { master: state.master, problems: v.problems, batches });
+    return renderLevelForm(v.draft, { master: state.master, problems: v.problems, batches, hasRange: !!rangeForView({ feedId: v.draft.feedId }) });
   }
   if (v?.kind === 'settings') {
     const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo() });
