@@ -129,7 +129,7 @@ export function dmForFeeding(measurements, feedId, feedingAt, stored) {
 
 /**
  * Aktueller TS-Gehalt eines Futtermittels für die Anzeige: Wert aus den Stammdaten, dazu die letzte Messung oder
- * Schätzung (neueste „gültig ab“) mit Alter in Tagen.
+ * Schätzung (neueste „gültig ab“) mit Alter in Tagen. `changed`: nach der letzten Messung ohne neue Messung geändert.
  * @param {OmrEvent[]} events @param {{id:string, dmFraction?:number}} feed @param {string} today YYYY-MM-DD
  */
 export function dmStatus(events, feed, today) {
@@ -138,10 +138,16 @@ export function dmStatus(events, feed, today) {
   const reset = last?.payload.method === 'estimate' && feed.dmFraction !== undefined && !sameDm(feed.dmFraction, last.payload.dmFraction);
   if (!last || reset) return { dmFraction: feed.dmFraction ?? null, kind: 'masterdata', ageDays: null };
   const p = last.payload;
+  const ageDays = Math.max(0, daysBetween(localDate(Date.parse(p.validFrom)), today));
+  // Nach der Messung von Hand geändert (Futtermittel-Formular): die Messung nur noch als Vergleich nennen.
+  // Unterschiede unter 0,05 Prozentpunkten kommen vom Runden der Anzeige
+  if (p.method !== 'estimate' && feed.dmFraction !== undefined && Math.abs(feed.dmFraction - p.dmFraction) > 0.00051) {
+    return { dmFraction: feed.dmFraction, kind: 'changed', ageDays, lastMeasured: p.dmFraction, validFrom: p.validFrom };
+  }
   return {
     dmFraction: feed.dmFraction ?? p.dmFraction,
     kind: p.method === 'estimate' ? 'estimated' : 'measured',
-    ageDays: Math.max(0, daysBetween(localDate(Date.parse(p.validFrom)), today)),
+    ageDays,
     method: p.method, reason: p.reason, reasonText: p.reasonText, validFrom: p.validFrom,
   };
 }

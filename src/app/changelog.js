@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.105.3', date: '2026-12-23', items: [
+    'Lager: Wird der TS-Gehalt nach einer Messung von Hand geändert, steht jetzt „geändert“ mit der letzten Messung daneben (z. B. „geändert · gemessen 29 % vor 9 Tagen“). Bisher sah der neue Wert wie gemessen aus.',
+  ] },
   { version: '0.105.2', date: '2026-12-23', items: [
     'Beladen, Einfachansicht: Ist bei einer freien Kategorie (z. B. Grassilage) zu viel geladen, steht jetzt „Zu viel“ mit der Menge da statt „erreicht“. Höchst- und Mindestmengen stehen kurz am Knopf des Futtermittels.',
     'Beladen und Entladen, Einfachansicht: „Fehlt“ und „Laden bis“ bleiben auch auf kleineren Handys über dem Ziffernblock sichtbar, ebenso der Knopf „Komplett leer“.',

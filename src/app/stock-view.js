@@ -249,7 +249,7 @@ function dmLines(batches, st, master, dmInfo) {
   const age = (/** @type {number|null} */ d) => (d === null ? '' : d === 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`);
   return `<div class="list dm-lines">${feedIds.map((id) => {
     const s = dmInfo[id];
-    const how = s.kind === 'masterdata' ? 'noch nicht gemessen' : `${s.kind === 'estimated' ? `geschätzt${s.reason === 'other' ? '' : ` (${s.reason === 'rain' ? 'Regen' : 'Sonne'})`}` : 'gemessen'} ${age(s.ageDays)}`;
+    const how = s.kind === 'masterdata' ? 'noch nicht gemessen' : s.kind === 'changed' ? `geändert · gemessen ${formatPercent(s.lastMeasured)} ${age(s.ageDays)}` : `${s.kind === 'estimated' ? `geschätzt${s.reason === 'other' ? '' : ` (${s.reason === 'rain' ? 'Regen' : 'Sonne'})`}` : 'gemessen'} ${age(s.ageDays)}`;
     return `<button class="list-row" data-action="new-dm" data-feed="${esc(id)}" data-storage="${esc(st.id)}">
       <span>TS ${feedIds.length > 1 ? `${esc(master.feed[id]?.name ?? '')} ` : ''}<strong>${formatPercent(s.dmFraction)}</strong><br><span class="muted small">${how}</span></span>
       <span class="num muted">ändern ›</span></button>`;

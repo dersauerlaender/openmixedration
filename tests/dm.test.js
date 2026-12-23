@@ -91,8 +91,20 @@ test('dmStatus: aktueller TS-Gehalt mit letzter Messung oder Schätzung und dere
   const e = measured('gras2', 0.27, '2026-11-27T08:00:00.000Z', { method: 'estimate', reason: 'rain', storageId: 's1' });
   const s = dmStatus([m, e], f, '2026-11-28');
   assert.deepEqual(s, { dmFraction: 0.27, kind: 'estimated', ageDays: 1, method: 'estimate', reason: 'rain', reasonText: undefined, validFrom: '2026-11-27T08:00:00.000Z' });
-  assert.equal(dmStatus([m], f, '2026-11-28').kind, 'measured');
-  assert.equal(dmStatus([m], f, '2026-11-28').ageDays, 8);
+  const same = { ...f, dmFraction: 0.3 };
+  assert.equal(dmStatus([m], same, '2026-11-28').kind, 'measured');
+  assert.equal(dmStatus([m], same, '2026-11-28').ageDays, 8);
+});
+
+test('dmStatus: nach der Messung von Hand geänderter TS gilt nicht als gemessen, die Messung bleibt genannt', () => {
+  const m = measured('gras2', 0.29, '2026-11-20T08:00:00.000Z');
+  const s = dmStatus([m], { ...feeds.gras2, dmFraction: 0.35 }, '2026-11-29');
+  assert.equal(s.kind, 'changed');
+  assert.equal(s.dmFraction, 0.35);
+  assert.equal(s.lastMeasured, 0.29);
+  assert.equal(s.ageDays, 9);
+  // Rundung beim Speichern des Formulars (28,53 % → 28,5 %) ist keine Änderung
+  assert.equal(dmStatus([measured('gras2', 0.2853, '2026-11-20T08:00:00.000Z')], { ...feeds.gras2, dmFraction: 0.285 }, '2026-11-29').kind, 'measured');
 });
 
 test('weatherExposedFeeds: Futtermittel mit Bestand in wetteroffenen Lagern', () => {

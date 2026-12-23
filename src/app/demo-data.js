@@ -234,7 +234,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   const before = computeStock(events, { feeds: mdNow.feed, storages: mdNow.storage, asOf: atInventory }).batches[gras2.id].remainingFmKg;
   ev(EVENT_TYPES.inventoryCounted, atInventory, { batchId: gras2.id, fmKg: Math.round((before * 0.988) / 100) * 100 });
   // TS gemessen: Grassilage in Fahrsilo 2 (Mikrowelle) und die Mischung der letzten Fütterung
-  ev(EVENT_TYPES.dmMeasured, at(dayOffset(-9), 10), { feedId: 'gras2', method: 'microwave', validFrom: at(dayOffset(-9), 10), storageId: 'fs2', wetG: 100, dryG: 29, dmFraction: 0.29 });
+  ev(EVENT_TYPES.dmMeasured, at(dayOffset(-9), 10), { feedId: 'gras2', method: 'microwave', validFrom: at(dayOffset(-9), 10), storageId: 'fs2', wetG: 100, dryG: 28.5, dmFraction: 0.285 });
   const mixComputed = /** @type {number} */ (mixDmFraction(lastLakt.payload));
   const dryG = Math.round(100 * mixComputed + 1);
   ev(EVENT_TYPES.mixDmMeasured, at(dayOffset(-1), 9), { feedingId: lastLakt.id, method: 'microwave', wetG: 100, dryG, dmFraction: dryG / 100, computedDmFraction: mixComputed });
