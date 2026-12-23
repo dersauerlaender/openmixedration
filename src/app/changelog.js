@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.109.0', date: '2026-12-23', items: [
+    'Startseite: Welche Gruppe die Kurve „Futteraufnahme“ zeigt, lässt sich jetzt fest einstellen, unter „Kacheln anordnen“. Ohne Einstellung bleibt es bei der zuletzt gefütterten Gruppe.',
+  ] },
   { version: '0.108.7', date: '2026-12-23', items: [
     'Grenzwerte: Neben „Speichern“ steht jetzt „Abbrechen“. „Vorgaben wiederherstellen“ ist ein eigener Knopf unten und fragt vorher nach.',
   ] },

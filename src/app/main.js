@@ -143,7 +143,7 @@ import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { rememberMore, openStorageKeys, actionBar } from './form.js';
-import { HOME_TILES, arrangeButton, moveTile, renderArrange, renderTiles, stockTiles, toggleTile } from './tiles.js';
+import { HOME_TILES, arrangeButton, intakeGroup, moveTile, renderArrange, renderTiles, stockTiles, toggleTile } from './tiles.js';
 import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage, viewKeyOf } from './usage-log.js';
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
@@ -1922,6 +1922,13 @@ app.addEventListener('change', (ev) => {
   }
 });
 
+// Kacheln anordnen: Gruppe der Futteraufnahme (leer = zuletzt gefütterte)
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  if (el.dataset.intakeGroup === undefined) return;
+  update(() => setTileLayout('feed', { ...tileLayouts.feed, intakeGroupId: el.value || undefined }));
+});
+
 // Freie Analyse: Zeitraum, Gruppe und Werte
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLSelectElement} */ (ev.target);
@@ -2526,7 +2533,7 @@ function renderView() {
     return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, plannedText: r.rationNames.join(', '), sim: v.sim, simResult });
   }
   if (v?.kind === 'changelog') return renderChangelog();
-  if (v?.kind === 'arrange') return renderArrange(tilesOf(v.area), tileLayouts[v.area] ?? {}, v);
+  if (v?.kind === 'arrange') return renderArrange(tilesOf(v.area), tileLayouts[v.area] ?? {}, v, activeEntities(state.master.feedGroup));
   if (v?.kind === 'weather') return renderWeatherSettings(v.draft, v.problems);
   if (v?.kind === 'conflicts') return renderConflicts(masterDataConflicts(state.events), state.master, state.deviceId);
   return '';
@@ -2568,9 +2575,7 @@ function renderHome(history) {
     news: () => renderChangelogTile(),
     history: () => renderHistory(history, { limit: 3, compact: true, link: true }),
     intake: () => {
-      // Kurve für die Gruppe mit der jüngsten Fütterung (sonst die erste)
-      const latest = rows.filter((r) => r.status).sort((x, y) => (/** @type {any} */ (x.status).at < /** @type {any} */ (y.status).at ? 1 : -1))[0];
-      const main = groups.find((g) => g.id === latest?.id) ?? groups[0];
+      const main = intakeGroup(activeEntities(state.master.feedGroup), groups, Object.fromEntries(rows.map((r) => [r.id, r.status?.at])), tileLayouts.feed?.intakeGroupId);
       return main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
     },
     ranges: () => renderRangeOverview(combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now()), state.master.feed),

@@ -135,8 +135,9 @@ füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration wer
 **Startseite** (Stand 29.11.2026): Hinweise (Sicherung, TS, Wetter, Rest im Wagen), darunter „Füttern“ mit einer
 Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Ballen
 vorlegen“. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Beladung“). Danach kompakt: die letzten
-drei Fütterungen, eine Kurve TM je Tier und Tag (vorgelegt) der letzten 14 Tage für die gewählte Gruppe und die
-knappsten Reichweiten aus dem Lager.
+drei Fütterungen, eine Kurve TM je Tier und Tag (vorgelegt) der letzten 14 Tage für eine Gruppe und die
+knappsten Reichweiten aus dem Lager. Die Kurve zeigt die zuletzt gefütterte Gruppe oder die, die man unter „Kacheln
+anordnen“ je Gerät fest einstellt (Stand 23.12.2026).
 
 **Kacheln anordnen** (Stand 22.12.2026): Auf der Startseite und im Lager legt jeder Nutzer Reihenfolge und Sichtbarkeit der
 Kacheln selbst fest, im Lager auch je Lagerort. Das gilt je Gerät und gehört nicht zu Sicherung oder Abgleich. Warnungen und Hinweise

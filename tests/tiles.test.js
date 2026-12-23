@@ -1,7 +1,7 @@
 // Kacheln auf Startseite und im Lager anordnen und ausblenden
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOME_TILES, arrangeButton, moveTile, renderArrange, renderTiles, stockTiles, tileOrder, toggleTile } from '../src/app/tiles.js';
+import { HOME_TILES, arrangeButton, intakeGroup, moveTile, renderArrange, renderTiles, stockTiles, tileOrder, toggleTile } from '../src/app/tiles.js';
 
 const s = (id) => ({ id, name: `Lager ${id}` });
 const stock = stockTiles([s('a'), s('b')]);
@@ -52,4 +52,24 @@ test('Ansicht „Kacheln anordnen“: ohne Auswahl sind die Pfeile gesperrt, obe
   assert.ok(!/data-value="down" disabled/.test(first));
   assert.match(first, /Einblenden/);
   assert.match(first, /Standard wiederherstellen/);
+});
+
+test('Futteraufnahme: ohne Einstellung die zuletzt gefütterte Gruppe, sonst die eingestellte, solange sie aktiv ist', () => {
+  const [cows, dry, bulls] = [{ id: 'a', name: 'Laktierende' }, { id: 'b', name: 'Trockensteher' }, { id: 'c', name: 'Bullen' }];
+  const fed = { a: '2026-12-22T06:00:00.000Z', b: '2026-12-23T06:00:00.000Z' };
+  assert.equal(intakeGroup([cows, dry, bulls], [cows, dry], fed)?.id, 'b');
+  assert.equal(intakeGroup([cows, dry, bulls], [cows, dry], {})?.id, 'a');
+  assert.equal(intakeGroup([cows, dry, bulls], [cows, dry], fed, 'c')?.id, 'c', 'auch eine Gruppe, die nur mitgefüttert wird');
+  assert.equal(intakeGroup([cows, dry], [cows, dry], fed, 'c')?.id, 'b', 'archiviert: wie ohne Einstellung');
+  assert.equal(intakeGroup([], [], {}), undefined);
+});
+
+test('„Kacheln anordnen“: Gruppe der Futteraufnahme nur auf der Startseite, ab zwei Gruppen und mit sichtbarer Kachel', () => {
+  const groups = [{ id: 'a', name: 'Laktierende' }, { id: 'c', name: 'Bullen' }];
+  const html = renderArrange(HOME_TILES, { intakeGroupId: 'c' }, { area: 'feed' }, groups);
+  assert.match(html, /<option value="c" selected>Bullen/);
+  assert.match(html, /Standard wiederherstellen/);
+  for (const other of [renderArrange(HOME_TILES, {}, { area: 'feed' }, groups.slice(0, 1)), renderArrange(HOME_TILES, { hidden: ['intake'] }, { area: 'feed' }, groups), renderArrange(HOME_TILES, {}, { area: 'stock' }, groups)]) {
+    assert.ok(!other.includes('data-intake-group'));
+  }
 });

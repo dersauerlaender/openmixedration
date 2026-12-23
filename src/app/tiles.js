@@ -3,7 +3,10 @@
 
 import { esc } from './home.js';
 
-/** @typedef {{order?:string[], hidden?:string[]}} TileLayout */
+/**
+ * intakeGroupId: feste Gruppe der Kachel „Futteraufnahme“, ohne Angabe die zuletzt gefütterte
+ * @typedef {{order?:string[], hidden?:string[], intakeGroupId?:string}} TileLayout
+ */
 /**
  * @typedef {Object} TileInfo
  * @property {string} key fest, z. B. „ranges“ oder „storage:<ID>“
@@ -80,6 +83,19 @@ export function toggleTile(tiles, layout, key) {
   return { ...layout, hidden: [...hidden] };
 }
 
+/**
+ * Gruppe der Kachel „Futteraufnahme“: die eingestellte, solange sie aktiv ist, sonst unter den Gruppen zum Starten die
+ * mit der jüngsten Fütterung, sonst die erste.
+ * @template {{id:string}} G
+ * @param {G[]} active alle aktiven Gruppen @param {G[]} startable @param {Record<string, string|undefined>} lastFedAt je Gruppe
+ * @param {string} [chosenId]
+ * @returns {G|undefined}
+ */
+export function intakeGroup(active, startable, lastFedAt, chosenId) {
+  const at = (/** @type {G} */ g) => lastFedAt[g.id] ?? '';
+  return active.find((g) => g.id === chosenId) ?? [...startable].sort((a, b) => (at(a) === at(b) ? 0 : at(a) > at(b) ? -1 : 1))[0];
+}
+
 /** Knopf am Ende der Seite; nennt ausgeblendete Kacheln, damit nichts unbemerkt fehlt @param {'feed'|'stock'} area @param {TileInfo[]} tiles @param {TileLayout} [layout] */
 export function arrangeButton(area, tiles, layout) {
   const n = hiddenTiles(tiles, layout).size;
@@ -90,8 +106,9 @@ export function arrangeButton(area, tiles, layout) {
  * Ansicht „Kacheln anordnen“: Zeile antippen, dann mit den großen Knöpfen unten verschieben. Die Knöpfe stehen fest, damit
  * man mehrmals tippen kann, ohne dass die Zeile unter dem Finger wegrutscht.
  * @param {TileInfo[]} tiles @param {TileLayout} layout @param {{area:'feed'|'stock', selected?:string}} view
+ * @param {{id:string, name:string}[]} [groups] aktive Gruppen, zur Wahl für die Futteraufnahme
  */
-export function renderArrange(tiles, layout, view) {
+export function renderArrange(tiles, layout, view, groups = []) {
   const hidden = hiddenTiles(tiles, layout);
   const order = tileOrder(tiles, layout);
   const at = order.indexOf(view.selected ?? '');
@@ -103,11 +120,16 @@ export function renderArrange(tiles, layout, view) {
       ${t.required ? '<span class="muted small">immer sichtbar</span>' : `<button class="secondary" data-action="tile-toggle" data-tile="${esc(k)}">${off ? 'Einblenden' : 'Ausblenden'}</button>`}</div>`;
   }).join('');
   const move = (/** @type {string} */ to, /** @type {string} */ label, /** @type {boolean} */ ok) => `<button class="secondary big" data-action="tile-move" data-value="${to}"${ok ? '' : ' disabled'}>${label}</button>`;
-  const changed = (layout.order ?? []).length > 0 || hidden.size > 0;
+  const changed = (layout.order ?? []).length > 0 || hidden.size > 0 || !!layout.intakeGroupId;
+  const intake = view.area === 'feed' && groups.length > 1 && !hidden.has('intake')
+    ? `<label class="input"><span class="label">Futteraufnahme zeigt</span><select data-intake-group>
+        <option value="">Zuletzt gefütterte Gruppe</option>${groups.map((g) => `<option value="${esc(g.id)}"${g.id === layout.intakeGroupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>`
+    : '';
   return `<section class="card">
       <h2>${view.area === 'feed' ? 'Startseite' : 'Lager'}</h2>
       <p class="muted small">Kachel antippen und unten verschieben. Gilt nur auf diesem Gerät. Warnungen und Hinweise stehen immer oben.</p>
       <div class="tile-list">${rows}</div>
+      ${intake}
       ${changed ? '<button class="link" data-action="tiles-reset">Standard wiederherstellen</button>' : ''}
     </section>
     <div class="action-bar tile-bar">${move('top', '⤒ Ganz oben', at > 0)}${move('up', '↑ Hoch', at > 0)}${move('down', '↓ Runter', at >= 0 && at < order.length - 1)}</div>`;
