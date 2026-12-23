@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.108.4';
+const VERSION = 'omr-shell-0.108.5';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '00e147135d8753fb',
-  'src/app/main.js': '22f70c10f02ce96e',
+  'src/app/main.js': '29b72008500aba1a',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '8cd133725e934444',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': '9169040ba08d122a',
-  'src/app/version.js': 'b628b3878fed870a',
+  'src/app/version.js': '8290020e6d52bdad',
   'src/app/shell.js': '91364a32f3436306',
   'src/core/stock.js': 'e3e4f4379e9fd5e7',
   'src/app/stock-view.js': '45aa16e18f20d569',
@@ -67,7 +67,7 @@ const HASHES = {
   'src/core/wagon.js': 'a9b6a49d83a8ee12',
   'src/app/wagon-view.js': '7d27665518944f12',
   'src/core/bales.js': '4471fe7b5aadd71c',
-  'src/app/bale-view.js': 'd8c3595b3e76c5ba',
+  'src/app/bale-view.js': 'b556788d0f1c8efe',
   'src/core/foldersync.js': '489df83e892ba7b2',
   'src/app/folder-sync.js': 'dddfb2b772e884b3',
   'src/core/supplements.js': 'c599796d37ac482c',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '8465cf7f973b75f8',
+  'src/app/changelog.js': 'd73630be75489c3f',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '58e4cd36e3002f7e',
   'src/core/thresholds.js': '10dde05e6392c4d3',

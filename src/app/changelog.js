@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.108.5', date: '2026-12-23', items: [
+    'Ein Name für dieselbe Sache: Im ＋-Menü heißt „Ballen verbuchen“ jetzt wie auf der Startseite „Futter vorlegen“. Der Knopf im Formular heißt „Speichern“.',
+    'Beladen: Statt des Mülleimers steht oben jetzt ein Knopf „Verwurf“, damit er nicht nach Löschen der Beladung aussieht.',
+  ] },
   { version: '0.108.4', date: '2026-12-23', items: [
     'Dunkle Darstellung: Rote Knöpfe wie „Archivieren“ und „Stornieren“ sind jetzt gut lesbar.',
     'Zahl und Einheit bleiben zusammen, z. B. bei Lagermengen, TS und Kosten. Mengen stehen auf der Startseite, im Verlauf und beim Futter im Trog ohne Nachkommastelle.',

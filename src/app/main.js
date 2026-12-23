@@ -2644,7 +2644,7 @@ function fabActions() {
     ? [{ icon: '📦', label: 'Charge einlagern', action: 'new-batch' }, { icon: '🗑', label: 'Verwurf erfassen', action: 'new-discard' }]
     : [];
   const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
-  const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Ballen verbuchen', action: 'new-bales' }] : [];
+  const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Futter vorlegen', action: 'new-bales' }] : [];
   const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: 'Verbrauch Zufütterung', action: 'new-supplement-reading' }] : [];
   if (state.tab === 'stock') return [{ icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
   const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
@@ -2806,7 +2806,7 @@ function render() {
     : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(tabInfo?.title ?? '')}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? '' : loading
-    ? `${activeEntities(state.master.storage).length ? '<button class="topbar-icon" data-action="new-discard" aria-label="Verwurf erfassen" title="Verwurf erfassen">🗑</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
+    ? `${activeEntities(state.master.storage).length ? '<button class="topbar-btn" data-action="new-discard" aria-label="Verwurf erfassen">Verwurf</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
     : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
 
   // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen
