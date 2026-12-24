@@ -17,7 +17,7 @@ function fetchError(s, err) {
   if (!(err instanceof TypeError)) return err instanceof Error ? err.message : String(err);
   if (navigator.onLine === false) return 'Keine Internetverbindung.';
   return s.provider === 'ecowitt'
-    ? 'Keine Antwort von Ecowitt. Entweder ist der Dienst gestört oder er lässt Abrufe aus Browser-Apps nicht zu.'
+    ? 'Keine Antwort von Ecowitt. Entweder ist der Dienst gestört oder er hat die Abfrage abgelehnt. Bitte später noch einmal testen.'
     : 'Keine Verbindung zum Wetterdienst (offline oder blockiert).';
 }
 

@@ -130,7 +130,6 @@ export function validateWeatherSettings(s) {
 }
 
 const ECOWITT_LEAD_MS = 3 * 3600e3; // Vorlauf für den Ausgangsstand des Zählers
-const ECOWITT_TAIL_MS = 3 * 3600e3; // Nachlauf, falls Ecowitt die Zeitzone anders auslegt; künftige Werte gibt es nicht
 
 /** Ortszeit für Ecowitt: „2026-12-24 08:40:00“ @param {number} ms */
 const berlinTime = (ms) => new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Berlin' }).format(new Date(ms));
@@ -138,11 +137,11 @@ const berlinTime = (ms) => new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short'
 /** @param {WeatherSettings} s @param {string} from @param {string} to */
 function ecowittUrl(s, from, to) {
   const start = Date.parse(from) - ECOWITT_LEAD_MS, end = Date.parse(to);
-  const days = (end + ECOWITT_TAIL_MS - start) / (24 * 3600e3);
+  const days = (end - start) / (24 * 3600e3);
   const u = new URL('https://api.ecowitt.net/api/v3/device/history');
   u.search = new URLSearchParams({
     application_key: (s.applicationKey ?? '').trim(), api_key: (s.apiKey ?? '').trim(), mac: normalizeMac(s.mac) ?? '',
-    start_date: berlinTime(start), end_date: berlinTime(end + ECOWITT_TAIL_MS),
+    start_date: berlinTime(start), end_date: berlinTime(end),
     call_back: 'rainfall,rainfall_piezo', cycle_type: days <= 1 ? '5min' : days <= 7 ? '30min' : '4hour', rainfall_unitid: '12',
   }).toString();
   return u.toString();
