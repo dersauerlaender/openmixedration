@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.109.3', date: '2026-12-24', items: [
+    'Restlänge messen und TS messen: Der Knopf heißt jetzt „Speichern“ und wird auf schmalen Handys nicht mehr abgeschnitten.',
+  ] },
   { version: '0.109.2', date: '2026-12-24', items: [
     'Silo: Das Messen heißt jetzt überall „Restlänge messen“ statt mal „Nachmessen“, mal „Restmenge prüfen“.',
   ] },

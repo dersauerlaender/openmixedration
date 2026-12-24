@@ -104,7 +104,7 @@ test('Verwurf, Stand, Lagerort und Silo-Prüfung: Aktionszeile mit Abbrechen lin
   barOf(st, 'Speichern', 'save-storage');
   assert.match(st, /<details class="extras more-fields" data-more="storage"><summary>Weitere Angaben/);
   assert.match(renderStorageForm({ kind: 'hall', capacityFmKg: 5000 }, { isNew: true, problems: [] }), /<details class="extras more-fields" data-more="storage" open>/);
-  barOf(renderSiloCheck({}, { storageName: 'Silo', problems: [], measurements: [], density: null, today: '2026-12-15', lengthM: 20 }), 'Messung speichern', 'silo-measure');
+  barOf(renderSiloCheck({}, { storageName: 'Silo', problems: [], measurements: [], density: null, today: '2026-12-15', lengthM: 20 }), 'Speichern', 'silo-measure');
 });
 
 import { renderFeedList, renderGroupList, renderGroupForm, renderCategoryList, renderCategoryForm } from '../src/app/masterdata-view.js';

@@ -232,7 +232,7 @@ export function renderSiloCheck(draft, info) {
     ${info.status ? renderSiloProfile(info.status, { id: 'chk', entered: draft.remainingLengthM }) : ''}
     <p class="muted small">Silo ${num(info.lengthM)} m lang. Die Restmenge erscheint nach der Eingabe.${info.status ? ' Gestrichelt: Kante laut Bestand der App, grün: deine Eingabe.' : ''}</p>
     <div id="silo-result">${renderSiloResult(info)}</div>
-    ${actionBar({ ok: 'Messung speichern', okAction: 'silo-measure', cancel: 'Abbrechen' })}
+    ${actionBar({ ok: 'Speichern', okAction: 'silo-measure', cancel: 'Abbrechen' })}
     ${renderDensity(info.measurements, info.density)}
   </section>`;
 }

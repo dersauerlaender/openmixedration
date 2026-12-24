@@ -75,7 +75,7 @@ export function renderDmForm(draft, info) {
         <label class="check"><input data-bind="retroactive" data-type="check" type="checkbox" ${draft.retroactive ? 'checked' : ''}> rückwirkend für Fütterungen ab diesem Zeitpunkt (Auswertungen rechnen die TM neu)</label>
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Anschnitt Mitte"></label>
       </div>
-      ${actionBar({ ok: estimate ? 'Speichern' : 'Messung speichern', okAction: 'save-dm', cancel: 'Abbrechen' })}
+      ${actionBar({ ok: 'Speichern', okAction: 'save-dm', cancel: 'Abbrechen' })}
       <p class="muted small help-text">Die Messung wird zum aktuellen TS-Gehalt des Futtermittels für künftige Fütterungen. Gespeicherte Fütterungen behalten ihren Wert, außer „rückwirkend“ ist angekreuzt – dann gilt die Messung in den Auswertungen.</p>
     </section>`;
 }
@@ -116,7 +116,7 @@ function renderMixDmForm(draft, info) {
         </div>
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Probe von 5 Stellen am Futtertisch"></label>
       </div>
-      ${actionBar({ ok: 'Messung speichern', okAction: 'save-dm', cancel: 'Abbrechen', disabled: !options.length })}
+      ${actionBar({ ok: 'Speichern', okAction: 'save-dm', cancel: 'Abbrechen', disabled: !options.length })}
       <p class="muted small help-text">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Grenzwerte), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
     </section>`;
 }
