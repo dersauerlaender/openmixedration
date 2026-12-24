@@ -987,7 +987,7 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang, Silomaße.
    Stand 01.12.2026: erledigt sind kombinierte Fütterung, Ration als Baustein (über Reste von Mischrationen),
    Futterreste (höchstens Details offen), Beladestatistik (erste Version), Kraftfutterstation, einfache Weide und
-   Silomaße, Rückwiegen (Reste als „gewogen“). Offen: Rationsübergang über N Tage, Weide
+   Silomaße, Rückwiegen (Reste als „gewogen“), Rationsübergang (24.12.2026). Offen: Weide
    wirkt auf die Ration, Austauschfaktor, Bedarf nach Alter der Tiere.
 5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel (nachrangig).
 6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
