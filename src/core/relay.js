@@ -4,7 +4,7 @@
 
 import { mergeEvents } from './backup.js';
 import { validateEvent } from './events.js';
-import { openPacket, sealPacket } from './relaycode.js';
+import { formatFarmCode, openPacket, parseFarmCode, sealPacket } from './relaycode.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {import('./relaycode.js').FarmKeys} FarmKeys */
@@ -223,3 +223,45 @@ const SEARCH_EVERY_MS = 3_600_000;
 /** Soll die App den Server von selbst suchen? Erst wenn er zweimal nicht geantwortet hat, nicht beim Beladen und nicht über Mobilfunk
  * @param {{now: string, failures: number, lastSearchAt?: string, loading: boolean, cellular: boolean}} s */
 export const relaySearchDue = (s) => s.failures >= 2 && !s.loading && !s.cellular && !(Date.parse(s.now) - Date.parse(s.lastSearchAt ?? '') < SEARCH_EVERY_MS);
+
+const JOIN_PREFIX = 'OMR1';
+
+/**
+ * Link zum Einrichten des ersten Geräts (QR-Code und Knopf am Server). Die Angaben stehen hinter #, der Webserver bekommt sie nicht.
+ * Die Startseite des Servers (server/start-page.php) baut denselben Link.
+ * @param {string} appUrl @param {string} url @param {string} invite
+ */
+export const relaySetupLink = (appUrl, url, invite) => `${appUrl}#relay=setup&url=${encodeURIComponent(url)}&invite=${encodeURIComponent(invite)}`;
+
+/**
+ * Inhalt des QR-Codes zum Verbinden weiterer Geräte. Bewusst kein Link: Der Betriebscode käme sonst in den Verlauf des Browsers.
+ * @param {string} url @param {string} farmCode
+ */
+export const relayJoinText = (url, farmCode) => `${JOIN_PREFIX}|${url}|${farmCode.replace(/-/g, '')}`;
+
+/**
+ * Gescannten oder geöffneten Inhalt lesen. null, wenn er nicht zum Abgleich gehört.
+ * @param {string} text @returns {{mode: 'create'|'join', url: string, invite?: string, code?: string} | null}
+ */
+export function parseRelayText(text) {
+  const raw = String(text ?? '').trim();
+  const join = raw.split('|');
+  if (join[0] === JOIN_PREFIX && join.length === 3) {
+    const address = relayAddress(join[1]);
+    const code = parseFarmCode(join[2]);
+    return 'error' in address || 'error' in code ? null : { mode: 'join', url: address.url, code: formatFarmCode(code.secret) };
+  }
+  const params = new URLSearchParams(raw.slice(raw.indexOf('#') + 1));
+  if (!raw.includes('#') || params.get('relay') !== 'setup') return null;
+  const address = relayAddress(params.get('url') ?? '');
+  const invite = params.get('invite') ?? '';
+  return 'error' in address || !/^[\w-]{16,100}$/.test(invite) ? null : { mode: 'create', url: address.url, invite };
+}
+
+/** Adresse für andere Geräte: Ist der Server auf demselben PC als localhost eingetragen, seine Adresse im Netz. null, wenn unbekannt
+ * @param {string} url @param {{name?: any, ips?: any}} [hints] */
+export function sharedRelayUrl(url, hints) {
+  if (!/^(localhost|127\.)/.test(new URL(url).hostname)) return url;
+  const others = relaySearchList(url, hints).direct.filter((u) => !/^(localhost|127\.)/.test(new URL(u).hostname));
+  return others.find((u) => !new URL(u).hostname.endsWith('.local')) ?? others[0] ?? null;
+}

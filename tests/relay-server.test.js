@@ -4,11 +4,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
+import { request } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deriveFarmKeys, emptyRelayState, helloProof, makeEvent, runRelaySync } from '../src/core/index.js';
+import { deriveFarmKeys, emptyRelayState, helloProof, makeEvent, parseRelayText, runRelaySync } from '../src/core/index.js';
 
 const php = spawnSync('php', ['-m'], { encoding: 'utf8' });
 const skip = php.status !== 0 ? 'PHP nicht gefunden' : !/pdo_sqlite/i.test(php.stdout) ? 'PHP ohne pdo_sqlite' : false;
@@ -33,7 +34,7 @@ before(async () => {
   const port = await new Promise((resolve) => { const s = createServer(); s.listen(0, () => { const { port: p } = /** @type {any} */ (s.address()); s.close(() => resolve(p)); }); });
   url = `http://127.0.0.1:${port}/`;
   // opcache aus: Der Test ändert config.php im Lauf
-  proc = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${port}`, fileURLToPath(new URL('../server/relay.php', import.meta.url))], { env: { ...process.env, OMR_RELAY_CONFIG: join(dir, 'config.php'), PHP_CLI_SERVER_WORKERS: '4' }, detached: true });
+  proc = spawn('php', ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${port}`, fileURLToPath(new URL('../server/relay.php', import.meta.url))], { env: { ...process.env, OMR_RELAY_CONFIG: join(dir, 'config.php'), PHP_CLI_SERVER_WORKERS: '4', OMR_RELAY_LAN_IP: '192.168.77.5' }, detached: true });
   proc.stderr.on('data', (/** @type {any} */ d) => { log += d; });
   for (let i = 0; i < 100; i++) { try { await fetch(url); return; } catch { await new Promise((r) => setTimeout(r, 50)); } }
   throw new Error(`Server startet nicht: ${log}`);
@@ -208,4 +209,28 @@ test('Ausweis des Servers: passt nur zum Zugang dieses Geräts und zu dieser Zuf
   const { hints } = (await post({ action: 'fetch', ...access, after: 0 })).body;
   assert.equal(typeof hints.name, 'string');
   assert.ok(Array.isArray(hints.ips));
+});
+
+/** GET mit frei wählbarem Rechnernamen @param {string} host */
+const start = (/** @type {string} */ host, headers = {}) => new Promise((resolve, reject) => {
+  const u = new URL(url);
+  request({ host: u.hostname, port: u.port, path: '/start', headers: { Host: host, ...headers } }, (res) => { let body = ''; res.on('data', (d) => { body += d; }); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body })); }).on('error', reject).end();
+});
+
+test('Startseite: nur am PC selbst, Link passt zur App, fremder Rechnername bekommt nichts', { skip }, async () => {
+  const port = new URL(url).port;
+  const r = /** @type {any} */ (await start(`localhost:${port}`, { Origin: ORIGIN }));
+  assert.equal(r.status, 200);
+  assert.equal(r.headers['access-control-allow-origin'], undefined);
+  assert.match(r.headers['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/);
+  const link = /href="([^"]+)"/.exec(r.body)?.[1].replace(/&amp;/g, '&') ?? '';
+  const given = parseRelayText(link);
+  assert.deepEqual([given?.mode, given?.invite], ['create', INVITE]);
+  assert.match(given?.url ?? '', new RegExp(`^http://(10|172|192)\\.[\\d.]+:${port}/$`));
+  assert.ok(r.body.includes('function qrSvg'));
+  for (const host of ['fremd.example', `192.168.77.5:${port}`, `fremd.example:${port}`]) {
+    const x = /** @type {any} */ (await start(host));
+    assert.equal(x.status, 404, host);
+    assert.ok(!x.body.includes(INVITE));
+  }
 });

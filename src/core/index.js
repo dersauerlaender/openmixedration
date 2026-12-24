@@ -25,6 +25,7 @@ export * from './consumption.js';
 export * from './foldersync.js';
 export * from './relaycode.js';
 export * from './relay.js';
+export * from './qr.js';
 export * from './supplements.js';
 export * from './compensation.js';
 export * from './setup.js';

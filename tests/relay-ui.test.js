@@ -150,3 +150,61 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: erstes Gerät über den Link der Startseite, zweites per QR-Code; Kamera geht danach aus, Codes stehen nicht im Verlauf', { skip, timeout: 120_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-relay-qr-'));
+  const [port, relayPort] = [await freePort(), await freePort()];
+  const app = `http://localhost:${port}/`;
+  writeFileSync(join(dir, 'config.php'), `<?php return ['dsn' => 'sqlite:${join(dir, 'relay.sqlite')}', 'inviteCode' => '${INVITE}', 'origins' => ['http://localhost:${port}'], 'appUrl' => '${app}'];`);
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const relay = spawn('php', ['-S', `0.0.0.0:${relayPort}`, fileURLToPath(new URL('../server/relay.php', import.meta.url))], { stdio: 'ignore', env: { ...process.env, OMR_RELAY_CONFIG: join(dir, 'config.php'), OMR_RELAY_LAN_IP: '192.168.77.5' } });
+  const browsers = [await launchChrome(/** @type {string} */ (chrome)), await launchChrome(/** @type {string} */ (chrome))];
+  try {
+    for (const u of [app, `http://127.0.0.1:${relayPort}/`]) for (let i = 0; i < 80; i++) { try { await fetch(u); break; } catch { await sleep(100); } }
+    const [a, b] = [await openPage(browsers[0]), await openPage(browsers[1])];
+    await a.evaluate(`location.href = 'http://localhost:${relayPort}/start'`);
+    await sleep(500);
+    await a.waitFor("document.querySelector('#qr svg.qr')", 'QR-Code auf der Startseite');
+    const link = await a.evaluate("document.querySelector('a.button').href");
+    // Der Testrechner erreicht sich selbst sicher nur über 127.0.0.1
+    await a.goto(link.replace(/url=[^&]+/, `url=${encodeURIComponent(`http://127.0.0.1:${relayPort}/`)}`));
+    await a.waitFor("document.querySelector('[data-action=relay-connect]')", 'Formular aus dem Link');
+    assert.equal(await a.evaluate('location.hash'), '');
+    assert.equal(await a.evaluate("document.querySelector('[data-bind=invite]').value"), INVITE);
+    await a.click('[data-action=relay-connect]');
+    await a.waitFor("document.querySelector('.farm-code') && document.querySelector('.message')?.innerText.includes('Abgleich fertig')", 'eingerichtet');
+    assert.equal(await a.evaluate("document.querySelectorAll('.join-qr').length"), 0);
+    // Adresse im Netz statt 127.0.0.1 im QR-Code
+    await a.click('[data-action=relay-qr]');
+    await a.waitFor("document.querySelector('.join-qr svg.qr')", 'QR-Code zum Verbinden');
+    const text = await a.evaluate("Promise.all([import('/src/app/relay-actions.js'), import('/src/core/index.js')]).then(([m, c]) => c.relayJoinText(c.sharedRelayUrl(m.relay.config.url, m.relay.config.hints), m.farmCode()))");
+    assert.match(text, /^OMR1\|http:\/\/(?!127)[\d.]+:\d+\/\|[0-9A-Z]{28}$/);
+    assert.ok(await a.evaluate(`import('/src/core/index.js').then((c) => document.querySelector('.join-qr').innerHTML === (() => { const d = document.createElement('div'); d.innerHTML = c.qrSvg(${JSON.stringify(text)}, 'QR-Code zum Verbinden'); return d.innerHTML; })())`));
+
+    // Zweites Gerät: Kamera und Erkennung nachgestellt, erst ein fremder, dann der richtige Code
+    await b.goto(app);
+    await b.waitFor("document.querySelector('[data-action=open-settings]')", 'App geladen');
+    const read = text.replace(/http:[^|]+/, `http://127.0.0.1:${relayPort}/`);
+    await b.evaluate(`(async () => {
+      let n = 0;
+      window.BarcodeDetector = class { static async getSupportedFormats() { return ['qr_code']; } async detect() { return [{ rawValue: n++ < 3 ? 'https://fremd.example/' : ${JSON.stringify(read)} }]; } };
+      const canvas = document.createElement('canvas'); canvas.getContext('2d').fillRect(0, 0, 9, 9);
+      window.testStream = canvas.captureStream(5);
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => window.testStream } });
+      await (await import('/src/app/qr-scan.js')).detectQrSupport();
+      return true; })()`);
+    await b.click('[data-action=open-settings]');
+    await b.click('[data-action=relay-scan]');
+    await b.waitFor("document.querySelector('[data-scan-hint]')?.innerText.includes('kein QR-Code für den Abgleich')", 'fremder Code');
+    await b.waitFor("document.querySelector('[data-bind=code]')?.value.length === 34", 'Formular aus dem QR-Code');
+    assert.equal(await b.evaluate("window.testStream.getTracks().every((t) => t.readyState === 'ended') && !document.querySelector('video')"), true);
+    await b.click('[data-action=relay-connect]');
+    await b.waitFor("document.querySelector('.message')?.innerText.includes('Abgleich fertig')", 'per QR-Code verbunden');
+    assert.ok(!(await b.evaluate('location.href')).includes('#'));
+  } finally {
+    server.kill();
+    relay.kill();
+    for (const x of browsers) await x.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

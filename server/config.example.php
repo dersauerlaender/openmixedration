@@ -12,6 +12,8 @@ return [
   'inviteCode' => '',
   // Adressen, unter denen die App läuft (ohne Schrägstrich am Ende)
   'origins' => ['https://dersauerlaender.github.io'],
+  // Adresse der App für den Link auf der Startseite (nur eigener Rechner)
+  // 'appUrl' => 'https://dersauerlaender.github.io/openmixedration/',
   // Nach dem Wiederherstellen einer Datenbank-Sicherung um 1 erhöhen, sonst können Einträge fehlen
   'generation' => '1',
 ];

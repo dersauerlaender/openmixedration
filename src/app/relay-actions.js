@@ -2,8 +2,9 @@
 // und die Verschlüsselung macht der Kern. Betriebscode und Zugang liegen nur in der Datenbank dieses Geräts (kv), nie in
 // Ereignissen, Sicherung, Nutzungsprotokoll oder Fehlermeldungen.
 
-import { activeEntities, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, masterDataConflicts, parseFarmCode, pendingEvents, relayAddress, relayNotice, relaySearchDue, relaySearchList, runRelaySync, toBase64 } from '../core/index.js';
+import { activeEntities, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, masterDataConflicts, parseFarmCode, parseRelayText, pendingEvents, qrSvg, relayAddress, relayJoinText, relayNotice, relaySearchDue, relaySearchList, runRelaySync, sharedRelayUrl, toBase64 } from '../core/index.js';
 import { findRelay, localNetworkPermission, relayCall } from './relay-client.js';
+import { canScanQr, detectQrSupport, scanQr } from './qr-scan.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { DATA_MODE, localKey } from './settings.js';
@@ -140,11 +141,38 @@ export async function searchRelay(manual) {
   else if (state.view?.kind === 'settings') renderQuietly();
 }
 
-/** Formular öffnen: neuen Betrieb anlegen oder mit einem vorhandenen verbinden @param {'create'|'join'} mode */
-export function openRelaySetup(mode) {
+/**
+ * Formular öffnen: neuen Betrieb anlegen oder mit einem vorhandenen verbinden.
+ * @param {'create'|'join'} mode @param {{url?: string, invite?: string, code?: string}} [given] Angaben aus QR-Code oder Link; der Nutzer bestätigt sie
+ */
+export function openRelaySetup(mode, given) {
   // Kennt der Server den Betrieb nicht mehr, mit demselben Betriebscode neu anlegen: Die anderen Geräte bleiben verbunden
   const c = relay.config;
-  update(() => openView(/** @type {any} */ ({ kind: 'relay', mode, draft: { url: c?.url ?? '', invite: '', code: '' }, secret: c?.secret ?? toBase64(randomBytes(16)), deviceKey: c?.deviceKey ?? toHex(randomBytes(32)), problems: [], busy: false })));
+  update(() => openView(/** @type {any} */ ({ kind: 'relay', mode, given: !!given, draft: { url: c?.url ?? '', invite: '', code: '', ...given }, secret: c?.secret ?? toBase64(randomBytes(16)), deviceKey: c?.deviceKey ?? toHex(randomBytes(32)), problems: [], busy: false })));
+}
+
+/** QR-Code vom Server oder von einem verbundenen Gerät scannen und das Formular damit füllen */
+export async function scanRelayCode() {
+  try {
+    const found = await scanQr({ title: 'QR-Code für den Abgleich scannen', read: parseRelayText, wrong: 'Das ist kein QR-Code für den Abgleich.' });
+    if (found) { const { mode, ...given } = found; openRelaySetup(mode, given); }
+  } catch (err) {
+    update(() => { state.message = err instanceof Error ? err.message : String(err); });
+  }
+}
+
+/** App über den Link des Servers geöffnet: Angaben übernehmen und sofort aus der Adresse entfernen */
+function openFromLink() {
+  if (!location.hash.startsWith('#relay=')) return;
+  const found = parseRelayText(location.hash);
+  history.replaceState(history.state, '', location.pathname + location.search);
+  const refuse = (/** @type {string} */ text) => update(() => { state.message = text; });
+  if (DATA_MODE === 'demo') return refuse('Der Abgleich geht nicht im Demo-Modus. Bitte in den Einstellungen auf „Echte Daten“ umschalten und den Link noch einmal öffnen.');
+  if (!found) return refuse('Der Link zum Einrichten ist unvollständig.');
+  if (relay.config && relay.status.errorKind !== 'unknownFarm') return refuse('Dieses Gerät ist schon mit einem Server verbunden.');
+  if (state.active) return refuse('Bitte zuerst die laufende Fütterung abschließen und dann den Link noch einmal öffnen.');
+  const { mode, ...given } = found;
+  openRelaySetup(mode, given);
 }
 
 /** Verbinden mit den Angaben im Formular. Wiederholen nach verlorener Antwort legt nichts doppelt an */
@@ -187,6 +215,19 @@ export async function connectRelay() {
 /** Betriebscode dieses Geräts zum Anzeigen */
 export const farmCode = () => (relay.config ? formatFarmCode(fromBase64(relay.config.secret)) : '');
 
+const QR_VISIBLE_MS = 60_000;
+
+/** QR-Code zum Verbinden zeigen, nach einer Minute von selbst wieder ausblenden */
+export function showJoinQr() {
+  const v = /** @type {any} */ (state.view);
+  const c = relay.config;
+  if (v?.kind !== 'relay-code' || !c) return;
+  const url = sharedRelayUrl(c.url, c.hints);
+  if (!url) return update(() => { state.message = 'Die Adresse dieses PCs im WLAN ist noch nicht bekannt. Bitte einmal abgleichen und noch einmal versuchen.'; });
+  update(() => { v.qr = qrSvg(relayJoinText(url, farmCode()), 'QR-Code zum Verbinden'); });
+  setTimeout(() => { if (v.qr) { v.qr = undefined; if (state.view === v) render(); } }, QR_VISIBLE_MS);
+}
+
 export async function copyFarmCode() {
   try {
     await navigator.clipboard.writeText(farmCode());
@@ -211,7 +252,9 @@ export async function disconnectRelay() {
 }
 
 export async function initRelaySync() {
-  if (DATA_MODE === 'demo') return;
+  window.addEventListener('hashchange', openFromLink);
+  if (DATA_MODE === 'demo') return openFromLink();
+  detectQrSupport().then((ok) => { if (ok && state.view?.kind === 'settings') render(); });
   try {
     relay.config = (await store.get(CONFIG_KEY)) ?? null;
     relay.state = (await store.get(STATE_KEY)) ?? emptyRelayState();
@@ -222,6 +265,7 @@ export async function initRelaySync() {
     render();
     scheduleRelaySync(500);
   }
+  openFromLink();
   setInterval(() => { if (document.visibilityState === 'visible') scheduleRelaySync(0); }, 60_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRelaySync(500); });
   window.addEventListener('online', () => scheduleRelaySync(1000));
@@ -232,6 +276,6 @@ export function relayInfo() {
   const c = relay.config;
   const pending = c ? pendingEvents(state.events, relay.state).length : 0;
   const unknownFarm = relay.status.errorKind === 'unknownFarm';
-  return { demo: DATA_MODE === 'demo', connected: !!c, host: c ? new URL(c.url).host : '', secure: !!c?.url.startsWith('https:'), running: relay.running, searching: relay.searching, searchable: searchable(c), permission: relay.permission, pending, unknownFarm, ...relay.status,
+  return { demo: DATA_MODE === 'demo', connected: !!c, host: c ? new URL(c.url).host : '', secure: !!c?.url.startsWith('https:'), running: relay.running, searching: relay.searching, searchable: searchable(c), canScan: canScanQr(), permission: relay.permission, pending, unknownFarm, ...relay.status,
     notice: c ? relayNotice({ ...relay.status, now: now(), connectedAt: c.connectedAt, pending, unknownFarm, needsPermission: relay.permission === 'prompt' }) : null };
 }

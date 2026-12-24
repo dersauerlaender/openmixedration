@@ -32,14 +32,21 @@ echo.
 if errorlevel 1 goto end
 echo.
 echo Adresse fuer Geraete im selben WLAN:
-powershell -NoProfile -Command "Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { '  http://' + $_.IPv4Address.IPAddress + ':%PORT%' }"
+set "OMR_RELAY_LAN_IP="
+for /f %%A in ('powershell -NoProfile -Command "(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress"') do if not defined OMR_RELAY_LAN_IP set "OMR_RELAY_LAN_IP=%%A"
+if defined OMR_RELAY_LAN_IP (echo   http://%OMR_RELAY_LAN_IP%:%PORT%) else echo   Dieser PC ist gerade in keinem Netzwerk.
 echo Oder ueber den Namen des PCs, wenn Router und Geraet das koennen:
 echo   http://%COMPUTERNAME%.local:%PORT%
 echo.
 echo Fragt die Windows-Firewall nach, nur "Private Netzwerke" erlauben.
+echo Im Browser oeffnet sich gleich die Startseite: http://localhost:%PORT%/start
 echo Dieses Fenster offen lassen. Schliessen beendet den Server.
 echo.
+if not defined OMR_NO_BROWSER start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 2; Start-Process 'http://localhost:%PORT%/start'"
 %PHP% -S 0.0.0.0:%PORT% relay.php
+echo.
+echo Der Server ist beendet. Laeuft er vielleicht schon in einem anderen Fenster?
+goto end
 
 :manual
 echo.

@@ -967,6 +967,10 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
   ohne verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar; die Sicherung als Datei bleibt Pflicht.
 - **Einrichten:** erstes Gerät mit Serveradresse und Einladungscode, danach zeigt es den Betriebscode. Weitere Geräte mit Adresse und
   Betriebscode; hat ein Gerät schon Einträge, fragt die App vor dem Zusammenführen nach. Im Demo-Modus aus.
+- **QR-Codes:** Der Server zeigt auf einer Startseite, die nur am PC selbst zu sehen ist, Adresse und Einladungscode als Knopf „Diesen PC
+  einrichten“ und als QR-Code für das erste Gerät. Den QR-Code zum Verbinden weiterer Geräte (Adresse und Betriebscode) zeigt nur die App, auf
+  Tippen und eine Minute lang; er ist kein Link, damit der Betriebscode nicht in den Browserverlauf gerät. Gescannte Angaben bestätigt der Nutzer.
+  Das Kamerabild bleibt auf dem Gerät.
 - Den Server für einen Windows-PC lädt man in der App herunter (ZIP, bei jeder Veröffentlichung aus `server/` gepackt).
 - **Wann:** beim Start, beim Zurückkehren, 3 Sekunden nach jeder Änderung, sonst jede Minute, solange die App sichtbar ist. Steht der Cursor
   in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.

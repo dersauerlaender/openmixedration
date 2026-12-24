@@ -6,7 +6,7 @@ import { actionBar } from './form.js';
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const entries = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`;
 
-/** @typedef {{demo:boolean, connected:boolean, host:string, secure:boolean, running:boolean, permission:string, pending:number, notice:string|null, lastOkAt?:string, error?:string, clockDriftMs?:number|null, unreadable?:number, conflicts?:number, errorKind?:string, searching?:boolean, searchable?:boolean}} RelayInfo */
+/** @typedef {{demo:boolean, connected:boolean, host:string, secure:boolean, running:boolean, permission:string, pending:number, notice:string|null, lastOkAt?:string, error?:string, clockDriftMs?:number|null, unreadable?:number, conflicts?:number, errorKind?:string, searching?:boolean, searchable?:boolean, canScan?:boolean}} RelayInfo */
 
 /** Text zum Hinweis @param {RelayInfo} info */
 function noticeText(info) {
@@ -36,18 +36,20 @@ export function renderRelayCard(info) {
   if (!info.connected) {
     return `<section class="card">${head}
       <p class="muted">Hält Handy und PC über einen eigenen kleinen Server auf demselben Stand. Der Server bekommt nur verschlüsselte Einträge und kann sie nicht lesen. Füttern geht weiter ohne Netz.</p>
+      ${info.canScan ? '<button class="primary big" data-action="relay-scan">QR-Code scannen</button>' : ''}
       <div class="page-actions">
         <button class="secondary big" data-action="relay-setup" data-mode="join">Mit Betrieb verbinden</button>
-        <button class="primary big" data-action="relay-setup" data-mode="create">Neu einrichten</button>
+        <button class="${info.canScan ? 'secondary' : 'primary'} big" data-action="relay-setup" data-mode="create">Neu einrichten</button>
       </div>
-      <p class="muted small help-text">„Neu einrichten“ auf dem ersten Gerät. Es zeigt danach einen Betriebscode. Mit ihm verbindest du die weiteren Geräte.</p>
+      <p class="muted small help-text">„Neu einrichten“ auf dem ersten Gerät. Es zeigt danach einen Betriebscode. Mit ihm verbindest du die weiteren Geräte.${info.canScan ? ' Schneller geht es mit dem QR-Code: beim ersten Gerät vom Server-PC, danach von einem verbundenen Gerät.' : ''}</p>
       <details class="small">
         <summary>Noch kein Server? So wird ein Windows-PC dazu</summary>
         <ol>
           <li>Diese App am PC öffnen, z. B. am Stall-PC, und hier herunterladen.</li>
           <li>Rechtsklick auf die ZIP-Datei → „Alle extrahieren“, dann im neuen Ordner „start-windows.bat“ öffnen. Warnt Windows vor einer unbekannten App: „Weitere Informationen“ → „Trotzdem ausführen“.</li>
           <li>Fehlt PHP, bietet das Fenster die Installation an. Fragt die Firewall, nur „Private Netzwerke“ erlauben.</li>
-          <li>Das Fenster zeigt Adresse und Einladungscode. Es muss offen bleiben und der PC an sein.</li>
+          <li>Im Browser öffnet sich die Startseite. Dort „Diesen PC einrichten“ wählen. Danach zeigt die App am PC den QR-Code für die Handys.</li>
+          <li>Das schwarze Fenster muss offen bleiben und der PC an sein.</li>
         </ol>
         <a class="button secondary big" href="server/openmixedration-server.zip" download>Server herunterladen</a>
       </details>
@@ -80,6 +82,7 @@ export function renderRelaySetup(v, info) {
   return `<section class="card">
     <h2>${join ? 'Mit Betrieb verbinden' : 'Abgleich einrichten'}</h2>
     ${v.problems.length ? `<div class="message">${v.problems.map(esc).join('<br>')}</div>` : ''}
+    ${v.given ? `<p>Die Angaben sind schon eingetragen. Ist das dein Server, dann tippe auf „${join ? 'Verbinden' : 'Einrichten'}“.</p>` : ''}
     <div class="form">
       <label class="input"><span class="label">Adresse des Servers</span>
         <input data-bind="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="z. B. 192.168.1.20:8787" value="${esc(d.url ?? '')}"></label>
@@ -97,15 +100,17 @@ export function renderRelaySetup(v, info) {
   </section>`;
 }
 
-/** Betriebscode zeigen @param {string} code @param {{fresh?:boolean}} o */
+/** Betriebscode zeigen @param {string} code @param {{fresh?:boolean, qr?:string}} o qr: fertiges SVG */
 export function renderFarmCode(code, o) {
   return `<section class="card">
     <h2>Betriebscode</h2>
     ${o.fresh ? '<p>Der Abgleich ist eingerichtet. <strong>Bitte den Code jetzt aufschreiben</strong> und sicher aufbewahren.</p>' : ''}
     <p class="farm-code">${code.split('-').map((g) => `<span>${esc(g)}</span>`).join('')}</p>
+    ${o.qr ? `<div class="join-qr">${o.qr}</div><p class="muted small">Am neuen Gerät: Einstellungen → Automatischer Abgleich → „QR-Code scannen“. Verschwindet nach einer Minute. Bitte nicht fotografieren oder verschicken.</p>`
+      : '<button class="secondary big" data-action="relay-qr">QR-Code zeigen</button>'}
     <button class="secondary big" data-action="relay-copy">Kopieren</button>
     <ul class="small">
-      <li>Damit verbindest du weitere Geräte: dort „Mit Betrieb verbinden“ wählen.</li>
+      <li>Damit verbindest du weitere Geräte: dort „QR-Code scannen“ oder „Mit Betrieb verbinden“ wählen.</li>
       <li><strong>Wer den Code und die Serveradresse hat, kann alle Daten deines Betriebs lesen und ändern.</strong> Nur an Geräte deines Betriebs geben.</li>
       <li>Ohne den Code und ohne ein verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar. Niemand kann ihn wiederherstellen.</li>
     </ul>

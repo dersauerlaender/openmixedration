@@ -9,7 +9,8 @@ Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster
 
 1. Am PC in der App unter Einstellungen → Automatischer Abgleich „Server herunterladen“ und die ZIP-Datei entpacken.
 2. `start-windows.bat` doppelklicken. Fehlt PHP, bietet das Fenster die Installation an.
-3. Das Fenster zeigt Einladungscode und Adresse im WLAN. Im Browser geöffnet antwortet sie mit `openmixedration-relay`.
+3. Im Browser öffnet sich `http://localhost:8787/start`: „Diesen PC einrichten“ oder den QR-Code mit dem ersten Handy scannen. Die Seite ist
+   nur an diesem PC sichtbar. Im WLAN antwortet der Server mit `openmixedration-relay`.
 
 Ändert sich die IP-Adresse des PCs, sucht die App ihn im selben Adressbereich. Am zuverlässigsten bleibt eine feste IP-Adresse im Router. Für eine neuere Fassung die Dateien
 überschreiben; `config.php` und `data/` bleiben.
@@ -17,7 +18,8 @@ Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster
 Läuft nur, solange das Fenster offen und der PC wach ist, und nur im eigenen WLAN. Keine Portfreigabe im Router einrichten: Die Verbindung
 ist hier nicht per https gesichert. Daten liegen in `data/`.
 
-Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.php`.
+Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.php`. Für den QR-Code gehört `src/core/qr.js` neben `relay.php`
+(im Download schon dabei).
 
 ## Webhosting
 

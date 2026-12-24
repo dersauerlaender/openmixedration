@@ -220,6 +220,9 @@ function localHints(): array {
   if (PHP_SAPI !== 'cli-server') return [];
   $name = (string)gethostname();
   $ips = array_values(array_filter(@gethostbynamel($name) ?: [], fn ($ip) => preg_match('/\A(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', $ip) === 1));
+  // Mehrere Netzwerkkarten: die mit Internetzugang zuerst (ermittelt start-windows.bat)
+  $main = getenv('OMR_RELAY_LAN_IP') ?: '';
+  if (in_array($main, $ips, true) || ($ips === [] && filter_var($main, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))) $ips = array_values(array_unique([$main, ...$ips]));
   return ['hints' => ['name' => $name, 'ips' => array_slice($ips, 0, 4)]];
 }
 
@@ -263,6 +266,12 @@ function main(): void {
       header('Access-Control-Max-Age: 86400');
     }
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    // Startseite mit Einladungscode: nur beim eigenen Rechner als Server und nur auf diesem Rechner selbst
+    if ($method === 'GET' && PHP_SAPI === 'cli-server' && parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) === '/start') {
+      require __DIR__ . '/start-page.php';
+      showStartPage($config, openDatabase($config), localHints()['hints']);
+      return;
+    }
     if ($method === 'OPTIONS') { http_response_code(204); return; }
     // Im Browser geöffnet: zeigt nur, dass der Server läuft
     if ($method === 'GET') { respond(200, ['service' => 'openmixedration-relay', 'api' => API_VERSION]); return; }

@@ -1,5 +1,5 @@
 {
- "version": "0.118.0",
+ "version": "0.119.0",
  "assets": [
   "./",
   "index.html",
@@ -118,7 +118,9 @@
   "src/core/relaycode.js",
   "src/app/relay-client.js",
   "src/app/relay-actions.js",
-  "src/app/relay-view.js"
+  "src/app/relay-view.js",
+  "src/core/qr.js",
+  "src/app/qr-scan.js"
  ],
  "hashes": {
   "./": "4eaea3e862bf0da2",
@@ -127,8 +129,8 @@
   "icons/icon.svg": "f6c6908446c38ac1",
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
-  "src/app/style.css": "f9686f89f0d5275a",
-  "src/app/main.js": "b3a160c969abf86d",
+  "src/app/style.css": "763acad7fc64edfc",
+  "src/app/main.js": "6783788efb7ef66b",
   "src/app/format.js": "e4e3816a35b20297",
   "src/app/demo-data.js": "a14aab47acf6896c",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -137,7 +139,7 @@
   "src/app/home.js": "62752a7509a8c328",
   "src/app/masterdata-view.js": "958e30919e9ae310",
   "src/app/ration-view.js": "d33eb82ddb5b16e9",
-  "src/core/index.js": "a9ca0c6bff106177",
+  "src/core/index.js": "cf139cfb3d23d841",
   "src/core/units.js": "ebd845e947c3d5a6",
   "src/core/ration.js": "247030fea0abceab",
   "src/core/sequence.js": "03f9bd7724997d71",
@@ -146,7 +148,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "699356cf8d51b691",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "e072b04e94c31684",
+  "src/app/version.js": "a1c5e09b0dbdfaa6",
   "src/app/shell.js": "6d5f3a9c2d92e3d4",
   "src/core/stock.js": "cc11c33c0cb99eaf",
   "src/app/stock-view.js": "c5936a1980cb004b",
@@ -176,7 +178,7 @@
   "src/core/compensation.js": "950edd2870114b4b",
   "src/core/setup.js": "9a42cbdadb72afae",
   "src/app/dialog.js": "0667bc1c23fa1113",
-  "src/app/runtime.js": "9df6d26d97238e4f",
+  "src/app/runtime.js": "0fd1d35424acf94c",
   "src/app/masterdata-actions.js": "a37b8e1fdf675b39",
   "src/app/stock-actions.js": "cc62fcb91905218c",
   "src/app/dm-actions.js": "0148875e542daa88",
@@ -203,7 +205,7 @@
   "src/app/analysis-view.js": "e8b1f39f9fbb3356",
   "src/app/analysis-actions.js": "62e533c06ce06dd2",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "f3daed70506a4bd6",
+  "src/app/changelog.js": "1e0d54bba89f4aa6",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "9bfa4447f835f795",
   "src/core/thresholds.js": "10dde05e6392c4d3",
@@ -234,10 +236,12 @@
   "src/core/rationmix.js": "ce1ee52f40d8dfb9",
   "src/app/pasture-view.js": "a7e1078695a3259b",
   "src/core/et0.js": "66cb6b04fd1e16bf",
-  "src/core/relay.js": "6c9bf33d27e0fb46",
+  "src/core/relay.js": "8f2e51247b21588a",
   "src/core/relaycode.js": "301fd425fc0d5029",
   "src/app/relay-client.js": "a2d3ff57ca83b14f",
-  "src/app/relay-actions.js": "a21f0534b9cf14a7",
-  "src/app/relay-view.js": "c8a56a14e90c14d6"
+  "src/app/relay-actions.js": "f7a262cb41e610d7",
+  "src/app/relay-view.js": "743ff8e1c7f0f2fa",
+  "src/core/qr.js": "72dac294d38cc0c2",
+  "src/app/qr-scan.js": "7db839f49feae485"
  }
 }

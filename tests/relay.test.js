@@ -1,7 +1,7 @@
 // Abgleich über einen Vermittlungsserver: Betriebscode, Verschlüsselung und Ablauf mit zwei Geräten und einem Server im Speicher.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockDrift, relayAddress, relayNotice, relaySearchDue, relaySearchList, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, makeEvent, openPacket, parseFarmCode, pendingEvents, runRelaySync, sealPacket, splitForPackets, toBase64 } from '../src/core/index.js';
+import { clockDrift, relayAddress, relayNotice, parseRelayText, relayJoinText, relaySearchDue, relaySearchList, relaySetupLink, sharedRelayUrl, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, makeEvent, openPacket, parseFarmCode, pendingEvents, runRelaySync, sealPacket, splitForPackets, toBase64 } from '../src/core/index.js';
 
 const secret = Uint8Array.from({ length: 16 }, (_, i) => i * 17);
 const NOW = '2026-12-24T12:00:00.000Z';
@@ -286,4 +286,20 @@ test('Von selbst suchen: erst nach zwei Fehlversuchen, höchstens stündlich, ni
   assert.equal(relaySearchDue({ ...s, cellular: true }), false);
   assert.equal(relaySearchDue({ ...s, lastSearchAt: '2026-12-24T11:00:01.000Z' }), false);
   assert.equal(relaySearchDue({ ...s, lastSearchAt: '2026-12-24T11:00:00.000Z' }), true);
+});
+
+test('QR-Codes: Einrichten und Verbinden lesen, Fremdes und Unvollständiges ablehnen', () => {
+  const code = formatFarmCode(secret);
+  const link = relaySetupLink('https://app.example/omr/', 'http://192.168.1.20:8787/', 'a4cf5-dfc42-8d71a-6fa70');
+  assert.deepEqual(parseRelayText(link), { mode: 'create', url: 'http://192.168.1.20:8787/', invite: 'a4cf5-dfc42-8d71a-6fa70' });
+  assert.deepEqual(parseRelayText(relayJoinText('https://beispiel.de/relay.php', code)), { mode: 'join', url: 'https://beispiel.de/relay.php', code });
+  assert.ok(!relayJoinText('https://beispiel.de/relay.php', code).startsWith('http'));
+  for (const text of ['', 'https://fremd.example/', link.replace('setup', 'x'), link.replace('192.168.1.20%3A8787', 'fremd.example'), link.replace(/invite=.*/, 'invite=<b>'), `OMR1|http://192.168.1.20|${code.slice(1)}`, `OMR1|http://fremd.example|${code}`, `OMR2|https://beispiel.de|${code}`]) assert.equal(parseRelayText(text), null, text);
+});
+
+test('Adresse für andere Geräte: localhost wird durch die Adresse im Netz ersetzt', () => {
+  assert.equal(sharedRelayUrl('http://localhost:8787/', { name: 'STALL-PC', ips: ['192.168.1.20'] }), 'http://192.168.1.20:8787/');
+  assert.equal(sharedRelayUrl('http://127.0.0.1:8787/', { name: 'STALL-PC' }), 'http://stall-pc.local:8787/');
+  assert.equal(sharedRelayUrl('http://127.0.0.1:8787/'), null);
+  assert.equal(sharedRelayUrl('http://192.168.1.33:8787/', { ips: ['192.168.1.20'] }), 'http://192.168.1.33:8787/');
 });

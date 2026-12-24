@@ -4,7 +4,7 @@ name: Server unter Windows
 on:
   push:
     branches: [main]
-    paths: ['server/**', '.github/workflows/server-windows.yml']
+    paths: ['server/**', 'src/core/qr.js', '.github/workflows/server-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,7 @@ jobs:
           # vorinstalliertes PHP des Testrechners ausblenden
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'php.exe')) }) -join ';'
           Copy-Item server "$env:RUNNER_TEMP/Mein Server" -Recurse
+          Copy-Item src/core/qr.js "$env:RUNNER_TEMP/Mein Server"
           Set-Location "$env:RUNNER_TEMP/Mein Server"
           Set-Content in.txt "J`r`n"
           $p = Start-Process cmd -ArgumentList '/c', 'start-windows.bat' -RedirectStandardInput in.txt -RedirectStandardOutput out.txt -RedirectStandardError err.txt -PassThru -NoNewWindow
@@ -37,6 +38,11 @@ jobs:
           $sent = & $call @{ action = 'send'; packet = @{ id = 'p1'; v = 1; data = 'QUJD' } }
           $got = & $call @{ action = 'fetch'; after = 0 }
           if ($sent.seq -ne 1 -or $got.packets[0].data -ne 'QUJD') { throw 'Pakete kommen nicht an' }
+          $page = (Invoke-WebRequest http://localhost:8787/start).Content
+          $ip = (Select-String -Path out.txt -Pattern 'http://(\d+\.\d+\.\d+\.\d+):8787').Matches[0].Groups[1].Value
+          if (-not $page.Contains($invite) -or -not $page.Contains("http://${ip}:8787/") -or -not $page.Contains('function qrSvg')) { throw 'Startseite unvollständig' }
+          $lan = Invoke-WebRequest "http://${ip}:8787/start" -SkipHttpErrorCheck
+          if ($lan.StatusCode -ne 404 -or $lan.Content.Contains($invite)) { throw 'Startseite im Netz sichtbar' }
           if (-not (Select-String -Path out.txt -Pattern 'http://\d+\.\d+\.\d+\.\d+:8787')) { throw 'Adresse fehlt' }
           taskkill /T /F /PID $p.Id | Out-Null
           exit 0
