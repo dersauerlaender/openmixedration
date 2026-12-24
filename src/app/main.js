@@ -183,7 +183,7 @@ import {
   recordEvent,
   rationOfGroup,
   feedingRationOf,
-  BACKUP_KEY,
+  BACKUP_KEY, masterAtOpen,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
@@ -2399,7 +2399,7 @@ async function saveThresholds() {
   const t = normalizeThresholds(v.draft);
   v.problems = validateThresholds(t);
   if (v.problems.length) return update(() => window.scrollTo(0, 0));
-  const before = /** @type {any} */ (state.master).setting?.thresholds;
+  const before = masterAtOpen(v, 'setting', 'thresholds');
   await saveMasterData('setting', before, { ...(before ?? {}), id: 'thresholds', ...t });
   await reloadEvents();
   update(() => { state.message = 'Grenzwerte gespeichert.'; goBack(); });
@@ -2839,6 +2839,29 @@ for (const el of [navEl, fabEl]) {
   });
 }
 
+/** Zuletzt gezeichnete Ansicht @type {any} */
+let drawnView = null;
+
+/**
+ * Eingaben in Futtermittel und Gruppe stehen bis zum Speichern nur in den Feldern. Zeichnet die App dieselbe Ansicht neu
+ * (z. B. nach einem Abgleich im Hintergrund), bleiben sie samt Cursor stehen. Gibt die Funktion zum Zurückschreiben.
+ */
+function keepFormInput() {
+  const fields = () => [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('#md-form [name]'))];
+  if (!state.view || state.view !== drawnView) return () => {};
+  const kept = new Map(fields().map((e) => [e.name, { value: e.value, checked: e.checked }]));
+  const focused = /** @type {HTMLInputElement|null} */ (document.activeElement?.closest('#md-form [name]') ?? null)?.name;
+  return () => {
+    for (const e of fields()) {
+      const old = kept.get(e.name);
+      if (!old) continue;
+      e.value = old.value;
+      if (e.type === 'checkbox') e.checked = old.checked;
+      if (e.name === focused) e.focus({ preventScroll: true });
+    }
+  };
+}
+
 function render() {
   setSeverityGrades(limits().grades);
   if (!state.active) document.body.classList.remove('with-dock');
@@ -2865,7 +2888,10 @@ function render() {
   navEl.innerHTML = loading || sub ? '' : renderNav(state.tab);
   fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
 
+  const restoreInput = keepFormInput();
   app.innerHTML = sub ? messageHtml() + renderView() : loading ? openDraftHtml() + renderLoading() : messageHtml() + renderTab();
+  restoreInput();
+  drawnView = state.view;
   // Feste Knopfleiste unten (z. B. „Fütterung speichern“): Platz am Seitenende freihalten
   document.body.classList.toggle('with-actionbar', !!app.querySelector('.action-bar'));
   addHelpToggles();

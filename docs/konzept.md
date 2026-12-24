@@ -956,6 +956,8 @@ ist das ein Konflikt. Es gilt die zuletzt erfasste Änderung; die App meldet den
 oder den anderen Wert wählt (Ereignis `masterdata.conflictResolved`, wird mit abgeglichen). Nacheinander
 gemachte Änderungen und Änderungen verschiedener Felder sind kein Konflikt. Als nacheinander gilt eine Änderung, deren
 Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früher schon einmal hatte (Stand 22.12.2026).
+Ein offenes Formular speichert nur die Felder, die sich gegenüber dem Stand beim Öffnen geändert haben. Was der Abgleich
+inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeldet (Stand 24.12.2026).
 
 **Sync-Ziele** (alle mit demselben versionierten, optional verschlüsselten Format; niemand wird gebunden):
 

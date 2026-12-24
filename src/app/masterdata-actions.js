@@ -2,7 +2,7 @@
 // (Stammdaten-Änderung); gerechnet und geprüft wird im Kern.
 
 import { loadingDmEstimate, masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
-import { state, now, reloadEvents, update, goBackTimes, recordEvent, currentStock } from './runtime.js';
+import { state, now, reloadEvents, update, goBackTimes, recordEvent, currentStock, masterAtOpen } from './runtime.js';
 import { parseInput } from './format.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -51,7 +51,7 @@ export async function saveFeed() {
   const v = state.view;
   if (v?.kind !== 'feed') return;
   const data = formValues();
-  const before = v.id ? state.master.feed[v.id] : undefined;
+  const before = masterAtOpen(v, 'feed', v.id);
   const percent = parseInput(String(data.get('dmPercent') ?? ''));
   let dmFraction = NaN;
   try { dmFraction = percentToFraction(percent); } catch { /* ungültig: meldet validateFeed */ }
@@ -71,7 +71,7 @@ export async function saveGroup() {
   const v = state.view;
   if (v?.kind !== 'group') return;
   const data = formValues();
-  const before = v.id ? state.master.feedGroup[v.id] : undefined;
+  const before = masterAtOpen(v, 'feedGroup', v.id);
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')), lactating: data.get('lactating') === 'on' ? true : undefined };
   const problems = validateFeedGroup(after, state.master.feedGroup);
   if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });

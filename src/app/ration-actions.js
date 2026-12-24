@@ -6,7 +6,7 @@ import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth } from './runtime.js';
+import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth, masterAtOpen } from './runtime.js';
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey, RATION_AS_FORM } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
@@ -241,7 +241,7 @@ export const pasturePreview = (v) => applyPasture({ ...state.master.ration[v.id]
 /** @param {any} pasture undefined = keine Weide mehr @param {string} message */
 async function storePasture(pasture, message) {
   const v = /** @type {any} */ (state.view);
-  const ration = state.master.ration[v.id];
+  const ration = masterAtOpen(v, 'ration', v.id);
   try {
     await saveMasterData('ration', ration, { ...ration, pasture });
     await reloadEvents();
@@ -306,7 +306,7 @@ export async function saveRation() {
     window.scrollTo(0, 0);
     return;
   }
-  const before = fromDerived ? undefined : state.master.ration[draft.id];
+  const before = fromDerived ? undefined : masterAtOpen(v, 'ration', draft.id);
   if (v.flow) v.flow.done = true;
   await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`, wizardDepth());
   // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen

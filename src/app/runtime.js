@@ -242,8 +242,17 @@ export const hasUnsavedInput = (v) => typedInto.has(v) || (openedDrafts.has(v) &
 /** Das nächste Schließen kommt von der App selbst (gespeichert, archiviert, verworfen): nicht nachfragen */
 let leaving = false;
 
+/**
+ * Stammdatum, wie es beim Öffnen des Formulars war. Gegen diesen Stand wird gespeichert: So werden nur die Felder geschrieben,
+ * die im Formular geändert wurden, und inzwischen vom Abgleich gebrachte Änderungen bleiben erhalten (oder werden als Konflikt erkannt).
+ * @param {any} v @param {string} entity @param {string|undefined} id @returns {any}
+ */
+export const masterAtOpen = (v, entity, id) => (id ? (v?.openedMaster ?? state.master)[entity]?.[id] : undefined);
+
 /** @param {View} v */
 export function openView(v) {
+  // Schritte einer Eingabehilfe übernehmen den Stand des ersten
+  /** @type {any} */ (v).openedMaster ??= state.master;
   if (state.view) viewStack.push(state.view);
   state.view = v;
   trackDraft(v);

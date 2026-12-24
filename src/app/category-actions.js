@@ -3,12 +3,12 @@
 import { validateFeedCategory } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData } from './masterdata-actions.js';
-import { state, update } from './runtime.js';
+import { state, update, masterAtOpen } from './runtime.js';
 
 export async function saveCategory() {
   const v = state.view;
   if (v?.kind !== 'category') return;
-  const before = v.id ? state.master.feedCategory[v.id] : undefined;
+  const before = masterAtOpen(v, 'feedCategory', v.id);
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (v.draft.name ?? '').trim(), parentId: v.draft.parentId || undefined };
   const problems = validateFeedCategory(after, state.master.feedCategory);
   if (problems.length) return update(() => { v.problems = problems; });

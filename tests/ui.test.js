@@ -878,3 +878,63 @@ test('Tierzahl: auf dem Startbildschirm geändert bleibt sie gemerkt, eine spät
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Offenes Formular: eine Änderung, die der Abgleich inzwischen bringt, bleibt beim Speichern erhalten; dasselbe Feld wird als Konflikt gemeldet', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  const backup = fixtureBackup();
+  writeFileSync(file, JSON.stringify(backup));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    // Änderung eines anderen Geräts übernehmen, wie es der Ordnerabgleich im Hintergrund tut
+    const remote = (/** @type {string} */ entity, /** @type {string} */ id, /** @type {any} */ patch) => page.evaluate(`(async () => {
+      const r = await import('/src/app/runtime.js'); const s = await import('/src/app/store.js'); const c = await import('/src/core/index.js');
+      const before = r.state.master['${entity}']['${id}']; const at = new Date().toISOString();
+      await s.addEvent(c.makeEvent({ id: crypto.randomUUID(), type: 'masterdata.changed', deviceId: 'anderes-geraet', occurredAt: at, recordedAt: at, payload: c.masterDataChange({ entity: '${entity}', before, after: { ...before, ...${JSON.stringify(patch)} } }) }));
+      await r.reloadEvents(); r.render(); return true; })()`);
+    const saved = (/** @type {string} */ expr) => page.evaluate(`import('/src/app/runtime.js').then(({ state }) => JSON.stringify(${expr}))`).then((/** @type {string} */ x) => JSON.parse(x ?? 'null'));
+    const conflicts = () => page.evaluate("Promise.all([import('/src/app/runtime.js'), import('/src/core/index.js')]).then(([r, c]) => c.masterDataConflicts(r.state.events).map((x) => x.field).join())");
+    const list = async (/** @type {string} */ view) => { await page.click('[data-action=tab][data-tab=master]'); await page.click(`[data-action=open-view][data-view=${view}]`); };
+    const setName = (/** @type {string} */ sel, /** @type {string} */ name) => page.evaluate(`(() => { const e = document.querySelector('${sel}'); e.value = '${name}'; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+
+    // Futtermittel: hier der Name, anderswo der TS-Gehalt
+    const feedId = await saved("Object.keys(state.master.feed)[0]");
+    await list('feeds');
+    await page.click(`[data-action=edit-feed][data-id="${feedId}"]`);
+    await setName('#md-form [name=name]', 'Neuer Name');
+    await remote('feed', feedId, { dmFraction: 0.41 });
+    assert.equal(await page.evaluate("document.querySelector('#md-form [name=name]').value"), 'Neuer Name', 'Eingabe bleibt beim Abgleich stehen');
+    await page.click('[data-action=save-feed]');
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('gespeichert')", 'Futtermittel gespeichert');
+    const feed = await saved(`state.master.feed['${feedId}']`);
+    assert.deepEqual([feed.name, feed.dmFraction], ['Neuer Name', 0.41]);
+    assert.equal(await conflicts(), '');
+
+    // Ration: hier der Name, anderswo der Zuschlag; danach auf beiden Geräten der Name
+    const rationId = await saved("Object.keys(state.master.ration)[0]");
+    for (const [name, patch, conflict] of [['Ration A', { refusalAllowance: 0.11 }, ''], ['Ration B', { name: 'Ration C' }, 'name']]) {
+      await page.goto(`http://localhost:${port}/`);
+      await page.waitFor("document.querySelector('[data-action=tab][data-tab=master]')", 'App nach dem Laden');
+      await list('rations');
+      await page.click(`[data-action=edit-ration][data-id="${rationId}"]`);
+      await setName('[data-bind=name]', String(name));
+      await remote('ration', rationId, patch);
+      await page.click('[data-action=save-ration]');
+      await page.waitFor(`document.querySelector('.message')?.innerText.includes('„${name}“ gespeichert')`, 'Ration gespeichert');
+      const ration = await saved(`state.master.ration['${rationId}']`);
+      assert.deepEqual([ration.name, ration.refusalAllowance], [name, 0.11]);
+      assert.equal(await conflicts(), conflict);
+    }
+  } finally {
+    server.kill();
+    await cdp.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

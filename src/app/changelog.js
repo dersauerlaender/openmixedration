@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.116.1', date: '2026-12-24', items: [
+    'Behoben: War ein Formular (z. B. Futtermittel, Gruppe, Ration, Lagerort) offen, während Änderungen von einem anderen Gerät ankamen, konnte das Speichern sie überschreiben. Jetzt wird nur gespeichert, was du im Formular geändert hast.',
+    'Behoben: Beim automatischen Ordnerabgleich verschwanden Eingaben in einem offenen Futtermittel oder einer offenen Gruppe.',
+  ] },
   { version: '0.116.0', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: Die App berechnet jetzt die Verdunstung aus den Messwerten der Station. Dafür braucht sie den Standort und die Höhe des Windmessers.',
     'Wetter-Hinweise: Verdunstung wird jetzt vom Regen abgezogen (auch bei Open-Meteo). Ein Hinweis auf Regen kommt ab 2 mm Überschuss, ein Hinweis auf Trockenheit ab 3 mm Defizit.',

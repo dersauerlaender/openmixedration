@@ -6,7 +6,7 @@ import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, wizardDepth } from './runtime.js';
+import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, wizardDepth, masterAtOpen } from './runtime.js';
 import * as store from './store.js';
 import { baleStats } from './bale-actions.js';
 import { inputNum } from './stock-view.js';
@@ -193,7 +193,7 @@ export async function saveDiscard() {
 export async function saveStorage() {
   const v = state.view;
   if (v?.kind !== 'storage') return;
-  const before = v.id ? state.master.storage[v.id] : undefined;
+  const before = masterAtOpen(v, 'storage', v.id);
   const d = v.draft;
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: (d.name ?? '').trim(), kind: d.kind ?? 'bunker',
     capacityFmKg: Number.isFinite(d.capacityFmKg) ? d.capacityFmKg : undefined, weatherExposed: d.weatherExposed || undefined,
