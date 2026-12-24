@@ -67,6 +67,17 @@ export async function deriveFarmKeys(secret) {
   };
 }
 
+/**
+ * Erwarteter Beweis des Servers (Aktion `hello`): Nur wer den Zugang dieses Geräts gespeichert hat, kann ihn berechnen.
+ * @param {string} deviceKey @param {{farmId: string, deviceId: string, nonce: string}} hello @returns {Promise<string>} hex
+ */
+export async function helloProof(deviceKey, { farmId, deviceId, nonce }) {
+  const hex = (/** @type {ArrayBuffer} */ b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const keyHash = hex(await crypto.subtle.digest('SHA-256', utf8.encode(deviceKey)));
+  const key = await crypto.subtle.importKey('raw', utf8.encode(keyHash), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, utf8.encode(`omr-hello|${farmId}|${deviceId}|${nonce}`)));
+}
+
 /** @param {Uint8Array} bytes @param {CompressionStream|DecompressionStream} stream */
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([/** @type {any} */ (bytes)]).stream().pipeThrough(/** @type {any} */ (stream))).arrayBuffer());
 

@@ -972,6 +972,9 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
   in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.
 - **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch
   oder über 24 Stunden ohne Abgleich mit offenen Einträgen. Beim Beladen keiner.
+- **Server suchen:** Antwortet ein Server im eigenen Netz zweimal nicht, sucht die App ihn, höchstens einmal pro Stunde, nicht beim Beladen und
+  nicht über Mobilfunk, sonst per Knopf: zuerst über den Namen des PCs und seine letzten Adressen, dann im selben Adressbereich (/24). Er muss
+  beweisen, dass er dieses Gerät kennt, bevor es seinen Zugang schickt. Bei https mit Domain entfällt die Suche.
 - Ohne https nur im eigenen Netz (private Adressen, `.local`); das geht in Chrome und Edge nach einmaliger Erlaubnis.
 - **Ablauf:** erst holen und speichern, dann merken, dann eigene neue Einträge senden. Nach einem Abbruch fehlt nichts und nichts ist doppelt.
 - Neueres Paketformat: Das Gerät hält davor an, bis die App aktualisiert ist, und sendet Eigenes weiter. Unlesbare Pakete werden übergangen

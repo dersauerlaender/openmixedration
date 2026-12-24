@@ -191,7 +191,7 @@ import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wa
 import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
-import { relay, scheduleRelaySync, runRelay, openRelaySetup, connectRelay, disconnectRelay, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
+import { relay, scheduleRelaySync, runRelay, searchRelay, openRelaySetup, connectRelay, disconnectRelay, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
 import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
@@ -1458,6 +1458,7 @@ function handle(el) {
     case 'relay-setup': return openRelaySetup(el.dataset.mode === 'join' ? 'join' : 'create');
     case 'relay-connect': return connectRelay();
     case 'relay-sync': return runRelay(true);
+    case 'relay-search': return searchRelay(true);
     case 'relay-code': return update(() => openView(/** @type {any} */ ({ kind: 'relay-code' })));
     case 'relay-copy': return copyFarmCode();
     case 'relay-disconnect': return disconnectRelay();

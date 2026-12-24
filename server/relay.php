@@ -8,7 +8,7 @@
 
 declare(strict_types=1);
 
-const API_VERSION = 1;
+const API_VERSION = 2;
 const MAX_PACKET_CHARS = 1000000;
 const PAGE_CHARS = 1000000;
 const PAGE_PACKETS = 200;
@@ -168,7 +168,7 @@ function fetchPackets(PDO $db, array $in, array $config): array {
     $q->execute([$farm['id'], $after, $until]);
     foreach ($q->fetchAll() as $p) $packets[] = ['seq' => (int)$p['seq'], 'id' => $p['id'], 'v' => (int)$p['v'], 'data' => $p['data']];
   }
-  return ['logId' => publicLogId($farm, $config), 'lastSeq' => max((int)$farm['last_seq'], $count > 0 ? $until : 0), 'packets' => $packets, 'more' => count($sizes) > $count];
+  return ['logId' => publicLogId($farm, $config), 'lastSeq' => max((int)$farm['last_seq'], $count > 0 ? $until : 0), 'packets' => $packets, 'more' => count($sizes) > $count] + localHints();
 }
 
 /** Paket annehmen. Dieselbe Paket-ID noch einmal ändert nichts und liefert die alte Nummer */
@@ -201,6 +201,26 @@ function acceptPacket(PDO $db, array $in, array $config): array {
     return (int)$now['last_seq'];
   });
   return ['logId' => publicLogId($farm, $config), 'seq' => $seq];
+}
+
+/**
+ * Server nach einem Adresswechsel wiedererkennen: Er beweist, dass er den Zugang des Geräts kennt, bevor es ihn schickt.
+ * Der Beweis gilt nur für die Zufallszahl dieser Anfrage.
+ */
+function proveIdentity(PDO $db, array $in): array {
+  $farmId = field($in, 'farmId', HEX32);
+  $deviceId = field($in, 'deviceId', ID);
+  $nonce = field($in, 'nonce', HEX64);
+  $device = row($db, 'SELECT key_hash FROM omr_devices WHERE farm_id = ? AND id = ?', [$farmId, $deviceId]) ?? throw new RelayError(403, 'notConnected', 'Dieses Gerät ist hier nicht verbunden.');
+  return ['proof' => hash_hmac('sha256', "omr-hello|$farmId|$deviceId|$nonce", $device['key_hash'])];
+}
+
+/** Name und Adressen dieses Rechners im eigenen Netz, damit Geräte ihn nach einem Adresswechsel finden. Nicht beim Webhoster */
+function localHints(): array {
+  if (PHP_SAPI !== 'cli-server') return [];
+  $name = (string)gethostname();
+  $ips = array_values(array_filter(@gethostbynamel($name) ?: [], fn ($ip) => preg_match('/\A(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', $ip) === 1));
+  return ['hints' => ['name' => $name, 'ips' => array_slice($ips, 0, 4)]];
 }
 
 function leaveFarm(PDO $db, array $in): array {
@@ -257,6 +277,7 @@ function main(): void {
       'join' => joinFarm($db, $in, $config),
       'fetch' => fetchPackets($db, $in, $config),
       'send' => acceptPacket($db, $in, $config),
+      'hello' => proveIdentity($db, $in),
       'leave' => leaveFarm($db, $in),
       'delete' => deleteFarm($db, $in),
       default => throw new RelayError(400, 'badRequest', 'Unbekannte Aktion.'),

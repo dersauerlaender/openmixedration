@@ -1,7 +1,7 @@
 // Abgleich über einen Vermittlungsserver: Betriebscode, Verschlüsselung und Ablauf mit zwei Geräten und einem Server im Speicher.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockDrift, relayAddress, relayNotice, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, makeEvent, openPacket, parseFarmCode, pendingEvents, runRelaySync, sealPacket, splitForPackets, toBase64 } from '../src/core/index.js';
+import { clockDrift, relayAddress, relayNotice, relaySearchDue, relaySearchList, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, makeEvent, openPacket, parseFarmCode, pendingEvents, runRelaySync, sealPacket, splitForPackets, toBase64 } from '../src/core/index.js';
 
 const secret = Uint8Array.from({ length: 16 }, (_, i) => i * 17);
 const NOW = '2026-12-24T12:00:00.000Z';
@@ -263,4 +263,27 @@ test('Hinweis zum Abgleich: das Wichtigste zuerst, Erinnerung erst nach 24 Stund
   assert.equal(relayNotice({ ...s, clockDriftMs: 1e6, newerFormat: true }), 'newerFormat');
   assert.equal(relayNotice({ ...s, newerFormat: true, unknownFarm: true }), 'unknownFarm');
   assert.equal(relayNotice({ ...s, unknownFarm: true, needsPermission: true }), 'permission');
+});
+
+test('Server suchen: Name und bekannte Adressen zuerst, dann der Adressbereich, nächste zuerst', () => {
+  const { direct, range } = relaySearchList('http://192.168.1.20:8787/', { name: 'STALL-PC', ips: ['192.168.1.33', '10.0.0.4', '8.8.8.8', '192.168.1.999', 5] });
+  assert.deepEqual(direct, ['http://192.168.1.20:8787/', 'http://stall-pc.local:8787/', 'http://192.168.1.33:8787/', 'http://10.0.0.4:8787/']);
+  assert.deepEqual(range.slice(0, 3), ['http://192.168.1.19:8787/', 'http://192.168.1.21:8787/', 'http://192.168.1.18:8787/']);
+  assert.equal(range.length, 2 * 254 - 3);
+  assert.equal(new Set(range).size, range.length);
+  // Über den Namen verbunden: Bereich aus den Angaben des Servers
+  assert.equal(relaySearchList('http://stall-pc.local:8787/', { ips: ['192.168.1.33'] }).range.length, 253);
+  assert.deepEqual(relaySearchList('http://stall-pc.local:8787/').range, []);
+  for (const hints of [{ name: 'x.fremd.de/', ips: 'x' }, { name: 5 }, null]) assert.deepEqual(relaySearchList('http://192.168.1.20:8787/', /** @type {any} */ (hints)).direct, ['http://192.168.1.20:8787/']);
+  assert.deepEqual(relaySearchList('https://beispiel.de/relay.php', { ips: ['192.168.1.33'] }), { direct: [], range: [] });
+});
+
+test('Von selbst suchen: erst nach zwei Fehlversuchen, höchstens stündlich, nicht beim Beladen, nicht über Mobilfunk', () => {
+  const s = { now: NOW, failures: 2, loading: false, cellular: false };
+  assert.equal(relaySearchDue(s), true);
+  assert.equal(relaySearchDue({ ...s, failures: 1 }), false);
+  assert.equal(relaySearchDue({ ...s, loading: true }), false);
+  assert.equal(relaySearchDue({ ...s, cellular: true }), false);
+  assert.equal(relaySearchDue({ ...s, lastSearchAt: '2026-12-24T11:00:01.000Z' }), false);
+  assert.equal(relaySearchDue({ ...s, lastSearchAt: '2026-12-24T11:00:00.000Z' }), true);
 });

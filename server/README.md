@@ -11,7 +11,7 @@ Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster
 2. `start-windows.bat` doppelklicken. Fehlt PHP, bietet das Fenster die Installation an.
 3. Das Fenster zeigt Einladungscode und Adresse im WLAN. Im Browser geöffnet antwortet sie mit `openmixedration-relay`.
 
-Im Router dem PC am besten eine feste IP-Adresse geben, sonst kann sich die Adresse ändern. Für eine neuere Fassung die Dateien
+Ändert sich die IP-Adresse des PCs, sucht die App ihn im selben Adressbereich. Am zuverlässigsten bleibt eine feste IP-Adresse im Router. Für eine neuere Fassung die Dateien
 überschreiben; `config.php` und `data/` bleiben.
 
 Läuft nur, solange das Fenster offen und der PC wach ist, und nur im eigenen WLAN. Keine Portfreigabe im Router einrichten: Die Verbindung
@@ -37,6 +37,7 @@ Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.
 | `join` | `farmId`, `joinKey`, `deviceId`, `deviceKey` | `logId` |
 | `fetch` | Zugang, `after` | `logId`, `lastSeq`, `packets`, `more` |
 | `send` | Zugang, `packet` (`id`, `v`, `data`) | `logId`, `seq` |
+| `hello` | `farmId`, `deviceId`, `nonce` | `proof` (HMAC, weist den Server gegenüber dem Gerät aus) |
 | `leave` | Zugang | `ok` |
 | `delete` | Zugang, `joinKey` | `ok` |
 

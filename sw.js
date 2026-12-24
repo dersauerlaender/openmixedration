@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.117.1';
+const VERSION = 'omr-shell-0.118.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': 'f9686f89f0d5275a',
-  'src/app/main.js': '02a9331760fcab02',
+  'src/app/main.js': 'b3a160c969abf86d',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': 'a14aab47acf6896c',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '699356cf8d51b691',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'f7d9f4e00f5f1420',
+  'src/app/version.js': 'e072b04e94c31684',
   'src/app/shell.js': '6d5f3a9c2d92e3d4',
   'src/core/stock.js': 'cc11c33c0cb99eaf',
   'src/app/stock-view.js': 'c5936a1980cb004b',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '13007fe2d6bee603',
+  'src/app/changelog.js': 'f3daed70506a4bd6',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -133,11 +133,11 @@ const HASHES = {
   'src/core/rationmix.js': 'ce1ee52f40d8dfb9',
   'src/app/pasture-view.js': 'a7e1078695a3259b',
   'src/core/et0.js': '66cb6b04fd1e16bf',
-  'src/core/relay.js': '92853a07e1f91405',
-  'src/core/relaycode.js': 'c26f97e722f34963',
-  'src/app/relay-client.js': '0fe6b2d5fa12d93b',
-  'src/app/relay-actions.js': '460ad9dd4de5434d',
-  'src/app/relay-view.js': '3b98e592cd25ce8f',
+  'src/core/relay.js': '6c9bf33d27e0fb46',
+  'src/core/relaycode.js': '301fd425fc0d5029',
+  'src/app/relay-client.js': 'a2d3ff57ca83b14f',
+  'src/app/relay-actions.js': 'a21f0534b9cf14a7',
+  'src/app/relay-view.js': 'c8a56a14e90c14d6',
 };
 
 const SHELL = [

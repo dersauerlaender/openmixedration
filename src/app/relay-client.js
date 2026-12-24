@@ -1,5 +1,7 @@
 // Verbindung zum Vermittlungsserver (server/relay.php). Übertragen werden nur verschlüsselte Pakete und der Zugang dieses Geräts.
 
+import { helloProof } from '../core/index.js';
+
 const TIMEOUT_MS = 20_000;
 
 /** Fehler mit Kennung des Servers, oder 'unreachable', wenn er nicht antwortet */
@@ -51,4 +53,51 @@ export async function localNetworkPermission(url) {
     try { return /** @type {any} */ ((await navigator.permissions.query(/** @type {any} */ ({ name }))).state); } catch { /* Name unbekannt */ }
   }
   return 'granted';
+}
+
+const PROBE_PARALLEL = 24;
+
+/**
+ * Ist unter dieser Adresse der Server dieses Betriebs? Erst eine leere Anfrage, dann der Beweis. Den Zugang des Geräts bekommt die
+ * Gegenstelle dabei nicht. @param {string} url @param {{farmId: string, deviceId: string, deviceKey: string}} access @param {number} timeout @param {AbortSignal} stop
+ * @returns {Promise<'found'|'outdated'|'no'>} outdated = Server ohne diese Funktion
+ */
+async function probe(url, access, timeout, stop) {
+  const ask = async (/** @type {any} */ body) => {
+    const res = await fetch(url, { ...(body ? { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' } } : {}), credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.any([stop, AbortSignal.timeout(timeout)]) });
+    return res.json();
+  };
+  try {
+    const info = await ask(null);
+    if (info?.service !== 'openmixedration-relay') return 'no';
+    if (!(info.api >= 2)) return 'outdated';
+    const hello = { farmId: access.farmId, deviceId: access.deviceId, nonce: [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('') };
+    const { proof } = await ask({ action: 'hello', ...hello });
+    return proof === await helloProof(access.deviceKey, hello) ? 'found' : 'no';
+  } catch { return 'no'; }
+}
+
+/**
+ * Server im eigenen Netz suchen. @param {{direct: string[], range: string[]}} list @param {{farmId: string, deviceId: string, deviceKey: string}} access
+ * @returns {Promise<{url?: string, outdated: boolean}>}
+ */
+export async function findRelay(list, access) {
+  const stop = new AbortController();
+  /** @type {string|undefined} */
+  let url;
+  let outdated = false;
+  const through = async (/** @type {string[]} */ urls, /** @type {number} */ timeout) => {
+    let next = 0;
+    await Promise.all(Array.from({ length: PROBE_PARALLEL }, async () => {
+      while (next < urls.length && !url) {
+        const candidate = urls[next++];
+        const r = await probe(candidate, access, timeout, stop.signal);
+        if (r === 'outdated') outdated = true;
+        if (r === 'found' && !url) { url = candidate; stop.abort(); }
+      }
+    }));
+  };
+  await through(list.direct, 5000);
+  if (!url) await through(list.range, 1500);
+  return { url, outdated };
 }

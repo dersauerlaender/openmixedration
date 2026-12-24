@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,8 +28,10 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
   const file = join(dir, 'a.omr.json');
   writeFileSync(file, JSON.stringify(createBackup({ deviceId: 'alt', createdAt: at, events: [change('m1', 'feedGroup', 'g', { name: 'Kuehe-Testbetrieb', animalCount: 40 }), change('m2', 'feed', 'f', { name: 'Gras', dmFraction: 0.3, stockTracked: false })] })));
   const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
-  const startRelay = () => spawn('php', ['-S', `127.0.0.1:${relayPort}`, fileURLToPath(new URL('../server/relay.php', import.meta.url))], { stdio: 'ignore', env: { ...process.env, OMR_RELAY_CONFIG: join(dir, 'config.php') } });
+  const startRelay = (host = '127.0.0.1') => spawn('php', ['-S', `${host}:${relayPort}`, fileURLToPath(new URL('../server/relay.php', import.meta.url))], { stdio: 'ignore', env: { ...process.env, OMR_RELAY_CONFIG: join(dir, 'config.php') } });
   let relay = startRelay();
+  /** @type {any} */
+  let impostor;
   const browsers = [await launchChrome(/** @type {string} */ (chrome)), await launchChrome(/** @type {string} */ (chrome))];
   try {
     for (const u of [app, `http://127.0.0.1:${relayPort}/`]) for (let i = 0; i < 80; i++) { try { await fetch(u); break; } catch { await sleep(100); } }
@@ -98,6 +101,30 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     assert.equal(await animals(b), 42);
     assert.equal(await count(a), await count(b));
 
+    // Neue Adresse im selben Bereich: Die App findet den Server wieder. Ein fremder Server davor bekommt keinen Zugang
+    relay.kill();
+    /** @type {string[]} */
+    const seen = [];
+    impostor = createHttpServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => { body += d; });
+      req.on('end', () => { seen.push(body); res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ service: 'openmixedration-relay', api: 2, proof: 'f'.repeat(64), logId: 'x', lastSeq: 0, packets: [] })); });
+    });
+    await new Promise((r) => impostor.listen(relayPort, '127.0.0.3', () => r(undefined)));
+    relay = startRelay('127.0.0.9');
+    await a.click('[data-action=relay-sync]');
+    await a.waitFor("document.querySelector('[data-action=relay-search]:not([disabled])')", 'Knopf Server suchen');
+    await setAnimals(a, 43);
+    await a.click('[data-action=relay-search]');
+    await a.waitFor("document.querySelector('.message')?.innerText.includes('1 gesendet')", 'Server an neuer Adresse gefunden');
+    assert.equal(await a.evaluate("import('/src/app/relay-actions.js').then(({ relay }) => relay.config.url)"), `http://127.0.0.9:${relayPort}/`);
+    const deviceKey = await a.evaluate("import('/src/app/relay-actions.js').then(({ relay }) => relay.config.deviceKey)");
+    assert.ok(seen.some((x) => x.includes('hello')) && seen.every((x) => !x.includes(deviceKey) && !x.includes('deviceKey')));
+    // Zweites Gerät von selbst: nach zwei Fehlversuchen
+    for (let i = 0; i < 3 && await animals(b) !== 43; i++) await b.evaluate("import('/src/app/relay-actions.js').then((m) => m.runRelay(false))");
+    for (let i = 0; i < 60 && await animals(b) !== 43; i++) await sleep(200);
+    assert.equal(await animals(b), 43);
+
     // Auf dem Server steht nichts Lesbares; in den Ereignissen keine Zugangsdaten
     const stored = readdirSync(dir).filter((f) => f.startsWith('relay.sqlite')).map((f) => readFileSync(join(dir, f)).toString('latin1')).join('');
     assert.ok(stored.length > 1000);
@@ -112,12 +139,13 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     await b.click('[data-dialog=ok]');
     await b.waitFor("document.querySelector('.message')?.innerText.includes('beendet')", 'beendet');
     assert.equal(await b.evaluate("document.querySelectorAll('[data-action=relay-setup]').length"), 2);
-    assert.equal(await animals(b), 42);
+    assert.equal(await animals(b), 43);
     assert.ok(await text(b));
     assert.deepEqual([...(a.errors ?? []), ...(b.errors ?? [])].filter((/** @type {any} */ e) => !/ERR_CONNECTION|Failed to load/.test(String(e))), []);
   } finally {
     server.kill();
     relay.kill();
+    impostor?.close();
     for (const x of browsers) await x.close();
     rmSync(dir, { recursive: true, force: true });
   }

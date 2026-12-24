@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deriveFarmKeys, emptyRelayState, makeEvent, runRelaySync } from '../src/core/index.js';
+import { deriveFarmKeys, emptyRelayState, helloProof, makeEvent, runRelaySync } from '../src/core/index.js';
 
 const php = spawnSync('php', ['-m'], { encoding: 'utf8' });
 const skip = php.status !== 0 ? 'PHP nicht gefunden' : !/pdo_sqlite/i.test(php.stdout) ? 'PHP ohne pdo_sqlite' : false;
@@ -153,7 +153,7 @@ test('Zugriff aus dem Browser nur für die eingetragene Adresse der App', { skip
   assert.equal((await post({ action: 'x' }, { Origin: ORIGIN })).headers.get('access-control-allow-origin'), ORIGIN);
   assert.equal((await post({ action: 'x' }, { Origin: 'https://fremd.example' })).headers.get('access-control-allow-origin'), null);
   assert.equal((await fetch(url, { method: 'OPTIONS', headers: { Origin: ORIGIN } })).status, 204);
-  assert.deepEqual(await (await fetch(url)).json(), { service: 'openmixedration-relay', api: 1 });
+  assert.deepEqual(await (await fetch(url)).json(), { service: 'openmixedration-relay', api: 2 });
 });
 
 test('Datenbankfehler: allgemeine Meldung ohne Einzelheiten', { skip }, async () => {
@@ -194,4 +194,18 @@ test('Zwei Geräte über den Server: gleicher Stand, nach Wiederherstellung (neu
   assert.equal((await post({ action: 'delete', joinKey: keys.joinKey, ...access })).status, 200);
   await assert.rejects(b.sync(), /notConnected/);
   assert.equal((await post({ action: 'join', joinKey: keys.joinKey, ...other })).body.error, 'unknownFarm');
+});
+
+test('Ausweis des Servers: passt nur zum Zugang dieses Geräts und zu dieser Zufallszahl', { skip }, async () => {
+  const { access } = await farm();
+  const hello = { farmId: access.farmId, deviceId: access.deviceId, nonce: hex(32) };
+  const { proof } = (await post({ action: 'hello', ...hello })).body;
+  assert.equal(proof, await helloProof(access.deviceKey, hello));
+  assert.notEqual(proof, await helloProof(hex(32), hello));
+  assert.notEqual(proof, await helloProof(access.deviceKey, { ...hello, nonce: hex(32) }));
+  assert.equal((await post({ action: 'hello', ...hello, deviceId: 'fremd' })).status, 403);
+  assert.equal((await post({ action: 'hello', ...hello, nonce: 'x' })).status, 400);
+  const { hints } = (await post({ action: 'fetch', ...access, after: 0 })).body;
+  assert.equal(typeof hints.name, 'string');
+  assert.ok(Array.isArray(hints.ips));
 });

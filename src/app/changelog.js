@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.118.0', date: '2026-12-24', items: [
+    'Automatischer Abgleich: Hat der PC mit dem Server eine neue Adresse im WLAN bekommen, findet die App ihn von selbst wieder. Unter Einstellungen gibt es dafür auch den Knopf „Server suchen“.',
+    'Das Server-Fenster zeigt jetzt auch den Namen des PCs als Adresse. Wer den Server schon heruntergeladen hat, lädt ihn bitte neu und überschreibt die Dateien. Die Daten bleiben.',
+  ] },
   { version: '0.117.1', date: '2026-12-24', items: [
     'Automatischer Abgleich: Den Server für den Windows-PC kannst du jetzt direkt in der App herunterladen, mit Anleitung (Einstellungen → Automatischer Abgleich).',
   ] },

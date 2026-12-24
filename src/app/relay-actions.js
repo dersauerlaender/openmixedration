@@ -2,8 +2,8 @@
 // und die Verschlüsselung macht der Kern. Betriebscode und Zugang liegen nur in der Datenbank dieses Geräts (kv), nie in
 // Ereignissen, Sicherung, Nutzungsprotokoll oder Fehlermeldungen.
 
-import { activeEntities, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, masterDataConflicts, parseFarmCode, pendingEvents, relayAddress, relayNotice, runRelaySync, toBase64 } from '../core/index.js';
-import { localNetworkPermission, relayCall } from './relay-client.js';
+import { activeEntities, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, masterDataConflicts, parseFarmCode, pendingEvents, relayAddress, relayNotice, relaySearchDue, relaySearchList, runRelaySync, toBase64 } from '../core/index.js';
+import { findRelay, localNetworkPermission, relayCall } from './relay-client.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { DATA_MODE, localKey } from './settings.js';
@@ -15,10 +15,10 @@ const STATE_KEY = localKey('relayState');
 const STATUS_KEY = localKey('relayStatus');
 
 /**
- * @typedef {{url: string, secret: string, deviceKey: string, connectedAt: string}} RelayConfig secret = Betriebscode (Base64)
- * @typedef {{lastOkAt?: string, error?: string, errorKind?: string, newerFormat?: boolean, clockDriftMs?: number|null, unreadable?: number, conflicts?: number}} RelayStatus
+ * @typedef {{url: string, secret: string, deviceKey: string, connectedAt: string, hints?: any}} RelayConfig secret = Betriebscode (Base64), hints = Name und Adressen des Servers im eigenen Netz
+ * @typedef {{lastOkAt?: string, error?: string, errorKind?: string, newerFormat?: boolean, clockDriftMs?: number|null, unreadable?: number, conflicts?: number, failures?: number, lastSearchAt?: string}} RelayStatus
  */
-export const relay = { config: /** @type {RelayConfig|null} */ (null), state: emptyRelayState(), status: /** @type {RelayStatus} */ ({}), running: false, permission: /** @type {'granted'|'prompt'|'denied'} */ ('granted') };
+export const relay = { config: /** @type {RelayConfig|null} */ (null), state: emptyRelayState(), status: /** @type {RelayStatus} */ ({}), running: false, searching: false, permission: /** @type {'granted'|'prompt'|'denied'} */ ('granted') };
 
 let timer = /** @type {any} */ (null);
 let again = false;
@@ -53,7 +53,7 @@ function renderQuietly() {
 export async function runRelay(manual) {
   const config = relay.config;
   if (!config) return;
-  if (relay.running) { again = true; return; }
+  if (relay.running || relay.searching) { again = true; return; }
   relay.running = true;
   if (manual) render();
   let changed = false;
@@ -67,7 +67,11 @@ export async function runRelay(manual) {
     // Ein zweites Fenster der App könnte inzwischen weiter sein
     relay.state = (await store.get(STATE_KEY)) ?? emptyRelayState();
     const run = () => runRelaySync({ keys, relay: relay.state, events: state.events, ports: {
-      fetchPage: (after) => call({ action: 'fetch', after }),
+      fetchPage: async (after) => {
+        const page = await call({ action: 'fetch', after });
+        if (page.hints && JSON.stringify(page.hints) !== JSON.stringify(config.hints)) { config.hints = page.hints; await store.set(CONFIG_KEY, config); }
+        return page;
+      },
       sendPacket: (packet) => call({ action: 'send', packet }),
       saveEvents: async (events) => { current(); await store.addEvents(events); changed = true; },
       saveState: async (next) => { current(); await store.set(STATE_KEY, next); relay.state = next; },
@@ -93,7 +97,7 @@ export async function runRelay(manual) {
   } catch (err) {
     if (relay.config === config) {
       const e = /** @type {any} */ (err);
-      relay.status = { ...relay.status, error: e instanceof Error ? e.message : String(e), errorKind: e.kind };
+      relay.status = { ...relay.status, error: e instanceof Error ? e.message : String(e), errorKind: e.kind, failures: e.kind === 'unreachable' ? (relay.status.failures ?? 0) + 1 : 0 };
       if (changed) await reloadEvents().catch(() => {});
       if (manual) state.message = `Abgleich nicht möglich: ${relay.status.error}`;
     }
@@ -104,6 +108,36 @@ export async function runRelay(manual) {
     if (manual) render(); else if (changed || state.view?.kind === 'settings') renderQuietly();
     if (again) { again = false; scheduleRelaySync(1000); }
   }
+  if (!manual && relay.config === config && relaySearchDue({ now: now(), failures: relay.status.failures ?? 0, lastSearchAt: relay.status.lastSearchAt, loading: !!state.active,
+    cellular: /** @type {any} */ (navigator).connection?.type === 'cellular' || !navigator.onLine })) await searchRelay(false);
+}
+
+/** Kann die App den Server suchen? Nur im eigenen Netz, bei https mit Domain ändert sich die Adresse nicht */
+const searchable = (/** @type {RelayConfig|null} */ c) => !!c && relaySearchList(c.url, c.hints).direct.length > 0;
+
+/** Server nach einem Adresswechsel im eigenen Netz suchen und mit der neuen Adresse weitermachen @param {boolean} manual */
+export async function searchRelay(manual) {
+  const config = relay.config;
+  if (!config || relay.running || relay.searching || !searchable(config)) return;
+  relay.searching = true;
+  relay.status = { ...relay.status, lastSearchAt: now() };
+  store.set(STATUS_KEY, relay.status).catch(() => {});
+  if (manual) render(); else if (state.view?.kind === 'settings') renderQuietly();
+  let found;
+  try {
+    const { farmId } = await deriveFarmKeys(fromBase64(config.secret));
+    found = await findRelay(relaySearchList(config.url, config.hints), access(config, farmId));
+    if (relay.config !== config) return;
+    if (found.url && found.url !== config.url) {
+      relay.config = { ...config, url: found.url };
+      await store.set(CONFIG_KEY, relay.config);
+    }
+  } finally {
+    relay.searching = false;
+  }
+  if (found.url) return runRelay(manual);
+  if (manual) update(() => { state.message = found.outdated ? 'Ein Server wurde gefunden, aber seine Fassung ist zu alt für die Suche. Bitte den Server neu herunterladen.' : 'Kein Server gefunden. Ist der PC an, läuft dort das Server-Fenster und ist dieses Gerät im selben WLAN?'; });
+  else if (state.view?.kind === 'settings') renderQuietly();
 }
 
 /** Formular öffnen: neuen Betrieb anlegen oder mit einem vorhandenen verbinden @param {'create'|'join'} mode */
@@ -198,6 +232,6 @@ export function relayInfo() {
   const c = relay.config;
   const pending = c ? pendingEvents(state.events, relay.state).length : 0;
   const unknownFarm = relay.status.errorKind === 'unknownFarm';
-  return { demo: DATA_MODE === 'demo', connected: !!c, host: c ? new URL(c.url).host : '', secure: !!c?.url.startsWith('https:'), running: relay.running, permission: relay.permission, pending, unknownFarm, ...relay.status,
+  return { demo: DATA_MODE === 'demo', connected: !!c, host: c ? new URL(c.url).host : '', secure: !!c?.url.startsWith('https:'), running: relay.running, searching: relay.searching, searchable: searchable(c), permission: relay.permission, pending, unknownFarm, ...relay.status,
     notice: c ? relayNotice({ ...relay.status, now: now(), connectedAt: c.connectedAt, pending, unknownFarm, needsPermission: relay.permission === 'prompt' }) : null };
 }

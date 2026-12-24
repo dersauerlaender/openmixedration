@@ -6,7 +6,7 @@ import { actionBar } from './form.js';
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const entries = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`;
 
-/** @typedef {{demo:boolean, connected:boolean, host:string, secure:boolean, running:boolean, permission:string, pending:number, notice:string|null, lastOkAt?:string, error?:string, clockDriftMs?:number|null, unreadable?:number, conflicts?:number}} RelayInfo */
+/** @typedef {{demo:boolean, connected:boolean, host:string, secure:boolean, running:boolean, permission:string, pending:number, notice:string|null, lastOkAt?:string, error?:string, clockDriftMs?:number|null, unreadable?:number, conflicts?:number, errorKind?:string, searching?:boolean, searchable?:boolean}} RelayInfo */
 
 /** Text zum Hinweis @param {RelayInfo} info */
 function noticeText(info) {
@@ -59,16 +59,17 @@ export function renderRelayCard(info) {
   ].filter(Boolean).join(' ');
   return `<section class="card">${head}
     ${info.notice ? `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>' : info.notice === 'unknownFarm' ? '<button class="primary" data-action="relay-setup" data-mode="create">Neu anlegen</button>' : ''}</div>` : ''}
-    <p><strong>${info.running ? 'Gleicht gerade ab …' : info.lastOkAt ? `Zuletzt abgeglichen ${esc(when(info.lastOkAt))}` : 'Noch nicht abgeglichen'}</strong><br>
+    <p><strong>${info.searching ? 'Sucht den Server im WLAN …' : info.running ? 'Gleicht gerade ab …' : info.lastOkAt ? `Zuletzt abgeglichen ${esc(when(info.lastOkAt))}` : 'Noch nicht abgeglichen'}</strong><br>
       <span class="muted small">${info.pending ? `${entries(info.pending)} noch nicht gesendet` : 'Alles gesendet'} · Server ${esc(info.host)}</span></p>
-    ${info.error && !info.running ? `<p class="warn-text small">${esc(info.error)}</p>` : ''}
+    ${info.error && !info.running && !info.searching ? `<p class="warn-text small">${esc(info.error)}</p>` : ''}
     ${extra ? `<p class="warn-text small">${esc(extra)}</p>` : ''}
-    <button class="primary big" data-action="relay-sync" ${info.running ? 'disabled' : ''}>Jetzt abgleichen</button>
+    <button class="primary big" data-action="relay-sync" ${info.running || info.searching ? 'disabled' : ''}>Jetzt abgleichen</button>
+    ${info.searchable && info.errorKind === 'unreachable' ? `<button class="secondary big" data-action="relay-search" ${info.running || info.searching ? 'disabled' : ''}>Server suchen</button>` : ''}
     <div class="page-actions">
       <button class="secondary big" data-action="relay-disconnect">Beenden</button>
       <button class="secondary big" data-action="relay-code">Betriebscode</button>
     </div>
-    <p class="muted small help-text">Läuft beim Start, kurz nach jeder Änderung und jede Minute, solange die App offen ist. Die Sicherung als Datei bleibt nötig: Auch ein Storno wird abgeglichen.${info.secure ? '' : ' Die Verbindung im eigenen Netz läuft ohne https, der Inhalt der Einträge ist trotzdem verschlüsselt.'}</p>
+    <p class="muted small help-text">Läuft beim Start, kurz nach jeder Änderung und jede Minute, solange die App offen ist. Die Sicherung als Datei bleibt nötig: Auch ein Storno wird abgeglichen.${info.secure ? '' : ' Hat der PC eine neue Adresse bekommen, sucht die App ihn im WLAN, höchstens einmal pro Stunde. Die Verbindung im eigenen Netz läuft ohne https, der Inhalt der Einträge ist trotzdem verschlüsselt.'}</p>
   </section>`;
 }
 

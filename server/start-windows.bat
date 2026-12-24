@@ -33,6 +33,8 @@ if errorlevel 1 goto end
 echo.
 echo Adresse fuer Geraete im selben WLAN:
 powershell -NoProfile -Command "Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | ForEach-Object { '  http://' + $_.IPv4Address.IPAddress + ':%PORT%' }"
+echo Oder ueber den Namen des PCs, wenn Router und Geraet das koennen:
+echo   http://%COMPUTERNAME%.local:%PORT%
 echo.
 echo Fragt die Windows-Firewall nach, nur "Private Netzwerke" erlauben.
 echo Dieses Fenster offen lassen. Schliessen beendet den Server.

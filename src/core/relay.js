@@ -191,3 +191,35 @@ export function relayNotice(s) {
   if (s.pending > 0 && Date.parse(s.now) - Date.parse(s.lastOkAt ?? s.connectedAt) >= STALE_MS) return 'stale';
   return null;
 }
+
+/**
+ * Wo ein Server im eigenen Netz nach einem Adresswechsel zu finden sein könnte. Zuerst der Name und die zuletzt genannten Adressen
+ * des Rechners, dann alle Adressen im selben Bereich, die nächsten zur letzten zuerst (höchstens zwei Bereiche).
+ * Leer bei https oder einer Adresse außerhalb des eigenen Netzes: Dort ändert sich nichts.
+ * @param {string} url @param {{name?: any, ips?: any}} [hints] Angaben des Servers @returns {{direct: string[], range: string[]}}
+ */
+export function relaySearchList(url, hints) {
+  const last = new URL(url);
+  if (last.protocol !== 'http:' || !isPrivateHost(last.hostname)) return { direct: [], range: [] };
+  const at = (/** @type {string} */ host) => { const u = new URL(url); u.hostname = host; return u.href; };
+  const isIp = (/** @type {any} */ x) => typeof x === 'string' && /^\d+\.\d+\.\d+\.\d+$/.test(x) && isPrivateHost(x) && x.split('.').every((n) => Number(n) <= 255);
+  const ips = (Array.isArray(hints?.ips) ? hints.ips : []).filter(isIp);
+  const name = typeof hints?.name === 'string' && /^[a-z0-9-]{1,63}$/i.test(hints.name) ? [`${hints.name.toLowerCase()}.local`] : [];
+  const direct = [...new Set([last.hostname, ...name, ...ips].map(at))];
+  const known = [last.hostname, ...ips].filter(isIp);
+  const range = [];
+  const nets = new Map(known.map((ip) => [ip.slice(0, ip.lastIndexOf('.')), Number(ip.slice(ip.lastIndexOf('.') + 1))]).reverse());
+  for (const net of [...new Set(known.map((ip) => ip.slice(0, ip.lastIndexOf('.'))))].slice(0, 2)) {
+    const from = nets.get(net) ?? 1;
+    const hosts = Array.from({ length: 254 }, (_, i) => i + 1).sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || a - b);
+    range.push(...hosts.map((h) => at(`${net}.${h}`)));
+  }
+  return { direct, range: range.filter((u) => !direct.includes(u)) };
+}
+
+/** Frühestens nach einer Stunde von selbst wieder suchen */
+const SEARCH_EVERY_MS = 3_600_000;
+
+/** Soll die App den Server von selbst suchen? Erst wenn er zweimal nicht geantwortet hat, nicht beim Beladen und nicht über Mobilfunk
+ * @param {{now: string, failures: number, lastSearchAt?: string, loading: boolean, cellular: boolean}} s */
+export const relaySearchDue = (s) => s.failures >= 2 && !s.loading && !s.cellular && !(Date.parse(s.now) - Date.parse(s.lastSearchAt ?? '') < SEARCH_EVERY_MS);
