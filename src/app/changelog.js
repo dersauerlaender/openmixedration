@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.109.2', date: '2026-12-24', items: [
+    'Silo: Das Messen heißt jetzt überall „Restlänge messen“ statt mal „Nachmessen“, mal „Restmenge prüfen“.',
+  ] },
   { version: '0.109.1', date: '2026-12-23', items: [
     'Lager: Heu, Einstreu und Lockfutter stehen nur noch in der Karte „Ohne Futteraufnahme“, weiter mit Verbrauch, Bestand und Reichweite. Die Rechnung öffnest du dort über die Zeile und „Reichweite berechnen“.',
     'Die Karte nennt jetzt auch den Verbrauch je Tag, wenn bisher nur Fütterungen und noch keine Stände eingetragen sind.',

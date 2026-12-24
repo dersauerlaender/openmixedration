@@ -606,7 +606,7 @@ aus Rechteck bzw. Trapez plus Wölbung als Parabelsegment (⅔ × Breite oben ×
    Umfang des Schlauchs, ohne Höhe als Kreis. Schnellwahl der Durchmesser später.
 5. **Fläche direkt** in m² für alles andere.
 
-*Restmenge prüfen und Dichte* wie bisher: Restlänge vom Anschnitt bis zum Siloende messen → Restvolumen × Dichte =
+*Restlänge messen und Dichte* wie bisher: Restlänge vom Anschnitt bis zum Siloende messen → Restvolumen × Dichte =
 Rest-TM, über den TS-Gehalt des Bestands in FM, mit Abweichung zum Bestand der App. Bei einer Charge im Silo lässt
 sich das Ergebnis als Inventur übernehmen. Messungen mit Datum speichern (Ereignis `silo.measured`, stornierbar).
 Zwischen zwei Messungen ergibt die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der
@@ -633,7 +633,7 @@ Tagen ändern sich dadurch nicht. Gerechnete Längen stehen auf 10 cm genau da. 
 
 *Darstellung:* Längsschnitt (SVG) mit Höhenprofil, Rest gefüllt, entnommener Teil hell, virtuelle Kante gestrichelt
 mit Restlänge, zuletzt gemessene Kante durchgezogen mit Datum, Anschnittseite markiert; daneben der Querschnitt als
-kleine Grafik. Antippen öffnet „Nachmessen“ (Restlänge eingeben, Abweichung in m und t, Messung speichern).
+kleine Grafik. Antippen öffnet „Restlänge messen“ (Restlänge eingeben, Abweichung in m und t, Messung speichern).
 Später: Darstellung auf einem Luftbild.
 
 **Mischlager:** Ein Lager mit Entnahme „zusammen“ steht in Rationen als eigene Position

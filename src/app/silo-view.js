@@ -224,7 +224,7 @@ export function renderSiloResult(info) {
  */
 export function renderSiloCheck(draft, info) {
   return `<section class="card">
-    <h2>Restmenge prüfen · ${esc(info.storageName)}</h2>
+    <h2>Restlänge messen · ${esc(info.storageName)}</h2>
     ${info.problems?.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
     <div class="form"><label class="input"><span class="label">Restlänge vom Anschnitt bis zum Siloende</span>
       <span class="with-unit"><input data-bind="remainingLengthM" data-type="number" type="text" inputmode="decimal" value="${num(draft.remainingLengthM)}"> m</span></label>

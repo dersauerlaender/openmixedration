@@ -223,7 +223,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
       ${fill !== null ? `<p class="muted small">${formatPercent(fill)} von ${formatStock(st.capacityFmKg ?? 0)}</p>` : ''}
       <div class="list">${rows || '<p class="muted">Keine Charge mit Bestand.</p>'}</div>
       ${dmLines(batches, st, master, dmInfo)}
-      ${silos[st.id] ? `<button class="silo-profile" data-action="silo-check" data-id="${esc(st.id)}" aria-label="Restlänge nachmessen">${renderSiloProfile(silos[st.id], { id: `p-${st.id}` })}<span>${renderSiloLine(silos[st.id])}<br><span class="link small">Nachmessen ›</span></span></button>` : ''}
+      ${silos[st.id] ? `<button class="silo-profile" data-action="silo-check" data-id="${esc(st.id)}" aria-label="Restlänge messen">${renderSiloProfile(silos[st.id], { id: `p-${st.id}` })}<span>${renderSiloLine(silos[st.id])}<br><span class="link small">Restlänge messen ›</span></span></button>` : ''}
       ${isSiloKind(st.kind) ? `<button class="link" data-action="silo-dims" data-id="${esc(st.id)}">${silos[st.id] ? 'Silomaße ändern' : 'Silomaße eintragen'}</button>` : ''}
       </details>
     </section>`;
