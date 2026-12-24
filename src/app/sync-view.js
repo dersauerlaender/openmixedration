@@ -19,7 +19,7 @@ const dateTime = (iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', mon
 
 /**
  * Karte in den Einstellungen.
- * @param {{master: MasterData, deviceId: string, backup: {days:number|null, remind:boolean}, eventCount: number, conflicts: number, storageText?: string, folder?: any}} info
+ * @param {{master: MasterData, deviceId: string, backup: {days:number|null, remind:boolean}, eventCount: number, conflicts: number, storageText?: string, folder?: any, relayCard?: string}} info
  */
 export function renderSyncCard(info) {
   const own = info.master.device?.[info.deviceId]?.name ?? '';
@@ -46,6 +46,7 @@ export function renderSyncCard(info) {
       <p class="muted small help-text">Die Datei ist zugleich die vollständige Sicherung: am besten auch auf dem PC oder in einer eigenen Cloud ablegen. Sie ist auch der Weg auf ein neues Gerät.</p>
       ${info.storageText ? `<p class="muted small">${esc(info.storageText)}</p>` : ''}
     </section>
+    ${info.relayCard ?? ''}
     ${renderFolderCard(info.folder)}
     <section class="card">
       <h2>Dieses Gerät</h2>

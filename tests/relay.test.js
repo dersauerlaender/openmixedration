@@ -1,7 +1,7 @@
 // Abgleich über einen Vermittlungsserver: Betriebscode, Verschlüsselung und Ablauf mit zwei Geräten und einem Server im Speicher.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockDrift, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, makeEvent, openPacket, parseFarmCode, pendingEvents, runRelaySync, sealPacket, splitForPackets, toBase64 } from '../src/core/index.js';
+import { clockDrift, relayAddress, relayNotice, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, makeEvent, openPacket, parseFarmCode, pendingEvents, runRelaySync, sealPacket, splitForPackets, toBase64 } from '../src/core/index.js';
 
 const secret = Uint8Array.from({ length: 16 }, (_, i) => i * 17);
 const NOW = '2026-12-24T12:00:00.000Z';
@@ -242,4 +242,25 @@ test('Uhr: Abweichung zur Serverzeit, gemessen an der Mitte der Anfrage', () => 
   assert.equal(clockDrift('2026-12-24T12:00:00.000Z', '2026-12-24T12:04:59.000Z', '2026-12-24T12:05:01.000Z'), 300_000);
   assert.equal(clockDrift('2026-12-24T12:00:00.000Z', '2026-12-24T11:59:59.000Z', '2026-12-24T12:00:01.000Z'), 0);
   assert.equal(clockDrift(undefined, NOW, NOW), null);
+});
+
+test('Serveradresse: im eigenen Netz ohne https, sonst nur mit https', () => {
+  const ok = { '192.168.1.20:8787': 'http://192.168.1.20:8787/', ' http://10.0.0.5:8787/ ': 'http://10.0.0.5:8787/', 'stall-pc.local:8787': 'http://stall-pc.local:8787/', 'localhost:8787': 'http://localhost:8787/', '172.20.1.1': 'http://172.20.1.1/',
+    'beispiel.de/abgleich/relay.php': 'https://beispiel.de/abgleich/relay.php', 'https://beispiel.de/relay.php': 'https://beispiel.de/relay.php', 'https://192.168.1.20/': 'https://192.168.1.20/' };
+  for (const [text, url] of Object.entries(ok)) assert.deepEqual(relayAddress(text), { url, secure: url.startsWith('https') }, text);
+  for (const text of ['http://beispiel.de', 'http://172.32.0.1', 'http://192.168.1.1.fremd.de', 'http://10.fremd.de']) assert.match(/** @type {any} */ (relayAddress(text)).error, /nur eine Adresse mit https/, text);
+  for (const text of ['', 'server', 'ftp://beispiel.de', 'https://ich:geheim@beispiel.de', 'https://beispiel.de/?a=1', 'bei spiel.de', 'javascript:alert(1)']) assert.ok('error' in relayAddress(text), text);
+});
+
+test('Hinweis zum Abgleich: das Wichtigste zuerst, Erinnerung erst nach 24 Stunden mit offenen Einträgen', () => {
+  const s = { now: NOW, connectedAt: '2026-12-01T00:00:00.000Z', lastOkAt: '2026-12-23T12:00:00.000Z', pending: 1 };
+  assert.equal(relayNotice(s), 'stale');
+  assert.equal(relayNotice({ ...s, pending: 0 }), null);
+  assert.equal(relayNotice({ ...s, lastOkAt: '2026-12-23T12:00:01.000Z' }), null);
+  assert.equal(relayNotice({ ...s, lastOkAt: undefined }), 'stale');
+  assert.equal(relayNotice({ ...s, clockDriftMs: -120_000 }), 'clock');
+  assert.equal(relayNotice({ ...s, pending: 0, clockDriftMs: 119_999 }), null);
+  assert.equal(relayNotice({ ...s, clockDriftMs: 1e6, newerFormat: true }), 'newerFormat');
+  assert.equal(relayNotice({ ...s, newerFormat: true, unknownFarm: true }), 'unknownFarm');
+  assert.equal(relayNotice({ ...s, unknownFarm: true, needsPermission: true }), 'permission');
 });

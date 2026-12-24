@@ -854,3 +854,6 @@ input[type=checkbox] { width: 22px; height: 22px; flex: none; vertical-align: mi
 .items { grid-template-columns: minmax(0, 1fr); }
 .extra-row .with-unit { flex-wrap: nowrap; }
 .extra-row .with-unit input { flex: none; width: 90px; }
+
+.farm-code { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+.farm-code span { font: 700 20px/1.2 ui-monospace, monospace; text-align: center; padding: 10px 0; border: 1px solid var(--line); border-radius: 8px; user-select: all; }

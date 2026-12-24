@@ -70,6 +70,19 @@ export async function addEvent(event) {
   return true;
 }
 
+/**
+ * Viele Ereignisse auf einmal speichern (alles oder nichts); schon vorhandene IDs bleiben unverändert.
+ * @param {import('../core/events.js').OmrEvent[]} events
+ */
+export async function addEvents(events) {
+  await run('events', 'readwrite', (s) => {
+    for (const e of events) {
+      const have = s.getKey(e.id);
+      have.onsuccess = () => { if (have.result === undefined) s.put(e); };
+    }
+  });
+}
+
 /** @returns {Promise<import('../core/events.js').OmrEvent[]>} */
 export function allEvents() {
   return run('events', 'readonly', (s) => s.getAll());

@@ -1,0 +1,103 @@
+// Automatischer Abgleich über einen Vermittlungsserver: Karte in den Einstellungen, Einrichten, Betriebscode, Hinweis. Nur Darstellung.
+
+import { esc } from './home.js';
+import { actionBar } from './form.js';
+
+const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const entries = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`;
+
+/** @typedef {{demo:boolean, connected:boolean, host:string, secure:boolean, running:boolean, permission:string, pending:number, notice:string|null, lastOkAt?:string, error?:string, clockDriftMs?:number|null, unreadable?:number, conflicts?:number}} RelayInfo */
+
+/** Text zum Hinweis @param {RelayInfo} info */
+function noticeText(info) {
+  const minutes = Math.round(Math.abs(info.clockDriftMs ?? 0) / 60_000);
+  return {
+    permission: 'Der Abgleich braucht einmal die Erlaubnis, auf dein lokales Netz zuzugreifen.',
+    unknownFarm: 'Der Server kennt deinen Betrieb nicht mehr.',
+    newerFormat: 'Ein anderes Gerät hat eine neuere App-Version. Bitte diese App aktualisieren, dann kommen die übrigen Einträge an.',
+    clock: `Die Uhr dieses Geräts geht ${minutes} Minuten ${(info.clockDriftMs ?? 0) > 0 ? 'vor' : 'nach'}. Bitte stellen, sonst kann bei Stammdaten die falsche Änderung gelten.`,
+    stale: `Seit über 24 Stunden kein Abgleich, ${entries(info.pending)} noch nicht gesendet.`,
+  }[info.notice ?? ''] ?? '';
+}
+
+/** Hinweis auf der Startseite @param {RelayInfo} info */
+export function renderRelayNotice(info) {
+  if (!info.connected || !info.notice) return '';
+  const button = info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>'
+    : info.notice === 'unknownFarm' || info.notice === 'stale' ? '<button class="secondary" data-action="open-settings">Ansehen</button>' : '';
+  return `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${button}</div>`;
+}
+
+/** Karte in den Einstellungen @param {RelayInfo|undefined} info */
+export function renderRelayCard(info) {
+  if (!info) return '';
+  const head = '<h2>Automatischer Abgleich</h2>';
+  if (info.demo) return `<section class="card">${head}<p class="muted">Im Demo-Modus aus.</p></section>`;
+  if (!info.connected) {
+    return `<section class="card">${head}
+      <p class="muted">Hält Handy und PC über einen eigenen kleinen Server auf demselben Stand. Der Server bekommt nur verschlüsselte Einträge und kann sie nicht lesen. Füttern geht weiter ohne Netz.</p>
+      <div class="page-actions">
+        <button class="secondary big" data-action="relay-setup" data-mode="join">Mit Betrieb verbinden</button>
+        <button class="primary big" data-action="relay-setup" data-mode="create">Neu einrichten</button>
+      </div>
+      <p class="muted small help-text">„Neu einrichten“ auf dem ersten Gerät. Es zeigt danach einen Betriebscode. Mit ihm verbindest du die weiteren Geräte.</p>
+    </section>`;
+  }
+  const extra = [
+    info.unreadable ? `${info.unreadable} ${info.unreadable === 1 ? 'Paket war' : 'Pakete waren'} nicht lesbar und ${info.unreadable === 1 ? 'wurde' : 'wurden'} übersprungen.` : '',
+    info.conflicts ? `${entries(info.conflicts)} mit gleicher ID, aber anderem Inhalt nicht übernommen.` : '',
+  ].filter(Boolean).join(' ');
+  return `<section class="card">${head}
+    ${info.notice ? `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>' : info.notice === 'unknownFarm' ? '<button class="primary" data-action="relay-setup" data-mode="create">Neu anlegen</button>' : ''}</div>` : ''}
+    <p><strong>${info.running ? 'Gleicht gerade ab …' : info.lastOkAt ? `Zuletzt abgeglichen ${esc(when(info.lastOkAt))}` : 'Noch nicht abgeglichen'}</strong><br>
+      <span class="muted small">${info.pending ? `${entries(info.pending)} noch nicht gesendet` : 'Alles gesendet'} · Server ${esc(info.host)}</span></p>
+    ${info.error && !info.running ? `<p class="warn-text small">${esc(info.error)}</p>` : ''}
+    ${extra ? `<p class="warn-text small">${esc(extra)}</p>` : ''}
+    <button class="primary big" data-action="relay-sync" ${info.running ? 'disabled' : ''}>Jetzt abgleichen</button>
+    <div class="page-actions">
+      <button class="secondary big" data-action="relay-disconnect">Beenden</button>
+      <button class="secondary big" data-action="relay-code">Betriebscode</button>
+    </div>
+    <p class="muted small help-text">Läuft beim Start, kurz nach jeder Änderung und jede Minute, solange die App offen ist. Die Sicherung als Datei bleibt nötig: Auch ein Storno wird abgeglichen.${info.secure ? '' : ' Die Verbindung im eigenen Netz läuft ohne https, der Inhalt der Einträge ist trotzdem verschlüsselt.'}</p>
+  </section>`;
+}
+
+/** Einrichten oder verbinden @param {any} v @param {{eventCount:number}} info */
+export function renderRelaySetup(v, info) {
+  const join = v.mode === 'join';
+  const d = v.draft;
+  return `<section class="card">
+    <h2>${join ? 'Mit Betrieb verbinden' : 'Abgleich einrichten'}</h2>
+    ${v.problems.length ? `<div class="message">${v.problems.map(esc).join('<br>')}</div>` : ''}
+    <div class="form">
+      <label class="input"><span class="label">Adresse des Servers</span>
+        <input data-bind="url" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="z. B. 192.168.1.20:8787" value="${esc(d.url ?? '')}"></label>
+      ${join
+        ? `<label class="input"><span class="label">Betriebscode (28 Zeichen)</span>
+        <input data-bind="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…" value="${esc(d.code ?? '')}"></label>
+        <p class="muted small">Steht am anderen Gerät unter Einstellungen → Automatischer Abgleich → Betriebscode.</p>`
+        : `<label class="input"><span class="label">Einladungscode</span>
+        <input data-bind="invite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(d.invite ?? '')}"></label>
+        <p class="muted small">Steht im Fenster des Servers. Er wird nur dieses eine Mal gebraucht.</p>`}
+      ${join && info.eventCount ? `<p class="warn-text small">Auf diesem Gerät sind schon ${entries(info.eventCount)}. Sie werden zusammengeführt.</p><button class="secondary big" data-action="backup-save">Vorher Sicherung speichern</button>` : ''}
+    </div>
+    <p class="muted small">Fragt der Browser nach dem Zugriff auf Geräte im lokalen Netz, bitte erlauben. Im eigenen Netz geht das mit Chrome und Edge.</p>
+    ${actionBar({ ok: v.busy ? 'Verbindet …' : join ? 'Verbinden' : 'Einrichten', okAction: 'relay-connect', cancel: 'Abbrechen', disabled: v.busy })}
+  </section>`;
+}
+
+/** Betriebscode zeigen @param {string} code @param {{fresh?:boolean}} o */
+export function renderFarmCode(code, o) {
+  return `<section class="card">
+    <h2>Betriebscode</h2>
+    ${o.fresh ? '<p>Der Abgleich ist eingerichtet. <strong>Bitte den Code jetzt aufschreiben</strong> und sicher aufbewahren.</p>' : ''}
+    <p class="farm-code">${code.split('-').map((g) => `<span>${esc(g)}</span>`).join('')}</p>
+    <button class="secondary big" data-action="relay-copy">Kopieren</button>
+    <ul class="small">
+      <li>Damit verbindest du weitere Geräte: dort „Mit Betrieb verbinden“ wählen.</li>
+      <li><strong>Wer den Code und die Serveradresse hat, kann alle Daten deines Betriebs lesen und ändern.</strong> Nur an Geräte deines Betriebs geben.</li>
+      <li>Ohne den Code und ohne ein verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar. Niemand kann ihn wiederherstellen.</li>
+    </ul>
+    ${o.fresh ? '<button class="primary big" data-action="back">Aufgeschrieben</button>' : ''}
+  </section>`;
+}

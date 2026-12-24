@@ -191,6 +191,8 @@ import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wa
 import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
+import { relay, scheduleRelaySync, runRelay, openRelaySetup, connectRelay, disconnectRelay, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
+import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
@@ -236,7 +238,7 @@ const clockText = (date) =>
 
 
 
-// Ordnerabgleich: folder-actions.js
+// Ordnerabgleich: folder-actions.js, Abgleich über einen Server: relay-actions.js
 
 /** Arbeitsstand (ration, feeds) festlegen; vor jedem Zeichnen und jeder Aktion */
 function syncContext() {
@@ -1453,6 +1455,12 @@ function handle(el) {
     case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
+    case 'relay-setup': return openRelaySetup(el.dataset.mode === 'join' ? 'join' : 'create');
+    case 'relay-connect': return connectRelay();
+    case 'relay-sync': return runRelay(true);
+    case 'relay-code': return update(() => openView(/** @type {any} */ ({ kind: 'relay-code' })));
+    case 'relay-copy': return copyFarmCode();
+    case 'relay-disconnect': return disconnectRelay();
     case 'folder-choose': return chooseSyncFolder();
     case 'folder-sync': return runFolderSync(true);
     case 'folder-disconnect': return disconnectSyncFolder();
@@ -2346,11 +2354,11 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -2439,6 +2447,8 @@ function renderView() {
     const voidedBy = state.events.find((e) => e.type === EVENT_TYPES.entryVoided && e.payload.eventId === v.id);
     return renderEntry(event, { master: state.master, byId: new Map(state.events.map((e) => [e.id, e])), ownDeviceId: state.deviceId, category, canVoid: canVoidEntry(event, state.events), voidedBy });
   }
+  if (v?.kind === 'relay') return renderRelaySetup(v, { eventCount: state.events.length });
+  if (v?.kind === 'relay-code') return renderFarmCode(farmCode(), v);
   if (v?.kind === 'wipe') return renderWipe(v.draft, { eventCount: state.events.length, backup: backupInfo(), problems: v.problems, folder: !!folder.handle });
   if (v?.kind === 'bales') {
     // Gruppen nach Bedarf zuerst, dann die übrigen
@@ -2556,7 +2566,7 @@ function renderView() {
     return renderLevelForm(v.draft, { master: state.master, problems: v.problems, batches, hasRange: !!rangeForView({ feedId: v.draft.feedId }) });
   }
   if (v?.kind === 'settings') {
-    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo() });
+    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo(), relayCard: renderRelayCard(relayInfo()) });
     refreshSizes();
     refreshUsageCount();
     const sizeText = sizeInfo
@@ -2685,7 +2695,7 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
+  return updateBar + folderBar + renderRelayNotice(relayInfo()) + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */
@@ -2945,6 +2955,7 @@ async function wipeAllData() {
   try {
     // Ordnerabgleich trennen, sonst kämen die Daten aus dem Ordner sofort zurück
     folder.handle = null;
+    relay.config = null;
     try {
       for (const k of Object.keys(localStorage)) {
         if (k.startsWith('omr-') && !k.startsWith('omr-demo-') && k !== 'omr-theme' && k !== 'omr-dataMode') localStorage.removeItem(k);
@@ -3030,7 +3041,7 @@ function holdView(v) {
   });
   return true;
 }
-setHooks({ render, persist, afterReload: () => scheduleFolderSync(), holdView });
+setHooks({ render, persist, afterReload: () => { scheduleFolderSync(); scheduleRelaySync(); }, holdView });
 
 async function init() {
   applyTheme();
@@ -3085,6 +3096,7 @@ async function init() {
   }).catch(() => {});
   initInstall(() => render());
   initFolderSync();
+  initRelaySync();
   setTimeout(() => runUpdateCheck(false), 3000);
   window.addEventListener('online', () => runUpdateCheck(false));
   // Bleibt die App lange offen oder im Hintergrund: beim Zurückkommen höchstens stündlich nachsehen

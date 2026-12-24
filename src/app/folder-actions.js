@@ -2,11 +2,11 @@
 // kurz nach jeder Änderung und alle zwei Minuten, solange die App offen ist. Der Ordner-Zugriff wird in IndexedDB
 // gemerkt. Zusammenführen übernimmt der Kern.
 
-import { masterDataConflicts, projectMasterData } from '../core/index.js';
+import { masterDataConflicts } from '../core/index.js';
 import { folderPermission, folderSyncSupported, pickFolder, syncWithFolder } from './folder-sync.js';
 import { DATA_MODE, localKey } from './settings.js';
 import { confirmDialog } from './dialog.js';
-import { BACKUP_KEY, now, render, state, update } from './runtime.js';
+import { BACKUP_KEY, now, reloadEvents, render, state, update } from './runtime.js';
 import * as store from './store.js';
 
 export const FOLDER_KEY = localKey('syncFolder');
@@ -37,7 +37,7 @@ export async function runFolderSync(manual) {
     const conflictsBefore = masterDataConflicts(state.events).length;
     const run = await syncWithFolder(folder.handle, { deviceId: state.deviceId, events: state.events, now: now() });
     for (const e of run.plan.toAdd) await store.addEvent(e);
-    if (run.plan.toAdd.length) { state.events = await store.allEvents(); state.master = projectMasterData(state.events); }
+    if (run.plan.toAdd.length) await reloadEvents(); // stößt auch den Abgleich über den Server an
     // Eigene Datei erst nach dem Speichern schreiben, damit sie nie mehr enthält als dieses Gerät sicher hat
     await run.write();
     const at = now();

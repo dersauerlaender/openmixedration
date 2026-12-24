@@ -251,8 +251,9 @@ export function renderSettings(info) {
       <p class="small">Open Source unter der Lizenz AGPL-3.0: <a href="https://github.com/dersauerlaender/openmixedration" target="_blank" rel="noopener">github.com/dersauerlaender/openmixedration</a>. Entwickelt von dersauerlaender zusammen mit Claude (KI von Anthropic).</p>
       <h3>Datenschutz</h3>
       <ul class="small">
-        <li>Alle Daten bleiben auf diesem Gerät. Es gibt keinen Server, kein Konto und kein Tracking.</li>
-        <li>Weitergegeben wird nur, was du selbst als Sicherungsdatei teilst.</li>
+        <li>Ab Werk bleiben alle Daten auf diesem Gerät. Es gibt kein Konto und kein Tracking.</li>
+        <li>Weitergegeben wird nur, was du selbst als Sicherungsdatei teilst oder über einen gemeinsamen Ordner abgleichst.</li>
+        <li>Der automatische Abgleich ist freiwillig. Nur wenn du ihn einrichtest, gehen deine Einträge verschlüsselt an den Server, den du einträgst. Dessen Betreiber kann sie nicht lesen, sieht aber IP-Adresse, Zeitpunkt und Datenmenge.</li>
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
         <li>Wetter-Hinweise sind freiwillig. Nur wenn du sie einschaltest, gehen die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky).</li>
       </ul>

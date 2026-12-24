@@ -1,0 +1,203 @@
+// Automatischer Abgleich über einen Vermittlungsserver: einrichten, verbinden, beenden, laufen lassen. Den Ablauf eines Abgleichs
+// und die Verschlüsselung macht der Kern. Betriebscode und Zugang liegen nur in der Datenbank dieses Geräts (kv), nie in
+// Ereignissen, Sicherung, Nutzungsprotokoll oder Fehlermeldungen.
+
+import { activeEntities, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, masterDataConflicts, parseFarmCode, pendingEvents, relayAddress, relayNotice, runRelaySync, toBase64 } from '../core/index.js';
+import { localNetworkPermission, relayCall } from './relay-client.js';
+import { confirmDialog } from './dialog.js';
+import { uuidv7 } from './ids.js';
+import { DATA_MODE, localKey } from './settings.js';
+import { goBack, now, openView, reloadEvents, render, state, update } from './runtime.js';
+import * as store from './store.js';
+
+const CONFIG_KEY = localKey('relay');
+const STATE_KEY = localKey('relayState');
+const STATUS_KEY = localKey('relayStatus');
+
+/**
+ * @typedef {{url: string, secret: string, deviceKey: string, connectedAt: string}} RelayConfig secret = Betriebscode (Base64)
+ * @typedef {{lastOkAt?: string, error?: string, errorKind?: string, newerFormat?: boolean, clockDriftMs?: number|null, unreadable?: number, conflicts?: number}} RelayStatus
+ */
+export const relay = { config: /** @type {RelayConfig|null} */ (null), state: emptyRelayState(), status: /** @type {RelayStatus} */ ({}), running: false, permission: /** @type {'granted'|'prompt'|'denied'} */ ('granted') };
+
+let timer = /** @type {any} */ (null);
+let again = false;
+
+const randomBytes = (/** @type {number} */ n) => crypto.getRandomValues(new Uint8Array(n));
+const toHex = (/** @type {Uint8Array} */ bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+const access = (/** @type {RelayConfig} */ config, /** @type {string} */ farmId) => ({ farmId, deviceId: state.deviceId, deviceKey: config.deviceKey });
+
+export function scheduleRelaySync(delay = 3000) {
+  if (!relay.config) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => runRelay(false), delay);
+}
+
+/** Neu zeichnen, ohne beim Tippen zu stören: Steht der Cursor in einem Feld, erst nach dem Verlassen */
+let renderLater = false;
+function renderQuietly() {
+  const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea');
+  if (!typing()) return render();
+  if (renderLater) return;
+  renderLater = true;
+  const later = () => setTimeout(() => {
+    if (typing()) return;
+    document.removeEventListener('focusout', later);
+    renderLater = false;
+    render();
+  }, 300);
+  document.addEventListener('focusout', later);
+}
+
+/** Einmal abgleichen @param {boolean} manual nach einem Tipp des Nutzers: Meldung zeigen, Browser darf nach der Erlaubnis fragen */
+export async function runRelay(manual) {
+  const config = relay.config;
+  if (!config) return;
+  if (relay.running) { again = true; return; }
+  relay.running = true;
+  if (manual) render();
+  let changed = false;
+  try {
+    relay.permission = await localNetworkPermission(config.url);
+    if (!manual && relay.permission !== 'granted') return;
+    const keys = await deriveFarmKeys(fromBase64(config.secret));
+    // Inzwischen beendet oder neu verbunden: nichts mehr speichern
+    const current = () => { if (relay.config !== config) throw new Error('beendet'); };
+    const call = async (/** @type {any} */ body) => { current(); const r = await relayCall(config.url, { ...access(config, keys.farmId), ...body }); current(); return r; };
+    // Ein zweites Fenster der App könnte inzwischen weiter sein
+    relay.state = (await store.get(STATE_KEY)) ?? emptyRelayState();
+    const run = () => runRelaySync({ keys, relay: relay.state, events: state.events, ports: {
+      fetchPage: (after) => call({ action: 'fetch', after }),
+      sendPacket: (packet) => call({ action: 'send', packet }),
+      saveEvents: async (events) => { current(); await store.addEvents(events); changed = true; },
+      saveState: async (next) => { current(); await store.set(STATE_KEY, next); relay.state = next; },
+      newId: uuidv7, newIv: () => randomBytes(12), now } });
+    const conflictsBefore = masterDataConflicts(state.events).length;
+    let result;
+    try {
+      result = await run();
+    } catch (err) {
+      // Gerät dort unbekannt (z. B. Datenbank des Servers älter): mit dem Betriebscode neu anmelden
+      if (/** @type {any} */ (err).kind !== 'notConnected') throw err;
+      await call({ action: 'join', joinKey: keys.joinKey });
+      if (changed) await reloadEvents();
+      result = await run();
+    }
+    if (relay.permission !== 'granted') relay.permission = 'granted';
+    relay.status = { lastOkAt: now(), newerFormat: result.newerFormat, clockDriftMs: result.clockDriftMs, unreadable: (relay.status.unreadable ?? 0) + result.unreadable, conflicts: (relay.status.conflicts ?? 0) + result.conflicts };
+    if (changed) await reloadEvents();
+    if (manual) {
+      const newConflicts = masterDataConflicts(state.events).length - conflictsBefore;
+      state.message = `Abgleich fertig: ${result.added.length} empfangen, ${result.sent} gesendet.${newConflicts > 0 ? ` ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen.` : ''}`;
+    }
+  } catch (err) {
+    if (relay.config === config) {
+      const e = /** @type {any} */ (err);
+      relay.status = { ...relay.status, error: e instanceof Error ? e.message : String(e), errorKind: e.kind };
+      if (changed) await reloadEvents().catch(() => {});
+      if (manual) state.message = `Abgleich nicht möglich: ${relay.status.error}`;
+    }
+  } finally {
+    relay.running = false;
+    if (relay.config === config) store.set(STATUS_KEY, relay.status).catch(() => {});
+    // Nur zeichnen, wenn es etwas zu sehen gibt: sonst ginge jede Minute ein Tipp ins Leere
+    if (manual) render(); else if (changed || state.view?.kind === 'settings') renderQuietly();
+    if (again) { again = false; scheduleRelaySync(1000); }
+  }
+}
+
+/** Formular öffnen: neuen Betrieb anlegen oder mit einem vorhandenen verbinden @param {'create'|'join'} mode */
+export function openRelaySetup(mode) {
+  // Kennt der Server den Betrieb nicht mehr, mit demselben Betriebscode neu anlegen: Die anderen Geräte bleiben verbunden
+  const c = relay.config;
+  update(() => openView(/** @type {any} */ ({ kind: 'relay', mode, draft: { url: c?.url ?? '', invite: '', code: '' }, secret: c?.secret ?? toBase64(randomBytes(16)), deviceKey: c?.deviceKey ?? toHex(randomBytes(32)), problems: [], busy: false })));
+}
+
+/** Verbinden mit den Angaben im Formular. Wiederholen nach verlorener Antwort legt nichts doppelt an */
+export async function connectRelay() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'relay' || v.busy || DATA_MODE === 'demo') return;
+  const fail = (/** @type {string} */ text) => update(() => { v.busy = false; v.problems = [text]; window.scrollTo(0, 0); });
+  const address = relayAddress(v.draft.url);
+  if ('error' in address) return fail(address.error);
+  let secret = v.secret;
+  if (v.mode === 'join') {
+    const code = parseFarmCode(v.draft.code);
+    if ('error' in code) return fail(code.error);
+    secret = toBase64(code.secret);
+    if (state.events.length) {
+      const groups = activeEntities(state.master.feedGroup).map((g) => g.name);
+      const ok = await confirmDialog(`Auf diesem Gerät sind schon ${state.events.length} Einträge${groups.length ? ` (Gruppen: ${groups.join(', ')})` : ''}. Sie werden mit den Daten des anderen Geräts zusammengeführt, das lässt sich nicht rückgängig machen. Gehören beide zum selben Betrieb?`, { ok: 'Ja, zusammenführen' });
+      if (!ok) return;
+    }
+  } else if (!String(v.draft.invite ?? '').trim()) return fail('Bitte den Einladungscode eingeben. Er steht im Fenster des Servers.');
+  update(() => { v.busy = true; v.problems = []; });
+  try {
+    const keys = await deriveFarmKeys(fromBase64(secret));
+    const config = { url: address.url, secret, deviceKey: v.deviceKey, connectedAt: now() };
+    const body = { ...access(config, keys.farmId), joinKey: keys.joinKey };
+    await relayCall(address.url, v.mode === 'join' ? { action: 'join', ...body } : { action: 'create', invite: String(v.draft.invite).trim(), ...body });
+    await store.set(STATE_KEY, emptyRelayState());
+    await store.set(STATUS_KEY, {});
+    await store.set(CONFIG_KEY, config);
+    Object.assign(relay, { config, state: emptyRelayState(), status: {} });
+    // Betrieb neu angelegt: erst den Code zeigen, damit er aufgeschrieben wird
+    if (v.mode === 'create') update(() => { state.view = /** @type {any} */ ({ kind: 'relay-code', fresh: true }); });
+    else goBack();
+    await runRelay(true);
+  } catch (err) {
+    fail(err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** Betriebscode dieses Geräts zum Anzeigen */
+export const farmCode = () => (relay.config ? formatFarmCode(fromBase64(relay.config.secret)) : '');
+
+export async function copyFarmCode() {
+  try {
+    await navigator.clipboard.writeText(farmCode());
+    update(() => { state.message = 'Betriebscode kopiert. Nur an Geräte deines Betriebs weitergeben.'; });
+  } catch {
+    update(() => { state.message = 'Kopieren ging nicht. Bitte den Code abschreiben.'; });
+  }
+}
+
+export async function disconnectRelay() {
+  const config = relay.config;
+  if (!config) return;
+  if (!(await confirmDialog('Automatischen Abgleich auf diesem Gerät beenden? Die Daten auf diesem Gerät und auf den anderen Geräten bleiben. Zum erneuten Verbinden brauchst du den Betriebscode.', { ok: 'Beenden' }))) return;
+  relay.config = null;
+  relay.status = {};
+  relay.state = emptyRelayState();
+  clearTimeout(timer);
+  for (const key of [CONFIG_KEY, STATE_KEY, STATUS_KEY]) await store.set(key, undefined);
+  update(() => { state.message = 'Automatischer Abgleich beendet.'; });
+  // Zugang auf dem Server entfernen, wenn er gerade erreichbar ist
+  deriveFarmKeys(fromBase64(config.secret)).then((keys) => relayCall(config.url, { action: 'leave', ...access(config, keys.farmId) })).catch(() => {});
+}
+
+export async function initRelaySync() {
+  if (DATA_MODE === 'demo') return;
+  try {
+    relay.config = (await store.get(CONFIG_KEY)) ?? null;
+    relay.state = (await store.get(STATE_KEY)) ?? emptyRelayState();
+    relay.status = (await store.get(STATUS_KEY)) ?? {};
+  } catch { /* ohne gespeicherte Verbindung kein Abgleich */ }
+  if (relay.config) {
+    relay.permission = await localNetworkPermission(relay.config.url);
+    render();
+    scheduleRelaySync(500);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') scheduleRelaySync(0); }, 60_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRelaySync(500); });
+  window.addEventListener('online', () => scheduleRelaySync(1000));
+}
+
+/** Stand für Einstellungen und Startseite */
+export function relayInfo() {
+  const c = relay.config;
+  const pending = c ? pendingEvents(state.events, relay.state).length : 0;
+  const unknownFarm = relay.status.errorKind === 'unknownFarm';
+  return { demo: DATA_MODE === 'demo', connected: !!c, host: c ? new URL(c.url).host : '', secure: !!c?.url.startsWith('https:'), running: relay.running, permission: relay.permission, pending, unknownFarm, ...relay.status,
+    notice: c ? relayNotice({ ...relay.status, now: now(), connectedAt: c.connectedAt, pending, unknownFarm, needsPermission: relay.permission === 'prompt' }) : null };
+}

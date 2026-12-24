@@ -152,3 +152,42 @@ export async function runRelaySync({ keys, relay, events, ports, maxBytes }) {
   }
   return { relay: state, ...result };
 }
+
+/** Adressen im eigenen Netz: Nur dort ist eine Verbindung ohne https erlaubt @param {string} host */
+const isPrivateHost = (host) => host === 'localhost' || host.endsWith('.local') || /^(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(host) && /^[\d.]+$/.test(host);
+
+/**
+ * Eingetippte Serveradresse prüfen und vervollständigen. Ohne Angabe gilt https, im eigenen Netz http.
+ * @param {string} text @returns {{url: string, secure: boolean} | {error: string}}
+ */
+export function relayAddress(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw) return { error: 'Bitte die Adresse des Servers eingeben.' };
+  const parse = (/** @type {string} */ s) => { try { return new URL(s); } catch { return null; } };
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+  const probe = parse(hasScheme ? raw : `http://${raw}`);
+  const wrong = { error: 'Die Adresse des Servers stimmt nicht, z. B. https://beispiel.de/relay.php oder 192.168.1.20:8787.' };
+  if (!probe || !['http:', 'https:'].includes(probe.protocol) || probe.username || probe.password || probe.search || probe.hash || /\s/.test(raw)) return wrong;
+  const local = isPrivateHost(probe.hostname);
+  if (!local && !probe.hostname.includes('.')) return wrong;
+  if (hasScheme && probe.protocol === 'http:' && !local) return { error: 'Außerhalb des eigenen Netzes geht nur eine Adresse mit https.' };
+  const url = hasScheme || local ? probe : parse(`https://${raw}`);
+  return url ? { url: url.href, secure: url.protocol === 'https:' } : wrong;
+}
+
+/** Nach so langer Zeit ohne gelungenen Abgleich erinnern, wenn etwas offen ist */
+const STALE_MS = 86_400_000;
+
+/**
+ * Worauf die Startseite beim Abgleich hinweisen soll, das Wichtigste zuerst. null = nichts.
+ * @param {{now: string, connectedAt: string, lastOkAt?: string, pending: number, needsPermission?: boolean, unknownFarm?: boolean, newerFormat?: boolean, clockDriftMs?: number|null}} s
+ * @returns {'permission'|'unknownFarm'|'newerFormat'|'clock'|'stale'|null}
+ */
+export function relayNotice(s) {
+  if (s.needsPermission) return 'permission';
+  if (s.unknownFarm) return 'unknownFarm';
+  if (s.newerFormat) return 'newerFormat';
+  if (Math.abs(s.clockDriftMs ?? 0) >= CLOCK_WARN_MS) return 'clock';
+  if (s.pending > 0 && Date.parse(s.now) - Date.parse(s.lastOkAt ?? s.connectedAt) >= STALE_MS) return 'stale';
+  return null;
+}

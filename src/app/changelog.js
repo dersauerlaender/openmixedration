@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.117.0', date: '2026-12-24', items: [
+    'Neu, zum Testen: Automatischer Abgleich zwischen mehreren Geräten über einen eigenen kleinen Server, z. B. den PC im WLAN. Einrichten unter Einstellungen → Automatischer Abgleich. Ohne Einrichtung bleibt alles wie bisher.',
+    'Die Einträge werden auf dem Gerät verschlüsselt, der Server kann sie nicht lesen. Weitere Geräte verbindest du mit einem Betriebscode. Bitte den Code aufschreiben und nur an eigene Geräte geben.',
+  ] },
   { version: '0.116.2', date: '2026-12-24', items: [
     'Vorbereitung für den automatischen Abgleich zwischen mehreren Geräten. In der App ist davon noch nichts zu sehen, und es werden keine Daten übertragen.',
   ] },

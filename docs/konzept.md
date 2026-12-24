@@ -959,12 +959,19 @@ Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früh
 Ein offenes Formular speichert nur die Felder, die sich gegenüber dem Stand beim Öffnen geändert haben. Was der Abgleich
 inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeldet (Stand 24.12.2026).
 
-**Automatischer Abgleich über einen Vermittlungsserver** (Stand 24.12.2026, Rechenkern und Server fertig, in der App noch nicht
-einstellbar; `src/core/relay.js`, `src/core/relaycode.js`, `server/`):
+**Automatischer Abgleich über einen Vermittlungsserver** (Stand 24.12.2026, Einstellungen →
+Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/relay-*.js`, `server/`):
 - Der Server gibt verschlüsselte Pakete weiter, nummeriert sie fortlaufend und kann nichts lesen. Ab Werk aus.
 - Jedes Gerät meldet sich mit eigenem Zugang an, das erste gilt als Besitzergerät. Neue Betriebe nur mit Einladungscode.
 - **Betriebscode:** 28 Zeichen in Vierergruppen (128 Bit Zufall, zwei Prüfzeichen). Alle Schlüssel werden daraus abgeleitet. Ohne Code und
   ohne verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar; die Sicherung als Datei bleibt Pflicht.
+- **Einrichten:** erstes Gerät mit Serveradresse und Einladungscode, danach zeigt es den Betriebscode. Weitere Geräte mit Adresse und
+  Betriebscode; hat ein Gerät schon Einträge, fragt die App vor dem Zusammenführen nach. Im Demo-Modus aus.
+- **Wann:** beim Start, beim Zurückkehren, 3 Sekunden nach jeder Änderung, sonst jede Minute, solange die App sichtbar ist. Steht der Cursor
+  in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.
+- **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch
+  oder über 24 Stunden ohne Abgleich mit offenen Einträgen. Beim Beladen keiner.
+- Ohne https nur im eigenen Netz (private Adressen, `.local`); das geht in Chrome und Edge nach einmaliger Erlaubnis.
 - **Ablauf:** erst holen und speichern, dann merken, dann eigene neue Einträge senden. Nach einem Abbruch fehlt nichts und nichts ist doppelt.
 - Neueres Paketformat: Das Gerät hält davor an, bis die App aktualisiert ist, und sendet Eigenes weiter. Unlesbare Pakete werden übergangen
   und gemeldet.
@@ -983,8 +990,8 @@ einstellbar; `src/core/relay.js`, `src/core/relaycode.js`, `server/`):
 | EU-Cloud als bezahlter Dienst, Ende-zu-Ende-verschlüsselt | normale Nutzer | später |
 
 **Technische Risiken:** Gelöschte Browserdaten (Gegenmittel: dauerhafter Speicher, Sicherungserinnerung). Eine
-https-Seite darf keinen http-Server im Hofnetz ansprechen; der Hof-Server liefert die App deshalb selbst aus und
-braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freigabe.
+https-Seite erreicht einen http-Server im Hofnetz nur in Chrome und Edge und nur mit Erlaubnis des Nutzers; andere
+Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freigabe.
 
 ## Datenmodell
 
