@@ -584,7 +584,8 @@ mehrere Lager hinweg wird zuerst aus dem Lager gebucht, dessen nächste Charge a
 
 **Wetter-Hinweise** (Stand 29.11.2026): Abschaltbar, standardmäßig aus. Mit Standort (Breite/Länge, auch vom Gerät)
 holt die App beim Startbildschirm höchstens stündlich Stundenwerte von Open-Meteo (Niederschlag, Verdunstung ET0,
-Sonnenscheindauer) oder Bright Sky (DWD, ohne Verdunstung). Zeitraum: seit der letzten Fütterung, höchstens 14 Tage.
+Sonnenscheindauer) oder Bright Sky (DWD, ohne Verdunstung). Zeitraum: seit der letzten Fütterung mit dem
+Mischwagen („Futter vorlegen“ zählt nicht), höchstens 14 Tage.
 Für jedes Futtermittel in einem wetteroffenen Lager ohne TS-Angabe seit der letzten Fütterung erscheint ein
 Hinweis: ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung“, sonst ab 3 mm ET0 (ersatzweise
 6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Keine automatische Änderung des

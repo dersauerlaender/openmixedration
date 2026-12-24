@@ -157,3 +157,10 @@ test('Ecowitt: Abfrage in Ortszeit mit Vorlauf, Auflösung nach Zeitraum, Pflich
   assert.equal(cycle('2026-12-22T12:00:00.000Z'), '30min');
   assert.equal(cycle('2026-12-12T12:00:00.000Z'), '4hour');
 });
+
+test('weatherWindow: „Futter vorlegen“ (Ballen) setzt den Zeitraum nicht zurück', () => {
+  const feeding = (/** @type {string} */ id, /** @type {string} */ at, /** @type {any} */ payload) => /** @type {any} */ ({ id, type: 'feeding.completed', schemaVersion: 1, deviceId: 'd', occurredAt: at, recordedAt: at, payload: { groups: [], ...payload } });
+  const events = [feeding('wagen', '2026-12-24T07:40:00.000Z', {}), feeding('ballen', '2026-12-24T11:00:00.000Z', { baleFeeding: true })];
+  assert.equal(weatherWindow(events, '2026-12-24T13:10:00.000Z')?.since, '2026-12-24T07:40:00.000Z');
+  assert.equal(weatherWindow(events.slice(1), '2026-12-24T13:10:00.000Z'), null);
+});

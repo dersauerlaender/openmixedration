@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.113.3', date: '2026-12-24', items: [
+    'Wetter-Hinweise: Regen und Verdunstung zählen jetzt wirklich seit der letzten Fütterung mit dem Mischwagen. Bisher begann die Zählung auch nach „Futter vorlegen“ neu, der Regen war dann zu niedrig.',
+  ] },
   { version: '0.113.2', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: Die Abfrage reicht wieder etwas über die aktuelle Uhrzeit hinaus, damit der Regen der letzten Stunde nicht fehlt.',
   ] },

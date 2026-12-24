@@ -188,11 +188,12 @@ export function weatherExposure(events, stock, master) {
 const MAX_WINDOW_MS = 14 * 24 * 3600 * 1000;
 
 /**
- * Zeitraum für die Hinweise: seit der letzten Fütterung bis jetzt, höchstens 14 Tage. Ohne Fütterung keiner.
+ * Zeitraum für die Hinweise: seit der letzten Fütterung mit dem Mischwagen bis jetzt, höchstens 14 Tage. Ballen
+ * („Futter vorlegen“) zählen nicht. Ohne Fütterung keiner.
  * @param {import('./events.js').OmrEvent[]} events @param {string} now
  */
 export function weatherWindow(events, now) {
-  const last = effectiveFeedings(events).reduce((m, f) => (f.occurredAt > m ? f.occurredAt : m), '');
+  const last = effectiveFeedings(events).filter((f) => !f.payload.baleFeeding).reduce((m, f) => (f.occurredAt > m ? f.occurredAt : m), '');
   if (!last) return null;
   const floor = new Date(Date.parse(now) - MAX_WINDOW_MS).toISOString();
   return { since: last > floor ? last : floor, until: now };
