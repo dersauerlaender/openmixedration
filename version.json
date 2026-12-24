@@ -1,5 +1,5 @@
 {
- "version": "0.114.0",
+ "version": "0.115.0",
  "assets": [
   "./",
   "index.html",
@@ -122,7 +122,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "3dbc071a73e874eb",
-  "src/app/main.js": "bd27f869842374e3",
+  "src/app/main.js": "6c5f372a26c58f2b",
   "src/app/format.js": "e4e3816a35b20297",
   "src/app/demo-data.js": "a14aab47acf6896c",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -140,7 +140,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "699356cf8d51b691",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "e44ee087233e5e61",
+  "src/app/version.js": "4dd9202da064b31b",
   "src/app/shell.js": "91364a32f3436306",
   "src/core/stock.js": "cc11c33c0cb99eaf",
   "src/app/stock-view.js": "c5936a1980cb004b",
@@ -170,14 +170,14 @@
   "src/core/compensation.js": "950edd2870114b4b",
   "src/core/setup.js": "9a42cbdadb72afae",
   "src/app/dialog.js": "0667bc1c23fa1113",
-  "src/app/runtime.js": "2137794584de1434",
+  "src/app/runtime.js": "a8059d82369e2744",
   "src/app/masterdata-actions.js": "a1923c7a5f34f4c7",
   "src/app/stock-actions.js": "498c505045879ecb",
   "src/app/dm-actions.js": "0148875e542daa88",
   "src/app/manual-actions.js": "d7d28b731bcf5f8a",
   "src/app/category-actions.js": "9c77a89bb50c8aef",
   "src/app/start-setup.js": "a0c01a77b5efcafd",
-  "src/app/ration-actions.js": "41fc73a7b8606f30",
+  "src/app/ration-actions.js": "ba3cc5f812e6551a",
   "src/app/folder-actions.js": "3dd7e7cfd850a564",
   "src/app/sync-actions.js": "de5bbb595458da9d",
   "src/app/feeding-actions.js": "f252debb39247606",
@@ -197,7 +197,7 @@
   "src/app/analysis-view.js": "e8b1f39f9fbb3356",
   "src/app/analysis-actions.js": "62e533c06ce06dd2",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "3d0e67b74e45480e",
+  "src/app/changelog.js": "a28b84389ad862a2",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "9bfa4447f835f795",
   "src/core/thresholds.js": "10dde05e6392c4d3",
@@ -226,6 +226,6 @@
   "src/app/weather-fetch.js": "d169337c50f60af6",
   "src/core/pasture.js": "1aa04c1e01fddf5e",
   "src/core/rationmix.js": "ce1ee52f40d8dfb9",
-  "src/app/pasture-view.js": "e330b79b8b4e6500"
+  "src/app/pasture-view.js": "a7e1078695a3259b"
  }
 }

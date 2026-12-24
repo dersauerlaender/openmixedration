@@ -6,6 +6,7 @@ import {
   stepTargets, suggestedPastureFactors, suggestedPastureIntake, validateFeed, validatePastureEffect,
 } from '../src/core/index.js';
 import { feeds as base } from './fixtures.js';
+import { renderPastureEffect, renderPastureNote } from '../src/app/pasture-view.js';
 
 const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 const feeds = { ...base, gras2: { ...base.gras2, feedType: 'grass' }, gras3: { ...base.gras3, feedType: 'grass' }, af: { ...base.af, feedType: 'protein' }, ps: { ...base.ps, feedType: 'maize' }, fhk: { ...base.fhk, feedType: 'mineral' } };
@@ -150,4 +151,25 @@ test('Prüfung der Angaben', () => {
   assert.equal(check({ mode: 'between' }).length, 2);
   assert.match(check({ mode: 'between', fullDmKg: 12, full: { items: [feed('g', 'gras2', dm(0))], sequence: { steps: [] } } }).join(), /Ration bei voller Weide: Gras 2\. Schnitt/);
   assert.match(validateFeed({ id: 'x', name: 'X', dmFraction: 0.5, feedType: 'quatsch' }, {}).join(), /Futterart/);
+});
+
+test('Hinweis: Mischung vorher und nachher, Warnung bei mehr als der Hälfte, „Weide ändern“ nur mit Ration', () => {
+  const a = { mode: 'even', dmKg: 6, beforeDmKg: 18.2, afterDmKg: 12.2 };
+  assert.match(renderPastureNote(a), /Weide 6 kg TM je Tier: Mischung 18,2 → 12,2 kg TM \(−33(,0)?\u00a0%\)/);
+  assert.ok(!renderPastureNote(a).includes('pasture-edit'));
+  assert.match(renderPastureNote(a, 'r'), /data-action="pasture-edit" data-id="r"/);
+  assert.match(renderPastureNote({ ...a, afterDmKg: 8 }), /langsam anweiden/);
+  assert.match(renderPastureNote({ mode: 'even', dmKg: 6, failed: true }), /ohne Kürzung/);
+  assert.match(renderPastureNote(undefined, 'r'), /ändert die Mischung nicht/);
+  assert.equal(renderPastureNote(undefined), '');
+});
+
+test('Wirkung in der Ration: ohne Weide-Angabe nichts, je Futtermittel mit Summe und Feldern', () => {
+  const master = { feed: feeds, feedCategory: {}, feedGroup: {} };
+  assert.equal(renderPastureEffect(ration({ mode: 'even' }, 0), master), '');
+  const html = renderPastureEffect(ration({ mode: 'feeds', factors: { g: 0.8, k: 0.2 } }), master);
+  assert.match(html, /Zusammen 1 kg TM/);
+  assert.match(html, /data-bind="pastureEffect\.factors\.g"/);
+  assert.match(renderPastureEffect(ration({ mode: 'between', fullDmKg: 12 }), master), /Ration bei voller Weide eintragen/);
+  assert.match(renderPastureEffect(ration(undefined), master), /value="off" selected/);
 });

@@ -132,6 +132,7 @@ der geschätzten Aufnahme W.
 - Beim Rationsübergang wirkt die Weide in beiden Rationen mit ihrer eigenen Angabe, danach wird gemischt.
 - Bliebe von der Mischung nichts übrig oder fehlen Angaben, gilt die Ration ohne Kürzung mit Hinweis. Entfällt mehr als die Hälfte, rät die App
   zum langsamen Anweiden.
+- Vor dem Beladen lässt sich die Weide der Ration direkt ändern („Weide ändern“: Weidezeit, Aufwuchs, Aufnahme) oder beenden.
 - Die Fütterung speichert Art, Aufnahme und die gerechnete Ration. Korrekturen rechnen damit, auch wenn die Weide inzwischen anders ist.
 
 **Bezugsgrößen:** Standard ist kg TM pro Tier und Tag. Eingabe auch in FM, pro Gruppe oder je 1000 kg FM

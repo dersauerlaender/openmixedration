@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.115.0', date: '2026-12-24', items: [
+    'Weide schnell anpassen: Vor dem Beladen steht bei Rationen mit Weide jetzt „Weide ändern“. Dort änderst du Weidezeit und Aufwuchs und siehst gleich, wie viel kleiner die Mischung wird. „Weide beenden“ schaltet zurück auf die volle Mischration.',
+  ] },
   { version: '0.114.0', date: '2026-12-24', items: [
     'Neu: Die Weide kann jetzt die Mischration ändern. In der Ration unter „Weide“ wählst du: Mischung gleichmäßig kürzen, je Futtermittel kürzen oder zwischen zwei Rationen (ohne Weide und bei voller Weide) rechnen lassen. Bestehende Rationen mit Weide bleiben, wie sie sind, bis du es umstellst.',
     'Für „je Futtermittel“ gibt es empfohlene Werte, z. B. weniger Grassilage und Eiweißkraftfutter. Dafür wählst du bei den Futtermitteln einmal die neue Futterart (unter „Weitere Angaben“). Mineralfutter behält beim gleichmäßigen Kürzen seine Menge.',

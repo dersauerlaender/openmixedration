@@ -106,6 +106,7 @@ export function setWorking(r, f) {
  *   | {kind:'allowance'}
  *   | {kind:'trough', groupId:string, draft:any, question:any, problems:string[]}
  *   | {kind:'silo-check', id:string, draft:any, problems:string[]}
+ *   | {kind:'pasture', id:string, draft:any, problems:string[]}
  *   | {kind:'silo-dims', id:string, draft:any, prompt?:boolean, isNew?:boolean, step?:string, fromReview?:boolean, problems:string[]}
  *   | {kind:'archive'}
  *   | {kind:'entry', id:string}
@@ -225,7 +226,7 @@ const viewStack = [];
 // ---------- Ungespeicherte Eingaben ----------
 
 /** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
-const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'weather']);
+const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'weather', 'pasture']);
 /** Stand des Entwurfs beim Öffnen je Ansicht @type {WeakMap<object, string>} */
 const openedDrafts = new WeakMap();
 /** Stand des Entwurfs merken; danach zählt nur, was sich seitdem geändert hat @param {any} v */

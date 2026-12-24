@@ -7,7 +7,7 @@ import { esc } from './home.js';
 
 export const QUALITY_LABELS = { low: 'wenig', medium: 'mittel', high: 'viel' };
 export const FEED_TYPE_LABELS = { grass: 'Grassilage, Grünfutter', protein: 'Eiweißkraftfutter', energy: 'Energie- oder Ausgleichskraftfutter', maize: 'Maissilage, Pressschnitzel', straw: 'Heu, Stroh', mineral: 'Mineralfutter, Zusatz' };
-const EFFECT_LABELS = { off: 'gar nicht', even: 'Mischung gleichmäßig kürzen', feeds: 'je Futtermittel kürzen', between: 'zwischen zwei Rationen' };
+const EFFECT_LABELS = { off: 'gar nicht', even: 'gleichmäßig kürzen', feeds: 'je Futtermittel kürzen', between: 'zwischen zwei Rationen' };
 
 const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
 const n1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);

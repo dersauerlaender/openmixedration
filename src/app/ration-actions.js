@@ -1,7 +1,7 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
-import { canCompensateAt, canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState, pastureFullProblems, suggestedPastureFactors, validatePastureEffect } from '../core/index.js';
+import { applyPasture, canCompensateAt, canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState, pastureFullProblems, suggestedPastureFactors, validatePastureEffect } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -226,6 +226,47 @@ function saveFullPasture(v) {
   if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
   v.parent.draft.pastureEffect = { ...v.parent.draft.pastureEffect, full };
   goBack();
+}
+
+/** Weide einer Ration schnell ändern, z. B. vor dem Beladen @param {string} id */
+export function openPasture(id) {
+  const ration = /** @type {any} */ (state.master.ration[id]);
+  if (!ration?.pasture?.length) return;
+  update(() => openView(/** @type {any} */ ({ kind: 'pasture', id, draft: { pasture: structuredClone(ration.pasture) }, problems: [] })));
+}
+
+/** Wirkung der eingegebenen Weide auf die Mischung (rechnet der Kern) @param {any} v */
+export const pasturePreview = (v) => applyPasture({ ...state.master.ration[v.id], pasture: v.draft.pasture.filter((/** @type {any} */ p) => p.dmKgPerAnimal > 0) }, allFeeds()).pastureApplied;
+
+/** @param {any} pasture undefined = keine Weide mehr @param {string} message */
+async function storePasture(pasture, message) {
+  const v = /** @type {any} */ (state.view);
+  const ration = state.master.ration[v.id];
+  try {
+    await saveMasterData('ration', ration, { ...ration, pasture });
+    await reloadEvents();
+    state.message = message;
+    goBack();
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
+}
+
+export async function savePasture() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'pasture') return;
+  const next = { ...state.master.ration[v.id], pasture: v.draft.pasture };
+  // Nur Meldungen zur Weide: Der Rest der Ration ist hier nicht zu ändern
+  const problems = [...validateRationExtras(next, allFeeds(), state.master.storage), ...validatePastureEffect(next, allFeeds(), state.master.feedGroup)].filter((t) => t.startsWith('Weide'));
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  await storePasture(v.draft.pasture, 'Weide gespeichert.');
+}
+
+export async function stopPasture() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'pasture') return;
+  if (!(await confirmDialog('Weide beenden? Ab jetzt gilt die volle Mischration. Gespeicherte Fütterungen bleiben, wie sie sind.', { ok: 'Weide beenden' }))) return;
+  await storePasture(undefined, 'Weide beendet, die volle Mischration gilt.');
 }
 
 /** Wirkung der Weide wählen, mit Vorgaben @param {string} mode */
