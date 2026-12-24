@@ -47,6 +47,11 @@ Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
 - Soll, Reichweite und Lagerprognose rechnen in den Übergangstagen mit der gemischten Menge.
 - Ein laufender Übergang lässt sich abbrechen (sofort voll B) oder in der Tageszahl ändern, als Korrektur der
   Ration B. Schon gespeicherte Fütterungen bleiben unverändert.
+- Reichweite: Für Futtermittel, deren Menge sich im laufenden Übergang ändert, zählt nicht der Verbrauch der letzten 7 Tage,
+  sondern Tag für Tag die geplante Mischung, danach die neue Ration. Läuft ein Futtermittel aus und reicht der Bestand bis dahin,
+  hat es keine Reichweite in Tagen. Ausnahmen mit dem bisherigen Verbrauch: austauschbare Futtermittel („Reichweite zusammen
+  mit“), Verbrauch aus Ständen und Futtermittel aus Kategorie-Positionen mit freiem Verhältnis. Eine künftige Ration zählt ab ihrem
+  Start mit voller Menge, also vorsichtig.
 - Einzelheiten der Umsetzung: Vorherige Ration ist die am Tag vor dem Start gültige der Hauptgruppe; nach „Ballen frei“ gibt es
   keinen Übergang. War die Gruppe dort nur mitgefüttert, zählt ihre eigene Menge je Tier. Beginnt B, während A noch selbst im
   Übergang war, geht es von der Mischung am Tag davor aus. Mengen „je 1000 kg Mischung“ gelten im Übergang als feste Menge.

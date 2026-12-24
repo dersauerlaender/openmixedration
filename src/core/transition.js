@@ -116,12 +116,12 @@ export function mixRations(from, to, share, feeds) {
     return q.type === 'fixed' && q.fmKg !== undefined ? { ...s, quantity: { ...q, fmKg: q.fmKg * k } } : s;
   });
   const onlyA = new Set(openA.map((/** @type {any} */ x) => x.item.id));
-  const orderA = [...new Set(from.sequence.steps.filter((/** @type {any} */ s) => s.kind === 'load').map((/** @type {any} */ s) => s.itemId))];
-  orderA.forEach((itemId, i) => {
-    if (!onlyA.has(itemId)) return;
-    const before = i > 0 ? mixedId.get(/** @type {string} */ (orderA[i - 1])) : undefined;
+  const loadsA = from.sequence.steps.filter((/** @type {any} */ s) => s.kind === 'load').map((/** @type {any} */ s) => s.itemId);
+  loadsA.forEach((/** @type {string} */ itemId, /** @type {number} */ i) => {
+    if (!onlyA.has(itemId) || loadsA.indexOf(itemId) !== i) return;
+    const before = i > 0 ? mixedId.get(loadsA[i - 1]) : undefined;
     const at = steps.findLastIndex((/** @type {any} */ s) => s.kind === 'load' && (before === undefined || s.itemId === before)) + 1;
-    const id = /** @type {string} */ (mixedId.get(/** @type {string} */ (itemId)));
+    const id = /** @type {string} */ (mixedId.get(itemId));
     steps = [...steps.slice(0, at), { kind: 'load', id: `step:${id}`, itemId: id, quantity: { type: 'fixed' } }, ...steps.slice(at)];
   });
   return { ration: { ...to, items, sequence: { ...to.sequence, steps } }, changed: true };

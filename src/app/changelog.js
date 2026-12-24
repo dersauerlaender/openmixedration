@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.111.1', date: '2026-12-24', items: [
+    'Reichweite im Rationsübergang: Futtermittel, die gerade mehr oder weniger werden, rechnet die App Tag für Tag mit der geplanten Mischung und danach mit der neuen Ration, nicht mit dem Verbrauch der letzten Tage.',
+    'Korrigiert: Futter, das nur in der bisherigen Ration steht, kommt im Übergang an die richtige Stelle der Beladereihenfolge, auch wenn das Futter davor in zwei Teilen geladen wird.',
+    'Fütterung korrigieren: Der Knopf heißt jetzt „Speichern“ und wird nicht mehr abgeschnitten.',
+  ] },
   { version: '0.111.0', date: '2026-12-24', items: [
     'Neu: Rationsübergang. In einer neuen Ration kannst du „Übergang über … Tage“ eintragen. Die App mischt dann die ersten Tage aus der bisherigen und der neuen Ration, bei 4 Tagen z. B. 20, 40, 60 und 80 % neu, danach gilt die neue voll. Ohne Eingabe wird wie bisher sofort umgestellt.',
     'Vor dem Beladen, in der Übersicht und in der gespeicherten Fütterung steht z. B. „Übergang Tag 2 von 4: 40 % neue Ration“. Vor dem Beladen kannst du den Übergang beenden, in der Ration die Zahl der Tage ändern. Gilt auch beim Nachtragen.',

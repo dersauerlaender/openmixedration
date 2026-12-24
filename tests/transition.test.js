@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildManualFeedingPayload, copyRation, dmReminders, feedingRation, feedingTargets, groupTargets, mixRations, previousRation, rationOfFeeding, rationOnDay, rationPerAnimal,
+  buildManualFeedingPayload, copyRation, dmReminders, feedRanges, rampDays, feedingRation, feedingTargets, groupTargets, mixRations, previousRation, rationOfFeeding, rationOnDay, rationPerAnimal,
   rationProblems, rationsInUse, stepTargets, transitionState, validateCategoryItem,
 } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
@@ -188,4 +188,41 @@ test('Hinweis: Tag und Anteil; Beenden nur, wo es angeboten wird', () => {
   assert.match(renderTransition(t, true), /data-action="transition-end"/);
   assert.match(renderTransition({ ...t, failed: true }, true), /Kein Übergang möglich/);
   assert.equal(renderTransition(undefined), '');
+});
+
+test('rampDays: Verbrauch ändert sich je Tag, der letzte Wert gilt weiter', () => {
+  close(rampDays(100, [10, 20, 40], 0.5), 0.5 + 1 + (100 - 5 - 20) / 40);
+  close(rampDays(3, [10, 20, 40], 0.5), 0.3);
+  assert.equal(rampDays(100, [10, 5, 0], 1), null);
+  close(rampDays(12, [10, 5, 0], 1), 1.4);
+  close(rampDays(40, [0, 0, 20], 1), 4);
+});
+
+test('Reichweite im Übergang: Tag für Tag statt nach dem letzten Verbrauch', () => {
+  const master = /** @type {any} */ ({ ration: all(A(), B()), feedGroup: { g: { id: 'g', name: 'G', animalCount: 10 } }, feed: feeds, storage: {}, feedCategory: {}, device: {} });
+  const s = (feedId, dmKg, use) => ({ remainingDmKg: dmKg, remainingFmKg: dmKg / feeds[feedId].dmFraction, usePerDayFmKg: use, usePerDayDmKg: use * feeds[feedId].dmFraction });
+  const stock = /** @type {any} */ ({ feeds: { gras2: s('gras2', 10000, 350), ps: s('ps', 100, 180), af: s('af', 300, 34), fhk: s('fhk', 5, 0) }, batches: {}, storages: {} });
+  // 01.12. 00:00 Uhr Ortszeit; bisher verbraucht: nur A
+  const r = Object.fromEntries(feedRanges({ stock, master, today: '2026-12-01', asOf: '2026-11-30T23:00:00.000Z' }).map((x) => [x.feedId, x]));
+  // Pressschnitzel: 32, 24, 16, 8 kg TM = 80, dann 0 → 100 kg reichen über den Übergang
+  assert.equal(r.ps.daysLeft, null);
+  assert.deepEqual([r.ps.transition.fullFrom, r.ps.transition.afterPerDayFmKg], ['2026-12-05', 0]);
+  close(r.ps.perDayDmKg, 32, 1e-6);
+  // Neu: 0,1 + 0,2 + 0,3 + 0,4 = 1 kg TM in 4 Tagen, dann 0,5 je Tag
+  close(r.fhk.daysLeft, 4 + 4 / 0.5, 1e-6);
+  // Unverändert: weiter der tatsächliche Verbrauch
+  assert.equal(r.af.basis, 'actual');
+  assert.equal(r.af.transition, undefined);
+  // Nach dem Übergang wieder wie sonst
+  const after = feedRanges({ stock, master, today: '2026-12-05', asOf: '2026-12-04T23:00:00.000Z' }).find((x) => x.feedId === 'gras2');
+  assert.equal(after?.basis, 'actual');
+});
+
+test('Aufgeteilter Vorgänger: Futter nur aus A folgt auf den Schritt, der in A direkt davor steht', () => {
+  const split = () => [{ ...load('g', { type: 'range', minFmKg: 500, maxFmKg: 700 }), id: 's1' }, load('f'), { ...load('g', { type: 'remainder' }), id: 's3' }];
+  const a = ration('a', '2026-10-01', [feed('g', 'gras2', dm(10)), feed('f', 'fhk', dm(0.05)), feed('p', 'ps', dm(4)), feed('k', 'af', dm(3))]);
+  a.sequence.steps = [...split(), load('p'), load('k')];
+  const b = ration('b', '2026-12-01', [feed('g', 'gras2', dm(10)), feed('f', 'fhk', dm(0.05)), feed('k', 'af', dm(3))], { transitionDays: 4 });
+  b.sequence.steps = [...split(), load('k')];
+  assert.deepEqual(mixRations(a, b, 0.2, feeds).ration.sequence.steps.map((s) => s.id), ['s1', 's-f', 's3', 'step:from:p', 's-k']);
 });

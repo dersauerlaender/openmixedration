@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.111.0';
+const VERSION = 'omr-shell-0.111.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,18 +45,18 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'ae69c02f7bd4ccd5',
+  'src/app/version.js': '093b20a0617e673e',
   'src/app/shell.js': '91364a32f3436306',
   'src/core/stock.js': '3f19e8ae6d060b7a',
-  'src/app/stock-view.js': '3db2a56c98d9bb25',
+  'src/app/stock-view.js': 'ee229378b8bdb087',
   'src/core/reports.js': 'd7087f4e6d0c087c',
   'src/app/report-view.js': '205fd3a11f46000b',
   'src/app/settings.js': 'dd0f17de28945630',
   'src/core/manual.js': 'ffd75ecb82aa214f',
-  'src/app/manual-view.js': '16d5391009b3dcfc',
+  'src/app/manual-view.js': '55b69a515f2f2aae',
   'src/core/sync.js': '02d76392de9a2e85',
   'src/app/sync-view.js': '520d8ee2d072a2a9',
-  'src/core/ranges.js': 'f07bfb59cfc3e9ed',
+  'src/core/ranges.js': 'd812eb970cbf090c',
   'src/core/dm.js': '0607a053c6793956',
   'src/app/dm-view.js': '296274bdbd8c0abb',
   'src/core/journal.js': '54a5d1a5682ff2fc',
@@ -102,9 +102,9 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '141b2c17d637aadb',
+  'src/app/changelog.js': 'a965cfd7653bcc39',
   'src/app/changelog-view.js': 'f61dac878f189068',
-  'src/app/range-view.js': 'c36232590ee478d5',
+  'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
   'src/app/thresholds-view.js': 'd7f6440838278a22',
   'src/core/mixdm.js': 'ca63c050eb58e6a6',
@@ -123,7 +123,7 @@ const HASHES = {
   'src/app/feed-menu-view.js': '31d5a901ad766055',
   'src/app/tiles.js': '0fe09ad4ae937b00',
   'src/app/ration-wizard.js': 'e26441e4ee5c9aed',
-  'src/core/transition.js': '5348319bf3b3808c',
+  'src/core/transition.js': 'aceef58a0f2ea2a1',
   'src/app/transition-view.js': '66da8a739641cfa3',
 };
 

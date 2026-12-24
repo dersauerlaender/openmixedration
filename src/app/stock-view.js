@@ -160,7 +160,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set(), elsewhere = f
   const row = (r, member = false) => {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
     const baleText = r.bales ? `${r.bales.remainingCount} Ballen` : '';
-    const perDayText = r.alone ? 'allein für alle' : r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag` : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}` : 'Verbrauch unbekannt';
+    const perDayText = r.alone ? 'allein für alle' : r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag` : r.transition ? `${formatStock(r.perDayFmKg)}/Tag im Übergang` : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}` : 'Verbrauch unbekannt';
     // Feste Zeilenform (Muster 8): Name | Tage, darunter eine Zeile; Rechnung und Simulation hinter der Zeile
     // Der gesuchte Wert, der Verbrauch je Tag, steht vorn; Zeitraum und Ballen je Tag stehen in der Rechnung
     const sub = [perDayText, baleText || formatStock(r.remainingFmKg)].filter(Boolean).join(' · ');

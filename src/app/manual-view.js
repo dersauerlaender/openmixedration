@@ -78,7 +78,7 @@ export function renderManualForm(draft, info) {
       ${correction ? `<label class="input"><span class="label">Grund der Korrektur</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. Pressschnitzel falsch eingetippt"></label>
         <p class="muted small help-text">Das Original bleibt erhalten und lässt sich in der Fütterung anzeigen. Lager und Auswertung rechnen mit der Korrektur.</p>`
         : '<p class="muted small help-text">Für Fütterungen, die nicht am Mischwagen erfasst wurden. Die Mengen werden wie eine normale Fütterung gebucht, auch im Lager.</p>'}
-      ${actionBar({ ok: correction ? 'Korrektur speichern' : 'Nachtragen', okAction: 'save-manual', cancel: 'Abbrechen', disabled: !r })}
+      ${actionBar({ ok: correction ? 'Speichern' : 'Nachtragen', okAction: 'save-manual', cancel: 'Abbrechen', disabled: !r })}
     </section>`;
 }
 

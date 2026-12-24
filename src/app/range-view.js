@@ -57,8 +57,8 @@ export function renderRangeDetail(r, info) {
     <p class="muted small">Der Zeitraum beginnt mit der ersten Entnahme der letzten ${u.rangeDays} Tage und endet, wenn die letzte aufgebraucht ist: Eine Fütterung reicht für ihre Stunden, Zufütterung bis zum Ende ihres Tagesabschnitts, Ballen nach Bedarf bis zur nächsten Vorlage derselben Gruppen. Eine gerade laufende Vorlage nach Bedarf zählt noch nicht; der Zeitraum endet dann an ihrem Beginn. Sonst mindestens bis jetzt, höchstens ${u.rangeDays} Tage${u.capped ? ' (hier gekürzt)' : ''}. Verwurf und Inventurdifferenzen zählen nicht als Verbrauch, ändern aber den Bestand. Gerechnet wird in TM; FM je Tag und Bestand stehen mit dem aktuellen TS-Gehalt.</p>` : `
     <h3>Rechnung</h3>
     ${r.consumption ? `<p>${r.consumption.basis === 'levels' ? `Aus den Ständen von ${esc(when(r.consumption.from ?? ''))} bis ${esc(when(r.consumption.to ?? ''))}` : 'Aus der Startschätzung'}: ${esc(formatStock(r.consumption.restPerDayFmKg))} je Tag ohne Futteraufnahme, dazu ${esc(formatStock(r.consumption.fedPerDayFmKg))} je Tag gefüttert (Mischwagen, Futter vorlegen, Zufütterung).</p>` : ''}
-    <p>${r.consumption ? '' : r.basis === 'plan' ? `In den letzten Tagen nichts verbraucht. Gerechnet mit der Ration: ${esc(formatStock(r.perDayFmKg))} je Tag${info.plannedText ? ` (${esc(info.plannedText)})` : ''}.` : 'Kein Verbrauch und keine Menge aus einer Ration bekannt.'}</p>
-    ${r.daysLeft !== null ? `<p>${esc(formatStock(r.remainingFmKg))} ÷ ${esc(formatStock(r.perDayFmKg))} je Tag = <strong>${n(r.daysLeft)} Tage</strong>${r.emptyOn ? `, leer am ${esc(formatDate(r.emptyOn))}` : ''}.</p>` : ''}`;
+    <p>${r.consumption ? '' : r.transition ? `Rationsübergang: heute ${esc(formatStock(r.perDayFmKg))} je Tag, ab ${esc(formatDate(r.transition.fullFrom))} ${esc(formatStock(r.transition.afterPerDayFmKg))} je Tag. Tag für Tag mit der geplanten Mischung gerechnet, nicht mit dem Verbrauch der letzten Tage.` : r.basis === 'plan' ? `In den letzten Tagen nichts verbraucht. Gerechnet mit der Ration: ${esc(formatStock(r.perDayFmKg))} je Tag${info.plannedText ? ` (${esc(info.plannedText)})` : ''}.` : 'Kein Verbrauch und keine Menge aus einer Ration bekannt.'}</p>
+    ${r.transition ? `<p>${r.daysLeft === null ? `Bestand ${esc(formatStock(r.remainingFmKg))}. Reicht über den Übergang, danach wird es nicht mehr gefüttert.` : `Bestand ${esc(formatStock(r.remainingFmKg))} reicht <strong>${n(r.daysLeft)} Tage</strong>, leer am ${esc(formatDate(r.emptyOn ?? ''))}.`}</p>` : r.daysLeft !== null ? `<p>${esc(formatStock(r.remainingFmKg))} ÷ ${esc(formatStock(r.perDayFmKg))} je Tag = <strong>${n(r.daysLeft)} Tage</strong>${r.emptyOn ? `, leer am ${esc(formatDate(r.emptyOn))}` : ''}.</p>` : ''}`;
   return `<section class="card">
     <h2>${esc(info.name)}</h2>
     ${rows ? `<h3>Entnahmen der letzten Tage</h3><div class="usage-list">${rows}</div>` : ''}
@@ -128,6 +128,8 @@ export function renderSimResult(sim, res, r, date) {
 /** @param {any} r @param {{mode:'change'|'date', percent:number, kg:string, date:string}} sim @param {string} result */
 function renderSimulation(r, sim, result) {
   if (!sim) return '';
+  // Verbrauch ändert sich gerade jeden Tag: Ein fester Wert je Tag würde in die Irre führen
+  if (r.transition) return `<section class="card"><h2>Simulation</h2><p class="muted small">Geht wieder nach dem Rationsübergang, ab ${esc(formatDate(r.transition.fullFrom))}.</p></section>`;
   const tabs = `<div class="segmented"><button data-action="sim-mode" data-value="change" class="${sim.mode === 'change' ? 'on' : ''}">Verbrauch ±</button><button data-action="sim-mode" data-value="date" class="${sim.mode === 'date' ? 'on' : ''}">Reichen bis</button></div>`;
   const inputs = sim.mode === 'change'
     ? `<label class="slider"><span class="slider-head"><span>Verbrauch ändern um</span><output id="sim-percent-out">${esc(signed(sim.percent, `${n(Math.abs(sim.percent))} %`))}</output></span>
