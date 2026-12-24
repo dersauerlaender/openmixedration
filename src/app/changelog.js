@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.113.1', date: '2026-12-24', items: [
+    'Wetter-Hinweise mit eigener Ecowitt-Station: Antwortet Ecowitt nicht oder ist ausgelastet, versucht es die App bis zu dreimal. Das kann etwa 20 Sekunden dauern. Die Fehlermeldung sagt jetzt genauer, woran es liegt.',
+  ] },
   { version: '0.113.0', date: '2026-12-24', items: [
     'Neu: Eingabehilfe für „Silomaße eintragen“. Sie führt durch Querschnitt, Länge und Höhe, Anschnitt und Dichte und zeigt am Ende das Volumen zur Kontrolle. Bestehende Maße änderst du wie bisher in der Maske.',
   ] },

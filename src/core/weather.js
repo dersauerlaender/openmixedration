@@ -102,6 +102,9 @@ export function parseEcowitt(json) {
   return !gauge.length || (total(gauge) === 0 && total(piezo) > 0) ? piezo : gauge;
 }
 
+/** Ecowitt ausgelastet (-1) oder zu viele Abrufe (45001): später noch einmal versuchen @param {any} json */
+export const ecowittBusy = (json) => json?.code === -1 || json?.code === 45001;
+
 /** Offene Dienste ohne Schlüssel (Open-Meteo, Bright Sky/DWD) und die eigene Station über die Ecowitt-Cloud */
 export const WEATHER_PROVIDERS = /** @type {const} */ (['open-meteo', 'bright-sky', 'ecowitt']);
 

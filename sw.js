@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.113.0';
+const VERSION = 'omr-shell-0.113.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '4ca409aa03c5517a',
+  'src/app/version.js': '1a7b35ae31fe44bc',
   'src/app/shell.js': '91364a32f3436306',
   'src/core/stock.js': 'cc11c33c0cb99eaf',
   'src/app/stock-view.js': 'c5936a1980cb004b',
@@ -93,8 +93,8 @@ const HASHES = {
   'src/app/trough-view.js': 'eae497cf2d207b99',
   'src/core/silo.js': '136f0fdb6357a705',
   'src/app/silo-view.js': '3b31b84d3f9e6787',
-  'src/core/weather.js': 'c5a7746ce3f4d31f',
-  'src/app/weather-actions.js': 'c488bfffb79d7a7b',
+  'src/core/weather.js': '11eb70f1e44617f5',
+  'src/app/weather-actions.js': '7f43a85586c80a49',
   'src/app/weather-view.js': '58ea84cd7162a29b',
   'src/core/overview.js': '8f2b38b8e619d165',
   'src/app/home-view.js': 'dc905bff13b257cc',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '0e53d8e8d52916af',
+  'src/app/changelog.js': '6d0530f17c4962f1',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -128,6 +128,7 @@ const HASHES = {
   'src/app/batch-wizard.js': '92c9c9056fd06e3f',
   'src/app/wizard-actions.js': '2fcb43d04ab148db',
   'src/app/silo-wizard.js': '29fa4451171e318a',
+  'src/app/weather-fetch.js': '62b674f57449cf38',
 };
 
 const SHELL = [
@@ -239,6 +240,7 @@ const SHELL = [
   'src/app/batch-wizard.js',
   'src/app/wizard-actions.js',
   'src/app/silo-wizard.js',
+  'src/app/weather-fetch.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

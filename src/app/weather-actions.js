@@ -3,7 +3,8 @@
 // eigenen Ecowitt-Station deren Schlüssel und MAC-Adresse. Die Schlüssel bleiben auf diesem Gerät (localStorage), sie
 // gehören nicht in Sicherung, Abgleich oder Fehlermeldungen.
 
-import { weatherCheck, weatherRequestUrl, parseWeather, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
+import { weatherCheck, weatherRequestUrl, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
+import { fetchWeather } from './weather-fetch.js';
 import { localKey } from './settings.js';
 import { state, now, currentStock, render, goBack, update } from './runtime.js';
 
@@ -12,14 +13,6 @@ const DATA_KEY = localKey('weather-data');
 const MAX_AGE_MS = 60 * 60 * 1000;
 const STATION_MAX_AGE_MS = 15 * 60 * 1000;
 
-/** Fehlertext beim Abruf @param {any} s @param {any} err */
-function fetchError(s, err) {
-  if (!(err instanceof TypeError)) return err instanceof Error ? err.message : String(err);
-  if (navigator.onLine === false) return 'Keine Internetverbindung.';
-  return s.provider === 'ecowitt'
-    ? 'Keine Antwort von Ecowitt. Entweder ist der Dienst gestört oder er hat die Abfrage abgelehnt. Bitte später noch einmal testen.'
-    : 'Keine Verbindung zum Wetterdienst (offline oder blockiert).';
-}
 
 /** @returns {import('../core/weather.js').WeatherSettings} */
 export function weatherSettings() {
@@ -45,14 +38,12 @@ function refresh() {
   const fresh = c && c.key === settingsKey(s) && c.from <= win.since && Date.now() - Date.parse(c.fetchedAt) < (s.provider === 'ecowitt' ? STATION_MAX_AGE_MS : MAX_AGE_MS);
   if (fresh || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
   loading = true;
-  fetch(weatherRequestUrl(s, win.since, win.until))
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`Wetterdienst antwortet mit ${res.status}`);
-      const series = parseWeather(s.provider, await res.json());
+  fetchWeather(s.provider, weatherRequestUrl(s, win.since, win.until))
+    .then((series) => {
       localStorage.setItem(DATA_KEY, JSON.stringify({ fetchedAt: now(), key: settingsKey(s), from: win.since, series }));
     })
     .catch((err) => {
-      try { localStorage.setItem(DATA_KEY, JSON.stringify({ ...(c ?? { series: [], from: win.since, key: settingsKey(s) }), fetchedAt: now(), error: fetchError(s, err) })); } catch { /* egal */ }
+      try { localStorage.setItem(DATA_KEY, JSON.stringify({ ...(c ?? { series: [], from: win.since, key: settingsKey(s) }), fetchedAt: now(), error: err instanceof Error ? err.message : String(err) })); } catch { /* egal */ }
     })
     .finally(() => { loading = false; if (!state.view && state.tab === 'feed' && !state.active) render(); });
 }
@@ -115,11 +106,10 @@ export function testWeather() {
   if (problems.length) return update(() => { v.draft.test = { error: problems.join(' ') }; });
   const to = now();
   update(() => { v.draft.test = { loading: true }; });
-  fetch(weatherRequestUrl(s, new Date(Date.parse(to) - 26 * 3600e3).toISOString(), to))
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`Der Dienst antwortet mit Fehler ${res.status}.`);
-      const check = weatherCheck(parseWeather(s.provider, await res.json()), now());
+  fetchWeather(s.provider, weatherRequestUrl(s, new Date(Date.parse(to) - 26 * 3600e3).toISOString(), to))
+    .then((series) => {
+      const check = weatherCheck(series, now());
       update(() => { v.draft.test = { check, station: s.provider === 'ecowitt' }; });
     })
-    .catch((err) => update(() => { v.draft.test = { error: fetchError(s, err) }; }));
+    .catch((err) => update(() => { v.draft.test = { error: err instanceof Error ? err.message : String(err) }; }));
 }
