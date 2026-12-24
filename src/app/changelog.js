@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.117.1', date: '2026-12-24', items: [
+    'Automatischer Abgleich: Den Server für den Windows-PC kannst du jetzt direkt in der App herunterladen, mit Anleitung (Einstellungen → Automatischer Abgleich).',
+  ] },
   { version: '0.117.0', date: '2026-12-24', items: [
     'Neu, zum Testen: Automatischer Abgleich zwischen mehreren Geräten über einen eigenen kleinen Server, z. B. den PC im WLAN. Einrichten unter Einstellungen → Automatischer Abgleich. Ohne Einrichtung bleibt alles wie bisher.',
     'Die Einträge werden auf dem Gerät verschlüsselt, der Server kann sie nicht lesen. Weitere Geräte verbindest du mit einem Betriebscode. Bitte den Code aufschreiben und nur an eigene Geräte geben.',

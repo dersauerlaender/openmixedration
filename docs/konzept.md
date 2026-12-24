@@ -967,6 +967,7 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
   ohne verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar; die Sicherung als Datei bleibt Pflicht.
 - **Einrichten:** erstes Gerät mit Serveradresse und Einladungscode, danach zeigt es den Betriebscode. Weitere Geräte mit Adresse und
   Betriebscode; hat ein Gerät schon Einträge, fragt die App vor dem Zusammenführen nach. Im Demo-Modus aus.
+- Den Server für einen Windows-PC lädt man in der App herunter (ZIP, bei jeder Veröffentlichung aus `server/` gepackt).
 - **Wann:** beim Start, beim Zurückkehren, 3 Sekunden nach jeder Änderung, sonst jede Minute, solange die App sichtbar ist. Steht der Cursor
   in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.
 - **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch

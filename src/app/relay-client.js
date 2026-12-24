@@ -43,8 +43,11 @@ export async function relayCall(url, body) {
  * @param {string} url @returns {Promise<'granted'|'prompt'|'denied'>}
  */
 export async function localNetworkPermission(url) {
-  if (!url.startsWith('http:') || ['localhost', '127.0.0.1'].includes(new URL(url).hostname)) return 'granted';
-  for (const name of ['local-network', 'local-network-access']) {
+  const isLoopback = (/** @type {string} */ host) => ['localhost', '127.0.0.1'].includes(host);
+  // App selbst von diesem Rechner geladen (Entwicklung): keine Erlaubnis nötig
+  if (!url.startsWith('http:') || isLoopback(location.hostname)) return 'granted';
+  // Server auf demselben PC hat eine eigene Erlaubnis; ältere Fassungen kennen nur die gemeinsame
+  for (const name of [isLoopback(new URL(url).hostname) ? 'loopback-network' : 'local-network', 'local-network-access']) {
     try { return /** @type {any} */ ((await navigator.permissions.query(/** @type {any} */ ({ name }))).state); } catch { /* Name unbekannt */ }
   }
   return 'granted';

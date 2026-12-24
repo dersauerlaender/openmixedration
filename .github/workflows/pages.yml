@@ -39,6 +39,10 @@ jobs:
           mkdir _site
           cp -r index.html manifest.webmanifest sw.js version.json icons src _site/
           touch _site/.nojekyll
+          # Vermittlungsserver zum Herunterladen in der App
+          mkdir -p _site/server pack
+          cp -r server pack/openmixedration-server
+          (cd pack && zip -qr ../_site/server/openmixedration-server.zip openmixedration-server)
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

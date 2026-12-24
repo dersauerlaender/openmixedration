@@ -41,6 +41,16 @@ export function renderRelayCard(info) {
         <button class="primary big" data-action="relay-setup" data-mode="create">Neu einrichten</button>
       </div>
       <p class="muted small help-text">„Neu einrichten“ auf dem ersten Gerät. Es zeigt danach einen Betriebscode. Mit ihm verbindest du die weiteren Geräte.</p>
+      <details class="small">
+        <summary>Noch kein Server? So wird ein Windows-PC dazu</summary>
+        <ol>
+          <li>Diese App am PC öffnen, z. B. am Stall-PC, und hier herunterladen.</li>
+          <li>Rechtsklick auf die ZIP-Datei → „Alle extrahieren“, dann im neuen Ordner „start-windows.bat“ öffnen. Warnt Windows vor einer unbekannten App: „Weitere Informationen“ → „Trotzdem ausführen“.</li>
+          <li>Fehlt PHP, bietet das Fenster die Installation an. Fragt die Firewall, nur „Private Netzwerke“ erlauben.</li>
+          <li>Das Fenster zeigt Adresse und Einladungscode. Es muss offen bleiben und der PC an sein.</li>
+        </ol>
+        <a class="button secondary big" href="server/openmixedration-server.zip" download>Server herunterladen</a>
+      </details>
     </section>`;
   }
   const extra = [

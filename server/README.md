@@ -7,9 +7,12 @@ Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster
 
 ## Testserver auf dem Windows-PC
 
-1. Den Ordner `server` auf den PC kopieren.
+1. Am PC in der App unter Einstellungen → Automatischer Abgleich „Server herunterladen“ und die ZIP-Datei entpacken.
 2. `start-windows.bat` doppelklicken. Fehlt PHP, bietet das Fenster die Installation an.
 3. Das Fenster zeigt Einladungscode und Adresse im WLAN. Im Browser geöffnet antwortet sie mit `openmixedration-relay`.
+
+Im Router dem PC am besten eine feste IP-Adresse geben, sonst kann sich die Adresse ändern. Für eine neuere Fassung die Dateien
+überschreiben; `config.php` und `data/` bleiben.
 
 Läuft nur, solange das Fenster offen und der PC wach ist, und nur im eigenen WLAN. Keine Portfreigabe im Router einrichten: Die Verbindung
 ist hier nicht per https gesichert. Daten liegen in `data/`.

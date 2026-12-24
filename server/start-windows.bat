@@ -4,18 +4,26 @@ setlocal
 cd /d "%~dp0"
 set "PORT=8787"
 
+if not exist relay.php (
+  echo Bitte die ZIP-Datei zuerst entpacken: Rechtsklick auf die ZIP-Datei, "Alle extrahieren".
+  echo Danach start-windows.bat im neuen Ordner oeffnen.
+  goto end
+)
+
 call :find
 if not defined PHPDIR (
   echo PHP ist auf diesem PC noch nicht vorhanden.
+  where winget >nul 2>nul
+  if errorlevel 1 goto manual
   echo Es wird jetzt ueber den Windows-Paketmanager winget installiert, wenn du zustimmst.
   choice /c JN /m "PHP installieren"
   if errorlevel 2 goto end
-  winget install --id PHP.PHP.8.4 --exact
+  winget install --id PHP.PHP.8.4 --exact %OMR_WINGET_ARGS%
   call :find
 )
 if not defined PHPDIR (
-  echo PHP wurde nicht gefunden. Bitte das Fenster schliessen und noch einmal starten.
-  goto end
+  echo Die Installation hat nicht geklappt.
+  goto manual
 )
 set "PHP="%PHPDIR%php.exe" -n -d extension_dir="%PHPDIR%ext" -d extension=pdo_sqlite"
 
@@ -30,6 +38,13 @@ echo Fragt die Windows-Firewall nach, nur "Private Netzwerke" erlauben.
 echo Dieses Fenster offen lassen. Schliessen beendet den Server.
 echo.
 %PHP% -S 0.0.0.0:%PORT% relay.php
+
+:manual
+echo.
+echo PHP von Hand einrichten:
+echo   1. https://windows.php.net/download oeffnen, bei PHP 8.4 "x64 Non Thread Safe" als Zip laden
+echo   2. Den Inhalt der Zip-Datei in einen Ordner "php" neben dieser Datei entpacken
+echo   3. start-windows.bat noch einmal oeffnen
 
 :end
 echo.

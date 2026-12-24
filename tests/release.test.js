@@ -56,3 +56,13 @@ test('Versionshinweise: Eintrag für die aktuelle Version, neueste zuerst', asyn
   const num = (v) => v.split('.').map(Number).reduce((s, x) => s * 1000 + x, 0);
   for (let i = 1; i < CHANGELOG.length; i++) assert.ok(num(CHANGELOG[i - 1].version) > num(CHANGELOG[i].version), 'Reihenfolge');
 });
+
+test('Server zum Herunterladen: wird bei der Auslieferung gepackt, in der App verlinkt und nicht zwischengespeichert', async () => {
+  const zip = 'server/openmixedration-server.zip';
+  assert.ok(read('.github/workflows/pages.yml').includes(`../_site/${zip}`));
+  assert.ok(read('src/app/relay-view.js').includes(`href="${zip}"`));
+  assert.ok(!shell.includes(zip));
+  assert.match(sw, /startsWith\(`\$\{scope\}server\/`\)\) return;/);
+  for (const f of ['relay.php', 'setup-local.php', 'start-windows.bat', 'README.md']) assert.ok(existsSync(new URL(`../server/${f}`, import.meta.url)), f);
+  assert.ok(!/[^\r]\n/.test(read('server/start-windows.bat')), 'start-windows.bat braucht Windows-Zeilenenden');
+});

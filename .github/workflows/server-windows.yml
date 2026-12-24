@@ -1,0 +1,42 @@
+name: Server unter Windows
+
+# Startet server/start-windows.bat wie auf einem PC ohne PHP: installieren, einrichten, antworten
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        env:
+          OMR_WINGET_ARGS: --accept-source-agreements --accept-package-agreements --disable-interactivity
+        run: |
+          # vorinstalliertes PHP des Testrechners ausblenden
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'php.exe')) }) -join ';'
+          Copy-Item server "$env:RUNNER_TEMP/Mein Server" -Recurse
+          Set-Location "$env:RUNNER_TEMP/Mein Server"
+          Set-Content in.txt "J`r`n"
+          $p = Start-Process cmd -ArgumentList '/c', 'start-windows.bat' -RedirectStandardInput in.txt -RedirectStandardOutput out.txt -RedirectStandardError err.txt -PassThru -NoNewWindow
+          $answer = $null
+          for ($i = 0; $i -lt 300 -and -not $answer; $i++) { Start-Sleep 2; try { $answer = Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch {}; if ($p.HasExited) { break } }
+          Get-Content out.txt | Select-String -NotMatch 'Einladungscode'; Get-Content err.txt
+          if ($answer.service -ne 'openmixedration-relay') { throw 'Server antwortet nicht' }
+          $invite = (Select-String -Path out.txt -Pattern 'Einladungscode: (\S+)').Matches[0].Groups[1].Value
+          $access = @{ farmId = 'a' * 32; deviceId = 'x'; deviceKey = 'c' * 64 }
+          $call = { param($b) Invoke-RestMethod http://127.0.0.1:8787/ -Method Post -Body (($access + $b) | ConvertTo-Json -Depth 4) }
+          & $call @{ action = 'create'; invite = $invite; joinKey = 'b' * 64 } | Out-Host
+          $sent = & $call @{ action = 'send'; packet = @{ id = 'p1'; v = 1; data = 'QUJD' } }
+          $got = & $call @{ action = 'fetch'; after = 0 }
+          if ($sent.seq -ne 1 -or $got.packets[0].data -ne 'QUJD') { throw 'Pakete kommen nicht an' }
+          if (-not (Select-String -Path out.txt -Pattern 'http://\d+\.\d+\.\d+\.\d+:8787')) { throw 'Adresse fehlt' }
+          taskkill /T /F /PID $p.Id | Out-Null
+          exit 0
