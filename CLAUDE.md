@@ -24,6 +24,7 @@ src/app/       Oberfläche und Speicher (IndexedDB)
   runtime.js   gemeinsamer Zustand, update(), Navigation, Ereignisse speichern
   *-actions.js Aktionen je Bereich; importieren aus runtime.js, nie aus main.js
   *-view.js    reine Darstellung (HTML aus Daten)
+server/        Vermittlungsserver für den Abgleich: eine PHP-Datei ohne Abhängigkeiten, nicht Teil der App
 tests/ tools/ docs/
 ```
 

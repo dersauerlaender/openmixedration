@@ -1,0 +1,41 @@
+# Vermittlungsserver
+
+Gibt verschlüsselte Pakete zwischen den Geräten eines Betriebs weiter. Er kann die Inhalte nicht lesen. Sichtbar sind für den Betreiber
+Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster auch IP-Adressen. Regeln: `docs/konzept.md`.
+
+**Braucht:** PHP ab 8.1 mit PDO und MySQL/MariaDB oder SQLite.
+
+## Testserver auf dem Windows-PC
+
+1. Den Ordner `server` auf den PC kopieren.
+2. `start-windows.bat` doppelklicken. Fehlt PHP, bietet das Fenster die Installation an.
+3. Das Fenster zeigt Einladungscode und Adresse im WLAN. Im Browser geöffnet antwortet sie mit `openmixedration-relay`.
+
+Läuft nur, solange das Fenster offen und der PC wach ist, und nur im eigenen WLAN. Keine Portfreigabe im Router einrichten: Die Verbindung
+ist hier nicht per https gesichert. Daten liegen in `data/`.
+
+Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.php`.
+
+## Webhosting
+
+1. MySQL-Datenbank anlegen, `config.example.php` als `config.php` kopieren und ausfüllen.
+2. `relay.php`, `config.php` und `.htaccess` in einen Ordner hochladen, der nur per **https** erreichbar ist. Tabellen entstehen von selbst.
+3. Prüfen: Die Adresse von `relay.php` antwortet mit `openmixedration-relay`, `config.php` ist gesperrt.
+
+**Nach dem Wiederherstellen einer Datenbank-Sicherung** in `config.php` die `generation` um 1 erhöhen. Dann schicken die Geräte alles, was fehlt.
+
+## Schnittstelle
+
+`POST` mit JSON, Antwort JSON mit `serverTime`. Fehler: `{ error, message }` mit passendem Status.
+
+| action | Felder | Antwort |
+| --- | --- | --- |
+| `create` | `invite`, `farmId`, `joinKey`, `deviceId`, `deviceKey` | `logId` |
+| `join` | `farmId`, `joinKey`, `deviceId`, `deviceKey` | `logId` |
+| `fetch` | Zugang, `after` | `logId`, `lastSeq`, `packets`, `more` |
+| `send` | Zugang, `packet` (`id`, `v`, `data`) | `logId`, `seq` |
+| `leave` | Zugang | `ok` |
+| `delete` | Zugang, `joinKey` | `ok` |
+
+Zugang = `farmId`, `deviceId`, `deviceKey`. Den Geräteschlüssel (32 Bytes, hex) erzeugt das Gerät selbst; gespeichert wird nur sein Hash.
+Tests: `tests/relay-server.test.js` (mit SQLite; andere Datenbank über `OMR_TEST_DSN`).

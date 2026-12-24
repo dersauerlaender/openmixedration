@@ -1,0 +1,3 @@
+<FilesMatch "^(config.*\.php|.*\.(sqlite.*|bat|ps1|md))$">
+  Require all denied
+</FilesMatch>

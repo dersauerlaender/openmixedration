@@ -959,9 +959,10 @@ Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früh
 Ein offenes Formular speichert nur die Felder, die sich gegenüber dem Stand beim Öffnen geändert haben. Was der Abgleich
 inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeldet (Stand 24.12.2026).
 
-**Automatischer Abgleich über einen Vermittlungsserver** (Stand 24.12.2026, Rechenkern fertig, in der App noch nicht einstellbar;
-`src/core/relay.js`, `src/core/relaycode.js`):
+**Automatischer Abgleich über einen Vermittlungsserver** (Stand 24.12.2026, Rechenkern und Server fertig, in der App noch nicht
+einstellbar; `src/core/relay.js`, `src/core/relaycode.js`, `server/`):
 - Der Server gibt verschlüsselte Pakete weiter, nummeriert sie fortlaufend und kann nichts lesen. Ab Werk aus.
+- Jedes Gerät meldet sich mit eigenem Zugang an, das erste gilt als Besitzergerät. Neue Betriebe nur mit Einladungscode.
 - **Betriebscode:** 28 Zeichen in Vierergruppen (128 Bit Zufall, zwei Prüfzeichen). Alle Schlüssel werden daraus abgeleitet. Ohne Code und
   ohne verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar; die Sicherung als Datei bleibt Pflicht.
 - **Ablauf:** erst holen und speichern, dann merken, dann eigene neue Einträge senden. Nach einem Abbruch fehlt nichts und nichts ist doppelt.

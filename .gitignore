@@ -5,3 +5,7 @@ _site/
 # Betriebsdaten und Sicherungen gehören nie ins Repository
 *.omr.json
 backups/
+# Zugangsdaten und Datenbank des Servers
+server/config.php
+server/data/
+server/php/
