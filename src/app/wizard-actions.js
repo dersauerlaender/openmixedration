@@ -1,14 +1,16 @@
-// Ablauf der Eingabehilfen „Charge einlagern“ (die für Rationen hat mit ration-actions.js einen eigenen): Schritt weiter,
+// Ablauf der Eingabehilfen „Charge einlagern“ und „Silomaße“ (die für Rationen hat mit ration-actions.js einen eigenen): Schritt weiter,
 // von der Prüfseite ändern, Wechsel zur Maske und zurück. Jeder Schritt ist eine Ansicht, alle zeigen denselben Entwurf.
 
 import { BATCH_STEPS } from './batch-wizard.js';
 import { afterPop, goBack, goBackTimes, isWizardView, openView, state, update, wizardDepth } from './runtime.js';
 import { localKey, RATION_AS_FORM } from './settings.js';
-import { batchDraftProblems } from './stock-actions.js';
+import { SILO_STEPS } from './silo-wizard.js';
+import { batchDraftProblems, siloDimsProblems, siloDimsView } from './stock-actions.js';
 
 /** @type {Record<string, {steps:string[], problems:(v:any) => {section:string, text:string}[], prefKey:string}>} */
 const WIZARDS = {
   'batch-new': { steps: BATCH_STEPS, problems: (v) => batchDraftProblems(v.draft), prefKey: 'batchAsForm' },
+  'silo-dims': { steps: SILO_STEPS, problems: siloDimsProblems, prefKey: 'siloAsForm' },
 };
 
 /** Dieses Gerät nimmt lieber die Maske; ohne eigene Wahl gilt die bei Rationen @param {string} kind */
@@ -23,6 +25,12 @@ function setPrefersForm(kind, on) {
 /** Neue Eingabe öffnen: Eingabehilfe, oder die Maske, wenn dieses Gerät sie bevorzugt @param {any} v Ansicht ohne Schritt */
 export function openWithWizard(v) {
   openView(prefersForm(v.kind) ? v : { ...v, step: WIZARDS[v.kind].steps[0] });
+}
+
+/** Silomaße: die ersten mit der Eingabehilfe, bestehende immer in der Maske @param {string} storageId */
+export function startSiloDims(storageId) {
+  const v = siloDimsView(storageId);
+  update(() => { if (v.isNew) openWithWizard(v); else openView(v); });
 }
 
 /** Weiter: nur den gezeigten Schritt prüfen */

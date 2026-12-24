@@ -56,21 +56,15 @@ function field(bind, label, value, unit, type = 'number') {
   return `<label class="input"><span class="label">${esc(label)}</span><span class="with-unit"><input data-bind="${bind}" data-type="${type}" type="text" inputmode="decimal" value="${num(shown)}"> ${unit}</span></label>`;
 }
 
-/**
- * Formular „Silomaße“ des Silostocks: Querschnitt (Grafiken), Bemaßungsskizze, Länge, Höhenprofil, Anschnittseite, Dichte
- * @param {any} draft Entwurf {date, geometry} @param {{storageName:string, sections:readonly string[], prompt:boolean, problems:string[], hasCurrent:boolean}} info
- */
-export function renderSiloDims(draft, info) {
-  const g = draft.geometry;
+const seg = (/** @type {string} */ action, /** @type {string} */ value, /** @type {boolean} */ on, /** @type {string} */ label) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
+/** Schlauch und „Fläche direkt“ haben kein Höhenprofil @param {any} g */
+export const hasHeights = (g) => (g.section ?? 'chamber') !== 'bag' && g.section !== 'area';
+/** @param {string} section */
+export const sectionLabel = (section) => SECTION_LABELS[section]?.label ?? '';
+
+/** Querschnitt wählen und seine Maße @param {any} g @param {readonly string[]} sections passend zur Lagerart */
+export function siloShapeFields(g, sections) {
   const section = g.section ?? 'chamber';
-  const points = g.mode === 'points';
-  const profile = section !== 'bag' && section !== 'area';
-  const rows = (g.heights ?? []).map((/** @type {any} */ h, /** @type {number} */ i) => `<div class="silo-row">
-      ${points ? field(`geometry.heights.${i}.atM`, 'bei', h.atM, 'm') : `${field(`geometry.heights.${i}.fromM`, 'von', h.fromM, 'm')}${field(`geometry.heights.${i}.toM`, 'bis', h.toM, 'm')}`}
-      ${field(`geometry.heights.${i}.heightM`, 'Höhe', h.heightM, 'm')}
-      ${g.heights.length > 1 ? `<button class="icon" data-action="silo-remove-height" data-index="${i}" aria-label="Höhe entfernen">✕</button>` : ''}
-    </div>`).join('');
-  const seg = (/** @type {string} */ action, /** @type {string} */ value, /** @type {boolean} */ on, /** @type {string} */ label) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
   const shape = section === 'bag' ? `<div class="two">${field('geometry.diameterM', 'Nenndurchmesser', g.diameterM, 'm')}${field('geometry.bagHeightM', 'Höhe liegend (optional)', g.bagHeightM, 'm')}</div>
       <p class="muted small help-text">Ohne Höhe rechnet die App mit einem runden Schlauch, mit Höhe mit einer Ellipse gleichen Umfangs.</p>`
     : section === 'area' ? field('geometry.areaM2', 'Querschnittsfläche', g.areaM2, 'm²')
@@ -78,23 +72,50 @@ export function renderSiloDims(draft, info) {
         ${section === 'overfilled' ? field('geometry.wallHeightM', 'Wandhöhe', g.wallHeightM, 'm') : ''}
         ${field('geometry.crownM', 'Wölbung oben (optional)', g.crownM, 'cm', 'cm')}
         <p class="muted small help-text">Die Höhe wird an der Wand bzw. an der Schulter gemessen, die Wölbung kommt obendrauf.</p>`;
+  return `${sections.length > 1 ? `<div class="input"><span class="label">Querschnitt</span>${sectionPicker(sections, section)}</div>` : ''}
+      ${sectionSvg(section, true)}
+      ${shape}`;
+}
+
+/** Länge und Höhenprofil @param {any} g */
+export function siloLengthFields(g) {
+  const points = g.mode === 'points';
+  const rows = (g.heights ?? []).map((/** @type {any} */ h, /** @type {number} */ i) => `<div class="silo-row">
+      ${points ? field(`geometry.heights.${i}.atM`, 'bei', h.atM, 'm') : `${field(`geometry.heights.${i}.fromM`, 'von', h.fromM, 'm')}${field(`geometry.heights.${i}.toM`, 'bis', h.toM, 'm')}`}
+      ${field(`geometry.heights.${i}.heightM`, 'Höhe', h.heightM, 'm')}
+      ${g.heights.length > 1 ? `<button class="icon" data-action="silo-remove-height" data-index="${i}" aria-label="Höhe entfernen">✕</button>` : ''}
+    </div>`).join('');
+  return `      <label class="input"><span class="label">Länge</span><span class="with-unit"><input data-bind="geometry.lengthM" data-type="number" type="text" inputmode="decimal" value="${num(g.lengthM)}"> m</span></label>
+      ${hasHeights(g) ? `<div class="input"><span class="label">Höhen entlang der Länge</span><div class="segmented">${seg('silo-height-mode', 'sections', !points, 'Abschnitte')}${seg('silo-height-mode', 'points', points, 'Messpunkte')}</div></div>
+      <p class="muted small">${points ? 'Höhe an einzelnen Stellen; dazwischen wird linear gerechnet, vor dem ersten und nach dem letzten Punkt gleichbleibend.' : 'Von–bis in m ab dem Siloanfang; die Höhe gilt im Abschnitt als Mittelwert. Die Abschnitte decken das Silo lückenlos von 0 m bis zur Länge ab.'}</p>
+      ${rows}
+      <button class="secondary" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>` : ''}`;
+}
+
+/** Anschnittseite, Lagerdichte und Datum @param {any} draft */
+export function siloCutFields(draft) {
+  const g = draft.geometry;
+  return `      <div class="input"><span class="label">Angeschnitten wird</span><div class="segmented">${seg('silo-face', 'start', g.faceAt !== 'end', 'am Anfang (0 m)')}${seg('silo-face', 'end', g.faceAt === 'end', 'am Ende')}</div></div>
+      <label class="input"><span class="label">Lagerdichte (optional)</span><span class="with-unit"><input data-bind="geometry.densityKgDmPerM3" data-type="number" type="text" inputmode="decimal" value="${num(g.densityKgDmPerM3)}"> kg TM/m³</span></label>
+      <p class="muted small help-text">Leer: aus der eingelagerten Menge ÷ Volumen des ganzen Silos. Das stimmt nur, wenn das Silo voll eingelagert wurde; sonst die Dichte eintragen.</p>
+      <label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>`;
+}
+
+/**
+ * Formular „Silomaße“ des Silostocks: Querschnitt (Grafiken), Bemaßungsskizze, Länge, Höhenprofil, Anschnittseite, Dichte
+ * @param {any} draft Entwurf {date, geometry} @param {{storageName:string, sections:readonly string[], prompt:boolean, problems:string[], canWizard?:boolean}} info `canWizard`: erste Maße, geht auch Schritt für Schritt
+ */
+export function renderSiloDims(draft, info) {
+  const g = draft.geometry;
   return `<section class="card">
     <h2>Silomaße · ${esc(info.storageName)}</h2>
     ${info.prompt ? '<p class="message">Neu eingelagert: Ist das Silo jetzt länger oder höher? Dann hier die Maße anpassen.</p>' : '<p class="muted small">Die Maße gelten für alles, was jetzt im Silo liegt, und laufen aus, wenn es leer ist.</p>'}
     ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+    ${info.canWizard ? '<button class="link" data-action="form-as-wizard">Schritt für Schritt eintragen</button>' : ''}
     <div class="form silo-geometry">
-      ${info.sections.length > 1 ? `<div class="input"><span class="label">Querschnitt</span>${sectionPicker(info.sections, section)}</div>` : ''}
-      ${sectionSvg(section, true)}
-      ${shape}
-      <label class="input"><span class="label">Länge</span><span class="with-unit"><input data-bind="geometry.lengthM" data-type="number" type="text" inputmode="decimal" value="${num(g.lengthM)}"> m</span></label>
-      ${profile ? `<div class="input"><span class="label">Höhen entlang der Länge</span><div class="segmented">${seg('silo-height-mode', 'sections', !points, 'Abschnitte')}${seg('silo-height-mode', 'points', points, 'Messpunkte')}</div></div>
-      <p class="muted small">${points ? 'Höhe an einzelnen Stellen; dazwischen wird linear gerechnet, vor dem ersten und nach dem letzten Punkt gleichbleibend.' : 'Von–bis in m ab dem Siloanfang; die Höhe gilt im Abschnitt als Mittelwert. Die Abschnitte decken das Silo lückenlos von 0 m bis zur Länge ab.'}</p>
-      ${rows}
-      <button class="secondary" data-action="silo-add-height">＋ ${points ? 'Messpunkt' : 'Abschnitt'}</button>` : ''}
-      <div class="input"><span class="label">Angeschnitten wird</span><div class="segmented">${seg('silo-face', 'start', g.faceAt !== 'end', 'am Anfang (0 m)')}${seg('silo-face', 'end', g.faceAt === 'end', 'am Ende')}</div></div>
-      <label class="input"><span class="label">Lagerdichte (optional)</span><span class="with-unit"><input data-bind="geometry.densityKgDmPerM3" data-type="number" type="text" inputmode="decimal" value="${num(g.densityKgDmPerM3)}"> kg TM/m³</span></label>
-      <p class="muted small help-text">Leer: aus der eingelagerten Menge ÷ Volumen des ganzen Silos. Das stimmt nur, wenn das Silo voll eingelagert wurde; sonst die Dichte eintragen.</p>
-      <label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>
+      ${siloShapeFields(g, info.sections)}
+${siloLengthFields(g)}
+${siloCutFields(draft)}
       <p class="muted small" id="silo-dims-result"></p>
     </div>
     ${actionBar({ ok: 'Maße speichern', okAction: 'save-silo-dims', cancel: info.prompt ? 'Unverändert lassen' : 'Abbrechen' })}

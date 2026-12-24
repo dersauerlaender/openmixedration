@@ -198,8 +198,9 @@ import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, stationFeedIds, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
 import { renderBatchWizard } from './batch-wizard.js';
-import { formAsWizard, nextWizard, openWithWizard, openWizardStep, wizardAsForm } from './wizard-actions.js';
-import { consumptionItems, batchMixesWith, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { renderSiloWizard } from './silo-wizard.js';
+import { formAsWizard, nextWizard, startSiloDims, openWithWizard, openWizardStep, wizardAsForm } from './wizard-actions.js';
+import { consumptionItems, batchMixesWith, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1374,7 +1375,7 @@ function handle(el) {
       const draft = structuredClone(st);
       openView({ kind: 'storage', id: st.id, draft, problems: [] });
     });
-    case 'silo-dims': return openSiloDims(el.dataset.id ?? '');
+    case 'silo-dims': return startSiloDims(el.dataset.id ?? '');
     case 'silo-section': return setSiloSection(el.dataset.value ?? '');
     case 'save-silo-dims': return saveSiloDims();
     case 'silo-add-height': return update(() => {
@@ -2443,7 +2444,8 @@ function renderView() {
   }
   if (v?.kind === 'silo-dims') {
     const st = /** @type {any} */ (state.master.storage[v.id]);
-    return renderSiloDims(v.draft, { storageName: st.name, sections: sectionsForKind(st.kind), prompt: !!v.prompt, problems: v.problems, hasCurrent: false });
+    const info = { storageName: st.name, sections: sectionsForKind(st.kind), problems: v.problems };
+    return v.step ? renderSiloWizard(v.draft, { ...info, step: v.step, fromReview: v.fromReview, volumeM3: siloDimsVolume(v) }) : renderSiloDims(v.draft, { ...info, prompt: !!v.prompt, canWizard: !!v.isNew });
   }
   if (v?.kind === 'trough') {
     return renderTroughQuestion(v.draft, { groupName: state.master.feedGroup[v.groupId ?? '']?.name ?? '', previousAt: v.question.previousAt, fedFmKg: v.question.fedFmKg, leftLastTime: v.question.leftLastTime,

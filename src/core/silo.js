@@ -102,44 +102,54 @@ export function siloVolume(g, fromM = 0, toM = g.lengthM) {
   return volume;
 }
 
-/** Prüft die Maße. Leere Liste = in Ordnung. @param {any} g */
-export function validateSiloGeometry(g) {
+/** @typedef {'shape'|'length'|'cut'} SiloSection Abschnitt der Eingabe, zu dem eine Meldung gehört: Querschnitt, Länge und Höhen, Anschnitt und Dichte */
+
+/**
+ * Prüft die Maße, je Meldung mit dem Abschnitt, in dem man sie behebt. Leere Liste = in Ordnung.
+ * @param {any} g @returns {{section:SiloSection, text:string}[]}
+ */
+export function siloGeometryProblems(g) {
+  /** @type {{section:SiloSection, text:string}[]} */
   const problems = [];
-  if (!(g.lengthM > 0)) problems.push('Bitte die Länge des Silos in m eingeben.');
+  const add = (/** @type {SiloSection} */ section, /** @type {string} */ text) => { problems.push({ section, text }); };
+  if (!(g.lengthM > 0)) add('length', 'Bitte die Länge des Silos in m eingeben.');
   const section = g.section ?? 'chamber';
-  if (!SILO_SECTIONS.includes(section)) { problems.push('Bitte einen Querschnitt wählen.'); return problems; }
+  if (!SILO_SECTIONS.includes(section)) { add('shape', 'Bitte einen Querschnitt wählen.'); return problems; }
   if (section === 'bag') {
-    if (!(g.diameterM > 0)) problems.push('Bitte den Durchmesser des Schlauchs in m eingeben.');
-    if (g.bagHeightM !== undefined && !(g.bagHeightM > 0 && g.bagHeightM <= g.diameterM)) problems.push('Die Höhe des Schlauchs muss größer als 0 und höchstens so groß wie der Durchmesser sein.');
+    if (!(g.diameterM > 0)) add('shape', 'Bitte den Durchmesser des Schlauchs in m eingeben.');
+    if (g.bagHeightM !== undefined && !(g.bagHeightM > 0 && g.bagHeightM <= g.diameterM)) add('shape', 'Die Höhe des Schlauchs muss größer als 0 und höchstens so groß wie der Durchmesser sein.');
     return problems;
   }
   if (section === 'area') {
-    if (!(g.areaM2 > 0)) problems.push('Bitte die Querschnittsfläche in m² eingeben.');
+    if (!(g.areaM2 > 0)) add('shape', 'Bitte die Querschnittsfläche in m² eingeben.');
     return problems;
   }
-  if (!(g.widthM > 0)) problems.push(section === 'chamber' ? 'Bitte die Breite des Silos in m eingeben.' : 'Bitte die Breite unten in m eingeben.');
-  if (section !== 'chamber' && !(g.topWidthM > 0 && g.topWidthM <= g.widthM)) problems.push('Die Breite oben muss größer als 0 und höchstens so groß wie die Breite unten sein.');
-  if (section === 'overfilled' && !(g.wallHeightM > 0)) problems.push('Bitte die Wandhöhe in m eingeben.');
-  if (g.crownM !== undefined && !(g.crownM >= 0)) problems.push('Die Wölbung darf nicht negativ sein.');
+  if (!(g.widthM > 0)) add('shape', section === 'chamber' ? 'Bitte die Breite des Silos in m eingeben.' : 'Bitte die Breite unten in m eingeben.');
+  if (section !== 'chamber' && !(g.topWidthM > 0 && g.topWidthM <= g.widthM)) add('shape', 'Die Breite oben muss größer als 0 und höchstens so groß wie die Breite unten sein.');
+  if (section === 'overfilled' && !(g.wallHeightM > 0)) add('shape', 'Bitte die Wandhöhe in m eingeben.');
+  if (g.crownM !== undefined && !(g.crownM >= 0)) add('shape', 'Die Wölbung darf nicht negativ sein.');
   const hs = g.heights ?? [];
-  if (!hs.length) { problems.push('Bitte mindestens eine Höhe eingeben.'); return problems; }
-  if (hs.some((/** @type {any} */ h) => !(h.heightM > 0))) problems.push('Jede Höhe muss größer als 0 m sein.');
+  if (!hs.length) { add('length', 'Bitte mindestens eine Höhe eingeben.'); return problems; }
+  if (hs.some((/** @type {any} */ h) => !(h.heightM > 0))) add('length', 'Jede Höhe muss größer als 0 m sein.');
   const sections = hs.filter(isSection);
-  if (sections.length && sections.length !== hs.length) { problems.push('Bitte entweder Abschnitte oder Messpunkte verwenden, nicht beides.'); return problems; }
+  if (sections.length && sections.length !== hs.length) { add('length', 'Bitte entweder Abschnitte oder Messpunkte verwenden, nicht beides.'); return problems; }
   if (sections.length) {
     const s = [...sections].sort((a, b) => a.fromM - b.fromM);
     let at = 0;
     for (const x of s) {
-      if (!(x.toM > x.fromM)) { problems.push('Ein Abschnitt muss bei „bis“ weiter sein als bei „von“.'); break; }
-      if (Math.abs(x.fromM - at) > 0.01) { problems.push('Die Abschnitte müssen das Silo lückenlos von 0 m bis zur Länge abdecken.'); break; }
+      if (!(x.toM > x.fromM)) { add('length', 'Ein Abschnitt muss bei „bis“ weiter sein als bei „von“.'); break; }
+      if (Math.abs(x.fromM - at) > 0.01) { add('length', 'Die Abschnitte müssen das Silo lückenlos von 0 m bis zur Länge abdecken.'); break; }
       at = x.toM;
     }
-    if (!problems.length && Math.abs(at - g.lengthM) > 0.01) problems.push('Die Abschnitte müssen das Silo lückenlos von 0 m bis zur Länge abdecken.');
+    if (!problems.length && Math.abs(at - g.lengthM) > 0.01) add('length', 'Die Abschnitte müssen das Silo lückenlos von 0 m bis zur Länge abdecken.');
   } else if (hs.some((/** @type {any} */ h) => !(h.atM >= 0 && h.atM <= g.lengthM))) {
-    problems.push('Messpunkte müssen innerhalb der Silolänge liegen.');
+    add('length', 'Messpunkte müssen innerhalb der Silolänge liegen.');
   }
   return problems;
 }
+
+/** Meldungen ohne Abschnitt, siehe siloGeometryProblems @param {any} g @returns {string[]} */
+export const validateSiloGeometry = (g) => siloGeometryProblems(g).map((p) => p.text);
 
 /**
  * Restmenge aus der gemessenen Restlänge (vom Anschnitt bis zum Siloende). Dichte in kg TM/m³: aus dem Verbrauch

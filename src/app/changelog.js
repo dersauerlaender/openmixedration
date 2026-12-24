@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.113.0', date: '2026-12-24', items: [
+    'Neu: Eingabehilfe für „Silomaße eintragen“. Sie führt durch Querschnitt, Länge und Höhe, Anschnitt und Dichte und zeigt am Ende das Volumen zur Kontrolle. Bestehende Maße änderst du wie bisher in der Maske.',
+  ] },
   { version: '0.112.2', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: „Schlüssel anzeigen“ blendet die beiden Schlüssel ein, damit du sie kopieren und auf einem anderen Gerät eintragen kannst. Sonst bleiben sie verdeckt.',
   ] },

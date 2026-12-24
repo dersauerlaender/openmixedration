@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, siloGeometryProblems, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -280,7 +280,14 @@ function siloDimsDraft(storageId) {
 
 /** Silomaße des Lagerorts öffnen @param {string} storageId @param {{prompt?:boolean}} [opts] */
 export function openSiloDims(storageId, { prompt = false } = {}) {
-  update(() => openView({ kind: 'silo-dims', id: storageId, draft: siloDimsDraft(storageId), prompt, problems: [] }));
+  update(() => openView(siloDimsView(storageId, prompt)));
+}
+
+/** Ansicht der Silomaße; `isNew`: noch keine Maße für das, was jetzt im Silo liegt @param {string} storageId @param {boolean} [prompt] @returns {any} */
+export function siloDimsView(storageId, prompt = false) {
+  const st = /** @type {any} */ (state.master.storage[storageId]);
+  const isNew = !currentSiloGeometry({ events: state.events, stock: currentStock(), storage: st })?.geometry;
+  return { kind: 'silo-dims', id: storageId, draft: siloDimsDraft(storageId), prompt, isNew, problems: [] };
 }
 
 /** Querschnitt wechseln @param {string} section */
@@ -293,7 +300,16 @@ export function setSiloSection(section) {
 /** Volumen der eingegebenen Maße zur Kontrolle @param {any} v */
 export function siloDimsVolume(v) {
   const g = cleanSiloGeometry(v.draft.geometry);
-  return validateSiloGeometry(g).length ? null : siloVolume(g);
+  return siloGeometryProblems(g).length ? null : siloVolume(g);
+}
+
+/** Meldungen zum Entwurf der Silomaße mit Abschnitt @param {any} v @returns {{section:string, text:string}[]} */
+export function siloDimsProblems(v) {
+  /** @type {{section:string, text:string}[]} */
+  const problems = siloGeometryProblems(cleanSiloGeometry(v.draft.geometry));
+  if (!siloStock(currentStock(), v.id)) problems.push({ section: 'cut', text: 'Im Lagerort liegt nichts. Die Maße lassen sich eintragen, sobald etwas eingelagert ist.' });
+  if (!v.draft.date || v.draft.date > todayLocal()) problems.push({ section: 'cut', text: 'Das Datum darf nicht in der Zukunft liegen.' });
+  return problems;
 }
 
 /** Silomaße als Ereignis speichern, gültig ab dem Datum */
@@ -301,13 +317,11 @@ export async function saveSiloDims() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'silo-dims') return;
   const geometry = cleanSiloGeometry(v.draft.geometry);
-  const problems = validateSiloGeometry(geometry);
-  if (!siloStock(currentStock(), v.id)) problems.push('Im Lagerort liegt nichts. Die Maße lassen sich eintragen, sobald etwas eingelagert ist.');
-  if (!v.draft.date || v.draft.date > todayLocal()) problems.push('Das Datum darf nicht in der Zukunft liegen.');
+  const problems = siloDimsProblems(v).map((p) => p.text);
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.siloDimensioned, { storageId: v.id, geometry }, occurredOn(v.draft.date));
   state.message = 'Silomaße gespeichert.';
-  goBack();
+  goBackTimes(wizardDepth());
 }
 
 // ---------- Verbrauch ohne Futteraufnahme: Stände ----------

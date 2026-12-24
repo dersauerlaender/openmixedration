@@ -566,7 +566,8 @@ Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis (€/t FM oder €/t TM) un
 
 **Eingabehilfe beim Einlagern** (Stand 24.12.2026): Was und wohin, Menge, Preis und Notiz, Prüfen. Gleicher Entwurf und gleiche
 Prüfungen wie in der Maske, „Weiter“ prüft nur den gezeigten Schritt. „Alles auf einer Seite“ wechselt in die Maske, das Gerät merkt
-sich die Wahl; ohne eigene Wahl gilt die bei Rationen.
+sich die Wahl; ohne eigene Wahl gilt die bei Rationen. Genauso die ersten Silomaße eines Silostocks: Querschnitt, Länge und Höhe,
+Anschnitt und Dichte, Prüfen mit dem Volumen. Bestehende Maße öffnen immer in der Maske.
 
 **Entnahme je Lager** (Stand 28.11.2026): Kommt beim Einlagern ein Futtermittel in ein Lager, in dem schon ein
 anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unter Lagerorte änderbar):
