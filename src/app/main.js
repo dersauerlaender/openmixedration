@@ -1237,6 +1237,7 @@ function handle(el) {
     case 'changelog-seen': return update(() => markChangelogSeen());
     case 'weather-provider': return update(() => { if (state.view?.kind === 'weather') state.view.draft.provider = el.dataset.value; });
     case 'weather-open': return update(() => openView({ kind: 'weather', draft: { provider: 'open-meteo', ...weatherSettings() }, problems: [] }));
+    case 'weather-show-keys': return update(() => { if (state.view?.kind === 'weather') state.view.draft.showKeys = !state.view.draft.showKeys; });
     case 'weather-locate': return locateForWeather();
     case 'weather-test': return testWeather();
     case 'weather-save': return update(saveWeatherSettings);

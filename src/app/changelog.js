@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.112.2', date: '2026-12-24', items: [
+    'Wetter-Hinweise mit eigener Ecowitt-Station: „Schlüssel anzeigen“ blendet die beiden Schlüssel ein, damit du sie kopieren und auf einem anderen Gerät eintragen kannst. Sonst bleiben sie verdeckt.',
+  ] },
   { version: '0.112.1', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: Der Abruf funktioniert wieder. Die Änderung aus 0.111.2 ist zurückgenommen.',
   ] },

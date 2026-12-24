@@ -66,7 +66,10 @@ export function renderWeatherSettings(draft, problems) {
   const seg = (/** @type {string} */ value, /** @type {string} */ label) => `<button data-action="weather-provider" data-value="${value}" class="${draft.provider === value ? 'on' : ''}">${label}</button>`;
   const station = draft.provider === 'ecowitt';
   const text = (/** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ attrs) => `<label class="input"><span class="label">${label}</span><input data-bind="${key}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ${attrs} value="${esc(draft[key] ?? '')}"></label>`;
-  const stationFields = `${text('applicationKey', 'Application Key', 'class="secret"')}${text('apiKey', 'API Key', 'class="secret"')}${text('mac', 'MAC-Adresse der Station', 'placeholder="AA:BB:CC:DD:EE:FF"')}
+  const secret = draft.showKeys ? '' : 'class="secret"';
+  const stationFields = `${text('applicationKey', 'Application Key', secret)}${text('apiKey', 'API Key', secret)}
+    <button class="secondary" data-action="weather-show-keys">${draft.showKeys ? 'Schlüssel verbergen' : '👁 Schlüssel anzeigen'}</button>
+    ${text('mac', 'MAC-Adresse der Station', 'placeholder="AA:BB:CC:DD:EE:FF"')}
     <p class="muted small">Beide Schlüssel legst du auf ecowitt.net in deinem Benutzerprofil an. Die MAC-Adresse steht dort bei der Station.</p>`;
   return `<section class="card form">
     <label class="check"><input type="checkbox" data-bind="enabled" data-type="check" data-rerender ${draft.enabled ? 'checked' : ''}> Wetter-Hinweise einschalten</label>
@@ -85,7 +88,7 @@ export function renderWeatherSettings(draft, problems) {
     <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>`}
     <button class="secondary" data-action="weather-test" ${draft.test?.loading ? 'disabled' : ''}>${draft.test?.loading ? 'Frage ab …' : '🔎 Abfrage testen'}</button>
     ${renderTestResult(draft.test)}
-    <p class="muted small help-text">${station ? 'An Ecowitt gehen nur Schlüssel, MAC-Adresse und Zeitraum. Die Schlüssel bleiben auf diesem Gerät und sind nicht Teil von Sicherung oder Abgleich. Auf einem weiteren Gerät trägst du sie neu ein.' : 'An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.'}</p>` : ''}
+    <p class="muted small help-text">${station ? 'An Ecowitt gehen nur Schlüssel, MAC-Adresse und Zeitraum. Die Schlüssel bleiben auf diesem Gerät und sind nicht Teil von Sicherung oder Abgleich. Für ein weiteres Gerät kannst du sie anzeigen, kopieren und dort eintragen.' : 'An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.'}</p>` : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
     ${actionBar({ ok: 'Speichern', okAction: 'weather-save', cancel: 'Abbrechen' })}
   </section>`;

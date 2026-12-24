@@ -23,3 +23,13 @@ test('Eigene Station: Felder für Schlüssel statt Standort, Karte ohne Schlüss
   assert.match(card, /Eigene Station/);
   assert.doesNotMatch(card, /geheim|NaN/);
 });
+
+test('Eigene Station: Schlüssel verdeckt, erst auf Knopfdruck lesbar', () => {
+  const draft = { enabled: true, provider: 'ecowitt', applicationKey: 'a', apiKey: 'b' };
+  const hidden = renderWeatherSettings(draft, []);
+  assert.equal(hidden.match(/class="secret"/g)?.length, 2);
+  assert.match(hidden, /Schlüssel anzeigen/);
+  const shown = renderWeatherSettings({ ...draft, showKeys: true }, []);
+  assert.doesNotMatch(shown, /class="secret"/);
+  assert.match(shown, /Schlüssel verbergen/);
+});
