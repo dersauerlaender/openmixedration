@@ -3,8 +3,8 @@
 // eigenen Ecowitt-Station deren Schlüssel und MAC-Adresse. Die Schlüssel bleiben auf diesem Gerät (localStorage), sie
 // gehören nicht in Sicherung, Abgleich oder Fehlermeldungen.
 
-import { weatherCheck, weatherRequestUrl, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
-import { fetchWeather } from './weather-fetch.js';
+import { weatherCheck, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
+import { fetchWeatherRange } from './weather-fetch.js';
 import { localKey } from './settings.js';
 import { state, now, currentStock, render, goBack, update } from './runtime.js';
 
@@ -38,7 +38,7 @@ function refresh() {
   const fresh = c && c.key === settingsKey(s) && c.from <= win.since && Date.now() - Date.parse(c.fetchedAt) < (s.provider === 'ecowitt' ? STATION_MAX_AGE_MS : MAX_AGE_MS);
   if (fresh || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
   loading = true;
-  fetchWeather(s.provider, weatherRequestUrl(s, win.since, win.until))
+  fetchWeatherRange(s, win.since, win.until)
     .then((series) => {
       localStorage.setItem(DATA_KEY, JSON.stringify({ fetchedAt: now(), key: settingsKey(s), from: win.since, series }));
     })
@@ -106,7 +106,7 @@ export function testWeather() {
   if (problems.length) return update(() => { v.draft.test = { error: problems.join(' ') }; });
   const to = now();
   update(() => { v.draft.test = { loading: true }; });
-  fetchWeather(s.provider, weatherRequestUrl(s, new Date(Date.parse(to) - 26 * 3600e3).toISOString(), to))
+  fetchWeatherRange(s, new Date(Date.parse(to) - 26 * 3600e3).toISOString(), to)
     .then((series) => {
       const check = weatherCheck(series, now());
       update(() => { v.draft.test = { check, station: s.provider === 'ecowitt' }; });

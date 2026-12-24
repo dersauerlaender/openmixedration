@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.113.4', date: '2026-12-24', items: [
+    'Wetter-Hinweise mit eigener Ecowitt-Station: Auch wenn die letzte Fütterung lange her ist, zählt der Regen der letzten Stunden jetzt mit. „Neuester Messwert“ zeigt beim Testen die richtige Uhrzeit.',
+  ] },
   { version: '0.113.3', date: '2026-12-24', items: [
     'Wetter-Hinweise: Regen und Verdunstung zählen jetzt wirklich seit der letzten Fütterung mit dem Mischwagen. Bisher begann die Zählung auch nach „Futter vorlegen“ neu, der Regen war dann zu niedrig.',
   ] },

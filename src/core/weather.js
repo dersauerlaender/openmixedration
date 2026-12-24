@@ -138,15 +138,45 @@ const ECOWITT_TAIL_MS = 2 * 3600e3; // Nachlauf, falls Ecowitt die Zeiten verset
 /** Ortszeit für Ecowitt: „2026-12-24 08:40:00“ @param {number} ms */
 const berlinTime = (ms) => new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Berlin' }).format(new Date(ms));
 
-/** @param {WeatherSettings} s @param {string} from @param {string} to */
-function ecowittUrl(s, from, to) {
-  const start = Date.parse(from) - ECOWITT_LEAD_MS, end = Date.parse(to) + ECOWITT_TAIL_MS;
-  const days = (end - start) / (24 * 3600e3);
+const ECOWITT_RECENT_MS = 3 * 3600e3;
+
+/** Auflösung nach Länge des Zeitraums @param {string} from @param {string} to @returns {{type:'5min'|'30min'|'4hour', ms:number}} */
+export function ecowittCycle(from, to) {
+  const days = (Date.parse(to) + ECOWITT_TAIL_MS - Date.parse(from) + ECOWITT_LEAD_MS) / (24 * 3600e3);
+  return days <= 1 ? { type: '5min', ms: 5 * 60e3 } : days <= 7 ? { type: '30min', ms: 30 * 60e3 } : { type: '4hour', ms: 4 * 3600e3 };
+}
+
+/** Zweite Abfrage: die letzten Stunden in 5-Minuten-Werten, wenn die erste gröber ist @param {WeatherSettings} s @param {string} from @param {string} to */
+export function ecowittRecentUrl(s, from, to) {
+  if (ecowittCycle(from, to).type === '5min') return null;
+  return ecowittUrl(s, Date.parse(to) - ECOWITT_RECENT_MS, to, '5min');
+}
+
+/**
+ * Grobe und feine Werte zu einer Antwort verbinden. Ecowitt beschriftet grobe Abschnitte mit ihrer Anfangszeit, der
+ * Zählerstand gilt aber für das Ende (mit Stationsdaten vom 24.12.2026 geprüft); die Zeiten werden deshalb verschoben.
+ * Ab dem ersten feinen Wert gelten nur noch die feinen.
+ * @param {any} coarse @param {any} fine Antwort oder null @param {number} cycleMs
+ */
+export function mergeEcowitt(coarse, fine, cycleMs) {
+  const sensor = (/** @type {string} */ key) => {
+    const c = coarse?.data?.[key]?.yearly, f = fine?.data?.[key]?.yearly;
+    const fineList = f?.list ?? {};
+    const firstFine = Math.min(...Object.keys(fineList).map(Number));
+    const shifted = Object.entries(c?.list ?? {}).map(([t, v]) => /** @type {const} */ ([Number(t) + cycleMs / 1000, v])).filter(([t]) => t < firstFine);
+    return { yearly: { unit: c?.unit ?? f?.unit, list: { ...Object.fromEntries(shifted), ...fineList } } };
+  };
+  return { ...coarse, data: { rainfall: sensor('rainfall'), rainfall_piezo: sensor('rainfall_piezo') } };
+}
+
+/** @param {WeatherSettings} s @param {number} start @param {string} to @param {string} cycle */
+function ecowittUrl(s, start, to, cycle) {
+  const end = Date.parse(to) + ECOWITT_TAIL_MS;
   const u = new URL('https://api.ecowitt.net/api/v3/device/history');
   u.search = new URLSearchParams({
     application_key: (s.applicationKey ?? '').trim(), api_key: (s.apiKey ?? '').trim(), mac: normalizeMac(s.mac) ?? '',
     start_date: berlinTime(start), end_date: berlinTime(end),
-    call_back: 'rainfall,rainfall_piezo', cycle_type: days <= 1 ? '5min' : days <= 7 ? '30min' : '4hour', rainfall_unitid: '12',
+    call_back: 'rainfall,rainfall_piezo', cycle_type: cycle, rainfall_unitid: '12',
   }).toString();
   return u.toString();
 }
@@ -156,7 +186,7 @@ function ecowittUrl(s, from, to) {
  * @param {WeatherSettings} s @param {string} from @param {string} to
  */
 export function weatherRequestUrl(s, from, to) {
-  if (s.provider === 'ecowitt') return ecowittUrl(s, from, to);
+  if (s.provider === 'ecowitt') return ecowittUrl(s, Date.parse(from) - ECOWITT_LEAD_MS, to, ecowittCycle(from, to).type);
   if (s.provider === 'bright-sky') {
     const u = new URL('https://api.brightsky.dev/weather');
     u.search = new URLSearchParams({ lat: String(s.latitude), lon: String(s.longitude), date: from, last_date: to, tz: 'Etc/UTC' }).toString();
