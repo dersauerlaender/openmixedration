@@ -8,6 +8,8 @@ export * from './backup.js';
 export * from './masterdata.js';
 export * from './rationedit.js';
 export * from './transition.js';
+export { mixRations } from './rationmix.js';
+export * from './pasture.js';
 export * from './stock.js';
 export * from './reports.js';
 export * from './manual.js';

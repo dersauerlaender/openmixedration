@@ -59,7 +59,7 @@ export async function saveFeed() {
   const consumptionInput = String(data.get('consumptionInput') ?? '');
   const perDayText = String(data.get('consumptionPerDay') ?? '').trim();
   const consumption = consumptionInput ? { input: consumptionInput, ...(perDayText ? { perDayFmKg: parseInput(perDayText) } : {}) } : undefined;
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', homeGrown: data.get('homeGrown') === 'on' ? true : undefined, categoryId: String(data.get('categoryId') ?? '') || undefined,
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), dmFraction, stockTracked: data.get('stockTracked') === 'on', homeGrown: data.get('homeGrown') === 'on' ? true : undefined, categoryId: String(data.get('categoryId') ?? '') || undefined, feedType: String(data.get('feedType') ?? '') || undefined,
     dmIntervalDays: intervalText ? parseInput(intervalText) : undefined, rangeGroup: String(data.get('rangeGroup') ?? '').trim() || undefined, consumption };
   const problems = validateFeed(after, state.master.feed);
   // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann

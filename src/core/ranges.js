@@ -5,6 +5,7 @@
 import { activeRation, activeEntities } from './masterdata.js';
 import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
+import { applyPasture } from './pasture.js';
 import { rationOnDay, shiftDate, transitionState } from './transition.js';
 import { localDate, useWindow } from './stock.js';
 import { plannedSupplementUse, rationSupplements, berlinDayStart } from './supplements.js';
@@ -87,7 +88,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     }
     for (const r of Object.values(master.ration)) {
       if (r.archived || r.groupId !== g.id || r.validFrom <= today) continue;
-      const plan = expand(plannedDailyUse(r, feeds, g.animalCount));
+      const plan = expand(plannedDailyUse(applyPasture(r, feeds), feeds, g.animalCount));
       for (const [f, kg] of Object.entries(plannedSupplementUse(r, feeds, r.groupId, g.animalCount))) plan[f] = (plan[f] ?? 0) + kg;
       for (const f of [...new Set([...realFeeds(r), ...rationSupplements(r).filter((x) => x.groupId === r.groupId).map((x) => x.feedId)])]) {
         remember(f, r.name);

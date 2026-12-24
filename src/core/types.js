@@ -7,6 +7,7 @@
  * @property {string} [categoryId]
  * @property {number} dmFraction TS-Gehalt als Anteil 0–1
  * @property {boolean} [stockTracked] Lagerführung (Standard: ja)
+ * @property {'grass'|'protein'|'energy'|'maize'|'straw'|'mineral'} [feedType] Futterart, für die Wirkung der Weide
  * @property {boolean} [homeGrown] selbst erzeugt: zählt nicht in „IOFC Zukauf“ (ohne Angabe Zukauf)
  * @property {{input:'bales'|'amount', perDayFmKg?:number}} [consumption] Verbrauch ohne Futteraufnahme: Bestand folgt
  *   eingegebenen Ständen (Ballen oder Menge); gewogene Fütterungen zählen zur Futteraufnahme und buchen ab (vom offenen
@@ -147,6 +148,7 @@
  * @property {number} [defaultIntervalHours] Standardabstand bis zur nächsten Fütterung in Stunden (Standard 24)
  * @property {string[]} [feedingTimes] übliche Fütterungszeiten, z. B. ['06:00'] (für spätere Vorschläge)
  * @property {number} [transitionDays] Übergang über N Tage: anteilig aus der vorherigen und dieser Ration (Standard 0 = sofort)
+ * @property {import('./pasture.js').PastureEffect} [pastureEffect] wie die Weide die Mischration ändert (ohne Angabe gar nicht)
  * @property {RationItem[]} items
  * @property {LoadingSequence} sequence
  */

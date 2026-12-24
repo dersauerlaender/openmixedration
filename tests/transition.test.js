@@ -149,7 +149,10 @@ test('Fütterung speichert Anteil und beide Rationen; zum Korrigieren entsteht d
   const again = rationOfFeeding(stopped, payload, feeds);
   assert.deepEqual(again.items, r.items);
   assert.deepEqual(again.sequence, r.sequence);
-  assert.equal(rationOfFeeding(all(B()), payload, feeds), undefined);
+  // Fütterungen aus 0.111 bis 0.113 ohne gespeicherte Mischung: neu gemischt, ohne die vorherige Ration nicht möglich
+  const { fed, ...old } = payload;
+  assert.deepEqual(rationOfFeeding(stopped, old, feeds).items, r.items);
+  assert.equal(rationOfFeeding(all(B()), old, feeds), undefined);
   assert.equal(rationOfFeeding(rations, { rationId: 'b' }, feeds), rations.b);
 });
 

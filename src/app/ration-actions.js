@@ -1,7 +1,7 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
-import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState } from '../core/index.js';
+import { canCompensateAt, canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState, pastureFullProblems, suggestedPastureFactors, validatePastureEffect } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -170,7 +170,7 @@ function normalizeRation(input) {
   if (!draft.transitionDays) draft.transitionDays = undefined;
   if (isBaleRation(draft)) {
     // Ballen frei: keine Positionen, keine Beladung, kein Restfutter-Zuschlag
-    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, adjustAllowance: undefined, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined, transitionDays: undefined });
+    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, adjustAllowance: undefined, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined, transitionDays: undefined, pastureEffect: undefined });
     draft.baleFeeds = (draft.baleFeeds ?? []).filter((/** @type {any} */ x) => x.feedId || x.categoryId);
     return draft;
   }
@@ -194,16 +194,67 @@ function normalizeRation(input) {
   const sup = rationSupplements(draft).map((/** @type {any} */ x) => ({ ...x, stationName: x.mode === 'station' ? x.stationName?.trim() || undefined : undefined, storageId: x.storageId || undefined }));
   draft.supplements = sup.length ? sup : undefined;
   draft.pasture = draft.pasture?.length ? draft.pasture : undefined;
+  if (draft.pastureEffect) {
+    const e = draft.pastureEffect;
+    // Leere Felder: Vorgabe 1 bzw. 0; Werte entfernter Positionen weglassen
+    const factors = e.factors && Object.fromEntries(draft.items.filter((/** @type {any} */ i) => i.id in e.factors && !Number.isNaN(e.factors[i.id])).map((/** @type {any} */ i) => [i.id, e.factors[i.id]]));
+    draft.pastureEffect = { ...e, perKg: Number.isNaN(e.perKg) ? undefined : e.perKg, factors, fullDmKg: Number.isNaN(e.fullDmKg) ? undefined : e.fullDmKg };
+  }
   return draft;
 }
 
 /** Meldungen mit Abschnitt für einen Entwurf aus normalizeRation @param {any} draft @returns {{section:string, text:string}[]} */
 const problemsOf = (draft) => (isBaleRation(draft) ? rationProblems(draft, allFeeds(), state.master.feedGroup, state.master.feedCategory)
-  : [...rationProblems(draft, allFeeds(), state.master.feedGroup), ...validateRationExtras(draft, allFeeds(), state.master.storage).map((text) => ({ section: 'extras', text }))]);
+  : [...rationProblems(draft, allFeeds(), state.master.feedGroup), ...validateRationExtras(draft, allFeeds(), state.master.storage).map((text) => ({ section: 'extras', text })),
+    ...validatePastureEffect(draft, allFeeds(), state.master.feedGroup).map((text) => ({ section: 'extras', text }))]);
+
+/** Ration bei voller Weide bearbeiten; der Entwurf der Ration darunter bekommt sie beim Übernehmen */
+export function openFullPasture() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration' || !v.draft.pastureEffect) return;
+  const { id, groupId, name, validFrom, refusalAllowance, defaultIntervalHours, items, sequence } = v.draft;
+  const full = v.draft.pastureEffect.full ?? { items, sequence };
+  update(() => openView(/** @type {any} */ ({ kind: 'ration', fullPasture: true, parent: v, problems: [], draft: { id, groupId, name, validFrom, refusalAllowance, defaultIntervalHours, ...structuredClone(full) } })));
+}
+
+/** @param {any} v */
+function saveFullPasture(v) {
+  // „Fehlbeladung ausgleichen“ aus der Vorlage geht am letzten Ladeschritt nicht mehr, wenn dahinter Futter weggefallen ist
+  const steps = v.draft.sequence.steps.map((/** @type {any} */ s) => { if (!s.compensate || canCompensateAt(v.draft, s.id)) return s; const { compensate, ...rest } = s; return rest; });
+  const full = { items: v.draft.items, sequence: { ...v.draft.sequence, steps } };
+  const problems = pastureFullProblems(v.draft, full, allFeeds(), state.master.feedGroup);
+  if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
+  v.parent.draft.pastureEffect = { ...v.parent.draft.pastureEffect, full };
+  goBack();
+}
+
+/** Wirkung der Weide wählen, mit Vorgaben @param {string} mode */
+export function setPastureMode(mode) {
+  editDraft((d) => {
+    const x = /** @type {any} */ (d);
+    const e = x.pastureEffect ?? {};
+    x.pastureEffect = { ...e, mode, ...(mode === 'even' ? { perKg: e.perKg ?? 1 } : mode === 'feeds' ? { factors: e.factors ?? {} } : mode === 'between' ? { fullDmKg: e.fullDmKg ?? 12 } : {}) };
+    return d;
+  });
+}
+
+/** Empfohlene Werte je Futtermittel eintragen */
+export function suggestPastureFactors() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration') return;
+  try {
+    const { factors } = suggestedPastureFactors(v.draft, allFeeds());
+    editDraft((d) => { const x = /** @type {any} */ (d); x.pastureEffect = { ...x.pastureEffect, factors }; return d; });
+    if (!Object.values(factors).some((f) => f > 0)) update(() => { state.message = 'Keine Empfehlung möglich: Bitte zuerst bei den Futtermitteln die Futterart wählen.'; });
+  } catch {
+    update(() => { state.message = 'Bitte zuerst alle Futtermittel und Mengen der Ration eintragen.'; });
+  }
+}
 
 export async function saveRation() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'ration') return;
+  if (v.fullPasture) return saveFullPasture(v);
   const draft = normalizeRation(v.draft);
   // Übernommene Ballen-Ration (aus „Ballen nach Bedarf“): wird jetzt eine eigene Ration
   const fromDerived = !!draft.virtual;

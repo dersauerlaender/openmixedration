@@ -132,10 +132,11 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
+import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { renderTransition, transitionText } from './transition-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -191,7 +192,7 @@ import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatches
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
-import { newRationDraft, copyRationDraft, editDraft, endTransition, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
+import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, setPastureMode, suggestPastureFactors, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
 import { animalCountFor, applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
@@ -679,6 +680,7 @@ function renderSetup() {
       ${groupPicker}
       <p class="muted">Ration: ${esc(ration.name)}</p>
       ${renderTransition(/** @type {any} */ (ration).transition, true)}
+      ${renderPastureNote(/** @type {any} */ (ration).pastureApplied, undefined)}
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
       ${ration.adjustAllowance
     ? stepper('Restfutter-Ziel', formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0)), 'refusal', `Zuschlag ${formatPercent(s.refusalAllowance)}, nach Resten angepasst`)
@@ -1178,6 +1180,7 @@ function renderSummary(e, targets, opts = {}) {
     <section class="card">
       <h2>Übersicht</h2>
       ${renderTransition(/** @type {any} */ (ration).transition)}
+      ${renderPastureNote(/** @type {any} */ (ration).pastureApplied)}
       <table class="summary">
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -1500,7 +1503,9 @@ function handle(el) {
       return d;
     });
     case 'ration-remove-supplement': return editDraft((d) => { const x = /** @type {any} */ (d); x.supplements = rationSupplements(x).filter((_, i) => i !== Number(el.dataset.index)); return d; });
-    case 'ration-add-pasture': return editDraft((d) => { const x = /** @type {any} */ (d); x.pasture = [...(x.pasture ?? []), { groupId: el.dataset.group ?? d.groupId, hoursPerDay: NaN, quality: 'medium', dmKgPerAnimal: NaN }]; return d; });
+    case 'ration-add-pasture': return editDraft((d) => { const x = /** @type {any} */ (d); x.pasture = [...(x.pasture ?? []), { groupId: el.dataset.group ?? d.groupId, hoursPerDay: NaN, quality: 'medium', dmKgPerAnimal: NaN }]; x.pastureEffect ??= { mode: 'even', perKg: 1 }; return d; });
+    case 'pasture-full': return openFullPasture();
+    case 'pasture-suggest': return suggestPastureFactors();
     case 'ration-remove-pasture': return editDraft((d) => { const x = /** @type {any} */ (d); x.pasture = (x.pasture ?? []).filter((/** @type {any} */ _, /** @type {number} */ i) => i !== Number(el.dataset.index)); return d; });
     case 'new-supplement-reading': return update(() => openView({ kind: 'supplement-reading', draft: newSupplementReadingDraft(el.dataset.feed), problems: [] }));
     case 'save-supplement-reading': return saveSupplementReading();
@@ -2157,7 +2162,16 @@ app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
   const v = /** @type {any} */ (state.view);
   if (!v?.draft || !el.dataset.bind) return;
+  // Weide: Weidezeit oder Aufwuchs geändert, dann folgt die geschätzte Aufnahme, solange sie nicht von Hand geändert ist
+  const row = /^pasture\.(\d+)\.(hoursPerDay|quality)$/.exec(el.dataset.bind)?.[1];
+  const pasture = row === undefined ? undefined : v.draft.pasture[Number(row)];
+  const suggested = pasture && suggestedPastureIntake(pasture.hoursPerDay, pasture.quality);
   setPath(v.draft, el.dataset.bind, boundValue(el));
+  if (pasture && (!Number.isFinite(pasture.dmKgPerAnimal) || pasture.dmKgPerAnimal === suggested)) {
+    pasture.dmKgPerAnimal = suggestedPastureIntake(pasture.hoursPerDay, pasture.quality) ?? NaN;
+    const field = /** @type {HTMLInputElement|null} */ (document.querySelector(`[data-bind="pasture.${row}.dmKgPerAnimal"]`));
+    if (field) field.value = amountText(pasture.dmKgPerAnimal);
+  }
   // Preis je t FM oder je t TM: das andere Feld folgt berechnet (nicht im Entwurf); gilt auch bei geändertem TS-Gehalt
   if (v.kind === 'batch-new' && (el.dataset.bind === 'pricePerT' || el.dataset.bind === 'pricePerTDm' || el.dataset.bind === 'dmPercent')) {
     const other = el.dataset.bind === 'pricePerT' ? 'pricePerTDm' : 'pricePerT';
@@ -2203,6 +2217,7 @@ app.addEventListener('change', (ev) => {
   const v = /** @type {any} */ (state.view);
   if (!v?.draft) return;
   if (el.dataset.rationSource !== undefined) return void chooseRationSource(el.value);
+  if (el.dataset.pastureMode !== undefined) return setPastureMode(el.value);
   if (el.dataset.bind) {
     const before = v.draft[el.dataset.bind];
     setPath(v.draft, el.dataset.bind, boundValue(el));
@@ -2506,7 +2521,7 @@ function renderView() {
         batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
-    return renderRationForm(v.draft, { transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals });
+    return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals });
   }
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {

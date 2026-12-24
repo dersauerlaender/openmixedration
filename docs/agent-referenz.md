@@ -14,6 +14,8 @@ Releases.
 | Rationsposition | `RationItem` |
 | Kategorie-Position | `CategoryRationItem` |
 | Beladereihenfolge | `LoadingSequence` |
+| Wirkung der Weide | `PastureEffect` (`off`, `even`, `feeds`, `between`) |
+| Futterart | `feedType` |
 | Beladeschritt (Laden, Anweisung, Zeit) | `LoadStep` (`load`, `instruction`, `timer`) |
 | Waagenstand je Schaufel | `ScaleReading` |
 | Fütterung | `Feeding` |

@@ -1,0 +1,93 @@
+// Weide: Angaben je Gruppe, Wirkung auf die Mischration und Hinweis vor dem Beladen. Nur Darstellung; rechnet der Kern (pasture.js).
+
+import { pastureFactorSum, itemFeedType } from '../core/index.js';
+import { actionBar, pageActions } from './form.js';
+import { formatPercent } from './format.js';
+import { esc } from './home.js';
+
+export const QUALITY_LABELS = { low: 'wenig', medium: 'mittel', high: 'viel' };
+export const FEED_TYPE_LABELS = { grass: 'Grassilage, Grünfutter', protein: 'Eiweißkraftfutter', energy: 'Energie- oder Ausgleichskraftfutter', maize: 'Maissilage, Pressschnitzel', straw: 'Heu, Stroh', mineral: 'Mineralfutter, Zusatz' };
+const EFFECT_LABELS = { off: 'gar nicht', even: 'Mischung gleichmäßig kürzen', feeds: 'je Futtermittel kürzen', between: 'zwischen zwei Rationen' };
+
+const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
+const n1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
+const n2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
+const options = (/** @type {Record<string,string>} */ labels, /** @type {string} */ current) => Object.entries(labels).map(([k, l]) => `<option value="${k}" ${k === current ? 'selected' : ''}>${esc(l)}</option>`).join('');
+
+/** Weide je Gruppe @param {any[]} pasture @param {any} master @param {boolean} [removable] */
+export function pastureRows(pasture, master, removable = false) {
+  return pasture.map((p, i) => `<div class="extra-row">
+      <div class="seq-head"><strong>${esc(master.feedGroup[p.groupId]?.name ?? 'Gruppe')}</strong>
+        ${removable ? `<button class="icon" data-action="ration-remove-pasture" data-index="${i}" aria-label="Weide entfernen">✕</button>` : ''}</div>
+      <div class="two">
+        <label class="input"><span class="label">Weidezeit h/Tag</span><input data-bind="pasture.${i}.hoursPerDay" data-type="number" type="text" inputmode="decimal" value="${num(p.hoursPerDay)}"></label>
+        <label class="input"><span class="label">Aufwuchs</span><select data-bind="pasture.${i}.quality">${options(QUALITY_LABELS, p.quality)}</select></label>
+      </div>
+      <label class="input"><span class="label">Geschätzte Aufnahme in kg TM je Tier und Tag</span><input data-bind="pasture.${i}.dmKgPerAnimal" data-type="number" type="text" inputmode="decimal" value="${num(p.dmKgPerAnimal)}"></label>
+    </div>`).join('');
+}
+
+/** Wirkung der Weide auf die Mischration @param {any} draft Ration @param {any} master */
+export function renderPastureEffect(draft, master) {
+  if (!draft.pasture?.length) return '';
+  const e = draft.pastureEffect ?? { mode: 'off' };
+  const name = (/** @type {any} */ i) => (i.kind === 'category' ? `${master.feedCategory[i.categoryId]?.name ?? 'Kategorie'} (frei)` : master.feed[i.feedId]?.name ?? '?');
+  const items = draft.items.filter((/** @type {any} */ i) => (i.kind === 'category' ? i.categoryId : i.feedId));
+  const type = (/** @type {any} */ i) => itemFeedType(i, master.feed);
+  const body = {
+    off: () => '<p class="muted small">Die Mischung bleibt, wie sie ist. Die Weide steht nur in der Auswertung.</p>',
+    even: () => `<label class="input"><span class="label">1 kg TM Weide ersetzt</span>
+          <span class="with-unit"><input data-bind="pastureEffect.perKg" data-type="number" type="text" inputmode="decimal" value="${num(e.perKg ?? 1)}"> kg TM Mischung</span></label>
+        <p class="muted small">Die Verhältnisse bleiben gleich. ${items.some((/** @type {any} */ i) => type(i) === 'mineral') ? 'Mineralfutter behält seine Menge.' : 'Mineralfutter soll seine Menge behalten? Dann unter Stammdaten beim Futtermittel die Futterart „Mineralfutter“ wählen, sonst wird es mitgekürzt.'}</p>`,
+    feeds: () => {
+      const sum = pastureFactorSum({ ...draft, items });
+      const unknown = items.filter((/** @type {any} */ i) => !type(i)).map(name);
+      return `<span class="label">1 kg TM Weide ersetzt so viel kg TM</span>
+        ${items.map((/** @type {any} */ i) => `<label class="factor-row"><span>${esc(name(i))}${type(i) ? `<small>${esc(FEED_TYPE_LABELS[/** @type {keyof typeof FEED_TYPE_LABELS} */ (type(i))])}</small>` : ''}</span>
+          <input data-bind="pastureEffect.factors.${esc(i.id)}" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(e.factors?.[i.id])}" placeholder="0"></label>`).join('')}
+        <p><strong>Zusammen ${n2(Number.isFinite(sum) ? sum : 0)} kg TM</strong> je kg TM Weide</p>
+        <button class="secondary" data-action="pasture-suggest">Empfohlene Werte eintragen</button>
+        ${unknown.length ? `<p class="muted small">Ohne Futterart, deshalb ohne Empfehlung: ${esc(unknown.join(', '))}. Die Art wählst du unter Stammdaten beim Futtermittel.</p>` : ''}
+        <p class="muted small help-text">Empfohlen sind 0,8 für Grassilage und 0,2 für Eiweißkraftfutter, alles andere 0. Mehrere Futtermittel einer Art teilen sich den Wert. Weidegras enthält mehr Eiweiß als Grassilage, deshalb wird vor allem Eiweißkraftfutter überflüssig. Die Werte sind so gewählt, dass Energie und nutzbares Eiweiß ungefähr gleich bleiben; ein Versuch hat sie so nicht gemessen. Prüfe sie am Milchharnstoff, an der Milchmenge und an den Futterresten.</p>`;
+    },
+    between: () => `<label class="input"><span class="label">Volle Weide heißt</span>
+          <span class="with-unit"><input data-bind="pastureEffect.fullDmKg" data-type="number" type="text" inputmode="decimal" value="${num(e.fullDmKg)}"> kg TM je Tier</span></label>
+        <p class="muted small">${e.full?.items?.length ? `Ration bei voller Weide: ${esc(e.full.items.map(name).join(', '))}.` : 'Die Ration oben gilt ohne Weide. Trag dazu die Ration bei voller Weide ein.'} Bei weniger Weide rechnet die App dazwischen, z. B. bei der halben Aufnahme genau in der Mitte.</p>
+        <button class="secondary" data-action="pasture-full">${e.full?.items?.length ? 'Ration bei voller Weide ändern' : 'Ration bei voller Weide eintragen'}</button>`,
+  }[/** @type {'off'|'even'|'feeds'|'between'} */ (e.mode)];
+  return `<div class="extra-row"><label class="input"><span class="label">Weide ändert die Mischration</span><select data-pasture-mode>${options(EFFECT_LABELS, e.mode)}</select></label>
+      ${body?.() ?? ''}</div>`;
+}
+
+/** „Weide 6 kg TM je Tier: Mischung 18,2 → 12,2 kg TM (−33 %)“ @param {any} a pastureApplied */
+export function pastureText(a) {
+  const cut = 1 - a.afterDmKg / a.beforeDmKg;
+  return `Weide ${n1(a.dmKg)} kg TM je Tier: Mischung ${n1(a.beforeDmKg)} → ${n1(a.afterDmKg)} kg TM (${cut >= 0 ? '−' : '+'}${formatPercent(Math.abs(cut)).replace(' ', '\u00a0')})`;
+}
+
+/**
+ * Hinweis, wie die Weide die Mischung geändert hat
+ * @param {any} a pastureApplied aus dem Kern @param {string} [rationId] mit „Weide ändern“
+ */
+export function renderPastureNote(a, rationId) {
+  const edit = rationId ? ` <button class="link small" data-action="pasture-edit" data-id="${esc(rationId)}">Weide ändern</button>` : '';
+  if (!a) return edit ? `<p class="muted small">Weide ist eingetragen und ändert die Mischung nicht.${edit}</p>` : '';
+  if (a.failed) return `<div class="message small">Die Weide lässt sich nicht einrechnen, die Ration gilt ohne Kürzung. Bitte die Angaben zur Weide in der Ration prüfen.${edit}</div>`;
+  if (!(a.dmKg > 0)) return edit ? `<p class="muted small">Weide ist eingetragen.${edit}</p>` : '';
+  const half = a.afterDmKg < a.beforeDmKg * 0.5;
+  return `<div class="message small pasture-note"><strong>${esc(pastureText(a))}</strong>${half ? '<br>Mehr als die Hälfte der Stallration entfällt. Bitte langsam anweiden und Kraftfutter und Struktur prüfen.' : ''}${edit ? `<br>${edit}` : ''}</div>`;
+}
+
+/** Weide einer Ration schnell ändern, z. B. bei anderer Weidezeit @param {{pasture:any[]}} draft @param {{rationName:string, master:any, applied:any, problems:string[]}} info */
+export function renderPastureForm(draft, info) {
+  return `<section class="card">
+      <h2>Weide</h2>
+      <p class="muted">Ration: ${esc(info.rationName)}</p>
+      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+      <div class="form">${pastureRows(draft.pasture, info.master)}</div>
+      <div id="pasture-result">${renderPastureNote(info.applied)}</div>
+      ${actionBar({ ok: 'Speichern', okAction: 'pasture-save', cancel: 'Abbrechen' })}
+      ${pageActions({ main: [{ label: 'Weide beenden', action: 'pasture-stop' }] })}
+      <p class="muted small help-text">Gilt ab dem Speichern für die nächste Beladung. „Weide beenden“ entfernt die Angabe, die Einstellung zur Mischration bleibt für die nächste Weidezeit erhalten.</p>
+    </section>`;
+}

@@ -114,6 +114,9 @@ export function activeEntities(byId, { includeArchived = false } = {}) {
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
+/** Futterart, für die Wirkung der Weide: Grassilage, Eiweiß-, Energiekraftfutter, Mais und Nebenprodukte, Heu und Stroh, Mineralfutter */
+export const FEED_TYPES = /** @type {const} */ (['grass', 'protein', 'energy', 'maize', 'straw', 'mineral']);
+
 /** @param {string} name */
 const normName = (name) => name.trim().toLocaleLowerCase('de');
 
@@ -143,6 +146,8 @@ export function validateFeed(feed, feeds) {
   const interval = /** @type {any} */ (feed).dmIntervalDays;
   if (interval !== undefined && !(Number.isInteger(interval) && interval >= 1 && interval <= 365)) problems.push('Die Erinnerung zur TS-Messung braucht ganze Tage zwischen 1 und 365.');
   if (feed.homeGrown !== undefined && typeof feed.homeGrown !== 'boolean') problems.push('Selbst erzeugt muss ja oder nein sein.');
+  const type = /** @type {any} */ (feed).feedType;
+  if (type !== undefined && !FEED_TYPES.includes(type)) problems.push('Bitte eine Futterart aus der Liste wählen.');
   const c = /** @type {any} */ (feed).consumption;
   if (c !== undefined) {
     if (!['bales', 'amount'].includes(c?.input)) problems.push('Verbrauch ohne Futteraufnahme: Bitte Ballen oder Menge wählen.');
@@ -189,7 +194,7 @@ export function rationsUsingFeed(rations, feedId, groups) {
   // Rationen, deren Gruppen alle archiviert sind, werden nicht mehr gefüttert
   const live = (/** @type {any} */ r) => !groups || rationGroupIds(r).some((g) => groups[g] && !groups[g].archived);
   return activeEntities(rations).filter(live).filter((r) =>
-    r.items.some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((f) => f.feedId === feedId)))
+    [...r.items, ...(/** @type {any} */ (r).pastureEffect?.full?.items ?? [])].some((i) => (i.kind === 'feed' && i.feedId === feedId) || (i.kind === 'category' && i.feeds.some((/** @type {any} */ f) => f.feedId === feedId)))
     || (/** @type {any} */ (r).baleFeeds ?? []).some((/** @type {any} */ b) => b.feedId === feedId)
     || (r.supplements ?? []).some((/** @type {any} */ s) => s.feedId === feedId),
   );

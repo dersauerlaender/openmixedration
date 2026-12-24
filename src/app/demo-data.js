@@ -3,10 +3,10 @@
 
 /** @type {Record<string, import('../core/types.js').Feed>} */
 export const demoFeeds = {
-  fhk: { id: 'fhk', name: 'Frischhaltekonzentrat', dmFraction: 0.9 },
-  gras2: { id: 'gras2', name: 'Gras 2. Schnitt', dmFraction: 0.285 },
-  ps: { id: 'ps', name: 'Pressschnitzel', dmFraction: 0.22 },
-  af: { id: 'af', name: 'Ausgleichsfutter', dmFraction: 0.88 },
+  fhk: { id: 'fhk', name: 'Frischhaltekonzentrat', dmFraction: 0.9, feedType: 'mineral' },
+  gras2: { id: 'gras2', name: 'Gras 2. Schnitt', dmFraction: 0.285, feedType: 'grass' },
+  ps: { id: 'ps', name: 'Pressschnitzel', dmFraction: 0.22, feedType: 'maize' },
+  af: { id: 'af', name: 'Ausgleichsfutter', dmFraction: 0.88, feedType: 'protein' },
 };
 
 const fmGroup60 = (value) => ({ value, basis: /** @type {const} */ ('fm'), per: /** @type {const} */ ('group'), referenceAnimalCount: 60 });

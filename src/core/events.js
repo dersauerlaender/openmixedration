@@ -174,6 +174,10 @@ export function buildFeedingCompletedPayload(input) {
     rationName: ration.name,
     // Rationsübergang: Tag, Anteil der neuen und Kennung der vorherigen Ration
     transition: /** @type {any} */ (ration).transition?.failed ? undefined : /** @type {any} */ (ration).transition,
+    // Weide: Aufnahme und Wirkung auf die Mischung
+    pasture: /** @type {any} */ (ration).pastureApplied?.failed ? undefined : /** @type {any} */ (ration).pastureApplied,
+    // Gerechnete Ration, wenn sie von der gespeicherten abweicht: zum Korrigieren, auch nach späteren Änderungen
+    fed: /** @type {any} */ (ration).pastureApplied || /** @type {any} */ (ration).transition ? { items: ration.items, sequence: ration.sequence, coGroups: /** @type {any} */ (ration).coGroups } : undefined,
     // Für diese Ration ausgeschlossene Chargen: die Lagerrechnung bucht nicht von ihnen ab
     excludedBatchIds: /** @type {any} */ (ration).excludedBatchIds?.length ? /** @type {any} */ (ration).excludedBatchIds : undefined,
     groupId: input.groups?.[0]?.groupId ?? ration.groupId,

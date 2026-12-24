@@ -4,12 +4,12 @@
 import { actionBar } from './form.js';
 import { activeEntities, rationGroupIds, plannedSupplementUse } from '../core/index.js';
 import { esc } from './home.js';
+import { pastureRows, renderPastureEffect } from './pasture-view.js';
 import { formatKg, formatStock, formatDate } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
 export const MODE_LABELS = { station: 'Station', manual: 'von Hand' };
-export const QUALITY_LABELS = { low: 'wenig', medium: 'mittel', high: 'viel' };
 
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
@@ -62,15 +62,7 @@ export function renderRationExtras(draft, master) {
   }).join('');
 
   const usedPasture = new Set((draft.pasture ?? []).map((/** @type {any} */ p) => p.groupId));
-  const pasture = (draft.pasture ?? []).map((/** @type {any} */ p, /** @type {number} */ i) => `<div class="extra-row">
-      <div class="seq-head"><strong>${esc(master.feedGroup[p.groupId]?.name ?? 'Gruppe')}</strong>
-        <button class="icon" data-action="ration-remove-pasture" data-index="${i}" aria-label="Weide entfernen">✕</button></div>
-      <div class="two">
-        <label class="input"><span class="label">Weidezeit h/Tag</span><input data-bind="pasture.${i}.hoursPerDay" data-type="number" type="text" inputmode="decimal" value="${num(p.hoursPerDay)}"></label>
-        <label class="input"><span class="label">Aufwuchs</span><select data-bind="pasture.${i}.quality">${options(QUALITY_LABELS, p.quality)}</select></label>
-      </div>
-      <label class="input"><span class="label">Geschätzte Aufnahme in kg TM je Tier und Tag</span><input data-bind="pasture.${i}.dmKgPerAnimal" data-type="number" type="text" inputmode="decimal" value="${num(p.dmKgPerAnimal)}"></label>
-    </div>`).join('');
+  const pasture = pastureRows(draft.pasture ?? [], master, true);
   const freeGroups = groupIds.filter((g) => !usedPasture.has(g));
 
   const html = `
@@ -80,9 +72,9 @@ export function renderRationExtras(draft, master) {
     <p class="muted small help-text">Gerechnet wird mit der mittleren Menge je Tier und Tag und der jeweiligen Tierzahl, ab dem Speichern. Abgebucht wird täglich aus dem Lager. Trägst du im Lager den echten Verbrauch ein (z. B. aus der Robotersoftware), ersetzt er die Schätzung für diesen Zeitraum.</p>
 
     <h3>Weide</h3>
-    <div class="items">${pasture || '<p class="muted small">Keine Weide.</p>'}</div>
+    <div class="items">${pasture || '<p class="muted small">Keine Weide.</p>'}${renderPastureEffect(draft, master)}</div>
     ${freeGroups.length ? `<div class="row">${freeGroups.map((g) => `<button class="secondary" data-action="ration-add-pasture" data-group="${esc(g)}">+ Weide${groupIds.length > 1 ? ` ${esc(master.feedGroup[g].name)}` : ''}</button>`).join('')}</div>` : ''}
-    <p class="muted small help-text">Die Aufnahme auf der Weide ist eine Schätzung. Sie erscheint in der Auswertung neben der Mischration und ändert die Mischung nicht. Wechselt die Weidezeit, einfach hier anpassen; das gilt ab dem Speichern.</p>`;
+    <p class="muted small help-text">Die Aufnahme auf der Weide ist eine Schätzung. Vorgeschlagen werden je Stunde 0,5 kg TM bei wenig, 1 kg bei mittlerem und 1,5 kg bei viel Aufwuchs, höchstens 16 kg am Tag. Ob und wie die Mischration kleiner wird, stellst du darunter ein. Wechselt die Weidezeit, geht das auch vor dem Beladen über „Weide ändern“; es gilt ab dem Speichern. Kraftfutter am Roboter ändert die App nicht.</p>`;
   // Ohne Zufütterung und Weide eingeklappt, damit das Formular kurz bleibt
   return supplements || pasture ? html : `<details class="extras"><summary>Zufütterung und Weide</summary>${html}</details>`;
 }

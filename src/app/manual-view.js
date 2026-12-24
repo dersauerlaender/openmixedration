@@ -1,6 +1,7 @@
 // Fütterung nachtragen oder korrigieren: Ist-Menge je Ladeschritt. Nur Darstellung; Soll und Prüfung im Kern.
 
 import { actionBar } from './form.js';
+import { renderPastureNote } from './pasture-view.js';
 import { renderTransition } from './transition-view.js';
 import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
@@ -70,7 +71,7 @@ export function renderManualForm(draft, info) {
           <label class="input"><span class="label">Stunden</span><input data-bind="hours" data-type="number" type="text" inputmode="decimal" value="${num(draft.hours)}"></label>
         </div>
       </div>
-      ${r ? `<p class="muted">Ration: ${esc(r.name)}</p>${renderTransition(/** @type {any} */ (r).transition)}
+      ${r ? `<p class="muted">Ration: ${esc(r.name)}</p>${renderTransition(/** @type {any} */ (r).transition)}${renderPastureNote(/** @type {any} */ (r).pastureApplied)}
         <h3>Ist je Ladeschritt (kg FM)</h3>
         <div class="manual-steps">${steps}</div>
         <div class="manual-summary" id="manual-summary">${info.summary}</div>`

@@ -847,3 +847,10 @@ input[type=checkbox] { width: 22px; height: 22px; flex: none; vertical-align: mi
 .tiles:has(> :nth-child(4)) { grid-template-columns: 1fr 1fr; }
 /* „November 2026“ und das Kalendersymbol passen nebeneinander */
 .card input[type=month] { font-size: 16px; padding: 10px 6px; }
+.factor-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.factor-row small { display: block; color: var(--muted); }
+.extra-row .factor-row input { flex: none; width: 90px; text-align: right; }
+.extra-row { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.items { grid-template-columns: minmax(0, 1fr); }
+.extra-row .with-unit { flex-wrap: nowrap; }
+.extra-row .with-unit input { flex: none; width: 90px; }

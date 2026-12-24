@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.114.0', date: '2026-12-24', items: [
+    'Neu: Die Weide kann jetzt die Mischration ändern. In der Ration unter „Weide“ wählst du: Mischung gleichmäßig kürzen, je Futtermittel kürzen oder zwischen zwei Rationen (ohne Weide und bei voller Weide) rechnen lassen. Bestehende Rationen mit Weide bleiben, wie sie sind, bis du es umstellst.',
+    'Für „je Futtermittel“ gibt es empfohlene Werte, z. B. weniger Grassilage und Eiweißkraftfutter. Dafür wählst du bei den Futtermitteln einmal die neue Futterart (unter „Weitere Angaben“). Mineralfutter behält beim gleichmäßigen Kürzen seine Menge.',
+    'Die Aufnahme auf der Weide wird aus Weidezeit und Aufwuchs vorgeschlagen, etwa 1 kg TM je Stunde. Du kannst sie überschreiben.',
+  ] },
   { version: '0.113.4', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: Auch wenn die letzte Fütterung lange her ist, zählt der Regen der letzten Stunden jetzt mit. „Neuester Messwert“ zeigt beim Testen die richtige Uhrzeit.',
   ] },

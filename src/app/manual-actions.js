@@ -35,7 +35,7 @@ export function correctionDraft(feedingId) {
     } else amounts[s.stepId] = s.actualFmKg;
   }
   return {
-    correctionOf: feedingId, rationId: p.rationId, transition: p.transition, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
+    correctionOf: feedingId, rationId: p.rationId, transition: p.transition, pasture: p.pasture, fed: p.fed, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
     date, time, animalCount: p.animalCount, refusalPercent: p.refusalAllowance * 100, hours: p.hours, amounts, reason: '',
   };
 }

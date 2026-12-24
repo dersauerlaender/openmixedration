@@ -108,7 +108,7 @@ Station. Tage mit einem Ist-Verbrauch von Hand werden ausgelassen und genannt. F
 Einlesen gilt dasselbe wie bei der Milch.
 
 **Weide:** je Gruppe der Ration Weidezeit (h/Tag), Aufwuchs in drei Stufen (wenig, mittel, viel) und die
-geschätzte Aufnahme in kg TM je Tier und Tag, gültig ab dem Speichern. Die Weide ändert die Mischration nicht.
+geschätzte Aufnahme in kg TM je Tier und Tag, gültig ab dem Speichern. Ob und wie sie die Mischration ändert, steht unten.
 Die Auswertung zeigt Mischration, Zufütterung und Weide je Tier und Tag sowie die Summe.
 
 **Ballen einlagern und Reichweite:** Beim Einlagern hängen Stückzahl, Gewicht je Stück und Gesamtmenge
@@ -117,12 +117,22 @@ Ballen gerundet). Das Stückgewicht ist als „geschätzt“ oder „gewogen“ 
 Futtermittel ohne Ration, die in den letzten 7 Tagen verfüttert wurden; bei Ballen zusätzlich die übrigen Ballen
 und den Verbrauch in Ballen je Tag (über das mittlere Gewicht der übrigen Ballen).
 
-**Geplant vor der Weidesaison: Weide wirkt auf die Ration.** Ändert sich die Weide (Weidezeit, Aufwuchs,
-Aufnahme), soll sich die übrige Ration automatisch anpassen. Zwei mögliche Wege, noch nicht entschieden:
-fest hinterlegte, fachlich belegte Verdrängung (Weide-TM ersetzt Grundfutter-TM in einem bestimmten Verhältnis)
-oder eine Anpassung über die Nährstoffe der Futtermittel (setzt Inhaltsstoffe und Rationsberechnung voraus).
-Quellen und Regeln werden vorher mit dem Nutzer abgestimmt; geschützte Tabellenwerte (z. B. DLG) werden nicht
-übernommen.
+**Weide wirkt auf die Mischration** (Stand 24.12.2026, Belege in `docs/weide.md`): je Ration wählbar. Gerechnet in kg TM je Tier und Tag mit
+der geschätzten Aufnahme W.
+- **Gar nicht** (auch alle Rationen mit Weide von vor diesem Stand): Mischung bleibt, Weide steht nur in der Auswertung.
+- **Gleichmäßig** (Vorgabe bei neuer Weide): Die Mischung wird um perKg × W kleiner (Vorgabe 1), alle Positionen im gleichen Verhältnis.
+  Mineralfutter behält seine Menge, wenn es am Futtermittel als Futterart gekennzeichnet ist.
+- **Je Futtermittel:** Jede Position wird um ihren Faktor × W kleiner, mindestens 0; dann entfällt sie samt Ladeschritt. „Empfohlene Werte“:
+  Grassilage 0,8 und Eiweißkraftfutter 0,2, sonst 0; mehrere Futtermittel einer Art teilen sich den Wert nach Menge.
+- **Zwischen zwei Rationen:** Zur Ration ohne Weide gehört eine zweite bei voller Weide (nur Positionen und Reihenfolge) und die Aufnahme, ab der
+  sie gilt. Dazwischen linear: Anteil = W ÷ volle Weide, gemischt wie beim Rationsübergang; darüber gilt die zweite.
+- Vorschlag für W: Weidezeit × 0,5 / 1 / 1,5 kg TM je Stunde (wenig, mittel, viel Aufwuchs), höchstens 16 kg; überschreibbar.
+- Mitgefütterte Gruppen bekommen dieselbe Zusammensetzung, ihre Menge kürzt nur ihre eigene Weide. Kategorie-Positionen verkleinern auch ihre
+  Mindest- und Höchstmengen, Teilmengen und Bereiche der Reihenfolge werden mitverkleinert. Zufütterung ändert sich nicht.
+- Beim Rationsübergang wirkt die Weide in beiden Rationen mit ihrer eigenen Angabe, danach wird gemischt.
+- Bliebe von der Mischung nichts übrig oder fehlen Angaben, gilt die Ration ohne Kürzung mit Hinweis. Entfällt mehr als die Hälfte, rät die App
+  zum langsamen Anweiden.
+- Die Fütterung speichert Art, Aufnahme und die gerechnete Ration. Korrekturen rechnen damit, auch wenn die Weide inzwischen anders ist.
 
 **Bezugsgrößen:** Standard ist kg TM pro Tier und Tag. Eingabe auch in FM, pro Gruppe oder je 1000 kg FM
 Mischung. Intern wird pro Tier gespeichert; „pro Gruppe“ wird über die Referenz-Tierzahl umgerechnet, damit
@@ -993,8 +1003,8 @@ braucht HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freig
    Beladestatistik mit Zeiten, Rückwiegen, Kraftfutterstation, Weide, Rationsübergang, Silomaße.
    Stand 01.12.2026: erledigt sind kombinierte Fütterung, Ration als Baustein (über Reste von Mischrationen),
    Futterreste (höchstens Details offen), Beladestatistik (erste Version), Kraftfutterstation, einfache Weide und
-   Silomaße, Rückwiegen (Reste als „gewogen“), Rationsübergang (24.12.2026). Offen: Weide
-   wirkt auf die Ration, Austauschfaktor, Bedarf nach Alter der Tiere.
+   Silomaße, Rückwiegen (Reste als „gewogen“), Rationsübergang (24.12.2026). Weide wirkt auf die
+   Ration (24.12.2026). Offen: Austauschfaktor, Bedarf nach Alter der Tiere.
 5. **Stufe 4 – Hof-Server** für Windows, Linux und Raspberry Pi mit Dashboard; CSV-Import für Futtermittel (nachrangig).
 6. **Später:** Nährstoffbewertung, Rationsberechnung, Berater, Herdenmanagement, Wetter, Rollen und Rechte,
    Community-Datenbank, Rationskosten, eigene Domain, EU-Cloud, Waagenanbindung.

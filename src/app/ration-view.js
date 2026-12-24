@@ -1,13 +1,14 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { applyPasture, transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget } from './format.js';
 import { renderRationExtras } from './supplement-view.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 import { transitionText } from './transition-view.js';
+import { renderPastureNote } from './pasture-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -283,6 +284,22 @@ ${rationBaseFields(draft, master)}
       <p class="muted small help-text">Beim Vorlegen werden nur Ballen dieser Futtermittel bzw. Kategorien angeboten, ohne die ausgeschlossenen Chargen. Wie lange die Ballen reichen, ergibt sich aus der nächsten Vorlage.</p>
       ${footer}`;
   }
+  // Ration bei voller Weide: nur Futtermittel und Reihenfolge, alles andere gilt aus der Ration
+  if (info.fullPasture) {
+    return `
+    <section class="card ration-form">
+      <h2>Ration bei voller Weide</h2>
+      <p class="muted small">So soll die Mischung bei voller Weide aussehen, je Tier ohne das Weidegras. Vorbelegt ist die Ration ohne Weide. Futter, das ganz wegfällt, hier entfernen.</p>
+      ${problemList(info.problems)}
+      <h3>Futtermittel</h3>
+${rationItemFields(draft, master, info.entryAnimals)}
+      <h3>Beladereihenfolge</h3>
+${rationSequenceFields(draft, master)}
+      <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
+      <div id="ration-preview">${renderRationPreview(draft, master)}</div>
+      ${actionBar({ ok: 'Übernehmen', okAction: 'save-ration', cancel: 'Abbrechen' })}
+    </section>`;
+  }
   return `
     <section class="card ration-form">
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
@@ -333,14 +350,15 @@ export function renderRationPreview(draft, master) {
   const group = master.feedGroup[draft.groupId];
   if (!group) return '<p class="muted">Gruppe wählen.</p>';
   let t;
+  const r = applyPasture(draft, master.feed);
   try {
-    t = feedingTargets(draft, master.feed, { animalCount: group.animalCount, refusalAllowance: draft.refusalAllowance, hours: draft.defaultIntervalHours ?? 24 });
+    t = feedingTargets(r, master.feed, { animalCount: group.animalCount, refusalAllowance: draft.refusalAllowance, hours: draft.defaultIntervalHours ?? 24 });
   } catch {
     return '<p class="muted">Sobald alle Mengen eingetragen sind, stehen hier die Zielgewichte.</p>';
   }
   if (!Number.isFinite(t.totalFmKg)) return '<p class="muted">Sobald alle Mengen eingetragen sind, stehen hier die Zielgewichte.</p>';
   const name = (it) => (it.feedId ? master.feed[it.feedId]?.name : `${master.feedCategory[it.categoryId]?.name ?? 'Kategorie'} (frei)`) ?? '?';
-  return `<table class="targets">
+  return `${renderPastureNote(r.pastureApplied)}<table class="targets">
       <thead><tr><th>Futtermittel</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
       <tbody>${t.items.map((it) => `<tr><td>${esc(name(it))}</td><td class="num">${formatTarget(it.fmKg, 5)}</td><td class="num">${formatTarget(it.dmKg, 5)}</td></tr>`).join('')}
         <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, 5)}</td><td class="num">${formatTarget(t.totalDmKg, 5)}</td></tr>

@@ -2,6 +2,7 @@
 
 import { archivedEntities, activeEntities, categoryPath } from '../core/index.js';
 import { esc } from './home.js';
+import { FEED_TYPE_LABELS } from './pasture-view.js';
 import { formatPercent } from './format.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 
@@ -105,13 +106,16 @@ export function renderFeedForm(feed, info) {
         <label class="input if-consumption"><span class="label">Startschätzung (optional)</span>
           <span class="with-unit"><input name="consumptionPerDay" type="text" inputmode="decimal" value="${inputNumber(/** @type {any} */ (feed).consumption?.perDayFmKg)}" placeholder="–" style="max-width:100px"> kg FM je Tag</span></label>
         ${moreFields(`
+        <label class="input"><span class="label">Futterart (für die Weide)</span>
+          <select name="feedType"><option value="">keine Angabe</option>${Object.entries(FEED_TYPE_LABELS).map(([k, l]) => `<option value="${k}" ${k === /** @type {any} */ (feed).feedType ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+          <span class="muted small help-text">Bestimmt, wie die Weide dieses Futter in der Ration ersetzt: Mineralfutter behält beim gleichmäßigen Kürzen seine Menge, Grassilage und Eiweißkraftfutter bekommen empfohlene Werte.</span></label>
         <label class="input"><span class="label">Reichweite zusammen mit</span>
           <input name="rangeGroup" type="text" list="range-groups" value="${esc(/** @type {any} */ (feed).rangeGroup ?? '')}" placeholder="z. B. Ballen 4./5. Schnitt" autocomplete="off">
           <datalist id="range-groups">${(info.rangeGroups ?? []).map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
           <span class="muted small help-text">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
         <label class="input"><span class="label">An TS-Messung erinnern</span>
           <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
-        `, { key: 'feed', open: !!(/** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
+        `, { key: 'feed', open: !!(/** @type {any} */ (feed).feedType || /** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
       </form>
       ${info.isNew ? '' : '<p class="muted small help-text">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
