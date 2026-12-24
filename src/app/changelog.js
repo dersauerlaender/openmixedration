@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.116.2', date: '2026-12-24', items: [
+    'Vorbereitung für den automatischen Abgleich zwischen mehreren Geräten. In der App ist davon noch nichts zu sehen, und es werden keine Daten übertragen.',
+  ] },
   { version: '0.116.1', date: '2026-12-24', items: [
     'Behoben: War ein Formular (z. B. Futtermittel, Gruppe, Ration, Lagerort) offen, während Änderungen von einem anderen Gerät ankamen, konnte das Speichern sie überschreiben. Jetzt wird nur gespeichert, was du im Formular geändert hast.',
     'Behoben: Beim automatischen Ordnerabgleich verschwanden Eingaben in einem offenen Futtermittel oder einer offenen Gruppe.',

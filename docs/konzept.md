@@ -959,6 +959,17 @@ Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früh
 Ein offenes Formular speichert nur die Felder, die sich gegenüber dem Stand beim Öffnen geändert haben. Was der Abgleich
 inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeldet (Stand 24.12.2026).
 
+**Automatischer Abgleich über einen Vermittlungsserver** (Stand 24.12.2026, Rechenkern fertig, in der App noch nicht einstellbar;
+`src/core/relay.js`, `src/core/relaycode.js`):
+- Der Server gibt verschlüsselte Pakete weiter, nummeriert sie fortlaufend und kann nichts lesen. Ab Werk aus.
+- **Betriebscode:** 28 Zeichen in Vierergruppen (128 Bit Zufall, zwei Prüfzeichen). Alle Schlüssel werden daraus abgeleitet. Ohne Code und
+  ohne verbundenes Gerät sind die Daten auf dem Server nicht mehr lesbar; die Sicherung als Datei bleibt Pflicht.
+- **Ablauf:** erst holen und speichern, dann merken, dann eigene neue Einträge senden. Nach einem Abbruch fehlt nichts und nichts ist doppelt.
+- Neueres Paketformat: Das Gerät hält davor an, bis die App aktualisiert ist, und sendet Eigenes weiter. Unlesbare Pakete werden übergangen
+  und gemeldet.
+- Ist der Bestand auf dem Server neu oder zurückgesetzt, schicken die Geräte alles, was dort fehlt. Nach dem Wiederherstellen aus einer
+  Sicherung braucht der Server eine neue Bestandskennung.
+
 **Sync-Ziele** (alle mit demselben versionierten, optional verschlüsselten Format; niemand wird gebunden):
 
 | Sync-Ziel | Für wen | Stufe |
@@ -966,6 +977,7 @@ inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeld
 | Sync-Datei teilen (WhatsApp, Mail) | alle | 2 |
 | Ordner auf dem PC, automatisch (Desktop-Chrome) | Stall-PC | 2 |
 | eigene Cloud per WebDAV (Nextcloud, NAS) | Selbstverwalter | 2 |
+| Vermittlungsserver, automatisch, Ende-zu-Ende-verschlüsselt (Beta: Webhosting in Deutschland) | Handys und PC | Beta |
 | Hof-Server im eigenen Netz, liefert die App selbst aus | Bastler | 4 |
 | EU-Cloud als bezahlter Dienst, Ende-zu-Ende-verschlüsselt | normale Nutzer | später |
 

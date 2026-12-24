@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.116.1';
+const VERSION = 'omr-shell-0.116.2';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '62752a7509a8c328',
   'src/app/masterdata-view.js': '958e30919e9ae310',
   'src/app/ration-view.js': 'd33eb82ddb5b16e9',
-  'src/core/index.js': 'cbc0e89bd1b07c57',
+  'src/core/index.js': 'a9ca0c6bff106177',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '699356cf8d51b691',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '9b5629b593db7ad4',
+  'src/app/version.js': 'ee5eeb3d14c9b14b',
   'src/app/shell.js': '91364a32f3436306',
   'src/core/stock.js': 'cc11c33c0cb99eaf',
   'src/app/stock-view.js': 'c5936a1980cb004b',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '8cdea3efa4400abf',
+  'src/app/changelog.js': '9100db1bed831866',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -133,6 +133,8 @@ const HASHES = {
   'src/core/rationmix.js': 'ce1ee52f40d8dfb9',
   'src/app/pasture-view.js': 'a7e1078695a3259b',
   'src/core/et0.js': '66cb6b04fd1e16bf',
+  'src/core/relay.js': '2c4898c123c34b7b',
+  'src/core/relaycode.js': 'c26f97e722f34963',
 };
 
 const SHELL = [
@@ -249,6 +251,8 @@ const SHELL = [
   'src/core/rationmix.js',
   'src/app/pasture-view.js',
   'src/core/et0.js',
+  'src/core/relay.js',
+  'src/core/relaycode.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

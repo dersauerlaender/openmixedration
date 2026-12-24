@@ -23,6 +23,8 @@ export * from './wagon.js';
 export * from './bales.js';
 export * from './consumption.js';
 export * from './foldersync.js';
+export * from './relaycode.js';
+export * from './relay.js';
 export * from './supplements.js';
 export * from './compensation.js';
 export * from './setup.js';
