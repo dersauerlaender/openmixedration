@@ -1,7 +1,7 @@
 // Reichweite je Futtermittel aus aktiven und künftigen Rationen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges, simulateRange, requiredUse } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges, simulateRange, requiredUse, baleBatchStats } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -116,6 +116,49 @@ test('Reichweite zusammenfassen: austauschbare Futtermittel (gleiche Reichweiten
   close(plan[0].perDayFmKg, 300);
   // Ein einzelnes Futtermittel einer Gruppe bleibt eine normale Zeile
   assert.deepEqual(combineRanges([ranges[0], ranges[2]], fs, asOf).map((x) => x.feedId), ['b4', 'gs']);
+});
+
+test('Reichweite zusammenfassen: Ballen im Wechsel an mehrere Gruppen, Verbrauch je Gruppe über alle Schnitte', () => {
+  const fs = {
+    b4: { id: 'b4', name: '4. Schnitt', dmFraction: 0.4, stockTracked: true, rangeGroup: 'Ballen' },
+    b5: { id: 'b5', name: '5. Schnitt', dmFraction: 0.4, stockTracked: true, rangeGroup: 'Ballen' },
+  };
+  const m = { feed: fs, feedGroup: {}, storage: storages, feedCategory: {}, device: {}, ration: {} };
+  const stored = ['b4', 'b5'].map((feedId) => ev(EVENT_TYPES.batchStored, day(1), { feedId, storageId: 'fs1', fmKg: 16000, count: 20 }));
+  const bale = (d, h, groupId, feedId) => ev(EVENT_TYPES.feedingCompleted, day(d, h), {
+    baleFeeding: true, openEnded: true, hours: null, groupId, groupName: groupId, animalCount: 10,
+    bales: [{ batchId: stored[feedId === 'b4' ? 0 : 1].id, feedId, count: 1, kgPerBale: 800 }],
+    items: [{ itemId: 'x', feedId }], feeds: { [feedId]: { name: feedId, dmFraction: 0.4 } }, totals: { actualFmKg: 800 },
+    steps: [{ kind: 'load', itemId: 'x', readings: [{ feedId, fmKg: 800, dmKg: 320 }] }],
+  });
+  // Jede Gruppe bekommt alle 4 Tage einen Ballen (200 kg/Tag), um 2 Tage versetzt; ab dem 14. aus dem 5. Schnitt
+  const list = [...stored, bale(6, 6, 'A', 'b4'), bale(8, 6, 'B', 'b4'), bale(10, 6, 'A', 'b4'), bale(12, 6, 'B', 'b4')];
+  const at = (/** @type {any[]} */ events, /** @type {string} */ asOf) => {
+    const stock = computeStock(events, { feeds: fs, storages, asOf });
+    return combineRanges(feedRanges({ stock, master: m, today: asOf.slice(0, 10), asOf, bales: baleBatchStats(events) }), fs, asOf);
+  };
+  const check = (/** @type {any[]} */ events, /** @type {string} */ asOf, /** @type {number} */ left) => {
+    const out = at(events, asOf);
+    assert.equal(out.length, 1);
+    const c = /** @type {any} */ (out[0]);
+    close(c.perDayFmKg, 400);
+    close(c.perDayDmKg, 160);
+    close(c.bales.perDay, 0.5);
+    assert.equal(c.bales.remainingCount, left);
+    close(c.daysLeft, (left * 800) / 400);
+    assert.deepEqual(c.groupUse.map((/** @type {any} */ g) => [g.name, Math.round(g.perDayFmKg)]).sort(), [['A', 200], ['B', 200]]);
+    // Jeder Schnitt allein für alle Gruppen: zusammen die ganze Reichweite
+    assert.ok(c.members.every((/** @type {any} */ x) => x.alone));
+    close(c.members.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.daysLeft, 0), c.daysLeft);
+  };
+  // Vor dem Wechsel: der 5. Schnitt zählt mit seinem Bestand schon mit
+  check(list, day(13), 36);
+  // Nach dem Wechsel: die beiden laufenden Ballen machen den Verbrauch nicht höher
+  check([...list, bale(14, 6, 'A', 'b5'), bale(16, 6, 'B', 'b5')], day(16, 7), 34);
+  // Gemeinsame Vorlage: für jede Gruppe bis zu ihrer eigenen nächsten Vorlage
+  const shared = ev(EVENT_TYPES.feedingCompleted, day(10, 6), { ...bale(10, 6, 'A', 'b4').payload, groups: [{ groupId: 'A', groupName: 'A', animalCount: 10, targetFmKg: 400 }, { groupId: 'B', groupName: 'B', animalCount: 10, targetFmKg: 400 }] });
+  const c = /** @type {any} */ (at([...stored, shared, bale(12, 6, 'A', 'b5'), bale(14, 6, 'B', 'b5')], day(14, 7))[0]);
+  close(c.perDayFmKg, 400 / 2 + 400 / 4);
 });
 
 test('Reichweitensimulation: Verbrauch in % und/oder kg je Tag ändern', () => {

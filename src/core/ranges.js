@@ -5,7 +5,7 @@
 import { activeRation, activeEntities } from './masterdata.js';
 import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
-import { localDate } from './stock.js';
+import { localDate, useWindow } from './stock.js';
 import { plannedSupplementUse, rationSupplements, berlinDayStart } from './supplements.js';
 import { balesByFeed } from './bales.js';
 
@@ -102,6 +102,12 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
   for (const [feedId, f] of Object.entries(stock.feeds)) {
     if (!info.has(feedId) && f.usePerDayFmKg > 0 && !feedId.startsWith('@') && !master.feed[feedId]?.archived) info.set(feedId, { planned: 0, startsOn: undefined, rationNames: new Set() });
   }
+  // Austauschbare Futtermittel (gleiche Reichweiten-Gruppe) zählen mit ihrem Bestand mit, auch wenn sie gerade nicht
+  // verfüttert werden (z. B. 5. Schnitt, solange noch der 4. dran ist)
+  const usedGroups = new Set([...info.keys()].map((f) => rangeGroupOf(master.feed[f])).filter(Boolean));
+  for (const [feedId, f] of Object.entries(stock.feeds)) {
+    if (!info.has(feedId) && f.remainingFmKg > 0.5 && !master.feed[feedId]?.archived && usedGroups.has(rangeGroupOf(master.feed[feedId]))) info.set(feedId, { planned: 0, startsOn: undefined, rationNames: new Set() });
+  }
   const baleInfo = bales ? balesByFeed(bales) : {};
   const asOfMs = Date.parse(asOf);
   // Ohne Lagerführung wird nichts abgebucht, eine Reichweite gibt es dann nicht
@@ -132,16 +138,61 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }
 
+/** Name der Reichweiten-Gruppe, leer ohne @param {any} feed */
+const rangeGroupOf = (feed) => String(feed?.rangeGroup ?? '').trim();
+
+/**
+ * Verbrauch je Tag austauschbarer Futtermittel, je Tiergruppe über alle diese Futtermittel gemeinsam: Wechselt eine Gruppe
+ * vom 4. auf den 5. Schnitt, läuft ihr Verbrauch weiter, statt sich zu verdoppeln. Je Tiergruppe zählt eine noch laufende
+ * Vorlage nach Bedarf erst mit der nächsten (Zeitraum wie `useWindow`). Liegt im Zeitraum nur eine laufende, zählt die letzte
+ * abgeschlossene davor, wenn sie bis in den Zeitraum gereicht hat. null, wenn Entnahmen fehlen (z. B. Verbrauch aus Ständen).
+ * @param {any[]} members Futtermittel mit tatsächlichem Verbrauch @param {Record<string, any>} feeds @param {number} asOfMs
+ */
+function pooledUse(members, feeds, asOfMs) {
+  if (!members.length || members.some((m) => !m.usage)) return null;
+  /** @type {Map<string, {name:string, list:any[], earlier:any[]}>} */
+  const byGroup = new Map();
+  for (const m of members) {
+    const dmf = feeds[m.feedId]?.dmFraction;
+    const perBale = kgPerBale(m);
+    for (const w of [...m.usage.entries, ...(m.usage.earlier ?? [])]) {
+      const before = !!m.usage.earlier?.includes(w);
+      for (const p of w.parts?.length ? w.parts : [{ groupId: `@${w.source ?? ''}|${w.label ?? ''}`, name: w.label ?? 'Zufütterung', share: 1, until: w.until }]) {
+        const dmKg = (w.dmKg ?? 0) * p.share;
+        // FM zur Anzeige mit dem aktuellen TS, wie bei den einzelnen Futtermitteln
+        const fmKg = dmKg > 0 && dmf > 0 ? dmKg / dmf : w.fmKg * p.share;
+        const g = byGroup.get(p.groupId) ?? { name: p.name, list: [], earlier: [] };
+        (before ? g.earlier : g.list).push({ at: w.at, until: p.until, ...(p.until === null ? { running: true } : {}), fmKg, dmKg, bales: perBale ? fmKg / perBale : 0 });
+        byGroup.set(p.groupId, g);
+      }
+    }
+  }
+  const groups = [];
+  for (const [groupId, g] of byGroup) {
+    if (!g.list.length) continue;
+    const last = g.list.every((x) => x.running) ? g.earlier.filter((x) => !x.running).sort((a, b) => (a.at < b.at ? 1 : -1))[0] : undefined;
+    const w = last ? useWindow([last, ...g.list], asOfMs, Infinity) : useWindow(g.list, asOfMs, members[0].usage.rangeDays);
+    if (!w) continue;
+    groups.push({ groupId, name: g.name, totalFmKg: w.totalFmKg, days: w.days, from: new Date(w.first).toISOString(), to: new Date(w.end).toISOString(),
+      perDayFmKg: w.totalFmKg / w.days, perDayDmKg: w.totalDmKg / w.days, balesPerDay: w.counted.reduce((s, x) => s + x.bales, 0) / w.days });
+  }
+  return groups;
+}
+
+/** Ballengewicht aus dem Verbrauch in Ballen, sonst aus dem Bestand; ohne Ballen null @param {any} r */
+const kgPerBale = (r) => (r.bales?.perDay > 0 ? r.perDayFmKg / r.bales.perDay : r.bales?.remainingCount > 0 ? r.remainingFmKg / r.bales.remainingCount : null);
+
 /**
  * Austauschbare Futtermittel (gleiche Reichweiten-Gruppe `rangeGroup`, z. B. Ballen 4. und 5. Schnitt) zu einer
- * Zeile zusammenfassen. Bestand und tatsächlicher Verbrauch addieren sich; gibt es nur einen Plan, zählt der
+ * Zeile zusammenfassen. Der Bestand addiert sich, der tatsächliche Verbrauch wird je Tiergruppe über alle gemeinsam gerechnet
+ * (`groupUse`); die einzelnen Zeilen zeigen dann, wie lange das Futtermittel allein für alle reicht (`alone`). Gibt es nur einen Plan, zählt der
  * größte, weil sich die Futtermittel ersetzen. Gruppen mit nur einem Futtermittel bleiben einzelne Zeilen.
  * @template {ReturnType<typeof feedRanges>[number]} R
  * @param {R[]} ranges @param {Record<string, any>} feeds @param {string} asOf
  * @returns {(R | (R & {name:string, members:R[]}))[]}
  */
 export function combineRanges(ranges, feeds, asOf) {
-  const groupOf = (/** @type {R} */ r) => String(feeds[r.feedId]?.rangeGroup ?? '').trim();
+  const groupOf = (/** @type {R} */ r) => rangeGroupOf(feeds[r.feedId]);
   /** @type {Map<string, R[]>} */
   const groups = new Map();
   for (const r of ranges) {
@@ -162,9 +213,10 @@ export function combineRanges(ranges, feeds, asOf) {
     const actual = members.filter((m) => m.basis === 'actual');
     const plans = members.filter((m) => m.basis === 'plan').sort((a, b) => b.perDayFmKg - a.perDayFmKg);
     const basis = actual.length ? 'actual' : plans.length ? 'plan' : 'none';
-    const perDayFmKg = basis === 'actual' ? sum(actual.map((m) => m.perDayFmKg)) : basis === 'plan' ? plans[0].perDayFmKg : 0;
+    const groupUse = pooledUse(actual, feeds, asOfMs);
+    const perDayFmKg = groupUse ? sum(groupUse.map((g) => g.perDayFmKg)) : basis === 'actual' ? sum(actual.map((m) => m.perDayFmKg)) : basis === 'plan' ? plans[0].perDayFmKg : 0;
     const startsOn = basis === 'plan' ? plans[0].startsOn : undefined;
-    const perDayDmKg = basis === 'actual' ? sum(actual.map((m) => m.perDayDmKg ?? 0)) : basis === 'plan' ? plans[0].perDayDmKg ?? 0 : 0;
+    const perDayDmKg = groupUse ? sum(groupUse.map((g) => g.perDayDmKg)) : basis === 'actual' ? sum(actual.map((m) => m.perDayDmKg ?? 0)) : basis === 'plan' ? plans[0].perDayDmKg ?? 0 : 0;
     const remainingFmKg = sum(members.map((m) => m.remainingFmKg));
     const remainingDmKg = sum(members.map((m) => m.remainingDmKg));
     let daysLeft = null;
@@ -175,9 +227,10 @@ export function combineRanges(ranges, feeds, asOf) {
       emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
     }
     const withBales = members.filter((m) => m.bales);
-    const balesPerDay = sum((basis === 'actual' ? actual : plans.slice(0, 1)).map((m) => m.bales?.perDay ?? 0));
+    const balesPerDay = groupUse ? sum(groupUse.map((g) => g.balesPerDay)) : sum((basis === 'actual' ? actual : plans.slice(0, 1)).map((m) => m.bales?.perDay ?? 0));
     out.push({
-      feedId: `@range:${g}`, name: g, members,
+      feedId: `@range:${g}`, name: g, members: groupUse && perDayDmKg > 0 ? members.map((m) => aloneRange(m, perDayDmKg, feeds, asOfMs)) : members,
+      ...(groupUse ? { groupUse } : {}),
       remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, basis, daysLeft, emptyOn, startsOn,
       ...(basis === 'actual' ? { useDays: Math.max(...actual.map((m) => m.useDays ?? 0)) } : {}),
       rationNames: [...new Set(members.flatMap((m) => m.rationNames))],
@@ -185,6 +238,22 @@ export function combineRanges(ranges, feeds, asOf) {
     });
   }
   return out.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
+}
+
+/**
+ * Ein austauschbares Futtermittel allein für den ganzen Verbrauch der Zusammenfassung
+ * @template {ReturnType<typeof feedRanges>[number]} R
+ * @param {R} m @param {number} perDayDmKg @param {Record<string, any>} feeds @param {number} asOfMs
+ * @returns {R & {alone:true}}
+ */
+function aloneRange(m, perDayDmKg, feeds, asOfMs) {
+  const daysLeft = m.remainingDmKg / perDayDmKg;
+  const dmf = feeds[m.feedId]?.dmFraction;
+  const perDayFmKg = dmf > 0 ? perDayDmKg / dmf : m.remainingDmKg > 0 ? (perDayDmKg * m.remainingFmKg) / m.remainingDmKg : m.perDayFmKg;
+  const perBale = kgPerBale(m);
+  const perDay = perBale ? perDayFmKg / perBale : 0;
+  return { ...m, alone: true, basis: 'actual', perDayFmKg, perDayDmKg, daysLeft, emptyOn: localDate(asOfMs + daysLeft * DAY_MS),
+    ...(m.bales ? { bales: { ...m.bales, perDay, daysPerBale: perDay > 0 ? 1 / perDay : null } } : {}) };
 }
 
 /**

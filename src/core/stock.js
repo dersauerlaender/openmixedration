@@ -10,6 +10,7 @@ import { effectiveFeedings } from './events.js';
 import { berlinDayStart, supplementSummary, supplementUse } from './supplements.js';
 import { levelPoints, consumptionSegments, currentUse, lastActualUse } from './consumption.js';
 import { feedDmTimeline, dmForFeeding } from './dm.js';
+import { feedingGroupShares } from './unloading.js';
 
 /** Keine ausgeschlossenen Chargen @type {Set<string>} */
 const NO_EXCLUSIONS = new Set();
@@ -257,6 +258,25 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     openEndUntil.set(f.id, groups.length && nexts.every(Boolean) ? /** @type {string} */ (nexts.sort().at(-1)) : null);
   }
 
+  /**
+   * Anteil und Ende einer Fütterung je Gruppe, für den Verbrauch austauschbarer Futtermittel (`combineRanges`): Vorlagen
+   * nach Bedarf bis zur nächsten Vorlage dieser Gruppe (null: läuft noch), sonst ihre Stunden.
+   * @param {any} e @returns {{groupId:string, name:string, share:number, until:string|null}[]}
+   */
+  const groupPartsOf = (e) => {
+    const p = e.payload;
+    const shares = feedingGroupShares(p);
+    const sum = shares.reduce((s, x) => s + x.share, 0);
+    if (!(sum > 0)) return [];
+    const onDemand = p.openEnded || p.hours === null;
+    const later = feedingsInOrder.slice(feedingsInOrder.indexOf(e) + 1).filter((x) => x.occurredAt > e.occurredAt);
+    return shares.map((x) => ({
+      groupId: /** @type {string} */ (x.groupId), name: x.groupName, share: x.share / sum,
+      until: onDemand ? later.find((f) => groupsOf(f.payload).includes(x.groupId))?.occurredAt ?? null
+        : new Date(Date.parse(e.occurredAt) + (x.hours ?? p.hours ?? 24) * 3600_000).toISOString(),
+    }));
+  };
+
   const byAge = (a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1);
   /** Chargen mit Bestand eines Lagers in seiner Entnahme-Reihenfolge (FIFO oder LIFO) @param {string} storageId */
   const storageSeq = (storageId) => {
@@ -428,6 +448,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       const b = batches[p.batchId];
       if (b) { b.pricePerT = p.pricePerT; b.pricePerTDm = p.pricePerTDm; b.priceProvisional = p.provisional; }
     } else if (e.type === 'feeding.completed') {
+      const parts = groupPartsOf(e);
       const excluded = p.excludedBatchIds?.length ? new Set(/** @type {string[]} */ (p.excludedBatchIds)) : NO_EXCLUSIONS;
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
@@ -444,14 +465,14 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
             if (kg <= EPS) continue;
             if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt); continue; }
             noteFlow(c.feedId, kg, e.occurredAt);
-            infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, dmKg: kg * (c.dmFraction ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName });
+            infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, dmKg: kg * (c.dmFraction ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName, parts });
             const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);
             if (rest) noStock(c.feedId, rest, e.occurredAt, true);
           }
           continue;
         }
         const dmf = feedingDm(e, feedId);
-        infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg, dmKg: fmKg * (dmf ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: p.baleFeeding ? 'bales' : 'feeding', eventId: e.id, label: p.groupName });
+        infoOf(feedId).consumedFmKg.push({ at: e.occurredAt, fmKg, dmKg: fmKg * (dmf ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: p.baleFeeding ? 'bales' : 'feeding', eventId: e.id, label: p.groupName, parts });
         // Ganze Ballen nach Anzahl sind ein Abgang, der Rest der Fütterung zählt als Futteraufnahme
         noteFlow(feedId, fmKg, e.occurredAt, !!p.bales?.some((/** @type {any} */ x) => x.feedId === feedId));
         // Von Hand gewählte Charge zuerst (bei Verbrauch ohne Futteraufnahme nach dem ersten Stand der offene Ballen), der Rest nach FIFO
@@ -521,23 +542,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   // Reichweite: Entnahmen der letzten rangeDays Tage bis zum Stichtag
   const asOfMs = Date.parse(asOf);
   const from = asOfMs - rangeDays * DAY_MS;
-  // Geteilt wird durch die Zeit, für die die Entnahmen reichen: von der ersten im Zeitraum bis zum Ende der
-  // letzten (eine Fütterung reicht für ihre Stunden), mindestens bis zum Stichtag, höchstens rangeDays. So zählt die
-  // Fütterung von heute früh nicht als schon verbrauchter Tag, und die ersten Tage der Lagerführung stimmen.
-  // Eine noch laufende Vorlage nach Bedarf (Ende unbekannt) zählt nicht mit: Der Zeitraum endet dann an ihrem Beginn.
-  // Gibt es nur laufende, reichen sie bis zum Stichtag.
-  /** @param {{at:string, until?:string|null, running?:boolean, fmKg:number}[]} list */
-  const window = (list) => {
-    const inWindow = list.filter((w) => Date.parse(w.at) > from);
-    if (!inWindow.length) return null;
-    const done = inWindow.filter((w) => !w.running);
-    const running = inWindow.filter((w) => w.running);
-    const counted = done.length ? done : inWindow;
-    const first = Math.min(...counted.map((w) => Date.parse(w.at)));
-    const ends = counted.map((w) => Date.parse(w.until ?? w.at));
-    const end = done.length && running.length ? Math.max(...ends, ...running.map((w) => Date.parse(w.at))) : Math.max(asOfMs, ...ends);
-    return { entries: inWindow, counted, first, end, days: Math.min(rangeDays, Math.max(1, (end - first) / DAY_MS)), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
-  };
+  const window = (/** @type {any[]} */ list) => useWindow(list, asOfMs, rangeDays);
   const useDays = (/** @type {any[]} */ list) => window(list)?.days ?? 0;
   /**
    * Zufütterung je Tag (Europe/Berlin), Art und Station zu einer Entnahme zusammenfassen: Gebucht wird sie in Abschnitten, die
@@ -565,7 +570,9 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     const w = window(list);
     if (!w) return null;
     const capped = (w.end - w.first) / DAY_MS > rangeDays;
-    return { entries: mergeSupplementDays(w.entries), from: new Date(capped ? w.end - rangeDays * DAY_MS : w.first).toISOString(), to: new Date(w.end).toISOString(),
+    // Vor dem Zeitraum vorgelegt, für eine Gruppe aber bis in ihn hinein gereicht (für `combineRanges`)
+    const earlier = list.filter((x) => Date.parse(x.at) <= from && x.parts?.some((/** @type {any} */ p) => p.until && Date.parse(p.until) > from));
+    return { entries: mergeSupplementDays(w.entries), earlier, from: new Date(capped ? w.end - rangeDays * DAY_MS : w.first).toISOString(), to: new Date(w.end).toISOString(),
       days: w.days, capped, totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg, rangeDays };
   };
   const perDay = (/** @type {any[]} */ list) => {
@@ -641,6 +648,28 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const nextOrder = {};
   for (const feedId of new Set(Object.values(batches).map((b) => b.feedId))) nextOrder[feedId] = fifo(feedId).map((b) => b.id);
   return { batches, storages: byStorage, feeds: byFeed, warnings, inventoryLog, nextOrder, withdrawals, costLog, consumption };
+}
+
+/**
+ * Zeitraum, für den Entnahmen reichen (Verbrauch je Tag).
+ * Geteilt wird durch die Zeit, für die die Entnahmen reichen: von der ersten im Zeitraum bis zum Ende der
+ * letzten (eine Fütterung reicht für ihre Stunden), mindestens bis zum Stichtag, höchstens rangeDays. So zählt die
+ * Fütterung von heute früh nicht als schon verbrauchter Tag, und die ersten Tage der Lagerführung stimmen.
+ * Eine noch laufende Vorlage nach Bedarf (Ende unbekannt) zählt nicht mit: Der Zeitraum endet dann an ihrem Beginn.
+ * Gibt es nur laufende, reichen sie bis zum Stichtag.
+ * @param {{at:string, until?:string|null, running?:boolean, fmKg:number, dmKg?:number}[]} list @param {number} asOfMs @param {number} rangeDays
+ */
+export function useWindow(list, asOfMs, rangeDays) {
+  const from = asOfMs - rangeDays * DAY_MS;
+  const inWindow = list.filter((w) => Date.parse(w.at) > from);
+  if (!inWindow.length) return null;
+  const done = inWindow.filter((w) => !w.running);
+  const running = inWindow.filter((w) => w.running);
+  const counted = done.length ? done : inWindow;
+  const first = Math.min(...counted.map((w) => Date.parse(w.at)));
+  const ends = counted.map((w) => Date.parse(w.until ?? w.at));
+  const end = done.length && running.length ? Math.max(...ends, ...running.map((w) => Date.parse(w.at))) : Math.max(asOfMs, ...ends);
+  return { entries: inWindow, counted, first, end, days: Math.min(rangeDays, Math.max(1, (end - first) / DAY_MS)), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
 }
 
 /**

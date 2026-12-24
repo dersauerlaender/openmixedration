@@ -671,9 +671,12 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   Bei Ballen steht der Verbrauch zusätzlich in Ballen.
 - **Reichweite zusammenfassen:** Futtermittel, die sich gegenseitig ersetzen (z. B. Ballen 4. und 5. Schnitt), tragen im
   Futtermittel denselben Namen unter „Reichweite zusammen mit“ (`rangeGroup`). Das Lager zeigt sie als eine Reichweite:
-  Bestand, Ballenzahl und tatsächlicher Verbrauch werden addiert; gibt es nur einen Plan aus Rationen, zählt der größte
-  (nicht die Summe), weil sich die Futtermittel ersetzen. Die einzelnen Futtermittel bleiben aufklappbar mit eigener
-  Rechnung.
+  Bestand und Ballenzahl werden addiert, auch von Futtermitteln, die gerade nicht verfüttert werden. Der tatsächliche
+  Verbrauch wird je Tiergruppe über alle diese Futtermittel gemeinsam gerechnet und dann addiert (Stand 24.12.2026): Ein
+  Ballen, der noch liegt, zählt erst mit der nächsten Vorlage der Gruppe; gibt es für eine Gruppe nur eine
+  laufende, zählt die letzte abgeschlossene davor, sofern sie in die 7 Tage hineinreicht, sonst reicht die laufende bis jetzt. Gemeinsame Vorlagen teilen sich nach den Anteilen der Gruppen. Gibt es nur einen Plan aus Rationen, zählt der
+  größte (nicht die Summe), weil sich die Futtermittel ersetzen. Die einzelnen Futtermittel bleiben aufklappbar und zeigen,
+  wie lange sie allein für alle Gruppen reichen; zusammen ergibt das die gemeinsame Reichweite.
 - Tagesverbräuche der Zufütterung (geschätzt oder Ist-Wert, z. B. aus der Roboter-Software) werden anteilig über
   ihren Zeitraum gebucht: Einlagerung, Umlagerung, Verwurf und Inventur desselben Futtermittels teilen den Abschnitt,
   jeder Teil geht vom Bestand seines Zeitpunkts ab. So passt eine Inventur mitten am Tag.

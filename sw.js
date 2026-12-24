@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.109.3';
+const VERSION = 'omr-shell-0.109.4';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': 'eaf220e9ec0e993d',
-  'src/app/main.js': '68ff662c8fcc8ae1',
+  'src/app/main.js': '28d875d3c4e2a752',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '8cd133725e934444',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,10 +45,10 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '80403e6ea5d0be57',
   'src/core/rationedit.js': '9169040ba08d122a',
-  'src/app/version.js': 'ab2abbc512d3bfb5',
+  'src/app/version.js': 'dadd74df507eb778',
   'src/app/shell.js': '91364a32f3436306',
-  'src/core/stock.js': 'e3e4f4379e9fd5e7',
-  'src/app/stock-view.js': 'beb0eb0dc6d52b0b',
+  'src/core/stock.js': '3f19e8ae6d060b7a',
+  'src/app/stock-view.js': '3db2a56c98d9bb25',
   'src/core/reports.js': 'd7087f4e6d0c087c',
   'src/app/report-view.js': '205fd3a11f46000b',
   'src/app/settings.js': 'dd0f17de28945630',
@@ -56,7 +56,7 @@ const HASHES = {
   'src/app/manual-view.js': '2a2d9dc0fda269a4',
   'src/core/sync.js': '02d76392de9a2e85',
   'src/app/sync-view.js': '520d8ee2d072a2a9',
-  'src/core/ranges.js': 'f270244e99c857c2',
+  'src/core/ranges.js': 'f07bfb59cfc3e9ed',
   'src/core/dm.js': 'a258d6eeca596d55',
   'src/app/dm-view.js': '296274bdbd8c0abb',
   'src/core/journal.js': '54a5d1a5682ff2fc',
@@ -102,9 +102,9 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'cbcb7340dd027421',
+  'src/app/changelog.js': '74fbd14f008394b4',
   'src/app/changelog-view.js': 'f61dac878f189068',
-  'src/app/range-view.js': '58e4cd36e3002f7e',
+  'src/app/range-view.js': 'c36232590ee478d5',
   'src/core/thresholds.js': '10dde05e6392c4d3',
   'src/app/thresholds-view.js': 'd7f6440838278a22',
   'src/core/mixdm.js': 'ca63c050eb58e6a6',

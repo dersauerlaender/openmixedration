@@ -2542,8 +2542,10 @@ function renderView() {
 /** Reichweite für die Ansicht „Reichweite“: ein Futtermittel oder eine zusammengefasste Gruppe @param {any} v */
 function rangeForView(v) {
   const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
-  if (v.group) return /** @type {any} */ (combineRanges(ranges, state.master.feed, now()).find((x) => /** @type {any} */ (x).name === v.group));
-  return /** @type {any} */ (ranges.find((x) => x.feedId === v.feedId));
+  const combined = /** @type {any[]} */ (combineRanges(ranges, state.master.feed, now()));
+  if (v.group) return combined.find((x) => x.name === v.group);
+  // Austauschbare Futtermittel wie in der Übersicht: allein für alle
+  return combined.flatMap((x) => x.members ?? [x]).find((x) => x.feedId === v.feedId);
 }
 
 /** Ergebnis der Simulation @param {any} v @param {any} r */

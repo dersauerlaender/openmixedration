@@ -26,16 +26,25 @@ function supplementRow(w) {
  */
 export function renderRangeDetail(r, info) {
   if (info.members) return renderGroupDetail(r, info);
+  const alone = !!(/** @type {any} */ (r).alone);
   const u = info.usage;
   // Laufende Vorlage nach Bedarf zählt nicht, solange es fertige gibt
-  const skipsRunning = (u?.entries ?? []).some((/** @type {any} */ w) => !w.running) && (u?.entries ?? []).some((/** @type {any} */ w) => w.running);
+  const skipsRunning = !alone && (u?.entries ?? []).some((/** @type {any} */ w) => !w.running) && (u?.entries ?? []).some((/** @type {any} */ w) => w.running);
   // Feste Zeilenform: Zeitpunkt und Art | Menge, darunter Gruppen und „bis …“ (je eine Zeile, zu lang → „…“)
   const rows = (u?.entries ?? []).map((/** @type {any} */ w) => (w.kind === 'supplement' ? supplementRow(w) : `<div class="mini-row usage-row${w.running && skipsRunning ? ' faded' : ''}">
       <span class="row-main"><span class="row-name">${esc(when(w.at))} · ${esc(KIND[/** @type {keyof typeof KIND} */ (w.kind)] ?? '')}</span>
         ${w.label ? `<span class="row-sub">${esc(w.label)}</span>` : ''}
         <span class="row-sub">${w.until ? `bis ${esc(when(w.until))}` : skipsRunning ? 'läuft noch, zählt erst ab der nächsten Vorlage' : 'läuft noch'}</span></span>
       <span class="num">${esc(formatStock(w.fmKg))}</span></div>`)).join('');
-  const calc = r.basis === 'actual' && u ? `
+  const calc = alone ? `
+    <h3>Rechnung</h3>
+    <table class="summary"><tbody>
+      <tr><td>Verbrauch aller Gruppen je Tag</td><td class="num">${esc(formatStock(r.perDayFmKg))}<br><span class="muted small">${esc(formatStock(r.perDayDmKg))} TM</span></td></tr>
+      <tr><td>Bestand jetzt</td><td class="num">${esc(formatStock(r.remainingFmKg))}<br><span class="muted small">${esc(formatStock(r.remainingDmKg))} TM</span></td></tr>
+      <tr class="total"><td>Reicht allein</td><td class="num">${n(r.daysLeft ?? 0)} Tage</td></tr>
+      ${r.emptyOn ? `<tr><td>Leer am</td><td class="num">${esc(formatDate(r.emptyOn))}</td></tr>` : ''}
+    </tbody></table>
+    <p class="muted small">So lange reicht dieses Futtermittel, wenn ab jetzt alle Gruppen nur davon bekommen. Der Verbrauch kommt aus der gemeinsamen Rechnung der austauschbaren Futtermittel, umgerechnet über die TM.</p>` : r.basis === 'actual' && u ? `
     <h3>Rechnung</h3>
     <table class="summary"><tbody>
       <tr><td>Verbraucht im Zeitraum</td><td class="num">${esc(formatStock(u.totalFmKg))}${u.totalDmKg ? `<br><span class="muted small">${esc(formatStock(u.totalDmKg))} TM</span>` : ''}</td></tr>
@@ -59,11 +68,16 @@ export function renderRangeDetail(r, info) {
 
 /** Zusammengefasste Reichweite (austauschbare Futtermittel) @param {any} r @param {any} info */
 function renderGroupDetail(r, info) {
-  const rows = info.members.map((/** @type {{name:string, r:any}} */ m) => `<tr><td>${esc(m.name)}<br><span class="muted small">${esc(formatStock(m.r.perDayFmKg))}/Tag</span></td>
+  const rows = info.members.map((/** @type {{name:string, r:any}} */ m) => `<tr><td>${esc(m.name)}<br><span class="muted small">${m.r.alone ? `reicht allein ${n(m.r.daysLeft)} Tage` : `${esc(formatStock(m.r.perDayFmKg))}/Tag`}</span></td>
     <td class="num">${esc(formatStock(m.r.remainingFmKg))}<br><button class="link small" data-action="range-detail" data-feed="${esc(m.r.feedId)}">Rechnung ›</button></td></tr>`).join('');
+  const use = r.groupUse?.length ? `<h3>Verbrauch je Gruppe</h3>
+    <table class="summary compact"><tbody>${r.groupUse.map((/** @type {any} */ g) => `<tr><td>${esc(g.name)}<br><span class="muted small">${esc(formatStock(g.totalFmKg))} in ${n(g.days)} ${n(g.days) === '1' ? 'Tag' : 'Tagen'}</span></td><td class="num">${esc(formatStock(g.perDayFmKg))}/Tag</td></tr>`).join('')}</tbody></table>
+    <p class="muted small">Aus den Vorlagen der letzten 7 Tage, je Gruppe über alle diese Futtermittel. Ein Ballen, der noch liegt, zählt erst mit der nächsten Vorlage der Gruppe.</p>
+    <h3>Bestand</h3>` : '';
   return `<section class="card">
     <h2>${esc(info.name)}</h2>
     <p class="muted small">Austauschbare Futtermittel: Bestand und Verbrauch zusammen.</p>
+    ${use}
     <table class="summary compact"><tbody>${rows}
       <tr class="total"><td>Zusammen<br><span class="muted small">${esc(formatStock(r.perDayFmKg))}/Tag</span></td><td class="num">${esc(formatStock(r.remainingFmKg))}</td></tr>
       <tr><td>Reichweite</td><td class="num">${r.daysLeft === null ? '–' : `${n(r.daysLeft)} Tage`}${r.emptyOn ? `<br><span class="muted small">leer am ${esc(formatDate(r.emptyOn))}</span>` : ''}</td></tr>

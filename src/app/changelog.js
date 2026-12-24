@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.109.4', date: '2026-12-24', items: [
+    'Reichweite zusammengefasster Futtermittel (z. B. Ballen 4. und 5. Schnitt): Beim Wechsel von einem Schnitt auf den anderen war der Verbrauch viel zu hoch und die Reichweite zu kurz. Der Verbrauch wird jetzt je Tiergruppe über alle Schnitte gemeinsam gerechnet, ein noch liegender Ballen zählt erst mit der nächsten Vorlage.',
+    'Die einzelnen Schnitte zeigen jetzt, wie lange sie allein für alle Gruppen reichen. Schnitte, die gerade nicht verfüttert werden, zählen mit ihrem Bestand mit.',
+  ] },
   { version: '0.109.3', date: '2026-12-24', items: [
     'Restlänge messen und TS messen: Der Knopf heißt jetzt „Speichern“ und wird auf schmalen Handys nicht mehr abgeschnitten.',
   ] },
