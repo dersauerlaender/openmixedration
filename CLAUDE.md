@@ -50,7 +50,9 @@ tests/ tools/ docs/
      zusätzlich synchron in `localStorage`; beim Start gilt die höhere Revision.
 7. **Datenschutz.** Keine externen Dienste, kein Tracking, keine Daten an Dritte, keine Betriebsdaten im Repo.
    Einzige Ausnahme: Wetter-Hinweise rufen, nur wenn eingeschaltet, offene Dienste ohne Schlüssel ab (Open-Meteo,
-   Bright Sky/DWD); übertragen werden nur Koordinaten und Zeitraum.
+   Bright Sky/DWD); übertragen werden nur Koordinaten und Zeitraum. Auf Wunsch stattdessen die eigene Station über die
+   Ecowitt-Cloud: Schlüssel und MAC-Adresse trägt der Nutzer ein, sie liegen nur in `localStorage` dieses Geräts und
+   gehen nur an Ecowitt, nie in Sicherung, Abgleich, Protokoll oder Fehlermeldungen.
    Nutzungsprotokoll (`usage-log.js`): nur nach Einschalten in den Einstellungen, nur lokal (eigene IndexedDB
    `omr-…-usage`), nie gesendet, nicht Teil der Sicherung; keine eingegebenen Werte, IDs oder Namen. Export nur durch
    den Nutzer.

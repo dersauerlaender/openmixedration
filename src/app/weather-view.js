@@ -6,7 +6,7 @@ import { DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(x).replace('.', ',') : '');
 
-const PROVIDER_LABELS = { 'open-meteo': 'Open-Meteo', 'bright-sky': 'Bright Sky (DWD)' };
+const PROVIDER_LABELS = { 'open-meteo': 'Open-Meteo', 'bright-sky': 'Bright Sky (DWD)', ecowitt: 'Eigene Station (Ecowitt)' };
 const fmt1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
 const fmt2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
 const fmtCoord = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(x);
@@ -15,7 +15,7 @@ const fmtCoord = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { m
 export function renderWeatherCard(st) {
   const s = st.settings;
   const line = s.enabled
-    ? `Ein · ${esc(PROVIDER_LABELS[/** @type {keyof typeof PROVIDER_LABELS} */ (s.provider)] ?? '')} · ${fmtCoord(s.latitude)}, ${fmtCoord(s.longitude)}${st.error ? ` · letzter Abruf fehlgeschlagen: ${esc(st.error)}` : ''}`
+    ? `Ein · ${esc(PROVIDER_LABELS[/** @type {keyof typeof PROVIDER_LABELS} */ (s.provider)] ?? '')}${s.provider === 'ecowitt' ? '' : ` · ${fmtCoord(s.latitude)}, ${fmtCoord(s.longitude)}`}${st.error ? ` · letzter Abruf fehlgeschlagen: ${esc(st.error)}` : ''}`
     : 'Aus';
   return `<section class="card">
     <h2>Wetter-Hinweise</h2>
@@ -37,22 +37,26 @@ function renderTestResult(t) {
   const parts = (/** @type {any} */ x, /** @type {boolean} */ hour) => [`${fmt1(x.precipitationMm)} mm Regen`,
     x.et0Mm !== null ? `${hour ? fmt2(x.et0Mm) : fmt1(x.et0Mm)} mm Verdunstung` : '',
     hour ? (x.sunshineMin !== null ? `${Math.round(x.sunshineMin)} min Sonne` : '') : (x.sunshineH !== null ? `${fmt1(x.sunshineH)} h Sonne` : '')].filter(Boolean).join(' · ');
-  const rows = l ? `<p class="small"><strong>Stunde bis ${esc(hhmm(l.at))}:</strong> ${parts(l, true)}<br><strong>Letzte 24 h:</strong> ${parts(c.last24, false)}</p>` : '';
+  const rows = !l ? '' : t.station ? `<p class="small"><strong>Neuester Messwert:</strong> ${esc(hhmm(l.at))}<br><strong>Letzte 24 h:</strong> ${fmt1(w.precipitationMm)} mm Regen</p>` : `<p class="small"><strong>Stunde bis ${esc(hhmm(l.at))}:</strong> ${parts(l, true)}<br><strong>Letzte 24 h:</strong> ${parts(c.last24, false)}</p>`;
   return `<div class="message ${c.warnings.length ? 'reminder' : 'ok'}"><span>${c.warnings.length ? c.warnings.map(esc).join('<br>') : '✓ Verbindung in Ordnung, Werte plausibel.'}</span></div>${rows}`;
 }
 
 /** Funktionsweise und Genauigkeit des gewählten Dienstes @param {string} provider */
 function renderProviderInfo(provider) {
   const t = DEFAULT_WEATHER_THRESHOLDS;
-  const items = provider === 'bright-sky'
+  const items = provider === 'ecowitt'
+    ? ['Der Regen kommt vom Regenmesser deiner Station, abgerufen über die Ecowitt-Cloud. Die Station muss dafür online sein.',
+      'Steht die Station nicht am Silo, kann es dort anders geregnet haben. Wind, Schmutz und Schnee verfälschen die Messung.',
+      'Hinweise auf Trockenheit gibt es mit der eigenen Station noch nicht.']
+    : provider === 'bright-sky'
     ? ['Vergangene Stunden sind Messwerte der nächsten Wetterstation des Deutschen Wetterdienstes. Sie kann viele Kilometer entfernt sein und höher oder tiefer liegen. Örtliche Schauer kann sie verpassen oder zu viel melden.',
       'Für die neueste Stunde liegt oft noch keine Messung vor. Dann steht dort ein Vorhersagewert.',
       `Verdunstung liefert der Dienst nicht. Der Hinweis auf Trockenheit kommt deshalb ab ${fmt1(t.sunshineH)} Stunden Sonne.`]
     : ['Die Werte sind mit Wettermodellen berechnet, auch für vergangene Stunden. Am Silo selbst wird nichts gemessen.',
       'Ein Modell rechnet mit Rasterflächen von etwa 2 bis 13 km. Schauer, Staulagen und Täler trifft es oft schlecht. Der Regen kann um ein Mehrfaches zu niedrig oder zu hoch sein.',
       `Die Verdunstung ist ebenfalls berechnet. Der Hinweis auf Trockenheit kommt ab ${fmt1(t.et0Mm)} mm.`];
-  const common = [`Gezählt wird ab der letzten Fütterung mit dem Mischwagen, in ganzen Stunden. „Futter vorlegen“ zählt nicht. Der Hinweis auf Regen kommt ab ${fmt1(t.rainMm)} mm.`,
-    'Die Daten sind bis zu einer Stunde alt. Fehlt ein Regenwert, zählt er als 0 mm.',
+  const common = [`Gezählt wird ab der letzten Fütterung mit dem Mischwagen${provider === 'ecowitt' ? '' : ', in ganzen Stunden'}. „Futter vorlegen“ zählt nicht. Der Hinweis auf Regen kommt ab ${fmt1(t.rainMm)} mm.`,
+    provider === 'ecowitt' ? 'Abgerufen wird höchstens alle 15 Minuten. War die Station offline, kann Regen fehlen oder erst später zählen.' : 'Die Daten sind bis zu einer Stunde alt. Fehlt ein Regenwert, zählt er als 0 mm.',
     'Der TS-Gehalt ändert sich nie von selbst. Im Zweifel gelten der eigene Regenmesser und die TS-Messung.'];
   return `<details class="extras weather-info"><summary>So genau sind die Werte</summary><ul class="small">${[...items, ...common].map((x) => `<li>${x}</li>`).join('')}</ul></details>`;
 }
@@ -60,24 +64,28 @@ function renderProviderInfo(provider) {
 /** Einstellungsseite @param {any} draft @param {string[]} problems */
 export function renderWeatherSettings(draft, problems) {
   const seg = (/** @type {string} */ value, /** @type {string} */ label) => `<button data-action="weather-provider" data-value="${value}" class="${draft.provider === value ? 'on' : ''}">${label}</button>`;
+  const station = draft.provider === 'ecowitt';
+  const text = (/** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ attrs) => `<label class="input"><span class="label">${label}</span><input data-bind="${key}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ${attrs} value="${esc(draft[key] ?? '')}"></label>`;
+  const stationFields = `${text('applicationKey', 'Application Key', 'class="secret"')}${text('apiKey', 'API Key', 'class="secret"')}${text('mac', 'MAC-Adresse der Station', 'placeholder="AA:BB:CC:DD:EE:FF"')}
+    <p class="muted small">Beide Schlüssel legst du auf ecowitt.net in deinem Benutzerprofil an. Die MAC-Adresse steht dort bei der Station.</p>`;
   return `<section class="card form">
     <label class="check"><input type="checkbox" data-bind="enabled" data-type="check" data-rerender ${draft.enabled ? 'checked' : ''}> Wetter-Hinweise einschalten</label>
     ${draft.enabled ? `
     <span class="label">Wetterdienst</span>
-    <div class="segmented">${seg('open-meteo', 'Open-Meteo')}${seg('bright-sky', 'Bright Sky (DWD)')}</div>
-    <p class="muted small">${draft.provider === 'bright-sky'
+    <div class="segmented">${seg('open-meteo', 'Open-Meteo')}${seg('bright-sky', 'Bright Sky (DWD)')}${seg('ecowitt', 'Eigene Station (Ecowitt)')}</div>
+    <p class="muted small">${station ? 'Messwerte deiner Station aus der Ecowitt-Cloud. Nur Regen.' : draft.provider === 'bright-sky'
       ? 'Messwerte der nächsten Station des Deutschen Wetterdienstes, nur Deutschland. Ohne Verdunstung.'
       : 'Berechnete Modellwerte, keine Messung vor Ort. Weltweit, mit Verdunstung (ET0).'}</p>
     ${renderProviderInfo(draft.provider)}
-    <span class="label">Standort der Silos</span>
+    ${station ? stationFields : `<span class="label">Standort der Silos</span>
     <div class="silo-row">
       <label class="input"><span class="label">Breite</span><input data-bind="latitude" data-type="number" type="text" inputmode="decimal" value="${num(draft.latitude)}"></label>
       <label class="input"><span class="label">Länge</span><input data-bind="longitude" data-type="number" type="text" inputmode="decimal" value="${num(draft.longitude)}"></label>
     </div>
-    <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>
+    <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>`}
     <button class="secondary" data-action="weather-test" ${draft.test?.loading ? 'disabled' : ''}>${draft.test?.loading ? 'Frage ab …' : '🔎 Abfrage testen'}</button>
     ${renderTestResult(draft.test)}
-    <p class="muted small help-text">An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.</p>` : ''}
+    <p class="muted small help-text">${station ? 'An Ecowitt gehen nur Schlüssel, MAC-Adresse und Zeitraum. Die Schlüssel bleiben auf diesem Gerät und sind nicht Teil von Sicherung oder Abgleich. Auf einem weiteren Gerät trägst du sie neu ein.' : 'An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.'}</p>` : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
     ${actionBar({ ok: 'Speichern', okAction: 'weather-save', cancel: 'Abbrechen' })}
   </section>`;

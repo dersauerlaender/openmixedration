@@ -73,27 +73,86 @@ export function weatherHints({ series, since, until, exposed, thresholds }) {
   return hints;
 }
 
-/** Offene Dienste ohne Schlüssel: Open-Meteo (weltweit, mit Verdunstung) und Bright Sky (Messwerte des DWD) */
-export const WEATHER_PROVIDERS = /** @type {const} */ (['open-meteo', 'bright-sky']);
+/**
+ * Regen der eigenen Ecowitt-Station (device/history). Grundlage ist der laufende Jahreszähler: Jeder Messpunkt trägt den
+ * Zuwachs seit dem vorigen. Der erste Punkt dient nur als Ausgangsstand. Fällt der Zähler (Jahreswechsel, Neustart),
+ * zählt ab dort neu; springt er danach auf den alten Stand zurück, zählt nur der Zuwachs über diesen.
+ * Klassischer Regenmesser zuerst; hat er nichts gezählt, gilt der Piezo-Sensor.
+ * @param {any} json @returns {WeatherHour[]}
+ */
+export function parseEcowitt(json) {
+  if (json?.code !== 0) throw new Error(`Ecowitt meldet: ${json?.msg || 'unbekannter Fehler'}${json?.code !== undefined ? ` (${json.code})` : ''}`);
+  const read = (/** @type {any} */ yearly) => {
+    const factor = /^in/i.test(yearly?.unit ?? '') ? 25.4 : 1;
+    const points = Object.entries(yearly?.list ?? {})
+      .map(([t, v]) => ({ t: Number(t), mm: v === '' || v === null ? NaN : Number(v) * factor }))
+      .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.mm))
+      .sort((a, b) => a.t - b.t);
+    let high = points[0]?.mm ?? 0;
+    return points.slice(1).map((p, i) => {
+      const prev = points[i].mm;
+      const gain = p.mm >= high ? p.mm - high : Math.max(0, p.mm - prev);
+      high = Math.max(high, p.mm);
+      return { at: new Date(p.t * 1000).toISOString(), precipitationMm: gain, et0Mm: null, sunshineMin: null };
+    });
+  };
+  const gauge = read(json.data?.rainfall?.yearly);
+  const piezo = read(json.data?.rainfall_piezo?.yearly);
+  const total = (/** @type {WeatherHour[]} */ s) => s.reduce((m, h) => m + h.precipitationMm, 0);
+  return !gauge.length || (total(gauge) === 0 && total(piezo) > 0) ? piezo : gauge;
+}
 
-/** @typedef {{enabled?:boolean, provider?:string, latitude?:number, longitude?:number}} WeatherSettings */
+/** Offene Dienste ohne Schlüssel (Open-Meteo, Bright Sky/DWD) und die eigene Station über die Ecowitt-Cloud */
+export const WEATHER_PROVIDERS = /** @type {const} */ (['open-meteo', 'bright-sky', 'ecowitt']);
+
+/** @typedef {{enabled?:boolean, provider?:string, latitude?:number, longitude?:number, applicationKey?:string, apiKey?:string, mac?:string}} WeatherSettings */
+
+/** MAC-Adresse vereinheitlichen (AA:BB:CC:DD:EE:FF); undefined, wenn sie nicht stimmt @param {string|undefined} text */
+export function normalizeMac(text) {
+  const hex = (text ?? '').replace(/[\s:.-]/g, '').toUpperCase();
+  return /^[0-9A-F]{12}$/.test(hex) ? /** @type {string[]} */ (hex.match(/../g)).join(':') : undefined;
+}
 
 /** @param {WeatherSettings} s @returns {string[]} */
 export function validateWeatherSettings(s) {
   if (!s.enabled) return [];
   const problems = [];
   if (!WEATHER_PROVIDERS.includes(/** @type {any} */ (s.provider))) problems.push('Bitte einen Wetterdienst wählen.');
+  if (s.provider === 'ecowitt') {
+    if (!s.applicationKey?.trim() || !s.apiKey?.trim()) problems.push('Bitte Application Key und API Key eintragen.');
+    if (!normalizeMac(s.mac)) problems.push('Bitte die MAC-Adresse der Station eintragen, z. B. AA:BB:CC:DD:EE:FF.');
+    return problems;
+  }
   const lat = s.latitude, lon = s.longitude;
   if (typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)) problems.push('Bitte den Standort als Breite und Länge angeben.');
   else if (Math.abs(lat) > 90 || Math.abs(lon) > 180) problems.push('Breite liegt zwischen −90 und 90, Länge zwischen −180 und 180.');
   return problems;
 }
 
+const ECOWITT_LEAD_MS = 3 * 3600e3; // Vorlauf für den Ausgangsstand des Zählers
+
+/** Ortszeit für Ecowitt: „2026-12-24 08:40:00“ @param {number} ms */
+const berlinTime = (ms) => new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Berlin' }).format(new Date(ms));
+
+/** @param {WeatherSettings} s @param {string} from @param {string} to */
+function ecowittUrl(s, from, to) {
+  const start = Date.parse(from) - ECOWITT_LEAD_MS, end = Date.parse(to);
+  const days = (end - start) / (24 * 3600e3);
+  const u = new URL('https://api.ecowitt.net/api/v3/device/history');
+  u.search = new URLSearchParams({
+    application_key: (s.applicationKey ?? '').trim(), api_key: (s.apiKey ?? '').trim(), mac: normalizeMac(s.mac) ?? '',
+    start_date: berlinTime(start), end_date: berlinTime(end),
+    call_back: 'rainfall,rainfall_piezo', cycle_type: days <= 1 ? '5min' : days <= 7 ? '30min' : '4hour', rainfall_unitid: '12',
+  }).toString();
+  return u.toString();
+}
+
 /**
- * Abfrage-Adresse; übertragen werden nur Koordinaten und Zeitraum.
+ * Abfrage-Adresse; übertragen werden nur Koordinaten und Zeitraum, bei Ecowitt Schlüssel, MAC-Adresse und Zeitraum.
  * @param {WeatherSettings} s @param {string} from @param {string} to
  */
 export function weatherRequestUrl(s, from, to) {
+  if (s.provider === 'ecowitt') return ecowittUrl(s, from, to);
   if (s.provider === 'bright-sky') {
     const u = new URL('https://api.brightsky.dev/weather');
     u.search = new URLSearchParams({ lat: String(s.latitude), lon: String(s.longitude), date: from, last_date: to, tz: 'Etc/UTC' }).toString();
@@ -109,7 +168,7 @@ export function weatherRequestUrl(s, from, to) {
 }
 
 /** Antwort je Dienst einlesen @param {string|undefined} provider @param {any} json */
-export const parseWeather = (provider, json) => (provider === 'bright-sky' ? parseBrightSky(json) : parseOpenMeteo(json));
+export const parseWeather = (provider, json) => (provider === 'ecowitt' ? parseEcowitt(json) : provider === 'bright-sky' ? parseBrightSky(json) : parseOpenMeteo(json));
 
 /**
  * Futtermittel in wetteroffenen Lagern mit dem Zeitpunkt der letzten TS-Angabe (Messung oder Schätzung).

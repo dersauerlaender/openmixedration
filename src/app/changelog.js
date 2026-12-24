@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.110.0', date: '2026-12-24', items: [
+    'Wetter-Hinweise: Als Quelle lässt sich jetzt die eigene Ecowitt-Station wählen. Der Regen seit der letzten Fütterung kommt dann vom eigenen Regenmesser. Dafür trägst du in den Einstellungen Application Key, API Key und MAC-Adresse ein und tippst auf „Abfrage testen“. Die Schlüssel bleiben auf dem Gerät.',
+  ] },
   { version: '0.109.5', date: '2026-12-24', items: [
     'Wetter-Hinweise: In den Einstellungen steht jetzt unter „So genau sind die Werte“, woher die Daten des gewählten Dienstes kommen und wie ungenau sie sein können. Open-Meteo liefert berechnete Werte, Bright Sky Messwerte der nächsten DWD-Station.',
   ] },

@@ -560,6 +560,7 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 /* Silomaße */
 .silo-row { display: flex; gap: 8px; align-items: flex-end; }
 .silo-row .input { flex: 1; }
+input.secret { -webkit-text-security: disc; }
 /* Längsschnitt des Silostocks mit virtueller und gemessener Anschnittkante */
 .silo-profile { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink); font: inherit; }
 .silo-profile-svg { width: 100%; height: auto; display: block; }

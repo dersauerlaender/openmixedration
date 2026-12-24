@@ -111,3 +111,49 @@ test('weatherCheck: letzte 24 h, letzte Stunde und Plausibilität', () => {
   const odd = hours.map((h, i) => (i === 28 ? { ...h, precipitationMm: 120, sunshineMin: 90 } : h));
   assert.equal(weatherCheck(odd, '2026-11-29T10:30:00.000Z').warnings.length, 2);
 });
+
+import { parseEcowitt, parseWeather, normalizeMac } from '../src/core/index.js';
+
+const sec = (/** @type {string} */ iso) => String(Date.parse(iso) / 1000);
+const ecowitt = (/** @type {any} */ data) => ({ code: 0, msg: 'success', time: '0', data });
+const counter = (/** @type {number[]} */ values, unit = 'mm') => ({ yearly: { unit, list: Object.fromEntries(values.map((v, i) => [sec(`2026-12-24T0${i}:00:00Z`), String(v)])) } });
+const gains = (/** @type {any} */ s) => s.map((/** @type {any} */ h) => Math.round(h.precipitationMm * 100) / 100);
+
+test('parseEcowitt: Zuwachs des Jahreszählers je Messpunkt, erster Punkt nur Ausgangsstand', () => {
+  const s = parseWeather('ecowitt', ecowitt({ rainfall: counter([1100, 1100, 1102.4, 1107]) }));
+  assert.deepEqual(gains(s), [0, 2.4, 4.6]);
+  assert.equal(s[0].at, '2026-12-24T01:00:00.000Z');
+  close(weatherBetween(s, '2026-12-24T01:30:00.000Z', '2026-12-24T03:10:00.000Z').precipitationMm, 7);
+});
+
+test('parseEcowitt: Jahreswechsel, Aussetzer, fehlende Werte und Zoll', () => {
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall: counter([1100, 0, 2, 5]) }))), [0, 2, 3]);
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall: counter([1100, 0, 1101, 1103]) }))), [0, 1, 2]);
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall: { yearly: { unit: 'mm', list: { [sec('2026-12-24T00:00:00Z')]: '10', [sec('2026-12-24T01:00:00Z')]: '-', [sec('2026-12-24T02:00:00Z')]: '12' } } } }))), [2]);
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall: counter([1, 2], 'in') }))), [25.4]);
+});
+
+test('parseEcowitt: Piezo-Sensor nur, wenn der Regenmesser fehlt oder nichts zählt; Fehler von Ecowitt', () => {
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall_piezo: counter([5, 6]) }))), [1]);
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall: counter([0, 0]), rainfall_piezo: counter([5, 6]) }))), [1]);
+  assert.deepEqual(gains(parseEcowitt(ecowitt({ rainfall: counter([5, 7]), rainfall_piezo: counter([5, 6]) }))), [2]);
+  assert.deepEqual(parseEcowitt(ecowitt([])), []);
+  assert.throws(() => parseEcowitt({ code: 40010, msg: 'Illegal Application_Key Parameter' }), /Illegal Application_Key.*40010/);
+});
+
+test('Ecowitt: Abfrage in Ortszeit mit Vorlauf, Auflösung nach Zeitraum, Pflichtangaben', () => {
+  const s = { enabled: true, provider: 'ecowitt', applicationKey: ' APP ', apiKey: 'KEY', mac: 'aa-bb-cc-dd-ee-0f', latitude: 51.2, longitude: 8.5 };
+  assert.deepEqual(validateWeatherSettings(s), []);
+  assert.equal(validateWeatherSettings({ enabled: true, provider: 'ecowitt', mac: 'AA:BB' }).length, 2);
+  assert.equal(normalizeMac('aabbccddee0f'), 'AA:BB:CC:DD:EE:0F');
+  const q = new URL(weatherRequestUrl(s, '2026-12-24T07:40:00.000Z', '2026-12-24T12:00:00.000Z')).searchParams;
+  assert.equal(q.get('application_key'), 'APP');
+  assert.equal(q.get('mac'), 'AA:BB:CC:DD:EE:0F');
+  assert.equal(q.get('start_date'), '2026-12-24 05:40:00');
+  assert.equal(q.get('end_date'), '2026-12-24 13:00:00');
+  assert.equal(q.get('cycle_type'), '5min');
+  assert.equal(q.get('latitude'), null);
+  const cycle = (/** @type {string} */ from) => new URL(weatherRequestUrl(s, from, '2026-12-24T12:00:00.000Z')).searchParams.get('cycle_type');
+  assert.equal(cycle('2026-12-22T12:00:00.000Z'), '30min');
+  assert.equal(cycle('2026-12-12T12:00:00.000Z'), '4hour');
+});
