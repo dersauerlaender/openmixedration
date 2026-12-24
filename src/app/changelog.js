@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.113.2', date: '2026-12-24', items: [
+    'Wetter-Hinweise mit eigener Ecowitt-Station: Die Abfrage reicht wieder etwas über die aktuelle Uhrzeit hinaus, damit der Regen der letzten Stunde nicht fehlt.',
+  ] },
   { version: '0.113.1', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: Antwortet Ecowitt nicht oder ist ausgelastet, versucht es die App bis zu dreimal. Das kann etwa 20 Sekunden dauern. Die Fehlermeldung sagt jetzt genauer, woran es liegt.',
   ] },

@@ -133,13 +133,14 @@ export function validateWeatherSettings(s) {
 }
 
 const ECOWITT_LEAD_MS = 3 * 3600e3; // Vorlauf für den Ausgangsstand des Zählers
+const ECOWITT_TAIL_MS = 2 * 3600e3; // Nachlauf, falls Ecowitt die Zeiten versetzt liest; künftige Werte gibt es nicht
 
 /** Ortszeit für Ecowitt: „2026-12-24 08:40:00“ @param {number} ms */
 const berlinTime = (ms) => new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Berlin' }).format(new Date(ms));
 
 /** @param {WeatherSettings} s @param {string} from @param {string} to */
 function ecowittUrl(s, from, to) {
-  const start = Date.parse(from) - ECOWITT_LEAD_MS, end = Date.parse(to);
+  const start = Date.parse(from) - ECOWITT_LEAD_MS, end = Date.parse(to) + ECOWITT_TAIL_MS;
   const days = (end - start) / (24 * 3600e3);
   const u = new URL('https://api.ecowitt.net/api/v3/device/history');
   u.search = new URLSearchParams({
