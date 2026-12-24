@@ -294,16 +294,17 @@ export function emptyWagonReading(s, groupId) {
  * Gruppen, deren heute gültige Ration den Rest dieser Gruppe als Restbeladung enthält (z. B. Trockensteher).
  * @param {Record<string, any>} rations @param {Record<string, {id:string, name:string, archived?:boolean}>} groups
  * @param {string} groupId Herkunftsgruppe @param {string} today
+ * @param {(groupId:string) => any} [rationOf] gefütterte Ration einer Gruppe (im Übergang gemischt), Standard die gültige
  */
-export function restConsumers(rations, groups, groupId, today) {
+export function restConsumers(rations, groups, groupId, today, rationOf = (id) => activeRation(rations, id, today)) {
   const feedId = `@rest:${groupId}`;
-  /** @type {{groupId:string, rationId:string, itemId:string}[]} */
+  /** @type {{groupId:string, rationId:string, itemId:string, ration:any}[]} */
   const out = [];
   for (const g of Object.values(groups)) {
     if (g.archived || g.id === groupId) continue;
-    const r = activeRation(rations, g.id, today);
+    const r = rationOf(g.id);
     const item = r?.items.find((/** @type {any} */ i) => i.kind === 'feed' && i.feedId === feedId);
-    if (r && item && r.groupId === g.id) out.push({ groupId: g.id, rationId: r.id, itemId: item.id });
+    if (r && item && r.groupId === g.id) out.push({ groupId: g.id, rationId: r.id, itemId: item.id, ration: r });
   }
   return out;
 }

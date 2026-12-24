@@ -4,7 +4,8 @@
 // den Auswertungen für Fütterungen ab ihrem „gültig ab“.
 
 import { voidedIds, localDate } from './stock.js';
-import { activeRation, activeEntities } from './masterdata.js';
+import { activeEntities } from './masterdata.js';
+import { rationsInUse } from './transition.js';
 import { mixDmAlerts } from './mixdm.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
@@ -86,8 +87,7 @@ export function dmReminders({ events, master, today, thresholds }) {
   const mix = thresholds ? mixDmAlerts(events, thresholds).filter((a) => master.feed[a.feedId] && !master.feed[a.feedId].archived) : [];
   const inRations = new Set();
   for (const g of activeEntities(master.feedGroup)) {
-    const r = activeRation(master.ration, g.id, today);
-    for (const i of r?.items ?? []) {
+    for (const i of rationsInUse(master.ration, g.id, today).flatMap((r) => r.items ?? [])) {
       if (i.kind === 'feed') inRations.add(i.feedId);
       if (i.kind === 'category') i.feeds.forEach((f) => inRations.add(f.feedId));
     }

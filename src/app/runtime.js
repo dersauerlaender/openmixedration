@@ -2,7 +2,7 @@
 // Navigation zwischen Unterseiten und update(). Die Abschnitte der Oberfläche importieren von hier, nicht aus main.js;
 // main.js meldet Zeichnen und Sichern über setHooks an. So gibt es keine gegenseitigen Importe.
 
-import { projectMasterData, activeRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
+import { projectMasterData, activeRation, feedingRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { localKey } from './settings.js';
@@ -165,6 +165,8 @@ export async function reloadEvents() {
 
 /** @param {string} groupId */
 export const rationOfGroup = (groupId) => activeRation(state.master.ration, groupId, todayLocal());
+/** Ration, wie sie an einem Tag gefüttert wird: im Rationsübergang gemischt @param {string} groupId @param {string} [date] @returns {any} */
+export const feedingRationOf = (groupId, date = todayLocal()) => feedingRation(state.master.ration, groupId, date, allFeeds());
 
 /** Zustand ändern, speichern, neu zeichnen */
 export function update(fn) {

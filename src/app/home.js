@@ -1,6 +1,7 @@
 // Startseite: Historie der Fütterungen, Detailansicht und Datensicherung. Nur Darstellung.
 
 import { pageActions } from './form.js';
+import { renderTransition } from './transition-view.js';
 import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro, formatStock } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
@@ -149,6 +150,7 @@ export function renderFeedingDetail(entry, ui = {}) {
     <section class="card">
       <h2>${esc(p.rationName)}</h2>
       <p class="muted">${esc(dateTime(occurredAt))} · ${p.animalCount} Tiere · ${hoursText(p)} · ${formatPercent(p.refusalAllowance)} Restfutter · ${event.payload.manual ? 'nachgetragen' : `${shovels} Eingaben`}${ui.device ? ` · erfasst auf ${esc(ui.device)}` : ''}</p>
+      ${renderTransition(p.transition)}
       ${voided ? `<p class="message">Storniert am ${esc(dateTime(voided.occurredAt))}${voided.payload.reason ? `: ${esc(voided.payload.reason)}` : ''}</p>` : ''}
       ${last ? `<div class="message ${showOriginal ? '' : 'ok'}">${showOriginal ? '<strong>Original</strong>, so wie es ursprünglich gespeichert wurde.' : `Korrigiert am ${esc(dateTime(last.recordedAt))}${last.payload.reason ? `: ${esc(last.payload.reason)}` : ''}${corrections.length > 1 ? ` (${corrections.length} Korrekturen)` : ''}`}
         <button class="link" data-action="toggle-original">${showOriginal ? 'Gültige Fassung zeigen' : 'Original anzeigen'}</button></div>` : ''}

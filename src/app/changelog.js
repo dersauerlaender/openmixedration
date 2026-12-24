@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.111.0', date: '2026-12-24', items: [
+    'Neu: Rationsübergang. In einer neuen Ration kannst du „Übergang über … Tage“ eintragen. Die App mischt dann die ersten Tage aus der bisherigen und der neuen Ration, bei 4 Tagen z. B. 20, 40, 60 und 80 % neu, danach gilt die neue voll. Ohne Eingabe wird wie bisher sofort umgestellt.',
+    'Vor dem Beladen, in der Übersicht und in der gespeicherten Fütterung steht z. B. „Übergang Tag 2 von 4: 40 % neue Ration“. Vor dem Beladen kannst du den Übergang beenden, in der Ration die Zahl der Tage ändern. Gilt auch beim Nachtragen.',
+  ] },
   { version: '0.110.0', date: '2026-12-24', items: [
     'Wetter-Hinweise: Als Quelle lässt sich jetzt die eigene Ecowitt-Station wählen. Der Regen seit der letzten Fütterung kommt dann vom eigenen Regenmesser. Dafür trägst du in den Einstellungen Application Key, API Key und MAC-Adresse ein und tippst auf „Abfrage testen“. Die Schlüssel bleiben auf dem Gerät.',
   ] },

@@ -84,13 +84,13 @@ function stepText(step, draft, master) {
   return `${item ? itemName(item, master) : '?'}${qty}`;
 }
 
-/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[]}} info */
+/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[], transitionFrom?:string}} info */
 function reviewBody(draft, master, info) {
   const block = (/** @type {WizardStep} */ step, /** @type {string} */ html) => `<div class="review-block"><div class="review-head"><h3>${TITLES[step]}</h3>
       <button class="secondary" data-action="ration-edit-step" data-step="${step}" aria-label="${TITLES[step]} ändern">Ändern</button></div>${html}</div>`;
   const line = (/** @type {string} */ t) => `<p>${esc(t)}</p>`;
   const group = master.feedGroup[draft.groupId];
-  const base = `<p><strong>${esc(draft.name)}</strong><br>${esc(group?.name ?? '')} · gültig ab ${esc(draft.validFrom ? dateText(draft.validFrom) : '?')}</p>${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}`;
+  const base = `<p><strong>${esc(draft.name)}</strong><br>${esc(group?.name ?? '')} · gültig ab ${esc(draft.validFrom ? dateText(draft.validFrom) : '?')}</p>${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}${draft.transitionDays > 0 && info.transitionFrom ? line(`Übergang über ${draft.transitionDays} ${draft.transitionDays === 1 ? 'Tag' : 'Tage'} aus „${info.transitionFrom}“`) : ''}`;
   const excluded = info.batches.filter((b) => (draft.excludedBatchIds ?? []).includes(b.id)).map((b) => b.name);
   const excludedLine = excluded.length ? line(`Ausgeschlossene Chargen: ${excluded.join(', ')}`) : '';
   if (isBaleRation(draft)) {
@@ -112,7 +112,7 @@ function reviewBody(draft, master, info) {
 
 /**
  * @param {any} draft
- * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, entryAnimals?:number}} info
+ * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, transitionFrom?:string, entryAnimals?:number}} info
  */
 export function renderRationWizard(draft, info) {
   const { step, master } = info;
@@ -121,7 +121,7 @@ export function renderRationWizard(draft, info) {
   const hasFeeds = activeEntities(master.feed).length > 0;
   const body = {
     base: () => `${rationModeSwitch(draft)}
-      <div class="form">${rationBaseFields(draft, master)}
+      <div class="form">${rationBaseFields(draft, master, info.transitionFrom)}
         ${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}
         ${rationSourceField(draft, master, info.sourceId)}
         ${info.sourceId ? '<p class="muted small">Futtermittel, Mengen, Reihenfolge und Zusätzliches sind übernommen. Die alte Ration bleibt, wie sie ist.</p>' : ''}</div>

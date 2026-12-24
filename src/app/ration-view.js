@@ -1,12 +1,13 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget } from './format.js';
 import { renderRationExtras } from './supplement-view.js';
 import { actionBar, moreFields, pageActions } from './form.js';
+import { transitionText } from './transition-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -50,7 +51,8 @@ export function renderRationList(master, today) {
       .sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
     const rows = list.map((r) => {
       const status = rationStatus(master.ration, r, today);
-      const statusText = status === 'future' ? `ab ${dateText(r.validFrom)}` : `${STATUS_TEXT[status]} · seit ${dateText(r.validFrom)}`;
+      const t = transitionState(master.ration, r, today);
+      const statusText = status === 'future' ? `ab ${dateText(r.validFrom)}` : `${STATUS_TEXT[status]} · seit ${dateText(r.validFrom)}${t ? ` · ${transitionText(t)}` : ''}`;
       const co = rationCoGroups(r).map((c) => master.feedGroup[c.groupId]?.name ?? '?');
       return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
         <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${co.length ? ` · mit ${esc(co.join(', '))}` : ''}</span></span>
@@ -113,8 +115,16 @@ export function rationModeSwitch(draft) {
       <button data-action="ration-mode" data-value="bales" class="${bales ? 'on' : ''}">Ballen frei</button></div>`;
 }
 
-/** Name, Gruppe und Start @param {Ration} draft @param {MasterData} master */
-export function rationBaseFields(draft, master) {
+/** Übergang aus der bisherigen Ration @param {any} draft @param {string} [from] Name der vorherigen Mischration */
+function rationTransitionField(draft, from) {
+  if (draft.mode === 'bales') return '';
+  return `<label class="input"><span class="label">Übergang über</span>
+          <span class="with-unit"><input data-bind="transitionDays" data-type="number" type="text" inputmode="numeric" value="${num(draft.transitionDays)}" placeholder="0"> Tage</span></label>
+        <p class="muted small">${from ? `Mischt die ersten Tage aus „${esc(from)}“ und der neuen Ration, z. B. bei 4 Tagen 20, 40, 60 und 80\u00a0% neu. 0 = sofort umstellen.` : 'Ohne bisherige Mischration für diese Gruppe gilt die neue sofort.'}</p>`;
+}
+
+/** Name, Gruppe und Start @param {Ration} draft @param {MasterData} master @param {string} [transitionFrom] Name der vorherigen Mischration */
+export function rationBaseFields(draft, master, transitionFrom) {
   const groups = activeEntities(master.feedGroup);
   return `        <label class="input"><span class="label">Name</span>
           <input data-bind="name" type="text" value="${esc(draft.name ?? '')}" autocomplete="off"></label>
@@ -123,7 +133,8 @@ export function rationBaseFields(draft, master) {
             <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
           <label class="input"><span class="label">Gültig ab</span>
             <input data-bind="validFrom" type="date" value="${esc(draft.validFrom ?? '')}"></label>
-        </div>`;
+        </div>
+        ${rationTransitionField(draft, transitionFrom)}`;
 }
 
 /** Restfutter-Zuschlag und Stunden je Fütterung @param {Ration} draft */
@@ -279,7 +290,7 @@ ${rationBaseFields(draft, master)}
       ${problemList(info.problems)}
       ${rationModeSwitch(draft)}${info.sourceHtml ?? ''}
       <div class="form">
-${rationBaseFields(draft, master)}
+${rationBaseFields(draft, master, info.transitionFrom)}
 ${rationDurationFields(draft)}
       </div>
 
@@ -290,7 +301,7 @@ ${rationItemFields(draft, master, info.entryAnimals)}
 ${rationSequenceFields(draft, master)}
 
       <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
-      <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden</p>
+      <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden${/** @type {any} */ (draft).transitionDays > 0 && info.transitionFrom ? ', nach dem Übergang' : ''}</p>
       <div id="ration-preview">${renderRationPreview(draft, master)}</div>
 
       ${renderRationExtras(draft, master)}

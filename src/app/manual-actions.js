@@ -1,10 +1,10 @@
 // Fütterungen nachtragen und korrigieren: Entwurf, Vorschau mit Soll und Ist je Ladeschritt, Speichern.
 // Prüfen und Rechnen übernimmt der Kern (manual.js).
 
-import { activeEntities, activeRation, buildManualFeedingPayload, carryOverGroups, EVENT_TYPES, feedingHistory, groupTargets, stepTargets, validateManualFeeding } from '../core/index.js';
+import { activeEntities, rationOfFeeding, buildManualFeedingPayload, carryOverGroups, EVENT_TYPES, feedingHistory, groupTargets, stepTargets, validateManualFeeding } from '../core/index.js';
 import { manualSummary, stepTargetText } from './manual-view.js';
 import { uuidv7 } from './ids.js';
-import { allFeeds, feeds, goBack, hhmm, now, ration, rationOfGroup, recordEvent, state, todayLocal, update } from './runtime.js';
+import { allFeeds, feedingRationOf, feeds, goBack, hhmm, now, ration, rationOfGroup, recordEvent, state, todayLocal, update } from './runtime.js';
 
 export function newManualDraft() {
   const groupId = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id ?? '';
@@ -35,14 +35,13 @@ export function correctionDraft(feedingId) {
     } else amounts[s.stepId] = s.actualFmKg;
   }
   return {
-    correctionOf: feedingId, rationId: p.rationId, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
+    correctionOf: feedingId, rationId: p.rationId, transition: p.transition, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
     date, time, animalCount: p.animalCount, refusalPercent: p.refusalAllowance * 100, hours: p.hours, amounts, reason: '',
   };
 }
 
 /** Ration, Futtermittel, Einstellungen und Zeitpunkt eines Entwurfs @param {any} d */
 export function manualContext(d) {
-  const ration = d.correctionOf ? state.master.ration[d.rationId] : rationOfDate(d.groupId, d.date);
   // Bei Korrekturen gilt der TS-Gehalt der ursprünglichen Fütterung
   // Bei Mischsilos zusätzlich deren gespeicherte Anteile, auch wenn das Silo inzwischen leer ist
   const base = allFeeds();
@@ -52,6 +51,7 @@ export function manualContext(d) {
         ...Object.fromEntries(Object.entries(d.feedsSnapshot).map(([id, snap]) => [id, { ...(base[id] ?? { id, name: snap.name }), dmFraction: snap.dmFraction, ...(snap.components ? { components: snap.components } : {}) }])),
       }
     : base;
+  const ration = d.correctionOf ? rationOfFeeding(state.master.ration, d, feeds) : rationOfDate(d.groupId, d.date);
   const setup = { animalCount: d.animalCount, refusalAllowance: Number.isFinite(d.refusalPercent) ? d.refusalPercent / 100 : NaN, hours: d.hours };
   let completedAt = '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '')) completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
@@ -71,7 +71,7 @@ export function manualGroups(d, setup) {
 }
 
 /** @param {string} groupId @param {string} date */
-export const rationOfDate = (groupId, date) => activeRation(state.master.ration, groupId, date);
+export const rationOfDate = (groupId, date) => feedingRationOf(groupId, date);
 
 /** Kategorie-Schritte erfassen je Futtermittel: dort ist die Menge ein Objekt {feedId: kg} @param {any} d @param {any} ration */
 export function ensureCategoryAmounts(d, ration) {

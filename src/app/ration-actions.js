@@ -1,12 +1,12 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
-import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch } from '../core/index.js';
+import { canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
-import { commitMasterData } from './masterdata-actions.js';
-import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, state, todayLocal, trackDraft, update, wizardDepth } from './runtime.js';
+import { commitMasterData, saveMasterData } from './masterdata-actions.js';
+import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth } from './runtime.js';
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
@@ -166,9 +166,11 @@ export function editDraft(fn) {
 function normalizeRation(input) {
   const draft = { ...input, name: (input.name ?? '').trim() };
   draft.excludedBatchIds = draft.excludedBatchIds?.length ? draft.excludedBatchIds : undefined;
+  // Leeres Feld oder 0: sofort umstellen
+  if (!draft.transitionDays) draft.transitionDays = undefined;
   if (isBaleRation(draft)) {
     // Ballen frei: keine Positionen, keine Beladung, kein Restfutter-Zuschlag
-    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, adjustAllowance: undefined, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined });
+    Object.assign(draft, { items: [], sequence: { free: false, timing: false, steps: [] }, refusalAllowance: 0, adjustAllowance: undefined, coGroups: undefined, supplements: undefined, pasture: undefined, defaultIntervalHours: undefined, transitionDays: undefined });
     draft.baleFeeds = (draft.baleFeeds ?? []).filter((/** @type {any} */ x) => x.feedId || x.categoryId);
     return draft;
   }
@@ -219,12 +221,28 @@ export async function saveRation() {
   if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
 }
 
+/** Laufenden Übergang der gewählten Gruppe beenden: ab sofort gilt voll die neue Ration (Korrektur der Ration) */
+export async function endTransition() {
+  const ration = state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined;
+  if (!ration) return;
+  if (!(await confirmDialog(`Übergang beenden? Ab jetzt gilt voll „${ration.name}“. Gespeicherte Fütterungen bleiben, wie sie sind.`, { ok: 'Übergang beenden' }))) return;
+  try {
+    await saveMasterData('ration', ration, { ...ration, transitionDays: undefined });
+    await reloadEvents();
+    update(() => { state.message = `„${ration.name}“ gilt jetzt voll.`; });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
+}
+
 /** @param {boolean} archived */
 export async function archiveRation(archived) {
   const v = state.view;
   if (v?.kind !== 'ration' || !v.id) return;
   const before = state.master.ration[v.id];
-  if (archived && !(await confirmDialog(`„${before.name}“ archivieren? Sie erscheint nicht mehr zur Auswahl, alte Fütterungen bleiben erhalten. Unter Archiv lässt sie sich wiederherstellen.`, { ok: 'Archivieren', danger: true }))) return;
+  // Läuft noch ein Übergang aus dieser Ration, gilt nach dem Archivieren die neue sofort voll
+  const next = Object.values(state.master.ration).find((r) => !r.archived && transitionState(state.master.ration, r, todayLocal())?.from.id === before.id);
+  if (archived && !(await confirmDialog(`${next ? `Der Übergang auf „${next.name}“ läuft noch und endet damit sofort. ` : ''}„${before.name}“ archivieren? Sie erscheint nicht mehr zur Auswahl, alte Fütterungen bleiben erhalten. Unter Archiv lässt sie sich wiederherstellen.`, { ok: 'Archivieren', danger: true }))) return;
   await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
 }
 

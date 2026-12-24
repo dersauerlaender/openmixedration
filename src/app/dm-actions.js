@@ -1,7 +1,7 @@
 // TS-Messung und eingetragener Verbrauch der Zufütterung: Entwürfe, Vorschau und Speichern.
 // Der TS-Gehalt und die Schätzung kommen aus dem Kern.
 
-import { activeEntities, dmEstimate, dmFromWeights, fifoBatch, dmHistory, EVENT_TYPES, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement, supplementUseFromStock } from '../core/index.js';
+import { activeEntities, dmEstimate, dmFromWeights, fifoBatch, dmHistory, EVENT_TYPES, rationsInUse, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement, supplementUseFromStock } from '../core/index.js';
 import { formatPercent, formatStock } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
@@ -10,7 +10,7 @@ import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEven
 export function feedsInActiveRations() {
   const ids = [];
   for (const g of activeEntities(state.master.feedGroup)) {
-    for (const i of rationOfGroup(g.id)?.items ?? []) {
+    for (const i of rationsInUse(state.master.ration, g.id, todayLocal()).flatMap((r) => r.items ?? [])) {
       for (const f of i.kind === 'feed' ? [i.feedId] : i.kind === 'category' ? i.feeds.map((x) => x.feedId) : []) if (!ids.includes(f)) ids.push(f);
     }
   }

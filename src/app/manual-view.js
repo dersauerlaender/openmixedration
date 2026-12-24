@@ -1,6 +1,7 @@
 // Fütterung nachtragen oder korrigieren: Ist-Menge je Ladeschritt. Nur Darstellung; Soll und Prüfung im Kern.
 
 import { actionBar } from './form.js';
+import { renderTransition } from './transition-view.js';
 import { activeEntities } from '../core/index.js';
 import { esc } from './home.js';
 import { formatKg, formatKgRange, formatTarget, devBadge, fmDevBadge } from './format.js';
@@ -69,11 +70,11 @@ export function renderManualForm(draft, info) {
           <label class="input"><span class="label">Stunden</span><input data-bind="hours" data-type="number" type="text" inputmode="decimal" value="${num(draft.hours)}"></label>
         </div>
       </div>
-      ${r ? `<p class="muted">Ration: ${esc(r.name)}</p>
+      ${r ? `<p class="muted">Ration: ${esc(r.name)}</p>${renderTransition(/** @type {any} */ (r).transition)}
         <h3>Ist je Ladeschritt (kg FM)</h3>
         <div class="manual-steps">${steps}</div>
         <div class="manual-summary" id="manual-summary">${info.summary}</div>`
-        : '<p class="message">Für diese Gruppe gab es an diesem Tag keine gültige Ration.</p>'}
+        : `<p class="message">${correction ? 'Die Ration dieser Fütterung lässt sich nicht mehr herstellen. Korrigieren geht nicht, stornieren und nachtragen schon.' : 'Für diese Gruppe gab es an diesem Tag keine gültige Ration.'}</p>`}
       ${correction ? `<label class="input"><span class="label">Grund der Korrektur</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. Pressschnitzel falsch eingetippt"></label>
         <p class="muted small help-text">Das Original bleibt erhalten und lässt sich in der Fütterung anzeigen. Lager und Auswertung rechnen mit der Korrektur.</p>`
         : '<p class="muted small help-text">Für Fütterungen, die nicht am Mischwagen erfasst wurden. Die Mengen werden wie eine normale Fütterung gebucht, auch im Lager.</p>'}

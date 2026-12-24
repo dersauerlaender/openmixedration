@@ -5,6 +5,7 @@ import { isBaleRation, validateBaleFeeds } from './balerations.js';
 import { validateCategoryItem, feedingTargets } from './ration.js';
 import { activeRation, rationCoGroups, rationGroupIds } from './masterdata.js';
 import { canCompensateAt } from './compensation.js';
+import { MAX_TRANSITION_DAYS } from './transition.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
 /** @typedef {import('./types.js').Feed} Feed */
@@ -64,6 +65,8 @@ export function rationProblems(ration, feedsById, groupsById, categoriesById = {
     }
   }
   if (typeof ration.validFrom !== 'string' || !DATE.test(ration.validFrom)) add('base', 'Bitte ein Datum für „Gültig ab“ eingeben.');
+  const days = ration.transitionDays;
+  if (days !== undefined && !isBaleRation(ration) && !(Number.isInteger(days) && days >= 0 && days <= MAX_TRANSITION_DAYS)) add('base', `Der Übergang muss zwischen 0 und ${MAX_TRANSITION_DAYS} ganzen Tagen liegen.`);
   // Ballen frei: keine Positionen und keine Beladung, nur erlaubte Futtermittel bzw. Kategorien
   if (isBaleRation(ration)) return [...problems, ...validateBaleFeeds(ration, feedsById, categoriesById).map((text) => ({ section: /** @type {const} */ ('bales'), text }))];
   if (!(typeof ration.refusalAllowance === 'number' && ration.refusalAllowance >= 0 && ration.refusalAllowance < 1)) {
@@ -230,13 +233,13 @@ export function removeStep(ration, stepId) {
 }
 
 /**
- * Neue Ration aus einer bestehenden, samt Beladereihenfolge. Enddatum und Archivierung werden nicht übernommen.
+ * Neue Ration aus einer bestehenden, samt Beladereihenfolge. Enddatum, Archivierung und Übergang werden nicht übernommen.
  * @param {Ration & {archived?: boolean}} ration
  * @param {{id:string, name:string, validFrom:string}} input
  * @returns {Ration}
  */
 export function copyRation(ration, { id, name, validFrom }) {
-  const { validTo, archived, ...rest } = structuredClone(ration);
+  const { validTo, archived, transitionDays, ...rest } = structuredClone(ration);
   return { ...rest, id, name, validFrom };
 }
 

@@ -29,7 +29,7 @@ Fütterungszeitraum erhalten.
 **Ration:** gehört zu einer Gruppe, hat Startdatum (auch in der Zukunft) und Enddatum. Wird eine neue Ration mit
 Start angelegt, endet die bisherige automatisch am Vortag.
 
-**Geplant – Rationsübergang** (Stand 02.12.2026): Eine neue Ration B kann „Übergang über N Tage“ haben (Vorgabe 0 =
+**Rationsübergang** (Stand 24.12.2026): Eine neue Ration B kann „Übergang über N Tage“ haben (Vorgabe 0 =
 sofort). Dann wird die Mischration in den ersten N Tagen ab Start von B anteilig aus der vorherigen Ration A derselben
 Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
 - Anteil B in Stufen je Kalendertag (Europe/Berlin): Tag k von N bekommt k ÷ (N + 1), ab Tag N + 1 voll B. Beispiel
@@ -47,6 +47,14 @@ Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
 - Soll, Reichweite und Lagerprognose rechnen in den Übergangstagen mit der gemischten Menge.
 - Ein laufender Übergang lässt sich abbrechen (sofort voll B) oder in der Tageszahl ändern, als Korrektur der
   Ration B. Schon gespeicherte Fütterungen bleiben unverändert.
+- Einzelheiten der Umsetzung: Vorherige Ration ist die am Tag vor dem Start gültige der Hauptgruppe; nach „Ballen frei“ gibt es
+  keinen Übergang. War die Gruppe dort nur mitgefüttert, zählt ihre eigene Menge je Tier. Beginnt B, während A noch selbst im
+  Übergang war, geht es von der Mischung am Tag davor aus. Mengen „je 1000 kg Mischung“ gelten im Übergang als feste Menge.
+  Feste Teilmengen und Bereiche einer Position werden mitverkleinert, wenn die Position kleiner ist als in B. Eine
+  Kategorie-Position nur in A oder nur in B verkleinert auch ihre Mindest- und Höchstmengen. Mitgefütterte Gruppen bekommen ihre
+  Menge aus B. Ausgeschlossene Chargen gelten aus B. Eine Kopie der Ration übernimmt den Übergang nicht. Höchstens 60 Tage.
+- Lässt sich A nicht mehr rechnen (z. B. Mischlager leer) oder wird A archiviert, gilt B sofort voll; beim Archivieren weist die App
+  darauf hin.
 
 **Kategorie-Position:** Eine Rationsposition kann statt eines Futtermittels eine Futtermittelkategorie mit
 Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgelegten aktiven Futtermitteln

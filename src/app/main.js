@@ -132,10 +132,11 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
+import { renderTransition, transitionText } from './transition-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
@@ -180,6 +181,7 @@ import {
   currentStock,
   recordEvent,
   rationOfGroup,
+  feedingRationOf,
   BACKUP_KEY,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
@@ -189,7 +191,7 @@ import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatches
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
-import { newRationDraft, copyRationDraft, editDraft, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
+import { newRationDraft, copyRationDraft, editDraft, endTransition, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
 import { animalCountFor, applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
@@ -253,7 +255,7 @@ function syncContext() {
   }
   // Tierzahl inzwischen in der Gruppe geändert (hier oder auf einem anderen Gerät): die neuere gilt
   if (state.setup.groupId) state.setup.animalCount = animalCountFor(state.setup.groupId, state.setup);
-  setWorking(/** @type {any} */ (state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined), feeds);
+  setWorking(/** @type {any} */ (state.setup.groupId ? feedingRationOf(state.setup.groupId) : undefined), feeds);
 }
 
 /** @param {string} itemId @param {string} [feedId] */
@@ -330,6 +332,8 @@ function startAfterTrough() {
  * @param {ReturnType<typeof carriedOverEntry>[]} carriedOver
  */
 function startNewLoading(carriedOver, asRestLoad = false) {
+  // Es gilt der Tag, an dem die Beladung startet (Seite kann über Mitternacht offen gewesen sein)
+  syncContext();
   const s = state.setup;
   if (!ration) throw new Error('Keine gültige Ration');
   window.scrollTo(0, 0);
@@ -488,10 +492,10 @@ function reserveCandidates() {
   const main = state.setup.groupId;
   if (!main) return [];
   const all = allFeeds();
-  return restConsumers(state.master.ration, state.master.feedGroup, main, todayLocal()).map((c) => {
+  return restConsumers(state.master.ration, state.master.feedGroup, main, todayLocal(), feedingRationOf).map((c) => {
     const g = state.master.feedGroup[c.groupId];
     let t = { fmKg: 0, dmKg: 0 };
-    try { t = reserveTarget(state.master.ration[c.rationId], all, c.itemId, { animalCount: g?.animalCount ?? 0 }); } catch { /* ohne TS-Gehalt keine Menge */ }
+    try { t = reserveTarget(c.ration, all, c.itemId, { animalCount: g?.animalCount ?? 0 }); } catch { /* ohne TS-Gehalt keine Menge */ }
     return { groupId: c.groupId, groupName: g?.name ?? '', fmKg: t.fmKg, dmKg: t.dmKg };
   }).filter((r) => r.dmKg > 0);
 }
@@ -671,6 +675,7 @@ function renderSetup() {
     <section class="card">
       ${groupPicker}
       <p class="muted">Ration: ${esc(ration.name)}</p>
+      ${renderTransition(/** @type {any} */ (ration).transition, true)}
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
       ${ration.adjustAllowance
     ? stepper('Restfutter-Ziel', formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0)), 'refusal', `Zuschlag ${formatPercent(s.refusalAllowance)}, nach Resten angepasst`)
@@ -1169,6 +1174,7 @@ function renderSummary(e, targets, opts = {}) {
   return `
     <section class="card">
       <h2>Übersicht</h2>
+      ${renderTransition(/** @type {any} */ (ration).transition)}
       <table class="summary">
         <thead><tr><th>Futtermittel</th><th class="num">Ist FM</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -1223,6 +1229,7 @@ function handle(el) {
     case 'threshold-defaults': return confirmDialog('Alle Grenzwerte auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
       .then((ok) => { if (ok) update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); }); });
     case 'threshold-save': return saveThresholds();
+    case 'transition-end': return endTransition();
     case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed, group: el.dataset.group, sim: { mode: 'change', percent: 0, kg: '', date: '' } }));
     case 'sim-mode': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'range-detail') v.sim.mode = el.dataset.value; });
     case 'changelog-seen': return update(() => markChangelogSeen());
@@ -2483,13 +2490,14 @@ function renderView() {
   if (v?.kind === 'rations') return renderRationList(state.master, todayLocal());
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
-    const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] : undefined;
+    const t = saved && !saved.archived ? transitionState(state.master.ration, saved, todayLocal()) : null;
+    const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] + (t ? ` ${transitionText(t)}.` : '') : undefined;
     if (v.step) {
       return renderRationWizard(v.draft, { step: v.step, fromReview: v.fromReview, sourceId: v.flow?.sourceId ?? '', problems: v.problems, master: masterForRations(),
-        batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft) });
+        batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
-    return renderRationForm(v.draft, { isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals });
+    return renderRationForm(v.draft, { transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals });
   }
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {

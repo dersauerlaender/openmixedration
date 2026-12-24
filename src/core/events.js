@@ -172,6 +172,8 @@ export function buildFeedingCompletedPayload(input) {
   return JSON.parse(JSON.stringify({
     rationId: ration.id,
     rationName: ration.name,
+    // Rationsübergang: Tag, Anteil der neuen und Kennung der vorherigen Ration
+    transition: /** @type {any} */ (ration).transition?.failed ? undefined : /** @type {any} */ (ration).transition,
     // Für diese Ration ausgeschlossene Chargen: die Lagerrechnung bucht nicht von ihnen ab
     excludedBatchIds: /** @type {any} */ (ration).excludedBatchIds?.length ? /** @type {any} */ (ration).excludedBatchIds : undefined,
     groupId: input.groups?.[0]?.groupId ?? ration.groupId,

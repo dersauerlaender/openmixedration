@@ -146,6 +146,7 @@
  * @property {boolean} [adjustAllowance] Zuschlag beim Start nach den Resten anpassen (Restfutter-Regelung)
  * @property {number} [defaultIntervalHours] Standardabstand bis zur nächsten Fütterung in Stunden (Standard 24)
  * @property {string[]} [feedingTimes] übliche Fütterungszeiten, z. B. ['06:00'] (für spätere Vorschläge)
+ * @property {number} [transitionDays] Übergang über N Tage: anteilig aus der vorherigen und dieser Ration (Standard 0 = sofort)
  * @property {RationItem[]} items
  * @property {LoadingSequence} sequence
  */

@@ -1,0 +1,191 @@
+// Rationsübergang: neue Ration über N Tage anteilig aus der vorherigen und der neuen mischen
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildManualFeedingPayload, copyRation, dmReminders, feedingRation, feedingTargets, groupTargets, mixRations, previousRation, rationOfFeeding, rationOnDay, rationPerAnimal,
+  rationProblems, rationsInUse, stepTargets, transitionState, validateCategoryItem,
+} from '../src/core/index.js';
+import { feeds, lactatingRation } from './fixtures.js';
+import { renderTransition } from '../src/app/transition-view.js';
+
+const close = (actual, expected, eps = 1e-9) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
+const dm = (value) => ({ value, basis: 'dm', per: 'animal' });
+const feed = (id, feedId, amount) => ({ kind: 'feed', id, feedId, amount });
+const load = (itemId, quantity = { type: 'fixed' }) => ({ kind: 'load', id: `s-${itemId}`, itemId, quantity });
+const ration = (id, validFrom, items, extra = {}) => ({
+  id, groupId: 'g', name: id.toUpperCase(), validFrom, refusalAllowance: 0, items, sequence: { free: false, timing: false, steps: items.map((i) => load(i.id)) }, ...extra,
+});
+/** A: Gras 10, Pressschnitzel 4, Ausgleichsfutter 3 → B: Gras 12, Ausgleichsfutter 3, Frischhaltekonzentrat 0,05 */
+const A = () => ration('a', '2026-10-01', [feed('g1', 'gras2', dm(10)), feed('p1', 'ps', dm(4)), feed('k1', 'af', dm(3))]);
+const B = (extra = {}) => ration('b', '2026-12-01', [feed('g2', 'gras2', dm(12)), feed('k2', 'af', dm(3)), feed('f2', 'fhk', dm(0.05))], { transitionDays: 4, ...extra });
+const all = (...rs) => Object.fromEntries(rs.map((r) => [r.id, r]));
+const byFeed = (r) => Object.fromEntries(rationPerAnimal(r, feeds).map((x) => [x.feedId, x.dmKg]));
+
+test('Anteil in Stufen je Kalendertag: 4 Tage = 20, 40, 60, 80 %, dann voll', () => {
+  const rations = all(A(), B());
+  const shares = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'].map((d) => transitionState(rations, rations.b, d)?.share ?? null);
+  assert.deepEqual(shares, [null, 0.2, 0.4, 0.6, 0.8, null]);
+  const t = transitionState(rations, rations.b, '2026-12-02');
+  assert.deepEqual([t.day, t.days, t.fullFrom, t.from.id], [2, 4, '2026-12-05', 'a']);
+});
+
+test('Ohne Tage, ohne vorherige Ration oder nach „Ballen frei“ gilt die neue Ration sofort', () => {
+  assert.equal(transitionState(all(A(), B({ transitionDays: 0 })), B({ transitionDays: 0 }), '2026-12-01'), null);
+  assert.equal(transitionState(all(B()), B(), '2026-12-01'), null);
+  assert.equal(previousRation(all({ ...A(), mode: 'bales' }), B()), undefined);
+  assert.equal(previousRation(all({ ...A(), validTo: '2026-11-15' }), B()), undefined, 'schon vorher beendet');
+  const b = B();
+  assert.equal(rationOnDay(all(b), b, '2026-12-01', feeds), b);
+});
+
+test('Mischung in kg TM je Tier: geänderte, weggefallene und neue Positionen; gleiche bleiben wie in B', () => {
+  const rations = all(A(), B());
+  const r = rationOnDay(rations, rations.b, '2026-12-02', feeds);
+  const x = byFeed(r);
+  close(x.gras2, 0.6 * 10 + 0.4 * 12);
+  close(x.ps, 0.6 * 4);
+  close(x.fhk, 0.4 * 0.05);
+  assert.equal(r.items.find((i) => i.id === 'k2'), rations.b.items[1]);
+  assert.equal(r.id, 'b');
+  assert.deepEqual(r.transition, { day: 2, days: 4, share: 0.4, fromRationId: 'a', fromRationName: 'A' });
+  assert.equal(rationOnDay(rations, rations.b, '2026-12-05', feeds), rations.b);
+});
+
+test('Gleiche Menge in anderem Bezug zählt als gleich; ohne Unterschied gibt es keinen Übergang', () => {
+  const a = ration('a', '2026-10-01', [feed('g1', 'gras2', { value: 600, basis: 'dm', per: 'group', referenceAnimalCount: 60 })]);
+  const b = ration('b', '2026-12-01', [feed('g2', 'gras2', dm(10))], { transitionDays: 4 });
+  assert.equal(rationOnDay(all(a, b), b, '2026-12-01', feeds), b);
+});
+
+test('Beladereihenfolge aus B; Futter nur aus A folgt seinem Vorgänger aus A, sonst am Ende vor abschließenden Schritten', () => {
+  const b = B();
+  b.sequence.steps.push({ kind: 'timer', id: 't', label: 'Nachmischen', targetSeconds: 300 });
+  const order = (a) => mixRations(a, b, 0.4, feeds).ration.sequence.steps.map((s) => s.itemId ?? s.id);
+  assert.deepEqual(order(A()), ['g2', 'from:p1', 'k2', 'f2', 't']);
+  const first = A();
+  first.sequence.steps = [load('p1'), load('g1'), load('k1')];
+  assert.deepEqual(order(first), ['g2', 'k2', 'f2', 'from:p1', 't']);
+  // Zwei hintereinander nur in A bleiben zusammen und in ihrer Reihenfolge
+  const two = A();
+  two.items.push(feed('x1', 'stroh', dm(1)));
+  two.sequence.steps = [load('g1'), load('p1'), load('x1'), load('k1')];
+  assert.deepEqual(order(two), ['g2', 'from:p1', 'from:x1', 'k2', 'f2', 't']);
+});
+
+test('Kopierte Ration mit denselben Kennungen: keine doppelten Positionen', () => {
+  const a = A();
+  const b = { ...copyRation(a, { id: 'b', name: 'B', validFrom: '2026-12-01' }), transitionDays: 1 };
+  // In der Kopie ist aus der Pressschnitzel-Position eine andere geworden
+  b.items[1] = { ...b.items[1], feedId: 'fhk' };
+  const r = rationOnDay(all(a, b), b, '2026-12-01', feeds);
+  assert.equal(new Set(r.items.map((i) => i.id)).size, 4);
+  assert.equal(new Set(r.sequence.steps.map((s) => s.id)).size, 4);
+  assert.doesNotThrow(() => stepTargets(r, feedingTargets(r, feeds, { animalCount: 60 })));
+});
+
+test('„je 1000 kg Mischung“ wird im Übergang zur festen Menge zwischen A und B', () => {
+  const mix = (id, v) => feed(id, 'fhk', { value: v, basis: 'fm', per: 'mix1000' });
+  const a = ration('a', '2026-10-01', [feed('g1', 'gras2', dm(10)), mix('m1', 1)]);
+  const b = ration('b', '2026-12-01', [feed('g2', 'gras2', dm(14)), mix('m2', 2)], { transitionDays: 1 });
+  close(byFeed(rationOnDay(all(a, b), b, '2026-12-01', feeds)).fhk, (byFeed(a).fhk + byFeed(b).fhk) / 2);
+});
+
+test('Kategorie-Position: gleiche mischt das Ziel, eine wegfallende verkleinert auch ihre Grenzen', () => {
+  const cat = (id, target, min) => ({ kind: 'category', id, categoryId: 'gs', target: dm(target), feeds: [{ feedId: 'gras2', min: dm(min) }, { feedId: 'ps' }] });
+  const a = ration('a', '2026-10-01', [cat('c1', 10, 6)]);
+  const same = ration('b', '2026-12-01', [cat('c2', 14, 6)], { transitionDays: 1 });
+  const m = rationOnDay(all(a, same), same, '2026-12-01', feeds);
+  assert.equal(m.items.length, 1);
+  close(rationPerAnimal(m, feeds)[0].dmKg, 12);
+  assert.equal(m.items[0].feeds[0].min.value, 6);
+  const other = ration('b', '2026-12-01', [feed('g2', 'af', dm(8))], { transitionDays: 3 });
+  const late = rationOnDay(all(a, other), other, '2026-12-03', feeds).items.find((i) => i.kind === 'category');
+  close(late.target.value, 2.5);
+  close(late.feeds[0].min.value, 1.5);
+  assert.equal(validateCategoryItem(late, feeds).valid, true);
+});
+
+test('Teilmengen einer kleineren Position werden mitverkleinert und passen in die Menge', () => {
+  const b = ration('b', '2026-12-01', [feed('g2', 'gras2', dm(12)), feed('n2', 'af', dm(4))], { transitionDays: 4 });
+  b.sequence.steps = [load('n2', { type: 'range', minFmKg: 100, maxFmKg: 200 }), load('g2'), { ...load('n2', { type: 'remainder' }), id: 'rest' }];
+  const a = ration('a', '2026-10-01', [feed('g1', 'gras2', dm(12))]);
+  const r = rationOnDay(all(a, b), b, '2026-12-01', feeds);
+  assert.deepEqual(r.sequence.steps[0].quantity, { type: 'range', minFmKg: 20, maxFmKg: 40 });
+  assert.deepEqual(b.sequence.steps[0].quantity, { type: 'range', minFmKg: 100, maxFmKg: 200 }, 'B bleibt unverändert');
+});
+
+test('Mitgefütterte Gruppe behält ihre Menge aus B; war die Hauptgruppe in A nur mitgefüttert, zählt ihre eigene Menge', () => {
+  const b = B({ coGroups: [{ groupId: 'k', dmKgPerAnimal: 5, canFeedAlone: true }] });
+  const r = feedingRation(all(A(), b), 'k', '2026-12-02', feeds);
+  const t = groupTargets(r, feeds, [{ groupId: 'g', animalCount: 60, refusalAllowance: 0 }, { groupId: 'k', animalCount: 10, refusalAllowance: 0 }], 24);
+  close(t.groups[1].targetDmKg, 50, 1e-6);
+  const shared = { ...A(), groupId: 'other', coGroups: [{ groupId: 'g', dmKgPerAnimal: 8.5, canFeedAlone: true }] };
+  close(byFeed(rationOnDay(all(shared, B()), B(), '2026-12-02', feeds)).ps, 0.6 * 2);
+});
+
+test('Beginnt B mitten im Übergang von A, geht es von der zuletzt gefütterten Mischung aus', () => {
+  const zero = ration('z', '2026-09-01', [feed('g0', 'gras2', dm(6))]);
+  const a = ration('a', '2026-11-30', [feed('g1', 'gras2', dm(10))], { transitionDays: 3 });
+  const b = ration('b', '2026-12-01', [feed('g2', 'gras2', dm(12))], { transitionDays: 1 });
+  // A am 30.11.: 25 % → 7 kg; B am 01.12.: Mitte zwischen 7 und 12
+  close(byFeed(rationOnDay(all(zero, a, b), b, '2026-12-01', feeds)).gras2, 9.5);
+});
+
+test('Lässt sich die vorherige Ration nicht rechnen, gilt B voll und der Übergang ist als fehlgeschlagen markiert', () => {
+  const a = ration('a', '2026-10-01', [feed('x', '@mix:leer', dm(10))]);
+  const r = rationOnDay(all(a, B()), B(), '2026-12-01', feeds);
+  assert.deepEqual(r.items, B().items);
+  assert.equal(r.transition.failed, true);
+});
+
+test('Fütterung speichert Anteil und beide Rationen; zum Korrigieren entsteht dieselbe Mischung, auch nach Ende des Übergangs', () => {
+  const rations = all(A(), B());
+  const r = rationOnDay(rations, rations.b, '2026-12-02', feeds);
+  let n = 0;
+  const payload = buildManualFeedingPayload({ ration: r, feedsById: feeds, setup: { animalCount: 60, refusalAllowance: 0, hours: 24 }, amounts: { 's-g2': 2000, 'step:from:p1': 500 }, completedAt: '2026-12-02T06:00:00.000Z', newId: () => `id${++n}` });
+  assert.equal(payload.rationId, 'b');
+  assert.deepEqual(payload.transition, { day: 2, days: 4, share: 0.4, fromRationId: 'a', fromRationName: 'A' });
+  const stopped = all({ ...A(), archived: true }, B({ transitionDays: undefined }));
+  const again = rationOfFeeding(stopped, payload, feeds);
+  assert.deepEqual(again.items, r.items);
+  assert.deepEqual(again.sequence, r.sequence);
+  assert.equal(rationOfFeeding(all(B()), payload, feeds), undefined);
+  assert.equal(rationOfFeeding(rations, { rationId: 'b' }, feeds), rations.b);
+});
+
+test('Prüfung: ganze Tage von 0 bis 60', () => {
+  const groups = { g: { id: 'g', name: 'G' } };
+  const texts = (days) => rationProblems(B({ transitionDays: days }), feeds, groups).map((p) => `${p.section}: ${p.text}`);
+  assert.deepEqual([undefined, 0, 4, 60].flatMap(texts), []);
+  for (const bad of [-1, 2.5, 61, NaN]) assert.deepEqual(texts(bad), ['base: Der Übergang muss zwischen 0 und 60 ganzen Tagen liegen.']);
+});
+
+test('Eine Kopie übernimmt den Übergang nicht', () => {
+  assert.equal('transitionDays' in copyRation(B(), { id: 'c', name: 'C', validFrom: '2027-01-01' }), false);
+});
+
+test('Im Übergang werden Futtermittel beider Rationen gefüttert, auch für die TS-Erinnerung', () => {
+  const rations = all(A(), B());
+  assert.deepEqual(rationsInUse(rations, 'g', '2026-12-04').map((r) => r.id), ['b', 'a']);
+  assert.deepEqual(rationsInUse(rations, 'g', '2026-12-05').map((r) => r.id), ['b']);
+  const master = /** @type {any} */ ({ ration: rations, feedGroup: { g: { id: 'g', name: 'G', animalCount: 60 } }, feed: { ...feeds, ps: { ...feeds.ps, dmIntervalDays: 7 } } });
+  assert.deepEqual(dmReminders({ events: [], master, today: '2026-12-04' }).map((d) => d.feedId), ['ps']);
+  assert.deepEqual(dmReminders({ events: [], master, today: '2026-12-05' }), []);
+});
+
+test('Referenzration: Summe der Mischung liegt in TM zwischen A und B', () => {
+  const a = { ...lactatingRation(), id: 'a', validFrom: '2026-01-01' };
+  const b = { ...structuredClone(a), id: 'b', validFrom: '2026-12-01', transitionDays: 4 };
+  b.items[1].amount.value *= 1.1;
+  const sum = (r) => feedingTargets(r, feeds, { animalCount: 60 }).totalDmKg;
+  close(sum(rationOnDay(all(a, b), b, '2026-12-03', feeds)), 0.4 * sum(a) + 0.6 * sum(b), 1e-6);
+});
+
+test('Hinweis: Tag und Anteil; Beenden nur, wo es angeboten wird', () => {
+  const t = { day: 2, days: 4, share: 0.4, fromRationId: 'a', fromRationName: 'Alt' };
+  assert.match(renderTransition(t), /Übergang Tag 2 von 4: 40\u00a0% neue Ration/);
+  assert.ok(!renderTransition(t).includes('transition-end'));
+  assert.match(renderTransition(t, true), /data-action="transition-end"/);
+  assert.match(renderTransition({ ...t, failed: true }, true), /Kein Übergang möglich/);
+  assert.equal(renderTransition(undefined), '');
+});
