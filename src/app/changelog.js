@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.111.2', date: '2026-12-24', items: [
+    'Wetter-Hinweise mit eigener Ecowitt-Station: Die Abfrage reicht jetzt etwas über die aktuelle Uhrzeit hinaus, damit der Regen der letzten Stunde nicht fehlt.',
+  ] },
   { version: '0.111.1', date: '2026-12-24', items: [
     'Reichweite im Rationsübergang: Futtermittel, die gerade mehr oder weniger werden, rechnet die App Tag für Tag mit der geplanten Mischung und danach mit der neuen Ration, nicht mit dem Verbrauch der letzten Tage.',
     'Korrigiert: Futter, das nur in der bisherigen Ration steht, kommt im Übergang an die richtige Stelle der Beladereihenfolge, auch wenn das Futter davor in zwei Teilen geladen wird.',

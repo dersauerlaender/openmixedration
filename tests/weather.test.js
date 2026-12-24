@@ -150,7 +150,7 @@ test('Ecowitt: Abfrage in Ortszeit mit Vorlauf, Auflösung nach Zeitraum, Pflich
   assert.equal(q.get('application_key'), 'APP');
   assert.equal(q.get('mac'), 'AA:BB:CC:DD:EE:0F');
   assert.equal(q.get('start_date'), '2026-12-24 05:40:00');
-  assert.equal(q.get('end_date'), '2026-12-24 13:00:00');
+  assert.equal(q.get('end_date'), '2026-12-24 16:00:00'); // 3 h Nachlauf, falls Ecowitt die Zeitzone anders auslegt
   assert.equal(q.get('cycle_type'), '5min');
   assert.equal(q.get('latitude'), null);
   const cycle = (/** @type {string} */ from) => new URL(weatherRequestUrl(s, from, '2026-12-24T12:00:00.000Z')).searchParams.get('cycle_type');
