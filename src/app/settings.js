@@ -23,6 +23,9 @@ export function setThemePref(pref) {
   applyTheme();
 }
 
+/** Schlüssel (für localKey): Rationen lieber in der Maske anlegen; gilt auch für andere Eingabehilfen ohne eigene Wahl */
+export const RATION_AS_FORM = 'rationAsForm';
+
 const SIMPLE_KEY = 'omr-simpleView';
 
 /** Einfachansicht beim Beladen und Entladen (Standard: an) */

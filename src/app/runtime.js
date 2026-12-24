@@ -98,7 +98,7 @@ export function setWorking(r, f) {
  *   | {kind:'category', id?:string, draft:any, problems:string[]}
  *   | {kind:'storages'}
  *   | {kind:'storage', id?:string, draft:any, problems:string[]}
- *   | {kind:'batch-new', draft:any, problems:string[]}
+ *   | {kind:'batch-new', draft:any, step?:string, fromReview?:boolean, problems:string[]}
  *   | {kind:'batch', id:string, mode?:'inventory'|'price', problems:string[]}
  *   | {kind:'discard', draft:any, problems:string[]}
  *   | {kind:'level', draft:any, problems:string[]}
@@ -264,14 +264,16 @@ export function userBack() {
   if (state.view) history.back();
 }
 
-/** Schritt der Eingabehilfe für Rationen? @param {any} v */
-export const isWizardView = (v) => v?.kind === 'ration' && !!v.step;
+/** Schritt einer Eingabehilfe (Ration, Charge einlagern, Silomaße)? @param {any} v */
+export const isWizardView = (v) => ['ration', 'batch-new', 'silo-dims'].includes(v?.kind) && !!v.step;
+/** Schritte derselben Eingabehilfe @param {any} a @param {any} b */
+const sameWizard = (a, b) => isWizardView(a) && isWizardView(b) && a.kind === b.kind;
 
 /** Wie viele Ansichten der Eingabehilfe liegen übereinander? Mindestens 1 (die gezeigte Ansicht) */
 export function wizardDepth() {
   if (!isWizardView(state.view)) return 1;
   let n = 1;
-  while (n <= viewStack.length && isWizardView(viewStack[viewStack.length - n])) n++;
+  while (n <= viewStack.length && sameWizard(state.view, viewStack[viewStack.length - n])) n++;
   return n;
 }
 
@@ -300,7 +302,7 @@ window.addEventListener('popstate', () => {
     const left = /** @type {any} */ (state.view);
     const next = /** @type {any} */ (viewStack.pop() ?? null);
     // Eingabehilfe: jeder Schritt ist eine Ansicht, alle zeigen denselben Entwurf
-    if (isWizardView(left) && isWizardView(next)) Object.assign(next, { draft: left.draft, entryAnimals: left.entryAnimals, problems: [] });
+    if (sameWizard(left, next)) Object.assign(next, { draft: left.draft, entryAnimals: left.entryAnimals, problems: [] });
     else if (!byApp && hooks.holdView(left)) {
       // Erst nachfragen: Ansicht samt Eintrag im Browserverlauf wiederherstellen
       if (next) viewStack.push(next);

@@ -197,7 +197,9 @@ import { animalCountFor, applyGroupDefaults, rememberGroupSetup, lastFeedingOf, 
 import { archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, stationFeedIds, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
-import { consumptionItems, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
+import { renderBatchWizard } from './batch-wizard.js';
+import { formAsWizard, nextWizard, openWithWizard, openWizardStep, wizardAsForm } from './wizard-actions.js';
+import { consumptionItems, batchMixesWith, newLevelDraft, saveLevel, adoptEstimate, newBatchDraft, syncBatchPriceFields, suggestedPriceFields, saveBatch, confirmWithdrawal, recordInventory, saveStoredDate, saveMove, saveInventory, savePrice, voidBatch, saveDiscard, saveStorage, archiveStorage, openSiloDims, siloStatuses, setSiloSection, saveSiloDims, siloDimsVolume, saveSiloInventory, saveSiloMeasurement, siloInfo, siloCheckOf } from './stock-actions.js';
 
 /** @typedef {import('./runtime.js').Setup} Setup */
 /** @typedef {import('./runtime.js').Active} Active */
@@ -1396,7 +1398,11 @@ function handle(el) {
     case 'silo-inventory': return saveSiloInventory();
     case 'save-storage': return saveStorage();
     case 'archive-storage': return archiveStorage(Number(el.dataset.value) === 1);
-    case 'new-batch': return update(() => openView({ kind: 'batch-new', draft: newBatchDraft(el.dataset.feed), problems: [] }));
+    case 'new-batch': return update(() => openWithWizard({ kind: 'batch-new', draft: newBatchDraft(el.dataset.feed), problems: [] }));
+    case 'wizard-next': return nextWizard();
+    case 'wizard-edit': return openWizardStep(el.dataset.step ?? '', true);
+    case 'wizard-as-form': return wizardAsForm();
+    case 'form-as-wizard': return formAsWizard();
     case 'save-batch': return saveBatch();
     case 'batch-weighed': return update(() => { const v = state.view; if (v?.kind === 'batch-new') v.draft.balesWeighed = el.dataset.value === '1'; });
     case 'open-batch': return update(() => openView({ kind: 'batch', id: el.dataset.id ?? '', problems: [] }));
@@ -2509,7 +2515,10 @@ function renderView() {
     const sel = takePendingSelect();
     if (sel?.id) v.draft[sel.field] = sel.id;
   }
-  if (v?.kind === 'batch-new') return renderBatchForm(v.draft, { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined });
+  if (v?.kind === 'batch-new') {
+    const info = { master: state.master, problems: v.problems, suggestedPrice: v.draft.feedId ? suggestBatchPrice(state.events, v.draft.feedId) : undefined };
+    return v.step ? renderBatchWizard(v.draft, { ...info, step: v.step, fromReview: v.fromReview, mixesWith: batchMixesWith(v.draft) }) : renderBatchForm(v.draft, info);
+  }
   if (v?.kind === 'batch') {
     const b = currentStock().batches[v.id];
     return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary') }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
@@ -2962,7 +2971,7 @@ function holdView(v) {
   // Rückfrage steht schon da: „Zurück“ schließt nur sie
   const open = /** @type {HTMLElement|null} */ (document.querySelector('.dialog-scrim [data-dialog="cancel"]'));
   if (open) { open.click(); return true; }
-  if (isWizardView(v)) return holdRationWizard(v);
+  if (v?.kind === 'ration' && isWizardView(v)) return holdRationWizard(v);
   if (!hasUnsavedInput(v)) return false;
   confirmDialog('Eingaben verwerfen? Sie sind noch nicht gespeichert.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then((ok) => {
     if (ok && state.view === v) goBack();

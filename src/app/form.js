@@ -53,3 +53,27 @@ export function pageActions(o) {
     : '';
   return main + more;
 }
+
+/**
+ * Rahmen eines Schritts der Eingabehilfen: „Schritt 2 von 4“ mit Balken, Überschrift, Meldungen, Inhalt und feste Knöpfe unten.
+ * @param {{no:number, count:number, title:string, body:string, problems:string[], fromReview?:boolean, asForm:string, next:string, save:{ok:string, action:string}, cls?:string}} o
+ *   `asForm`, `next`: Aktionen für „Alles auf einer Seite“ und „Weiter“; `save`: Knopf im letzten Schritt
+ */
+export function wizardFrame(o) {
+  const last = o.no === o.count;
+  const bar = last ? actionBar({ cancel: 'Zurück', ok: o.save.ok, okAction: o.save.action, fixed: true })
+    : actionBar({ cancel: o.no === 1 && !o.fromReview ? 'Abbrechen' : 'Zurück', ok: o.fromReview ? 'Fertig' : 'Weiter', okAction: o.next, fixed: true });
+  return `<section class="card ${o.cls ? `${o.cls} ` : ''}wizard">
+      <p class="wizard-step">${o.fromReview ? 'Ändern' : `Schritt ${o.no} von ${o.count}`}</p>
+      <div class="wizard-bar" aria-hidden="true"><span style="width:${Math.round((o.no / o.count) * 100)}%"></span></div>
+      <h2>${esc(o.title)}</h2>
+      ${o.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${o.problems.map(esc).join('<br>')}</div>` : ''}
+      ${o.body}
+      <button class="link" data-action="${o.asForm}">Alles auf einer Seite</button>
+    </section>
+    ${bar}`;
+}
+
+/** Abschnitt der Prüfseite mit „Ändern“ @param {string} title @param {string} html @param {string} action @param {string} step */
+export const reviewBlock = (title, html, action, step) => `<div class="review-block"><div class="review-head"><h3>${esc(title)}</h3>
+      <button class="secondary" data-action="${action}" data-step="${step}" aria-label="${esc(title)} ändern">Ändern</button></div>${html}</div>`;

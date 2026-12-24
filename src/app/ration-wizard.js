@@ -4,7 +4,7 @@
 import { activeEntities, isBaleRation, categoryPath, rationCoGroups, rationSupplements, rationPasture, rationPerAnimal } from '../core/index.js';
 import { formatKg, formatPercent } from './format.js';
 import { esc } from './home.js';
-import { actionBar } from './form.js';
+import { reviewBlock, wizardFrame } from './form.js';
 import { MODE_LABELS, renderRationExtras } from './supplement-view.js';
 import { rationModeSwitch, rationBaseFields, rationItemFields, rationSequenceFields, rationDurationFields, rationMoreFields, rationBaleFields, renderRationPreview } from './ration-view.js';
 
@@ -27,7 +27,6 @@ const dateText = (/** @type {string} */ iso) => `${iso.slice(8, 10)}.${iso.slice
 const n1 = (/** @type {number} */ x, d = 2) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: d }).format(x);
 const n0 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
 const n2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x);
-const problemList = (/** @type {string[]} */ p) => (p?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${p.map(esc).join('<br>')}</div>` : '');
 
 /**
  * Auswahl „Beginnen mit“: leer oder eine vorhandene Ration, die der Gruppe zuerst.
@@ -86,8 +85,7 @@ function stepText(step, draft, master) {
 
 /** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[], transitionFrom?:string}} info */
 function reviewBody(draft, master, info) {
-  const block = (/** @type {WizardStep} */ step, /** @type {string} */ html) => `<div class="review-block"><div class="review-head"><h3>${TITLES[step]}</h3>
-      <button class="secondary" data-action="ration-edit-step" data-step="${step}" aria-label="${TITLES[step]} ändern">Ändern</button></div>${html}</div>`;
+  const block = (/** @type {WizardStep} */ step, /** @type {string} */ html) => reviewBlock(TITLES[step], html, 'ration-edit-step', step);
   const line = (/** @type {string} */ t) => `<p>${esc(t)}</p>`;
   const group = master.feedGroup[draft.groupId];
   const base = `<p><strong>${esc(draft.name)}</strong><br>${esc(group?.name ?? '')} · gültig ab ${esc(draft.validFrom ? dateText(draft.validFrom) : '?')}</p>${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}${draft.transitionDays > 0 && info.transitionFrom ? line(`Übergang über ${draft.transitionDays} ${draft.transitionDays === 1 ? 'Tag' : 'Tage'} aus „${info.transitionFrom}“`) : ''}`;
@@ -137,15 +135,6 @@ export function renderRationWizard(draft, info) {
     bales: () => `<p class="muted small">Beim Vorlegen werden nur diese Ballen angeboten. Ohne Eintrag sind es alle.</p>${rationBaleFields(draft, master)}${rationMoreFields(draft, master, info.batches)}`,
     review: () => reviewBody(draft, master, info),
   }[step];
-  const bar = step === 'review' ? actionBar({ cancel: 'Zurück', ok: 'Speichern', okAction: 'save-ration', fixed: true })
-    : actionBar({ cancel: step === 'base' && !info.fromReview ? 'Abbrechen' : 'Zurück', ok: info.fromReview ? 'Fertig' : 'Weiter', okAction: 'ration-next', fixed: true });
-  return `<section class="card ration-form wizard">
-      <p class="wizard-step">${info.fromReview ? 'Ändern' : `Schritt ${no} von ${steps.length}`}</p>
-      <div class="wizard-bar" aria-hidden="true"><span style="width:${Math.round((no / steps.length) * 100)}%"></span></div>
-      <h2>${TITLES[step]}</h2>
-      ${problemList(info.problems)}
-      ${body()}
-      <button class="link" data-action="ration-as-form">Alles auf einer Seite</button>
-    </section>
-    ${bar}`;
+  return wizardFrame({ no, count: steps.length, title: TITLES[step], body: body(), problems: info.problems, fromReview: info.fromReview, asForm: 'ration-as-form', next: 'ration-next',
+    save: { ok: 'Speichern', action: 'save-ration' }, cls: 'ration-form' });
 }

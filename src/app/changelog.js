@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.112.0', date: '2026-12-24', items: [
+    'Neu: Eingabehilfe für „Charge einlagern“. Sie führt in vier Schritten durch Futtermittel und Lagerort, Menge, Preis und Prüfen. „Alles auf einer Seite“ wechselt in die bisherige Maske, das Gerät merkt sich die Wahl. Legst du Rationen schon in der Maske an, öffnet auch das Einlagern gleich als Maske.',
+  ] },
   { version: '0.111.2', date: '2026-12-24', items: [
     'Wetter-Hinweise mit eigener Ecowitt-Station: Die Abfrage reicht jetzt etwas über die aktuelle Uhrzeit hinaus, damit der Regen der letzten Stunde nicht fehlt.',
   ] },

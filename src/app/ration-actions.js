@@ -8,11 +8,11 @@ import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
 import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth } from './runtime.js';
 import { nextWizardStep } from './ration-wizard.js';
-import { localKey } from './settings.js';
+import { localKey, RATION_AS_FORM } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
 
 /** Dieses Gerät legt Rationen lieber in der Maske an („Alles auf einer Seite“) */
-const FORM_KEY = localKey('rationAsForm');
+const FORM_KEY = localKey(RATION_AS_FORM);
 const prefersForm = () => { try { return localStorage.getItem(FORM_KEY) === '1'; } catch { return false; } };
 const setPrefersForm = (/** @type {boolean} */ on) => { try { if (on) localStorage.setItem(FORM_KEY, '1'); else localStorage.removeItem(FORM_KEY); } catch { /* privater Modus */ } };
 

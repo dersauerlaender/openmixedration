@@ -1,12 +1,12 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, validateBatch, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, validateSiloGeometry, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
+import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, update, wizardDepth } from './runtime.js';
 import * as store from './store.js';
 import { baleStats } from './bale-actions.js';
 import { inputNum } from './stock-view.js';
@@ -42,23 +42,37 @@ export function suggestedPriceFields(s) {
   return s?.basis === 'dm' ? { pricePerT: undefined, pricePerTDm: s.value } : { pricePerT: s?.value, pricePerTDm: undefined };
 }
 
-export async function saveBatch() {
-  const v = state.view;
-  if (v?.kind !== 'batch-new') return;
-  const d = v.draft;
+/** Charge aus dem Entwurf, wie sie gespeichert wird (mit Datum) @param {any} d */
+function batchOfDraft(d) {
   const opt = (x) => (Number.isFinite(x) ? x : undefined);
-  const batch = {
+  return {
     feedId: d.feedId, storageId: d.storageId, fmKg: d.fmKg, date: d.date,
     count: opt(d.count), balesWeighed: Number.isFinite(d.count) ? !!d.balesWeighed : undefined, dmFraction: Number.isFinite(d.dmPercent) ? d.dmPercent / 100 : undefined,
     pricePerT: opt(d.pricePerT), pricePerTDm: opt(d.pricePerTDm), priceProvisional: Number.isFinite(d.pricePerT) || Number.isFinite(d.pricePerTDm) ? !!d.priceProvisional : undefined, note: d.note?.trim() || undefined,
   };
-  const problems = validateBatch(batch, { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
+}
+
+/** Meldungen zum Entwurf mit Abschnitt @param {any} d */
+export const batchDraftProblems = (d) => batchProblems(batchOfDraft(d), { feeds: state.master.feed, storages: state.master.storage, today: todayLocal() });
+
+/** Andere Futtermittel mit Bestand im gewählten Lager, nach deren Entnahme beim Einlagern gefragt wird @param {any} d */
+export function batchMixesWith(d) {
+  const stock = currentStock();
+  if (!state.master.storage[d.storageId] || !needsWithdrawalChoice(stock, d.storageId, d.feedId)) return [];
+  return [...new Set(Object.values(stock.batches).filter((b) => b.storageId === d.storageId && !b.empty && b.feedId !== d.feedId).map((b) => state.master.feed[b.feedId]?.name ?? '?'))];
+}
+
+export async function saveBatch() {
+  const v = state.view;
+  if (v?.kind !== 'batch-new') return;
+  const batch = batchOfDraft(v.draft);
+  const problems = batchDraftProblems(v.draft).map((p) => p.text);
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   const { date, ...payload } = /** @type {any} */ (batch);
   // Kommt ein anderes Futtermittel in ein Lager mit Bestand: nachfragen, wie entnommen wird
   if (needsWithdrawalChoice(currentStock(), batch.storageId, batch.feedId)) {
     const st = state.master.storage[batch.storageId];
-    return update(() => openView({ kind: 'withdrawal', storageId: batch.storageId, draft: { choice: withdrawalMode(st) }, pending: { payload, occurredAt: occurredOn(date) } }));
+    return update(() => openView({ kind: 'withdrawal', storageId: batch.storageId, draft: { choice: withdrawalMode(st) }, pending: { payload, occurredAt: occurredOn(date) }, formViews: wizardDepth() }));
   }
   try {
     const st = /** @type {any} */ (state.master.storage[batch.storageId]);
@@ -66,7 +80,7 @@ export async function saveBatch() {
     const hadDims = isSiloKind(st?.kind) && !!currentSiloGeometry({ events: state.events, stock: currentStock(), storage: st })?.geometry;
     await recordEvent(EVENT_TYPES.batchStored, payload, occurredOn(date));
     state.message = `${state.master.feed[batch.feedId].name} eingelagert.`;
-    goBack();
+    goBackTimes(wizardDepth());
     if (hadDims) afterPop(() => openSiloDims(batch.storageId, { prompt: true }));
   } catch (err) {
     update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
@@ -85,7 +99,7 @@ export async function confirmWithdrawal() {
     await saveMasterData('storage', before, { ...rest, withdrawal: v.draft.choice });
     await recordEvent(EVENT_TYPES.batchStored, v.pending.payload, v.pending.occurredAt);
     state.message = `${state.master.feed[v.pending.payload.feedId]?.name ?? ''} eingelagert.`;
-    goBackTimes(2);
+    goBackTimes(1 + (v.formViews ?? 1));
     if (hadDims) afterPop(() => openSiloDims(v.storageId, { prompt: true }));
   } catch (err) {
     update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });

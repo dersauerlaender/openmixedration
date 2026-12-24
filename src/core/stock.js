@@ -748,25 +748,32 @@ export function validateBatchPrice({ pricePerT, pricePerTDm }) {
   return [...new Set(problems)];
 }
 
+/** @typedef {'base'|'amount'|'price'} BatchSection Abschnitt der Eingabe, zu dem eine Meldung gehört */
+
 /**
- * Prüft eine neue Charge vor dem Speichern. Leere Liste = in Ordnung.
+ * Prüft eine neue Charge vor dem Speichern, je Meldung mit dem Abschnitt, in dem man sie behebt. Leere Liste = in Ordnung.
  * @param {{feedId:string, storageId:string, fmKg:number, date:string, count?:number, balesWeighed?:boolean, dmFraction?:number, pricePerT?:number, pricePerTDm?:number}} batch
  * @param {{feeds: Record<string, Feed>, storages: Record<string, {id:string}>, today: string}} context
- * @returns {string[]}
+ * @returns {{section:BatchSection, text:string}[]}
  */
-export function validateBatch(batch, { feeds, storages, today }) {
+export function batchProblems(batch, { feeds, storages, today }) {
+  /** @type {{section:BatchSection, text:string}[]} */
   const problems = [];
-  if (!feeds[batch.feedId]) problems.push('Bitte ein Futtermittel auswählen.');
-  if (!storages[batch.storageId]) problems.push('Bitte einen Lagerort auswählen.');
-  if (!(Number.isFinite(batch.fmKg) && batch.fmKg > 0)) problems.push('Die Menge muss größer als 0 sein.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(batch.date ?? '')) problems.push('Bitte ein Datum eingeben.');
-  else if (batch.date > today) problems.push('Das Datum darf nicht in der Zukunft liegen.');
-  if (batch.count !== undefined && !(Number.isInteger(batch.count) && batch.count >= 1)) problems.push('Die Stückzahl muss eine ganze Zahl ab 1 sein.');
-  if (batch.balesWeighed !== undefined && typeof batch.balesWeighed !== 'boolean') problems.push('Bitte angeben, ob das Stückgewicht gewogen ist.');
-  if (batch.dmFraction !== undefined && !(Number.isFinite(batch.dmFraction) && batch.dmFraction > 0 && batch.dmFraction <= 1)) problems.push('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
-  problems.push(...validateBatchPrice(batch));
+  const add = (/** @type {BatchSection} */ section, /** @type {string} */ text) => { problems.push({ section, text }); };
+  if (!feeds[batch.feedId]) add('base', 'Bitte ein Futtermittel auswählen.');
+  if (!storages[batch.storageId]) add('base', 'Bitte einen Lagerort auswählen.');
+  if (!(Number.isFinite(batch.fmKg) && batch.fmKg > 0)) add('amount', 'Die Menge muss größer als 0 sein.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(batch.date ?? '')) add('base', 'Bitte ein Datum eingeben.');
+  else if (batch.date > today) add('base', 'Das Datum darf nicht in der Zukunft liegen.');
+  if (batch.count !== undefined && !(Number.isInteger(batch.count) && batch.count >= 1)) add('amount', 'Die Stückzahl muss eine ganze Zahl ab 1 sein.');
+  if (batch.balesWeighed !== undefined && typeof batch.balesWeighed !== 'boolean') add('amount', 'Bitte angeben, ob das Stückgewicht gewogen ist.');
+  if (batch.dmFraction !== undefined && !(Number.isFinite(batch.dmFraction) && batch.dmFraction > 0 && batch.dmFraction <= 1)) add('amount', 'Der TS-Gehalt muss über 0 % und höchstens 100 % sein.');
+  validateBatchPrice(batch).forEach((text) => add('price', text));
   return problems;
 }
+
+/** Meldungen ohne Abschnitt, siehe batchProblems @param {Parameters<typeof batchProblems>[0]} batch @param {Parameters<typeof batchProblems>[1]} context @returns {string[]} */
+export const validateBatch = (batch, context) => batchProblems(batch, context).map((p) => p.text);
 
 /**
  * Prüft einen Verwurf vor dem Buchen. Leere Liste = in Ordnung.

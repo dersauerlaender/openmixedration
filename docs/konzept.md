@@ -564,6 +564,10 @@ Wie Regen und Sonne den TS-Gehalt verändern, ist noch festzulegen.
 **Silos und Chargen:** Silo mit Name, Art, optional Kapazität, wetteroffen ja/nein. Charge mit Futtermittel,
 Silo, Menge, Stückzahl bei Ballen, TS-Gehalt, Preis (€/t FM oder €/t TM) und Datum. Entnahme nach FIFO, manuelle Wahl möglich.
 
+**Eingabehilfe beim Einlagern** (Stand 24.12.2026): Was und wohin, Menge, Preis und Notiz, Prüfen. Gleicher Entwurf und gleiche
+Prüfungen wie in der Maske, „Weiter“ prüft nur den gezeigten Schritt. „Alles auf einer Seite“ wechselt in die Maske, das Gerät merkt
+sich die Wahl; ohne eigene Wahl gilt die bei Rationen.
+
 **Entnahme je Lager** (Stand 28.11.2026): Kommt beim Einlagern ein Futtermittel in ein Lager, in dem schon ein
 anderes Futtermittel Bestand hat, fragt die App, wie entnommen wird (später unter Lagerorte änderbar):
 - **Zusammen** (Mischlager): Futtermittel liegen übereinander und werden gemeinsam angeschnitten. Das Lager steht

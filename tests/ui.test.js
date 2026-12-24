@@ -340,7 +340,20 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=new-batch]');
     await page.evaluate("(() => { const el = document.querySelector('[data-bind=feedId]'); el.value = [...el.options].find((o) => o.text.includes('Heu Test')).value; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await page.evaluate("(() => { const el = document.querySelector('[data-bind=storageId]'); el.value = 's-halle'; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
+    // Eingabehilfe: „Weiter“ prüft nur den gezeigten Schritt, fehlt die Menge, geht es nicht weiter
+    await page.click('[data-action=wizard-next]');
+    await page.waitFor("document.body.innerText.includes('Schritt 2 von 4')", 'Eingabehilfe, Schritt Menge');
+    await page.click('[data-action=wizard-next]');
+    await page.waitFor("document.body.innerText.includes('Die Menge muss größer als 0 sein.')", 'Meldung zur Menge');
     await fill('[data-bind=fmKg]', '2000');
+    // In die Maske und zurück: Der Entwurf bleibt
+    await page.click('[data-action=wizard-as-form]');
+    await page.waitFor("document.querySelector('[data-bind=feedId]') && document.querySelector('[data-bind=fmKg]')?.value === '2000'", 'Maske mit demselben Entwurf');
+    await page.click('[data-action=form-as-wizard]');
+    await page.click('[data-action=wizard-next]');
+    await page.waitFor("document.querySelector('[data-bind=fmKg]')?.value === '2000'", 'zurück in der Eingabehilfe');
+    await page.click('[data-action=wizard-next]');
+    await page.waitFor("document.querySelector('[data-bind=pricePerT]')", 'Schritt Preis');
     // Preis je t FM und je t TM hängen zusammen: Eingabe in einem Feld füllt das andere berechnet (Heu Test: TS 86 %)
     await fill('[data-bind=pricePerT]', '86');
     assert.equal(await page.evaluate("document.querySelector('[data-bind=pricePerTDm]').value"), '100');
@@ -348,9 +361,12 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.equal(await page.evaluate("document.querySelector('[data-bind=pricePerT]').value"), '172');
     await fill('[data-bind=pricePerTDm]', '');
     assert.equal(await page.evaluate("document.querySelector('[data-bind=pricePerT]').value"), '');
+    await page.click('[data-action=wizard-next]');
+    await page.waitFor("document.body.innerText.includes('Danach fragt die App, wie entnommen wird.')", 'Prüfseite nennt das andere Futter');
     await page.click('[data-action=save-batch]');
     await page.click('[data-action=confirm-withdrawal]');
     await page.waitFor("document.body.innerText.includes('Heu Test eingelagert.')", 'Charge im Lager');
+    assert.ok(await page.evaluate("!!document.querySelector('[data-tab=stock].active') && !document.querySelector('.wizard')"), 'alle Schritte sind geschlossen');
     await page.click('.fab-main');
     await page.click('[data-action=new-discard]');
     await page.evaluate("(() => { const el = document.querySelector('[data-bind=batchId]'); el.value = [...el.options].find((o) => o.text.includes('Grassilage Test')).value; el.dispatchEvent(new Event('change', { bubbles: true })); })()");

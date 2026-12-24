@@ -263,24 +263,25 @@ function dmLines(batches, st, master, dmInfo) {
 
 // ---------- Charge einlagern ----------
 
-/**
- * @param {any} draft {feedId, storageId, date, fmKg, count, dmPercent, pricePerT, priceProvisional, note}
- * @param {{master: MasterData, problems: string[], suggestedPrice?: {value:number, basis:'fm'|'dm'}}} info
- */
-export function renderBatchForm(draft, info) {
-  const feeds = activeEntities(info.master.feed).filter((f) => f.stockTracked !== false);
-  const storages = activeEntities(info.master.storage);
-  const feed = info.master.feed[draft.feedId];
-  const dmFraction = Number.isFinite(draft.dmPercent) ? draft.dmPercent / 100 : undefined;
-  const prices = batchPrices({ pricePerT: draft.pricePerT, pricePerTDm: draft.pricePerTDm, dmFraction }, feed);
-  // Preis je t FM / je t TM: das eingegebene Feld zeigt den Entwurf, das andere den berechneten Wert (grau)
-  const priceValue = (/** @type {any} */ entered, /** @type {any} */ calc) => (Number.isFinite(entered) ? inputNum(entered) : inputNum(calc));
-  const priceClass = (/** @type {any} */ entered, /** @type {any} */ calc) => (!Number.isFinite(entered) && Number.isFinite(calc) ? 'computed' : '');
-  const storage = /** @type {any} */ (info.master.storage[draft.storageId]);
-  // Ballenfelder gehören nur dann in den Hauptteil, wenn es um Ballen geht; sonst unter „Weitere Angaben“
-  const baleContext = storage?.kind === 'bales' || /** @type {any} */ (feed)?.consumption?.input === 'bales';
-  const baleFields = `
-        <div class="two">
+/** @typedef {{master: MasterData, problems: string[], suggestedPrice?: {value:number, basis:'fm'|'dm'}}} BatchFormInfo */
+
+/** Geht es um Ballen? Dann gehören Stückzahl und Gewicht je Stück in den Hauptteil @param {any} draft @param {MasterData} master */
+export const isBaleBatch = (draft, master) => /** @type {any} */ (master.storage[draft.storageId])?.kind === 'bales' || /** @type {any} */ (master.feed[draft.feedId])?.consumption?.input === 'bales';
+
+/** Futtermittel, Lagerort und Datum @param {any} draft @param {MasterData} master */
+export function batchBaseFields(draft, master) {
+  const feeds = activeEntities(master.feed).filter((f) => f.stockTracked !== false);
+  const storages = activeEntities(master.storage);
+  return `        <label class="input"><span class="label">Futtermittel</span>
+          <select data-bind="feedId" data-rerender data-new="feed"><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">＋ Neues Futtermittel …</option></select></label>
+        <label class="input"><span class="label">Lagerort</span>
+          <select data-bind="storageId" data-rerender data-new="storage"><option value="">wählen …</option>${storages.map((s) => `<option value="${esc(s.id)}" ${s.id === draft.storageId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="__new">＋ Neuer Lagerort …</option></select></label>
+        <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date ?? '')}"></label>`;
+}
+
+/** Stückzahl und Gewicht je Stück @param {any} draft */
+export function batchBaleFields(draft) {
+  return `        <div class="two">
           <label class="input"><span class="label">Stückzahl (optional)</span><input data-bind="count" data-type="number" type="text" inputmode="numeric" value="${num(draft.count)}" placeholder="z. B. Ballen"></label>
           <label class="input"><span class="label">Gewicht je Stück (optional)</span>
             <span class="with-unit"><input data-bind="kgPerBale" data-type="number" type="text" inputmode="decimal" value="${num(draft.kgPerBale)}"> kg FM</span></label>
@@ -288,11 +289,28 @@ export function renderBatchForm(draft, info) {
         <div class="segmented">
           <button data-action="batch-weighed" data-value="0" class="${draft.balesWeighed ? '' : 'on'}">Gewicht geschätzt</button>
           <button data-action="batch-weighed" data-value="1" class="${draft.balesWeighed ? 'on' : ''}">gewogen</button></div>`;
-  const tsField = `<label class="input"><span class="label">TS-Gehalt (optional)</span>
+}
+
+/** Menge und TS-Gehalt, bei Ballen mit Stückzahl @param {any} draft @param {MasterData} master */
+export function batchAmountFields(draft, master) {
+  const feed = master.feed[draft.feedId];
+  const bales = isBaleBatch(draft, master);
+  return `${bales ? batchBaleFields(draft) : ''}
+        <label class="input"><span class="label">Menge gesamt</span>
+          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="z. B. 450.000"> kg FM</span></label>
+        <label class="input"><span class="label">TS-Gehalt (optional)</span>
           <span class="with-unit"><input data-bind="dmPercent" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(draft.dmPercent)}" placeholder="${feed ? num(feed.dmFraction * 100) : ''}"> %</span>
-          <span class="muted small help-text">Ohne Angabe rechnet die Charge mit dem TS-Gehalt des Futtermittels.</span></label>`;
-  const extras = `${baleContext ? '' : baleFields}
-        <div class="two">
+          <span class="muted small help-text">Ohne Angabe rechnet die Charge mit dem TS-Gehalt des Futtermittels.</span></label>
+        ${bales ? '<p class="muted small help-text">Bei Ballen reichen zwei von Stückzahl, Gewicht je Stück und Menge; der dritte Wert rechnet sich selbst.</p>' : ''}`;
+}
+
+/** Preis und Notiz @param {any} draft @param {BatchFormInfo} info */
+export function batchPriceFields(draft, info) {
+  const prices = batchPrices({ pricePerT: draft.pricePerT, pricePerTDm: draft.pricePerTDm, dmFraction: Number.isFinite(draft.dmPercent) ? draft.dmPercent / 100 : undefined }, info.master.feed[draft.feedId]);
+  // Preis je t FM / je t TM: das eingegebene Feld zeigt den Entwurf, das andere den berechneten Wert (grau)
+  const priceValue = (/** @type {any} */ entered, /** @type {any} */ calc) => (Number.isFinite(entered) ? inputNum(entered) : inputNum(calc));
+  const priceClass = (/** @type {any} */ entered, /** @type {any} */ calc) => (!Number.isFinite(entered) && Number.isFinite(calc) ? 'computed' : '');
+  return `        <div class="two">
           <label class="input"><span class="label">Preis je t FM (optional)</span>
             <span class="with-unit"><input data-bind="pricePerT" data-type="number" data-rerender type="text" inputmode="decimal" value="${priceValue(draft.pricePerT, prices.fm)}" class="${priceClass(draft.pricePerT, prices.fm)}"> €/t</span></label>
           <label class="input"><span class="label">Preis je t TM (optional)</span>
@@ -302,22 +320,24 @@ export function renderBatchForm(draft, info) {
         <label class="check"><input data-bind="priceProvisional" data-type="check" type="checkbox" ${draft.priceProvisional ? 'checked' : ''}> Preis vorläufig</label>
         ${info.suggestedPrice !== undefined ? `<p class="muted small">Vorschlag aus der letzten Charge: ${formatEuroPerT(info.suggestedPrice.value)} ${info.suggestedPrice.basis === 'dm' ? 'TM' : 'FM'}</p>` : ''}
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Fläche, Lieferant"></label>`;
+}
+
+/**
+ * @param {any} draft {feedId, storageId, date, fmKg, count, dmPercent, pricePerT, priceProvisional, note}
+ * @param {BatchFormInfo} info
+ */
+export function renderBatchForm(draft, info) {
+  const extras = `${isBaleBatch(draft, info.master) ? '' : batchBaleFields(draft)}
+${batchPriceFields(draft, info)}`;
   const hasExtra = [draft.pricePerT, draft.pricePerTDm, draft.count, draft.kgPerBale].some((x) => Number.isFinite(x)) || !!draft.note || !!draft.priceProvisional || info.suggestedPrice !== undefined;
   return `
     <section class="card">
       <h2>Charge einlagern</h2>
       ${problemList(info.problems)}
+      <button class="link" data-action="form-as-wizard">Schritt für Schritt einlagern</button>
       <div class="form">
-        <label class="input"><span class="label">Futtermittel</span>
-          <select data-bind="feedId" data-rerender data-new="feed"><option value="">wählen …</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === draft.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">＋ Neues Futtermittel …</option></select></label>
-        <label class="input"><span class="label">Lagerort</span>
-          <select data-bind="storageId" data-rerender data-new="storage"><option value="">wählen …</option>${storages.map((s) => `<option value="${esc(s.id)}" ${s.id === draft.storageId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="__new">＋ Neuer Lagerort …</option></select></label>
-        <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(draft.date ?? '')}"></label>
-        ${baleContext ? baleFields : ''}
-        <label class="input"><span class="label">Menge gesamt</span>
-          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${num(draft.fmKg)}" placeholder="z. B. 450.000"> kg FM</span></label>
-        ${tsField}
-        ${baleContext ? '<p class="muted small help-text">Bei Ballen reichen zwei von Stückzahl, Gewicht je Stück und Menge; der dritte Wert rechnet sich selbst.</p>' : ''}
+${batchBaseFields(draft, info.master)}
+        ${batchAmountFields(draft, info.master)}
         ${moreFields(extras, { key: 'batch', open: hasExtra })}
       </div>
       <p class="muted small help-text">Fütterungen buchen automatisch von der ältesten Charge ab.</p>
