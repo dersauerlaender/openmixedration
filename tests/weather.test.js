@@ -164,3 +164,24 @@ test('weatherWindow: „Futter vorlegen“ (Ballen) setzt den Zeitraum nicht zur
   assert.equal(weatherWindow(events, '2026-12-24T13:10:00.000Z')?.since, '2026-12-24T07:40:00.000Z');
   assert.equal(weatherWindow(events.slice(1), '2026-12-24T13:10:00.000Z'), null);
 });
+
+test('weatherHints: Regen und Verdunstung werden verrechnet', () => {
+  const kind = (/** @type {number} */ precipitationMm, /** @type {number|null} */ et0Mm) => weatherHints({ series: [{ at: '2026-07-01T10:00:00.000Z', precipitationMm, et0Mm, sunshineMin: null }], since: '2026-07-01T09:00:00.000Z', until: '2026-07-01T12:00:00.000Z', exposed: [{ feedId: 'g', storageId: 's' }], thresholds: DEFAULT_WEATHER_THRESHOLDS })[0]?.kind;
+  assert.equal(kind(18.7, 0.1), 'rain');
+  assert.equal(kind(3, 5), undefined);
+  assert.equal(kind(1, 4.5), 'dry');
+  assert.equal(kind(6, 3), 'rain');
+  assert.equal(kind(2.5, null), 'rain');
+});
+
+test('parseEcowitt: Verdunstung aus Stationswerten, nur mit Standort und vollständigen Messwerten', () => {
+  const times = ['10', '11', '12'].map((h) => sec(`2026-07-01T${h}:00:00Z`));
+  const channel = (/** @type {number} */ v) => ({ unit: '', list: Object.fromEntries(times.map((t) => [t, String(v)])) });
+  const data = { rainfall: { yearly: channel(100) }, outdoor: { temperature: channel(26), humidity: channel(45) }, solar_and_uvi: { solar: channel(800) }, wind: { wind_speed: channel(3) }, pressure: { absolute: channel(945) } };
+  const site = { latitude: 51.2, longitude: 8.5, windHeightM: 2.5 };
+  const s = parseEcowitt(ecowitt(data), site);
+  assert.equal(s.length, 2);
+  for (const h of s) assert.ok((h.et0Mm ?? 0) > 0.5 && (h.et0Mm ?? 0) < 0.9, String(h.et0Mm));
+  assert.equal(parseEcowitt(ecowitt(data))[0].et0Mm, null);
+  assert.equal(parseEcowitt(ecowitt({ ...data, wind: {} }), site)[0].et0Mm, null);
+});

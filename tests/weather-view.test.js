@@ -18,7 +18,7 @@ test('Eigene Station: Felder für Schlüssel statt Standort, Karte ohne Schlüss
   const html = renderWeatherSettings({ enabled: true, provider: 'ecowitt', applicationKey: 'A"B' }, []);
   assert.match(html, /data-bind="applicationKey"/);
   assert.match(html, /A&quot;B/);
-  assert.doesNotMatch(html, /Standort der Silos/);
+  assert.doesNotMatch(html, /Standort der Silos/); assert.match(html, /Höhe des Windmessers/);
   const card = renderWeatherCard({ settings: { enabled: true, provider: 'ecowitt', applicationKey: 'geheim1', apiKey: 'geheim2', mac: 'AA:BB:CC:DD:EE:FF' } });
   assert.match(card, /Eigene Station/);
   assert.doesNotMatch(card, /geheim|NaN/);

@@ -20,7 +20,7 @@ export async function fetchWeatherRange(s, from, to, env = {}) {
   const url = weatherRequestUrl(s, from, to);
   if (s.provider !== 'ecowitt') return parseWeather(s.provider, await fetchWeather(s.provider, url, env));
   const main = await fetchWeather(s.provider, url, env);
-  const direct = parseEcowitt(main); // meldet Fehler von Ecowitt, bevor weiter gefragt wird
+  const direct = parseEcowitt(main, s); // meldet Fehler von Ecowitt, bevor weiter gefragt wird
   const recentUrl = ecowittRecentUrl(s, from, to);
   if (!recentUrl) return direct;
   let recent = null;
@@ -30,7 +30,7 @@ export async function fetchWeatherRange(s, from, to, env = {}) {
     const json = res.ok ? await res.json() : null;
     if (json?.code === 0) recent = json;
   } catch { /* dann nur die gröberen Werte */ }
-  return parseEcowitt(mergeEcowitt(main, recent, ecowittCycle(from, to).ms));
+  return parseEcowitt(mergeEcowitt(main, recent, ecowittCycle(from, to).ms), s);
 }
 
 /**

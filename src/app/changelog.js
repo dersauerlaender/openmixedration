@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.116.0', date: '2026-12-24', items: [
+    'Wetter-Hinweise mit eigener Ecowitt-Station: Die App berechnet jetzt die Verdunstung aus den Messwerten der Station. Dafür braucht sie den Standort und die Höhe des Windmessers.',
+    'Wetter-Hinweise: Verdunstung wird jetzt vom Regen abgezogen (auch bei Open-Meteo). Ein Hinweis auf Regen kommt ab 2 mm Überschuss, ein Hinweis auf Trockenheit ab 3 mm Defizit.',
+  ] },
   { version: '0.115.0', date: '2026-12-24', items: [
     'Weide schnell anpassen: Vor dem Beladen steht bei Rationen mit Weide jetzt „Weide ändern“. Dort änderst du Weidezeit und Aufwuchs und siehst gleich, wie viel kleiner die Mischung wird. „Weide beenden“ schaltet zurück auf die volle Mischration.',
   ] },

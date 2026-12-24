@@ -67,12 +67,13 @@ export function weatherStatus() {
 
 /** Angaben zur eigenen Station aus dem Entwurf @param {any} d */
 const stationFields = (d) => Object.fromEntries(Object.entries({ applicationKey: d.applicationKey?.trim(), apiKey: d.apiKey?.trim(), mac: normalizeMac(d.mac) ?? d.mac?.trim() }).filter(([, x]) => x));
+const windHeight = (/** @type {any} */ d) => (Number.isFinite(d.windHeightM) ? { windHeightM: d.windHeightM } : {});
 
 /** Entwurf der Einstellungsseite speichern */
 export function saveWeatherSettings() {
   const v = /** @type {any} */ (state.view);
   const d = v.draft;
-  const s = { enabled: !!d.enabled, provider: d.provider ?? 'open-meteo', ...(Number.isFinite(d.latitude) ? { latitude: d.latitude } : {}), ...(Number.isFinite(d.longitude) ? { longitude: d.longitude } : {}), ...stationFields(d) };
+  const s = { enabled: !!d.enabled, provider: d.provider ?? 'open-meteo', ...(Number.isFinite(d.latitude) ? { latitude: d.latitude } : {}), ...(Number.isFinite(d.longitude) ? { longitude: d.longitude } : {}), ...stationFields(d), ...windHeight(d) };
   v.problems = validateWeatherSettings(s);
   if (v.problems.length) return;
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
@@ -101,7 +102,7 @@ export function testWeather() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'weather') return;
   const d = v.draft;
-  const s = { enabled: true, provider: d.provider ?? 'open-meteo', latitude: d.latitude, longitude: d.longitude, ...stationFields(d) };
+  const s = { enabled: true, provider: d.provider ?? 'open-meteo', latitude: d.latitude, longitude: d.longitude, ...stationFields(d), ...windHeight(d) };
   const problems = validateWeatherSettings(s);
   if (problems.length) return update(() => { v.draft.test = { error: problems.join(' ') }; });
   const to = now();

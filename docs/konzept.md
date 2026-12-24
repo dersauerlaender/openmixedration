@@ -598,13 +598,15 @@ holt die App beim Startbildschirm höchstens stündlich Stundenwerte von Open-Me
 Sonnenscheindauer) oder Bright Sky (DWD, ohne Verdunstung). Zeitraum: seit der letzten Fütterung mit dem
 Mischwagen („Futter vorlegen“ zählt nicht), höchstens 14 Tage.
 Für jedes Futtermittel in einem wetteroffenen Lager ohne TS-Angabe seit der letzten Fütterung erscheint ein
-Hinweis: ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung“, sonst ab 3 mm ET0 (ersatzweise
+Hinweis (mit ET0 zählt seit 24.12.2026 der Saldo Regen − ET0): ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung“, sonst ab 3 mm ET0 (ersatzweise
 6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Keine automatische Änderung des
 TS-Gehalts. Die Einstellungsseite erklärt je Dienst Herkunft und Genauigkeit: Open-Meteo rechnet mit Modellen,
 Bright Sky nutzt die nächste DWD-Station, die neueste Stunde oft als Vorhersage.
-Dritte Quelle (Stand 24.12.2026): eigene Ecowitt-Station über die Ecowitt-Cloud, nur Regen, Abruf höchstens alle
+Dritte Quelle (Stand 24.12.2026): eigene Ecowitt-Station über die Ecowitt-Cloud, Abruf höchstens alle
 15 Minuten. Gerechnet wird mit dem Zuwachs des Jahreszählers; der klassische Regenmesser geht vor, zählt er nichts, gilt
-der Piezo-Sensor. Schlüssel und MAC-Adresse bleiben auf dem Gerät. Später: Trockenheit aus der eigenen Station, einstellbare Schwellen, Vorschläge.
+der Piezo-Sensor. Schlüssel und MAC-Adresse bleiben auf dem Gerät. ET0 berechnet die App nach
+FAO-56 (Penman-Monteith, stündlich) aus Temperatur, Feuchte, Strahlung, Wind (Höhe einstellbar, Vorgabe 2,5 m) und
+Luftdruck; dafür ist der Standort nötig, er bleibt auf dem Gerät. Später: aus TS-Messungen lernen, einstellbare Schwellen, Vorschläge.
 
 **Silomaße und Restmenge** (Stand 02.12.2026, ersetzt den Stand vom 29.11.2026)
 

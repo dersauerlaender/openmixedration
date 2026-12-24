@@ -4,6 +4,7 @@
 
 import { dmHistory, weatherExposedFeeds } from './dm.js';
 import { effectiveFeedings } from './events.js';
+import { et0Interval } from './et0.js';
 
 /** @typedef {{at:string, precipitationMm:number, et0Mm:number|null, sunshineMin:number|null}} WeatherHour */
 
@@ -54,8 +55,9 @@ export function weatherBetween(series, from, to) {
 }
 
 /**
- * Hinweise je Futtermittel in einem wetteroffenen Lager seit der letzten Fütterung: Regen über der Schwelle, sonst
- * hohe Verdunstung (ET0, ersatzweise Sonnenscheindauer). Nicht, wenn danach schon gemessen oder geschätzt wurde.
+ * Hinweise je Futtermittel in einem wetteroffenen Lager seit der letzten Fütterung. Mit Verdunstung (ET0) zählt der
+ * Saldo Regen − ET0: Überschuss ab der Regenschwelle, Defizit ab der ET0-Schwelle. Ohne ET0 zählt der Regen, sonst die
+ * Sonnenscheindauer. Nicht, wenn danach schon gemessen oder geschätzt wurde.
  * @param {{series:WeatherHour[], since:string, until:string, exposed:{feedId:string, storageId:string, lastDmAt?:string}[], thresholds:{rainMm:number, et0Mm:number, sunshineH:number}}} input
  */
 export function weatherHints({ series, since, until, exposed, thresholds }) {
@@ -67,8 +69,9 @@ export function weatherHints({ series, since, until, exposed, thresholds }) {
     const w = weatherBetween(series, from, until);
     if (!w.hours) continue;
     const base = { feedId: x.feedId, storageId: x.storageId, precipitationMm: w.precipitationMm, et0Mm: w.et0Mm, sunshineH: w.sunshineH, since };
-    if (w.precipitationMm >= thresholds.rainMm) hints.push({ kind: 'rain', ...base });
-    else if (w.et0Mm !== null ? w.et0Mm >= thresholds.et0Mm : (w.sunshineH ?? 0) >= thresholds.sunshineH) hints.push({ kind: 'dry', ...base });
+    const balance = w.precipitationMm - (w.et0Mm ?? 0);
+    if (balance >= thresholds.rainMm) hints.push({ kind: 'rain', ...base });
+    else if (w.et0Mm !== null ? -balance >= thresholds.et0Mm : (w.sunshineH ?? 0) >= thresholds.sunshineH) hints.push({ kind: 'dry', ...base });
   }
   return hints;
 }
@@ -77,10 +80,10 @@ export function weatherHints({ series, since, until, exposed, thresholds }) {
  * Regen der eigenen Ecowitt-Station (device/history). Grundlage ist der laufende Jahreszähler: Jeder Messpunkt trägt den
  * Zuwachs seit dem vorigen. Der erste Punkt dient nur als Ausgangsstand. Fällt der Zähler (Jahreswechsel, Neustart),
  * zählt ab dort neu; springt er danach auf den alten Stand zurück, zählt nur der Zuwachs über diesen.
- * Klassischer Regenmesser zuerst; hat er nichts gezählt, gilt der Piezo-Sensor.
- * @param {any} json @returns {WeatherHour[]}
+ * Klassischer Regenmesser zuerst; hat er nichts gezählt, gilt der Piezo-Sensor. Mit Standort kommt die Verdunstung dazu.
+ * @param {any} json @param {WeatherSettings} [site] @returns {WeatherHour[]}
  */
-export function parseEcowitt(json) {
+export function parseEcowitt(json, site) {
   if (json?.code !== 0) throw new Error(`Ecowitt meldet: ${json?.msg || 'unbekannter Fehler'}${json?.code !== undefined ? ` (${json.code})` : ''}`);
   const read = (/** @type {any} */ yearly) => {
     const factor = /^in/i.test(yearly?.unit ?? '') ? 25.4 : 1;
@@ -99,7 +102,27 @@ export function parseEcowitt(json) {
   const gauge = read(json.data?.rainfall?.yearly);
   const piezo = read(json.data?.rainfall_piezo?.yearly);
   const total = (/** @type {WeatherHour[]} */ s) => s.reduce((m, h) => m + h.precipitationMm, 0);
-  return !gauge.length || (total(gauge) === 0 && total(piezo) > 0) ? piezo : gauge;
+  return withStationEt0(!gauge.length || (total(gauge) === 0 && total(piezo) > 0) ? piezo : gauge, json.data, site);
+}
+
+const MAX_ET0_INTERVAL_MS = 4 * 3600e3;
+
+/** Verdunstung je Messpunkt aus Temperatur, Feuchte, Strahlung, Wind und Luftdruck; fehlt etwas, bleibt sie leer. @param {WeatherHour[]} series @param {any} data @param {WeatherSettings} [site] */
+function withStationEt0(series, data, site) {
+  const latitude = num(site?.latitude), longitude = num(site?.longitude);
+  if (latitude === null || longitude === null) return series;
+  const lists = [data?.outdoor?.temperature, data?.outdoor?.humidity, data?.solar_and_uvi?.solar, data?.wind?.wind_speed, data?.pressure?.absolute].map((x) => x?.list ?? {});
+  /** @type {number|undefined} */ let clearness;
+  return series.map((h, i) => {
+    const toMs = Date.parse(h.at);
+    const values = lists.map((l) => { const v = l[String(toMs / 1000)]; return v === undefined || v === null || v === '' ? NaN : Number(v); });
+    if (!values.every(Number.isFinite) || values[4] <= 0) return h;
+    const gap = i ? toMs - Date.parse(series[i - 1].at) : series[1] ? Date.parse(series[1].at) - toMs : 0;
+    const [tempC, humidity, solarWm2, windMs, pressureHpa] = values;
+    const r = et0Interval({ fromMs: toMs - Math.min(gap, MAX_ET0_INTERVAL_MS), toMs, tempC, humidity, solarWm2, windMs, pressureHpa }, { latitude, longitude, ...(site?.windHeightM ? { windHeightM: site.windHeightM } : {}) }, clearness);
+    clearness = r.clearness;
+    return { ...h, et0Mm: r.et0Mm };
+  });
 }
 
 /** Ecowitt ausgelastet (-1) oder zu viele Abrufe (45001): später noch einmal versuchen @param {any} json */
@@ -108,7 +131,7 @@ export const ecowittBusy = (json) => json?.code === -1 || json?.code === 45001;
 /** Offene Dienste ohne Schlüssel (Open-Meteo, Bright Sky/DWD) und die eigene Station über die Ecowitt-Cloud */
 export const WEATHER_PROVIDERS = /** @type {const} */ (['open-meteo', 'bright-sky', 'ecowitt']);
 
-/** @typedef {{enabled?:boolean, provider?:string, latitude?:number, longitude?:number, applicationKey?:string, apiKey?:string, mac?:string}} WeatherSettings */
+/** @typedef {{enabled?:boolean, provider?:string, latitude?:number, longitude?:number, applicationKey?:string, apiKey?:string, mac?:string, windHeightM?:number}} WeatherSettings */
 
 /** MAC-Adresse vereinheitlichen (AA:BB:CC:DD:EE:FF); undefined, wenn sie nicht stimmt @param {string|undefined} text */
 export function normalizeMac(text) {
@@ -124,6 +147,7 @@ export function validateWeatherSettings(s) {
   if (s.provider === 'ecowitt') {
     if (!s.applicationKey?.trim() || !s.apiKey?.trim()) problems.push('Bitte Application Key und API Key eintragen.');
     if (!normalizeMac(s.mac)) problems.push('Bitte die MAC-Adresse der Station eintragen, z. B. AA:BB:CC:DD:EE:FF.');
+    if (s.windHeightM !== undefined && !(s.windHeightM >= 1 && s.windHeightM <= 30)) problems.push('Die Höhe des Windmessers liegt zwischen 1 und 30 m.');
     return problems;
   }
   const lat = s.latitude, lon = s.longitude;
@@ -159,14 +183,15 @@ export function ecowittRecentUrl(s, from, to) {
  * @param {any} coarse @param {any} fine Antwort oder null @param {number} cycleMs
  */
 export function mergeEcowitt(coarse, fine, cycleMs) {
-  const sensor = (/** @type {string} */ key) => {
-    const c = coarse?.data?.[key]?.yearly, f = fine?.data?.[key]?.yearly;
+  const combine = (/** @type {any} */ c, /** @type {any} */ f) => {
     const fineList = f?.list ?? {};
     const firstFine = Math.min(...Object.keys(fineList).map(Number));
     const shifted = Object.entries(c?.list ?? {}).map(([t, v]) => /** @type {const} */ ([Number(t) + cycleMs / 1000, v])).filter(([t]) => t < firstFine);
-    return { yearly: { unit: c?.unit ?? f?.unit, list: { ...Object.fromEntries(shifted), ...fineList } } };
+    return { unit: c?.unit ?? f?.unit, list: { ...Object.fromEntries(shifted), ...fineList } };
   };
-  return { ...coarse, data: { rainfall: sensor('rainfall'), rainfall_piezo: sensor('rainfall_piezo') } };
+  const data = Object.fromEntries(Object.entries(coarse?.data ?? {}).map(([group, channels]) => [group,
+    Object.fromEntries(Object.entries(channels ?? {}).map(([name, c]) => [name, combine(c, fine?.data?.[group]?.[name])]))]));
+  return { ...coarse, data };
 }
 
 /** @param {WeatherSettings} s @param {number} start @param {string} to @param {string} cycle */
@@ -176,7 +201,8 @@ function ecowittUrl(s, start, to, cycle) {
   u.search = new URLSearchParams({
     application_key: (s.applicationKey ?? '').trim(), api_key: (s.apiKey ?? '').trim(), mac: normalizeMac(s.mac) ?? '',
     start_date: berlinTime(start), end_date: berlinTime(end),
-    call_back: 'rainfall,rainfall_piezo', cycle_type: cycle, rainfall_unitid: '12',
+    call_back: 'rainfall,rainfall_piezo,outdoor,solar_and_uvi,wind,pressure', cycle_type: cycle,
+    rainfall_unitid: '12', temp_unitid: '1', pressure_unitid: '3', wind_speed_unitid: '6', solar_irradiance_unitid: '16', // mm, °C, hPa, m/s, W/m²
   }).toString();
   return u.toString();
 }

@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.115.0';
+const VERSION = 'omr-shell-0.116.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '62752a7509a8c328',
   'src/app/masterdata-view.js': '958e30919e9ae310',
   'src/app/ration-view.js': 'd33eb82ddb5b16e9',
-  'src/core/index.js': '6c51a64c763eac21',
+  'src/core/index.js': 'cbc0e89bd1b07c57',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '699356cf8d51b691',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '4dd9202da064b31b',
+  'src/app/version.js': 'c4bc2ced6faa16d8',
   'src/app/shell.js': '91364a32f3436306',
   'src/core/stock.js': 'cc11c33c0cb99eaf',
   'src/app/stock-view.js': 'c5936a1980cb004b',
@@ -93,16 +93,16 @@ const HASHES = {
   'src/app/trough-view.js': 'eae497cf2d207b99',
   'src/core/silo.js': '136f0fdb6357a705',
   'src/app/silo-view.js': '3b31b84d3f9e6787',
-  'src/core/weather.js': '603d650812329044',
-  'src/app/weather-actions.js': '99238cf8fc5096a5',
-  'src/app/weather-view.js': '58ea84cd7162a29b',
+  'src/core/weather.js': 'ff59235a9878457b',
+  'src/app/weather-actions.js': '4ffeb820f425db4d',
+  'src/app/weather-view.js': 'cd0bcb410bdd798b',
   'src/core/overview.js': '8f2b38b8e619d165',
   'src/app/home-view.js': 'dc905bff13b257cc',
   'src/core/analysis.js': '80f49e28242eb6c3',
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '62e533c06ce06dd2',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'a28b84389ad862a2',
+  'src/app/changelog.js': '2c52d3e9f9533148',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -128,10 +128,11 @@ const HASHES = {
   'src/app/batch-wizard.js': '92c9c9056fd06e3f',
   'src/app/wizard-actions.js': '2fcb43d04ab148db',
   'src/app/silo-wizard.js': '29fa4451171e318a',
-  'src/app/weather-fetch.js': 'd169337c50f60af6',
+  'src/app/weather-fetch.js': '967199cf4ff9f486',
   'src/core/pasture.js': '1aa04c1e01fddf5e',
   'src/core/rationmix.js': 'ce1ee52f40d8dfb9',
   'src/app/pasture-view.js': 'a7e1078695a3259b',
+  'src/core/et0.js': '66cb6b04fd1e16bf',
 };
 
 const SHELL = [
@@ -247,6 +248,7 @@ const SHELL = [
   'src/core/pasture.js',
   'src/core/rationmix.js',
   'src/app/pasture-view.js',
+  'src/core/et0.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';
