@@ -2,6 +2,7 @@
 
 import { actionBar } from './form.js';
 import { esc } from './home.js';
+import { DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(x).replace('.', ',') : '');
 
@@ -40,6 +41,22 @@ function renderTestResult(t) {
   return `<div class="message ${c.warnings.length ? 'reminder' : 'ok'}"><span>${c.warnings.length ? c.warnings.map(esc).join('<br>') : '✓ Verbindung in Ordnung, Werte plausibel.'}</span></div>${rows}`;
 }
 
+/** Funktionsweise und Genauigkeit des gewählten Dienstes @param {string} provider */
+function renderProviderInfo(provider) {
+  const t = DEFAULT_WEATHER_THRESHOLDS;
+  const items = provider === 'bright-sky'
+    ? ['Vergangene Stunden sind Messwerte der nächsten Wetterstation des Deutschen Wetterdienstes. Sie kann viele Kilometer entfernt sein und höher oder tiefer liegen. Örtliche Schauer kann sie verpassen oder zu viel melden.',
+      'Für die neueste Stunde liegt oft noch keine Messung vor. Dann steht dort ein Vorhersagewert.',
+      `Verdunstung liefert der Dienst nicht. Der Hinweis auf Trockenheit kommt deshalb ab ${fmt1(t.sunshineH)} Stunden Sonne.`]
+    : ['Die Werte sind mit Wettermodellen berechnet, auch für vergangene Stunden. Am Silo selbst wird nichts gemessen.',
+      'Ein Modell rechnet mit Rasterflächen von etwa 2 bis 13 km. Schauer, Staulagen und Täler trifft es oft schlecht. Der Regen kann um ein Mehrfaches zu niedrig oder zu hoch sein.',
+      `Die Verdunstung ist ebenfalls berechnet. Der Hinweis auf Trockenheit kommt ab ${fmt1(t.et0Mm)} mm.`];
+  const common = [`Gezählt wird ab der letzten Fütterung mit dem Mischwagen, in ganzen Stunden. „Futter vorlegen“ zählt nicht. Der Hinweis auf Regen kommt ab ${fmt1(t.rainMm)} mm.`,
+    'Die Daten sind bis zu einer Stunde alt. Fehlt ein Regenwert, zählt er als 0 mm.',
+    'Der TS-Gehalt ändert sich nie von selbst. Im Zweifel gelten der eigene Regenmesser und die TS-Messung.'];
+  return `<details class="extras weather-info"><summary>So genau sind die Werte</summary><ul class="small">${[...items, ...common].map((x) => `<li>${x}</li>`).join('')}</ul></details>`;
+}
+
 /** Einstellungsseite @param {any} draft @param {string[]} problems */
 export function renderWeatherSettings(draft, problems) {
   const seg = (/** @type {string} */ value, /** @type {string} */ label) => `<button data-action="weather-provider" data-value="${value}" class="${draft.provider === value ? 'on' : ''}">${label}</button>`;
@@ -49,8 +66,9 @@ export function renderWeatherSettings(draft, problems) {
     <span class="label">Wetterdienst</span>
     <div class="segmented">${seg('open-meteo', 'Open-Meteo')}${seg('bright-sky', 'Bright Sky (DWD)')}</div>
     <p class="muted small">${draft.provider === 'bright-sky'
-      ? 'Messwerte und Analysen des Deutschen Wetterdienstes, nur Deutschland. Ohne Verdunstung; für Trockenheit zählt die Sonnenscheindauer.'
-      : 'Weltweit, Modell- und Messdaten, mit Verdunstung (ET0). Kostenlos und ohne Konto.'}</p>
+      ? 'Messwerte der nächsten Station des Deutschen Wetterdienstes, nur Deutschland. Ohne Verdunstung.'
+      : 'Berechnete Modellwerte, keine Messung vor Ort. Weltweit, mit Verdunstung (ET0).'}</p>
+    ${renderProviderInfo(draft.provider)}
     <span class="label">Standort der Silos</span>
     <div class="silo-row">
       <label class="input"><span class="label">Breite</span><input data-bind="latitude" data-type="number" type="text" inputmode="decimal" value="${num(draft.latitude)}"></label>

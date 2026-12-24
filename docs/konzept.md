@@ -570,7 +570,8 @@ Sonnenscheindauer) oder Bright Sky (DWD, ohne Verdunstung). Zeitraum: seit der l
 Für jedes Futtermittel in einem wetteroffenen Lager ohne TS-Angabe seit der letzten Fütterung erscheint ein
 Hinweis: ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung“, sonst ab 3 mm ET0 (ersatzweise
 6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Keine automatische Änderung des
-TS-Gehalts. Später: eigene Station (Ecowitt, AWEKAS, Weather Underground), einstellbare Schwellen, Vorschläge.
+TS-Gehalts. Die Einstellungsseite erklärt je Dienst Herkunft und Genauigkeit: Open-Meteo rechnet mit Modellen,
+Bright Sky nutzt die nächste DWD-Station, die neueste Stunde oft als Vorhersage. Später: eigene Station (Ecowitt, AWEKAS, Weather Underground), einstellbare Schwellen, Vorschläge.
 
 **Silomaße und Restmenge** (Stand 02.12.2026, ersetzt den Stand vom 29.11.2026)
 

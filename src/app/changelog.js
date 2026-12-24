@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.109.5', date: '2026-12-24', items: [
+    'Wetter-Hinweise: In den Einstellungen steht jetzt unter „So genau sind die Werte“, woher die Daten des gewählten Dienstes kommen und wie ungenau sie sein können. Open-Meteo liefert berechnete Werte, Bright Sky Messwerte der nächsten DWD-Station.',
+  ] },
   { version: '0.109.4', date: '2026-12-24', items: [
     'Reichweite zusammengefasster Futtermittel (z. B. Ballen 4. und 5. Schnitt): Beim Wechsel von einem Schnitt auf den anderen war der Verbrauch viel zu hoch und die Reichweite zu kurz. Der Verbrauch wird jetzt je Tiergruppe über alle Schnitte gemeinsam gerechnet, ein noch liegender Ballen zählt erst mit der nächsten Vorlage.',
     'Die einzelnen Schnitte zeigen jetzt, wie lange sie allein für alle Gruppen reichen. Schnitte, die gerade nicht verfüttert werden, zählen mit ihrem Bestand mit.',
