@@ -78,7 +78,10 @@ test('Geschätzte und gemolkene Milch: gleiche Tage, Mittel wie die Ration mit d
   const { milk } = run([...base, ...list, robot(4, 1584), robot(5, 1632), robot(7, 1536)]);
   const expected = rationNutrition([{ key: 'g', name: 'Gras', dmKg: 14, nutrients: eff(values.gras) }, { key: 'k', name: 'Kraftfutter', dmKg: 6, nutrients: eff(values.kraft) }], { cow, lactating: true });
   near(milk.nutrition.dmKg, 20);
-  near(milk.nutrition.milk.kg, expected.milk.kg);
+  // 50 Tiere fressen, 48 werden gemolken: Die Milch aus dem Futter der ganzen Gruppe verteilt sich auf die gemolkenen
+  near(milk.nutrition.milk.kg, (expected.milk.kg * 50) / 48);
+  near(milk.nutrition.milk.fromProtein, (expected.milk.fromProtein * 50) / 48);
+  assert.deepEqual(milk.herd, { animals: 50, cows: 48 });
   near(milk.milked, (33 + 34 + 32) / 3);
   assert.equal(milk.delivered, false);
   assert.equal(milk.countedDays, 3);
@@ -91,7 +94,7 @@ test('Geschätzte und gemolkene Milch: gleiche Tage, Mittel wie die Ration mit d
   near(rich.cow.fatPercent, (3 * 4 + 2 * 5) / 5);
   assert.equal(rich.cow.recorded, true);
   assert.equal(milk.periodDays, 5);
-  near(milk.days.find((d) => d.date === ymd(3)).kg, expected.milk.kg);
+  near(milk.days.find((d) => d.date === ymd(3)).kg, (expected.milk.kg * 50) / 48, 1e-6);
   assert.equal(milk.days.find((d) => d.date === ymd(3)).milked, undefined);
   assert.equal(milk.days.at(-1)?.date, ymd(7), 'heute zählt nicht');
   assert.equal(run([...base, ...list]).recent?.days, 5);
@@ -100,6 +103,8 @@ test('Geschätzte und gemolkene Milch: gleiche Tage, Mittel wie die Ration mit d
   // Ohne Milch bleibt die Schätzung stehen
   const none = run([...base, ...list]).milk;
   assert.equal(none.milked, undefined);
+  assert.equal(none.herd, undefined);
+  near(none.nutrition.milk.kg, expected.milk.kg);
   assert.equal(none.countedDays, 5);
 });
 
@@ -116,6 +121,7 @@ test('Karte: Unterschied, Namen maskiert, ohne Nährstoffe gar nicht', () => {
   const html = card(run([...base, ...list, robot(4, 1920), robot(5, 1920)]).milk);
   assert.match(html, /Gemolken wurden <strong>[\d,]+ kg mehr<\/strong> als geschätzt/);
   assert.match(html, /Gerechnet mit 2 von 5 Tagen/);
+  assert.match(html, /50 Tiere fressen in der Gruppe, 48 davon werden gemolken/);
   assert.match(html, /series-2/);
   assert.equal(card(run([...base, ...list], { nutrientsOf: () => undefined }).milk), '');
   assert.equal(card(run(base).milk), '');

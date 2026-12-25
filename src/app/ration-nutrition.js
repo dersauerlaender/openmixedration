@@ -1,6 +1,7 @@
 // Nährstoffe der Ration und geschätzte Milch, im Rationsformular und in der Eingabehilfe. Nur Darstellung.
 
-import { MAX_UNKNOWN_SHARE, RATION_GUIDE, rationHints } from '../core/index.js';
+import { MAX_UNKNOWN_SHARE, perMilkedCow, RATION_GUIDE, rationHints } from '../core/index.js';
+import { herdNote } from './intake-milk-view.js';
 import { moreFields } from './form.js';
 import { esc } from './home.js';
 
@@ -12,7 +13,7 @@ const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxi
 
 /**
  * @param {Nutrition|null} r
- * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean}, eaten?:{dmKg:number, days:number}}} info
+ * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean, herd?:import('../core/rationnutrients.js').Herd}, eaten?:{dmKg:number, days:number}}} info
  */
 export function renderRationNutrition(r, info) {
   if (!r) return '';
@@ -21,7 +22,8 @@ export function renderRationNutrition(r, info) {
   if (!(known > 0)) return `<h3>Nährstoffe und Milch</h3><p class="muted small">Für die Futtermittel dieser Ration sind noch keine Nährstoffe hinterlegt.</p>${open}`;
   const missing = r.unknown.length ? `<p class="${r.meMj === undefined || r.sidPG === undefined ? 'message small' : 'muted small'}">Ohne Werte für ME oder sidP: ${r.unknown.map((x) => `${esc(x.name)} (${n(x.dmKg, x.dmKg < 0.1 ? 2 : 1)} kg\u00a0TM)`).join(', ')}.${r.meMj === undefined || r.sidPG === undefined ? ` Geschätzt wird, wenn höchstens ${n(MAX_UNKNOWN_SHARE * 100, 0)} % der TM ohne Werte sind.` : ''}</p>${r.meMj === undefined || r.sidPG === undefined ? open : ''}` : '';
   const tile = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ note = '') => `<div class="tile"><span class="label">${label}</span><strong>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
-  const m = r.milk;
+  const m = r.milk && perMilkedCow(r.milk, info.recent?.herd);
+  const herd = m ? herdNote(info.recent?.herd) : '';
   const tiles = m ? `<div class="tiles nutrition-tiles">
       ${tile('Milch geschätzt', `${n(m.kg, 1)} kg`, `knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
       ${tile(info.recent?.delivered ? 'Zuletzt abgeliefert' : 'Zuletzt gemolken', info.recent ? `${n(info.recent.kg, 1)} kg` : '–', info.recent ? `je Kuh, ${info.recent.days === 1 ? '1 Tag' : `Mittel aus ${info.recent.days} Tagen`}${info.recent.delivered ? ', ohne separierte Milch' : ''}` : 'noch keine Milch eingetragen')}
@@ -55,7 +57,7 @@ export function renderRationNutrition(r, info) {
       ${row('Kalzium', v.ca, 'g', 1)}${row('Phosphor', v.p, 'g', 1)}${row('Magnesium', v.mg, 'g', 1)}${row('Natrium', v.na, 'g', 1)}${row('Kalium', v.k, 'g', 1)}${row('DCAB', v.dcab, 'meq', 0)}
     </tbody></table>`;
   return `<h3>Nährstoffe und Milch</h3>
-    ${tiles}${missing}${eaten}${cowLine}
+    ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${eaten}${cowLine}
     ${hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : ''}
     ${moreFields(`<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`, { title: 'Alle Nährstoffe der Ration', key: 'ration-nutrition' })}
     <p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Weide zählt zur Futtermenge, hat aber noch keine Werte.</p>`;

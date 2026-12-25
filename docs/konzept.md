@@ -205,6 +205,9 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   es zusätzlich vor. Sind bei der nächsten Fütterung Reste angegeben, ist das alte bis dahin gefressen.
 - Es zählen vergangene, durchgehend gefütterte Tage, nach denen die Gruppe wieder gefüttert wurde, weil erst dann die Reste feststehen. Schätzung und gemolkene Milch werden über dieselben
   Tage gemittelt; ohne Milch steht die Schätzung allein. Das Mittel rechnet mit der mittleren Ration dieser Tage.
+- **Gleiche Bezugsgröße:** In der Gruppe laufen auch Tiere ohne Milch mit. Energie und Eiweiß werden für alle Tiere der Gruppe gerechnet, einschließlich ihrer Erhaltung; die daraus mögliche
+  Milch wird auf die gemolkenen Kühe laut Roboter-Tabelle verteilt (Schätzung × Tiere der Gruppe ÷ gemolkene Kühe, Mittel derselben Tage). In der Ration genauso mit dem Verhältnis der
+  letzten bis zu 7 Tage. Gefressene TM bleibt je Tier der Gruppe. Ohne Kuhzahl gelten alle Tiere als gemolken.
 - Die Karte erscheint nur, wenn für gefressenes Futter Nährstoffe hinterlegt sind. In der Ration steht dazu die zuletzt gefressene TM je Tier (Mittel der letzten bis zu 7 vollständigen Tage).
 
 Noch offen: Werte für die Weide, Mengen vorschlagen.

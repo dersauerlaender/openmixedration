@@ -186,34 +186,61 @@ export function nutritionParts(overview, feeds, nutrientsOf, pastureDmKg = 0) {
   return [...out.values()];
 }
 
+/** @typedef {{animals:number, cows:number}} Herd Tiere der Gruppe und gemolkene Kühe: In der Gruppe laufen auch Tiere ohne Milch mit, z. B. Rinder vor dem Kalben */
+
+/** Mittel mehrerer Tage @param {(Herd|undefined)[]} list @returns {Herd|undefined} */
+export function meanHerd(list) {
+  const known = /** @type {Herd[]} */ (list.filter(Boolean));
+  return known.length ? { animals: known.reduce((s, h) => s + h.animals, 0) / known.length, cows: known.reduce((s, h) => s + h.cows, 0) / known.length } : undefined;
+}
+
+/**
+ * Geschätzte Milch je Tier der Gruppe auf die gemolkenen Kühe umrechnen. Energie und Eiweiß der ganzen Gruppe abzüglich der Erhaltung aller Tiere ergeben die Milch,
+ * und die geben nur die gemolkenen. Sonst stünde die gemolkene Milch je Kuh neben dem Futter je Tier.
+ * @template {{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number}} M @param {M} milk @param {Herd|undefined} herd @returns {M}
+ */
+export function perMilkedCow(milk, herd) {
+  const f = herd ? herd.animals / herd.cows : 1;
+  return { ...milk, fromEnergy: milk.fromEnergy * f, fromProtein: milk.fromProtein * f, kg: milk.kg * f, ecmKg: milk.ecmKg * f };
+}
+
 /**
  * Milch je Kuh und Tag, nur Tage mit Eintrag bis gestern. Aus der Roboter-Tabelle zählt alles Gemolkene samt separierter Milch, geteilt durch die
  * gemolkenen Kühe. Ohne sie bleibt die Ablieferung (`delivered`), die um die separierte Milch zu niedrig ist.
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId @param {{from:string, to:string, today:string, groups:Record<string, any>}} info
- * @returns {{byDay:Record<string, number>, delivered:boolean}}
+ * @returns {{byDay:Record<string, number>, delivered:boolean, herdOn:Record<string, Herd>}} herdOn: Tiere der Gruppe und gemolkene Kühe, nur Tage aus der Roboter-Tabelle; fehlt dort die Kuhzahl, gelten alle Tiere als gemolken
  */
 export function milkedPerCowByDay(events, groupId, { from, to, today, groups }) {
   const timelines = animalTimelines(events);
   /** @type {Record<string, number>} */
   const byDay = {};
-  const put = (/** @type {string} */ d, /** @type {number} */ kg, /** @type {number} */ cows) => { const x = kg / (cows > 0 ? cows : groupAnimalsOn(events, groupId, d, timelines)); if (d < today && Number.isFinite(x) && x > 0) byDay[d] = x; };
+  /** @type {Record<string, Herd>} */
+  const herdOn = {};
+  const put = (/** @type {string} */ d, /** @type {number} */ kg, /** @type {number} */ cows) => {
+    const animals = groupAnimalsOn(events, groupId, d, timelines);
+    const x = kg / (cows > 0 ? cows : animals);
+    if (!(d < today && Number.isFinite(x) && x > 0)) return;
+    byDay[d] = x;
+    if (animals > 0) herdOn[d] = { animals, cows: cows > 0 ? cows : animals };
+  };
   // Der Roboter meldet die Summe des Betriebs: nur eindeutig, wenn es eine laktierende Gruppe gibt
   if (Object.values(groups).filter((g) => g.lactating && !g.archived).length === 1) {
     const voided = voidedIds(events);
     for (const { id, type, payload: p } of events) if (type === 'milk.recorded' && p.source === 'robot' && p.robot?.totalKg > 0 && p.from >= from && p.from <= to && !voided.has(id)) put(p.from, p.robot.totalKg, p.robot.cows);
-    if (Object.keys(byDay).length) return { byDay, delivered: false };
+    if (Object.keys(byDay).length) return { byDay, delivered: false, herdOn };
   }
   for (const [d, x] of Object.entries(milkByDay(events, { from, to, today, groups }))) if (x[groupId] && !x[groupId].carried) put(d, x[groupId].kg, 0);
-  return { byDay, delivered: true };
+  return { byDay, delivered: true, herdOn: {} };
 }
 
 /**
  * Milch je Kuh und Tag im Mittel der letzten Tage mit Eintrag (höchstens 7, nicht älter als 14 Tage).
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId @param {{today:string, groups:Record<string, any>}} info
- * @returns {{kg:number, days:number, delivered?:true}|undefined}
+ * @returns {{kg:number, days:number, delivered?:true, herd?:Herd}|undefined}
  */
 export function recentMilkPerCow(events, groupId, { today, groups }) {
-  const { byDay, delivered } = milkedPerCowByDay(events, groupId, { from: shiftDate(today, -14), to: shiftDate(today, -1), today, groups });
-  const list = Object.keys(byDay).sort().reverse().slice(0, 7).map((d) => byDay[d]);
-  return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length, ...(delivered ? { delivered: true } : {}) } : undefined;
+  const { byDay, delivered, herdOn } = milkedPerCowByDay(events, groupId, { from: shiftDate(today, -14), to: shiftDate(today, -1), today, groups });
+  const days = Object.keys(byDay).sort().reverse().slice(0, 7);
+  const list = days.map((d) => byDay[d]), herd = meanHerd(days.map((d) => herdOn[d]));
+  return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length, ...(delivered ? { delivered: true } : {}), ...(herd ? { herd } : {}) } : undefined;
 }

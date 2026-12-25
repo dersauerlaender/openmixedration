@@ -26,6 +26,13 @@ export function renderIntakeMilk(list, { wide } = {}) {
     </section>`;
 }
 
+/** Hinweis, wenn in der Gruppe auch Tiere ohne Milch laufen @param {import('../core/rationnutrients.js').Herd|undefined} herd */
+export function herdNote(herd) {
+  if (!herd || Math.abs(herd.animals / herd.cows - 1) < 0.005) return '';
+  const n = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(x);
+  return herd.animals > herd.cows ? `${n(herd.animals)} Tiere fressen in der Gruppe, ${n(herd.cows)} davon werden gemolken. Die geschätzte Milch ist auf die gemolkenen Kühe umgerechnet.` : `Laut Roboter werden ${n(herd.cows)} Kühe gemolken, in der Gruppe stehen ${n(herd.animals)}. Die geschätzte Milch ist auf die gemolkenen Kühe umgerechnet.`;
+}
+
 /** @param {{groupId:string, result:IntakeMilk}} g @param {boolean} wide */
 function groupHtml({ groupId, result: r }, wide) {
   const { cow } = r;
@@ -35,12 +42,13 @@ function groupHtml({ groupId, result: r }, wide) {
   const milkName = r.delivered ? 'Abgeliefert' : 'Gemolken';
   const missing = n.unknown.map((u) => `${esc(u.name)} (${kg(u.dmKg)}\u00a0TM)`).join(', ');
   const onlyPasture = n.unknown.every((u) => u.key === '@pasture');
-  if (!m) return `<div class="tiles">${tile('Gefressen', kg(n.dmKg), 'TM je Kuh und Tag')}${tile(milkName, kg(r.milked), 'je Kuh und Tag')}</div>
+  if (!m) return `<div class="tiles">${tile('Gefressen', kg(n.dmKg), 'TM je Tier und Tag')}${tile(milkName, kg(r.milked), 'je Kuh und Tag')}</div>
       ${onlyPasture ? '<p class="message small">Keine Schätzung: Für die Weide gibt es noch keine Werte.</p>' : `<p class="message small">Keine Schätzung: Für ${missing} fehlen Nährstoffe. Geschätzt wird, wenn höchstens ${Math.round(MAX_UNKNOWN_SHARE * 100)} % der TM ohne Werte sind.</p>
       <button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`}`;
   const diff = r.milked === undefined ? undefined : r.milked - m.kg;
   const notes = [
     missing ? `Ohne Werte: ${missing}.` : '',
+    herdNote(r.herd),
     r.countedDays < r.periodDays ? `Gerechnet mit ${r.countedDays} von ${r.periodDays} Tagen.` : '',
     r.milked === undefined ? 'Für diese Tage ist keine Milch eingetragen.' : '',
     r.delivered && r.milked !== undefined ? 'Abgelieferte Milch ohne separierte, geteilt durch alle Tiere der Gruppe.' : '',
@@ -50,7 +58,7 @@ function groupHtml({ groupId, result: r }, wide) {
       <div class="tiles nutrition-tiles">
         ${tile('Geschätzt', kg(m.kg), `knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
         ${tile(milkName, kg(r.milked), 'je Kuh und Tag')}
-        ${tile('Gefressen', kg(n.dmKg), 'TM je Kuh und Tag')}
+        ${tile('Gefressen', kg(n.dmKg), 'TM je Tier und Tag')}
         ${tile('Energie · Eiweiß', `${N1.format(m.fromEnergy)} · ${N1.format(m.fromProtein)}`, 'reicht für kg Milch')}
       </div>
       ${diff === undefined ? '' : `<p class="small">${Math.abs(diff) < 0.05 ? `${milkName} wurde so viel wie geschätzt.` : `${milkName} wurden <strong>${kg(Math.abs(diff))} ${diff > 0 ? 'mehr' : 'weniger'}</strong> als geschätzt (${Math.round((Math.abs(diff) / m.kg) * 100)} %).`}</p>`}

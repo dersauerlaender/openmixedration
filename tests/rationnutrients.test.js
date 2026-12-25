@@ -141,9 +141,9 @@ test('Milch je Kuh: Mittel der letzten Tage mit Eintrag, fortgeschriebene Tage z
   // Roboter-Tabelle: alles Gemolkene samt separierter Milch, geteilt durch die gemolkenen Kühe; geht vor der Ablieferung
   const robot = (/** @type {string} */ d, /** @type {any} */ r, /** @type {any} */ more = {}) => ev(EVENT_TYPES.milkRecorded, { from: d, to: d, source: 'robot', totalKg: r.totalKg - r.separatedKg, robot: r, ...more }, d);
   const two = [group, milk('2026-12-21', 1500), robot('2026-12-21', { totalKg: 1680, separatedKg: 180, cows: 48 }), robot('2026-12-22', { totalKg: 1650, separatedKg: 100 })];
-  assert.deepEqual(recentMilkPerCow(two, 'g', info), { kg: (35 + 33) / 2, days: 2 }, 'ohne Kuhzahl zählt die Tierzahl der Gruppe');
+  assert.deepEqual(recentMilkPerCow(two, 'g', info), { kg: (35 + 33) / 2, days: 2, herd: { animals: 50, cows: 49 } }, 'ohne Kuhzahl zählt die Tierzahl der Gruppe');
   const voided = ev(EVENT_TYPES.entryVoided, { eventId: two[2].id }, '2026-12-23');
-  assert.deepEqual(recentMilkPerCow([...two, voided], 'g', info), { kg: 33, days: 1 });
+  assert.deepEqual(recentMilkPerCow([...two, voided], 'g', info), { kg: 33, days: 1, herd: { animals: 50, cows: 50 } });
   // Mehrere laktierende Gruppen: Die Summe des Roboters lässt sich nicht aufteilen
   const groups = { ...info.groups, h: { id: 'h', lactating: true } };
   assert.equal(recentMilkPerCow(two, 'g', { ...info, groups })?.delivered, true);

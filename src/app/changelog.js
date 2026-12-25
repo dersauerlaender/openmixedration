@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.133.2', date: '2026-12-25', items: [
+    'Korrigiert: Laufen in der Gruppe Tiere ohne Milch mit (z. B. Rinder vor dem Kalben), war die geschätzte Milch zu niedrig. Das Futter wurde durch alle Tiere geteilt, die gemolkene Milch nur durch die gemolkenen Kühe. Jetzt gilt beides je gemolkener Kuh, in der Auswertung und in der Ration.',
+  ] },
   { version: '0.133.1', date: '2026-12-25', items: [
     'Lely Horizon: Eine Datei reicht jetzt. Der Bericht „Melken – Herde gesamt“ liefert Milch, separierte Milch, Kuhzahl, Kraftfutter, Fett und Eiweiß auf einmal. „Roboter täglich“ und „Herdenübersicht“ gehen weiterhin.',
   ] },
