@@ -69,9 +69,16 @@ Kategorien sind hierarchisch, z. B. Grundfutter › Grassilage.
 
 **Eingabehilfe** (Stand 22.12.2026): Eine neue Ration wird Schritt für Schritt angelegt (Grundlage, Futtermittel, Beladereihenfolge,
 Dauer und Futterreste, Zusätzliches, Prüfen; bei „Ballen frei“ Grundlage, Ballen, Prüfen). Sie füllt denselben Entwurf wie die Maske,
-mit denselben Prüfungen. „Alles auf einer Seite“ wechselt in die Maske, das Gerät merkt sich die Wahl; bestehende Rationen öffnen
+mit denselben Prüfungen. „Alles auf einer Seite“ wechselt in die Maske, das Gerät merkt sich die Wahl (ohne Wahl gilt am PC die Maske); bestehende Rationen öffnen
 immer in der Maske. Vorausgewählt ist die gültige Ration der Gruppe als Vorlage, ohne eigene Ration beginnt sie leer. Wird eine Ration
 für eine andere Gruppe übernommen, gelten Zufütterung und Weide der bisherigen Hauptgruppe für die neue.
+
+**Kennzahlen beim Gestalten** (nur am PC, Stand 25.12.2026): Neben der Maske stehen je Tier und Tag kg TM und FM, Anteil an der TM, TS der
+Mischung und Futterkosten, Zufütterung der Hauptgruppe getrennt, darunter die Zielgewichte. Sie gelten für die Hauptgruppe, ohne
+Restfutter-Zuschlag und mit der Kürzung durch die Weide. Nach einer Änderung steht der bisherige Wert daneben: bei einer bestehenden
+Ration der gespeicherte, bei einer neuen der heute gültigen Ration der Gruppe. Preis: Charge, von der als Nächstes abgebucht wird, sonst
+die zuletzt eingelagerte mit Preis; „Entnahme zusammen“ nach TM-Anteilen, freie Kategorie im Mittel ihrer Futtermittel. Fehlt ein Preis,
+weist die App darauf hin.
 
 **Neue Ration aus bestehender:** Eine Ration lässt sich samt Beladereihenfolge kopieren. „Futtermittel
 austauschen“ ersetzt ein Futtermittel in Ration und Beladereihenfolge auf einmal.
@@ -917,6 +924,10 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
 Die App ist eine installierbare Web-App (PWA), die komplett offline läuft und über GitHub Pages ausgeliefert
 wird, später unter eigener Domain.
 
+- **Darstellung am PC** (Stand 25.12.2026): Ab 1100 px Fensterbreite steht statt der Leiste unten eine Seitenleiste: Auswerten (Auswertung,
+  Analyse), Planen (Rationen, Lager und Reichweite), Stall (Füttern, Fütterungen, Protokoll), Betrieb (Stammdaten). Inhalte stehen in zwei
+  festen Spalten. Gibt es Fütterungen, beginnt die App dort mit der Auswertung; Hinweise der Startseite zeigt ein Punkt bei „Füttern“. Beim
+  Beladen und darunter gilt die Anordnung fürs Handy.
 - **Rechenkern, Speicher, Ereignisform, Einheiten:** technische Regeln stehen in `CLAUDE.md`.
 - **Daten:** Beim Start fordert die App dauerhaften Speicher an (`navigator.storage.persist()`). Während einer
   Fütterung bleibt der Bildschirm an (Wake Lock), wo der Browser es kann.

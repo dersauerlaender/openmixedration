@@ -5,6 +5,7 @@ import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { renderAnalysis } from './analysis-view.js';
+import { isWide } from './wide.js';
 import { state, todayLocal, allFeeds, update, reloadEvents, now, derived } from './runtime.js';
 
 /** Analyse-Tab zeichnen */
@@ -25,7 +26,7 @@ export function renderAnalysisTab() {
     () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal() }));
   lastResult = result;
   return renderAnalysis(a, {
-    result, problems, metrics: ANALYSIS_METRICS, groups,
+    result, problems, metrics: ANALYSIS_METRICS, groups, wide: isWide(),
     feeds: activeEntities(state.master.feed).sort((x, y) => x.name.localeCompare(y.name, 'de')),
     scoops: scoopStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined }),
     stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, grades: thresholdsOf(state.master).grades }),

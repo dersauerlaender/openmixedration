@@ -56,10 +56,13 @@ export const hiddenTiles = (tiles, layout = {}) => new Set((layout.hidden ?? [])
 /**
  * Sichtbare Kacheln in der Reihenfolge des Nutzers; ausgeblendete werden gar nicht erst berechnet.
  * @param {TileInfo[]} tiles @param {TileLayout|undefined} layout @param {Record<string, () => string>} html
+ * @param {(key: string) => boolean} [right] nur auf breiten Bildschirmen: Welche Kacheln stehen in der rechten von zwei Spalten?
  */
-export function renderTiles(tiles, layout, html) {
+export function renderTiles(tiles, layout, html, right) {
   const hidden = hiddenTiles(tiles, layout);
-  return tileOrder(tiles, layout).filter((k) => !hidden.has(k)).map((k) => html[k]?.() ?? '').join('');
+  const shown = tileOrder(tiles, layout).filter((k) => !hidden.has(k)).map((k) => ({ k, html: html[k]?.() ?? '' }));
+  const join = (/** @type {typeof shown} */ list) => list.map((x) => x.html).join('');
+  return right ? `<div class="cols"><div>${join(shown.filter((x) => !right(x.k)))}</div><div>${join(shown.filter((x) => right(x.k)))}</div></div>` : join(shown);
 }
 
 /**

@@ -307,6 +307,9 @@ export function wizardDepth() {
   return n;
 }
 
+/** Alle offenen Unterseiten, die gezeigte zuletzt @returns {any[]} */
+export const openViews = () => (state.view ? [...viewStack, state.view] : []);
+
 /** Alle Unterseiten schließen, zurück zum Hauptbereich (z. B. nach dem Start einer Beladung) */
 export function closeViews() {
   goBackTimes(viewStack.length + (state.view ? 1 : 0));

@@ -132,12 +132,13 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
-import { duplicateFeedings, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { duplicateFeedings, planningPrices, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
 import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { renderTransition, transitionText } from './transition-view.js';
+import { renderRationOverview } from './ration-overview.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
@@ -147,6 +148,7 @@ import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar
 import { rememberMore, openStorageKeys, actionBar } from './form.js';
 import { HOME_TILES, arrangeButton, intakeGroup, moveTile, renderArrange, renderTiles, stockTiles, toggleTile } from './tiles.js';
 import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage, viewKeyOf } from './usage-log.js';
+import { isWide, onWideChange, renderWideNav, wideKey, wideLabel } from './wide.js';
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
@@ -173,6 +175,8 @@ import {
   openView,
   goBack,
   hasUnsavedInput,
+  openViews,
+  afterPop,
   noteTyping,
   isWizardView,
   userBack,
@@ -196,7 +200,7 @@ import { saveDeviceName, resolveConflict, keepBothFeedings, processShareInbox, s
 import { relay, scheduleRelaySync, runRelay, searchRelay, scanRelayCode, showJoinQr, openRelaySetup, connectRelay, disconnectRelay, renewFarmCode, deleteRelayData, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
 import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
-import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard } from './ration-actions.js';
+import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard, rationWizardTouched } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
 import { animalCountFor, applyGroupDefaults, rememberGroupSetup, lastFeedingOf, allowanceFor, allowanceDetails, coGroupAllowanceFor, forgetCoGroupAllowances } from './start-setup.js';
 import { archiveCategory, saveCategory } from './category-actions.js';
@@ -1217,6 +1221,7 @@ function handle(el) {
   syncContext();
 
   switch (action) {
+    case 'wide-nav': return wideNav(/** @type {any} */ (el.dataset.value));
     case 'tab': return update(() => switchTab(/** @type {any} */ (el.dataset.tab)));
     case 'open-history': return update(() => { switchTab('history'); state.historyMode = /** @type {any} */ (el.dataset.mode ?? 'list'); });
     // Von der Kurve auf der Startseite: Analyse mit TM je Tier vorgelegt und gefressen für die Gruppe, 30 Tage
@@ -2159,10 +2164,21 @@ app.addEventListener('change', (ev) => {
   if (el.dataset.entryAnimals !== undefined && v?.kind === 'ration') el.value = String(entryAnimals(v.draft) ?? '');
 });
 
+/** Kennzahlen neben dem Formular: der Entwurf im Vergleich zur gespeicherten Ration, bei einer neuen zur jetzt gültigen der Gruppe @param {any} v */
+function rationOverviewHtml(v) {
+  const master = masterForRations();
+  const prices = derived('planningPrices', stockNow().asOf, () => planningPrices(currentStock(), master.feed));
+  const saved = v.id ? state.master.ration[v.id] : rationOfGroup(v.draft.groupId);
+  const before = saved && !isBaleRation(saved) ? rationOverview(saved, master.feed, prices) : null;
+  return renderRationOverview(rationOverview(v.draft, master.feed, prices), before, master, saved?.name);
+}
+
 /** Zielgewichte (Maske) bzw. Menge je Tier (Eingabehilfe) beim Tippen aktualisieren @param {any} draft */
 function refreshRationPreview(draft) {
   const targets = document.getElementById('ration-preview');
   if (targets) targets.innerHTML = renderRationPreview(draft, masterForRations());
+  const overview = document.getElementById('ration-overview');
+  if (overview && state.view?.kind === 'ration') overview.innerHTML = rationOverviewHtml(state.view);
   const animal = document.getElementById('ration-animal');
   if (animal) animal.innerHTML = renderPerAnimal(draft, masterForRations());
 }
@@ -2539,7 +2555,11 @@ function renderView() {
     return renderGroupList(state.master, names);
   }
   if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
-  if (v?.kind === 'rations') return renderRationList(state.master, todayLocal());
+  if (v?.kind === 'rations') {
+    const { feed } = masterForRations();
+    // Am PC steht je Ration gleich dabei, was sie bringt
+    return renderRationList(state.master, todayLocal(), isWide() ? (r) => { const o = isBaleRation(r) ? null : rationOverview(r, feed, {}); return o ? `${formatKg(o.dmKg + o.supplementDmKg)} TM je Tier · ` : ''; } : undefined);
+  }
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
     const t = saved && !saved.archived ? transitionState(state.master.ration, saved, todayLocal()) : null;
@@ -2549,7 +2569,7 @@ function renderView() {
         batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
-    return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals });
+    return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined });
   }
   if (v?.kind === 'pasture') return renderPastureForm(v.draft, { rationName: state.master.ration[v.id]?.name ?? '', master: state.master, applied: pasturePreview(v), problems: v.problems });
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
@@ -2646,7 +2666,7 @@ function renderHome(history) {
       return main ? renderIntakeSpark(derived('intake', `${today}|${main.id}`, () => feedingReport(state.events, { ...periodPreset('14d', today), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days), main.name, main.id) : '';
     },
     ranges: () => renderRangeOverview(combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now()), state.master.feed),
-  }) + arrangeButton('feed', HOME_TILES, tileLayouts.feed);
+  }, isWide() ? (key) => ['news', 'intake', 'ranges'].includes(key) : undefined) + arrangeButton('feed', HOME_TILES, tileLayouts.feed);
 }
 
 /** Kacheln eines Bereichs in der Standard-Reihenfolge @param {'feed'|'stock'} area */
@@ -2679,19 +2699,24 @@ function renderTab() {
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     const today = todayLocal();
     const iofcResult = derived('iofc', `${rp.from}|${rp.to}|${today}|${asOf}`, () => iofc(state.events, { ...period, groups: state.master.feedGroup, today }));
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds });
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide() });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();
     const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
       Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])),
-      siloStatuses(), consumptionItems(), tileLayouts.stock);
+      siloStatuses(), consumptionItems(), tileLayouts.stock, isWide());
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
     return updateBar + (empty ? renderEmptyStart() : '') + renderMasterMenu(state.master);
   }
+  return updateBar + homeHints() + renderHome(history);
+}
+
+/** Warnungen und Hinweise oben auf der Startseite, leer = nichts zu tun */
+function homeHints() {
   const status = backupInfo();
   const reminder = status.remind
     ? `<div class="message reminder"><span>${status.days === null ? 'Es gibt noch keine Datensicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`}</span>
@@ -2710,8 +2735,8 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + renderRelayNotice(relayInfo()) + conflictBar
-    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
+  return folderBar + renderRelayNotice(relayInfo()) + conflictBar
+    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */
@@ -2789,6 +2814,22 @@ function addHelpToggles() {
 
 
 
+
+/** Eintrag der Seitenleiste am PC: offene Unterseiten schließen (vorher nachfragen, wenn etwas nicht gespeichert ist) und dorthin wechseln @param {import('./wide.js').WideKey} key */
+async function wideNav(key) {
+  const go = () => update(() => {
+    const mode = /** @type {any} */ (['report', 'analysis', 'list', 'journal'].includes(key) ? key : undefined);
+    // Rationen gehören zu den Stammdaten und sind dort eine eigene Seite
+    switchTab(mode ? 'history' : key === 'rations' ? 'master' : /** @type {any} */ (key));
+    if (mode) state.historyMode = mode;
+    if (key === 'rations') openView({ kind: 'rations' });
+  });
+  if (!state.view) return go();
+  const unsaved = openViews().some((v) => hasUnsavedInput(v) || (v.kind === 'ration' && rationWizardTouched(v)));
+  if (unsaved && !(await confirmDialog('Eingaben verwerfen? Sie sind noch nicht gespeichert.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }))) return;
+  afterPop(go);
+  closeViews();
+}
 
 /** @param {import('./shell.js').TabKey} tab */
 function switchTab(tab) {
@@ -2897,21 +2938,25 @@ function render() {
   if (sub) document.body.classList.remove('with-dock');
   document.body.classList.toggle('loading', loading);
   document.body.classList.toggle('subpage', sub);
+  // Breite Anordnung am PC, nicht beim Beladen
+  const wide = isWide() && !loading;
+  document.body.classList.toggle('wide', wide);
+  document.body.dataset.view = sub ? state.view?.kind ?? '' : '';
   syncContext();
 
   // Obere Leiste: Zurück auf Unterseiten, Abbrechen während der Beladung, sonst Einstellungen
   const tabInfo = TABS.find((t) => t.key === state.tab);
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '')}</span>`
-    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(tabInfo?.title ?? '')}</span>`;
+    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(wide ? wideLabel(wideKey(state)) : tabInfo?.title ?? '')}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? '' : loading
     ? `${activeEntities(state.master.storage).length ? '<button class="topbar-btn" data-action="new-discard" aria-label="Verwurf erfassen">Verwurf</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
     : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
 
-  // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen
-  navEl.hidden = loading || sub;
-  navEl.innerHTML = loading || sub ? '' : renderNav(state.tab);
+  // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen; die Seitenleiste am PC auch auf Unterseiten
+  navEl.hidden = loading || (sub && !wide);
+  navEl.innerHTML = navEl.hidden ? '' : wide ? renderWideNav(wideKey(state), { hints: !!homeHints() }) : renderNav(state.tab);
   fabEl.innerHTML = loading || sub ? '' : renderFab(fabActions(), state.fabOpen);
 
   const restoreInput = keepFormInput();
@@ -3104,6 +3149,9 @@ async function init() {
       keepScreenOn(true);
     }
   }
+  // Am PC mit der Auswertung beginnen, sobald es etwas auszuwerten gibt
+  if (isWide() && !state.active && state.events.some((e) => e.type === EVENT_TYPES.feedingCompleted)) { state.tab = 'history'; state.historyMode = 'report'; }
+  onWideChange(() => render());
   render();
   await processShareInbox().catch((err) => update(() => { state.message = `Geteilte Datei konnte nicht gelesen werden: ${err}`; }));
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

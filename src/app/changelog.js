@@ -3,6 +3,12 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.122.0', date: '2026-12-25', items: [
+    'Neu am PC: Ist das Fenster breit genug, steht links eine Leiste mit allen Bereichen, und die Seiten nutzen die Breite. Die App beginnt dort mit der Auswertung. Am Handy bleibt alles, wie es ist.',
+    'Auswertung und Analyse am PC: Diagramme sind größer, Kosten und Futtermittel stehen daneben. In der Analyse bleiben Zeitraum und Werte neben dem Diagramm.',
+    'Rationen am PC: Beim Gestalten stehen TM, Anteile, TS der Mischung und Futterkosten je Tier daneben und rechnen beim Tippen mit. Änderst du etwas, siehst du auch den bisherigen Wert.',
+    'Lager am PC: Reichweiten links, Lagerorte rechts.',
+  ] },
   { version: '0.121.1', date: '2026-12-25', items: [
     'Server auf dem Windows-PC: Er kann jetzt nach jeder Anmeldung von selbst starten. Dafür den Server neu herunterladen und einmal „autostart-windows.bat“ öffnen. Noch einmal öffnen schaltet es wieder aus.',
   ] },

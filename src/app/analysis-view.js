@@ -45,14 +45,14 @@ const pointLabel = (/** @type {any} */ p, /** @type {string} */ g) => (g === 'fe
 /**
  * Diagramm: je Einheit ein Feld übereinander mit gemeinsamer Zeitachse, oder auf Wunsch (dual) beide Einheiten in
  * einem Feld mit Achse links und rechts.
- * @param {ReturnType<typeof import('../core/analysis.js').analysisSeries>} r @param {'line'|'bar'} kind @param {number|undefined} selected @param {boolean} dual
+ * @param {ReturnType<typeof import('../core/analysis.js').analysisSeries>} r @param {'line'|'bar'} kind @param {number|undefined} selected @param {boolean} dual @param {boolean} [wide] größer gezeichnet, mit mehr Zeitangaben
  */
-function renderChart(r, kind, selected, dual) {
+function renderChart(r, kind, selected, dual, wide = false) {
   const n = r.x.length;
   if (!n) return '<p class="muted">Keine Fütterungen im Zeitraum.</p>';
   const units = [...new Set(r.series.map((s) => s.unit))];
   const twoAxes = dual && units.length === 2;
-  const W = 340, L = 46, R = twoAxes ? 46 : 8, PH = twoAxes ? 180 : 130, GAP = 26, XB = 22;
+  const W = wide ? 860 : 340, L = 46, R = twoAxes ? 46 : 8, PH = wide ? (units.length === 1 || twoAxes ? 340 : 220) : twoAxes ? 180 : 130, GAP = 26, XB = 22;
   const panels = twoAxes ? [units] : units.map((u) => [u]);
   const iw = W - L - R;
   const band = iw / n;
@@ -102,19 +102,20 @@ function renderChart(r, kind, selected, dual) {
       });
     });
   });
-  // Zeitachse: Anfang, Mitte, Ende
-  const xi = [...new Set([0, Math.floor((n - 1) / 2), n - 1])];
+  // Zeitachse: Anfang, Mitte, Ende; breit bis zu 7 Angaben
+  const marks = wide ? Math.min(n - 1, 6) : 2;
+  const xi = [...new Set(Array.from({ length: marks + 1 }, (_, i) => Math.floor(((n - 1) * i) / Math.max(1, marks))))];
   for (const i of xi) parts.push(`<text x="${cx(i).toFixed(1)}" y="${H - 6}" class="an-tick" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(shortDate(r.x[i].date))}</text>`);
   if (selected !== undefined && selected < n) parts.push(`<line x1="${cx(selected).toFixed(1)}" x2="${cx(selected).toFixed(1)}" y1="4" y2="${H - XB}" class="an-cross"/>`);
   // Tippflächen je Zeitpunkt (größer als die Marken)
-  const hits = r.x.map((_, i) => `<rect x="${(L + band * i).toFixed(1)}" y="0" width="${band.toFixed(1)}" height="${H - XB}" class="an-hit" data-action="analysis-pick" data-index="${i}"/>`).join('');
+  const hits = r.x.map((_, i) => `<rect x="${(L + band * i).toFixed(1)}" y="0" width="${band.toFixed(1)}" height="${H - XB}" class="an-hit" data-action="analysis-pick" data-index="${i}">${wide ? `<title>${esc([pointLabel(r.x[i], r.granularity), ...r.series.map((s) => `${s.label}: ${formatValue(s.values[i], s.unit)}`)].join('\n'))}</title>` : ''}</rect>`).join('');
   return `<svg class="an-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagramm der gewählten Werte">${parts.join('')}${hits}</svg>`;
 }
 
 /**
  * @param {any} a Zustand der Analyse
  * @param {{result: ReturnType<typeof import('../core/analysis.js').analysisSeries>|null, problems:string[], metrics: readonly any[], groups:{id:string, name:string}[],
- *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, scoops?: ReturnType<typeof import('../core/analysis.js').scoopStats>, views:{id:string, name:string}[]}} info
+ *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, scoops?: ReturnType<typeof import('../core/analysis.js').scoopStats>, views:{id:string, name:string}[], wide?:boolean}} info wide: Anordnung für den PC
  */
 export function renderAnalysis(a, info) {
   const chip = (/** @type {string} */ action, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
@@ -139,11 +140,11 @@ export function renderAnalysis(a, info) {
   const current = info.views.find((v) => v.id === a.viewId);
   const viewsCard = `<section class="card">
       <div class="mini-head"><h2>Ansichten</h2>${current ? `<button class="link small" data-action="analysis-view-remove">Entfernen</button>` : ''}</div>
-      ${info.views.length ? `<div class="chip-row">${info.views.map((v) => chip('analysis-view', v.id, esc(v.name), v.id === a.viewId)).join('')}</div>` : '<p class="muted small">Noch keine gespeichert. Stell unten Zeitraum, Gruppe und Werte ein und speichere sie als Ansicht.</p>'}
+      ${info.views.length ? `<div class="chip-row">${info.views.map((v) => chip('analysis-view', v.id, esc(v.name), v.id === a.viewId)).join('')}</div>` : '<p class="muted small">Noch keine gespeichert. Stell Zeitraum, Gruppe und Werte ein und speichere sie als Ansicht.</p>'}
       <div class="row">${current ? `<button class="secondary" data-action="analysis-view-save">„${esc(current.name)}“ aktualisieren</button>` : ''}
         <button class="secondary" data-action="analysis-view-save-new">Als neue Ansicht speichern</button></div>
     </section>`;
-  return `${viewsCard}<section class="card filters">
+  const settings = `<section class="card filters">
       <div class="chip-row">${PRESETS.map((p) => chip('analysis-preset', p.key, p.label, a.preset === p.key)).join('')}</div>
       <div class="two">
         <label class="input"><span class="label">von</span><input type="date" data-analysis="from" value="${esc(a.from)}"></label>
@@ -158,18 +159,21 @@ export function renderAnalysis(a, info) {
       ${rows}
       ${a.series.length < 3 ? '<button class="link" data-action="analysis-add">+ Wert</button>' : ''}
       ${info.problems.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
-    </section>
-    ${r ? `<section class="card">
+    </section>`;
+  const chart = r ? `<section class="card">
       <div class="mini-head"><h2>Verlauf</h2><div class="segmented small-seg">${chip('analysis-chart', 'line', 'Linie', a.chart === 'line')}${chip('analysis-chart', 'bar', 'Balken', a.chart === 'bar')}</div></div>
       ${legend}
       ${twoUnits ? `<label class="check small"><input type="checkbox" data-analysis="dualAxis" ${dual ? 'checked' : ''}> In einem Feld mit zwei Achsen (links und rechts)</label>` : ''}
-      ${renderChart(r, a.chart, sel, dual)}
-      <p class="muted small">${sel !== undefined ? `Gewählt: ${esc(pointLabel(r.x[sel], r.granularity))}. ` : 'Tippe ins Diagramm für die Werte eines Zeitpunkts. '}${twoUnits && !dual ? 'Je Einheit ein eigenes Feld, gemeinsame Zeitachse.' : ''}</p>
+      ${renderChart(r, a.chart, sel, dual, info.wide)}
+      <p class="muted small">${sel !== undefined ? `Gewählt: ${esc(pointLabel(r.x[sel], r.granularity))}. ` : (info.wide ? 'Mit der Maus über das Diagramm fahren oder klicken für die Werte eines Zeitpunkts. ' : 'Tippe ins Diagramm für die Werte eines Zeitpunkts. ')}${twoUnits && !dual ? 'Je Einheit ein eigenes Feld, gemeinsame Zeitachse.' : ''}</p>
       ${table}
       <button class="secondary big" data-action="analysis-csv">CSV exportieren</button>
-    </section>` : ''}
-    ${renderLoadingStats(info.stats)}
-    ${info.scoops ? renderScoopStats(info.scoops) : ''}`;
+    </section>` : '';
+  const loading = renderLoadingStats(info.stats);
+  const scoops = info.scoops ? renderScoopStats(info.scoops) : '';
+  // PC: Einstellungen links, Diagramm groß daneben, Statistik darunter
+  if (info.wide) return `<div class="cols analysis-cols"><div>${settings}${viewsCard}</div><div>${chart}<div class="cols"><div>${loading}</div><div>${scoops}</div></div></div></div>`;
+  return `${viewsCard}${settings}${chart}${loading}${scoops}`;
 }
 
 /** Zeit als m:ss @param {number|null} sec */

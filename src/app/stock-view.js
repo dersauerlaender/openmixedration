@@ -176,7 +176,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set(), elsewhere = f
 }
 
 /** @param {Stock} stock @param {MasterData} master @param {boolean} showEmpty @param {ReturnType<typeof import('../core/ranges.js').feedRanges>} [ranges] */
-export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({}), consumption = /** @type {any[]} */ ([]), layout = /** @type {import('./tiles.js').TileLayout} */ ({})) {
+export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}, supplementFeeds = new Set(), dmInfo = {}, silos = /** @type {Record<string, any>} */ ({}), consumption = /** @type {any[]} */ ([]), layout = /** @type {import('./tiles.js').TileLayout} */ ({}), wide = false) {
   const storages = activeEntities(master.storage);
   if (!storages.length) {
     return `<section class="card"><h2>Noch keine Lagerorte</h2>
@@ -239,7 +239,8 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     silos: () => renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] }))),
     ...Object.fromEntries(storages.map((st) => [`storage:${st.id}`, () => card(st)])),
     empty: () => emptyCard,
-  });
+    // Breit: Reichweiten links, Lagerorte rechts
+  }, wide ? (key) => key === 'empty' || key.startsWith('storage:') : undefined);
   return `${warnings}${body}
     ${anyEmpty ? `<button class="link" data-action="toggle-empty">${showEmpty ? 'Leere Chargen ausblenden' : 'Leere Chargen anzeigen'}</button>` : ''}${arrangeButton('stock', tiles, layout)}`;
 }

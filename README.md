@@ -29,7 +29,7 @@ Zum Ausprobieren gibt es in den Einstellungen einen Demo-Modus mit Beispieldaten
 - Futterkosten, Milch und IOFC (Milcherlös minus Futterkosten)
 - Sicherung als Datei, Abgleich per Sync-Datei, über einen gemeinsamen Ordner oder verschlüsselt über einen eigenen kleinen Server
 
-Noch offen sind unter anderem eine Ansicht für den PC, WebDAV-Abgleich und Nährstoffe. Die Ausbaustufen stehen im
+Noch offen sind unter anderem WebDAV-Abgleich und Nährstoffe. Die Ausbaustufen stehen im
 [Konzept](docs/konzept.md#ausbaustufen).
 
 ## Entwicklung

@@ -1,0 +1,108 @@
+/* Anordnung für breite Bildschirme (PC). Alles hängt an body.wide (gesetzt in main.js), am Handy wirkt nichts davon. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+body.wide { --side-w: 264px; padding-left: var(--side-w); font-size: 16px; }
+body.wide main, body.wide:not(.loading):not(.subpage) main { max-width: 1440px; padding: 20px 28px 40px; }
+/* Unterseiten mit einem Formular oder einer Liste: lesbare Breite */
+body.wide.subpage main { max-width: 860px; }
+
+/* Seitenleiste */
+body.wide .navbar { left: 0; right: auto; top: 0; bottom: 0; width: var(--side-w); height: auto; flex-direction: column; gap: 14px; padding: 0 12px 16px; overflow-y: auto; border-top: 0; border-right: 1px solid var(--line); z-index: 26; }
+body.wide .navbar[hidden] { display: none; }
+.nav-brand { margin: 0 -12px; padding: 0 20px; min-height: 64px; display: flex; align-items: center; flex: none; background: var(--accent); color: var(--accent-ink); font-size: 19px; font-weight: 700; }
+.nav-group { display: grid; gap: 2px; }
+.nav-title { padding: 6px 12px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+body.wide .navbar button { flex: none; flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 16px; color: var(--ink); text-align: left; }
+body.wide .navbar button > span { white-space: nowrap; }
+body.wide .navbar .ni { width: 24px; height: 24px; font-size: 18px; }
+body.wide .navbar button:hover { background: var(--bg); }
+body.wide .navbar button.active { background: var(--accent-soft); font-weight: 700; }
+body.wide .navbar button.active .ni { background: none; }
+.nav-dot { margin-left: auto; width: 10px; height: 10px; border-radius: 5px; background: var(--warn); }
+/* Die Seitenleiste ersetzt die Reiter im Verlauf */
+body.wide .tabs { display: none; }
+
+/* ＋ oben in der Leiste, sonst liegt er über den Zahlen am rechten Rand */
+body.wide .topbar { min-height: 64px; padding: 10px 28px; }
+body.wide .fab-main { top: 10px; right: 84px; bottom: auto; width: 44px; height: 44px; font-size: 26px; border: 1px solid currentColor; border-radius: 12px; box-shadow: none; }
+body.wide .fab-menu { top: 72px; right: 28px; bottom: auto; }
+body.wide .action-bar { left: var(--side-w); }
+body.wide button:not(:disabled):hover { border-color: var(--accent); }
+body.wide button.link:hover { color: var(--ink); }
+
+/* Zwei feste Spalten: Kacheln springen beim Aufklappen nicht in die andere Spalte */
+.cols { display: contents; }
+body.wide .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+body.wide .cols .card { margin-bottom: 20px; }
+
+/* Auswertung: Filter in einer Zeile, Kennzahlen nebeneinander, Diagramme größer */
+body.wide .report-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 12px; }
+body.wide .report-filters .chip-row { margin: 0; padding: 0; gap: 6px; }
+body.wide .report-filters .chip-row button { padding-inline: 12px; }
+body.wide .report-filters .two { grid-template-columns: 142px 142px; gap: 8px; }
+body.wide .report-filters > label.input { width: 150px; }
+body.wide .report-filters > button { margin-left: auto; }
+body.wide .report-overview { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-start; }
+body.wide .report-overview .hero { border: 0; margin: 0; padding: 0; }
+body.wide .report-overview .hero strong { font-size: 30px; }
+body.wide .report-overview .hero span strong { font-size: inherit; }
+body.wide .report-overview .tiles { margin: 0; grid-template-columns: repeat(3, minmax(120px, auto)); }
+body.wide .report-overview > p, body.wide .report-overview > .help-toggle { flex-basis: 100%; }
+body.wide .report-cols { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+body.wide .bars { height: 220px; }
+body.wide table.summary { font-size: 15px; }
+body.wide table.summary tbody tr:hover { background: var(--bg); }
+body.wide table.iofc { font-size: 15px; }
+body.wide table.iofc th { font-size: 13px; }
+
+/* Analyse: Einstellungen links, sie bleiben beim Blättern stehen */
+body.wide .analysis-cols { grid-template-columns: 340px minmax(0, 1fr); }
+body.wide .analysis-cols .analysis-cols, body.wide .analysis-cols .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+body.wide .an-tick { font-size: 12px; }
+body.wide .an-hit:hover { fill: color-mix(in srgb, var(--accent) 10%, transparent); }
+body.wide .an-legend { flex-direction: row; flex-wrap: wrap; gap: 4px 20px; }
+body.wide .analysis-cols .chip-row { flex-wrap: wrap; }
+body.wide .small-seg button { flex: none; min-height: 40px; padding: 4px 14px; }
+body.wide .analysis-cols [data-action=analysis-csv] { width: auto; min-height: 44px; font-size: 16px; }
+
+/* Rationen: Gruppen nebeneinander; im Formular Eingaben links, Kennzahlen rechts immer sichtbar */
+body.wide[data-view=rations] main, body.wide[data-view=ration] main { max-width: 1440px; }
+body.wide .ration-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; }
+body.wide .ration-form:not(.ration-wide) { max-width: 860px; margin-inline: auto; }
+body.wide .ration-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+body.wide .ration-cols > aside { position: sticky; top: 80px; max-height: calc(100vh - 176px); overflow-y: auto; padding-left: 28px; border-left: 1px solid var(--line); }
+body.wide .ration-cols > aside > h3:first-child { margin-top: 0; }
+body.wide .ration-wide .step-qty select { flex: 0 1 160px; }
+body.wide .ration-wide .seq-step { grid-template-columns: 1fr auto; align-items: center; }
+body.wide .ration-wide .seq-head { grid-column: 2; grid-row: 1; gap: 12px; }
+body.wide .ration-wide .seq-step > .step-main, body.wide .ration-wide .seq-step > input, body.wide .ration-wide .seq-step > .step-qty:nth-child(2) { grid-column: 1; grid-row: 1; }
+body.wide .ration-wide .seq-step > .step-main { justify-content: flex-start; gap: 14px; }
+body.wide .ration-wide .seq-step > .step-qty:nth-child(3), body.wide .ration-wide .seq-step > .check { grid-column: 1 / 3; }
+body.wide #ration-overview .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.wide #ration-overview .tile .small { display: block; }
+body.wide .ration-wide .form-actions { justify-content: flex-end; }
+body.wide .ration-wide .form-actions button.big, body.wide .ration-wide .form-actions button.big.primary { flex: none; min-width: 180px; }
+
+/* Platz genug: Futtermittel, Menge und Bezug in einer Zeile */
+@media (min-width: 1380px) {
+  body.wide .ration-wide .item-row:not(.category) { grid-template-columns: minmax(0, 1fr) 84px 156px auto; align-items: center; }
+  body.wide .ration-wide .item-row:not(.category) > * { grid-row: 1; grid-column: auto; }
+  body.wide .ration-wide .item-row:not(.category) > .icon { grid-column: 4; }
+  body.wide .ration-wide .item-row:not(.category) > .ref { grid-column: 1 / 5; grid-row: 2; }
+  body.wide .ration-wide .extra-row .item-row:not(.category) { grid-template-columns: minmax(0, 1fr) 72px 206px auto; }
+}
+
+/* Kleinere Fenster und Tablets im Querformat */
+@media (max-width: 1379px) {
+  body.wide { --side-w: 224px; }
+  body.wide .navbar { padding-inline: 8px; }
+  .nav-brand { margin-inline: -8px; padding-inline: 16px; }
+  body.wide .navbar button { gap: 8px; padding-inline: 8px; font-size: 15px; }
+  body.wide main, body.wide:not(.loading):not(.subpage) main { padding: 16px 20px 40px; }
+  body.wide .cols { gap: 16px; }
+  body.wide .analysis-cols { grid-template-columns: 310px minmax(0, 1fr); }
+  body.wide .analysis-cols input[type=date] { font-size: 15px; padding-inline: 6px; }
+  body.wide .iofc-chart .spark-tick { font-size: 12px; }
+  body.wide .analysis-cols .analysis-cols, body.wide .analysis-cols .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  body.wide .an-tick { font-size: 15px; }
+}

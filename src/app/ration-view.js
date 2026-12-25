@@ -40,8 +40,8 @@ const problemList = (problems) => (problems?.length ? `<div class="message"><str
 
 // ---------- Liste ----------
 
-/** @param {MasterData} master @param {string} today */
-export function renderRationList(master, today) {
+/** @param {MasterData} master @param {string} today @param {(r:Ration) => string} [dmPerAnimal] kg TM je Tier als Text vor der Zahl der Futtermittel (nur am PC) */
+export function renderRationList(master, today, dmPerAnimal) {
   const rations = Object.values(master.ration);
   // Gruppen mit eigener Ration zuerst, nur mitgefütterte danach
   const own = (/** @type {any} */ g) => rations.some((r) => r.groupId === g.id && !r.archived);
@@ -57,19 +57,19 @@ export function renderRationList(master, today) {
       const co = rationCoGroups(r).map((c) => master.feedGroup[c.groupId]?.name ?? '?');
       return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
         <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${co.length ? ` · mit ${esc(co.join(', '))}` : ''}</span></span>
-        <span class="num">${/** @type {any} */ (r).mode === 'bales' ? `Ballen${(/** @type {any} */ (r).baleFeeds ?? []).length ? ` · ${(/** @type {any} */ (r).baleFeeds).length}` : ''}` : `${r.items.length} Fm.`}</span></button>`;
+        <span class="num">${dmPerAnimal?.(r) ?? ''}${/** @type {any} */ (r).mode === 'bales' ? `Ballen${(/** @type {any} */ (r).baleFeeds ?? []).length ? ` · ${(/** @type {any} */ (r).baleFeeds).length}` : ''}` : `${r.items.length} Fm.`}</span></button>`;
     });
     // Nur mitgefüttert: kein eigener Eintrag, nur der Hinweis, in welcher Ration die Gruppe steckt
     const coIn = rations.filter((r) => !r.archived && r.groupId !== g.id && rationGroupIds(r).includes(g.id) && rationStatus(master.ration, r, today) !== 'past')
       .map((r) => `<button class="list-row" data-action="edit-ration" data-id="${esc(r.id)}"><span class="muted">mitgefüttert bei ${esc(master.feedGroup[r.groupId ?? '']?.name ?? '?')} · ${esc(r.name)}</span><span class="num muted">›</span></button>`);
     const empty = coIn.length ? '' : '<p class="muted">Noch keine Ration.</p>';
-    return `<div class="group-head"><h3>${esc(g.name)}</h3><button class="secondary" data-action="new-ration" data-group="${esc(g.id)}" aria-label="Neue Ration für ${esc(g.name)}">＋ Neue Ration</button></div>
-      <div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div>`;
+    return `<div class="ration-group"><div class="group-head"><h3>${esc(g.name)}</h3><button class="secondary" data-action="new-ration" data-group="${esc(g.id)}" aria-label="Neue Ration für ${esc(g.name)}">＋ Neue Ration</button></div>
+      <div class="list">${rows.join('')}${coIn.join('')}${rows.length ? '' : empty}</div></div>`;
   });
   return `
     <section class="card">
       <h2>Rationen</h2>
-      ${groups.length ? sections.join('') : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
+      ${groups.length ? `<div class="ration-groups">${sections.join('')}</div>` : '<p class="muted">Lege zuerst eine Gruppe an.</p><button class="primary" data-action="open-view" data-view="groups">Gruppen</button>'}
       <p class="muted small help-text">Je Gruppe gilt an einem Tag die Ration mit dem spätesten „Gültig ab“ bis zu diesem Tag. Eine neue Ration löst die bisherige also ab ihrem Startdatum ab. Eine Ration ist entweder eine Mischration (Beladung am Mischwagen) oder „Ballen frei“ (Vorlage nach Bedarf).</p>
     </section>`;
 }
@@ -255,7 +255,7 @@ export const rationBaleFields = (draft, master) => renderBaleFeeds(/** @type {an
 
 /**
  * @param {Ration} draft
- * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number}} info `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
+ * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number, overviewHtml?:string}} info overviewHtml: Kennzahlen für die Spalte daneben (nur am PC), `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
  */
 export function renderRationForm(draft, info) {
   const { master } = info;
@@ -300,11 +300,19 @@ ${rationSequenceFields(draft, master)}
       ${actionBar({ ok: 'Übernehmen', okAction: 'save-ration', cancel: 'Abbrechen' })}
     </section>`;
   }
+  const targets = `
+      <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
+      <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden${/** @type {any} */ (draft).transitionDays > 0 && info.transitionFrom ? ', nach dem Übergang' : ''}</p>
+      <div id="ration-preview">${renderRationPreview(draft, master)}</div>
+`;
+  // PC: Eingaben links, Kennzahlen und Zielgewichte daneben; sie bleiben beim Blättern stehen
+  const wide = info.overviewHtml !== undefined;
   return `
-    <section class="card ration-form">
+    <section class="card ration-form${wide ? ' ration-wide' : ''}">
       <h2>${info.isNew ? 'Neue Ration' : esc(draft.name)}</h2>
       ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
       ${problemList(info.problems)}
+      ${wide ? '<div class="ration-cols"><div>' : ''}
       ${rationModeSwitch(draft)}${info.sourceHtml ?? ''}
       <div class="form">
 ${rationBaseFields(draft, master, info.transitionFrom)}
@@ -316,13 +324,10 @@ ${rationItemFields(draft, master, info.entryAnimals)}
 
       <h3>Beladereihenfolge</h3>
 ${rationSequenceFields(draft, master)}
-
-      <h3>Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}</h3>
-      <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden${/** @type {any} */ (draft).transitionDays > 0 && info.transitionFrom ? ', nach dem Übergang' : ''}</p>
-      <div id="ration-preview">${renderRationPreview(draft, master)}</div>
-
+${wide ? '' : targets}
       ${renderRationExtras(draft, master)}
       ${rationMoreFields(draft, master, info.batches ?? [])}
+      ${wide ? `</div><aside><h3>Diese Ration</h3><div id="ration-overview">${info.overviewHtml}</div>${targets}</aside></div>` : ''}
 
       ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : rationPageActions(draft)}

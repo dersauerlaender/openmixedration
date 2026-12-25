@@ -978,3 +978,66 @@ test('Klicktest: Hinweis auf doppelt erfasste Fütterung, „Beide behalten“ u
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: PC-Ansicht – Start mit Auswertung, Seitenleiste, Kennzahlen zur Ration, Rückfrage bei Eingaben; schmal wieder wie am Handy', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  let n = 0;
+  const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+  const events = buildDemoEvents({ today: new Date().toISOString().slice(0, 10), newId: id, deviceId: 'pc' });
+  writeFileSync(file, JSON.stringify(createBackup({ events, deviceId: 'pc', createdAt: new Date().toISOString() })));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  const size = (/** @type {number} */ width) => cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await size(1440);
+    await page.goto(`http://localhost:${port}/`);
+    // Ohne Fütterungen beginnt auch der PC auf der Startseite
+    await page.waitFor("document.querySelector('.navbar .active')?.innerText.includes('Füttern')", 'Startseite ohne Daten');
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    await page.reload();
+    await page.waitFor("document.querySelector('.navbar .active')?.innerText.includes('Auswertung') && document.querySelector('.report-cols')", 'Start mit der Auswertung');
+
+    const fits = "document.documentElement.scrollWidth <= innerWidth";
+    for (const [key, sel] of [['analysis', '.analysis-cols'], ['stock', '.cols'], ['feed', '.cols'], ['list', '#app .card'], ['journal', '#app .card'], ['master', '#app'], ['rations', '.ration-groups']]) {
+      await page.click(`[data-action=wide-nav][data-value=${key}]`);
+      await page.waitFor(`document.querySelector('.navbar .active')?.dataset.value === '${key}' && document.querySelector('${sel}')`, `Bereich ${key}`);
+      assert.ok(await page.evaluate(fits), `${key}: kein Querscrollen`);
+    }
+
+    // Ration ändern: Die Kennzahlen daneben rechnen mit
+    await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((e) => /TM je Tier/.test(e.innerText)).click()");
+    await page.waitFor("/kg TM/.test(document.querySelector('#ration-overview')?.innerText ?? '')", 'Kennzahlen');
+    assert.doesNotMatch(await page.text('#ration-overview'), /bisher/i);
+    await page.evaluate("(() => { const el = document.querySelector('[data-bind=\"items.1.amount.value\"]'); el.value = String(Number(el.value.replace(',', '.')) * 2).replace('.', ','); el.dispatchEvent(new Event('input', { bubbles: true })); })()");
+    await page.waitFor("/zu bisher/.test(document.querySelector('#ration-overview').innerText)", 'Vergleich mit der gespeicherten Ration');
+
+    // Anderer Bereich mit offenen Eingaben: erst fragen
+    await page.click('[data-action=wide-nav][data-value=report]');
+    await page.click('[data-dialog=cancel]');
+    assert.ok(await page.has('.ration-wide'), 'Formular bleibt offen');
+    await page.click('[data-action=wide-nav][data-value=report]');
+    await page.click('[data-dialog=ok]');
+    await page.waitFor("document.querySelector('.report-cols')", 'Auswertung nach dem Verwerfen');
+
+    // Neue Ration am PC gleich in der Maske
+    await page.click('[data-action=wide-nav][data-value=rations]');
+    await page.click('[data-action=new-ration]');
+    await page.waitFor("document.querySelector('.ration-form [data-action=save-ration]')", 'Maske');
+
+    // Fenster schmal: Leiste unten wie am Handy
+    await size(390);
+    await page.waitFor("!document.body.classList.contains('wide')", 'schmale Anordnung');
+    await page.reload();
+    await page.waitFor("document.querySelectorAll('.navbar [data-action=tab]').length > 0 && document.querySelector('.navbar .active')?.dataset.tab === 'feed'", 'Leiste unten, Start mit Füttern');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

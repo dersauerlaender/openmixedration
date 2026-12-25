@@ -23,11 +23,11 @@ const weekday = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', da
 
 /**
  * @param {Report} r
- * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean}} ui
+ * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean, wide?:boolean}} ui wide: Anordnung für den PC
  */
 export function renderReport(r, ui) {
   const controls = `
-    <section class="card filters">
+    <section class="card filters report-filters">
       <div class="chip-row">${PRESETS.map((p) => `<button data-action="report-preset" data-value="${p.key}" class="${ui.preset === p.key ? 'on' : ''}">${p.label}</button>`).join('')}</div>
       <div class="two">
         <label class="input"><span class="label">von</span><input type="date" data-report="from" value="${esc(r.from)}"></label>
@@ -46,7 +46,7 @@ export function renderReport(r, ui) {
   const groups = Object.values(r.byGroup).sort((a, b) => b.dmKg - a.dmKg);
   // Hauptwert: TM je Tier und Tag, je Gruppe
   const overview = `
-    <section class="card">
+    <section class="card report-overview">
       ${groups.map((g) => `<div class="hero">
           <span class="label">${esc(g.name)} · TM je Tier und Tag</span>
           <strong>${kgPerAnimal(g.dmPerAnimalDay)}</strong>
@@ -195,7 +195,7 @@ export function renderReport(r, ui) {
       ${ioLact.map((gid) => `<button data-action="report-iofc-group" data-value="${esc(gid)}" class="${ioSel === gid ? 'on' : ''}">${esc(gName(gid))}</button>`).join('')}</div>` : '';
   const ioHasMilk = !!ioG && ioG.milkKg > 0;
   const ioMilkDays = !!io && io.days.some((d) => ioGroups.some(([gid]) => d.groups[gid]?.hasMilk));
-  const ioChart = io && ioG && ioG.iofcEur !== null ? iofcChart(iofcSeries(io.days, ioSel || undefined)) : '';
+  const ioChart = io && ioG && ioG.iofcEur !== null ? iofcChart(iofcSeries(io.days, ioSel || undefined), ui.wide) : '';
   const iofcCard = io && ioG && ioGroups.length ? `
     <section class="card">
       <h2>IOFC (Marge je Kuh)</h2>
@@ -271,14 +271,16 @@ export function renderReport(r, ui) {
       <p class="muted small help-text">Inventurdifferenz: gezählt minus berechnet. Negativ heißt, es war weniger da als gerechnet.</p>
     </section>` : '';
 
+  // PC: links der Verlauf und der IOFC, rechts die Aufstellungen je Futtermittel
+  if (ui.wide) return `${controls}${overview}<div class="cols report-cols"><div>${chart}${iofcCard}${accuracy}</div><div>${feedTable}${costCard}${extrasCard}${losses}</div></div>`;
   return controls + overview + costCard + iofcCard + chart + feedTable + extrasCard + accuracy + losses;
 }
 
 /**
  * Linie IOFC je Kuh und Tag im Zeitraum: Lücken ohne Wert, vorläufige Abschnitte gestrichelt, Nulllinie wenn im Bereich.
- * @param {{date:string, perCowDayEur:number|null, provisional:boolean}[]} series
+ * @param {{date:string, perCowDayEur:number|null, provisional:boolean}[]} series @param {boolean} [wide] größer gezeichnet, damit die Schrift nicht mitwächst
  */
-function iofcChart(series) {
+function iofcChart(series, wide = false) {
   const pts = series.map((p, i) => ({ i, y: p.perCowDayEur, prov: p.provisional })).filter((p) => p.y !== null);
   if (pts.length < 2) return '';
   const ys = pts.map((p) => /** @type {number} */ (p.y));
@@ -286,7 +288,7 @@ function iofcChart(series) {
   const min = Math.min(...ys), max = Math.max(...ys);
   const pad = Math.max((max - min) * 0.15, 0.25);
   const lo = min - pad, hi = max + pad;
-  const W = 300, H = 90, n = Math.max(1, series.length - 1);
+  const W = wide ? 560 : 300, H = wide ? 170 : 90, n = Math.max(1, series.length - 1);
   const x = (/** @type {number} */ i) => ((i / n) * W).toFixed(1);
   const y = (/** @type {number} */ v) => (H - ((v - lo) / (hi - lo)) * H).toFixed(1);
   // Abschnitte zwischen benachbarten Tagen mit Wert; vorläufig, wenn einer der beiden Tage vorläufig ist

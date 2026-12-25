@@ -10,11 +10,13 @@ import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, op
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey, RATION_AS_FORM } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
+import { isWide } from './wide.js';
 
 /** Dieses Gerät legt Rationen lieber in der Maske an („Alles auf einer Seite“) */
 const FORM_KEY = localKey(RATION_AS_FORM);
-const prefersForm = () => { try { return localStorage.getItem(FORM_KEY) === '1'; } catch { return false; } };
-const setPrefersForm = (/** @type {boolean} */ on) => { try { if (on) localStorage.setItem(FORM_KEY, '1'); else localStorage.removeItem(FORM_KEY); } catch { /* privater Modus */ } };
+// Ohne eigene Wahl am PC die Maske: Dort stehen die Kennzahlen daneben, und alles passt auf eine Seite
+const prefersForm = () => { try { const v = localStorage.getItem(FORM_KEY); return v === null ? isWide() : v === '1'; } catch { return isWide(); } };
+const setPrefersForm = (/** @type {boolean} */ on) => { try { localStorage.setItem(FORM_KEY, on ? '1' : '0'); } catch { /* privater Modus */ } };
 
 /** Leerer Entwurf mit den Vorgaben der bisherigen Ration @param {string} groupId @param {'bales'} [mode] @returns {any} */
 function emptyRation(groupId, mode) {
@@ -130,10 +132,12 @@ export function rationAsWizard() {
   window.scrollTo(0, 0);
 }
 
+/** Wurde in der Eingabehilfe schon etwas eingegeben, das noch nicht gespeichert ist? @param {any} v */
+export const rationWizardTouched = (v) => !!v.flow && !v.flow.done && (isTouched(v) || (v.draft.name ?? '') !== v.flow.autoName);
+
 /** Eingabehilfe mit Eingaben verlassen: erst nachfragen @param {any} v @returns {boolean} true = Ansicht bleibt vorerst */
 export function holdRationWizard(v) {
-  if (!isWizardView(v) || !v.flow || v.flow.done || v.fromReview) return false;
-  if (!isTouched(v) && (v.draft.name ?? '') === v.flow.autoName) return false;
+  if (!isWizardView(v) || v.fromReview || !rationWizardTouched(v)) return false;
   confirmDialog('Neue Ration verwerfen? Deine Eingaben gehen verloren.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then((ok) => {
     if (!ok || state.view !== v) return;
     v.flow.done = true;
