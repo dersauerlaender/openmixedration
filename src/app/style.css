@@ -377,6 +377,7 @@ body:not(.loading):not(.subpage) main { padding-bottom: calc(var(--nav-h) + 96px
 .message.reminder { display: flex; align-items: center; gap: 10px; }
 .message.reminder span { flex: 1; }
 .cow-hint .row { margin-top: 8px; }
+.duplicate-hint .primary { width: 100%; margin-top: 8px; }
 details.small summary { cursor: pointer; margin: 6px 0; }
 details.extras > summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 14px 0; border-top: 1px solid var(--line); }
 

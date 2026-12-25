@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.120.0', date: '2026-12-25', items: [
+    'Neu bei mehreren Geräten: Haben zwei Geräte innerhalb von 2 Stunden eine Fütterung für dieselbe Gruppe gespeichert, fragt die Startseite nach, ob beide richtig sind. Du kannst eine stornieren oder beide behalten. Die Antwort gilt auf allen Geräten.',
+  ] },
   { version: '0.119.2', date: '2026-12-25', items: [
     'Korrigiert: Wird in einem Lager mit Entnahme „nacheinander“ während einer Fütterung eine Charge leer, kommt der Rest jetzt aus der nächsten Charge desselben Futtermittels. Bisher fehlte diese Menge in der Abbuchung, und der Bestand war zu hoch.',
   ] },

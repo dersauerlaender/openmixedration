@@ -959,6 +959,10 @@ Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früh
 Ein offenes Formular speichert nur die Felder, die sich gegenüber dem Stand beim Öffnen geändert haben. Was der Abgleich
 inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeldet (Stand 24.12.2026).
 
+**Doppelt erfasste Fütterung** (Stand 25.12.2026): Haben zwei Geräte innerhalb von 2 Stunden je eine Fütterung derselben Hauptgruppe
+gespeichert (beide mit dem Mischwagen oder beide „Futter vorlegen“), fragt die Startseite nach, ob beide richtig sind. Eine stornieren oder „Beide
+behalten“ (Ereignis `duplicate.confirmed`, gilt für alle Geräte). Von selbst ändert sich nichts. Gefragt wird nur nach Fütterungen der letzten 14 Tage.
+
 **Automatischer Abgleich über einen Vermittlungsserver** (Stand 24.12.2026, Einstellungen →
 Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/relay-*.js`, `server/`):
 - Der Server gibt verschlüsselte Pakete weiter, nummeriert sie fortlaufend und kann nichts lesen. Ab Werk aus.

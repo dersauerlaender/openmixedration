@@ -4,6 +4,7 @@
 // bestätigt (Ereignis masterdata.conflictResolved).
 
 import { stableStringify } from './backup.js';
+import { effectiveFeedings } from './events.js';
 import { projectMasterData } from './masterdata.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
@@ -66,6 +67,36 @@ export function masterDataConflicts(events) {
     });
   }
   return conflicts;
+}
+
+/** Innerhalb dieser Zeit sieht eine zweite Fütterung von einem anderen Gerät nach doppelter Erfassung aus */
+const DUPLICATE_MS = 2 * 3600_000;
+/** Ältere Fütterungen fragt die App nicht mehr nach */
+const DUPLICATE_DAYS = 14;
+
+/**
+ * Vielleicht doppelt erfasst: zwei Fütterungen derselben Hauptgruppe von verschiedenen Geräten innerhalb von 2 Stunden, beide mit dem
+ * Mischwagen oder beide nach Bedarf. Sicher erkennen lässt sich das nicht, deshalb nur ein Hinweis. Stornierte und als richtig bestätigte
+ * (Ereignis duplicate.confirmed) zählen nicht. Neueste zuerst.
+ * @param {OmrEvent[]} events @param {string} now
+ * @returns {{groupId:string, feedings:{id:string, deviceId:string, occurredAt:string, payload:any}[]}[]}
+ */
+export function duplicateFeedings(events, now) {
+  const pair = (/** @type {string[]} */ ids) => [...ids].sort().join('|');
+  const confirmed = new Set(events.filter((e) => e.type === 'duplicate.confirmed').map((e) => pair(e.payload.feedingIds ?? [])));
+  const since = new Date(Date.parse(now) - DUPLICATE_DAYS * 86_400_000).toISOString();
+  const recent = effectiveFeedings(events).filter((f) => f.occurredAt >= since)
+    .map((f) => ({ id: f.id, deviceId: f.original.deviceId, occurredAt: f.occurredAt, payload: f.payload }));
+  /** @type {ReturnType<typeof duplicateFeedings>} */
+  const out = [];
+  recent.forEach((b, i) => {
+    for (const a of recent.slice(0, i)) {
+      if (a.payload.groupId !== b.payload.groupId || a.deviceId === b.deviceId || !!a.payload.openEnded !== !!b.payload.openEnded) continue;
+      if (Date.parse(b.occurredAt) - Date.parse(a.occurredAt) > DUPLICATE_MS || confirmed.has(pair([a.id, b.id]))) continue;
+      out.push({ groupId: b.payload.groupId, feedings: [a, b] });
+    }
+  });
+  return out.reverse();
 }
 
 /**

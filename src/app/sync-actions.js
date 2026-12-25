@@ -17,6 +17,16 @@ export async function saveDeviceName() {
   update(() => { state.message = changed ? `Gerätename „${name}“ gespeichert.` : 'Keine Änderung.'; });
 }
 
+/** Zwei Fütterungen sind nicht doppelt erfasst: auf keinem Gerät mehr danach fragen @param {string[]} feedingIds */
+export async function keepBothFeedings(feedingIds) {
+  try {
+    await recordEvent(EVENT_TYPES.duplicateConfirmed, { feedingIds });
+    update(() => { state.message = 'Beide Fütterungen bleiben.'; });
+  } catch (err) {
+    update(() => { state.message = `Konnte nicht gespeichert werden: ${err}`; });
+  }
+}
+
 /**
  * Konflikt bestätigen; mit eventId den Wert dieser Änderung übernehmen.
  * @param {string} key @param {string} [chosenEventId]

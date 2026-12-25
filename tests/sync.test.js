@@ -1,7 +1,7 @@
 // Abgleich mehrerer Geräte: Konflikte bei Stammdaten, Zusammenfassung eines Imports
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, masterDataChange, masterDataConflicts, projectMasterData, summarizeImport } from '../src/core/index.js';
+import { duplicateFeedings, makeEvent, EVENT_TYPES, masterDataChange, masterDataConflicts, projectMasterData, summarizeImport } from '../src/core/index.js';
 
 let n = 0;
 const id = () => `0193a000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
@@ -91,4 +91,28 @@ test('Zurück auf den alten Wert und Tage später auf dem anderen Gerät geände
   const [c, ...more] = masterDataConflicts([base, rain, back, onPc, late]);
   assert.equal(more.length, 0);
   assert.deepEqual(c.changes.map((x) => [x.deviceId, x.to]), [['pc', 0.27], ['handy', 0.3]]);
+});
+
+test('Doppelt erfasst: Hinweis bei zwei Fütterungen derselben Gruppe von verschiedenen Geräten innerhalb von 2 Stunden', () => {
+  const now = '2026-12-01T12:00:00.000Z';
+  const fed = (/** @type {string} */ time, /** @type {string} */ deviceId, /** @type {any} */ extra = {}) =>
+    makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId, occurredAt: time, recordedAt: time, payload: { groupId: 'kuehe', items: [], steps: [], ...extra } });
+  const a = fed('2026-12-01T06:00:00.000Z', 'handy');
+  const b = fed('2026-12-01T08:00:00.000Z', 'pc');
+  const [hit, ...more] = duplicateFeedings([b, a], now);
+  assert.equal(more.length, 0);
+  assert.equal(hit.groupId, 'kuehe');
+  assert.deepEqual(hit.feedings.map((f) => [f.id, f.deviceId]), [[a.id, 'handy'], [b.id, 'pc']]);
+
+  const none = (/** @type {any[]} */ events, /** @type {string} */ why, at = now) => assert.deepEqual(duplicateFeedings(events, at), [], why);
+  none([a, fed('2026-12-01T08:00:01.000Z', 'pc')], 'mehr als 2 Stunden');
+  none([a, fed('2026-12-01T07:00:00.000Z', 'handy')], 'dasselbe Gerät');
+  none([a, fed('2026-12-01T07:00:00.000Z', 'pc', { groupId: 'rinder' })], 'andere Gruppe');
+  none([a, fed('2026-12-01T07:00:00.000Z', 'pc', { openEnded: true, hours: null })], 'Mischwagen und Futter vorlegen');
+  none([a, b], 'älter als 14 Tage', '2026-12-16T12:00:00.000Z');
+  none([a, b, makeEvent({ id: id(), type: EVENT_TYPES.feedingVoided, deviceId: 'pc', occurredAt: now, recordedAt: now, payload: { feedingId: b.id } })], 'eine storniert');
+  const keep = makeEvent({ id: id(), type: EVENT_TYPES.duplicateConfirmed, deviceId: 'pc', occurredAt: now, recordedAt: now, payload: { feedingIds: [b.id, a.id] } });
+  none([a, b, keep], 'beide bestätigt');
+  // Eine dritte Fütterung wird trotzdem gemeldet
+  assert.equal(duplicateFeedings([a, b, keep, fed('2026-12-01T07:00:00.000Z', 'tablet')], now).length, 2);
 });

@@ -10,7 +10,8 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findChrome, launchChrome, openPage } from '../tools/cdp.js';
-import { makeEvent, EVENT_TYPES, createBackup } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, createBackup, effectiveFeedings } from '../src/core/index.js';
+import { buildDemoEvents } from '../src/app/demo-data.js';
 
 const chrome = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -935,6 +936,45 @@ test('Offenes Formular: eine Änderung, die der Abgleich inzwischen bringt, blei
   } finally {
     server.kill();
     await cdp.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Klicktest: Hinweis auf doppelt erfasste Fütterung, „Beide behalten“ und „Stornieren“', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  let n = 0;
+  const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+  const events = buildDemoEvents({ today: new Date().toISOString().slice(0, 10), newId: id, deviceId: 'handy' });
+  // Die letzten beiden Fütterungen mit dem Mischwagen hat der Stall-PC 40 Minuten später noch einmal erfasst
+  const last = effectiveFeedings(events).filter((f) => !f.payload.openEnded).slice(-2);
+  for (const f of last) {
+    const at = new Date(Date.parse(f.occurredAt) + 40 * 60_000).toISOString();
+    events.push(makeEvent({ id: id(), type: EVENT_TYPES.feedingCompleted, deviceId: 'stall-pc', occurredAt: at, recordedAt: at, payload: f.payload }));
+  }
+  writeFileSync(file, JSON.stringify(createBackup({ events, deviceId: 'handy', createdAt: new Date().toISOString() })));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    const hints = "document.querySelectorAll('.duplicate-hint').length";
+    await page.waitFor(`${hints} === 2`, 'zwei Hinweise');
+    assert.match(await page.text('.duplicate-hint'), /Beide richtig\?/);
+    await page.click('.duplicate-hint [data-action=keep-both]');
+    await page.waitFor(`${hints} === 1`, 'ein Hinweis erledigt');
+    await page.click('.duplicate-hint [data-action=void-feeding]');
+    await page.click('[data-dialog=ok]');
+    await page.waitFor(`${hints} === 0`, 'kein Hinweis mehr');
+    await page.reload();
+    assert.equal(await page.evaluate(hints), 0);
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
     rmSync(dir, { recursive: true, force: true });
   }
 });

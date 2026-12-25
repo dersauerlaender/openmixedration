@@ -1,7 +1,7 @@
 // Abgleich zwischen Geräten: Gerätename, Stand senden und empfangen, Konflikte bei Stammdaten. Nur Darstellung.
 
 import { esc } from './home.js';
-import { formatPercent } from './format.js';
+import { formatPercent, formatStock } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 /** @typedef {import('../core/sync.js').FieldConflict} FieldConflict */
@@ -109,6 +109,20 @@ function fieldValue(field, value) {
   if (typeof value === 'boolean') return value ? 'ja' : 'nein';
   if (typeof value === 'object') return 'geändert';
   return String(value);
+}
+
+/**
+ * Hinweis auf der Startseite: Fütterungen, die zwei Geräte vielleicht doppelt erfasst haben
+ * @param {ReturnType<typeof import('../core/sync.js').duplicateFeedings>} pairs @param {MasterData} master @param {string} ownId
+ */
+export function renderDuplicateHint(pairs, master, ownId) {
+  return pairs.map(({ groupId, feedings }) => `<section class="message duplicate-hint">
+    <strong>Doppelt erfasst?</strong> Zwei Fütterungen für ${esc(master.feedGroup[groupId]?.name ?? feedings[0].payload.groupName ?? '')} von verschiedenen Geräten innerhalb von 2 Stunden. Beide richtig?
+    ${feedings.map((f) => `<div class="conflict-option">
+      <span><strong>${esc(dateTime(f.occurredAt))}</strong><br><span class="muted small">${formatStock(f.payload.totals?.actualFmKg ?? 0)} · ${esc(deviceName(master, f.deviceId, ownId))}</span></span>
+      <button class="secondary" data-action="void-feeding" data-id="${esc(f.id)}">Stornieren</button></div>`).join('')}
+    <button class="primary big" data-action="keep-both" data-id="${esc(feedings[0].id)}" data-other="${esc(feedings[1].id)}">Beide behalten</button>
+  </section>`).join('');
 }
 
 /** @param {FieldConflict[]} conflicts @param {MasterData} master @param {string} ownId */

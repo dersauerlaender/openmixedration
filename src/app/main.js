@@ -131,8 +131,8 @@ import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
-import { renderSyncCard, renderConflicts, deviceName } from './sync-view.js';
-import { changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
+import { duplicateFeedings, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -192,7 +192,7 @@ import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisV
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
 import { baleStats, baleBatchInfos, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
-import { saveDeviceName, resolveConflict, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
+import { saveDeviceName, resolveConflict, keepBothFeedings, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { relay, scheduleRelaySync, runRelay, searchRelay, scanRelayCode, showJoinQr, openRelaySetup, connectRelay, disconnectRelay, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
 import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -1536,6 +1536,7 @@ function handle(el) {
     case 'open-setup': return update(() => { const id = el.dataset.id ?? ''; if (id && id !== state.setup.groupId) applyGroupDefaults(id); openView({ kind: 'setup' }); });
     case 'open-feeding': return update(() => openView({ kind: 'feeding', id: /** @type {string} */ (el.dataset.id) }));
     case 'close-view': return userBack();
+    case 'keep-both': return keepBothFeedings([el.dataset.id ?? '', el.dataset.other ?? '']);
     case 'void-feeding': return voidFeeding(/** @type {string} */ (el.dataset.id));
     case 'backup-save': return saveBackup();
     case 'backup-load': return document.getElementById('backup-file')?.click();
@@ -2707,7 +2708,8 @@ function renderTab() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
-  return updateBar + folderBar + renderRelayNotice(relayInfo()) + conflictBar + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
+  return updateBar + folderBar + renderRelayNotice(relayInfo()) + conflictBar
+    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events)) + renderHome(history);
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */

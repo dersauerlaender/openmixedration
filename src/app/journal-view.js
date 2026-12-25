@@ -109,6 +109,8 @@ export function describe(x, master, byId) {
     }
     case 'masterdata.conflictResolved':
       return { title: 'Konflikt erledigt', detail: '' };
+    case 'duplicate.confirmed':
+      return { title: 'Zwei Fütterungen behalten', detail: 'nicht doppelt erfasst' };
     case 'entry.voided': {
       const t = byId.get(p.eventId);
       const inner = t ? describe({ event: t, category: x.category }, master, byId) : { title: 'Eintrag', detail: '' };
