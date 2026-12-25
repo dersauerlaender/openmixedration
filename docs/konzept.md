@@ -619,8 +619,9 @@ Sonnenscheindauer) oder Bright Sky (DWD, ohne Verdunstung). Zeitraum: seit der l
 Mischwagen („Futter vorlegen“ zählt nicht), höchstens 14 Tage.
 Für jedes Futtermittel in einem wetteroffenen Lager ohne TS-Angabe seit der letzten Fütterung erscheint ein
 Hinweis (mit ET0 zählt seit 24.12.2026 der Saldo Regen − ET0): ab 2 mm Niederschlag „x mm Niederschlag seit der letzten Fütterung“, sonst ab 3 mm ET0 (ersatzweise
-6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Keine automatische Änderung des
-TS-Gehalts. Die Einstellungsseite erklärt je Dienst Herkunft und Genauigkeit: Open-Meteo rechnet mit Modellen,
+6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Die Maske
+ist dabei auf „Schätzung“ mit Grund „Regen“ bzw. „Sonne“ und den bisherigen Wert vorbelegt, Messen bleibt wählbar (Stand
+25.12.2026). Keine automatische Änderung des TS-Gehalts. Die Einstellungsseite erklärt je Dienst Herkunft und Genauigkeit: Open-Meteo rechnet mit Modellen,
 Bright Sky nutzt die nächste DWD-Station, die neueste Stunde oft als Vorhersage.
 Dritte Quelle (Stand 24.12.2026): eigene Ecowitt-Station über die Ecowitt-Cloud, Abruf höchstens alle
 15 Minuten. Gerechnet wird mit dem Zuwachs des Jahreszählers; der klassische Regenmesser geht vor, zählt er nichts, gilt

@@ -140,7 +140,7 @@ export function renderWeatherHints(hints, master) {
   if (!hints.length) return '';
   const names = (/** @type {typeof hints} */ list) => list.map((h) => `${esc(master.feed[h.feedId]?.name ?? '')} (${esc(master.storage[h.storageId]?.name ?? '')})`).join(', ');
   const bar = (/** @type {string} */ text, /** @type {typeof hints} */ list) => `<div class="message reminder"><span>${text}: ${names(list)}. TS prüfen oder schätzen?</span>
-    <button class="secondary" data-action="new-dm" data-feed="${esc(list[0].feedId)}" data-storage="${esc(list[0].storageId)}">TS ›</button></div>`;
+    <button class="secondary" data-action="new-dm" data-feed="${esc(list[0].feedId)}" data-storage="${esc(list[0].storageId)}" data-reason="${list[0].kind === 'rain' ? 'rain' : 'sun'}">TS ›</button></div>`;
   const rain = hints.filter((h) => h.kind === 'rain');
   const dry = hints.filter((h) => h.kind === 'dry');
   return (rain.length ? bar(`🌧 ${fmt1(rain[0].precipitationMm)} mm Niederschlag seit der letzten Fütterung${(rain[0].et0Mm ?? 0) >= 0.5 ? ` (${fmt1(rain[0].et0Mm ?? 0)} mm verdunstet)` : ''}`, rain) : '')

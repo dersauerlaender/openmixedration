@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.2', date: '2026-12-25', items: [
+    'TS nach Regen: Tippst du im Wetterhinweis auf „TS“, steht die Eingabe gleich auf „Schätzung“ mit dem Grund „Regen“ (oder „Sonne“). Du änderst nur noch den Wert und speicherst. Messen kannst du weiterhin wählen.',
+  ] },
   { version: '0.126.1', date: '2026-12-25', items: [
     'Futter vorlegen: Der erste Tipp auf „+“ gibt jetzt gleich einen ganzen Ballen. Für einen halben einmal auf „−“ tippen.',
   ] },

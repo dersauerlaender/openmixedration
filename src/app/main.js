@@ -295,7 +295,7 @@ function handle(el) {
     case 'confirm-withdrawal': return confirmWithdrawal();
     case 'dm-reset': return resetDm(el.dataset.feed ?? '');
     case 'new-dm': return update(() => {
-      const draft = newDmDraft(el.dataset.feed, el.dataset.storage, el.dataset.feeding);
+      const draft = newDmDraft(el.dataset.feed, el.dataset.storage, el.dataset.feeding, el.dataset.reason);
       openView({ kind: 'dm', draft, problems: [] });
     });
     case 'dm-target': return update(() => {

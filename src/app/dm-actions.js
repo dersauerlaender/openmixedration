@@ -117,9 +117,12 @@ export async function saveSupplementReading() {
 /**
  * @param {string} [feedId] @param {string} [storageId] Lager, aus dem die Probe stammt (z. B. aus der Lagerübersicht)
  * @param {string} [feedingId] Probe der Mischung dieser Fütterung
+ * @param {string} [reason] aus dem Wetterhinweis: gleich als Schätzung mit diesem Grund, ausgehend vom bisherigen Wert
  */
-export function newDmDraft(feedId, storageId, feedingId) {
-  return { target: feedingId ? 'mix' : 'feed', feedingId: feedingId ?? '', feedId: feedId ?? '', storageId: storageId || undefined, method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false };
+export function newDmDraft(feedId, storageId, feedingId, reason) {
+  const cur = feedId ? state.master.feed[feedId]?.dmFraction : undefined;
+  const estimate = reason ? { method: 'estimate', reason, ...(cur !== undefined ? { dmPercent: Math.round(cur * 1000) / 10 } : {}) } : {};
+  return { target: feedingId ? 'mix' : 'feed', feedingId: feedingId ?? '', feedId: feedId ?? '', storageId: storageId || undefined, method: 'microwave', date: todayLocal(), time: hhmm(), retroactive: false, ...estimate };
 }
 
 /** Fütterungen mit Mischwagen der letzten 7 Tage zur Auswahl einer Mischungsprobe, neueste zuerst */
