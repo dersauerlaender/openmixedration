@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.124.1', date: '2026-12-25', items: [
+    'Nur intern aufgeräumt: Beladen und Entladen liegen jetzt in eigenen Dateien. An der Bedienung ändert sich nichts.',
+  ] },
   { version: '0.124.0', date: '2026-12-25', items: [
     'Auswertung: Neue Karte „Wetter“ mit Regen, Verdunstung und Temperatur im Zeitraum. Bei Hitze stehen auch die Stunden mit einem Hitzeindex (THI) ab 68 dabei.',
     'Hast du in einem wetteroffenen Silo mindestens zweimal den TS gemessen, zeigt die Karte daneben, wie viel es seit der vorigen Messung geregnet hat und wie viel verdunstet ist.',

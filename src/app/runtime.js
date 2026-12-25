@@ -2,7 +2,7 @@
 // Navigation zwischen Unterseiten und update(). Die Abschnitte der Oberfläche importieren von hier, nicht aus main.js;
 // main.js meldet Zeichnen und Sichern über setHooks an. So gibt es keine gegenseitigen Importe.
 
-import { projectMasterData, activeRation, feedingRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
+import { thresholdsOf, projectMasterData, activeRation, feedingRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { localKey } from './settings.js';
@@ -158,6 +158,12 @@ export const hhmm = () => new Intl.DateTimeFormat('de-DE', { hour: '2-digit', mi
 
 /** Heutiges Datum in Europe/Berlin als YYYY-MM-DD */
 export const todayLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+
+/** Grenzwerte (Einstellungen, für alle Geräte) */
+export const limits = () => thresholdsOf(state.master);
+
+/** Waagenschritt: in einer laufenden Beladung der beim Start gültige, sonst aus den Einstellungen */
+export const scaleStep = () => state.active?.session?.scaleStep ?? limits().scaleStepKg;
 
 /** Ereignisse neu laden und Stammdaten daraus berechnen */
 export async function reloadEvents() {

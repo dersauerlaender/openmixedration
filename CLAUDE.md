@@ -20,7 +20,8 @@ Der Nutzer arbeitet per Vibe Coding über die App und bearbeitet keinen Code sel
 ```
 src/core/      Rechenkern: Fachlogik, keine UI-, Netz- oder Datenbankabhängigkeiten; Typen in types.js (JSDoc)
 src/app/       Oberfläche und Speicher (IndexedDB)
-  main.js      Einstieg, Beladen/Entladen, Aktionsverteiler (handle), Zeichnen
+  main.js      Einstieg, Aktionsverteiler (handle), Ansichten, Zeichnen
+  feeding-start.js, loading-screen.js, loading-actions.js  vor der Beladung; Beladen/Entladen: Anzeige, Aktionen
   runtime.js   gemeinsamer Zustand, update(), Navigation, Ereignisse speichern
   *-actions.js Aktionen je Bereich; importieren aus runtime.js, nie aus main.js
   *-view.js    reine Darstellung (HTML aus Daten)
