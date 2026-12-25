@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId, baleBatchesOfFeeding,
+  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId, baleBatchesOfFeeding, onDemandClusters,
 } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -439,4 +439,30 @@ test('Verbrauch ohne Futteraufnahme: wählbar in „Weiteres Futter“, aber kei
   const payload = { items: [{ itemId: 'i', feedId: 'stroh' }], steps: [{ kind: 'load', itemId: 'i', readings: [{ fmKg: 300 }] }] };
   assert.equal(baleBatchesOfFeeding(payload, baleBatchStats(events), stock, straw).length, 0);
   assert.equal(baleBatchesOfFeeding(payload, baleBatchStats(events), stock).length, 1);
+});
+
+test('Gruppen nach Bedarf: zusammen nach der letzten Vorlage, dringendste zuerst', () => {
+  const feed = (/** @type {string[]} */ ids, /** @type {string} */ when, kg = 500) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({
+    groups: ids.map((g) => ({ groupId: g, groupName: g, animalCount: 10 })), completedAt: when, newId: id,
+    lines: [{ batchId: 'b', feedId: 'g5', name: '5. Schnitt 2024', dmFraction: 0.5, count: 1, kgPerBale: kg }],
+  }), when);
+  // Noch nie gefüttert: eine gemeinsame Zeile
+  assert.deepEqual(onDemandClusters([], ['bulle', 'rind'], at(9)), [{ groupIds: ['bulle', 'rind'], feedingId: null, fedAt: null, estimate: null }]);
+
+  // Ohne frühere Vorlage keine Schätzung: die älteste zuerst, nie gefütterte davor
+  const first = [feed(['bulle'], at(2)), feed(['rind', 'alt'], at(1)), feed(['trocken'], at(3))];
+  assert.deepEqual(onDemandClusters(first, ['alt', 'bulle', 'neu', 'rind', 'trocken'], at(3, 12)).map((c) => c.groupIds), [['neu'], ['alt', 'rind'], ['bulle'], ['trocken']]);
+
+  // Mit Schätzung zählt, was zuerst leer ist, nicht was am längsten her ist: Der Bulle frisst schneller
+  const known = [feed(['bulle'], at(1)), feed(['trocken'], at(1)), feed(['trocken'], at(5)), feed(['bulle'], at(2)), feed(['bulle'], at(6))];
+  const c = onDemandClusters(known, ['trocken', 'bulle'], at(6, 12));
+  assert.deepEqual(c.map((x) => x.groupIds), [['bulle'], ['trocken']]);
+  assert.ok(c.every((x) => x.estimate) && c[0].estimate.emptyAt < c[1].estimate.emptyAt);
+  assert.ok(c[0].fedAt > c[1].fedAt);
+
+  // Eine Gruppe bekommt einzeln neu: die übrigen der alten Vorlage bleiben zusammen
+  const split = [feed(['bulle', 'rind', 'alt'], at(1)), feed(['bulle'], at(2))];
+  assert.deepEqual(onDemandClusters(split, ['alt', 'bulle', 'rind'], at(3)).map((x) => x.groupIds), [['alt', 'rind'], ['bulle']]);
+  // Übergebene Gruppen ohne Vorlage nach Bedarf (z. B. bisher Mischwagen) bekommen keine Schätzung
+  assert.equal(onDemandClusters(split, ['alt'], at(3)).length, 1);
 });

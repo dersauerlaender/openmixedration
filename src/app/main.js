@@ -133,7 +133,7 @@ import {
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
-import { baleStats, onDemandSummary, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
+import { baleStats, onDemandRows, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
 import { saveDeviceName, resolveConflict, keepBothFeedings, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
 import { relay, scheduleRelaySync, runRelay, searchRelay, scanRelayCode, showJoinQr, openRelaySetup, connectRelay, disconnectRelay, renewFarmCode, deleteRelayData, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
@@ -337,7 +337,7 @@ function handle(el) {
     });
     case 'batch-feed': return update(() => openView({ kind: 'bales', ...baleViewForBatch(el.dataset.batch ?? '') }));
     case 'bale-show-all': return update(() => { if (state.view?.kind === 'bales') state.view.draft.showAll = true; });
-    case 'start-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
+    case 'start-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(el.dataset.groups?.split(',')), problems: [] }));
     case 'bale-inc': case 'bale-dec': return update(() => {
       const v = state.view;
       const id = el.dataset.batch ?? '';
@@ -1361,8 +1361,8 @@ const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: n
 /** Startseite: Schnellzugriffe, letzte Fütterungen, Futteraufnahme, Reichweite @param {any[]} history */
 function renderHome(history) {
   const groups = startGroups();
-  const onDemand = onDemandSummary();
-  if (!groups.length && !onDemand) return renderChangelogTile() + renderEmptyStart();
+  const onDemand = onDemandRows();
+  if (!groups.length && !onDemand.length) return renderChangelogTile() + renderEmptyStart();
   const rows = groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) }));
   return renderTiles(HOME_TILES, tileLayouts.feed, {
     quick: () => renderQuickStart({ groups: rows, onDemand, nowMs: Date.now() }),

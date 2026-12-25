@@ -175,8 +175,8 @@ gefüttert wird. Einstellung für alle Geräte (Stammdaten `setting`/`clockChang
   gefüttert wurde. „Verstanden“ oder das Speichern der Einstellung in dieser Zeit blendet sie auf diesem Gerät bis zur nächsten Umstellung aus.
 
 **Startseite** (Stand 29.11.2026): Hinweise (Sicherung, TS, Wetter, Rest im Wagen), darunter „Füttern“ mit einer
-Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Ballen
-vorlegen“. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Beladung“). Danach kompakt: die letzten
+Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Futter
+vorlegen“ mit einer Zeile je Gruppen-Kombination. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Beladung“). Danach kompakt: die letzten
 drei Fütterungen, eine Kurve TM je Tier und Tag (vorgelegt) der letzten 14 Tage für eine Gruppe und die
 knappsten Reichweiten aus dem Lager. Die Kurve zeigt die zuletzt gefütterte Gruppe oder die, die man unter „Kacheln
 anordnen“ je Gerät fest einstellt (Stand 23.12.2026).
@@ -296,8 +296,10 @@ nicht angeboten (Charge beim Beladen, Ballen beim Vorlegen) und nicht nach FIFO 
 die ausgeschlossenen Chargen (`excludedBatchIds`), damit spätere Änderungen der Ration die Lagerrechnung nicht ändern.
 
 **Ballen nach Bedarf:** Gruppen mit einer Ballen-Ration haben keine Beladung (z. B. Bulle, Trockensteher, tragende
-Rinder, Rinder alt). Die Startseite zeigt diese
-Gruppen mit der letzten Vorlage und „läuft seit … h“ und den Knopf „Futter vorlegen“. Eine Vorlage hat Zeitpunkt,
+Rinder, Rinder alt). Die Startseite zeigt sie mit einer Zeile je Gruppen-Kombination (Stand 25.12.2026, `onDemandClusters`):
+Gruppen, die zuletzt zusammen Futter bekamen, stehen zusammen, dazu „seit … h“ und die Haltedauer. Zuerst steht, was
+wahrscheinlich zuerst leer ist (ohne Schätzung: was am längsten her ist). Ein Tipp öffnet „Futter vorlegen“ mit diesen Gruppen;
+über ＋ oder eine Charge sind die Gruppen der ersten Zeile vorgewählt, ändern geht immer. Eine Vorlage hat Zeitpunkt,
 eine oder mehrere Gruppen (nach Tierzahl aufgeteilt, Tierzahl je Gruppe anpassbar), je Charge Ballen in halben
 Schritten, ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als
 Verwurf gebucht, von der verfütterten Menge abgezogen). Stunden werden nicht eingegeben: Die Dauer einer Vorlage ist

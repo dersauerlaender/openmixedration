@@ -321,6 +321,34 @@ export function baleHoldEstimate(events, feedingId, nowIso, groupIds) {
 }
 
 /**
+ * Gruppen nach Bedarf, zusammengefasst nach ihrer letzten Fütterung (wer zuletzt zusammen Futter bekam, bekommt es meist wieder
+ * zusammen), dringendste zuerst: nach dem geschätzten Leer-Zeitpunkt, ohne Schätzung nach der letzten Fütterung; noch nie
+ * gefütterte ganz vorn. Reihenfolge der Gruppen wie übergeben.
+ * @param {OmrEvent[]} events @param {string[]} groupIds @param {string} nowIso
+ * @returns {{groupIds:string[], feedingId:string|null, fedAt:string|null, estimate:BaleHoldEstimate|null}[]}
+ */
+export function onDemandClusters(events, groupIds, nowIso) {
+  const feedings = effectiveFeedings(events);
+  /** @type {Map<string, {groupIds:string[], feedingId:string|null, fedAt:string|null, openEnded:boolean}>} */
+  const byLast = new Map();
+  for (const g of groupIds) {
+    let last = null;
+    for (const f of feedings) {
+      if (!feedingGroupSharesOf(f.payload).some((sh) => sh.groupId === g)) continue;
+      if (!last || f.occurredAt > last.occurredAt) last = f;
+    }
+    const key = last?.event.id ?? '';
+    const x = byLast.get(key) ?? { groupIds: [], feedingId: last?.event.id ?? null, fedAt: last?.occurredAt ?? null, openEnded: !!last?.payload.openEnded };
+    x.groupIds.push(g);
+    byLast.set(key, x);
+  }
+  const order = (/** @type {any} */ x) => x.estimate?.emptyAt ?? x.fedAt ?? '';
+  return [...byLast.values()]
+    .map(({ openEnded, ...x }) => ({ ...x, estimate: openEnded && x.feedingId ? baleHoldEstimate(events, x.feedingId, nowIso, x.groupIds) : null }))
+    .sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
+}
+
+/**
  * Wie lange reicht eine geplante Vorlage (noch vor dem Speichern), je Gruppe? Wie `baleHoldEstimate`, zusätzlich zählt
  * die zuletzt laufende Vorlage jeder Gruppe als abgeschlossen zum geplanten Zeitpunkt (bzw. bei „leer seit“), mit den
  * dabei gefundenen Resten. Sind die Reste noch nicht angegeben (`trough` fehlt), zählt sie nicht mit. Die neue Vorlage

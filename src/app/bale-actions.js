@@ -1,7 +1,7 @@
 // Ballen nach Bedarf: Vorlage für Gruppen ohne Mischration, Ballenzählung nach einer Beladung.
 // Ballengewicht und Abbuchung rechnet der Kern (bales.js).
 
-import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, troughNoneEntry, validateTroughEntry, validateEmptyAt, negligibleRest, baleHoldEstimate, baleHoldPlan, freeFeedOptions, storageFeedId } from '../core/index.js';
+import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, troughNoneEntry, validateTroughEntry, validateEmptyAt, negligibleRest, onDemandClusters, baleHoldPlan, freeFeedOptions, storageFeedId } from '../core/index.js';
 import { formatKg } from './format.js';
 import { holdShort } from './hold-text.js';
 import { batchName } from './stock-view.js';
@@ -32,30 +32,15 @@ export function baleGroupDefaults(groupId) {
   return { groupId, animalCount: state.master.feedGroup[groupId]?.animalCount, hours: defaultBaleHours(state.events, groupId, now()) };
 }
 
-/** Startseite: Gruppen „Ballen nach Bedarf“ mit der letzten Vorlage und wie lange sie schon läuft */
-export function onDemandSummary() {
-  const groups = onDemandGroups();
-  if (!groups.length) return null;
-  const history = feedingHistory(state.events).filter((h) => !h.voided);
-  // Gruppen mit derselben letzten Vorlage zusammenfassen
-  /** @type {Map<string, {last:any, names:string[], ids:string[]}>} */
-  const byLast = new Map();
-  for (const g of groups) {
-    const last = history.find((h) => (h.payload.groups ?? [{ groupId: h.payload.groupId }]).some((/** @type {any} */ x) => x.groupId === g.id));
-    const key = last?.event.id ?? '';
-    const x = byLast.get(key) ?? { last, names: [], ids: [] };
-    x.names.push(g.name);
-    x.ids.push(g.id);
-    byLast.set(key, x);
-  }
-  const nowIso = new Date().toISOString();
-  const parts = [...byLast.values()].map(({ last, names, ids }) => {
-    // Läuft die Vorlage noch, dazu die Schätzung, wann sie leer ist (zuerst leere dieser Gruppen)
-    const est = last?.payload.openEnded ? baleHoldEstimate(state.events, last.event.id, nowIso, ids) : null;
-    return `${byLast.size > 1 ? `${names.join(', ')} ` : ''}${last ? `seit ${Math.round((Date.now() - Date.parse(last.event.occurredAt)) / 3600_000)} h${est ? ` · ${holdShort(est)}` : ''}` : 'noch keine Vorlage'}`;
-  });
-  return { names: groups.map((g) => g.name).join(', '), sinceText: parts.join('; ') };
-}
+/** Gruppen nach Bedarf, zusammengefasst nach der letzten Vorlage, dringendste zuerst */
+const clusters = () => onDemandClusters(state.events, onDemandGroups().map((g) => g.id), now());
+
+/** Startseite: je Gruppen-Kombination eine Zeile mit der letzten Vorlage und wie lange sie schon läuft */
+export const onDemandRows = () => clusters().map((c) => ({
+  groupIds: c.groupIds,
+  names: c.groupIds.map((id) => state.master.feedGroup[id]?.name ?? '?').join(', '),
+  sinceText: c.fedAt ? `seit ${Math.round((Date.now() - Date.parse(c.fedAt)) / 3600_000)} h${c.estimate ? ` · ${holdShort(c.estimate)}` : ''}` : 'noch keine Vorlage',
+}));
 
 /** Gruppen, die nach Bedarf mit Ballen gefüttert werden */
 export const onDemandGroups = () => activeEntities(state.master.feedGroup).filter((g) => isBaleRation(rationOfGroup(g.id)));
@@ -94,11 +79,11 @@ function freeFeedLinesOf(d) {
 }
 
 export function newBaleDraft(/** @type {string[]|undefined} */ groupIds) {
-  // Vorschlag: die Gruppen der letzten Vorlage nach Bedarf, sonst alle Gruppen „nach Bedarf“
-  const last = feedingHistory(state.events).find((h) => !h.voided && h.payload.openEnded)?.payload;
+  // Vorschlag: die Gruppen, die als Nächste dran sind; ohne Ballen-Ration die der letzten Vorlage nach Bedarf
   const active = new Set(activeEntities(state.master.feedGroup).map((g) => g.id));
-  const fromLast = (last?.groups ?? []).map((/** @type {any} */ g) => g.groupId).filter((/** @type {string} */ g) => active.has(g));
-  const ids = groupIds ?? (fromLast.length ? fromLast : onDemandGroups().map((g) => g.id));
+  const fromLast = () => (feedingHistory(state.events).find((h) => !h.voided && h.payload.openEnded)?.payload.groups ?? [])
+    .map((/** @type {any} */ g) => g.groupId).filter((/** @type {string} */ g) => active.has(g));
+  const ids = groupIds ?? clusters()[0]?.groupIds ?? fromLast();
   // Reste der letzten Vorlage: Vorgabe wie beim letzten Mal
   const date = todayLocal();
   const time = hhmm();

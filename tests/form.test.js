@@ -169,10 +169,15 @@ test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeil
   assert.match(r, /<span class="row-name">Futter 0<\/span><span class="row-sub">Bestand [^<]+<\/span><\/span><span class="num">1 Tag<small>leer 16\.12\.26<\/small><\/span>/);
   assert.ok(!renderRangeOverview(ranges.slice(0, 3), {}).includes('Alle '));
 
-  const quick = renderQuickStart({ groups: [{ id: 'g1', name: 'Kühe', rationName: 'Winterration', status: { at: '2026-12-15T05:00:00Z', dueAt: '2026-12-16T05:00:00Z' } }, { id: 'g2', name: 'Jungvieh', status: undefined }], onDemand: null, nowMs: Date.parse('2026-12-15T12:00:00Z') });
+  const quick = renderQuickStart({ groups: [{ id: 'g1', name: 'Kühe', rationName: 'Winterration', status: { at: '2026-12-15T05:00:00Z', dueAt: '2026-12-16T05:00:00Z' } }, { id: 'g2', name: 'Jungvieh', status: undefined }], onDemand: [], nowMs: Date.parse('2026-12-15T12:00:00Z') });
   assert.ok(!quick.includes('Winterration')); // Ration gehört auf die Zielseite
   assert.match(quick, /<strong class="row-name">Kühe<\/strong><span class="row-sub">zuletzt /);
   assert.match(quick, /<span class="row-sub">keine gültige Ration<\/span>/);
+
+  // Futter vorlegen: je Gruppen-Kombination eine Zeile, die ihre Gruppen mitgibt
+  const demand = renderQuickStart({ groups: [], onDemand: [{ groupIds: ['g3', 'g4'], names: 'Rinder, Färsen', sinceText: 'seit 40 h' }, { groupIds: ['g5'], names: 'Bulle', sinceText: 'seit 2 h' }], nowMs: 0 });
+  assert.equal((demand.match(/data-action="start-bales"/g) ?? []).length, 2);
+  assert.match(demand, /data-groups="g3,g4">[\s\S]*?<strong class="row-name">Rinder, Färsen<\/strong><span class="row-sub">Futter vorlegen · seit 40 h/);
 
   const troughs = renderTroughLevels(Array.from({ length: 8 }, (_, i) => ({ name: `Gruppe ${i}`, text: 'ca. 3.624,8 kg FM · leer ca. Mi., 19:16', empty: false })));
   // die ersten 5 sichtbar, alle weiteren aufklappbar

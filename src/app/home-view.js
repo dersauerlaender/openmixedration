@@ -50,9 +50,9 @@ function dueText(iso, nowMs) {
 }
 
 /**
- * Schnellzugriffe: eine Zeile je Gruppe mit Mischwagen, darunter Ballen nach Bedarf
+ * Schnellzugriffe: eine Zeile je Gruppe mit Mischwagen, darunter „Futter vorlegen“ mit einer Zeile je Gruppen-Kombination
  * @param {{groups:{id:string, name:string, rationName?:string, status:ReturnType<typeof import('../core/overview.js').groupFeedingStatus>}[],
- *   onDemand?: {names:string, sinceText:string}|null, nowMs:number}} info
+ *   onDemand?: {groupIds:string[], names:string, sinceText:string}[], nowMs:number}} info
  */
 export function renderQuickStart(info) {
   const rows = info.groups.map((g) => {
@@ -63,10 +63,8 @@ export function renderQuickStart(info) {
     return `<button class="quick-row ${due ? 'due' : ''}" data-action="open-setup" data-id="${esc(g.id)}">
       <span class="q-icon" aria-hidden="true">${MIXER_ICON}</span><span class="q-main"><strong class="row-name">${esc(g.name)}</strong><span class="row-sub">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
   }).join('');
-  const bales = info.onDemand
-    ? `<button class="quick-row" data-action="start-bales">
-      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong class="row-name">Futter vorlegen</strong><span class="row-sub">${esc(info.onDemand.names)} · ${esc(info.onDemand.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`
-    : '';
+  const bales = (info.onDemand ?? []).map((o) => `<button class="quick-row" data-action="start-bales" data-groups="${esc(o.groupIds.join(','))}">
+      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong class="row-name">${esc(o.names)}</strong><span class="row-sub">Futter vorlegen · ${esc(o.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`).join('');
   if (!rows && !bales) return '';
   return `<section class="card quick"><div class="mini-head"><h2>Füttern</h2><button class="link small" data-action="open-view" data-view="rations">Rationen ›</button></div>${rows}${bales}</section>`;
 }
