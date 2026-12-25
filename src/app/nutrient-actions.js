@@ -2,11 +2,12 @@
 // Abgleich); zugeordnete Werte stehen als Stammdatum am Futtermittel (Feld `nutrients`) und gelten damit auf allen Geräten.
 // Eigene Werte (Laborbericht, Lieferschein) sind Ereignisse `feed.analysed`, für ein Futtermittel oder eine Charge.
 
-import { analysesByFeed, batchLineage, categoryPath, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, nutrientsFromEntry, openBatches, parseFeedTable, percentToFraction, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
+import { analysesByFeed, batchLineage, categoryPath, cleanComponents, componentEntry, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, matchComponent, MINERAL_ENTRIES, nutrientsFromEntry, openBatches, parseLabelText, parseFeedTable, percentToFraction, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
 import { confirmDialog, voidReasonDialog } from './dialog.js';
+import { rememberMore } from './form.js';
 import { formatDate } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
-import { renderEntryList } from './nutrient-view.js';
+import { compositionResultHtml, renderEntryList } from './nutrient-view.js';
 import { currentStock, derived, goBack, goBackTimes, hasUnsavedInput, now, occurredOn, openView, openViews, recordEvent, reloadEvents, render, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 import { readFromZip } from './zip.js';
@@ -75,7 +76,7 @@ function batchOptions(feedId, keep) {
 export const feedNutrientsInfo = (v) => ({ effective: nutrientsOf(v.id, v.batchId), analyses: analyses().get(v.id) ?? [], batches: batchOptions(v.id, v.batchId), batchId: v.batchId });
 
 /** Angaben für das Formular @param {any} v */
-export const analysisFormInfo = (v) => ({ feed: state.master.feed[v.id], batches: batchOptions(v.id, v.draft.batchId), problems: v.problems, isNew: !v.eventId });
+export const analysisFormInfo = (v) => ({ feed: state.master.feed[v.id], batches: batchOptions(v.id, v.draft.batchId), problems: v.problems, isNew: !v.eventId, hasTable: feedTable() !== null });
 
 /** Neuer Eintrag eigener Werte; zugekauftes Futter mit hohem TS-Gehalt beginnt mit dem Lieferschein */
 export function openNewAnalysis() {
@@ -83,14 +84,14 @@ export function openNewAnalysis() {
   if (v?.kind !== 'nutrient-feed') return;
   const feed = /** @type {any} */ (state.master.feed[v.id]);
   const label = !feed.homeGrown && feed.dmFraction >= 0.8;
-  update(() => openView({ kind: 'nutrient-own', id: v.id, draft: { source: label ? 'label' : 'lab', date: todayLocal(), batchId: v.batchId ?? '', dmPercent: label ? Math.round(feed.dmFraction * 1000) / 10 : undefined, values: {}, note: '' }, problems: [] }));
+  update(() => openView({ kind: 'nutrient-own', id: v.id, draft: { source: label ? 'label' : 'lab', date: todayLocal(), batchId: v.batchId ?? '', dmPercent: label ? Math.round(feed.dmFraction * 1000) / 10 : undefined, values: {}, components: [], text: '', note: '' }, problems: [] }));
 }
 
 /** @param {string} eventId */
 export function openAnalysis(eventId) {
   const v = /** @type {any} */ (state.view);
   const a = v?.kind === 'nutrient-feed' ? analyses().get(v.id)?.find((x) => x.id === eventId)?.analysis : undefined;
-  if (a) update(() => openView({ kind: 'nutrient-own', id: v.id, eventId, draft: { source: a.source, date: a.date, batchId: a.batchId ?? '', dmPercent: a.dmFraction === undefined ? undefined : a.dmFraction * 100, values: inputFromAnalysis(a), note: a.note ?? '' }, problems: [] }));
+  if (a) update(() => openView({ kind: 'nutrient-own', id: v.id, eventId, draft: { source: a.source, date: a.date, batchId: a.batchId ?? '', dmPercent: a.dmFraction === undefined ? undefined : a.dmFraction * 100, values: inputFromAnalysis(a), components: structuredClone(a.components ?? []), text: '', note: a.note ?? '' }, problems: [] }));
 }
 
 /** @param {string|undefined} source */
@@ -101,6 +102,50 @@ export const setAnalysisSource = (source) => update(() => {
   if (source === 'label' && !Number.isFinite(v.draft.dmPercent)) v.draft.dmPercent = Math.round(state.master.feed[v.id].dmFraction * 1000) / 10;
 });
 
+/** Text vom Lieferschein in die Felder übernehmen; was nicht erkannt wird, bleibt, wie es ist */
+export const readLabelText = () => update(() => {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'nutrient-own') return;
+  const { values, components, date } = parseLabelText(v.draft.text ?? '');
+  const n = Object.keys(values).length;
+  if (!n && !components.length) { state.message = 'Im Text wurden keine Werte gefunden.'; window.scrollTo(0, 0); return; }
+  Object.assign(v.draft.values, values);
+  if (date && date <= todayLocal()) v.draft.date = date;
+  v.draft.text = '';
+  rememberMore('label-text', false);
+  const entries = feedTable()?.entries ?? [];
+  if (components.length) v.draft.components = components.map((c) => ({ ...c, entry: matchComponent(c.name, entries) }));
+  const open = v.draft.components.filter((/** @type {any} */ c) => !c.entry).length;
+  state.message = `Ausgelesen: ${n} ${n === 1 ? 'Wert' : 'Werte'} und ${components.length} ${components.length === 1 ? 'Bestandteil' : 'Bestandteile'}${components.length && open ? `, davon ${open} ohne Zuordnung` : ''}. Bitte prüfen.`;
+  window.scrollTo(0, 0);
+});
+
+/** Bestandteil zuordnen; ohne `index` kommt ein neuer dazu @param {number} [index] */
+export const pickComponent = (index) => update(() => {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind === 'nutrient-own') openView({ kind: 'nutrient-pick', id: v.id, q: '', component: { index, name: index === undefined ? '' : v.draft.components[index].name } });
+});
+
+/** Gewählten Eintrag (oder keinen) beim Bestandteil eintragen @param {string|undefined} entryId */
+export function setComponent(entryId) {
+  const v = /** @type {any} */ (state.view);
+  const form = openViews().at(-2);
+  if (v?.kind !== 'nutrient-pick' || !v.component || form?.kind !== 'nutrient-own') return;
+  const found = [...MINERAL_ENTRIES, ...(feedTable()?.entries ?? [])].find((e) => e.id === entryId);
+  const entry = found && componentEntry(found);
+  const { index } = v.component;
+  if (index !== undefined) form.draft.components[index].entry = entry;
+  else if (entry) form.draft.components.push({ percent: undefined, name: entry.name, entry });
+  goBack();
+}
+
+/** Ergebnis der Zusammensetzung beim Tippen nachführen */
+export function refreshComposition() {
+  const v = /** @type {any} */ (state.view);
+  const box = document.getElementById('composition-result');
+  if (box && v?.kind === 'nutrient-own') box.innerHTML = compositionResultHtml(v.draft);
+}
+
 let saving = false;
 
 export async function saveAnalysis() {
@@ -109,7 +154,7 @@ export async function saveAnalysis() {
   const d = v.draft;
   let dmFraction = Number.isFinite(d.dmPercent) ? NaN : undefined;
   try { if (dmFraction !== undefined) dmFraction = percentToFraction(d.dmPercent); } catch { /* ungültig: meldet validateFeedAnalysis */ }
-  const analysis = /** @type {import('../core/nutrients.js').FeedAnalysis} */ ({ feedId: v.id, batchId: d.batchId || undefined, source: d.source, date: d.date, dmFraction, values: valuesFromInput(d.source, d.values, dmFraction), note: d.note.trim() || undefined });
+  const analysis = /** @type {import('../core/nutrients.js').FeedAnalysis} */ ({ feedId: v.id, batchId: d.batchId || undefined, source: d.source, date: d.date, dmFraction, values: valuesFromInput(d.source, d.values, dmFraction), components: d.source === 'label' ? cleanComponents(d.components) : undefined, note: d.note.trim() || undefined });
   const problems = validateFeedAnalysis(analysis, { today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   saving = true;
@@ -147,10 +192,17 @@ export function openFeedNutrients(id, batchId) {
   update(() => openView({ kind: 'nutrient-feed', id, batchId: shown }));
 }
 
-/** Liste der Auswahl: ohne Suche erst die Vorschläge @param {{id:string, q:string}} v */
+/** Liste der Auswahl: ohne Suche erst die Vorschläge @param {{id:string, q:string, component?:{index?:number, name:string}}} v */
 export function entryListHtml(v) {
   const feed = state.master.feed[v.id];
-  const entries = feedTable()?.entries ?? [];
+  const all = feedTable()?.entries ?? [];
+  // Im Mischfutter steckt kaum Grobfutter: Kraftfutter und Nebenprodukte zuerst
+  const entries = v.component ? [...MINERAL_ENTRIES, ...all.filter((e) => e.values.passageRate !== 2.6), ...all.filter((e) => e.values.passageRate === 2.6)] : all;
+  if (v.component && !v.q.trim()) {
+    const match = v.component.name ? matchComponent(v.component.name, entries) : undefined;
+    const suggested = v.component.name ? suggestFeedTableEntries({ name: v.component.name, dmFraction: 0.88 }, '', entries) : [];
+    return renderEntryList({ suggested: [...entries.filter((e) => e.id === match?.id), ...suggested.filter((e) => e.id !== match?.id)], found: entries });
+  }
   if (v.q.trim()) return renderEntryList({ found: searchFeedTable(entries, v.q) });
   return renderEntryList({ suggested: suggestFeedTableEntries(feed, feed.categoryId ? categoryPath(feed.categoryId, state.master.feedCategory) : '', entries), found: entries });
 }

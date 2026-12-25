@@ -1,6 +1,8 @@
 // Nährstoffe eines Futtermittels oder einer Charge: eigene Werte (Laborbericht, Lieferschein oder Sackanhänger) gehen vor Richtwerten aus der
 // Futterwerttabelle; Lücken füllt die Tabelle, Energie und Eiweiß nach GfE 2023 rechnet die App, wenn sie im Bericht fehlen.
 
+import { degradationOf, mixValues } from './feedmix.js';
+
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {import('./feedtable.js').FeedValues} FeedValues */
 /** @typedef {import('./feedtable.js').FeedNutrients} FeedNutrients */
@@ -14,6 +16,7 @@
  * @property {string} date YYYY-MM-DD
  * @property {number} [dmFraction] TS-Gehalt laut Bericht; bei `label` der, mit dem umgerechnet wurde
  * @property {FeedValues} values
+ * @property {import('./feedmix.js').FeedComponent[]} [components] Zusammensetzung eines Mischfutters laut Lieferschein
  * @property {string} [note]
  */
 
@@ -70,7 +73,9 @@ export function validateFeedAnalysis(a, { today }) {
   if (problems.length && a.source === 'label') return problems;
   const v = a.values;
   const list = Object.entries(v);
-  if (!list.length) problems.push('Bitte mindestens einen Wert eintragen.');
+  if (!list.length && !a.components?.length) problems.push('Bitte mindestens einen Wert eintragen.');
+  if (a.components?.some((c) => !(c.percent > 0 && c.percent <= 100))) problems.push('Anteile müssen zwischen 0 und 100 % liegen.');
+  else if (a.components && mixValues(a.components).sum > 101) problems.push('Die Zusammensetzung ergibt mehr als 100 %.');
   if (list.some(([key, x]) => !Number.isFinite(x) || (x < 0 && !SIGNED.has(key)))) problems.push('Negative Werte gibt es nur bei RMD, RNB und DCAB.');
   const parts = (v.ash ?? 0) + (v.cp ?? 0) + (v.fat ?? 0) + (v.starch ?? 0) + (v.sugar ?? 0) + Math.max(v.andfom ?? 0, v.crudeFibre ?? 0);
   // Harnstoff hat rechnerisch mehr als 1000 g Rohprotein; etwas Spielraum wegen der Messunsicherheit
@@ -121,37 +126,42 @@ export function gfe2023Values(v) {
     out.ge = 0.0236 * cp + 0.0398 * fat + 0.0173 * starch + 0.016 * sugar + 0.0189 * rest;
     if (omd !== undefined) out.me = (out.ge * (omd - 3.3)) / 100 - ((0.7 + 0.014 * omd) * organic) / 1000 - 0.0037 * cp;
   }
-  const { degA: a, degB: b, degC: c, passageRate: k, siDUdp } = v;
-  if (omd !== undefined && a !== undefined && b !== undefined && c !== undefined && k !== undefined && c + k > 0) {
+  const { siDUdp } = v;
+  const degradation = degradationOf(v);
+  if (omd !== undefined && degradation !== undefined) {
     const microbial = ((organic * omd) / 100) * 0.15;
-    const degraded = (cp * (a + ((b * c) / (c + k)) * Math.exp((-k * (v.degLag ?? 0)) / 100))) / 100;
+    const degraded = (cp * degradation) / 100;
     out.rmd = (degraded - microbial) / 6.25;
     if (siDUdp !== undefined) out.sidP = microbial * 0.78 * 0.85 + ((cp - degraded) * siDUdp) / 100;
   }
   return out;
 }
 
+/** Woher ein Wert kommt: eigene Angabe, Tabelle, aus den Bestandteilen, nach GfE 2023 gerechnet @typedef {'own'|'table'|'mix'|'calculated'} Origin */
+
 /** Eigene Angaben, nach denen sich Energie und Eiweiß ändern */
 const NUTRIENT_INPUTS = /** @type {const} */ (['ash', 'cp', 'fat', 'starch', 'sugar', 'omd']);
 
 /**
  * Geltende Nährstoffe: Werte der Charge, sonst die neuesten allgemeinen eigenen Werte; Lücken aus der Tabelle. Fehlen Energie und Eiweiß nach GfE 2023 im
- * Bericht, werden sie aus den eigenen Nährstoffen gerechnet, statt den Tabellenwert für ein anderes Futter zu nehmen.
+ * Bericht, werden sie aus den eigenen Nährstoffen gerechnet, statt den Tabellenwert für ein anderes Futter zu nehmen. Bei Mischfutter mit Zusammensetzung
+ * füllen die Bestandteile die Lücken, nicht der Tabelleneintrag.
  * @param {FeedNutrients|undefined} table Richtwert am Futtermittel
  * @param {{id:string, analysis:FeedAnalysis}[]|undefined} analyses eigene Werte des Futtermittels, neueste zuerst
  * @param {string[]} [batchIds] Charge und die Chargen, aus denen sie umgelagert wurde
- * @returns {{values:FeedValues, origin:Partial<Record<FeedValueKey, 'own'|'table'|'calculated'>>, own?:{id:string, analysis:FeedAnalysis}, table?:FeedNutrients}|undefined}
+ * @returns {{values:FeedValues, origin:Partial<Record<FeedValueKey, Origin>>, own?:{id:string, analysis:FeedAnalysis}, table?:FeedNutrients, mix?:ReturnType<typeof mixValues>}|undefined}
  */
 export function effectiveNutrients(table, analyses, batchIds = []) {
   let own;
   for (const id of batchIds) own ??= analyses?.find((x) => x.analysis.batchId === id);
   own ??= analyses?.find((x) => !x.analysis.batchId);
   if (!own && !table) return undefined;
+  const mix = own?.analysis.components ? mixValues(own.analysis.components) : undefined;
   /** @type {FeedValues} */
-  const values = { ...table?.values, ...own?.analysis.values };
-  /** @type {Partial<Record<FeedValueKey, 'own'|'table'|'calculated'>>} */
+  const values = { ...(mix?.values ?? table?.values), ...own?.analysis.values };
+  /** @type {Partial<Record<FeedValueKey, Origin>>} */
   const origin = {};
-  for (const key of /** @type {FeedValueKey[]} */ (Object.keys(values))) origin[key] = own && own.analysis.values[key] !== undefined ? 'own' : 'table';
+  for (const key of /** @type {FeedValueKey[]} */ (Object.keys(values))) origin[key] = own && own.analysis.values[key] !== undefined ? 'own' : mix?.values ? 'mix' : 'table';
   if (own) {
     const mine = own.analysis.values;
     /** @param {FeedValueKey} key @param {number|undefined} x */
@@ -159,7 +169,7 @@ export function effectiveNutrients(table, analyses, batchIds = []) {
     if (NUTRIENT_INPUTS.some((k) => mine[k] !== undefined)) for (const [key, x] of Object.entries(gfe2023Values(values))) put(/** @type {FeedValueKey} */ (key), x);
     if ([mine.na, mine.k, mine.cl, mine.s].some((x) => x !== undefined)) put('dcab', dcabOf(values));
   }
-  return { values, origin, own, table };
+  return { values, origin, own, table, mix };
 }
 
 /** Charge und ihre Herkunft bei Umlagerung @param {string} batchId @param {Record<string, {movedFrom?:string}>} batches */

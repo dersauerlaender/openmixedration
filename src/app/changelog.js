@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.129.0', date: '2026-12-25', items: [
+    'Nährstoffe für Mischfutter: Trag beim Lieferschein die Zusammensetzung mit ein, dann rechnet die App Energie (ME) und dünndarmverdauliches Protein (sidP), die dort meist fehlen. Dafür muss die Futterwerttabelle eingelesen sein.',
+    'Weniger tippen: Den Text vom Lieferschein kannst du einfügen und „Auslesen“ antippen. Die App findet Gehalte, Zusammensetzung und Datum und ordnet bekannte Bestandteile zu. Bitte danach prüfen.',
+    'Zur Kontrolle stehen gerechnete Werte und Lieferschein nebeneinander. Weichen sie stark ab, passt meist eine Zuordnung nicht.',
+  ] },
   { version: '0.128.0', date: '2026-12-25', items: [
     'Nährstoffe: Du kannst jetzt eigene Werte eintragen, aus dem Laborbericht oder vom Lieferschein. Beim Lieferschein trägst du die Prozentwerte so ein, wie sie dort stehen, die App rechnet auf Trockenmasse um.',
     'Eigene Werte gelten für alle Chargen oder nur für eine. An der Charge im Lager steht jetzt auch eine Zeile „Nährstoffe“.',

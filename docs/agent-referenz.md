@@ -25,6 +25,7 @@ Releases.
 | Zuschlag nach Resten anpassen (Restfutter-Regelung) | `adjustAllowance`, Grenzwerte `refusalControl` |
 | Nährstoffe / Futterwerte | `nutrients` / `FeedValues` |
 | Eigene Werte (Labor, Lieferschein) | `FeedAnalysis`, Ereignis `feed.analysed` |
+| Bestandteil eines Mischfutters | `FeedComponent` (`feedmix.js`) |
 | Futterwerttabelle | `feedTable`, Eintrag `FeedTableEntry` |
 | Trockenmasse (TM) | `dryMatter` / `dmKg` |
 | Frischmasse (FM) | `freshMatter` / `fmKg` |

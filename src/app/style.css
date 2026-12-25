@@ -279,6 +279,10 @@ body.loading .badge { display: none; }
 .value-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); }
 .form .value-row .with-unit { flex: none; }
 .form .value-row .with-unit input { width: 110px; text-align: right; }
+.form .components .with-unit input { width: 76px; }
+.components .unit { width: 18px; }
+.value-row .component { font-size: 15px; line-height: 1.3; hyphens: auto; text-align: left; color: inherit; min-height: 44px; min-width: 0; overflow-wrap: anywhere; text-decoration: none; }
+.form textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; }
 .value-row .unit { width: 34px; color: var(--muted); font-size: 14px; }
 #nutrient-list .list-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .list.archived { opacity: 0.6; }

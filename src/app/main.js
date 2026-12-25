@@ -68,7 +68,7 @@ import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.j
 import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { clockHintHtml, dismissClockHint, openClockChange, saveClockChange, setClockChange, stepClockDays } from './clock-actions.js';
 import { renderClockCard, renderClockSettings } from './clock-view.js';
-import { analysisFormInfo, currentNutrientsOf, entryListHtml, feedNutrientsInfo, feedsWithNutrients, feedTable, loadFeedTable, nutrientsOf, openAnalysis, openFeedNutrients, openNewAnalysis, removeFeedNutrients, saveAnalysis, saveFeedNutrients, setAnalysisSource, voidAnalysis } from './nutrient-actions.js';
+import { pickComponent, readLabelText, refreshComposition, setComponent, analysisFormInfo, currentNutrientsOf, entryListHtml, feedNutrientsInfo, feedsWithNutrients, feedTable, loadFeedTable, nutrientsOf, openAnalysis, openFeedNutrients, openNewAnalysis, removeFeedNutrients, saveAnalysis, saveFeedNutrients, setAnalysisSource, voidAnalysis } from './nutrient-actions.js';
 import { renderAnalysisForm, renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderNutrientRow, renderNutrients, renderTableHelp } from './nutrient-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
@@ -485,7 +485,12 @@ function handle(el) {
     case 'nutrient-own-void': return voidAnalysis();
     case 'nutrient-source': return setAnalysisSource(el.dataset.value);
     case 'nutrient-pick': return update(() => openView({ kind: 'nutrient-pick', id: el.dataset.id ?? '', q: '' }));
-    case 'nutrient-entry': return update(() => { const v = state.view; if (v?.kind === 'nutrient-pick') openView({ kind: 'nutrient-entry', id: v.id, entryId: el.dataset.id ?? '' }); });
+    case 'label-read': return readLabelText();
+    case 'component-add': return pickComponent();
+    case 'component-pick': return pickComponent(Number(el.dataset.index));
+    case 'component-none': return setComponent(undefined);
+    case 'nutrient-entry': if (state.view?.kind === 'nutrient-pick' && state.view.component) return setComponent(el.dataset.id);
+      return update(() => { const v = state.view; if (v?.kind === 'nutrient-pick') openView({ kind: 'nutrient-entry', id: v.id, entryId: el.dataset.id ?? '' }); });
     case 'nutrient-save': return saveFeedNutrients();
     case 'nutrient-remove': return removeFeedNutrients();
     case 'new-group': return update(() => openView({ kind: 'group', draft: {}, problems: [] }));
@@ -1024,6 +1029,7 @@ app.addEventListener('input', (ev) => {
   liveTimer = setTimeout(() => {
     if (state.view !== v) return;
     if (v.kind === 'manual') refreshManual(v.draft);
+    if (v.kind === 'nutrient-own') refreshComposition();
     if (v.kind === 'dm') {
       const box = document.getElementById('dm-result');
       if (box) box.innerHTML = v.draft.target === 'mix' ? dmResultText(draftDm(v.draft), computedMixDm(v.draft.feedingId), true) : dmResultText(draftDm(v.draft), state.master.feed[v.draft.feedId]?.dmFraction);
@@ -1227,7 +1233,8 @@ function renderView() {
     if (table === undefined) return '<p class="muted">Lädt …</p>';
     const entry = v.kind === 'nutrient-entry' ? table?.entries.find((e) => e.id === v.entryId) : undefined;
     if (entry) return renderEntryPreview(state.master.feed[v.id], entry);
-    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(state.master.feed[v.id], v.q, entryListHtml(v)) : renderTableHelp();
+    const component = v.kind === 'nutrient-pick' ? v.component : undefined;
+    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || 'Neuer Bestandteil' : state.master.feed[v.id].name, v.q, entryListHtml(v), !!component) : renderTableHelp();
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {

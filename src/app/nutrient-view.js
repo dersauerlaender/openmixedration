@@ -1,6 +1,6 @@
 // Nährstoffe je Futtermittel und Futterwerttabelle. Nur Darstellung.
 
-import { activeEntities, analysisKeys, DLG_TABLE_NAME } from '../core/index.js';
+import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, valuesFromInput } from '../core/index.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 import { formatDate, formatPercent } from './format.js';
 import { esc } from './home.js';
@@ -34,7 +34,7 @@ const PROTEIN = /** @type {Row[]} */ ([
 /** @typedef {ReturnType<typeof import('../core/nutrients.js').effectiveNutrients>} Effective */
 /** @typedef {import('../core/nutrients.js').FeedAnalysis} FeedAnalysis */
 
-const ORIGIN = { table: 'Tabelle', calculated: 'berechnet' };
+const ORIGIN = { table: 'Tabelle', calculated: 'berechnet', mix: 'Zusammensetzung' };
 /** Zeilen; mit `origin` steht dabei, was nicht aus den eigenen Werten kommt @param {Row[]} list @param {FeedValues} v @param {Record<string, string|undefined>} [origin] */
 const rows = (list, v, origin) => `<table class="summary compact"><tbody>${list.map(([label, key, unit, digits]) => {
   const from = ORIGIN[/** @type {keyof typeof ORIGIN} */ (origin?.[key] ?? '')];
@@ -105,14 +105,15 @@ export function renderFeedNutrients(feed, { effective: e, analyses, batches, bat
   const own = e?.own?.analysis;
   const table = /** @type {FeedNutrients|undefined} */ (feed.nutrients);
   const head = !e ? '<p class="muted">Noch keine Werte.</p>'
-    : own ? `<p class="small">${esc(analysisTitle(own))}${own.batchId || batchId ? ` <span class="muted">· ${esc(label(own.batchId))}</span>` : ''}${own.note ? `<br><span class="muted">${esc(own.note)}</span>` : ''}${table ? `<br><span class="muted">Lücken aus der Tabelle: ${esc(entryTitle(table))}</span>` : ''}</p>`
+    : own ? `<p class="small">${esc(analysisTitle(own))}${own.batchId || batchId ? ` <span class="muted">· ${esc(label(own.batchId))}</span>` : ''}${own.note ? `<br><span class="muted">${esc(own.note)}</span>` : ''}${e.mix?.values ? '<br><span class="muted">Lücken aus der Zusammensetzung gerechnet</span>' : table ? `<br><span class="muted">Lücken aus der Tabelle: ${esc(entryTitle(table))}</span>` : ''}</p>`
       : `<p class="small">${esc(entryTitle(/** @type {FeedNutrients} */ (table)))}<br><span class="muted">Richtwert aus: ${esc(table?.table ?? '')}</span></p>`;
   const list = analyses.map(({ id, analysis }) => `<button class="list-row" data-action="nutrient-own-edit" data-id="${esc(id)}"><span>${esc(analysisTitle(analysis))}<br><span class="muted small">${esc(label(analysis.batchId))}</span></span><span class="num">${energyText(analysis.values)} ›</span></button>`).join('');
   return `<section class="card"><h2>${esc(feed.name)}</h2>
       ${batches.length ? `<label class="input"><span class="label">Werte für</span><select data-nutrient-batch><option value="">alle Chargen</option>${batches.map((b) => `<option value="${esc(b.id)}" ${b.id === batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
       ${head}
       ${e ? renderFeedValues(e.values, own ? e.origin : undefined) : ''}
-      ${own && !table ? '<p class="muted small help-text">Ordne zusätzlich einen Eintrag aus der Tabelle zu, wenn einer passt. Damit füllt die App Lücken und rechnet dünndarmverdauliches Protein (sidP) und RMD.</p>' : ''}
+      ${own?.components ? moreFields(renderComposition(own.components, own.values), { title: 'Zusammensetzung', key: 'nutrient-composition' }) : ''}
+      ${own && !table && !e?.mix?.values ? '<p class="muted small help-text">Bei Mischfutter: Trage beim Lieferschein auch die Zusammensetzung ein. Sonst ordne zusätzlich einen Eintrag aus der Tabelle zu, wenn einer passt. Damit füllt die App Lücken und rechnet dünndarmverdauliches Protein (sidP) und RMD.</p>' : ''}
       ${pageActions({
     main: [{ label: 'Eigene Werte eintragen', action: 'nutrient-own' }, { label: table ? 'Anderen Eintrag wählen' : 'Aus der Tabelle wählen', action: 'nutrient-pick', data: { id: feed.id } }],
     more: table ? [{ label: 'Tabelleneintrag entfernen', action: 'nutrient-remove', danger: true }] : [],
@@ -122,6 +123,47 @@ export function renderFeedNutrients(feed, { effective: e, analyses, batches, bat
 }
 
 const FIELD = Object.fromEntries([...MAIN, ...OLD, ...MINERALS].map(([label, key, unit]) => [key, { label, unit }]));
+/** @typedef {import('../core/feedmix.js').FeedComponent} FeedComponent */
+
+/** Rechnung und Lieferschein nebeneinander, je kg TM @param {FeedValues} mix @param {FeedValues} declared */
+const compareRows = (mix, declared) => MAIN.concat(MINERALS).filter(([, key]) => ['cp', 'fat', 'ash', 'ca', 'p', 'na', 'mg'].includes(key) && mix[key] !== undefined && declared[key] !== undefined)
+  .map(([label, key, unit, digits]) => `<tr><td>${label}</td><td class="num">${num(mix[key], digits)} ${unit}</td><td class="num">${num(declared[key], digits)} ${unit}</td></tr>`).join('');
+
+/** Bestandteile mit Zuordnung und Vergleich mit den Angaben vom Lieferschein @param {FeedComponent[]} components @param {FeedValues} declared */
+function renderComposition(components, declared) {
+  const list = components.map((c) => `<tr><td>${esc(c.entry?.name ?? c.name)}${c.entry ? '' : ' <span class="muted">· ohne Werte</span>'}</td><td class="num">${num(c.percent, 1)} %</td></tr>`).join('');
+  return `<table class="summary compact"><tbody>${list}</tbody></table>${renderMixResult(components, declared)}`;
+}
+
+/** Ergebnis der Zusammensetzung, im Formular schon beim Tippen @param {FeedComponent[]} components @param {FeedValues} declared je kg TM */
+function renderMixResult(components, declared) {
+  const m = mixValues(components);
+  const sum = `<p class="small">Zusammen ${num(m.sum, 1)} %${m.sum - m.known > 0.05 ? `, davon ${num(m.sum - m.known, 1)} % ohne Werte` : ''}.</p>`;
+  if (!m.values) return `${sum}<p class="muted small">Gerechnet wird, sobald für mindestens ${MIN_KNOWN_PERCENT} % Werte bekannt sind.</p>`;
+  const compare = compareRows(m.values, declared);
+  return `${sum}<p class="small">Gerechnet: <strong>${num(m.values.me, 1)} MJ ME</strong>, ${num(m.values.sidP, 0)} g sidP je kg TM.</p>
+    ${compare ? `<table class="summary compact"><thead><tr><th>je kg TM</th><th class="num">gerechnet</th><th class="num">Lieferschein</th></tr></thead><tbody>${compare}</tbody></table>
+    <p class="muted small help-text">Es gelten die Werte vom Lieferschein; ME und sidP rechnet die App damit neu. Weichen die Spalten stark ab, stimmt wahrscheinlich eine Zuordnung nicht.</p>` : ''}`;
+}
+
+/** Ergebnis zum Entwurf @param {any} d */
+export const compositionResultHtml = (d) => {
+  const components = cleanComponents(d.components);
+  return components ? renderMixResult(components, Number(d.dmPercent) > 0 ? valuesFromInput('label', d.values, d.dmPercent / 100) : {}) : '';
+};
+
+/** Abschnitt „Zusammensetzung“ im Formular @param {any} d @param {boolean} hasTable */
+function renderCompositionFields(d, hasTable) {
+  const rowsHtml = (d.components ?? []).map((/** @type {any} */ c, /** @type {number} */ i) => `<div class="value-row"><button class="link component" data-action="component-pick" data-index="${i}">${esc(c.entry?.name ?? c.name)}${c.entry ? (c.name && !lowerIncludes(c.entry.name, c.name) ? `<br><span class="muted small">${esc(c.name)}</span>` : '') : '<br><span class="muted small">ohne Werte, antippen zum Zuordnen</span>'}</button>
+        <span class="with-unit"><input data-bind="components.${i}.percent" data-type="number" type="text" inputmode="decimal" value="${inputText(c.percent)}" placeholder="–" aria-label="Anteil ${esc(c.entry?.name ?? c.name)}"> <span class="unit">%</span></span></div>`).join('');
+  return `<h3>Zusammensetzung (für Mischfutter)</h3>
+        <div class="components">${rowsHtml}</div>
+        <button class="secondary" data-action="component-add">＋ Bestandteil</button>
+        ${hasTable ? '' : '<p class="muted small">Zum Zuordnen muss auf diesem Gerät die Futterwerttabelle eingelesen sein (Stammdaten → Nährstoffe).</p>'}
+        <div id="composition-result">${compositionResultHtml(d)}</div>
+        <p class="muted small help-text">Mit der Zusammensetzung rechnet die App Energie (ME) und dünndarmverdauliches Protein (sidP), die auf dem Lieferschein meist fehlen. Einen Bestandteil entfernst du, indem du den Anteil leerst.</p>`;
+}
+
 /** Kürzer als in der Anzeige, wie es im Bericht steht @type {Record<string, string>} */
 const FORM_LABEL = { me: 'ME (GfE 2023)', sidP: 'sidP', rmd: 'RMD', omd: 'OMD', nxp: 'nXP', rnb: 'RNB' };
 const GROUPS = /** @type {[string, string[], boolean][]} */ ([
@@ -135,8 +177,8 @@ const inputText = (/** @type {number|undefined} */ x) => (typeof x === 'number' 
 
 /**
  * Eigene Werte eintragen: Laborbericht oder Lieferschein
- * @param {any} d Entwurf {source, date, batchId, dmPercent, values, note}
- * @param {{feed:any, batches:{id:string, label:string}[], problems:string[], isNew:boolean}} info
+ * @param {any} d Entwurf {source, date, batchId, dmPercent, values, components, text, note}
+ * @param {{feed:any, batches:{id:string, label:string}[], problems:string[], isNew:boolean, hasTable?:boolean}} info
  */
 export function renderAnalysisForm(d, info) {
   const keys = /** @type {readonly string[]} */ (analysisKeys(d.source));
@@ -161,8 +203,12 @@ export function renderAnalysisForm(d, info) {
           <label class="input"><span class="label">TS-Gehalt${label ? '' : ' (optional)'}</span><span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${inputText(d.dmPercent)}" placeholder="–"> %</span></label>
         </div>
         ${info.batches.length ? `<label class="input"><span class="label">Gilt für</span><select data-bind="batchId"><option value="">alle Chargen</option>${info.batches.map((b) => `<option value="${esc(b.id)}" ${b.id === d.batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
+        ${label ? moreFields(`<label class="input"><span class="label">Text vom Lieferschein</span><textarea data-bind="text" rows="5" placeholder="Hier einfügen">${esc(d.text ?? '')}</textarea></label>
+        <button class="secondary" data-action="label-read">Auslesen</button>
+        <p class="muted small help-text">Im PDF den Text markieren und kopieren, vom Papier zum Beispiel mit Google Lens. Die App sucht Gehalte und Zusammensetzung heraus, der Rest wird nicht gespeichert.</p>`, { title: 'Text einfügen statt tippen', key: 'label-text' }) : ''}
         <p class="muted small">${label ? 'Werte so eintragen, wie sie auf dem Lieferschein stehen. Die App rechnet mit dem TS-Gehalt auf Trockenmasse um. Spurenelemente fehlen hier, weil dort nur die Zusätze stehen.' : 'Nimm die Spalte „pro kg TS“. Was nicht im Bericht steht, bleibt leer.'}</p>
         ${groups}
+        ${label ? renderCompositionFields(d, info.hasTable !== false) : ''}
         ${label ? '' : '<p class="muted small help-text">Manche Berichte nennen zwei ME-Werte: Hier gehört der nach GfE 2023 hin. Fehlen ME, sidP oder RMD, rechnet die App sie, wenn die anderen Werte reichen.</p>'}
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(d.note ?? '')}" placeholder="z. B. Berichtsnummer, Partie"></label>
       </div>
@@ -171,10 +217,11 @@ export function renderAnalysisForm(d, info) {
     </section>`;
 }
 
-/** Eintrag für ein Futtermittel suchen @param {any} feed @param {string} q @param {string} listHtml */
-export const renderEntryPicker = (feed, q, listHtml) => `<section class="card"><h2>${esc(feed.name)}</h2>
-      <p class="muted small">Welcher Eintrag passt am besten? Mischfutter und Mineralfutter stehen nicht in der Tabelle.</p>
-      <label class="input"><span class="label">Suchen</span><input type="search" data-nutrient-search value="${esc(q)}" placeholder="z. B. Grassilage 2. Schnitt" autocomplete="off"></label>
+/** Eintrag für ein Futtermittel oder einen Bestandteil suchen @param {string} title @param {string} q @param {string} listHtml @param {boolean} [component] */
+export const renderEntryPicker = (title, q, listHtml, component = false) => `<section class="card"><h2>${esc(title)}</h2>
+      <p class="muted small">Welcher Eintrag passt am besten? ${component ? 'Gibt es keinen, bleibt der Bestandteil ohne Werte.' : 'Mischfutter steht nicht in der Tabelle, dafür gibt es „Eigene Werte eintragen“ mit der Zusammensetzung.'}</p>
+      ${component ? '<p><button class="secondary" data-action="component-none">Ohne Werte lassen</button></p>' : ''}
+      <label class="input"><span class="label">Suchen</span><input type="search" data-nutrient-search value="${esc(q)}" placeholder="z. B. ${component ? 'Weizenkleie' : 'Grassilage 2. Schnitt'}" autocomplete="off"></label>
       <div id="nutrient-list">${listHtml}</div>
     </section>`;
 

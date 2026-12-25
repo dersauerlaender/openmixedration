@@ -83,7 +83,7 @@ export function setWorking(r, f) {
  *   | {kind:'nutrients'}
  *   | {kind:'nutrient-feed', id:string, batchId?:string}
  *   | {kind:'nutrient-own', id:string, eventId?:string, draft:any, problems:string[]}
- *   | {kind:'nutrient-pick', id:string, q:string}
+ *   | {kind:'nutrient-pick', id:string, q:string, component?:{index?:number, name:string}}
  *   | {kind:'nutrient-entry', id:string, entryId:string}
  *   | {kind:'groups'}
  *   | {kind:'group', id?:string, draft:any, problems:string[]}

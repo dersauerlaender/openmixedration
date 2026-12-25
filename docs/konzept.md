@@ -164,7 +164,14 @@ neueste Eintrag der Charge, sonst der neueste allgemeine. Eigene Werte gehen vor
 GfE 2023 aus den eigenen Nährstoffen, soweit die Angaben reichen; Abbauwerte und Verdaulichkeit des UDP kommen dann aus der Tabelle. An jedem Wert steht, ob er aus der
 Tabelle kommt oder berechnet ist. NEL, nXP und RNB (GfE 2001) werden nur gezeigt, wenn sie im Bericht stehen. Spurenelemente vom Lieferschein werden nicht erfasst, weil dort
 nur die Zusätze stehen. Ändern legt einen neuen Eintrag an und storniert den alten.
-Noch offen: Mischfutter aus der Zusammensetzung rechnen, Nährstoffe der Ration, Schätzung der Milchleistung.
+
+**Mischfutter aus der Zusammensetzung** (Stand 25.12.2026): Lieferscheine nennen meist nur Rohnährstoffe und NEL. Wird die Zusammensetzung in % mit erfasst und jedem
+Bestandteil ein Tabelleneintrag zugeordnet, mittelt die App die Werte nach Trockenmasse; Verdaulichkeiten zählen nach ihrer Bezugsmenge (organische Masse, Faser, Rohprotein,
+UDP). Futterkalk, Viehsalz, Magnesiumoxid und Natriumbicarbonat rechnet sie nach der chemischen Formel. Gerechnet wird ab 90 % bekannten Anteilen, der Rest zählt wie das Mittel
+der übrigen. Angaben vom Lieferschein gehen vor; ME, sidP und RMD werden mit ihnen neu gerechnet. Der Eintrag speichert die Werte der Bestandteile mit und gilt so auch auf
+Geräten ohne Tabelle. Text vom Lieferschein lässt sich einfügen und auslesen (Gehalte, Zusammensetzung, Datum); der Text selbst wird nicht gespeichert.
+
+Noch offen: Nährstoffe der Ration, Schätzung der Milchleistung.
 
 ## Fütterungsablauf
 
