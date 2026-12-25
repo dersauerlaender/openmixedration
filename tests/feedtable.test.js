@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { DLG_TABLE_NAME, masterDataChange, nutrientsFromEntry, parseFeedTable, projectMasterData, searchFeedTable, sodiumMagnesiumSwapped, suggestFeedTableEntries } from '../src/core/index.js';
+import { DLG_TABLE_NAME, effectiveNutrients, masterDataChange, nutrientsFromEntry, parseFeedTable, projectMasterData, searchFeedTable, sodiumMagnesiumSwapped, suggestFeedTableEntries } from '../src/core/index.js';
 import { readFromZip } from '../src/app/zip.js';
 import { renderEntryList, renderFeedNutrients, renderNutrients } from '../src/app/nutrient-view.js';
 
@@ -151,12 +151,13 @@ test('ZIP: richtige Datei gepackt und ungepackt, keine passende, beschädigt', a
 test('Ansichten: Namen maskiert, fehlende Werte als „–“, Anleitung ohne Tabelle', () => {
   const [e] = parse([row('1', 'A <b>', 'siliert', { SE: null })]).entries;
   assert.ok(renderEntryList({ found: [e] }).includes('A &lt;b&gt; (siliert)'));
-  const html = renderFeedNutrients({ id: 'f', name: '<i>', nutrients: nutrientsFromEntry(e) });
+  const html = renderFeedNutrients({ id: 'f', name: '<i>', nutrients: nutrientsFromEntry(e) }, { effective: effectiveNutrients(nutrientsFromEntry(e), []), analyses: [], batches: [] });
   assert.ok(!html.includes('<i>') && html.includes('9,9 MJ'));
   assert.match(html, /Selen<\/td><td class="num">–</);
   const master = { feed: { f: { id: 'f', name: 'Gras' }, g: { id: 'g', name: 'Mais', nutrients: nutrientsFromEntry(e) } } };
-  const empty = renderNutrients({ table: null, master, usedIds: new Set(['f']) });
+  const effectiveOf = (/** @type {string} */ id) => effectiveNutrients(/** @type {any} */ (master.feed)[id].nutrients, []);
+  const empty = renderNutrients({ table: null, master, usedIds: new Set(['f']), effectiveOf });
   assert.match(empty, /ZIP auswählen/);
   assert.ok(empty.indexOf('In Rationen') < empty.indexOf('Weitere'));
-  assert.match(renderNutrients({ table: { readAt: '2026-12-25T10:00:00Z', entries: [e] }, master, usedIds: new Set() }), /1 Einträge, eingelesen am 25\.12\.26/);
+  assert.match(renderNutrients({ table: { readAt: '2026-12-25T10:00:00Z', entries: [e] }, master, usedIds: new Set(), effectiveOf }), /1 Einträge, eingelesen am 25\.12\.26/);
 });

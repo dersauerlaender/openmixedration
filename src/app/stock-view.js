@@ -364,7 +364,7 @@ function batchActions(b) {
   };
 }
 
-/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'date', priceBasis?: 'fm'|'dm', problems?: string[], bales?: any, moveTo?: string, storages?: {id:string, name:string}[]}} ui */
+/** @param {any} b BatchStock @param {MasterData} master @param {{mode?: 'inventory'|'price'|'move'|'date', priceBasis?: 'fm'|'dm', problems?: string[], bales?: any, moveTo?: string, storages?: {id:string, name:string}[], nutrientRow?: string}} ui */
 export function renderBatchDetail(b, master, ui) {
   const st = master.storage[b.storageId];
   const bp = batchPrices(b, master.feed[b.feedId]);
@@ -425,6 +425,7 @@ export function renderBatchDetail(b, master, ui) {
       </table>
       ${inventory}${price}${dateForm}${move}
       ${ui.problems?.length ? `<div class="message">${ui.problems.map(esc).join('<br>')}</div>` : ''}
+      ${ui.mode ? '' : ui.nutrientRow ?? ''}
       ${ui.mode ? '' : pageActions(batchActions(b))}
     </section>`;
 }

@@ -7,6 +7,7 @@ import { localDate } from './stock.js';
 
 /** @param {string} type @returns {JournalCategory} */
 function categoryOf(type) {
+  if (type === 'feed.analysed') return 'masterData';
   if (type.startsWith('feeding.') || type.startsWith('wagon.')) return 'feeding';
   if (/^(batch\.|discard\.|inventory\.|bales\.|supplement\.|silo\.|feed\.)/.test(type)) return 'stock';
   if (type.startsWith('dm.') || type === 'mix.dmMeasured') return 'dm';

@@ -1,11 +1,13 @@
 // Nährstoffe: Futterwerttabelle einlesen und Futtermitteln einen Eintrag zuordnen. Die Tabelle bleibt auf diesem Gerät (nicht in Sicherung und
 // Abgleich); zugeordnete Werte stehen als Stammdatum am Futtermittel (Feld `nutrients`) und gelten damit auf allen Geräten.
+// Eigene Werte (Laborbericht, Lieferschein) sind Ereignisse `feed.analysed`, für ein Futtermittel oder eine Charge.
 
-import { categoryPath, nutrientsFromEntry, parseFeedTable, searchFeedTable, suggestFeedTableEntries } from '../core/index.js';
-import { confirmDialog } from './dialog.js';
+import { analysesByFeed, batchLineage, categoryPath, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, nutrientsFromEntry, openBatches, parseFeedTable, percentToFraction, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
+import { confirmDialog, voidReasonDialog } from './dialog.js';
+import { formatDate } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { renderEntryList } from './nutrient-view.js';
-import { goBackTimes, hasUnsavedInput, now, openView, openViews, reloadEvents, render, state, update } from './runtime.js';
+import { currentStock, derived, goBack, goBackTimes, hasUnsavedInput, now, occurredOn, openView, openViews, recordEvent, reloadEvents, render, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 import { readFromZip } from './zip.js';
 
@@ -49,12 +51,100 @@ export async function loadFeedTable(file) {
   }
 }
 
-/** Nährstoffe eines Futtermittels: vorhandene Werte zeigen, sonst gleich zur Auswahl @param {string} id */
-export function openFeedNutrients(id) {
+/** Eigene Werte je Futtermittel, neueste zuerst */
+const analyses = () => derived('feedAnalyses', '', () => analysesByFeed(state.events));
+
+/** Geltende Nährstoffe eines Futtermittels oder einer Charge @param {string} feedId @param {string} [batchId] */
+export const nutrientsOf = (feedId, batchId) => effectiveNutrients(/** @type {any} */ (state.master.feed[feedId])?.nutrients, analyses().get(feedId), batchId ? batchLineage(batchId, currentStock().batches) : []);
+
+/** Nährstoffe der Charge, von der als Nächstes gefüttert wird, sonst die allgemeinen (für Listen) @param {string} feedId */
+export const currentNutrientsOf = (feedId) => nutrientsOf(feedId, openBatches(currentStock(), feedId)[0]?.id);
+
+/** Futtermittel mit Tabelleneintrag oder eigenen Werten */
+export const feedsWithNutrients = () => Object.values(state.master.feed).filter((f) => !(/** @type {any} */ (f).archived) && currentNutrientsOf(f.id)).length;
+
+/** Chargen zur Auswahl: mit Bestand und die, für die es eigene Werte gibt, neueste zuerst @param {string} feedId @param {string} [keep] */
+function batchOptions(feedId, keep) {
+  const known = new Set([keep, ...(analyses().get(feedId) ?? []).map((x) => x.analysis.batchId)]);
+  return Object.values(currentStock().batches).filter((b) => b.feedId === feedId && (!b.empty || known.has(b.id)))
+    .sort((a, b) => (a.storedAt < b.storedAt ? 1 : -1))
+    .map((b) => ({ id: b.id, label: `eingelagert ${formatDate(b.storedAt)}${state.master.storage[b.storageId] ? `, ${state.master.storage[b.storageId].name}` : ''}` }));
+}
+
+/** Angaben für die Seite eines Futtermittels @param {{id:string, batchId?:string}} v */
+export const feedNutrientsInfo = (v) => ({ effective: nutrientsOf(v.id, v.batchId), analyses: analyses().get(v.id) ?? [], batches: batchOptions(v.id, v.batchId), batchId: v.batchId });
+
+/** Angaben für das Formular @param {any} v */
+export const analysisFormInfo = (v) => ({ feed: state.master.feed[v.id], batches: batchOptions(v.id, v.draft.batchId), problems: v.problems, isNew: !v.eventId });
+
+/** Neuer Eintrag eigener Werte; zugekauftes Futter mit hohem TS-Gehalt beginnt mit dem Lieferschein */
+export function openNewAnalysis() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'nutrient-feed') return;
+  const feed = /** @type {any} */ (state.master.feed[v.id]);
+  const label = !feed.homeGrown && feed.dmFraction >= 0.8;
+  update(() => openView({ kind: 'nutrient-own', id: v.id, draft: { source: label ? 'label' : 'lab', date: todayLocal(), batchId: v.batchId ?? '', dmPercent: label ? Math.round(feed.dmFraction * 1000) / 10 : undefined, values: {}, note: '' }, problems: [] }));
+}
+
+/** @param {string} eventId */
+export function openAnalysis(eventId) {
+  const v = /** @type {any} */ (state.view);
+  const a = v?.kind === 'nutrient-feed' ? analyses().get(v.id)?.find((x) => x.id === eventId)?.analysis : undefined;
+  if (a) update(() => openView({ kind: 'nutrient-own', id: v.id, eventId, draft: { source: a.source, date: a.date, batchId: a.batchId ?? '', dmPercent: a.dmFraction === undefined ? undefined : a.dmFraction * 100, values: inputFromAnalysis(a), note: a.note ?? '' }, problems: [] }));
+}
+
+/** @param {string|undefined} source */
+export const setAnalysisSource = (source) => update(() => {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'nutrient-own') return;
+  v.draft.source = source === 'label' ? 'label' : 'lab';
+  if (source === 'label' && !Number.isFinite(v.draft.dmPercent)) v.draft.dmPercent = Math.round(state.master.feed[v.id].dmFraction * 1000) / 10;
+});
+
+let saving = false;
+
+export async function saveAnalysis() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'nutrient-own' || saving) return;
+  const d = v.draft;
+  let dmFraction = Number.isFinite(d.dmPercent) ? NaN : undefined;
+  try { if (dmFraction !== undefined) dmFraction = percentToFraction(d.dmPercent); } catch { /* ungültig: meldet validateFeedAnalysis */ }
+  const analysis = /** @type {import('../core/nutrients.js').FeedAnalysis} */ ({ feedId: v.id, batchId: d.batchId || undefined, source: d.source, date: d.date, dmFraction, values: valuesFromInput(d.source, d.values, dmFraction), note: d.note.trim() || undefined });
+  const problems = validateFeedAnalysis(analysis, { today: todayLocal() });
+  if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
+  saving = true;
+  try {
+    // Erst der neue Eintrag, dann das Storno: bricht es dazwischen ab, gehen keine Werte verloren
+    await recordEvent(EVENT_TYPES.feedAnalysed, analysis, occurredOn(d.date));
+    if (v.eventId) await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.eventId, reason: 'Eigene Werte geändert' });
+    state.message = `Eigene Werte für „${state.master.feed[v.id].name}“ gespeichert.`;
+    // Gleich zeigen, was gilt: die Charge, für die eingetragen wurde
+    const page = openViews().at(-2);
+    if (page?.kind === 'nutrient-feed') page.batchId = analysis.batchId;
+    goBack();
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+  } finally { saving = false; }
+}
+
+export async function voidAnalysis() {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'nutrient-own' || !v.eventId) return;
+  const reason = await voidReasonDialog('Diese eigenen Werte stornieren?');
+  if (reason === null) return;
+  await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.eventId, reason: reason.trim() || undefined });
+  state.message = 'Eintrag storniert.';
+  goBack();
+}
+
+/** Nährstoffe eines Futtermittels, auf Wunsch für eine Charge @param {string} id @param {string} [batchId] */
+export function openFeedNutrients(id, batchId) {
   const feed = state.master.feed[id];
   if (!feed) return;
   if (state.view?.kind === 'feed' && hasUnsavedInput(state.view)) return update(() => { state.message = 'Bitte das Futtermittel zuerst speichern.'; window.scrollTo(0, 0); });
-  update(() => openView(/** @type {any} */ (feed).nutrients ? { kind: 'nutrient-feed', id } : { kind: 'nutrient-pick', id, q: '' }));
+  // Aus der Liste: gleich die Charge zeigen, deren Werte dort stehen
+  const shown = batchId ?? (currentNutrientsOf(id)?.own?.analysis.batchId ? openBatches(currentStock(), id)[0].id : undefined);
+  update(() => openView({ kind: 'nutrient-feed', id, batchId: shown }));
 }
 
 /** Liste der Auswahl: ohne Suche erst die Vorschläge @param {{id:string, q:string}} v */
@@ -95,5 +185,5 @@ export async function removeFeedNutrients() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'nutrient-feed') return;
   const name = state.master.feed[v.id].name;
-  if (await confirmDialog(`Nährstoffe von „${name}“ entfernen?`, { ok: 'Entfernen', danger: true })) await save(v.id, undefined, `Nährstoffe von „${name}“ entfernt.`);
+  if (await confirmDialog(`Tabelleneintrag von „${name}“ entfernen? Eigene Werte bleiben.`, { ok: 'Entfernen', danger: true })) await save(v.id, undefined, `Nährstoffe von „${name}“ entfernt.`);
 }

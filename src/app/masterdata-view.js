@@ -5,7 +5,6 @@ import { esc } from './home.js';
 import { FEED_TYPE_LABELS } from './pasture-view.js';
 import { formatPercent } from './format.js';
 import { actionBar, moreFields, pageActions } from './form.js';
-import { renderNutrientRow } from './nutrient-view.js';
 
 const newButton = (/** @type {string} */ action, /** @type {string} */ label) => `<button class="secondary big" data-action="${action}">＋ ${label}</button>`;
 /** Archivieren wie bei Charge und Ration unter „Weitere Aktionen“ (rot, mit Rückfrage); Wiederherstellen sichtbar */
@@ -21,15 +20,15 @@ const inputNumber = (x, digits = 1) => (x === undefined || !Number.isFinite(x) ?
 /** @param {string[]} problems */
 const problemList = (problems) => (problems?.length ? `<div class="message">${problems.map(esc).join('<br>')}</div>` : '');
 
-/** Übersicht im Bereich Stammdaten @param {MasterData} master */
-export function renderMasterMenu(master) {
+/** Übersicht im Bereich Stammdaten @param {MasterData} master @param {number} withNutrients Futtermittel mit Nährstoffen */
+export function renderMasterMenu(master, withNutrients) {
   const row = (view, label, n, hint) => `<button class="list-row" data-action="open-view" data-view="${view}">
       <span>${label}<br><span class="muted small">${hint}</span></span><span class="num">${n} ›</span></button>`;
   return `
     <section class="card">
       <div class="list">
         ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Kategorie, Lagerführung')}
-        ${row('nutrients', 'Nährstoffe', activeEntities(master.feed).filter((f) => f.nutrients).length, 'Energie, Eiweiß und mehr je Futtermittel')}
+        ${row('nutrients', 'Nährstoffe', withNutrients, 'Energie, Eiweiß und mehr je Futtermittel')}
         ${row('categories', 'Kategorien', activeEntities(master.feedCategory).length, 'z. B. Grundfutter › Grassilage')}
         ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
         ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
@@ -80,7 +79,7 @@ export function renderFeedList(master, showArchived) {
 
 /**
  * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, homeGrown?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
- * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string, rangeGroups?: string[], saved?: any}} info `saved`: gespeichertes Futtermittel
+ * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string, rangeGroups?: string[], nutrientRow?: string}} info
  */
 export function renderFeedForm(feed, info) {
   return `
@@ -121,7 +120,7 @@ export function renderFeedForm(feed, info) {
       </form>
       ${info.isNew ? '' : '<p class="muted small help-text">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
-      ${info.saved ? `<div class="list">${renderNutrientRow(info.saved)}</div>` : ''}
+      ${info.nutrientRow ?? ''}
       ${info.dmHistory ?? ''}
       ${info.isNew ? '' : feed.archived
         ? archiveButton('archive-feed', true)

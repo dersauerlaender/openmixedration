@@ -157,7 +157,14 @@ Tabelle nicht mit; der Betrieb lädt das ZIP „Downloadbare Dateien für Progra
 Die Tabelle bleibt auf dem Gerät (nicht in Sicherung und Abgleich). Dem Futtermittel wird von Hand ein Eintrag zugeordnet, die App schlägt nur vor; die
 Werte des Eintrags stehen dann als Stammdatum am Futtermittel und gelten auf allen Geräten. Der TS-Gehalt des Futtermittels bleibt unverändert. Fehlende Werte sind
 unbekannt, nie 0. In der Ausgabe 07/2025 sind Natrium und Magnesium vertauscht; die App erkennt das an der mitgelieferten DCAB und stellt es richtig.
-Noch offen: eigene Laborwerte je Futtermittel und Charge (gehen vor Richtwerten), Nährstoffe der Ration, Schätzung der Milchleistung.
+
+**Eigene Werte** (Ereignis `feed.analysed`, Stand 25.12.2026) kommen aus dem Laborbericht (je kg TS) oder vom Lieferschein bzw. Sackanhänger (in % und je kg
+Futter, mit dem TS-Gehalt auf TM umgerechnet). Sie gelten für das Futtermittel allgemein oder für eine Charge; umgelagerte Chargen übernehmen sie. Es gilt der
+neueste Eintrag der Charge, sonst der neueste allgemeine. Eigene Werte gehen vor, Lücken füllt der Tabelleneintrag. Fehlen ME, sidP oder RMD, rechnet die App sie nach
+GfE 2023 aus den eigenen Nährstoffen, soweit die Angaben reichen; Abbauwerte und Verdaulichkeit des UDP kommen dann aus der Tabelle. An jedem Wert steht, ob er aus der
+Tabelle kommt oder berechnet ist. NEL, nXP und RNB (GfE 2001) werden nur gezeigt, wenn sie im Bericht stehen. Spurenelemente vom Lieferschein werden nicht erfasst, weil dort
+nur die Zusätze stehen. Ändern legt einen neuen Eintrag an und storniert den alten.
+Noch offen: Mischfutter aus der Zusammensetzung rechnen, Nährstoffe der Ration, Schätzung der Milchleistung.
 
 ## Fütterungsablauf
 

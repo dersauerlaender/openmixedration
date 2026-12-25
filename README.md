@@ -27,10 +27,10 @@ Zum Ausprobieren gibt es in den Einstellungen einen Demo-Modus mit Beispieldaten
 - Auswertungen in FM und TM: TM je Tier und Tag, Mischgenauigkeit, Verluste
 - Restfutter-Regelung, Rationsübergang über mehrere Tage, Weide wirkt auf die Mischration
 - Futterkosten, Milch und IOFC (Milcherlös minus Futterkosten)
-- Nährstoffe je Futtermittel (GfE 2023) aus der selbst eingelesenen Futterwerttabelle der DLG
+- Nährstoffe je Futtermittel und Charge (GfE 2023) aus Laborbericht, Lieferschein oder der selbst eingelesenen Futterwerttabelle der DLG
 - Sicherung als Datei, Abgleich per Sync-Datei, über einen gemeinsamen Ordner oder verschlüsselt über einen eigenen kleinen Server
 
-Noch offen sind unter anderem WebDAV-Abgleich, eigene Laborwerte und die Nährstoffbewertung der Ration. Die Ausbaustufen stehen im
+Noch offen sind unter anderem WebDAV-Abgleich und die Nährstoffbewertung der Ration. Die Ausbaustufen stehen im
 [Konzept](docs/konzept.md#ausbaustufen).
 
 ## Entwicklung

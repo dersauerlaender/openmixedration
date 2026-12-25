@@ -3,6 +3,12 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.128.0', date: '2026-12-25', items: [
+    'Nährstoffe: Du kannst jetzt eigene Werte eintragen, aus dem Laborbericht oder vom Lieferschein. Beim Lieferschein trägst du die Prozentwerte so ein, wie sie dort stehen, die App rechnet auf Trockenmasse um.',
+    'Eigene Werte gelten für alle Chargen oder nur für eine. An der Charge im Lager steht jetzt auch eine Zeile „Nährstoffe“.',
+    'Eigene Werte gehen vor der Tabelle. Fehlt etwas, nimmt die App den Tabellenwert oder rechnet Energie (ME) und dünndarmverdauliches Protein selbst. Was aus der Tabelle kommt oder berechnet ist, steht dabei.',
+    'NEL, nXP und RNB aus dem älteren System werden mit angezeigt, wenn sie im Bericht stehen.',
+  ] },
   { version: '0.127.0', date: '2026-12-25', items: [
     'Neu unter Stammdaten → Nährstoffe: Energie, Eiweiß, Faser, Stärke, Zucker und Mineralstoffe je Futtermittel nach GfE 2023. Die Richtwerte kommen aus der kostenlosen Futterwerttabelle der DLG. Du lädst sie einmal selbst bei der DLG und wählst das ZIP in der App aus.',
     'Danach ordnest du jedem Futtermittel den passenden Eintrag zu. Die App schlägt nach Name, Schnitt und TS-Gehalt etwas vor, die Suche kennt auch Namen wie „Grassilage 2. Schnitt“ oder „Rapsschrot“.',

@@ -1,8 +1,8 @@
 // Nährstoffe je Futtermittel und Futterwerttabelle. Nur Darstellung.
 
-import { activeEntities, DLG_TABLE_NAME } from '../core/index.js';
+import { activeEntities, analysisKeys, DLG_TABLE_NAME } from '../core/index.js';
 import { actionBar, moreFields, pageActions } from './form.js';
-import { formatPercent } from './format.js';
+import { formatDate, formatPercent } from './format.js';
 import { esc } from './home.js';
 
 /** @typedef {import('../core/feedtable.js').FeedTableEntry} FeedTableEntry */
@@ -17,9 +17,11 @@ const day = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { da
 /** Zeile: Bezeichnung, Feld, Einheit, Nachkommastellen @typedef {[string, keyof FeedValues, string, number]} Row */
 const MAIN = /** @type {Row[]} */ ([
   ['Energie (ME)', 'me', 'MJ', 1], ['Dünndarmverdauliches Protein (sidP)', 'sidP', 'g', 0], ['Stickstoffbilanz im Pansen (RMD)', 'rmd', 'g N', 0],
-  ['Rohprotein', 'cp', 'g', 0], ['Rohfett', 'fat', 'g', 0], ['Stärke', 'starch', 'g', 0], ['davon beständig', 'resistantStarch', 'g', 0], ['Zucker', 'sugar', 'g', 0],
+  ['Rohprotein', 'cp', 'g', 0], ['Rohfaser', 'crudeFibre', 'g', 0], ['Rohfett', 'fat', 'g', 0], ['Stärke', 'starch', 'g', 0], ['davon beständig', 'resistantStarch', 'g', 0], ['Zucker', 'sugar', 'g', 0],
   ['aNDFom', 'andfom', 'g', 0], ['ADFom', 'adfom', 'g', 0], ['Rohasche', 'ash', 'g', 0], ['Verdaulichkeit (OMD)', 'omd', '%', 0],
 ]);
+/** Älteres System (GfE 2001), nur aus eigenen Werten */
+const OLD = /** @type {Row[]} */ ([['NEL', 'nel', 'MJ', 2], ['Nutzbares Rohprotein (nXP)', 'nxp', 'g', 0], ['Stickstoffbilanz im Pansen (RNB)', 'rnb', 'g N', 1]]);
 const MINERALS = /** @type {Row[]} */ ([
   ['Kalzium', 'ca', 'g', 1], ['Phosphor', 'p', 'g', 1], ['Magnesium', 'mg', 'g', 1], ['Natrium', 'na', 'g', 1], ['Kalium', 'k', 'g', 1], ['Chlor', 'cl', 'g', 1], ['Schwefel', 's', 'g', 1],
   ['DCAB', 'dcab', 'meq', 0], ['Eisen', 'fe', 'mg', 0], ['Zink', 'zn', 'mg', 0], ['Mangan', 'mn', 'mg', 0], ['Kupfer', 'cu', 'mg', 0], ['Selen', 'se', 'mg', 2],
@@ -29,13 +31,30 @@ const PROTEIN = /** @type {Row[]} */ ([
   ['Verdaulichkeit des UDP', 'siDUdp', '%', 0], ['Verdaulichkeit der aNDFom', 'ndfd', '%', 0],
 ]);
 
-const rows = (/** @type {Row[]} */ list, /** @type {FeedValues} */ v) => `<table class="summary compact"><tbody>${list.map(([label, key, unit, digits]) => `<tr><td>${label}</td><td class="num">${v[key] === undefined ? '–' : `${num(v[key], digits)} ${unit}`}</td></tr>`).join('')}</tbody></table>`;
+/** @typedef {ReturnType<typeof import('../core/nutrients.js').effectiveNutrients>} Effective */
+/** @typedef {import('../core/nutrients.js').FeedAnalysis} FeedAnalysis */
 
-/** Werte je kg TM @param {FeedValues} v */
-export const renderFeedValues = (v) => `<p class="muted small">Je kg TM. „–“ heißt: kein Wert bekannt.</p>
-      ${rows(MAIN, v)}
-      ${moreFields(rows(MINERALS, v), { title: 'Mineralstoffe', key: 'nutrient-minerals' })}
-      ${moreFields(rows(PROTEIN, v), { title: 'Eiweiß und Faser genauer', key: 'nutrient-protein' })}`;
+const ORIGIN = { table: 'Tabelle', calculated: 'berechnet' };
+/** Zeilen; mit `origin` steht dabei, was nicht aus den eigenen Werten kommt @param {Row[]} list @param {FeedValues} v @param {Record<string, string|undefined>} [origin] */
+const rows = (list, v, origin) => `<table class="summary compact"><tbody>${list.map(([label, key, unit, digits]) => {
+  const from = ORIGIN[/** @type {keyof typeof ORIGIN} */ (origin?.[key] ?? '')];
+  return `<tr><td>${label}${from && v[key] !== undefined ? ` <span class="muted">· ${from}</span>` : ''}</td><td class="num">${v[key] === undefined ? '–' : `${num(v[key], digits)} ${unit}`}</td></tr>`;
+}).join('')}</tbody></table>`;
+
+/** Werte je kg TM @param {FeedValues} v @param {Record<string, string|undefined>} [origin] nur bei eigenen Werten */
+export const renderFeedValues = (v, origin) => `<p class="muted small">Je kg TM. „–“ heißt: kein Wert bekannt.</p>
+      ${rows(MAIN.filter(([, key]) => key !== 'crudeFibre' || v.crudeFibre !== undefined), v, origin)}
+      ${OLD.some(([, key]) => v[key] !== undefined) ? `<h3>Älteres System</h3>${rows(OLD, v, origin)}` : ''}
+      ${moreFields(rows(MINERALS, v, origin), { title: 'Mineralstoffe', key: 'nutrient-minerals' })}
+      ${moreFields(rows(PROTEIN, v, origin), { title: 'Eiweiß und Faser genauer', key: 'nutrient-protein' })}`;
+
+const SOURCE = { lab: 'Laborbericht', label: 'Lieferschein' };
+/** „Laborbericht vom 10.08.26“ @param {FeedAnalysis} a */
+export const analysisTitle = (a) => `${SOURCE[a.source] ?? 'Eigene Werte'} vom ${formatDate(a.date)}`;
+/** Energie für Listen: ME, sonst NEL @param {FeedValues} v */
+const energyText = (v) => (v.me !== undefined ? `${num(v.me, 1)} MJ` : v.nel !== undefined ? `NEL ${num(v.nel, 1)}` : 'ohne Energie');
+/** Zeile zu einem Futtermittel: Herkunft und Energie @param {Effective} e */
+const summaryOf = (e) => ({ text: e?.own ? analysisTitle(e.own.analysis) : e?.table ? entryTitle(e.table) : 'noch keine Werte', value: e ? `${energyText(e.values)} ›` : 'Eintragen ›' });
 
 /** Bezeichnung mit Konservierung @param {{name:string, conservation?:string}} e */
 const entryTitle = (e) => `${e.name}${e.conservation && !lowerIncludes(e.name, e.conservation) ? ` (${e.conservation})` : ''}`;
@@ -43,14 +62,14 @@ const lowerIncludes = (/** @type {string} */ a, /** @type {string} */ b) => a.to
 
 /**
  * Übersicht: Tabelle einlesen, Futtermittel mit und ohne Werte
- * @param {{table: {readAt:string, entries:FeedTableEntry[]}|null|undefined, master: any, usedIds: Set<string>}} info
+ * @param {{table: {readAt:string, entries:FeedTableEntry[]}|null|undefined, master: any, usedIds: Set<string>, effectiveOf: (feedId:string) => Effective}} info
  */
-export function renderNutrients({ table, master, usedIds }) {
+export function renderNutrients({ table, master, usedIds, effectiveOf }) {
   const feeds = activeEntities(master.feed);
   const row = (/** @type {any} */ f) => {
-    const n = /** @type {FeedNutrients|undefined} */ (f.nutrients);
-    return `<button class="list-row" data-action="nutrient-feed" data-id="${esc(f.id)}"><span>${esc(f.name)}<br><span class="muted small">${n ? esc(entryTitle(n)) : 'noch keine Werte'}</span></span>
-      <span class="num">${n ? `${num(n.values.me, 1)} MJ ›` : 'Zuordnen ›'}</span></button>`;
+    const s = summaryOf(effectiveOf(f.id));
+    return `<button class="list-row" data-action="nutrient-feed" data-id="${esc(f.id)}"><span>${esc(f.name)}<br><span class="muted small">${esc(s.text)}</span></span>
+      <span class="num">${s.value}</span></button>`;
   };
   const used = feeds.filter((f) => usedIds.has(f.id));
   const other = feeds.filter((f) => !usedIds.has(f.id));
@@ -61,7 +80,7 @@ export function renderNutrients({ table, master, usedIds }) {
       : renderTableHelp();
   return `${tableCard}
     <section class="card"><h2>Futtermittel</h2>
-      <p class="muted small">Rechts die Energie (ME) je kg TM.</p>
+      <p class="muted small">Rechts die Energie (ME, sonst NEL) je kg TM.</p>
       ${used.length ? `<h3>In Rationen</h3><div class="list">${used.map(row).join('')}</div>` : ''}
       ${other.length ? `${used.length ? '<h3>Weitere</h3>' : ''}<div class="list">${other.map(row).join('')}</div>` : ''}
       ${feeds.length ? '' : '<p class="muted">Noch keine Futtermittel.</p>'}
@@ -76,14 +95,79 @@ export const renderTableHelp = () => `<section class="card"><h2>Futterwerttabell
       <button class="primary big" data-action="feed-table-load">ZIP auswählen</button>
       <p class="muted small help-text">Die Tabelle bleibt auf diesem Gerät. Werte, die du einem Futtermittel zuordnest, gehen mit in Sicherung und Abgleich.</p></section>`;
 
-/** Werte eines Futtermittels @param {any} feed */
-export function renderFeedNutrients(feed) {
-  const n = /** @type {FeedNutrients|undefined} */ (feed.nutrients);
-  if (!n) return '<p class="muted">Keine Werte.</p>';
+/**
+ * Werte eines Futtermittels, allgemein oder für eine Charge
+ * @param {any} feed
+ * @param {{effective: Effective, analyses: {id:string, analysis:FeedAnalysis}[], batches: {id:string, label:string}[], batchId?: string}} info
+ */
+export function renderFeedNutrients(feed, { effective: e, analyses, batches, batchId }) {
+  const label = (/** @type {string|undefined} */ id) => (id ? batches.find((b) => b.id === id)?.label ?? 'frühere Charge' : 'alle Chargen');
+  const own = e?.own?.analysis;
+  const table = /** @type {FeedNutrients|undefined} */ (feed.nutrients);
+  const head = !e ? '<p class="muted">Noch keine Werte.</p>'
+    : own ? `<p class="small">${esc(analysisTitle(own))}${own.batchId || batchId ? ` <span class="muted">· ${esc(label(own.batchId))}</span>` : ''}${own.note ? `<br><span class="muted">${esc(own.note)}</span>` : ''}${table ? `<br><span class="muted">Lücken aus der Tabelle: ${esc(entryTitle(table))}</span>` : ''}</p>`
+      : `<p class="small">${esc(entryTitle(/** @type {FeedNutrients} */ (table)))}<br><span class="muted">Richtwert aus: ${esc(table?.table ?? '')}</span></p>`;
+  const list = analyses.map(({ id, analysis }) => `<button class="list-row" data-action="nutrient-own-edit" data-id="${esc(id)}"><span>${esc(analysisTitle(analysis))}<br><span class="muted small">${esc(label(analysis.batchId))}</span></span><span class="num">${energyText(analysis.values)} ›</span></button>`).join('');
   return `<section class="card"><h2>${esc(feed.name)}</h2>
-      <p class="small">${esc(entryTitle(n))}<br><span class="muted">Richtwert aus: ${esc(n.table)}</span></p>
-      ${renderFeedValues(n.values)}
-      ${pageActions({ main: [{ label: 'Anderen Eintrag wählen', action: 'nutrient-pick', data: { id: feed.id } }], more: [{ label: 'Werte entfernen', action: 'nutrient-remove', danger: true }] })}
+      ${batches.length ? `<label class="input"><span class="label">Werte für</span><select data-nutrient-batch><option value="">alle Chargen</option>${batches.map((b) => `<option value="${esc(b.id)}" ${b.id === batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
+      ${head}
+      ${e ? renderFeedValues(e.values, own ? e.origin : undefined) : ''}
+      ${own && !table ? '<p class="muted small help-text">Ordne zusätzlich einen Eintrag aus der Tabelle zu, wenn einer passt. Damit füllt die App Lücken und rechnet dünndarmverdauliches Protein (sidP) und RMD.</p>' : ''}
+      ${pageActions({
+    main: [{ label: 'Eigene Werte eintragen', action: 'nutrient-own' }, { label: table ? 'Anderen Eintrag wählen' : 'Aus der Tabelle wählen', action: 'nutrient-pick', data: { id: feed.id } }],
+    more: table ? [{ label: 'Tabelleneintrag entfernen', action: 'nutrient-remove', danger: true }] : [],
+  })}
+    </section>
+    ${list ? `<section class="card"><h2>Eigene Werte</h2><div class="list">${list}</div></section>` : ''}`;
+}
+
+const FIELD = Object.fromEntries([...MAIN, ...OLD, ...MINERALS].map(([label, key, unit]) => [key, { label, unit }]));
+/** Kürzer als in der Anzeige, wie es im Bericht steht @type {Record<string, string>} */
+const FORM_LABEL = { me: 'ME (GfE 2023)', sidP: 'sidP', rmd: 'RMD', omd: 'OMD', nxp: 'nXP', rnb: 'RNB' };
+const GROUPS = /** @type {[string, string[], boolean][]} */ ([
+  ['Nährstoffe', ['ash', 'cp', 'crudeFibre', 'fat', 'starch', 'sugar', 'andfom', 'adfom'], false],
+  ['Energie und Eiweiß, GfE 2023', ['me', 'omd', 'sidP', 'rmd'], false],
+  ['Älteres System', ['nel', 'nxp', 'rnb'], false],
+  ['Mineralstoffe', ['ca', 'p', 'na', 'mg', 'k', 'cl', 's', 'dcab', 'cu', 'zn', 'mn', 'fe', 'se'], true],
+]);
+const LABEL_IN_PERCENT = ['cp', 'fat', 'crudeFibre', 'ash', 'starch', 'sugar', 'ca', 'p', 'na', 'mg'];
+const inputText = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
+
+/**
+ * Eigene Werte eintragen: Laborbericht oder Lieferschein
+ * @param {any} d Entwurf {source, date, batchId, dmPercent, values, note}
+ * @param {{feed:any, batches:{id:string, label:string}[], problems:string[], isNew:boolean}} info
+ */
+export function renderAnalysisForm(d, info) {
+  const keys = /** @type {readonly string[]} */ (analysisKeys(d.source));
+  const label = d.source === 'label';
+  const unit = (/** @type {string} */ key) => (label && LABEL_IN_PERCENT.includes(key) ? '%' : FIELD[key].unit);
+  const field = (/** @type {string} */ key) => `<label class="value-row"><span>${FORM_LABEL[key] ?? FIELD[key].label}</span><span class="with-unit"><input data-bind="values.${key}" data-type="number" type="text" inputmode="${['rmd', 'rnb', 'dcab'].includes(key) ? 'text' : 'decimal'}" value="${inputText(d.values[key])}" placeholder="–"> <span class="unit">${unit(key)}</span></span></label>`;
+  const seg = (/** @type {string} */ value, /** @type {string} */ text) => `<button data-action="nutrient-source" data-value="${value}" class="${d.source === value ? 'on' : ''}">${text}</button>`;
+  // Reihenfolge wie auf dem Papier: auf dem Lieferschein stehen Mineralstoffe und NEL vor den neuen Werten
+  const groups = (label ? [0, 3, 2, 1] : [0, 1, 2, 3]).map((i) => {
+    const [title, all, folded] = GROUPS[i];
+    const list = keys.filter((k) => all.includes(k));
+    if (!list.length) return '';
+    const html = list.map(field).join('');
+    return folded && !label ? moreFields(html, { title, key: 'analysis-minerals', open: list.some((k) => Number.isFinite(d.values[k])) }) : `<h3>${title}</h3>${html}`;
+  }).join('');
+  return `<section class="card"><h2>${esc(info.feed.name)}</h2>
+      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+      <div class="form">
+        <div class="segmented">${seg('lab', 'Laborbericht')}${seg('label', 'Lieferschein, Sack')}</div>
+        <div class="two">
+          <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(d.date)}"></label>
+          <label class="input"><span class="label">TS-Gehalt${label ? '' : ' (optional)'}</span><span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${inputText(d.dmPercent)}" placeholder="–"> %</span></label>
+        </div>
+        ${info.batches.length ? `<label class="input"><span class="label">Gilt für</span><select data-bind="batchId"><option value="">alle Chargen</option>${info.batches.map((b) => `<option value="${esc(b.id)}" ${b.id === d.batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
+        <p class="muted small">${label ? 'Werte so eintragen, wie sie auf dem Lieferschein stehen. Die App rechnet mit dem TS-Gehalt auf Trockenmasse um. Spurenelemente fehlen hier, weil dort nur die Zusätze stehen.' : 'Nimm die Spalte „pro kg TS“. Was nicht im Bericht steht, bleibt leer.'}</p>
+        ${groups}
+        ${label ? '' : '<p class="muted small help-text">Manche Berichte nennen zwei ME-Werte: Hier gehört der nach GfE 2023 hin. Fehlen ME, sidP oder RMD, rechnet die App sie, wenn die anderen Werte reichen.</p>'}
+        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(d.note ?? '')}" placeholder="z. B. Berichtsnummer, Partie"></label>
+      </div>
+      ${actionBar({ ok: 'Speichern', okAction: 'nutrient-own-save', cancel: 'Abbrechen' })}
+      ${info.isNew ? '' : pageActions({ main: [], more: [{ label: 'Eintrag stornieren', action: 'nutrient-own-void', danger: true }] })}
     </section>`;
 }
 
@@ -112,8 +196,8 @@ export const renderEntryPreview = (feed, e) => `<section class="card"><h2>${esc(
       ${actionBar({ ok: 'Übernehmen', okAction: 'nutrient-save', cancel: 'Zurück' })}
     </section>`;
 
-/** Abschnitt im Futtermittel @param {any} feed */
-export function renderNutrientRow(feed) {
-  const n = /** @type {FeedNutrients|undefined} */ (feed.nutrients);
-  return `<button class="list-row" data-action="nutrient-feed" data-id="${esc(feed.id)}"><span>Nährstoffe<br><span class="muted small">${n ? esc(entryTitle(n)) : 'noch keine Werte'}</span></span><span class="num">${n ? `${num(n.values.me, 1)} MJ ›` : 'Zuordnen ›'}</span></button>`;
+/** Abschnitt im Futtermittel und an der Charge @param {string} feedId @param {Effective} e @param {string} [batchId] */
+export function renderNutrientRow(feedId, e, batchId) {
+  const s = summaryOf(e);
+  return `<div class="list"><button class="list-row" data-action="nutrient-feed" data-id="${esc(feedId)}"${batchId ? ` data-batch="${esc(batchId)}"` : ''}><span>Nährstoffe<br><span class="muted small">${esc(s.text)}</span></span><span class="num">${s.value}</span></button></div>`;
 }

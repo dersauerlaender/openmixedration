@@ -7,7 +7,11 @@
  * @property {number} [ge] Bruttoenergie, MJ
  * @property {number} [sidP] dünndarmverdauliches Protein, g
  * @property {number} [rmd] ruminale mikrobielle Differenz, g N
+ * @property {number} [nel] Nettoenergie Laktation, MJ (älteres System, GfE 2001)
+ * @property {number} [nxp] nutzbares Rohprotein, g (älteres System)
+ * @property {number} [rnb] ruminale Stickstoffbilanz, g N (älteres System)
  * @property {number} [cp] Rohprotein, g
+ * @property {number} [crudeFibre] Rohfaser, g
  * @property {number} [fat] Rohfett, g
  * @property {number} [ash] Rohasche, g
  * @property {number} [starch] Stärke, g
@@ -37,7 +41,7 @@
 
 export const DLG_TABLE_NAME = 'DLG-Futterwerttabellen Wiederkäuer';
 
-/** Feld der App → Feld der DLG-Datei @type {Record<keyof FeedValues, string>} */
+/** Feld der App → Feld der DLG-Datei @type {Partial<Record<keyof FeedValues, string>>} */
 const DLG_FIELDS = {
   me: 'MEFAN1', ge: 'GE', sidP: 'SIDPFAN1', rmd: 'RMDFAN1', cp: 'CP', fat: 'CL', ash: 'CA', starch: 'STAERKE', resistantStarch: 'BESTSTAERKE', sugar: 'ZUCKER',
   andfom: 'ANDFOM', adfom: 'ADFOM', omd: 'OMDFAN1', ndfd: 'NDFD', ca: 'CAMIN', p: 'P', mg: 'MG', na: 'NA', k: 'K', cl: 'CLMIN', s: 'S', dcab: 'DCAB',

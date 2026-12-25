@@ -81,7 +81,8 @@ export function setWorking(r, f) {
  *   | {kind:'feeds', showArchived?:boolean}
  *   | {kind:'feed', id?:string, draft:any, problems:string[]}
  *   | {kind:'nutrients'}
- *   | {kind:'nutrient-feed', id:string}
+ *   | {kind:'nutrient-feed', id:string, batchId?:string}
+ *   | {kind:'nutrient-own', id:string, eventId?:string, draft:any, problems:string[]}
  *   | {kind:'nutrient-pick', id:string, q:string}
  *   | {kind:'nutrient-entry', id:string, entryId:string}
  *   | {kind:'groups'}
@@ -258,7 +259,7 @@ const viewStack = [];
 // ---------- Ungespeicherte Eingaben ----------
 
 /** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
-const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'clock-change', 'weather', 'pasture']);
+const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'clock-change', 'weather', 'pasture', 'nutrient-own']);
 /** Angaben im Entwurf, die nur die Anzeige betreffen (aufgeklappt, Testergebnis, Schlüssel sichtbar): keine Eingabe */
 const DISPLAY_KEYS = new Set(['open', 'showAll', 'test', 'showKeys']);
 /** Eingaben eines Entwurfs als Text zum Vergleichen @param {any} draft */

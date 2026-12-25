@@ -37,6 +37,7 @@ export const EVENT_TYPES = /** @type {const} */ ({
   milkPriceSet: 'milk.priceSet',
   duplicateConfirmed: 'duplicate.confirmed',
   weatherDayRecorded: 'weather.dayRecorded',
+  feedAnalysed: 'feed.analysed',
 });
 
 /** Aktuelle Schemaversion je Ereignistyp */
@@ -45,7 +46,7 @@ export const SCHEMA_VERSIONS = {
   'batch.stored': 1, 'batch.priceChanged': 1, 'discard.recorded': 1, 'inventory.counted': 1, 'entry.voided': 1, 'feeding.corrected': 1, 'masterdata.conflictResolved': 1, 'dm.measured': 1,
   'wagon.unloaded': 1, 'wagon.discarded': 1, 'wagon.stored': 1, 'bales.counted': 1, 'batch.moved': 1, 'batch.baleWeightSet': 1, 'batch.corrected': 1,
   'supplement.consumed': 1, 'silo.measured': 1, 'silo.dimensioned': 1, 'mix.dmMeasured': 1,
-  'feed.levelRecorded': 1, 'milk.recorded': 1, 'milk.priceSet': 1, 'duplicate.confirmed': 1, 'weather.dayRecorded': 1,
+  'feed.levelRecorded': 1, 'milk.recorded': 1, 'milk.priceSet': 1, 'duplicate.confirmed': 1, 'weather.dayRecorded': 1, 'feed.analysed': 1,
 };
 
 /**
