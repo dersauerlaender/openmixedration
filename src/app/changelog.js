@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.5', date: '2026-12-25', items: [
+    'Korrigiert: „Eingaben verwerfen?“ kam auch, wenn du nichts geändert hattest, zum Beispiel nach „Abfrage testen“ beim Wetter oder nach „Ändern“ bei Futter vorlegen.',
+  ] },
   { version: '0.126.4', date: '2026-12-25', items: [
     '„Sicherung speichern“ steht jetzt auch im ＋ bei Füttern und Lager, nicht mehr nur beim Verlauf.',
   ] },

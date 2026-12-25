@@ -255,10 +255,14 @@ const viewStack = [];
 
 /** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
 const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'clock-change', 'weather', 'pasture']);
+/** Angaben im Entwurf, die nur die Anzeige betreffen (aufgeklappt, Testergebnis, Schlüssel sichtbar): keine Eingabe */
+const DISPLAY_KEYS = new Set(['open', 'showAll', 'test', 'showKeys']);
+/** Eingaben eines Entwurfs als Text zum Vergleichen @param {any} draft */
+const inputOf = (draft) => JSON.stringify(draft && Object.fromEntries(Object.entries(draft).filter(([k]) => !DISPLAY_KEYS.has(k))));
 /** Stand des Entwurfs beim Öffnen je Ansicht @type {WeakMap<object, string>} */
 const openedDrafts = new WeakMap();
 /** Stand des Entwurfs merken; danach zählt nur, was sich seitdem geändert hat @param {any} v */
-export function trackDraft(v) { if (GUARDED.has(v?.kind) && v.draft) openedDrafts.set(v, JSON.stringify(v.draft)); }
+export function trackDraft(v) { if (GUARDED.has(v?.kind) && v.draft) openedDrafts.set(v, inputOf(v.draft)); }
 /** Gerade geöffnete Ansicht, noch nicht gezeichnet @type {any} */
 let justOpened = null;
 /** Ansichten, in deren Felder getippt wurde; Futtermittel und Gruppe übernehmen ihre Felder erst beim Speichern in den Entwurf @type {WeakSet<object>} */
@@ -266,7 +270,7 @@ const typedInto = new WeakSet();
 /** Eingabe in einem Feld der gezeigten Ansicht */
 export function noteTyping() { const v = /** @type {any} */ (state.view); if (v && ['feed', 'group'].includes(v.kind)) typedInto.add(v); }
 /** Wurde im Formular etwas eingegeben, das noch nicht gespeichert ist? @param {any} v */
-export const hasUnsavedInput = (v) => typedInto.has(v) || (openedDrafts.has(v) && openedDrafts.get(v) !== JSON.stringify(v.draft));
+export const hasUnsavedInput = (v) => typedInto.has(v) || (openedDrafts.has(v) && openedDrafts.get(v) !== inputOf(v.draft));
 /** Das nächste Schließen kommt von der App selbst (gespeichert, archiviert, verworfen): nicht nachfragen */
 let leaving = false;
 

@@ -1180,3 +1180,54 @@ test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: Zurück fragt nur nach, wenn wirklich etwas eingegeben wurde (Wetter, Futter vorlegen)', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup()));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    // Eigene Station ohne MAC-Adresse: Der Test meldet das, ohne etwas abzurufen
+    await page.click('[data-action=open-settings]');
+    await page.evaluate("localStorage.setItem('omr-weather', JSON.stringify({ enabled: true, provider: 'ecowitt', applicationKey: 'a', apiKey: 'b' }))");
+    await page.click('[data-action=weather-open]');
+    await page.click('[data-action=weather-show-keys]');
+    await page.click('[data-action=weather-test]');
+    await page.waitFor("document.body.innerText.includes('Schlüssel verbergen')", 'Schlüssel sichtbar');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('[data-action=weather-open]') || document.querySelector('.dialog')", 'zurück oder Rückfrage');
+    assert.equal(await page.has('.dialog'), false, 'Testen und Anzeigen ist keine Eingabe');
+
+    // Eine echte Eingabe fragt weiter nach
+    await page.click('[data-action=weather-open]');
+    await page.click('[data-action=weather-provider][data-value=bright-sky]');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('.dialog')", 'Rückfrage bei geänderter Angabe');
+    await page.click('[data-dialog=ok]');
+    await page.waitFor("document.querySelector('[data-action=weather-open]')", 'verworfen');
+    await page.evaluate("localStorage.removeItem('omr-weather')");
+    await page.click('[data-action=back]');
+
+    // Futter vorlegen: „Ändern“ klappt nur auf
+    await page.click('[data-tab=stock]');
+    await page.click('[data-action=open-batch]');
+    await page.click('[data-action=batch-feed]');
+    await page.click('[data-action=bale-open][data-value=time]');
+    await page.waitFor("document.querySelector('[data-bind=time]')", 'Zeitpunkt aufgeklappt');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('[data-action=batch-feed]') || document.querySelector('.dialog')", 'zurück oder Rückfrage');
+    assert.equal(await page.has('.dialog'), false, 'Aufklappen ist keine Eingabe');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
