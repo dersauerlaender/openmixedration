@@ -147,6 +147,16 @@ test('Virtueller Trog je Gruppe: Anteil + gelassene Reste − Rate × Tiere × S
   assert.equal(a40.remainingDmKg, 0);
   assert.equal(a40.empty, true);
   assert.equal(a40.emptyAt, t(64));
+  // Zuerst leer steht oben, unabhängig von der Reihenfolge der Gruppen; ohne Schätzung am Ende
+  const empties = troughLevels(ev, t(26), ['g-c', 'g-b', 'g-a']).map((l) => l.emptyAt);
+  assert.equal(empties.length, 3);
+  assert.deepEqual(empties, [...empties].sort());
+  assert.ok(empties[0] < empties[2]);
+  const ev3 = [];
+  vorlage(ev3, 0, ['g-a'], 12);
+  vorlage(ev3, 0, ['g-b'], 12);
+  vorlage(ev3, 24, ['g-b'], 12);
+  assert.deepEqual(troughLevels(ev3, t(26), ['g-a', 'g-b']).map((l) => l.groupId), ['g-b', 'g-a']);
   // Gruppe ohne frühere Fütterung: kein Stand; Gruppe ohne Fütterung: fehlt
   const ev2 = [];
   vorlage(ev2, 0, ['g-a'], 12);

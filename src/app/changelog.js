@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.3', date: '2026-12-25', items: [
+    'Startseite, „Futter im Trog“: Oben steht jetzt die Gruppe, deren Trog zuerst leer ist, nicht mehr nach dem Alphabet.',
+  ] },
   { version: '0.126.2', date: '2026-12-25', items: [
     'TS nach Regen: Tippst du im Wetterhinweis auf „TS“, steht die Eingabe gleich auf „Schätzung“ mit dem Grund „Regen“ (oder „Sonne“). Du änderst nur noch den Wert und speicherst. Messen kannst du weiterhin wählen.',
   ] },

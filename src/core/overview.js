@@ -38,7 +38,7 @@ export const TROUGH_BASIS_COUNT = 3;
  * Virtueller Trog je Gruppe (Stand 12.12.2026): Futter im Trog jetzt = Anteil der Gruppe an ihrer letzten Fütterung plus
  * im Trog gelassene und bekommene Reste, minus Rate × Tiere × Stunden seit der Fütterung, nicht unter 0. Rate =
  * gefressene TM je Tier und Stunde aus den letzten bis zu 3 früheren Fütterungen der Gruppe (über Fressstunden, je Gruppe
- * aufgeteilt). Ohne Rate: Stand und Leer-Zeitpunkt null. Wird nicht gespeichert.
+ * aufgeteilt). Ohne Rate: Stand und Leer-Zeitpunkt null. Sortiert nach dem Leer-Zeitpunkt, ohne ihn am Ende. Wird nicht gespeichert.
  * @param {import('./events.js').OmrEvent[]} events @param {string} nowIso @param {string[]} groupIds
  * @returns {TroughLevel[]}
  */
@@ -82,5 +82,7 @@ export function troughLevels(events, nowIso, groupIds) {
       remainingDmKg, remainingFmKg: remainingDmKg !== null && dmFraction !== null ? dmToFm(remainingDmKg, dmFraction) : null, emptyAt, empty: remainingDmKg !== null && remainingDmKg <= EPS,
     });
   }
-  return out;
+  // Zuerst leer steht oben, ohne Schätzung am Ende
+  const order = (/** @type {TroughLevel} */ l) => l.emptyAt ?? '9999';
+  return out.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0));
 }

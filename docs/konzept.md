@@ -336,7 +336,7 @@ wie viel Futter wahrscheinlich noch vorliegt (Mischration und Futter vorlegen gl
 an ihrer letzten Fütterung plus im Trog gelassene und bekommene Reste, minus Rate × Tiere × Stunden seit der Fütterung,
 nicht unter 0; Rate aus den letzten bis zu 3 früheren Fütterungen der Gruppe (gefressen je Tier und Fressstunde). Angezeigt
 „ca. X kg FM · leer ca. …“ (FM über den TS der Fütterung) bzw. „seit ca. … leer“; ohne frühere Fütterung „Verbrauch noch
-unbekannt“. Wird nicht gespeichert.
+unbekannt“. Oben steht der Trog, der zuerst leer ist, ohne Schätzung am Ende (Stand 25.12.2026). Wird nicht gespeichert.
 
 **Ballen:** Gezählt wird je Charge in Lagern der Art „Ballenlager“, wenn die Charge eine Stückzahl hat.
 - Direkt verbuchen (ohne gewogene Mischration, z. B. Jungvieh mit Ballen vor dem Gitter): Gruppen, Tierzahl,
