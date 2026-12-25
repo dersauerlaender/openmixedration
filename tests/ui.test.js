@@ -889,6 +889,33 @@ test('Tierzahl: auf dem Startbildschirm geändert bleibt sie gemerkt, eine spät
   }
 });
 
+test('Ordner und Server speichern dieselben Einträge gleichzeitig: kein Abbruch, nichts doppelt', chromeSkip, async () => {
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.waitFor("document.querySelector('[data-action=open-settings]')", 'App geladen');
+    const result = await page.evaluate(`(async () => {
+      const s = await import('/src/app/store.js'); const c = await import('/src/core/index.js');
+      const at = new Date().toISOString(); const before = (await s.allEvents()).length; let failed = 0; let saved = 0;
+      for (let k = 0; k < 40; k++) {
+        const events = Array.from({ length: 5 }, () => c.makeEvent({ id: crypto.randomUUID(), type: 'discard.recorded', deviceId: 'anderes-geraet', occurredAt: at, recordedAt: at, payload: {} }));
+        const one = async () => { for (const e of events) if (await s.addEvent(e)) saved++; };
+        const done = await Promise.allSettled([one(), one(), s.addEvents(events)]);
+        failed += done.filter((r) => r.status === 'rejected').length;
+        if (await s.addEvent(events[0])) saved = NaN;
+      }
+      return JSON.stringify({ failed, stored: (await s.allEvents()).length - before, twice: !(saved <= 200) }); })()`);
+    assert.deepEqual(JSON.parse(result), { failed: 0, stored: 200, twice: false });
+  } finally {
+    server.kill();
+    await cdp.close();
+  }
+});
+
 test('Offenes Formular: eine Änderung, die der Abgleich inzwischen bringt, bleibt beim Speichern erhalten; dasselbe Feld wird als Konflikt gemeldet', chromeSkip, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
   const file = join(dir, 'test.omr.json');

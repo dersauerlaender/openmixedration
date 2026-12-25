@@ -64,10 +64,13 @@ export function set(key, value) {
  * @param {import('../core/events.js').OmrEvent} event
  */
 export async function addEvent(event) {
-  const existing = await run('events', 'readonly', (s) => s.get(event.id));
-  if (existing) return false;
-  await run('events', 'readwrite', (s) => s.add(event));
-  return true;
+  let added = false;
+  // Prüfen und Speichern in einer Transaktion: Ordner- und Serverabgleich können denselben Eintrag gleichzeitig bringen
+  await run('events', 'readwrite', (s) => {
+    const have = s.getKey(event.id);
+    have.onsuccess = () => { if (have.result === undefined) { s.add(event); added = true; } };
+  });
+  return added;
 }
 
 /**

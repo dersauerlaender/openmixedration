@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.7', date: '2026-12-25', items: [
+    'Korrigiert: Laufen Ordnerabgleich und Server gleichzeitig, konnte der Ordnerabgleich kurz „Fehler: null“ melden. Daten gingen dabei nicht verloren.',
+  ] },
   { version: '0.126.6', date: '2026-12-25', items: [
     'Nutzungsprotokoll genauer: Ein Tipp neben ein Kästchen zählt nur noch einmal, die Zeit im Hintergrund zählt nicht mehr mit, und die App-Version steht dabei. An der Bedienung ändert sich nichts.',
   ] },
