@@ -239,7 +239,7 @@
   "src/core/relay.js": "a1765e12c31503b9",
   "src/core/relaycode.js": "301fd425fc0d5029",
   "src/app/relay-client.js": "ccbdc952a80cfde3",
-  "src/app/relay-actions.js": "a96f4e7b486ee7bc",
+  "src/app/relay-actions.js": "b052652623d33375",
   "src/app/relay-view.js": "3e4774966cc6f583",
   "src/core/qr.js": "72dac294d38cc0c2",
   "src/app/qr-scan.js": "7db839f49feae485"

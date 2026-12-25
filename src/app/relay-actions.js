@@ -25,6 +25,8 @@ export const relay = { config: /** @type {RelayConfig|null} */ (null), state: em
 
 let timer = /** @type {any} */ (null);
 let again = false;
+/** Nach dem laufenden Abgleich noch einmal mit Meldung, weil der Nutzer getippt hat */
+let againManual = false;
 
 const randomBytes = (/** @type {number} */ n) => crypto.getRandomValues(new Uint8Array(n));
 const toHex = (/** @type {Uint8Array} */ bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -56,7 +58,7 @@ function renderQuietly() {
 export async function runRelay(manual) {
   const config = relay.config;
   if (!config) return;
-  if (relay.running || relay.searching) { again = true; return; }
+  if (relay.running || relay.searching) { again = true; againManual ||= manual; return; }
   relay.running = true;
   if (manual) render();
   let changed = false;
@@ -116,7 +118,11 @@ export async function runRelay(manual) {
     if (relay.config === config) store.set(STATUS_KEY, relay.status).catch(() => {});
     // Nur zeichnen, wenn es etwas zu sehen gibt: sonst ginge jede Minute ein Tipp ins Leere
     if (manual) render(); else if (changed || state.view?.kind === 'settings') renderQuietly();
-    if (again) { again = false; scheduleRelaySync(1000); }
+    if (again) {
+      const tapped = againManual;
+      again = againManual = false;
+      if (tapped) setTimeout(() => runRelay(true)); else scheduleRelaySync(1000);
+    }
   }
   if (!manual && relay.config === config && relaySearchDue({ now: now(), failures: relay.status.failures ?? 0, lastSearchAt: relay.status.lastSearchAt, loading: !!state.active,
     cellular: /** @type {any} */ (navigator).connection?.type === 'cellular' || !navigator.onLine })) await searchRelay(false);
