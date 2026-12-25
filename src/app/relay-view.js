@@ -75,7 +75,8 @@ export function renderRelayCard(info) {
     </div>
     <details class="small">
       <summary>Gerät verloren oder Server aufräumen</summary>
-      <p><strong>Gerät verloren:</strong> Du bekommst einen neuen Betriebscode. Das verlorene Gerät sieht neue Einträge nicht mehr und kann nichts mehr ändern. Die übrigen Geräte verbindest du neu.</p>
+      <p><strong>Gerät verloren:</strong> Du bekommst einen neuen Betriebscode. Das verlorene Gerät sieht über den Server keine neuen Einträge mehr und kann dort nichts mehr ändern. Die übrigen Geräte verbindest du neu.</p>
+      <p><strong>Nutzt du auch den Ordnerabgleich?</strong> Der neue Code gilt dafür nicht. Entferne das verlorene Gerät auch dort, z. B. in Syncthing auf allen anderen Geräten. Sonst bekommt es weiter alle Einträge.</p>
       <button class="secondary big" data-action="relay-renew">Neuer Betriebscode</button>
       <p><strong>Daten auf dem Server löschen:</strong> beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.</p>
       <button class="secondary big danger" data-action="relay-delete">Auf dem Server löschen</button>

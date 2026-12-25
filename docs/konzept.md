@@ -1016,7 +1016,8 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
 - **Gerät verloren** (Stand 25.12.2026): „Neuer Betriebscode“ holt zuerst alles vom Server und ersetzt dann dort den Betrieb. Alle anderen Zugänge und die
   alten Pakete sind weg, das Gerät schickt seinen Bestand mit dem neuen Schlüssel neu. Die übrigen Geräte melden „neuer Betriebscode“ und werden damit
   neu verbunden; ihre offenen Einträge gehen dann mit. Der alte Code legt auch keinen neuen Betrieb mehr an. Was auf dem verlorenen Gerät gespeichert
-  ist, bleibt dort lesbar.
+  ist, bleibt dort lesbar. Für den Ordnerabgleich gilt der neue Code nicht: Dort muss der Nutzer das Gerät selbst entfernen (z. B. in Syncthing), sonst
+  bekommt es weiter alle Einträge. Die App weist darauf hin.
 - **Daten auf dem Server löschen:** eigener Knopf mit Rückfrage, beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.
 - Den Server für einen Windows-PC lädt man in der App herunter (ZIP, bei jeder Veröffentlichung aus `server/` gepackt).
   Auf Wunsch startet er nach der Windows-Anmeldung von selbst (`autostart-windows.bat`, Stand 25.12.2026).

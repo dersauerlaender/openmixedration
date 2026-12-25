@@ -288,7 +288,7 @@ async function syncNow(nextSecret) {
 /** Gerät verloren: neuer Betriebscode, alle anderen Geräte verlieren ihren Zugang. Vorher holt dieses Gerät alles vom Server */
 export async function renewFarmCode() {
   if (!relay.config) return;
-  if (!(await confirmDialog('Neuen Betriebscode erzeugen? Alle anderen Geräte verlieren den Zugang, auch das verlorene. Die übrigen verbindest du danach mit dem neuen Code neu. Was auf dem verlorenen Gerät schon gespeichert ist, bleibt dort lesbar.', { ok: 'Neuer Code' }))) return;
+  if (!(await confirmDialog('Neuen Betriebscode erzeugen? Alle anderen Geräte verlieren den Zugang, auch das verlorene. Die übrigen verbindest du danach mit dem neuen Code neu. Was auf dem verlorenen Gerät schon gespeichert ist, bleibt dort lesbar. Nutzt du auch den Ordnerabgleich, entferne das Gerät dort ebenfalls, z. B. in Syncthing.', { ok: 'Neuer Code' }))) return;
   try {
     // Zuerst merken: Kommt die Antwort des Servers nicht an, geht der neue Code nicht verloren
     const next = (await store.get(RENEW_KEY)) ?? { secret: toBase64(randomBytes(16)), deviceKey: toHex(randomBytes(32)) };

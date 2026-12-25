@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.8', date: '2026-12-25', items: [
+    'Gerät verloren: Die App weist jetzt darauf hin, dass der neue Betriebscode nur für den Server gilt. Nutzt du auch den Ordnerabgleich, entferne das Gerät dort ebenfalls, zum Beispiel in Syncthing.',
+  ] },
   { version: '0.126.7', date: '2026-12-25', items: [
     'Korrigiert: Laufen Ordnerabgleich und Server gleichzeitig, konnte der Ordnerabgleich kurz „Fehler: null“ melden. Daten gingen dabei nicht verloren.',
   ] },

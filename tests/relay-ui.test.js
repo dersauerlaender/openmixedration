@@ -138,6 +138,7 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     await setAnimals(b, 44);
     for (let i = 0; i < 60 && await pending(b); i++) await sleep(200);
     await a.click('.card details summary', 'Gerät verloren');
+    assert.ok(await a.evaluate("document.querySelector('.card details[open]').innerText.includes('Entferne das verlorene Gerät auch dort')"), 'Hinweis auf den Ordnerabgleich');
     await a.click('[data-action=relay-renew]');
     await a.click('[data-dialog=ok]');
     await a.waitFor(`document.querySelector('.farm-code') && document.body.innerText.includes('der alte gilt nicht mehr') && document.querySelector('.message')?.innerText.includes('gesendet')`, 'neuer Betriebscode', 20_000);
