@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEvent, EVENT_TYPES, masterDataChange, feedCosts, feedingCost, feedingReport, computeStock } from '../src/core/index.js';
+import { renderReport } from '../src/app/report-view.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -224,4 +225,14 @@ test('Je Gruppe steht, welche Menge einen Preis hat und welche nicht', () => {
   close(c.byGroup.jung.eur, 0);
   close(c.byGroup.jung.pricedFmKg, 0);
   close(c.byGroup.jung.unpricedFmKg, 30);
+});
+
+test('Anzeige: Verbrauch ohne Gruppe heißt „ohne Gruppe“, nicht „?“', () => {
+  const events = [stored('b1', 1, 'kf', 5000, { pricePerT: 380 }), stored('b2', 1, 'gras', 5000, { pricePerT: 40 }), feeding(3, { gras: 1000 }),
+    ev(EVENT_TYPES.supplementConsumed, day(8), { feedId: 'kf', from: '2026-11-02', to: '2026-11-07', fmKg: 600 })];
+  const r = feedingReport(events, period);
+  assert.ok(r.costs.byGroup['?']);
+  const html = renderReport(r, { preset: '30d', groups: [{ id: 'lakt', name: 'Laktierende' }] });
+  assert.match(html, /<td>ohne Gruppe/);
+  assert.doesNotMatch(html, /<td>\?/);
 });

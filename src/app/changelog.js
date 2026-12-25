@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.122.1', date: '2026-12-25', items: [
+    'Auswertung, Futterkosten: Verbrauch, der keiner Gruppe zugeordnet ist, heißt jetzt „ohne Gruppe“ statt „?“.',
+  ] },
   { version: '0.122.0', date: '2026-12-25', items: [
     'Neu am PC: Ist das Fenster breit genug, steht links eine Leiste mit allen Bereichen, und die Seiten nutzen die Breite. Die App beginnt dort mit der Auswertung. Am Handy bleibt alles, wie es ist.',
     'Auswertung und Analyse am PC: Diagramme sind größer, Kosten und Futtermittel stehen daneben. In der Analyse bleiben Zeitraum und Werte neben dem Diagramm.',

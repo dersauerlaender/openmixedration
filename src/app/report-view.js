@@ -135,7 +135,7 @@ export function renderReport(r, ui) {
       ${c.consumptionEur > 0 && !r.groupId ? '<p class="muted small">Ohne Futteraufnahme: keiner Gruppe zugeordnet (Heu, Einstreu, Lockfutter), nicht in Gesamt und je Tier und Tag.</p>' : ''}
       ${costGroups.length > 1 || r.groupId ? `<table class="summary compact">
         <thead><tr><th>Gruppe</th><th class="num">Kosten</th><th class="num">je Tier und Tag</th></tr></thead>
-        <tbody>${costGroups.map(([gid, g]) => groupRow(/** @type {any} */ (g).name !== gid ? /** @type {any} */ (g).name : ui.groups?.find((x) => x.id === gid)?.name ?? gid, g)).join('')}</tbody>
+        <tbody>${costGroups.map(([gid, g]) => groupRow(gid === '?' ? 'ohne Gruppe' : /** @type {any} */ (g).name !== gid ? /** @type {any} */ (g).name : ui.groups?.find((x) => x.id === gid)?.name ?? gid, g)).join('')}</tbody>
       </table>` : ''}
       <table class="summary compact">
         <thead><tr><th>Futtermittel</th><th class="num">Kosten</th><th class="num">Anteil</th><th class="num">Ø Preis</th></tr></thead>
