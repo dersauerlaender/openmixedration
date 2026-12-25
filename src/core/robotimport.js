@@ -4,6 +4,7 @@
 
 import { localDate, voidedIds } from './stock.js';
 import { animalTimelines } from './milk.js';
+import { milkContentEntries, validContents } from './milkcontents.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 /** @typedef {{date:string, totalKg:number, separatedKg:number, cows:number|null, feeds?:Record<string, number>}} RobotDay cows: melkende Kühe, null bei mehreren Robotern oder ohne Angabe; feeds: kg FM je Kraftfutter-Spalte */
@@ -21,7 +22,7 @@ const COLUMNS = {
 const FEED_COLUMN = /^(futteraufnahme|kraftfutter)( \d+)?$/;
 
 /** Eigene Vorlage (Semikolon, damit Excel sie auf Deutsch richtig öffnet) */
-export const ROBOT_TEMPLATE = 'Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter\r\n';
+export const ROBOT_TEMPLATE = 'Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter;Fett;Eiweiß\r\n';
 
 /** CSV zerlegen, Anführungszeichen beachten @param {string} text @param {string} sep @returns {string[][]} */
 function splitCsv(text, sep) {
@@ -63,6 +64,15 @@ function parseDate(s) {
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === out ? out : null;
 }
 
+/** Kopfzeile und Zeilen; das Trennzeichen ergibt sich aus der Kopfzeile @param {string} text @returns {{head:string[], rows:string[][]}} */
+function readTable(text) {
+  const clean = text.replace(/^\ufeff/, '').normalize('NFC');
+  const firstLine = clean.split(/\r?\n/, 1)[0];
+  const sep = [';', '\t', ','].reduce((a, b) => (firstLine.split(b).length > firstLine.split(a).length ? b : a));
+  const [head = [], ...rows] = splitCsv(clean, sep);
+  return { head, rows };
+}
+
 /**
  * Tabelle der Robotersoftware lesen. Spalten nach Überschrift, Reihenfolge egal; Summenzeilen und Zeilen ohne Datum
  * bleiben außen vor. Mehrere Roboter werden je Tag addiert (Kühe nicht: eine Kuh kann an zwei Robotern melken).
@@ -72,10 +82,7 @@ function parseDate(s) {
  *   problems: nichts lesbar; notes: Hinweise zu einzelnen Tagen
  */
 export function parseRobotTable(text) {
-  const clean = text.replace(/^\ufeff/, '').normalize('NFC');
-  const firstLine = clean.split(/\r?\n/, 1)[0];
-  const sep = [';', '\t', ','].reduce((a, b) => (firstLine.split(b).length > firstLine.split(a).length ? b : a));
-  const [head = [], ...rows] = splitCsv(clean, sep);
+  const { head, rows } = readTable(text);
   const names = head.map((h) => h.toLowerCase());
   const col = Object.fromEntries(Object.entries(COLUMNS).map(([k, list]) => [k, names.findIndex((n) => list.includes(n))]));
   const missing = [col.date < 0 ? '„Datum“' : '', col.total < 0 ? '„Milchertrag gesamt“ (oder „Milch gesamt“)' : '', col.separated < 0 ? '„Separierte Milch“ (oder „Milch separiert“)' : ''].filter(Boolean);
@@ -122,6 +129,64 @@ export function parseRobotTable(text) {
     ...[...badFeed].filter((d) => !bad.has(d)).sort().map((d) => `${label(d)}: Kraftfutter nicht lesbar, nur die Milch übernommen.`),
   ];
   return { days, feedColumns: feedCols.map((c) => c.label).filter((k) => days.some((d) => d.feeds?.[k])), problems: days.length ? [] : ['In der Datei steht kein Tag mit lesbarer Milchmenge.'], notes };
+}
+
+/** Spalten für Fett und Eiweiß; Milchmenge zum Gewichten: Summe der Zeile vor Menge je Kuh (die Herdenübersicht hat beides) */
+const CONTENT_COLUMNS = { date: /^(datum|produktionsdatum)$/, fat: /^(milch)?fett(gehalt)?( ?%| in %)?$/, protein: /^(milch)?eiwei(ß|ss)(gehalt)?( ?%| in %)?$/ };
+const CONTENT_WEIGHTS = ['milchproduktion', 'milchertrag gesamt', 'milch gesamt', 'tagesmilchproduktion'];
+
+/**
+ * Fett und Eiweiß je Tag aus einer Tabelle mit einer Zeile je Tag, Gruppe oder Kuh, nach Milchmenge gemittelt (Lely Horizon: „Melken – Herdenübersicht“ oder
+ * „Kuh täglich“, eigene Vorlage). Zeilen ohne Datum, ohne Milch oder mit unmöglichen Werten bleiben außen vor.
+ * @param {string} text
+ * @returns {{days:{date:string, fatPercent:number, proteinPercent:number}[], perCow:boolean}} perCow: eine Zeile je Kuh, frühere Tage enthalten dann nur heute vorhandene Kühe
+ */
+export function parseMilkContents(text) {
+  const { head, rows } = readTable(text);
+  const names = head.map((h) => h.toLowerCase());
+  const at = Object.fromEntries(Object.entries(CONTENT_COLUMNS).map(([k, re]) => [k, names.findIndex((n) => re.test(n))]));
+  if (at.date < 0 || at.fat < 0 || at.protein < 0) return { days: [], perCow: false };
+  const weightAt = CONTENT_WEIGHTS.map((w) => names.indexOf(w)).find((i) => i >= 0) ?? -1;
+  // Prozentwerte haben nie Tausenderpunkte: „4.512“ sind 4,512 %
+  const percent = (/** @type {string|undefined} */ s) => { const t = (s ?? '').replace(/[\s%]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; };
+  /** @type {Map<string, {kg:number, fat:number, protein:number}>} */
+  const byDay = new Map();
+  for (const line of new Set(rows.map((r) => JSON.stringify(r)))) {
+    const r = /** @type {string[]} */ (JSON.parse(line));
+    const date = parseDate(r[at.date]);
+    const x = { fatPercent: percent(r[at.fat]), proteinPercent: percent(r[at.protein]) };
+    const kg = weightAt >= 0 ? parseNumber(r[weightAt]) ?? 0 : 1;
+    if (!date || !(kg > 0) || !validContents(x)) continue;
+    const d = byDay.get(date) ?? { kg: 0, fat: 0, protein: 0 };
+    byDay.set(date, { kg: d.kg + kg, fat: d.fat + kg * x.fatPercent, protein: d.protein + kg * x.proteinPercent });
+  }
+  return { days: [...byDay].map(([date, d]) => ({ date, fatPercent: d.fat / d.kg, proteinPercent: d.protein / d.kg })).sort((a, b) => (a.date < b.date ? -1 : 1)), perCow: names.includes('kuhnummer') };
+}
+
+/** Bis zu diesem Unterschied (in Prozentpunkten) gilt ein erneut eingelesener Tag als gleich: Die Robotersoftware rechnet frühere Tage leicht um */
+const SAME_CONTENT = 0.03;
+
+/**
+ * Fett und Eiweiß aus der Tabelle: neue, geänderte und ausgelassene Tage, Regeln wie bei der Milch. Einträge von Hand bleiben und gehen vor.
+ * @param {{date:string, fatPercent:number, proteinPercent:number}[]} days @param {OmrEvent[]} events
+ * @param {{today:string, perCow?:boolean}} context perCow: Tabelle je Kuh, füllt nur fehlende Tage (sie ist rückwirkend ungenauer)
+ * @returns {{create: {date:string, payload:any}[], replace: {date:string, payload:any, eventIds:string[]}[], same:number, incomplete:number, beforeFeeding:number}}
+ */
+export function planMilkContents(days, events, { today, perCow = false }) {
+  const firstFeeding = firstFeedingDate(events, voidedIds(events));
+  const known = milkContentEntries(events).filter((e) => e.payload.source === 'robot');
+  /** @type {ReturnType<typeof planMilkContents>} */
+  const plan = { create: [], replace: [], same: 0, incomplete: 0, beforeFeeding: 0 };
+  for (const { date, fatPercent, proteinPercent } of days) {
+    if (date >= today) { plan.incomplete += 1; continue; }
+    if (!firstFeeding || date < firstFeeding) { plan.beforeFeeding += 1; continue; }
+    const payload = { from: date, to: date, source: 'robot', fatPercent, proteinPercent };
+    const old = known.filter((e) => e.payload.from === date);
+    if (!old.length) plan.create.push({ date, payload });
+    else if (perCow || (old.length === 1 && Math.abs(old[0].payload.fatPercent - fatPercent) <= SAME_CONTENT && Math.abs(old[0].payload.proteinPercent - proteinPercent) <= SAME_CONTENT)) plan.same += 1;
+    else plan.replace.push({ date, payload, eventIds: old.map((e) => e.id) });
+  }
+  return plan;
 }
 
 /** Tag der ersten Fütterung in der App, '' ohne @param {OmrEvent[]} events @param {Set<string>} voided */

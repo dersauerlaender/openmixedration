@@ -1,6 +1,6 @@
 // Milch speichern: Eintrag für einen Zeitraum, Roboter-Tabelle einlesen, Storno. Verteilung und Prüfung rechnet der Kern.
 
-import { EVENT_TYPES, makeEvent, parseRobotTable, planRobotFeed, planRobotImport, robotCowChange, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkPrice } from '../core/index.js';
+import { EVENT_TYPES, makeEvent, parseMilkContents, parseRobotTable, planMilkContents, planRobotFeed, planRobotImport, robotCowChange, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkContents, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, trackDraft, update, goBack } from './runtime.js';
@@ -23,15 +23,19 @@ export async function saveMilk() {
   const v = state.view;
   if (v?.kind !== 'milk') return;
   const d = v.draft;
-  const amount = Number.isFinite(d.amount) ? d.amount : undefined;
-  const milk = {
-    from: d.from, to: d.to, groupId: d.groupId || undefined, source: d.source ?? 'tanker',
-    ...((d.mode ?? 'total') === 'total' ? { totalKg: amount } : { perCowKg: amount }),
-  };
-  const problems = validateMilk(milk, { groups: state.master.feedGroup, today: todayLocal() });
+  const number = (/** @type {any} */ x) => (Number.isFinite(x) ? x : undefined);
+  const amount = number(d.amount), fatPercent = number(d.fatPercent), proteinPercent = number(d.proteinPercent);
+  const base = { from: d.from, to: d.to, groupId: d.groupId || undefined, source: d.source ?? 'tanker' };
+  const context = { groups: state.master.feedGroup, today: todayLocal() };
+  // Menge und Inhaltsstoffe sind getrennte Einträge: Die Werte der Molkerei kommen oft erst später
+  const hasContents = fatPercent !== undefined || proteinPercent !== undefined;
+  const milk = amount !== undefined || !hasContents ? { ...base, ...((d.mode ?? 'total') === 'total' ? { totalKg: amount } : { perCowKg: amount }) } : null;
+  const contents = hasContents ? { ...base, fatPercent, proteinPercent } : null;
+  const problems = [...new Set([...(milk ? validateMilk(milk, context) : []), ...(contents ? validateMilkContents(contents, context) : [])])];
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  await recordEvent(EVENT_TYPES.milkRecorded, milk, occurredOn(milk.to));
-  state.message = 'Milch eingetragen.';
+  if (milk) await recordEvent(EVENT_TYPES.milkRecorded, milk, occurredOn(milk.to));
+  if (contents) await recordEvent(EVENT_TYPES.milkAnalysed, contents, occurredOn(contents.to));
+  state.message = !milk ? 'Fett und Eiweiß eingetragen.' : contents ? 'Milch, Fett und Eiweiß eingetragen.' : 'Milch eingetragen.';
   goBack();
 }
 
@@ -42,7 +46,7 @@ export async function saveMilkPrice() {
   const problems = validateMilkPrice(price, { today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.milkPriceSet, price);
-  update(() => { v.problems = []; v.draft.priceCt = undefined; if (!Number.isFinite(v.draft.amount)) trackDraft(v); state.message = 'Milchpreis eingetragen.'; });
+  update(() => { v.problems = []; v.draft.priceCt = undefined; if (![v.draft.amount, v.draft.fatPercent, v.draft.proteinPercent].some(Number.isFinite)) trackDraft(v); state.message = 'Milchpreis eingetragen.'; });
 }
 
 /** Datei lesen (UTF-8, sonst Windows-Zeichensatz wie bei Excel) und die Vorschau öffnen @param {File} file */
@@ -52,8 +56,10 @@ export async function loadRobotFile(file) {
     const bytes = await file.arrayBuffer();
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
-    const table = parseRobotTable(text);
-    update(() => openView({ kind: 'robot-import', fileName: file.name, table, feedOfColumn: suggestRobotFeeds(table.feedColumns, state.events, stationFeedIds()) }));
+    const table = parseRobotTable(text), contents = parseMilkContents(text);
+    // Datei nur mit Fett und Eiweiß (z. B. Herdenübersicht): fehlende Milchspalten sind dann kein Fehler
+    if (contents.days.length && table.problems.length) table.problems = [];
+    update(() => openView({ kind: 'robot-import', fileName: file.name, table, contents, feedOfColumn: suggestRobotFeeds(table.feedColumns, state.events, stationFeedIds()) }));
   } catch (err) {
     update(() => { state.message = `Datei konnte nicht gelesen werden: ${err instanceof Error ? err.message : err}`; });
   }
@@ -93,14 +99,16 @@ export async function saveRobotImport() {
     const today = todayLocal();
     const plan = planRobotImport(v.table.days, state.events, { today });
     const feed = planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn });
+    const contents = planMilkContents(v.contents.days, state.events, { today, perCow: v.contents.perCow });
     const add = (/** @type {string} */ type, /** @type {any} */ payload, /** @type {string} */ occurredAt) => store.addEvent(makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt, recordedAt: now(), payload }));
     // Erst der neue Wert, dann das Storno: bricht es dazwischen ab, gilt schon der neue, erneutes Einlesen räumt auf
     for (const x of [...plan.create, ...plan.replace]) await add(EVENT_TYPES.milkRecorded, x.payload, occurredOn(x.date));
     for (const x of [...feed.create, ...feed.replace]) await add(EVENT_TYPES.supplementConsumed, x.payload, now());
-    for (const x of [...plan.replace, ...feed.replace]) for (const eventId of x.eventIds) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle neu eingelesen' }, now());
+    for (const x of [...contents.create, ...contents.replace]) await add(EVENT_TYPES.milkAnalysed, x.payload, occurredOn(x.date));
+    for (const x of [...plan.replace, ...feed.replace, ...contents.replace]) for (const eventId of x.eventIds) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle neu eingelesen' }, now());
     await reloadEvents();
     const count = (/** @type {{create:any[], replace:any[]}} */ p) => { const n = new Set([...p.create, ...p.replace].map((x) => x.date)).size; return n ? `${n} ${n === 1 ? 'Tag' : 'Tage'}` : ''; };
-    state.message = `Aus der Roboter-Tabelle eingelesen: ${[count(plan) && `Milch für ${count(plan)}`, count(feed) && `Kraftfutter für ${count(feed)}`].filter(Boolean).join(', ')}.`;
+    state.message = `Aus der Roboter-Tabelle eingelesen: ${[count(plan) && `Milch für ${count(plan)}`, count(feed) && `Kraftfutter für ${count(feed)}`, count(contents) && `Fett und Eiweiß für ${count(contents)}`].filter(Boolean).join(', ')}.`;
     goBack();
   } catch (err) {
     await reloadEvents();

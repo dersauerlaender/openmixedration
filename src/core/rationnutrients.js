@@ -12,7 +12,8 @@ import { shiftDate } from './weatherdays.js';
 /** @typedef {NonNullable<ReturnType<typeof import('./nutrients.js').effectiveNutrients>>} Effective */
 
 /**
- * @typedef {{bodyMassKg:number, fatPercent:number, proteinPercent:number, assumed:boolean}} Cow assumed: mindestens ein Wert ist die Vorgabe
+ * @typedef {{bodyMassKg:number, fatPercent:number, proteinPercent:number, assumed:boolean, recorded?:boolean}} Cow assumed: mindestens ein Wert ist die Vorgabe;
+ *   recorded: Fett und Eiweiß stammen aus den Milch-Einträgen
  * @typedef {{key:string, name:string, dmKg:number, nutrients?:Effective}} NutritionPart Futter mit seiner Menge je Tier und Tag
  */
 
@@ -24,11 +25,14 @@ const ECM_MJ = 3.15;
 /** Fehlen Werte für mehr als diesen Anteil der TM, gibt es keine Schätzung */
 export const MAX_UNKNOWN_SHARE = 0.05;
 
-/** Kuhdaten einer Gruppe @param {any} group @returns {Cow} */
-export function cowOf(group) {
-  const own = { bodyMassKg: group?.bodyMassKg, fatPercent: group?.milkFatPercent, proteinPercent: group?.milkProteinPercent };
+/**
+ * Kuhdaten einer Gruppe. Eingetragene Milchinhaltsstoffe gehen vor den festen Werten der Gruppe.
+ * @param {any} group @param {import('./milkcontents.js').MilkContents} [contents] @returns {Cow}
+ */
+export function cowOf(group, contents) {
+  const own = { bodyMassKg: group?.bodyMassKg, fatPercent: contents?.fatPercent ?? group?.milkFatPercent, proteinPercent: contents?.proteinPercent ?? group?.milkProteinPercent };
   return { bodyMassKg: own.bodyMassKg ?? DEFAULT_COW.bodyMassKg, fatPercent: own.fatPercent ?? DEFAULT_COW.fatPercent, proteinPercent: own.proteinPercent ?? DEFAULT_COW.proteinPercent,
-    assumed: Object.values(own).some((x) => x === undefined) };
+    assumed: Object.values(own).some((x) => x === undefined), ...(contents ? { recorded: true } : {}) };
 }
 
 /** Prüft die Kuhdaten einer Gruppe, alle freiwillig @param {any} group @returns {string[]} */

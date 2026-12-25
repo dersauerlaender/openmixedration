@@ -29,7 +29,7 @@ export function renderRationNutrition(r, info) {
       ${tile('Eiweiß reicht für', `${n(m.fromProtein, 1)} kg`)}
     </div>` : '';
   const { cow } = info;
-  const cowText = info.lactating ? `${plain(cow.bodyMassKg)} kg je Kuh, Milch mit ${plain(cow.fatPercent)}\u00a0% Fett und ${plain(cow.proteinPercent)}\u00a0% Eiweiß` : `${plain(cow.bodyMassKg)} kg je Tier`;
+  const cowText = info.lactating ? `${plain(cow.bodyMassKg)} kg je Kuh, Milch mit ${plain(cow.fatPercent)}\u00a0% Fett und ${plain(cow.proteinPercent)}\u00a0% Eiweiß${cow.recorded ? ' (zuletzt eingetragen unter „Milch“)' : ''}` : `${plain(cow.bodyMassKg)} kg je Tier`;
   const cowLine = info.lactating || info.bodyMassKnown
     ? `<p class="small">Gerechnet für ${cowText}${info.lactating && cow.assumed ? ' <strong>(mit Annahmen, weil Angaben bei der Gruppe fehlen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(info.groupId)}">${esc(info.groupName)} ändern</button></p>` : '';
   const eaten = info.eaten ? `<p class="small">Zuletzt gefressen: <strong>${n(info.eaten.dmKg, 1)} kg TM</strong> je Tier und Tag (${info.eaten.days === 1 ? '1 Tag' : `Mittel aus ${info.eaten.days} Tagen`}, ohne Futterreste). In dieser Ration sind es ${n(r.dmKg, 1)} kg.</p>` : '';

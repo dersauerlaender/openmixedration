@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.133.0', date: '2026-12-25', items: [
+    'Unter „Milch eintragen“ gibt es jetzt Felder für Fett und Eiweiß, mit oder ohne Milchmenge. So kannst du die Werte der Molkerei nachtragen.',
+    'Fett und Eiweiß kommen auch aus Lely Horizon: Lies die Tabelle „Melken – Herdenübersicht“ genauso ein wie die Roboter-Tabelle. „Kuh täglich“ geht auch. Die Vorlage für andere Hersteller hat dafür zwei neue Spalten.',
+    'Die Milchschätzung in Ration und Auswertung rechnet mit diesen Werten. Ohne Einträge gelten weiter die Angaben bei der Gruppe.',
+  ] },
   { version: '0.132.1', date: '2026-12-25', items: [
     'IOFC je Tag: Fütterst du auf Vorrat (z. B. für 36 Stunden, am nächsten Tag für 12), verteilen sich Kosten und Futtermenge jetzt richtig auf die Tage. Vorher waren einzelne Tage zu teuer und andere zu billig.',
   ] },

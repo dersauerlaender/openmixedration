@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.132.1';
+const VERSION = 'omr-shell-0.133.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,25 +27,25 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '9df7a762e6d377d0',
-  'src/app/main.js': '85d9675432e633e3',
+  'src/app/main.js': '8bbe086833f44f1f',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
   'src/app/ids.js': 'e58f75f4605b3b81',
   'src/app/store.js': '885e016488a6ecb7',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
   'src/app/home.js': '62752a7509a8c328',
-  'src/app/masterdata-view.js': '53289483289887a0',
+  'src/app/masterdata-view.js': '8a21a004254af1f7',
   'src/app/ration-view.js': 'a3a4b8a811c8a4f8',
-  'src/core/index.js': '7c209b363dc98ce5',
+  'src/core/index.js': '9b40148399862dae',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
   'src/core/loading.js': 'e78377c038bf54ff',
-  'src/core/events.js': 'c85e30eb5a35214b',
+  'src/core/events.js': '3138bcc49b73e279',
   'src/core/backup.js': '5e94eda1ef10b9c1',
-  'src/core/masterdata.js': '790fe76001eb04e4',
+  'src/core/masterdata.js': '82ceac4f2f037693',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '46ee6c2ba9704c9f',
+  'src/app/version.js': 'c99cbf057629e217',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'cc4e2990aecb346b',
@@ -60,7 +60,7 @@ const HASHES = {
   'src/core/dm.js': '0607a053c6793956',
   'src/app/dm-view.js': '296274bdbd8c0abb',
   'src/core/journal.js': '78eb94f6274bf4ab',
-  'src/app/journal-view.js': '71904de9485519f4',
+  'src/app/journal-view.js': '04bb9609660aeb96',
   'src/core/unloading.js': '3c58681d2a7544ae',
   'src/app/unload-view.js': 'a657d3d02baddbfb',
   'src/app/bar.js': 'd077766a00318657',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0faa1d1aadfdbe6c',
   'src/app/analysis-actions.js': 'bb95884d4a338e54',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'c757923307530ddf',
+  'src/app/changelog.js': '8dd9a0a40fc68ac6',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -114,12 +114,12 @@ const HASHES = {
   'src/core/eating.js': 'e326c5c8841d87ff',
   'src/core/consumption.js': 'ab109dddb692c85a',
   'src/core/milk.js': '58b071115b8cd87f',
-  'src/app/milk-actions.js': '85be84fa2e7893da',
-  'src/app/milk-view.js': 'a8aac2df1a5f91b2',
+  'src/app/milk-actions.js': 'b202bea8c4e98db8',
+  'src/app/milk-view.js': 'b8c88f6f95963977',
   'src/app/form.js': '3321f72c96894427',
   'src/app/usage-log.js': 'b303c6bd372863f3',
   'src/app/alarm.js': '84c51f0beeae2629',
-  'src/core/robotimport.js': 'b10532114460098c',
+  'src/core/robotimport.js': '9aea093b5b5ab55e',
   'src/app/feed-menu-view.js': '31d5a901ad766055',
   'src/app/tiles.js': '1f1d99b9089c4750',
   'src/app/ration-wizard.js': 'd6670b7ef57e67da',
@@ -157,11 +157,12 @@ const HASHES = {
   'src/app/nutrient-view.js': '20d767eb51869129',
   'src/core/nutrients.js': 'b481ae3af0060463',
   'src/core/feedmix.js': 'c68cf6e9ea37c9df',
-  'src/core/rationnutrients.js': '4d172fe6f06dd2bb',
-  'src/app/ration-nutrition.js': '4c277909480791ac',
+  'src/core/rationnutrients.js': 'dcae047c140826a4',
+  'src/app/ration-nutrition.js': '70ab92a20d09b14e',
   'src/core/feedcategories.js': '90540f6255f0d91a',
-  'src/core/intakemilk.js': '2473a733091e73c9',
-  'src/app/intake-milk-view.js': '07466dc9daa5b2f2',
+  'src/core/intakemilk.js': 'ad94ec7d3bff1b61',
+  'src/app/intake-milk-view.js': '62ed3f1e34fe8369',
+  'src/core/milkcontents.js': '4244c135c70cd631',
 };
 
 const SHELL = [
@@ -307,6 +308,7 @@ const SHELL = [
   'src/core/feedcategories.js',
   'src/core/intakemilk.js',
   'src/app/intake-milk-view.js',
+  'src/core/milkcontents.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

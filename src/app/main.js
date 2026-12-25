@@ -83,7 +83,7 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderRationNutrition } from './ration-nutrition.js';
-import { cowOf, milkFromIntake, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkPerCow } from '../core/index.js';
+import { cowOf, milkContentEntries, milkFromIntake, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -986,9 +986,9 @@ function rationNutritionHtml(draft) {
   const feeds = masterForRations().feed;
   const overview = rationOverview(draft, feeds, {});
   if (!overview) return '';
-  const cow = cowOf(group);
   const today = todayLocal();
   const lactating = !!group.lactating;
+  const cow = cowOf(group, lactating ? recentMilkContents(state.events, group.id, { today }) : undefined);
   return renderRationNutrition(rationNutrition(nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)), { cow, lactating }), {
     cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,
     recent: lactating ? derived('recentMilk', `${group.id}|${today}`, () => recentMilkPerCow(state.events, group.id, { today, groups: state.master.feedGroup })) : undefined,
@@ -1001,8 +1001,8 @@ function intakeMilkHtml(rp) {
   const today = todayLocal();
   const { stock, asOf } = stockNow();
   const groups = activeEntities(state.master.feedGroup).filter((g) => g.lactating && (!rp.groupId || g.id === rp.groupId));
-  const list = derived('intakeMilk', `${rp.from}|${rp.to}|${rp.groupId}|${today}|${asOf}`, () => groups.map((g) => { const cow = cowOf(g); return { groupId: g.id, name: g.name, cow,
-    result: milkFromIntake(state.events, g.id, { from: rp.from, to: rp.to, today, asOf, stock, feeds: state.master.feed, groups: state.master.feedGroup, cow, nutrientsOf }) }; }));
+  const list = derived('intakeMilk', `${rp.from}|${rp.to}|${rp.groupId}|${today}|${asOf}`, () => groups.map((g) => ({ groupId: g.id, name: g.name,
+    result: milkFromIntake(state.events, g.id, { from: rp.from, to: rp.to, today, asOf, stock, feeds: state.master.feed, groups: state.master.feedGroup, nutrientsOf }) })));
   return renderIntakeMilk(list, { wide: isWide() });
 }
 
@@ -1347,12 +1347,13 @@ function renderView() {
   if (v?.kind === 'category') {
     return renderCategoryForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master });
   }
-  if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: milkEntries(state.events).filter((e) => e.payload.source !== 'robot').slice(0, 10), robotEntries: milkEntries(state.events).filter((e) => e.payload.source === 'robot').sort((a, b) => (a.payload.from < b.payload.from ? 1 : -1)).slice(0, 31), deviation: robotTankerDeviation(state.events, state.master.feedGroup), prices: milkPrices(state.events).slice(0, 12), master: state.master, problems: v.problems });
+  const allMilk = v?.kind === 'milk' ? [...milkEntries(state.events), ...milkContentEntries(state.events)] : [];
+  if (v?.kind === 'milk') return renderMilk(v.draft, { groups: activeEntities(state.master.feedGroup).filter((g) => g.lactating), entries: allMilk.filter((e) => e.payload.source !== 'robot').sort((a, b) => (a.recordedAt < b.recordedAt ? 1 : -1)).slice(0, 10), robotEntries: allMilk.filter((e) => e.payload.source === 'robot').sort((a, b) => (a.payload.from < b.payload.from ? 1 : -1)).slice(0, 60), deviation: robotTankerDeviation(state.events, state.master.feedGroup), prices: milkPrices(state.events).slice(0, 12), master: state.master, problems: v.problems });
   if (v?.kind === 'robot-import') {
     const today = todayLocal();
     const station = stationFeedIds();
     const feeds = [...station.map((id) => state.master.feed[id]), ...activeEntities(state.master.feed).filter((f) => !station.includes(f.id))];
-    return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today }), planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn }), feeds);
+    return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today }), planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn }), planMilkContents(v.contents.days, state.events, { today, perCow: v.contents.perCow }), feeds);
   }
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));

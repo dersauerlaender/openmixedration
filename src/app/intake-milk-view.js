@@ -7,11 +7,12 @@ import { esc } from './home.js';
 /** @typedef {import('../core/intakemilk.js').IntakeMilk} IntakeMilk */
 
 const N1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const N2 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
 const kg = (/** @type {number|undefined} */ x) => (x === undefined ? '–' : `${N1.format(x)} kg`);
 const shortDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 
 /**
- * @param {{groupId:string, name:string, cow:import('../core/rationnutrients.js').Cow, result:IntakeMilk}[]} list laktierende Gruppen
+ * @param {{groupId:string, name:string, result:IntakeMilk}[]} list laktierende Gruppen
  * @param {{wide?:boolean}} [ui]
  */
 export function renderIntakeMilk(list, { wide } = {}) {
@@ -25,8 +26,9 @@ export function renderIntakeMilk(list, { wide } = {}) {
     </section>`;
 }
 
-/** @param {{groupId:string, cow:import('../core/rationnutrients.js').Cow, result:IntakeMilk}} g @param {boolean} wide */
-function groupHtml({ groupId, cow, result: r }, wide) {
+/** @param {{groupId:string, result:IntakeMilk}} g @param {boolean} wide */
+function groupHtml({ groupId, result: r }, wide) {
+  const { cow } = r;
   const n = /** @type {NonNullable<IntakeMilk['nutrition']>} */ (r.nutrition);
   const m = n.milk;
   const tile = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ note = '') => `<div class="tile"><span class="label">${label}</span><strong>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
@@ -54,7 +56,7 @@ function groupHtml({ groupId, cow, result: r }, wide) {
       ${diff === undefined ? '' : `<p class="small">${Math.abs(diff) < 0.05 ? `${milkName} wurde so viel wie geschätzt.` : `${milkName} wurden <strong>${kg(Math.abs(diff))} ${diff > 0 ? 'mehr' : 'weniger'}</strong> als geschätzt (${Math.round((Math.abs(diff) / m.kg) * 100)} %).`}</p>`}
       ${chart(r, milkName, wide)}
       ${notes.map((t) => `<p class="muted small">${t}</p>`).join('')}
-      <p class="small">Gerechnet für ${new Intl.NumberFormat('de-DE').format(cow.bodyMassKg)} kg je Kuh, Milch mit ${new Intl.NumberFormat('de-DE').format(cow.fatPercent)}\u00a0% Fett und ${new Intl.NumberFormat('de-DE').format(cow.proteinPercent)}\u00a0% Eiweiß${cow.assumed ? ' <strong>(mit Annahmen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(groupId)}">Ändern</button></p>`;
+      <p class="small">Gerechnet für ${new Intl.NumberFormat('de-DE').format(cow.bodyMassKg)} kg je Kuh, Milch mit ${N2.format(cow.fatPercent)}\u00a0% Fett und ${N2.format(cow.proteinPercent)}\u00a0% Eiweiß${cow.recorded ? ' (aus den Milch-Einträgen)' : ''}${cow.assumed ? ' <strong>(mit Annahmen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(groupId)}">Gruppe ändern</button> · <button class="link" data-action="open-milk">Fett und Eiweiß eintragen</button></p>`;
 }
 
 /** Zwei Linien je Tag, Lücken ohne Wert, dazu die Tage als Tabelle @param {IntakeMilk} r @param {string} milkName @param {boolean} wide */

@@ -188,7 +188,8 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   beim FAN (Grobfutter 1,7286 + 0,8857 × FAN, Saftfutter 1,9607 + 0,9643 × FAN, Kraftfutter 2,2357 + 1,2429 × FAN in %/h, Merkblatt 504).
 - Bedarf: Erhaltung 0,64 MJ ME je kg^0,75; Milchenergie aus Fett, Eiweiß und 4,8 % Laktose ÷ 0,66; sidP nach Merkblatt 504. Milch = kleinerer Wert aus Energie und Eiweiß.
   Ohne Trächtigkeit, Wachstum und Gewichtsänderung; das steht dabei.
-- Gewicht je Tier, Fett und Eiweiß stehen an der Gruppe. Ohne Angabe: 700 kg, 4,0 % Fett, 3,4 % Eiweiß, als Annahme gekennzeichnet.
+- Gewicht je Tier, Fett und Eiweiß stehen an der Gruppe. Eingetragene Milchinhaltsstoffe (`milk.analysed`, siehe „Milch und IOFC“) gehen vor: in der Ration das Mittel der letzten bis zu
+  7 Tage mit Eintrag, höchstens 30 Tage alt; in der Auswertung je Tag der Eintrag des Tags, sonst der letzte davor, sonst der nächste danach, höchstens 30 Tage entfernt. Ohne Angabe: 700 kg, 4,0 % Fett, 3,4 % Eiweiß, als Annahme gekennzeichnet.
 - Futter ohne ME oder sidP wird genannt. Bis 5 % der TM zählt es wie das Mittel der übrigen, darüber gibt es keine Schätzung. Kategorien zählen als Mittel ihrer Futtermittel, Lager als
   Mischung nach ihren Anteilen. Je Futtermittel gelten die Werte der Charge, die als Nächstes gefüttert wird. Weide zählt zur Futtermenge, hat aber noch keine Werte.
 - Zum Vergleich steht die gemolkene Milch je Kuh dabei (Mittel der letzten bis zu 7 Tage mit Eintrag, höchstens 14 Tage alt): aus der Roboter-Tabelle alles Gemolkene samt separierter
@@ -963,6 +964,10 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   die Tierzahl der laktierenden Gruppen zuletzt angepasst wurde (der Folgetag zählt noch dazu, weil der Roboter oft erst dann
   nachzieht), fragt die Startseite nach: „Tierzahl ändern“ oder „Passt so“ (gilt je Gerät bis zur nächsten Änderung). Verglichen
   wird nur die Änderung, nicht der Unterschied zur Gruppe. Mit mehreren Robotern gibt es keine Kuhzahl und keinen Hinweis.
+- **Fett und Eiweiß** (`milk.analysed`, stornierbar, Stand 25.12.2026): Zeitraum, Bezug und Quelle wie bei der Milchmenge, immer beide Werte in %. Getrennt von der Menge, weil die Molkereiwerte
+  oft später kommen; ein Formular, Menge oder Inhaltsstoffe dürfen fehlen. Vorrang je Tag: Eintrag der Gruppe vor „alle“, dann von Hand (Molkerei, dann andere) vor Roboter, dann zuletzt
+  erfasst. Aus der Robotersoftware: Tabelle mit Datum, Fett und Eiweiß je Tag, Gruppe oder Kuh, nach Milchmenge gemittelt (Lely „Melken – Herdenübersicht“, „Kuh täglich“ oder die
+  eigene Vorlage). Erneutes Einlesen: bis 0,03 Prozentpunkte Unterschied gilt als gleich. „Kuh täglich“ führt nur heute vorhandene Kühe und füllt deshalb nur fehlende Tage.
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
   markiert als „vorläufig“ (wie beim Milchpreis). Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags

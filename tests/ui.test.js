@@ -669,6 +669,18 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
     await page.waitFor("/\\+1\\s% \\(1 Abholung\\)/.test(document.body.innerText)", 'Abweichung zum Milchwagen');
     await page.setFile('#robot-file', csv);
     await page.waitFor("document.body.innerText.split('Nichts Neues in der Datei').length === 3", 'nichts Neues');
+    // Fett und Eiweiß aus einer Tabelle ohne Milchspalten des Roboters
+    await page.click('[data-action=back]');
+    writeFileSync(csv, 'Gruppenname;Datum;Milchproduktion;Fett;Eiweiß\nJung;03.11.2026;300;4,0;3,4\nAlt;03.11.2026;700;5,0;3,8\n');
+    await page.setFile('#robot-file', csv);
+    await page.waitFor("/03\\.11\\.26\\s+4,70\\s%\\s+3,68\\s%/.test(document.body.innerText)", 'Vorschau Fett und Eiweiß');
+    await page.click('[data-action=save-robot-import]');
+    await page.waitFor("document.body.innerText.includes('eingelesen: Fett und Eiweiß für 1 Tag.')", 'Meldung Fett und Eiweiß');
+    // Von Hand ohne Milchmenge
+    await page.waitFor("document.querySelector('[data-bind=fatPercent]')", 'Feld Fett');
+    await page.evaluate("for (const [k, v] of [['fatPercent', '4,2'], ['proteinPercent', '3,5']]) { const i = document.querySelector(`[data-bind=${k}]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }");
+    await page.click('[data-action=save-milk]');
+    await page.waitFor("document.body.innerText.includes('Fett und Eiweiß eingetragen.')", 'Eintrag von Hand');
     // Kuhzahl 40 → 38: Hinweis auf der Startseite, „Passt so“ blendet ihn aus
     await page.reload();
     await page.waitFor("document.querySelector('.cow-hint')?.innerText.includes('38 statt 40 melkende Kühe')", 'Hinweis Kuhzahl');

@@ -163,7 +163,7 @@ export function renderGroupForm(group, info) {
           <label class="input"><span class="label">Eiweiß in der Milch</span><span class="with-unit"><input name="milkProteinPercent" type="text" inputmode="decimal" value="${inputNumber(group.milkProteinPercent, 2)}" placeholder="z. B. 3,5"> %</span></label>
         </div>
       </form>
-      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen). Mit Gewicht, Fett und Eiweiß rechnet die App bei der Ration, für wie viel Milch das Futter reicht. Ohne Angabe nimmt sie 700 kg, 4,0 % Fett und 3,4 % Eiweiß an.</p>
+      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen). Mit Gewicht, Fett und Eiweiß rechnet die App bei der Ration, für wie viel Milch das Futter reicht. Ohne Angabe nimmt sie 700 kg, 4,0 % Fett und 3,4 % Eiweiß an. Werte, die unter „Milch eintragen“ stehen oder aus der Roboter-Tabelle kommen, gehen vor.</p>
       ${actionBar({ ok: 'Speichern', okAction: 'save-group', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : archiveButton('archive-group', group.archived)}
     </section>`;

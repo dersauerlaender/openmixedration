@@ -14,7 +14,7 @@ const ev = (type, occurredAt, payload, eventId = id()) => makeEvent({ id: eventI
 const master = (entity, entityId, fields) => ev(EVENT_TYPES.masterDataChanged, '2026-10-01T08:00:00.000Z', { entity, entityId, changes: Object.entries(fields).map(([field, to]) => ({ field, from: undefined, to })) });
 
 const feeds = { gras: { id: 'gras', name: 'Gras', dmFraction: 0.4 }, kraft: { id: 'kraft', name: 'Kraftfutter', dmFraction: 0.8 }, robo: { id: 'robo', name: 'Roboterfutter', dmFraction: 0.8, stockTracked: false } };
-const groups = { a: { id: 'a', name: 'Kühe', lactating: true, animalCount: 50 } };
+const groups = { a: { id: 'a', name: 'Kühe', lactating: true, animalCount: 50, bodyMassKg: 700, milkFatPercent: 4, milkProteinPercent: 3.4 } };
 const cow = { bodyMassKg: 700, fatPercent: 4, proteinPercent: 3.4, assumed: false };
 const values = { gras: { ash: 100, cp: 150, ge: 18.5, omd: 74, me: 10.6, sidP: 85, rmd: 2 }, kraft: { ash: 60, cp: 200, ge: 18.6, omd: 86, me: 13, sidP: 130, rmd: 2 } };
 const eff = (v) => effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'X', values: v }), []);
@@ -32,7 +32,7 @@ function feeding(d, h, trough, hours = 24) {
 const robot = (d, totalKg, cows = 48) => ev(EVENT_TYPES.milkRecorded, at(d, 23), { from: ymd(d), to: ymd(d), source: 'robot', totalKg: totalKg - 80, robot: { totalKg, separatedKg: 80, cows } });
 const run = (events, more = {}) => {
   const asOf = at(8, 12);
-  const opts = { from: ymd(3), to: ymd(8), today: ymd(8), asOf, feeds, stock: computeStock(events, { feeds, storages: { s: { id: 's', name: 'S' } }, asOf }), groups, cow, nutrientsOf, ...more };
+  const opts = { from: ymd(3), to: ymd(8), today: ymd(8), asOf, feeds, stock: computeStock(events, { feeds, storages: { s: { id: 's', name: 'S' } }, asOf }), groups, nutrientsOf, ...more };
   return { recent: recentIntakePerAnimal(events, 'a', opts), intake: intakeByDay(events, 'a', opts), milk: milkFromIntake(events, 'a', opts) };
 };
 
@@ -82,6 +82,14 @@ test('Geschätzte und gemolkene Milch: gleiche Tage, Mittel wie die Ration mit d
   near(milk.milked, (33 + 34 + 32) / 3);
   assert.equal(milk.delivered, false);
   assert.equal(milk.countedDays, 3);
+  // Fett und Eiweiß aus dem Milch-Eintrag gelten ab ihrem Tag: fettere Milch braucht mehr Energie
+  const rich = run([...base, ...list, ev(EVENT_TYPES.milkAnalysed, at(6), { from: ymd(6), to: ymd(6), source: 'tanker', fatPercent: 5, proteinPercent: 3.8 }), ev(EVENT_TYPES.milkAnalysed, at(6), { from: ymd(3), to: ymd(5), source: 'tanker', fatPercent: 4, proteinPercent: 3.4 })]).milk;
+  const byDay = Object.fromEntries(rich.days.map((d) => [d.date, d.kg]));
+  near(byDay[ymd(5)] ?? 0, expected.milk.kg);
+  assert.ok((byDay[ymd(6)] ?? 0) < expected.milk.kg - 2);
+  assert.equal(byDay[ymd(6)], byDay[ymd(7)]);
+  near(rich.cow.fatPercent, (3 * 4 + 2 * 5) / 5);
+  assert.equal(rich.cow.recorded, true);
   assert.equal(milk.periodDays, 5);
   near(milk.days.find((d) => d.date === ymd(3)).kg, expected.milk.kg);
   assert.equal(milk.days.find((d) => d.date === ymd(3)).milked, undefined);
@@ -104,7 +112,7 @@ test('Ohne Nährstoffe für einen großen Teil gibt es keine Schätzung, das Fut
 
 test('Karte: Unterschied, Namen maskiert, ohne Nährstoffe gar nicht', () => {
   const list = [3, 4, 5, 6, 7, 8].map((d) => feeding(d, 0));
-  const card = (/** @type {any} */ result) => renderIntakeMilk([{ groupId: 'a', name: 'Kühe', cow, result }]);
+  const card = (/** @type {any} */ result) => renderIntakeMilk([{ groupId: 'a', name: 'Kühe', result }]);
   const html = card(run([...base, ...list, robot(4, 1920), robot(5, 1920)]).milk);
   assert.match(html, /Gemolken wurden <strong>[\d,]+ kg mehr<\/strong> als geschätzt/);
   assert.match(html, /Gerechnet mit 2 von 5 Tagen/);

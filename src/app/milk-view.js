@@ -13,6 +13,8 @@ export const monthLabel = (month) => new Intl.DateTimeFormat('de-DE', { month: '
 export const formatCt = (ct) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(ct)} ct/kg`;
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
+/** @param {{fatPercent:number, proteinPercent:number}} c */
+export const formatContents = (c) => { const f = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return `${f.format(c.fatPercent)}\u00a0% Fett, ${f.format(c.proteinPercent)}\u00a0% Eiweiß`; };
 const problemList = (/** @type {string[]} */ problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
 
 /** @param {number} x Anteil */
@@ -30,19 +32,21 @@ export function renderCowHint(c) {
     </div></section>`;
 }
 
+const percent2 = (/** @type {number} */ x) => `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)}\u00a0%`;
 /** @param {string[]} dates sortiert; „04.12.26–17.12.26“ */
 const dateSpan = (dates) => (dates.length > 1 ? `${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : formatDate(dates[0]));
 
 /**
- * Vorschau vor dem Einlesen der Roboter-Tabelle: Milch und Kraftfutter.
- * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>, feedOfColumn: Record<string, string>}} v
+ * Vorschau vor dem Einlesen der Roboter-Tabelle: Milch, Fett und Eiweiß, Kraftfutter.
+ * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>, contents: ReturnType<typeof import('../core/index.js').parseMilkContents>, feedOfColumn: Record<string, string>}} v
  * @param {ReturnType<typeof import('../core/index.js').planRobotImport>} plan
  * @param {ReturnType<typeof import('../core/index.js').planRobotFeed>} feedPlan
+ * @param {ReturnType<typeof import('../core/index.js').planMilkContents>} contentPlan
  * @param {{id:string, name:string}[]} feeds Auswahl, Futtermittel an Stationen zuerst
  */
-export function renderRobotImport(v, plan, feedPlan, feeds) {
+export function renderRobotImport(v, plan, feedPlan, contentPlan, feeds) {
   const sorted = (/** @type {{create:any[], replace:any[]}} */ p) => [...p.create.map((x) => ({ ...x, mark: '' })), ...p.replace.map((x) => ({ ...x, mark: ' (geändert)' }))].sort((a, b) => (a.date < b.date ? 1 : -1));
-  const rows = sorted(plan), feedRows = sorted(feedPlan);
+  const rows = sorted(plan), feedRows = sorted(feedPlan), contentRows = sorted(contentPlan);
   const days = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
   const headline = (/** @type {any[]} */ list) => `<p><strong>${list.length ? `${days(new Set(list.map((x) => x.date)).size)} zum Einlesen` : 'Nichts Neues in der Datei.'}</strong></p>`;
   const hints = (/** @type {string[]} */ list) => (list.some(Boolean) ? `<p class="muted small">${list.filter(Boolean).map(esc).join('<br>')}</p>` : '');
@@ -56,8 +60,8 @@ export function renderRobotImport(v, plan, feedPlan, feeds) {
       <p class="muted small">${esc(v.fileName)}</p>
       ${problemList(v.table.problems)}
       ${hints([
-        plan.beforeFeeding ? `${days(plan.beforeFeeding)} vor der ersten Fütterung in der App ausgelassen.` : '',
-        plan.incomplete ? 'Der heutige Tag ist noch unvollständig und wird ausgelassen.' : '',
+        plan.beforeFeeding || contentPlan.beforeFeeding ? `${days(Math.max(plan.beforeFeeding, contentPlan.beforeFeeding))} vor der ersten Fütterung in der App ausgelassen.` : '',
+        plan.incomplete || contentPlan.incomplete ? 'Der heutige Tag ist noch unvollständig und wird ausgelassen.' : '',
         ...v.table.notes,
       ])}
     </section>
@@ -70,18 +74,25 @@ export function renderRobotImport(v, plan, feedPlan, feeds) {
       ${feedRows.length ? `<table class="summary compact"><thead><tr><th>Tag</th>${several ? '<th>Futter</th>' : ''}<th class="num">Verbrauch</th></tr></thead><tbody>
         ${feedRows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td>${several ? `<td>${esc(name(x.payload.feedId))}</td>` : ''}<td class="num">${esc(formatKg(x.payload.fmKg))}</td></tr>`).join('')}</tbody></table>` : ''}
     </section>` : ''}
-    ${ok ? `<section class="card">
+    ${v.contents.days.length ? `<section class="card">
+      <h2>Fett und Eiweiß</h2>
+      ${headline(contentRows)}
+      ${hints([same(contentPlan.same), v.contents.perCow ? 'Diese Datei enthält für frühere Tage nur Kühe, die heute noch da sind. Genauer ist die „Herdenübersicht“ (Melken).' : ''])}
+      ${contentRows.length ? `<table class="summary compact"><thead><tr><th>Tag</th><th class="num">Fett</th><th class="num">Eiweiß</th></tr></thead><tbody>
+        ${contentRows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td><td class="num">${percent2(x.payload.fatPercent)}</td><td class="num">${percent2(x.payload.proteinPercent)}</td></tr>`).join('')}</tbody></table>` : ''}
+    </section>` : ''}
+    ${ok && v.table.days.length ? `<section class="card">
       <h2>Milch</h2>
       ${headline(rows)}
       ${hints([same(plan.same)])}
       ${rows.length ? `<table class="summary compact"><thead><tr><th>Tag</th><th class="num">gesamt</th><th class="num">separiert</th><th class="num">Ablieferung</th></tr></thead><tbody>
         ${rows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td><td class="num">${esc(formatKg(x.payload.robot.totalKg))}</td><td class="num">${esc(formatKg(x.payload.robot.separatedKg))}</td><td class="num">${esc(formatKg(x.payload.totalKg))}</td></tr>`).join('')}</tbody></table>` : ''}
     </section>` : ''}
-    ${rows.length || feedRows.length ? actionBar({ ok: 'Einlesen', okAction: 'save-robot-import', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}`;
+    ${rows.length || feedRows.length || contentRows.length ? actionBar({ ok: 'Einlesen', okAction: 'save-robot-import', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}`;
 }
 
 /**
- * @param {any} draft {from, to, groupId, mode: 'total'|'perCow', amount, source}
+ * @param {any} draft {from, to, groupId, mode: 'total'|'perCow', amount, fatPercent, proteinPercent, source}
  * @param {{groups: {id:string, name:string}[], entries: any[], robotEntries: any[], deviation: ReturnType<typeof import('../core/index.js').robotTankerDeviation>, prices: {month:string, ctPerKg:number, eventId:string}[], master: MasterData, problems: string[]}} info lactating groups, recent entries, Milchpreise
  */
 export function renderMilk(draft, info) {
@@ -107,9 +118,10 @@ export function renderMilk(draft, info) {
   const entry = (/** @type {any} */ e) => {
     const p = e.payload;
     const days = p.from === p.to ? formatDate(p.from) : `${formatDate(p.from)}–${formatDate(p.to)}`;
-    const amount = p.totalKg !== undefined ? formatKg(p.totalKg) : `${formatKg(p.perCowKg)} je Kuh und Tag`;
+    const amount = e.type === 'milk.analysed' ? formatContents(p) : p.totalKg !== undefined ? formatKg(p.totalKg) : `${formatKg(p.perCowKg)} je Kuh und Tag`;
     const who = p.groupId ? info.master.feedGroup[p.groupId]?.name ?? '' : 'alle laktierenden';
-    return `<div class="list-row"><span>${esc(amount)}<br><span class="muted small">${esc(days)} · ${esc(who)} · ${esc(MILK_SOURCES.find((s) => s.key === p.source)?.label ?? '')}</span></span>
+    const source = e.type === 'milk.analysed' && p.source !== 'other' ? (p.source === 'tanker' ? 'Molkerei' : 'Roboter') : MILK_SOURCES.find((s) => s.key === p.source)?.label ?? '';
+    return `<div class="list-row"><span>${esc(amount)}<br><span class="muted small">${esc(days)} · ${esc(who)} · ${esc(source)}</span></span>
       <button class="secondary danger" data-action="void-milk" data-id="${esc(e.id)}">Stornieren</button></div>`;
   };
   return `
@@ -128,17 +140,21 @@ export function renderMilk(draft, info) {
           <button data-action="milk-mode" data-value="perCow" class="${mode === 'perCow' ? 'on' : ''}">je Kuh und Tag</button></div>
         <label class="input"><span class="label">${mode === 'total' ? 'Milchmenge gesamt' : 'Milchmenge je Kuh und Tag'}</span>
           <span class="with-unit"><input data-bind="amount" data-type="number" type="text" inputmode="decimal" value="${num(draft.amount)}"> kg</span></label>
+        <div class="two">
+          <label class="input"><span class="label">Fett (optional)</span><span class="with-unit"><input data-bind="fatPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.fatPercent)}"> %</span></label>
+          <label class="input"><span class="label">Eiweiß (optional)</span><span class="with-unit"><input data-bind="proteinPercent" data-type="number" type="text" inputmode="decimal" value="${num(draft.proteinPercent)}"> %</span></label>
+        </div>
         <div class="segmented">${MILK_SOURCES.filter((s) => s.key !== 'robot').map((s) => `<button data-action="milk-source" data-value="${s.key}" class="${(draft.source ?? 'tanker') === s.key ? 'on' : ''}">${s.label}</button>`).join('')}</div>
       </div>
-      <p class="muted small help-text">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig.</p>
+      <p class="muted small help-text">Milchwagen (bezahlte Milch) ist die bevorzugte Quelle. Mehrtägige Mengen werden gleichmäßig auf die Tage verteilt, „alle laktierenden“ nach Tierzahl auf die Gruppen. Trägt man zusätzlich eine einzelne Gruppe ein, ist ihre Menge in „alle laktierenden“ enthalten: sie wird abgezogen, der Rest verteilt sich auf die übrigen Gruppen. Ohne neuen Eintrag rechnet die App mit der letzten Menge je Tag weiter, markiert als vorläufig. Fett und Eiweiß lassen sich auch ohne Menge eintragen, z. B. wenn die Molkereiwerte später kommen. Damit schätzt die App genauer, für wie viel Milch das Futter reicht.</p>
       ${actionBar({ ok: 'Eintragen', okAction: 'save-milk', cancel: 'Abbrechen' })}
     </section>
     <section class="card">
       <h2>Aus Roboter-Tabelle</h2>
-      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV, z. B. aus Lely Horizon mit den Spalten „Datum“, „Milchertrag gesamt“, „Separierte Milch“ und „Anz. Kühe gemolken“. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor. Kraftfutter kommt aus „Futteraufnahme 1“ bis „5“ (Betriebssumme je Tag) und gilt als Ist-Verbrauch der Zufütterung.</p>
+      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV, z. B. aus Lely Horizon mit den Spalten „Datum“, „Milchertrag gesamt“, „Separierte Milch“ und „Anz. Kühe gemolken“. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor. Kraftfutter kommt aus „Futteraufnahme 1“ bis „5“ (Betriebssumme je Tag) und gilt als Ist-Verbrauch der Zufütterung. Fett und Eiweiß stehen bei Lely in „Melken – Herdenübersicht“: Diese Datei hier genauso einlesen. Von Hand eingetragene Werte gehen vor.</p>
       ${info.deviation ? `<p class="muted small">Schätzung gegen Milchwagen: ${esc(signedPercent(info.deviation.deviation))} (${info.deviation.count} ${info.deviation.count === 1 ? 'Abholung' : 'Abholungen'})</p>` : ''}
       ${pageActions({ main: [{ label: 'Vorlage', action: 'robot-template' }, { label: 'Datei einlesen', action: 'robot-load' }] })}
-      ${moreFields(info.robotEntries.length ? `<div class="list">${info.robotEntries.map(entry).join('')}</div>` : '', { title: `Eingelesene Tage (letzte ${info.robotEntries.length})`, key: 'robot-days' })}
+      ${moreFields(info.robotEntries.length ? `<div class="list">${info.robotEntries.map(entry).join('')}</div>` : '', { title: `Eingelesene Werte (letzte ${info.robotEntries.length})`, key: 'robot-days' })}
     </section>
     ${info.entries.length ? `<section class="card"><h2>Letzte Einträge</h2><div class="list">${info.entries.map(entry).join('')}</div></section>` : ''}
     ${priceCard}`;
