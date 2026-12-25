@@ -255,7 +255,7 @@ export function renderSettings(info) {
         <li>Weitergegeben wird nur, was du selbst als Sicherungsdatei teilst oder über einen gemeinsamen Ordner abgleichst.</li>
         <li>Der automatische Abgleich ist freiwillig. Nur wenn du ihn einrichtest, gehen deine Einträge verschlüsselt an den Server, den du einträgst. Dessen Betreiber kann sie nicht lesen, sieht aber IP-Adresse, Zeitpunkt und Datenmenge.</li>
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
-        <li>Wetter-Hinweise sind freiwillig. Nur wenn du sie einschaltest, gehen die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky).</li>
+        <li>Das Wetter ist freiwillig. Nur wenn du es einschaltest, gehen die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky), bei der eigenen Station deren Schlüssel an Ecowitt. Die gespeicherten Tageswerte enthalten keinen Standort.</li>
       </ul>
       <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen und keine fremden Bibliotheken.</p>
     </section>

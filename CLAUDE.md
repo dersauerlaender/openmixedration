@@ -53,7 +53,8 @@ tests/ tools/ docs/
    Zwei Ausnahmen, beide ab Werk aus. Erstens rufen Wetter-Hinweise, nur wenn eingeschaltet, offene Dienste ohne Schlüssel ab (Open-Meteo,
    Bright Sky/DWD); übertragen werden nur Koordinaten und Zeitraum. Auf Wunsch stattdessen die eigene Station über die
    Ecowitt-Cloud: Schlüssel und MAC-Adresse trägt der Nutzer ein, sie liegen nur in `localStorage` dieses Geräts und
-   gehen nur an Ecowitt, nie in Sicherung, Abgleich, Protokoll oder Fehlermeldungen.
+   gehen nur an Ecowitt, nie in Sicherung, Abgleich, Protokoll oder Fehlermeldungen. Wetter-Tageswerte werden Ereignisse, ohne Standort,
+   Schlüssel und Stationskennung.
    Zweitens der automatische Abgleich (`relay-*.js`): Ereignisse gehen nur Ende-zu-Ende-verschlüsselt und nur an den Server,
    den der Nutzer einträgt; außerhalb des eigenen Netzes nur mit https. Betriebscode und Zugang liegen nur in der Datenbank
    des Geräts, nie in Ereignissen, Sicherung, Protokoll oder Fehlermeldungen; der Server erhält den Betriebscode nie.

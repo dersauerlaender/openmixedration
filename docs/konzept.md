@@ -615,6 +615,15 @@ der Piezo-Sensor. Schlüssel und MAC-Adresse bleiben auf dem Gerät. ET0 berechn
 FAO-56 (Penman-Monteith, stündlich) aus Temperatur, Feuchte, Strahlung, Wind (Höhe einstellbar, Vorgabe 2,5 m) und
 Luftdruck; dafür ist der Standort nötig, er bleibt auf dem Gerät. Später: aus TS-Messungen lernen, einstellbare Schwellen, Vorschläge.
 
+**Wetter-Tageswerte** (Stand 25.12.2026, `weather.dayRecorded`): Ist das Wetter eingeschaltet, speichert die App jeden abgeschlossenen Tag (Europe/Berlin)
+als Ereignis: Regen, ET0, Sonnenstunden, Temperatur (Tiefst-, Mittel-, Höchstwert), mittlere Luftfeuchte und THI (Mittel, Höchstwert, Stunden ab 68), dazu
+die Art der Quelle. Standort, Schlüssel und Stationskennung stehen nicht darin. Die Tageswerte gehören zu Sicherung und Abgleich, aber nicht ins Protokoll.
+- **Nachholen:** ab der ersten Fütterung, TS-Messung oder Milchmenge, neueste zuerst; Open-Meteo bis 89 Tage, Bright Sky und eigene Station bis 365 Tage zurück.
+  Höchstens stündlich, nicht während einer Fütterung.
+- **Vollständig:** Ein Tag zählt nur, wenn mindestens 90 % seiner Zeit mit Werten belegt sind; das gilt für jede Größe einzeln. Was fehlt, bleibt leer.
+- **Mehrere Quellen für einen Tag:** Die eigene Station geht vor, sonst gilt der zuletzt erfasste Wert.
+- **THI** nach NRC 1971: 1,8 T + 32 − (0,55 − 0,0055 RF) × (1,8 T − 26). Es zählt das Wetter draußen, nicht das Stallklima.
+
 **Silomaße und Restmenge** (Stand 02.12.2026, ersetzt den Stand vom 29.11.2026)
 
 *Silostock statt Maße am Lagerort.* Fest ist bei einer Kammer nur die Breite, bei freien Haufen nicht einmal die.

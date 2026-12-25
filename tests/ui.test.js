@@ -1041,3 +1041,54 @@ test('Klicktest: PC-Ansicht – Start mit Auswertung, Seitenleiste, Kennzahlen z
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: Wetter – abgeschlossene Tage werden geholt und gespeichert, ohne Standort, und nicht doppelt', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  let n = 0;
+  const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+  const events = buildDemoEvents({ today: new Date().toISOString().slice(0, 10), newId: id, deviceId: 'handy' }).filter((e) => e.type !== EVENT_TYPES.weatherDayRecorded);
+  writeFileSync(file, JSON.stringify(createBackup({ events, deviceId: 'handy', createdAt: new Date().toISOString() })));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    // Open-Meteo nachstellen: 0,5 mm Regen und 0,1 mm Verdunstung je Stunde, 10 °C
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const real = window.fetch; window.weatherCalls = 0; window.fetch = async (u, o) => {
+      const url = new URL(String(u?.url ?? u), location.href);
+      if (url.hostname !== 'api.open-meteo.com') return real(u, o);
+      window.weatherCalls++;
+      const time = [];
+      for (let t = Date.parse(url.searchParams.get('start_date') + 'T00:00Z'); t < Date.parse(url.searchParams.get('end_date') + 'T00:00Z') + 864e5; t += 36e5) time.push(new Date(t).toISOString().slice(0, 16));
+      const all = (v) => time.map(() => v);
+      return new Response(JSON.stringify({ hourly: { time, precipitation: all(0.5), et0_fao_evapotranspiration: all(0.1), sunshine_duration: all(600), temperature_2m: all(10), relative_humidity_2m: all(80) } }));
+    }; })()` });
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    assert.equal(await page.evaluate('window.weatherCalls'), 0, 'ausgeschaltet: kein Abruf');
+    await page.evaluate("localStorage.setItem('omr-weather', JSON.stringify({ enabled: true, provider: 'open-meteo', latitude: 51.234, longitude: 8.567 }))");
+    await page.reload();
+    const stored = "(async () => { const s = await import('/src/app/store.js'); return (await s.allEvents()).filter((e) => e.type === 'weather.dayRecorded').map((e) => e.payload); })()";
+    let days = [];
+    for (let i = 0; i < 100 && !days.length; i++) { await sleep(100); days = await page.evaluate(stored); }
+    assert.ok(days.length >= 20, `${days.length} Tage`);
+    assert.equal(new Set(days.map((d) => d.date)).size, days.length);
+    const full = days.find((d) => d.rainMm === 12);
+    assert.ok(full, 'ein Tag mit 24 Stunden');
+    assert.equal(full.tempMeanC, 10);
+    assert.doesNotMatch(JSON.stringify(days), /51.234|8.567/);
+    await page.reload();
+    await sleep(500);
+    assert.equal((await page.evaluate(stored)).length, days.length, 'nicht doppelt');
+    await page.click('[data-action=open-settings]');
+    await page.waitFor(`document.body.innerText.includes('${days.length} Tage gespeichert')`, 'Stand in den Einstellungen');
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

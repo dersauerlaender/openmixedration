@@ -2,6 +2,7 @@
 
 import { actionBar } from './form.js';
 import { esc } from './home.js';
+import { formatDate } from './format.js';
 import { DEFAULT_WEATHER_THRESHOLDS, DEFAULT_WIND_HEIGHT_M } from '../core/index.js';
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(x).replace('.', ',') : '');
@@ -11,16 +12,17 @@ const fmt1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxim
 const fmt2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
 const fmtCoord = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(x);
 
-/** Karte in den Einstellungen @param {{settings:any, fetchedAt?:string, error?:string}} st */
+/** Karte in den Einstellungen @param {{settings:any, fetchedAt?:string, error?:string, days?:number, lastDay?:string}} st days: gespeicherte Tageswerte */
 export function renderWeatherCard(st) {
   const s = st.settings;
   const line = s.enabled
     ? `Ein · ${esc(PROVIDER_LABELS[/** @type {keyof typeof PROVIDER_LABELS} */ (s.provider)] ?? '')}${s.provider === 'ecowitt' ? '' : ` · ${fmtCoord(s.latitude)}, ${fmtCoord(s.longitude)}`}${st.error ? ` · letzter Abruf fehlgeschlagen: ${esc(st.error)}` : ''}`
     : 'Aus';
   return `<section class="card">
-    <h2>Wetter-Hinweise</h2>
-    <p class="muted small help-text">Erinnert an eine TS-Prüfung bei wetteroffenen Silos, wenn es seit der letzten Fütterung viel geregnet hat oder viel verdunstet ist.</p>
+    <h2>Wetter</h2>
+    <p class="muted small help-text">Erinnert an eine TS-Prüfung bei wetteroffenen Silos, wenn es seit der letzten Fütterung viel geregnet hat oder viel verdunstet ist. Dazu speichert die App das Wetter jedes Tages für Auswertung und Analyse.</p>
     <p class="small">${line}</p>
+    ${st.days ? `<p class="muted small">${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} gespeichert, zuletzt ${esc(formatDate(/** @type {string} */ (st.lastDay)))}</p>` : ''}
     <button class="secondary big" data-action="weather-open">Einrichten</button>
   </section>`;
 }
@@ -73,7 +75,7 @@ export function renderWeatherSettings(draft, problems) {
     <p class="muted small">Beide Schlüssel legst du auf ecowitt.net in deinem Benutzerprofil an. Die MAC-Adresse steht dort bei der Station.</p>
     <label class="input"><span class="label">Höhe des Windmessers (m)</span><input data-bind="windHeightM" data-type="number" type="text" inputmode="decimal" placeholder="${num(DEFAULT_WIND_HEIGHT_M)}" value="${num(draft.windHeightM)}"></label>`;
   return `<section class="card form">
-    <label class="check"><input type="checkbox" data-bind="enabled" data-type="check" data-rerender ${draft.enabled ? 'checked' : ''}> Wetter-Hinweise einschalten</label>
+    <label class="check"><input type="checkbox" data-bind="enabled" data-type="check" data-rerender ${draft.enabled ? 'checked' : ''}> Wetter einschalten</label>
     ${draft.enabled ? `
     <span class="label">Wetterdienst</span>
     <div class="segmented">${seg('open-meteo', 'Open-Meteo')}${seg('bright-sky', 'Bright Sky (DWD)')}${seg('ecowitt', 'Eigene Station (Ecowitt)')}</div>
@@ -89,7 +91,8 @@ export function renderWeatherSettings(draft, problems) {
     <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>
     <button class="secondary" data-action="weather-test" ${draft.test?.loading ? 'disabled' : ''}>${draft.test?.loading ? 'Frage ab …' : '🔎 Abfrage testen'}</button>
     ${renderTestResult(draft.test)}
-    <p class="muted small help-text">${station ? 'An Ecowitt gehen nur Schlüssel, MAC-Adresse und Zeitraum, nicht der Standort. Die Schlüssel bleiben auf diesem Gerät und sind nicht Teil von Sicherung oder Abgleich. Für ein weiteres Gerät kannst du sie anzeigen, kopieren und dort eintragen.' : 'An den Dienst gehen nur diese Koordinaten und der Zeitraum seit der letzten Fütterung, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn der Startbildschirm offen ist.'}</p>` : ''}
+    <p class="muted small help-text">${station ? 'An Ecowitt gehen nur Schlüssel, MAC-Adresse und Zeitraum, nicht der Standort. Die Schlüssel bleiben auf diesem Gerät und sind nicht Teil von Sicherung oder Abgleich. Für ein weiteres Gerät kannst du sie anzeigen, kopieren und dort eintragen.' : 'An den Dienst gehen nur diese Koordinaten und der Zeitraum, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn die App offen ist.'}</p>` : ''}
+    ${draft.enabled ? '<p class="muted small">Jeder abgeschlossene Tag wird mit Regen, Verdunstung und Temperatur gespeichert, soweit der Dienst sie liefert. Ältere Tage holt die App nach. Die Tageswerte sind Teil von Sicherung und Abgleich, der Standort nicht.</p>' : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
     ${actionBar({ ok: 'Speichern', okAction: 'weather-save', cancel: 'Abbrechen' })}
   </section>`;

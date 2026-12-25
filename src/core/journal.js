@@ -16,13 +16,14 @@ function categoryOf(type) {
 
 /**
  * Alle Einträge, neueste (nach Zeitpunkt) zuerst. Stornos und Korrekturen gehören zur Art des betroffenen
- * Eintrags und verweisen auf ihn (targetId).
+ * Eintrags und verweisen auf ihn (targetId). Wetter-Tageswerte legt die App selbst an, sie stehen nicht im Protokoll.
  * @param {OmrEvent[]} events
  * @returns {{event: OmrEvent, category: JournalCategory, targetId?: string}[]}
  */
 export function journalEntries(events) {
   const byId = new Map(events.map((e) => [e.id, e]));
   return events
+    .filter((e) => e.type !== 'weather.dayRecorded')
     .map((e) => {
       const targetId = e.type === 'entry.voided' ? e.payload.eventId : e.type === 'feeding.voided' || e.type === 'feeding.corrected' ? e.payload.feedingId : e.payload?.batchId;
       const target = targetId ? byId.get(targetId) : undefined;

@@ -34,6 +34,17 @@ export async function fetchWeatherRange(s, from, to, env = {}) {
 }
 
 /**
+ * Werte für ganze Tage in der Vergangenheit. Bei der eigenen Station in 30-Minuten-Werten, auf das Ende ihres Abschnitts verschoben (siehe mergeEcowitt).
+ * @param {import('../core/weather.js').WeatherSettings} s @param {string} from @param {string} to Beginn und Ende in vollen Tagen, höchstens 6 @param {Parameters<typeof fetchWeather>[2]} [env]
+ */
+export async function fetchWeatherDays(s, from, to, env = {}) {
+  const json = await fetchWeather(s.provider, weatherRequestUrl(s, from, to), env);
+  if (s.provider !== 'ecowitt') return parseWeather(s.provider, json);
+  if (json?.code !== 0) return parseEcowitt(json, s); // wirft mit der Meldung von Ecowitt
+  return parseEcowitt(mergeEcowitt(json, null, ecowittCycle(from, to).ms), s);
+}
+
+/**
  * Eine Abfrage mit Wiederholung; liefert die Antwort des Dienstes.
  * @param {string|undefined} provider @param {string} url
  * @param {{fetchFn?:typeof fetch, wait?:(ms:number)=>Promise<any>, online?:()=>boolean}} [env]

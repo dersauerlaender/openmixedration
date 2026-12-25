@@ -6,12 +6,18 @@ import { dmHistory, weatherExposedFeeds } from './dm.js';
 import { effectiveFeedings } from './events.js';
 import { et0Interval } from './et0.js';
 
-/** @typedef {{at:string, precipitationMm:number, et0Mm:number|null, sunshineMin:number|null}} WeatherHour */
+/**
+ * @typedef {{at:string, precipitationMm:number, et0Mm:number|null, sunshineMin:number|null, tempC?:number, humidity?:number, rainMissing?:true}} WeatherHour
+ *   tempC in °C, humidity in %; rainMissing: kein Regenwert, precipitationMm steht dann auf 0
+ */
 
 /** Schwellen für Hinweise: Regen in mm, Verdunstung (ET0) in mm, ersatzweise Sonnenscheindauer in Stunden */
 export const DEFAULT_WEATHER_THRESHOLDS = Object.freeze({ rainMm: 2, et0Mm: 3, sunshineH: 6 });
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+
+/** Temperatur und Feuchte nur, wenn vorhanden; dazu der Vermerk, dass der Regenwert fehlt @param {any} temp @param {any} humidity @param {any} rain */
+const climate = (temp, humidity, rain) => ({ ...(num(temp) === null ? {} : { tempC: temp }), ...(num(humidity) === null ? {} : { humidity }), ...(num(rain) === null ? { rainMissing: /** @type {const} */ (true) } : {}) });
 
 /**
  * Antwort von Open-Meteo (hourly mit precipitation, et0_fao_evapotranspiration, sunshine_duration in s; timezone=UTC).
@@ -24,6 +30,7 @@ export function parseOpenMeteo(json) {
     precipitationMm: num(h.precipitation?.[i]) ?? 0,
     et0Mm: num(h.et0_fao_evapotranspiration?.[i]),
     sunshineMin: num(h.sunshine_duration?.[i]) === null ? null : /** @type {number} */ (h.sunshine_duration[i]) / 60,
+    ...climate(h.temperature_2m?.[i], h.relative_humidity_2m?.[i], h.precipitation?.[i]),
   }));
 }
 
@@ -34,6 +41,7 @@ export function parseBrightSky(json) {
     precipitationMm: num(w.precipitation) ?? 0,
     et0Mm: null,
     sunshineMin: num(w.sunshine),
+    ...climate(w.temperature, w.relative_humidity, w.precipitation),
   }));
 }
 
@@ -102,21 +110,21 @@ export function parseEcowitt(json, site) {
   const gauge = read(json.data?.rainfall?.yearly);
   const piezo = read(json.data?.rainfall_piezo?.yearly);
   const total = (/** @type {WeatherHour[]} */ s) => s.reduce((m, h) => m + h.precipitationMm, 0);
-  return withStationEt0(!gauge.length || (total(gauge) === 0 && total(piezo) > 0) ? piezo : gauge, json.data, site);
+  return withStationClimate(!gauge.length || (total(gauge) === 0 && total(piezo) > 0) ? piezo : gauge, json.data, site);
 }
 
 const MAX_ET0_INTERVAL_MS = 4 * 3600e3;
 
-/** Verdunstung je Messpunkt aus Temperatur, Feuchte, Strahlung, Wind und Luftdruck; fehlt etwas, bleibt sie leer. @param {WeatherHour[]} series @param {any} data @param {WeatherSettings} [site] */
-function withStationEt0(series, data, site) {
+/** Temperatur und Feuchte je Messpunkt, dazu mit Standort die Verdunstung aus Temperatur, Feuchte, Strahlung, Wind und Luftdruck; fehlt etwas, bleibt sie leer. @param {WeatherHour[]} series @param {any} data @param {WeatherSettings} [site] */
+function withStationClimate(series, data, site) {
   const latitude = num(site?.latitude), longitude = num(site?.longitude);
-  if (latitude === null || longitude === null) return series;
   const lists = [data?.outdoor?.temperature, data?.outdoor?.humidity, data?.solar_and_uvi?.solar, data?.wind?.wind_speed, data?.pressure?.absolute].map((x) => x?.list ?? {});
   /** @type {number|undefined} */ let clearness;
-  return series.map((h, i) => {
-    const toMs = Date.parse(h.at);
+  return series.map((point, i) => {
+    const toMs = Date.parse(point.at);
     const values = lists.map((l) => { const v = l[String(toMs / 1000)]; return v === undefined || v === null || v === '' ? NaN : Number(v); });
-    if (!values.every(Number.isFinite) || values[4] <= 0) return h;
+    const h = { ...point, ...climate(values[0], values[1], 0) };
+    if (latitude === null || longitude === null || !values.every(Number.isFinite) || values[4] <= 0) return h;
     const gap = i ? toMs - Date.parse(series[i - 1].at) : series[1] ? Date.parse(series[1].at) - toMs : 0;
     const [tempC, humidity, solarWm2, windMs, pressureHpa] = values;
     const r = et0Interval({ fromMs: toMs - Math.min(gap, MAX_ET0_INTERVAL_MS), toMs, tempC, humidity, solarWm2, windMs, pressureHpa }, { latitude, longitude, ...(site?.windHeightM ? { windHeightM: site.windHeightM } : {}) }, clearness);
@@ -221,7 +229,7 @@ export function weatherRequestUrl(s, from, to) {
   const u = new URL('https://api.open-meteo.com/v1/forecast');
   u.search = new URLSearchParams({
     latitude: String(s.latitude), longitude: String(s.longitude),
-    hourly: 'precipitation,et0_fao_evapotranspiration,sunshine_duration',
+    hourly: 'precipitation,et0_fao_evapotranspiration,sunshine_duration,temperature_2m,relative_humidity_2m',
     start_date: from.slice(0, 10), end_date: to.slice(0, 10), timezone: 'UTC',
   }).toString();
   return u.toString();

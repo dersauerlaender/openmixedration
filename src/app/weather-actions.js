@@ -1,15 +1,18 @@
 // Wetter-Hinweise: Einstellungen dieses Geräts, Abruf beim offenen Dienst, Zwischenspeicher in localStorage.
 // Abgerufen wird nur, wenn der Nutzer es eingeschaltet hat; übertragen werden nur Koordinaten und Zeitraum, bei der
 // eigenen Ecowitt-Station deren Schlüssel und MAC-Adresse. Die Schlüssel bleiben auf diesem Gerät (localStorage), sie
-// gehören nicht in Sicherung, Abgleich oder Fehlermeldungen.
+// gehören nicht in Sicherung, Abgleich oder Fehlermeldungen. Abgeschlossene Tage werden als Ereignis gespeichert (nur Messgrößen, ohne Standort).
 
-import { weatherCheck, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
-import { fetchWeatherRange } from './weather-fetch.js';
+import { dailyWeather, makeEvent, missingWeatherDays, weatherBlocks, weatherDayAt, weatherDays, EVENT_TYPES, weatherCheck, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
+import { fetchWeatherDays, fetchWeatherRange } from './weather-fetch.js';
+import { uuidv7 } from './ids.js';
+import * as store from './store.js';
 import { localKey } from './settings.js';
-import { state, now, currentStock, render, goBack, update } from './runtime.js';
+import { state, now, currentStock, derived, render, goBack, reloadEvents, update } from './runtime.js';
 
 const SETTINGS_KEY = localKey('weather');
 const DATA_KEY = localKey('weather-data');
+const TRIED_KEY = localKey('weather-days-tried');
 const MAX_AGE_MS = 60 * 60 * 1000;
 const STATION_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -45,7 +48,57 @@ function refresh() {
     .catch((err) => {
       try { localStorage.setItem(DATA_KEY, JSON.stringify({ ...(c ?? { series: [], from: win.since, key: settingsKey(s) }), fetchedAt: now(), error: err instanceof Error ? err.message : String(err) })); } catch { /* egal */ }
     })
-    .finally(() => { loading = false; if (!state.view && state.tab === 'feed' && !state.active) render(); });
+    .finally(() => { loading = false; collectDays(); if (!state.view && state.tab === 'feed' && !state.active) render(); });
+}
+
+const DAYS_RETRY_MS = 60 * 60 * 1000;
+const DAYS_PAUSE_MS = 1500;
+const DAYS_BLOCKS = 10; // je Durchgang, den Rest beim nächsten
+
+let collecting = false;
+let nextCollect = 0;
+/** Letzter Fehler beim Holen der Tageswerte, für die Einstellungen */
+let daysError = '';
+
+/** Tage, die der Dienst nicht vollständig hat; gilt nur für diese Quelle @param {any} s @returns {string[]} */
+function triedDays(s) {
+  try { const t = JSON.parse(localStorage.getItem(TRIED_KEY) ?? 'null'); return t?.key === settingsKey(s) ? t.dates : []; } catch { return []; }
+}
+
+/** Fehlende Tageswerte im Hintergrund holen und als Ereignisse speichern, neueste zuerst; nicht während einer Fütterung, höchstens stündlich */
+async function collectDays() {
+  const s = weatherSettings();
+  if (!s.enabled || validateWeatherSettings(s).length || loading || collecting || state.active || Date.now() < nextCollect) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const source = /** @type {string} */ (s.provider);
+  const blocks = weatherBlocks(missingWeatherDays(state.events, { source, now: now(), tried: triedDays(s) }), source);
+  nextCollect = Date.now() + DAYS_RETRY_MS;
+  if (!blocks.length) return;
+  collecting = true;
+  let saved = false;
+  try {
+    for (const [i, b] of blocks.slice(0, DAYS_BLOCKS).entries()) {
+      if (i) await new Promise((resolve) => { setTimeout(resolve, DAYS_PAUSE_MS); });
+      const days = dailyWeather(await fetchWeatherDays(s, b.from, b.to), b.dates, source);
+      // Dienst inzwischen gewechselt oder ausgeschaltet: verwerfen
+      if (!weatherSettings().enabled || settingsKey(weatherSettings()) !== settingsKey(s)) return;
+      const at = now();
+      if (days.length) {
+        await store.addEvents(days.map((d) => makeEvent({ id: uuidv7(), type: EVENT_TYPES.weatherDayRecorded, deviceId: state.deviceId, occurredAt: weatherDayAt(d.date), recordedAt: at, payload: d })));
+        saved = true;
+      }
+      // Unvollständige Tage nicht immer wieder fragen; die letzten zwei könnten noch nachkommen
+      const open = b.dates.filter((d) => !days.some((x) => x.date === d) && Date.parse(at) - Date.parse(weatherDayAt(d)) > 2 * 24 * 3600e3);
+      if (open.length) localStorage.setItem(TRIED_KEY, JSON.stringify({ key: settingsKey(s), dates: [...triedDays(s), ...open] }));
+    }
+    daysError = '';
+    if (blocks.length > DAYS_BLOCKS) { nextCollect = 0; setTimeout(collectDays, 60 * 1000); }
+  } catch (err) {
+    daysError = err instanceof Error ? err.message : String(err);
+  } finally {
+    collecting = false;
+    if (saved) { await reloadEvents(); if (!state.view && !state.active) render(); }
+  }
 }
 
 /** Hinweise für den Startbildschirm; stößt bei Bedarf den Abruf an */
@@ -53,6 +106,7 @@ export function currentWeatherHints() {
   const s = weatherSettings();
   if (!s.enabled) return [];
   refresh();
+  collectDays();
   const c = cached();
   const win = weatherWindow(state.events, now());
   if (!c || !win || c.key !== settingsKey(s)) return [];
@@ -62,7 +116,8 @@ export function currentWeatherHints() {
 /** Stand für die Einstellungen */
 export function weatherStatus() {
   const c = cached();
-  return { settings: weatherSettings(), fetchedAt: c?.fetchedAt, error: c?.error };
+  const days = [...derived('weatherDays', '', () => weatherDays(state.events)).keys()];
+  return { settings: weatherSettings(), fetchedAt: c?.fetchedAt, error: c?.error || daysError, days: days.length, lastDay: days.at(-1) };
 }
 
 /** Angaben zur eigenen Station aus dem Entwurf @param {any} d */
@@ -78,7 +133,8 @@ export function saveWeatherSettings() {
   if (v.problems.length) return;
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   localStorage.removeItem(DATA_KEY);
-  state.message = s.enabled ? 'Wetter-Hinweise eingeschaltet.' : 'Wetter-Hinweise ausgeschaltet.';
+  nextCollect = 0;
+  state.message = s.enabled ? 'Wetter eingeschaltet.' : 'Wetter ausgeschaltet.';
   goBack();
 }
 
