@@ -1,5 +1,5 @@
 {
- "version": "0.125.0",
+ "version": "0.125.1",
  "assets": [
   "./",
   "index.html",
@@ -141,7 +141,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "d2461959b1bcda0a",
-  "src/app/main.js": "d6faae9fac62f564",
+  "src/app/main.js": "c5a914568c23b462",
   "src/app/format.js": "e4e3816a35b20297",
   "src/app/demo-data.js": "6d195ba8e54a9620",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -159,7 +159,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "699356cf8d51b691",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "f275d111b288ed98",
+  "src/app/version.js": "2008b1ab04234a92",
   "src/app/shell.js": "57cd63abca77485b",
   "src/core/stock.js": "d524fcd591ef7897",
   "src/app/stock-view.js": "de3f3ff1d3140aaa",
@@ -216,7 +216,7 @@
   "src/app/analysis-view.js": "0faa1d1aadfdbe6c",
   "src/app/analysis-actions.js": "bb95884d4a338e54",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "662dfe030bc9630f",
+  "src/app/changelog.js": "b2bf34310889ef0e",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "9bfa4447f835f795",
   "src/core/thresholds.js": "10dde05e6392c4d3",
@@ -262,8 +262,8 @@
   "src/app/feeding-start.js": "b451e1edeaad635e",
   "src/app/loading-screen.js": "9532ffd47db4e5ce",
   "src/app/loading-actions.js": "33773f374a441025",
-  "src/core/clockchange.js": "41b5247910100291",
-  "src/app/clock-view.js": "748bad3a8df2e5f5",
-  "src/app/clock-actions.js": "513cdc34a824cd36"
+  "src/core/clockchange.js": "2910e26144013d2f",
+  "src/app/clock-view.js": "426e5356410b5e01",
+  "src/app/clock-actions.js": "9562e65c8d91d66a"
  }
 }

@@ -1,7 +1,7 @@
 // Zeitumstellung: sofort oder sanft, davor oder danach; März (23 Stunden) und Oktober (25 Stunden)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockChangeHours, clockChangeOf, clockChangePlan, clockChanges, nextClockChange, normalizeClockChange } from '../src/core/index.js';
+import { clockChangeHint, clockChangeHours, clockChangeOf, clockChangePlan, clockChanges, nextClockChange, normalizeClockChange } from '../src/core/index.js';
 
 const instant = normalizeClockChange({});
 const gentle = (gentleDays, gentleWhen) => normalizeClockChange({ gentle: true, gentleDays, gentleWhen });
@@ -77,4 +77,15 @@ test('Einstellung: Vorgabe sofort, Tage auf 2 bis 7 begrenzt', () => {
   assert.equal(normalizeClockChange({ gentleDays: 12 }).gentleDays, 7);
   assert.equal(normalizeClockChange({ gentleDays: 1 }).gentleDays, 2);
   assert.equal(normalizeClockChange({ gentleWhen: 'x' }).gentleWhen, 'before');
+});
+
+test('Erinnerung ab 14 Tagen davor bis zum Vortag, nicht noch einmal für dieselbe Umstellung', () => {
+  assert.equal(clockChangeHint('2027-03-13', instant), null);
+  assert.deepEqual(clockChangeHint('2027-03-14', instant), { change: { date: '2027-03-28', shiftMin: -60 }, days: 14, from: '2027-03-28', to: '2027-03-28' });
+  assert.equal(clockChangeHint('2027-03-27', instant)?.days, 1);
+  assert.equal(clockChangeHint('2027-03-28', instant), null);
+  assert.equal(clockChangeHint('2027-03-20', instant, '2027-03-28'), null);
+  assert.equal(clockChangeHint('2027-10-20', instant, '2027-03-28')?.change.shiftMin, 60);
+  const before = clockChangeHint('2027-03-20', gentle(6, 'before')), after = clockChangeHint('2027-03-20', gentle(6, 'after'));
+  assert.deepEqual([before?.from, before?.to, after?.from, after?.to], ['2027-03-22', '2027-03-27', '2027-03-28', '2027-04-02']);
 });

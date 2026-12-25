@@ -90,3 +90,19 @@ export function clockChangePlan(change, s, usualMin) {
   }
   return out;
 }
+
+/** So viele Tage vor der Umstellung erinnert die App; die längste sanfte Umstellung beginnt 7 Tage vorher */
+export const CLOCK_HINT_DAYS = 14;
+
+/**
+ * Erinnerung an die nächste Umstellung, ab 14 Tagen davor bis zum Vortag; danach oder wenn sie für diese Umstellung schon erledigt ist, null.
+ * @param {string} today @param {ClockChangeSettings} s @param {string} [seenDate] Tag der Umstellung, für die der Hinweis schon weggetippt wurde
+ * @returns {{change:ClockChange, days:number, from:string, to:string}|null} from/to: erster und letzter Tag mit angepasster Uhrzeit, bei „gleich“ der Tag der Umstellung
+ */
+export function clockChangeHint(today, s, seenDate) {
+  const change = clockChanges(shiftDate(today, 1), shiftDate(today, CLOCK_HINT_DAYS))[0];
+  if (!change || change.date === seenDate) return null;
+  const from = s.gentle && s.gentleWhen === 'before' ? shiftDate(change.date, -s.gentleDays) : change.date;
+  const to = !s.gentle ? change.date : s.gentleWhen === 'before' ? shiftDate(change.date, -1) : shiftDate(change.date, s.gentleDays - 1);
+  return { change, days: daysBetween(today, change.date), from, to };
+}

@@ -60,3 +60,18 @@ export function renderClockNote(r, chosen) {
   return `<div class="message small clock-note"><span>Zeitumstellung am ${esc(dateText(r.change.date))}: gerechnet für ${hoursMinutes(r.hours)} statt ${hoursMinutes(chosen)}${r.doneMin !== undefined && r.doneMin < total ? ` (${r.doneMin} von ${total} min geschafft)` : ''}.</span>
           <button class="link small" data-action="hours-exact">Doch ${hoursMinutes(chosen)}</button></div>`;
 }
+
+/**
+ * Erinnerung auf der Startseite, wenn die Umstellung näher rückt
+ * @param {ReturnType<typeof import('../core/clockchange.js').clockChangeHint>} h @param {ClockChangeSettings} s
+ */
+export function renderClockHint(h, s) {
+  if (!h) return '';
+  const summer = h.change.shiftMin < 0;
+  const plan = s.gentle ? `Die App verteilt die Stunde von ${esc(dateText(h.from))} bis ${esc(dateText(h.to))}`
+    : `Die Fütterung davor rechnet die App für eine Stunde ${summer ? 'weniger' : 'mehr'}. Auf Wunsch geht es auch sanft über mehrere Tage.`;
+  return `<section class="message clock-hint">
+    <strong>Zeitumstellung ${h.days === 1 ? 'morgen' : `in ${h.days} Tagen`}.</strong> Am ${esc(dateText(h.change.date))} geht die Uhr eine Stunde ${summer ? 'vor' : 'zurück'}. ${plan}
+    <div class="row"><button class="secondary" data-action="clock-open">Einstellen</button><button class="secondary" data-action="clock-hint-seen" data-value="${h.change.date}">Verstanden</button></div>
+  </section>`;
+}

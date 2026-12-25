@@ -65,7 +65,7 @@ import { renderEntry } from './journal-view.js';
 import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.js';
 import { renderRangeDetail, renderSimResult } from './range-view.js';
-import { openClockChange, saveClockChange, setClockChange, stepClockDays } from './clock-actions.js';
+import { clockHintHtml, dismissClockHint, openClockChange, saveClockChange, setClockChange, stepClockDays } from './clock-actions.js';
 import { renderClockCard, renderClockSettings } from './clock-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
@@ -251,6 +251,7 @@ function handle(el) {
     case 'toggle-help': return update(() => { const k = `${helpKey()}#${el.dataset.help}`; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
+    case 'clock-hint-seen': return dismissClockHint(el.dataset.value);
     case 'clock-open': return openClockChange();
     case 'clock-set': return setClockChange(el.dataset.field, el.dataset.value);
     case 'clock-days': return stepClockDays(Number(el.dataset.value));
@@ -1460,7 +1461,7 @@ function homeHints() {
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
   return folderBar + renderRelayNotice(relayInfo()) + conflictBar
-    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
+    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + clockHintHtml() + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */

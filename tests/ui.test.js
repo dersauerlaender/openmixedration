@@ -1119,6 +1119,7 @@ test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“
     await page.goto(`http://localhost:${port}/`);
     await page.setFile('#backup-file', file);
     await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    assert.equal(await page.has('.clock-hint'), false, 'ohne Fütterung keine Erinnerung');
     const total = async () => Number((await page.text('.targets tr.total td.num')).replace(/[^\d]/g, ''));
     await page.click('[data-action=open-setup][data-id=g-kuehe]');
     assert.match(await page.text('.clock-note'), /So\., 28\.03\.: gerechnet für 23 h statt 24 h/);
@@ -1152,6 +1153,17 @@ test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
     const hours = await page.evaluate("import('/src/app/runtime.js').then((r) => r.state.active.setup.hours)");
     assert.ok(Math.abs(hours * 60 - (24 * 60 - 10)) < 1e-6, String(hours));
+
+    assert.equal(await page.evaluate("localStorage.getItem('omr-clockHintSeen')"), '2027-03-28', 'am Tag davor eingestellt: erledigt');
+    // Erinnerung auf der Startseite, sobald gefüttert wurde; „Verstanden“ gilt auch nach dem Neuladen
+    await page.evaluate(`import('/src/app/runtime.js').then(async (r) => { r.state.active = null; localStorage.removeItem('omr-clockHintSeen'); r.closeViews();
+      await r.recordEvent('feeding.completed', { groupId: 'g-kuehe', animalCount: 40, hours: 24, items: [], steps: [], totals: { actualFmKg: 0 } }); r.render(); })`);
+    assert.match(await page.text('.clock-hint'), /Zeitumstellung morgen\. Am So\., 28\.03\. geht die Uhr eine Stunde vor\. Die App verteilt die Stunde von So\., 28\.03\. bis Fr\., 02\.04\./);
+    await page.click('[data-action=clock-hint-seen]');
+    assert.equal(await page.has('.clock-hint'), false);
+    await page.reload();
+    await page.waitFor("document.querySelector('[data-action=open-setup]')", 'Startseite');
+    assert.equal(await page.has('.clock-hint'), false);
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {
     await cdp.close();

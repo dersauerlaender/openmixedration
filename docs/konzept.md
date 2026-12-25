@@ -171,6 +171,8 @@ gefüttert wird. Einstellung für alle Geräte (Stammdaten `setting`/`clockChang
   Fütterungen über mehrere Tage zählt die Umstellung ebenfalls genau einmal.
 - Die Startseite der Fütterung zeigt die Anpassung mit „Doch 24 h“. Frei eingegebene Stunden gelten genau so. Gespeichert werden die gerechneten
   Stunden. „Futter vorlegen“ hat keine Stunden, beim Nachtragen gibt man sie selbst ein.
+- **Erinnerung** auf der Startseite ab 14 Tagen vor der Umstellung bis zum Vortag (die längste sanfte beginnt 7 Tage vorher), sobald mit dem Mischwagen
+  gefüttert wurde. „Verstanden“ oder das Speichern der Einstellung in dieser Zeit blendet sie auf diesem Gerät bis zur nächsten Umstellung aus.
 
 **Startseite** (Stand 29.11.2026): Hinweise (Sicherung, TS, Wetter, Rest im Wagen), darunter „Füttern“ mit einer
 Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Ballen

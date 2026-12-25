@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.125.1', date: '2026-12-25', items: [
+    'Zeitumstellung: Zwei Wochen vorher erinnert ein Hinweis auf der Startseite daran, damit du noch zwischen gleich und sanft wählen kannst. „Verstanden“ blendet ihn bis zur nächsten Umstellung aus.',
+  ] },
   { version: '0.125.0', date: '2026-12-25', items: [
     'Zeitumstellung: Die App passt die Stunden bis zur nächsten Fütterung jetzt von selbst an, damit du danach wieder zur gewohnten Uhrzeit fütterst. Im März rechnet sie am Samstag für 23 statt 24 Stunden, im Oktober für 25.',
     'Auf Wunsch geht es sanft: Unter Einstellungen → Zeitumstellung verteilst du die Stunde auf 2 bis 7 Tage, vor oder ab der Umstellung. Eine Vorschau zeigt die Uhrzeiten.',
