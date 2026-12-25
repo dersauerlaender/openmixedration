@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.127.0', date: '2026-12-25', items: [
+    'Neu unter Stammdaten → Nährstoffe: Energie, Eiweiß, Faser, Stärke, Zucker und Mineralstoffe je Futtermittel nach GfE 2023. Die Richtwerte kommen aus der kostenlosen Futterwerttabelle der DLG. Du lädst sie einmal selbst bei der DLG und wählst das ZIP in der App aus.',
+    'Danach ordnest du jedem Futtermittel den passenden Eintrag zu. Die App schlägt nach Name, Schnitt und TS-Gehalt etwas vor, die Suche kennt auch Namen wie „Grassilage 2. Schnitt“ oder „Rapsschrot“.',
+    'Die Tabelle bleibt auf dem Gerät. Zugeordnete Werte gehen mit in Sicherung und Abgleich. In die Ration rechnet die App sie noch nicht ein.',
+  ] },
   { version: '0.126.8', date: '2026-12-25', items: [
     'Gerät verloren: Die App weist jetzt darauf hin, dass der neue Betriebscode nur für den Server gilt. Nutzt du auch den Ordnerabgleich, entferne das Gerät dort ebenfalls, zum Beispiel in Syncthing.',
   ] },

@@ -23,6 +23,8 @@ Releases.
 | Fütterung | `Feeding` |
 | Restfutter-Zuschlag | `refusalAllowance` |
 | Zuschlag nach Resten anpassen (Restfutter-Regelung) | `adjustAllowance`, Grenzwerte `refusalControl` |
+| Nährstoffe / Futterwerte | `nutrients` / `FeedValues` |
+| Futterwerttabelle | `feedTable`, Eintrag `FeedTableEntry` |
 | Trockenmasse (TM) | `dryMatter` / `dmKg` |
 | Frischmasse (FM) | `freshMatter` / `fmKg` |
 | TS-Gehalt | `dmFraction` |

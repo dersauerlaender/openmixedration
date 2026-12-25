@@ -68,6 +68,8 @@ import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.j
 import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { clockHintHtml, dismissClockHint, openClockChange, saveClockChange, setClockChange, stepClockDays } from './clock-actions.js';
 import { renderClockCard, renderClockSettings } from './clock-view.js';
+import { entryListHtml, feedTable, loadFeedTable, openFeedNutrients, removeFeedNutrients, saveFeedNutrients } from './nutrient-actions.js';
+import { renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderNutrients, renderTableHelp } from './nutrient-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
@@ -475,6 +477,12 @@ function handle(el) {
     case 'edit-feed': return update(() => { const f = state.master.feed[el.dataset.id ?? '']; openView({ kind: 'feed', id: f.id, draft: { ...f }, problems: [] }); });
     case 'save-feed': return saveFeed();
     case 'archive-feed': return archive('feed', Number(el.dataset.value) === 1);
+    case 'feed-table-load': return document.getElementById('feed-table-file')?.click();
+    case 'nutrient-feed': return openFeedNutrients(el.dataset.id ?? '');
+    case 'nutrient-pick': return update(() => openView({ kind: 'nutrient-pick', id: el.dataset.id ?? '', q: '' }));
+    case 'nutrient-entry': return update(() => { const v = state.view; if (v?.kind === 'nutrient-pick') openView({ kind: 'nutrient-entry', id: v.id, entryId: el.dataset.id ?? '' }); });
+    case 'nutrient-save': return saveFeedNutrients();
+    case 'nutrient-remove': return removeFeedNutrients();
     case 'new-group': return update(() => openView({ kind: 'group', draft: {}, problems: [] }));
     case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
@@ -685,6 +693,16 @@ app.addEventListener('input', (ev) => {
   state.journal.q = el.value;
   const list = document.getElementById('journal-list');
   if (list) list.innerHTML = journalListHtml();
+});
+
+// Futterwerttabelle: Suche zeichnet nur die Liste neu (Tastatur bleibt offen)
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = state.view;
+  const list = document.getElementById('nutrient-list');
+  if (el.dataset.nutrientSearch === undefined || v?.kind !== 'nutrient-pick' || !list) return;
+  v.q = el.value;
+  list.innerHTML = entryListHtml(v);
 });
 
 // Reichweitensimulation: Ergebnis sofort, ohne Neuzeichnen (Schieber und Eingabe behalten den Fokus)
@@ -1095,6 +1113,13 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
   input.value = '';
 });
 
+document.getElementById('feed-table-file')?.addEventListener('change', (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  if (!input.files?.[0]) return;
+  loadFeedTable(input.files[0]);
+  input.value = '';
+});
+
 document.getElementById('robot-file')?.addEventListener('change', (ev) => {
   const input = /** @type {HTMLInputElement} */ (ev.target);
   if (!input.files?.[0]) return;
@@ -1103,11 +1128,11 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
 }
 
@@ -1177,7 +1202,19 @@ function renderView() {
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).map((r) => r.name) : [];
     const withStock = v.id ? Object.values(currentStock().batches).filter((b) => b.feedId === v.id && b.remainingFmKg > 0.5) : [];
-    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, 'Das Futtermittel'), categories: state.master.feedCategory, rangeGroups: [...new Set(Object.values(state.master.feed).map((f) => String(/** @type {any} */ (f).rangeGroup ?? '').trim()).filter(Boolean))].sort(), dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined });
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, 'Das Futtermittel'), categories: state.master.feedCategory, rangeGroups: [...new Set(Object.values(state.master.feed).map((f) => String(/** @type {any} */ (f).rangeGroup ?? '').trim()).filter(Boolean))].sort(), dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined, saved: v.id ? state.master.feed[v.id] : undefined });
+  }
+  if (v?.kind === 'nutrients') {
+    const usedIds = new Set(Object.keys(state.master.feed).filter((id) => rationsUsingFeed(state.master.ration, id, state.master.feedGroup).length));
+    return renderNutrients({ table: feedTable(), master: state.master, usedIds });
+  }
+  if (v?.kind === 'nutrient-feed') return renderFeedNutrients(state.master.feed[v.id]);
+  if (v?.kind === 'nutrient-pick' || v?.kind === 'nutrient-entry') {
+    const table = feedTable();
+    if (table === undefined) return '<p class="muted">Lädt …</p>';
+    const entry = v.kind === 'nutrient-entry' ? table?.entries.find((e) => e.id === v.entryId) : undefined;
+    if (entry) return renderEntryPreview(state.master.feed[v.id], entry);
+    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(state.master.feed[v.id], v.q, entryListHtml(v)) : renderTableHelp();
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {

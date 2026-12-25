@@ -13,30 +13,30 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.126.8';
+const VERSION = 'omr-shell-0.127.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
 
 /** Prüfwert je Datei (von tools/bump.py) */
 const HASHES = {
-  './': '590277552b31b034',
-  'index.html': '590277552b31b034',
+  './': '53f0561aa27de392',
+  'index.html': '53f0561aa27de392',
   'manifest.webmanifest': '22ad25a405dcbc98',
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '8367e96e1fd31eac',
-  'src/app/main.js': '40c730a61b9faa54',
+  'src/app/style.css': '8356a903feba4fe5',
+  'src/app/main.js': '95364ad8b1b73387',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '6d195ba8e54a9620',
   'src/app/ids.js': 'e58f75f4605b3b81',
   'src/app/store.js': '885e016488a6ecb7',
   'src/app/wakelock.js': 'f5b97166a8137fb3',
   'src/app/home.js': '62752a7509a8c328',
-  'src/app/masterdata-view.js': '958e30919e9ae310',
+  'src/app/masterdata-view.js': '7cfca254da94ff98',
   'src/app/ration-view.js': '699b30a71cd9aa00',
-  'src/core/index.js': '3a416f721669e78c',
+  'src/core/index.js': '846b1b20d9b2ff4f',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '699356cf8d51b691',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'f2898c0e54c8d2b7',
+  'src/app/version.js': 'd98c224038c862c9',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'de3f3ff1d3140aaa',
@@ -55,12 +55,12 @@ const HASHES = {
   'src/core/manual.js': 'ffd75ecb82aa214f',
   'src/app/manual-view.js': '99db485a81a68707',
   'src/core/sync.js': '1a2e42c9b00177b7',
-  'src/app/sync-view.js': 'fc8a957795052bdd',
+  'src/app/sync-view.js': '86cfe9571b66d486',
   'src/core/ranges.js': '6fa361b4335e675e',
   'src/core/dm.js': '0607a053c6793956',
   'src/app/dm-view.js': '296274bdbd8c0abb',
   'src/core/journal.js': '512d8f1118aa97ab',
-  'src/app/journal-view.js': '3fc6bf37a0e4e93c',
+  'src/app/journal-view.js': 'e514c48e5da6b94b',
   'src/core/unloading.js': '3c58681d2a7544ae',
   'src/app/unload-view.js': 'a657d3d02baddbfb',
   'src/app/bar.js': 'd077766a00318657',
@@ -75,7 +75,7 @@ const HASHES = {
   'src/core/compensation.js': '950edd2870114b4b',
   'src/core/setup.js': '9a42cbdadb72afae',
   'src/app/dialog.js': '0667bc1c23fa1113',
-  'src/app/runtime.js': '8a1061edc733af7e',
+  'src/app/runtime.js': 'f2190eef855c7cd8',
   'src/app/masterdata-actions.js': 'a37b8e1fdf675b39',
   'src/app/stock-actions.js': 'cc62fcb91905218c',
   'src/app/dm-actions.js': '3aa757afcc721c43',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0faa1d1aadfdbe6c',
   'src/app/analysis-actions.js': 'bb95884d4a338e54',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'fad1a898b55b5dd9',
+  'src/app/changelog.js': '3cbdcfbaf3a7465b',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -151,6 +151,10 @@ const HASHES = {
   'src/core/clockchange.js': '2910e26144013d2f',
   'src/app/clock-view.js': '426e5356410b5e01',
   'src/app/clock-actions.js': '9562e65c8d91d66a',
+  'src/core/feedtable.js': '869e4eed8746c6ac',
+  'src/app/zip.js': 'f0ebdfa0217e6d10',
+  'src/app/nutrient-actions.js': '4781b1eeee2a96dc',
+  'src/app/nutrient-view.js': 'c94fab88c93082e8',
 };
 
 const SHELL = [
@@ -285,6 +289,10 @@ const SHELL = [
   'src/core/clockchange.js',
   'src/app/clock-view.js',
   'src/app/clock-actions.js',
+  'src/core/feedtable.js',
+  'src/app/zip.js',
+  'src/app/nutrient-actions.js',
+  'src/app/nutrient-view.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

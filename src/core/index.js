@@ -45,3 +45,4 @@ export * from './costs.js';
 export * from './rationoverview.js';
 export * from './milk.js';
 export * from './robotimport.js';
+export * from './feedtable.js';

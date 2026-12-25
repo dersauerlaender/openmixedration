@@ -24,7 +24,7 @@ const FIELD = {
   name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', rangeGroup: 'Reichweite zusammen mit', animalCount: 'Tierzahl', lactating: 'Laktierend',
   refusalAllowance: 'Restfutter', defaultIntervalHours: 'Stunden', validFrom: 'gültig ab', transitionDays: 'Übergang in Tagen', pasture: 'Weide', pastureEffect: 'Wirkung der Weide', feedType: 'Futterart', items: 'Positionen', sequence: 'Beladereihenfolge',
   groupId: 'Gruppe', archived: 'archiviert', kind: 'Art', capacityFmKg: 'Kapazität', weatherExposed: 'wetteroffen', parentId: 'übergeordnet',
-  withdrawal: 'Entnahme', mixed: 'Mischlager', dmIntervalDays: 'TS-Erinnerung', gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann',
+  withdrawal: 'Entnahme', mixed: 'Mischlager', dmIntervalDays: 'TS-Erinnerung', nutrients: 'Nährstoffe', gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann',
 };
 const WITHDRAWAL = { together: 'zusammen', sequential: 'nacheinander', separate: 'einzeln' };
 
@@ -38,6 +38,7 @@ function value(field, v) {
   if (field === 'withdrawal') return WITHDRAWAL[/** @type {keyof typeof WITHDRAWAL} */ (v)] ?? v;
   if (field === 'gentleWhen') return v === 'after' ? 'ab der Umstellung' : 'davor';
   if (typeof v === 'boolean') return v ? 'ja' : 'nein';
+  if (field === 'nutrients') return String(v.name ?? 'geändert');
   if (typeof v === 'object') return 'geändert';
   return String(v);
 }

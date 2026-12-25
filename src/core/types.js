@@ -9,6 +9,7 @@
  * @property {boolean} [stockTracked] Lagerführung (Standard: ja)
  * @property {'grass'|'protein'|'energy'|'maize'|'straw'|'mineral'} [feedType] Futterart, für die Wirkung der Weide
  * @property {boolean} [homeGrown] selbst erzeugt: zählt nicht in „IOFC Zukauf“ (ohne Angabe Zukauf)
+ * @property {import('./feedtable.js').FeedNutrients} [nutrients] Nährstoffe je kg TM
  * @property {{input:'bales'|'amount', perDayFmKg?:number}} [consumption] Verbrauch ohne Futteraufnahme: Bestand folgt
  *   eingegebenen Ständen (Ballen oder Menge); gewogene Fütterungen zählen zur Futteraufnahme und buchen ab (vom offenen
  *   Ballen bzw. Stand, vor dem ersten Stand normal); perDayFmKg = Startschätzung

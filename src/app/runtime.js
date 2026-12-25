@@ -80,6 +80,10 @@ export function setWorking(r, f) {
  *   | {kind:'manual', draft:any, problems:string[]}
  *   | {kind:'feeds', showArchived?:boolean}
  *   | {kind:'feed', id?:string, draft:any, problems:string[]}
+ *   | {kind:'nutrients'}
+ *   | {kind:'nutrient-feed', id:string}
+ *   | {kind:'nutrient-pick', id:string, q:string}
+ *   | {kind:'nutrient-entry', id:string, entryId:string}
  *   | {kind:'groups'}
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}

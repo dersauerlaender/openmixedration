@@ -5,6 +5,7 @@ import { esc } from './home.js';
 import { FEED_TYPE_LABELS } from './pasture-view.js';
 import { formatPercent } from './format.js';
 import { actionBar, moreFields, pageActions } from './form.js';
+import { renderNutrientRow } from './nutrient-view.js';
 
 const newButton = (/** @type {string} */ action, /** @type {string} */ label) => `<button class="secondary big" data-action="${action}">＋ ${label}</button>`;
 /** Archivieren wie bei Charge und Ration unter „Weitere Aktionen“ (rot, mit Rückfrage); Wiederherstellen sichtbar */
@@ -28,6 +29,7 @@ export function renderMasterMenu(master) {
     <section class="card">
       <div class="list">
         ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Kategorie, Lagerführung')}
+        ${row('nutrients', 'Nährstoffe', activeEntities(master.feed).filter((f) => f.nutrients).length, 'Energie, Eiweiß und mehr je Futtermittel')}
         ${row('categories', 'Kategorien', activeEntities(master.feedCategory).length, 'z. B. Grundfutter › Grassilage')}
         ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
         ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
@@ -78,7 +80,7 @@ export function renderFeedList(master, showArchived) {
 
 /**
  * @param {{id?:string, name?:string, dmFraction?:number, stockTracked?:boolean, homeGrown?:boolean, archived?:boolean, categoryId?:string}} feed Entwurf
- * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string, rangeGroups?: string[]}} info
+ * @param {{isNew:boolean, problems:string[], usedIn:string[], categories?: Record<string, any>, dmHistory?: string, stockBlock?: string, rangeGroups?: string[], saved?: any}} info `saved`: gespeichertes Futtermittel
  */
 export function renderFeedForm(feed, info) {
   return `
@@ -119,6 +121,7 @@ export function renderFeedForm(feed, info) {
       </form>
       ${info.isNew ? '' : '<p class="muted small help-text">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
+      ${info.saved ? `<div class="list">${renderNutrientRow(info.saved)}</div>` : ''}
       ${info.dmHistory ?? ''}
       ${info.isNew ? '' : feed.archived
         ? archiveButton('archive-feed', true)

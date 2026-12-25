@@ -149,8 +149,15 @@ eingegeben werden; gerechnet wird intern in TM. Beim Wechsel des Bezugs wird der
 (auch Mindest- und Höchstmengen). Über den Positionen steht die Tierzahl, auf die sich Mengen „pro Gruppe“ beziehen. Sie dient nur der
 Eingabe: Eine Änderung rechnet diese Mengen um, die Menge pro Tier und die Tierzahl der Gruppe bleiben (Stand 22.12.2026).
 
-**Futtermittel:** TS-Gehalt, Kategorie, Lagerführung ja/nein, selbst erzeugt ja/nein, Standardpreis, später Inhaltsstoffe. Aus eigener
+**Futtermittel:** TS-Gehalt, Kategorie, Lagerführung ja/nein, selbst erzeugt ja/nein, Standardpreis, Nährstoffe. Aus eigener
 Anlage, CSV-Import (Mustertabelle) oder später aus einer Community-Datenbank.
+
+**Nährstoffe je Futtermittel** (Stand 25.12.2026): Richtwerte je kg TM nach GfE 2023 aus den DLG-Futterwerttabellen Wiederkäuer. Die App liefert die
+Tabelle nicht mit; der Betrieb lädt das ZIP „Downloadbare Dateien für Programmierer“ selbst bei der DLG und liest es unter Stammdaten → Nährstoffe ein.
+Die Tabelle bleibt auf dem Gerät (nicht in Sicherung und Abgleich). Dem Futtermittel wird von Hand ein Eintrag zugeordnet, die App schlägt nur vor; die
+Werte des Eintrags stehen dann als Stammdatum am Futtermittel und gelten auf allen Geräten. Der TS-Gehalt des Futtermittels bleibt unverändert. Fehlende Werte sind
+unbekannt, nie 0. In der Ausgabe 07/2025 sind Natrium und Magnesium vertauscht; die App erkennt das an der mitgelieferten DCAB und stellt es richtig.
+Noch offen: eigene Laborwerte je Futtermittel und Charge (gehen vor Richtwerten), Nährstoffe der Ration, Schätzung der Milchleistung.
 
 ## Fütterungsablauf
 

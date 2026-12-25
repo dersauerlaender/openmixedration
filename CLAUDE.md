@@ -63,4 +63,5 @@ tests/ tools/ docs/
    `omr-…-usage`), nie gesendet, nicht Teil der Sicherung; keine eingegebenen Werte, IDs oder Namen. Export nur durch
    den Nutzer.
 8. **Sprache.** Oberfläche und Doku Deutsch; Code, Bezeichner, Commits Englisch (Begriffe laut Glossar).
-9. **Lizenz** AGPL-3.0. Keine Daten aus geschützten Futterwerttabellen (z. B. DLG).
+9. **Lizenz** AGPL-3.0. Keine Daten aus geschützten Futterwerttabellen (z. B. DLG), auch nicht in Tests: Der Nutzer liest die Datei selbst
+   ein (`feedtable.js`).
