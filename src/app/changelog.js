@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.119.2', date: '2026-12-25', items: [
+    'Korrigiert: Wird in einem Lager mit Entnahme „nacheinander“ während einer Fütterung eine Charge leer, kommt der Rest jetzt aus der nächsten Charge desselben Futtermittels. Bisher fehlte diese Menge in der Abbuchung, und der Bestand war zu hoch.',
+  ] },
   { version: '0.119.1', date: '2026-12-25', items: [
     'Schneller bei vielen Einträgen: Startseite, Auswertung und die Analyse „Bestand“ brauchen nach einem Jahr Daten nur noch einen Bruchteil der Zeit. Die Ergebnisse bleiben gleich.',
   ] },

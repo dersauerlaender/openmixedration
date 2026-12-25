@@ -546,3 +546,15 @@ test('Leere Chargen sperren nichts und kommen nach einer Inventur wieder dazu', 
   close(s.batches.b.remainingFmKg, 5000);
   assert.deepEqual(s.nextOrder.gras, ['a']);
 });
+
+test('Lager „nacheinander“: Wird die erste Charge in einer Fütterung leer, kommt der Rest aus der nächsten desselben Futtermittels', () => {
+  const lager = { fs1: { id: 'fs1', name: 'Fahrsilo 1', withdrawal: 'sequential' } };
+  const s = computeStock([stored('a', 1, 'gras', 'fs1', 1000), stored('b', 2, 'gras', 'fs1', 5000), feeding(3, { gras: 1500 })], { feeds, storages: lager, asOf: day(4) });
+  close(s.batches.a.remainingFmKg, 0);
+  close(s.batches.b.remainingFmKg, 4500);
+  assert.deepEqual(s.warnings, []);
+  // Liegt ein anderes Futtermittel dazwischen, bleibt es gesperrt
+  const other = computeStock([stored('a', 1, 'gras', 'fs1', 1000), stored('p', 2, 'ps', 'fs1', 800), stored('b', 3, 'gras', 'fs1', 5000), feeding(4, { gras: 1500 })], { feeds, storages: lager, asOf: day(5) });
+  close(other.batches.b.remainingFmKg, 5000);
+  assert.equal(other.warnings[0].code, 'blockedBySequence');
+});

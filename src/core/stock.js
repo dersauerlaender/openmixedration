@@ -405,9 +405,13 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
    */
   const take = (feedId, fmKg, field, at, storageId, dmFraction, excluded) => {
     let rest = fmKg;
-    for (const b of fifo(feedId, storageId, excluded)) {
-      if (rest <= EPS) break;
-      rest -= deduct(b, rest, field, at, dmFraction);
+    // Bei „nacheinander“ wird die nächste Charge erst frei, wenn die vorige leer ist: deshalb weiter, solange etwas abgeht
+    for (let before = Infinity; rest > EPS && rest < before;) {
+      before = rest;
+      for (const b of fifo(feedId, storageId, excluded)) {
+        if (rest <= EPS) break;
+        rest -= deduct(b, rest, field, at, dmFraction);
+      }
     }
     return rest > EPS ? rest : 0;
   };

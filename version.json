@@ -1,5 +1,5 @@
 {
- "version": "0.119.1",
+ "version": "0.119.2",
  "assets": [
   "./",
   "index.html",
@@ -148,9 +148,9 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "699356cf8d51b691",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "56c8774224c57dd2",
+  "src/app/version.js": "da63f4e6ca1d1d94",
   "src/app/shell.js": "6d5f3a9c2d92e3d4",
-  "src/core/stock.js": "1a0452336ab4fc0d",
+  "src/core/stock.js": "d524fcd591ef7897",
   "src/app/stock-view.js": "c5936a1980cb004b",
   "src/core/reports.js": "a75ef9d1a92f0600",
   "src/app/report-view.js": "205fd3a11f46000b",
@@ -205,7 +205,7 @@
   "src/app/analysis-view.js": "e8b1f39f9fbb3356",
   "src/app/analysis-actions.js": "931593289579b7ea",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "a93c89bbc4041616",
+  "src/app/changelog.js": "b06a31d8a24d7bc8",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "9bfa4447f835f795",
   "src/core/thresholds.js": "10dde05e6392c4d3",
