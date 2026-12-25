@@ -83,7 +83,7 @@ function stepText(step, draft, master) {
   return `${item ? itemName(item, master) : '?'}${qty}`;
 }
 
-/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[], transitionFrom?:string}} info */
+/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[], transitionFrom?:string, nutritionHtml?:string}} info */
 function reviewBody(draft, master, info) {
   const block = (/** @type {WizardStep} */ step, /** @type {string} */ html) => reviewBlock(TITLES[step], html, 'ration-edit-step', step);
   const line = (/** @type {string} */ t) => `<p>${esc(t)}</p>`;
@@ -102,7 +102,7 @@ function reviewBody(draft, master, info) {
     ...(rationCoGroups(draft).length ? [`Mitgefüttert: ${rationCoGroups(draft).map((c) => master.feedGroup[c.groupId]?.name ?? '?').join(', ')}`] : []),
   ];
   return block('base', base)
-    + block('items', `<p class="muted small">Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}, mit Zuschlag und für die eingestellten Stunden</p>${renderRationPreview(draft, master)}`)
+    + block('items', `<p class="muted small">Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}, mit Zuschlag und für die eingestellten Stunden</p>${renderRationPreview(draft, master)}${info.nutritionHtml ?? ''}`)
     + block('sequence', `<ol class="review-steps">${draft.sequence.steps.map((/** @type {any} */ s) => `<li>${esc(stepText(s, draft, master))}</li>`).join('')}</ol>`)
     + block('duration', line(`Für ${n1(draft.defaultIntervalHours ?? 24, 1).replace(/,0$/, '')} Stunden, Restfutter-Zuschlag ${formatPercent(draft.refusalAllowance).replace(' ', '\u00a0')}${draft.adjustAllowance ? ', nach Resten angepasst' : ''}`))
     + block('extras', (extras.map(line).join('') || (excluded.length ? '' : '<p class="muted">Nichts eingetragen.</p>')) + excludedLine);
@@ -110,7 +110,7 @@ function reviewBody(draft, master, info) {
 
 /**
  * @param {any} draft
- * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, transitionFrom?:string, entryAnimals?:number}} info
+ * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, transitionFrom?:string, entryAnimals?:number, nutritionHtml?:string}} info
  */
 export function renderRationWizard(draft, info) {
   const { step, master } = info;
@@ -127,7 +127,8 @@ export function renderRationWizard(draft, info) {
     items: () => `<p class="muted small">Welche Futtermittel kommen in den Mischwagen, und wie viel davon am Tag?</p>
       ${rationItemFields(draft, master, info.entryAnimals)}
       ${hasFeeds ? '' : '<button class="secondary" data-action="new-feed">Futtermittel anlegen</button>'}
-      <div id="ration-animal">${renderPerAnimal(draft, master)}</div>`,
+      <div id="ration-animal">${renderPerAnimal(draft, master)}</div>
+      <div id="ration-nutrition">${info.nutritionHtml ?? ''}</div>`,
     sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.</p>${rationSequenceFields(draft, master)}`,
     duration: () => `<div class="form">${rationDurationFields(draft)}</div>
       <p class="muted small">Um den Zuschlag wird mehr geladen, als die Tiere fressen sollen. So wird der Trog nicht leer.</p>`,

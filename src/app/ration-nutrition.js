@@ -1,0 +1,64 @@
+// Nährstoffe der Ration und geschätzte Milch, im Rationsformular und in der Eingabehilfe. Nur Darstellung.
+
+import { MAX_UNKNOWN_SHARE, RATION_GUIDE, rationHints } from '../core/index.js';
+import { moreFields } from './form.js';
+import { esc } from './home.js';
+
+/** @typedef {NonNullable<ReturnType<typeof import('../core/rationnutrients.js').rationNutrition>>} Nutrition */
+/** @typedef {import('../core/rationnutrients.js').Cow} Cow */
+
+const n = (/** @type {number|undefined} */ x, /** @type {number} */ d) => (x === undefined ? '–' : new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x));
+const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
+
+/**
+ * @param {Nutrition|null} r
+ * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number}}} info
+ */
+export function renderRationNutrition(r, info) {
+  if (!r) return '';
+  const known = r.dmKg - r.unknown.reduce((s, x) => s + x.dmKg, 0);
+  const open = `<button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`;
+  if (!(known > 0)) return `<h3>Nährstoffe und Milch</h3><p class="muted small">Für die Futtermittel dieser Ration sind noch keine Nährstoffe hinterlegt.</p>${open}`;
+  const missing = r.unknown.length ? `<p class="${r.meMj === undefined || r.sidPG === undefined ? 'message small' : 'muted small'}">Ohne Werte für ME oder sidP: ${r.unknown.map((x) => `${esc(x.name)} (${n(x.dmKg, x.dmKg < 0.1 ? 2 : 1)} kg\u00a0TM)`).join(', ')}.${r.meMj === undefined || r.sidPG === undefined ? ` Geschätzt wird, wenn höchstens ${n(MAX_UNKNOWN_SHARE * 100, 0)} % der TM ohne Werte sind.` : ''}</p>${r.meMj === undefined || r.sidPG === undefined ? open : ''}` : '';
+  const tile = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ note = '') => `<div class="tile"><span class="label">${label}</span><strong>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
+  const m = r.milk;
+  const tiles = m ? `<div class="tiles nutrition-tiles">
+      ${tile('Milch geschätzt', `${n(m.kg, 1)} kg`, `knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
+      ${tile('Zuletzt gemolken', info.recent ? `${n(info.recent.kg, 1)} kg` : '–', info.recent ? `je Kuh, ${info.recent.days === 1 ? '1 Tag' : `Mittel aus ${info.recent.days} Tagen`}` : 'noch keine Milch eingetragen')}
+      ${tile('Energie reicht für', `${n(m.fromEnergy, 1)} kg`)}
+      ${tile('Eiweiß reicht für', `${n(m.fromProtein, 1)} kg`)}
+    </div>` : '';
+  const { cow } = info;
+  const cowText = info.lactating ? `${plain(cow.bodyMassKg)} kg je Kuh, Milch mit ${plain(cow.fatPercent)}\u00a0% Fett und ${plain(cow.proteinPercent)}\u00a0% Eiweiß` : `${plain(cow.bodyMassKg)} kg je Tier`;
+  const cowLine = info.lactating || info.bodyMassKnown
+    ? `<p class="small">Gerechnet für ${cowText}${info.lactating && cow.assumed ? ' <strong>(mit Annahmen, weil Angaben bei der Gruppe fehlen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(info.groupId)}">${esc(info.groupName)} ändern</button></p>` : '';
+  const hints = new Map((info.lactating ? rationHints(r) : []).map((h) => [h.key, h.kind]));
+  const row = (/** @type {string} */ label, /** @type {number|undefined} */ x, /** @type {string} */ unit, /** @type {number} */ d, /** @type {string} */ key = '', /** @type {string} */ guide = '') => {
+    const kind = hints.get(/** @type {any} */ (key));
+    return `<tr><td>${label}${info.lactating && guide ? `<br><span class="muted small">Richtwert ${guide}</span>` : ''}</td><td class="num">${x === undefined ? '–' : `${n(x, d)} ${unit}`}${kind ? `<br><strong class="small nutrition-warn">${kind === 'low' ? 'zu niedrig' : 'zu hoch'}</strong>` : ''}</td></tr>`;
+  };
+  const v = r.perKg;
+  const g = RATION_GUIDE;
+  const main = `<table class="summary compact"><tbody>
+      ${row('Energie (ME)', v.me, 'MJ', 1)}
+      ${row('Dünndarmverdauliches Protein (sidP)', v.sidP, 'g', 0)}
+      ${row('Stickstoffbilanz im Pansen (RMD)', v.rmd, 'g N', 1, 'rmd', `${n(r.rmdMin, 1)} bis ${n(g.rmdMax, 0)} g N`)}
+      ${row('Rohprotein', v.cp, 'g', 0)}
+      ${row('Faser (aNDFom)', v.andfom, 'g', 0)}
+      ${row('davon aus Grob- und Saftfutter', v.fibreFeedNdf, 'g', 0, 'fibre', `ab ${g.fibreMin} g`)}
+      ${row('Stärke', v.starch, 'g', 0)}
+      ${row('Zucker', v.sugar, 'g', 0, 'sugar', `bis ${g.sugarMax} g`)}
+      ${row('Stärke und Zucker, im Pansen abbaubar', v.rumenStarchSugar, 'g', 0, 'starch', `bis ${g.starchSugarMax} g`)}
+      ${row('Rohfett', v.fat, 'g', 0)}
+      ${v.nel === undefined ? '' : row('NEL (älteres System)', v.nel, 'MJ', 2)}
+      ${row('Kalzium', v.ca, 'g', 1)}${row('Phosphor', v.p, 'g', 1)}${row('Magnesium', v.mg, 'g', 1)}${row('Natrium', v.na, 'g', 1)}${row('Kalium', v.k, 'g', 1)}${row('DCAB', v.dcab, 'meq', 0)}
+    </tbody></table>`;
+  return `<h3>Nährstoffe und Milch</h3>
+    ${tiles}${missing}${cowLine}
+    ${hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : ''}
+    ${moreFields(`<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`, { title: 'Alle Nährstoffe der Ration', key: 'ration-nutrition' })}
+    <p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Weide zählt zur Futtermenge, hat aber noch keine Werte.</p>`;
+}
+
+/** @type {Record<string, string>} */
+const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker' };

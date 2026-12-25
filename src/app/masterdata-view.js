@@ -147,7 +147,7 @@ export function renderGroupList(master, rationNames) {
 }
 
 /**
- * @param {{id?:string, name?:string, animalCount?:number, lactating?:boolean, archived?:boolean}} group Entwurf
+ * @param {{id?:string, name?:string, animalCount?:number, lactating?:boolean, bodyMassKg?:number, milkFatPercent?:number, milkProteinPercent?:number, archived?:boolean}} group Entwurf
  * @param {{isNew:boolean, problems:string[]}} info
  */
 export function renderGroupForm(group, info) {
@@ -161,8 +161,14 @@ export function renderGroupForm(group, info) {
         <label class="input"><span class="label">Tierzahl</span>
           <input name="animalCount" type="text" inputmode="numeric" value="${group.animalCount ?? ''}"></label>
         <label class="check"><input name="lactating" type="checkbox" ${group.lactating ? 'checked' : ''}> Laktierend (Milch, IOFC)</label>
+        <label class="input"><span class="label">Gewicht je Tier (optional)</span>
+          <span class="with-unit"><input name="bodyMassKg" type="text" inputmode="decimal" value="${inputNumber(group.bodyMassKg)}" placeholder="z. B. 650"> kg</span></label>
+        <div class="two if-lactating">
+          <label class="input"><span class="label">Fett in der Milch</span><span class="with-unit"><input name="milkFatPercent" type="text" inputmode="decimal" value="${inputNumber(group.milkFatPercent, 2)}" placeholder="z. B. 4,2"> %</span></label>
+          <label class="input"><span class="label">Eiweiß in der Milch</span><span class="with-unit"><input name="milkProteinPercent" type="text" inputmode="decimal" value="${inputNumber(group.milkProteinPercent, 2)}" placeholder="z. B. 3,5"> %</span></label>
+        </div>
       </form>
-      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen).</p>
+      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen). Mit Gewicht, Fett und Eiweiß rechnet die App bei der Ration, für wie viel Milch das Futter reicht. Ohne Angabe nimmt sie 700 kg, 4,0 % Fett und 3,4 % Eiweiß an.</p>
       ${actionBar({ ok: 'Speichern', okAction: 'save-group', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : archiveButton('archive-group', group.archived)}
     </section>`;

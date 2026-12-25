@@ -26,6 +26,8 @@ Releases.
 | Nährstoffe / Futterwerte | `nutrients` / `FeedValues` |
 | Eigene Werte (Labor, Lieferschein) | `FeedAnalysis`, Ereignis `feed.analysed` |
 | Bestandteil eines Mischfutters | `FeedComponent` (`feedmix.js`) |
+| Futteraufnahmeniveau (FAN) | `intakeLevel`, `fan` |
+| Nährstoffe der Ration, geschätzte Milch | `rationNutrition` |
 | Futterwerttabelle | `feedTable`, Eintrag `FeedTableEntry` |
 | Trockenmasse (TM) | `dryMatter` / `dmKg` |
 | Frischmasse (FM) | `freshMatter` / `fmKg` |

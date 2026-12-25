@@ -45,6 +45,9 @@
  * @property {'mix'|'onDemand'} [feedingMode] Mischration (Standard) oder Ballen nach Bedarf
  * @property {string[]} [unloadOrder] Standard-Entladereihenfolge, wenn Gruppen mitgefüttert werden
  * @property {boolean} [lactating] laktierende Gruppe: hat Milch und einen IOFC
+ * @property {number} [bodyMassKg] Gewicht je Tier, für den Nährstoffbedarf
+ * @property {number} [milkFatPercent] Fettgehalt der Milch in %
+ * @property {number} [milkProteinPercent] Eiweißgehalt der Milch in %
  */
 
 /**

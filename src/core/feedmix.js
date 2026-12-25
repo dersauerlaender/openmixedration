@@ -133,9 +133,19 @@ export const componentEntry = (e) => ({ id: e.id, name: e.name, dmFraction: e.dm
 
 // ---------- Rechnen ----------
 
-/** Effektiver Abbau des Rohproteins in %, aus den Abbauwerten genauer als die gerundete Angabe @param {FeedValues} v */
-export function degradationOf(v) {
-  const { degA: a, degB: b, degC: c, passageRate: k } = v;
+/**
+ * Passagerate in %/h beim Futteraufnahmeniveau; die Futterart ergibt sich aus der Rate bei Erhaltung: Grobfutter 2,6, Saftfutter 2,9, Kraftfutter 3,5
+ * @param {number} rate @param {number} fan
+ */
+export const passageRateAt = (rate, fan) => (rate < 2.75 ? 1.7286 + 0.8857 * fan : rate < 3.2 ? 1.9607 + 0.9643 * fan : 2.2357 + 1.2429 * fan);
+
+/**
+ * Effektiver Abbau des Rohproteins in %, aus den Abbauwerten genauer als die gerundete Angabe
+ * @param {FeedValues} v @param {number} [fan] Futteraufnahmeniveau; ohne Angabe wie in der Tabelle (Erhaltung)
+ */
+export function degradationOf(v, fan) {
+  const { degA: a, degB: b, degC: c } = v;
+  const k = v.passageRate === undefined || fan === undefined ? v.passageRate : passageRateAt(v.passageRate, fan);
   if (a === undefined || b === undefined || c === undefined || k === undefined || !(c + k > 0)) return v.edg;
   return a + ((b * c) / (c + k)) * Math.exp((-k * (v.degLag ?? 0)) / 100);
 }
@@ -146,10 +156,10 @@ const BY_DM = /** @type {const} */ (['ge', 'me', 'sidP', 'rmd', 'cp', 'fat', 'as
 /**
  * Werte eines Mischfutters je kg TM aus seinen Bestandteilen. Verdaulichkeiten zählen nach der Menge, auf die sie sich beziehen (organische Masse,
  * Faser, Rohprotein, UDP). Ein Wert entfällt, wenn er bei mehr als einem Zehntel der Mischung unbekannt ist.
- * @param {FeedComponent[]} components
+ * @param {FeedComponent[]} components @param {number} [fan] Futteraufnahmeniveau für den Abbau des Rohproteins
  * @returns {{sum:number, known:number, values?:FeedValues}} sum: Summe der Anteile, known: davon mit Werten, je in %; ohne `values` ist zu wenig bekannt
  */
-export function mixValues(components) {
+export function mixValues(components, fan) {
   const sum = components.reduce((s, c) => s + c.percent, 0);
   const parts = components.flatMap((c) => (c.entry ? [{ percent: c.percent, dm: c.percent * (c.entry.dmFraction ?? 0.88), v: c.entry.values }] : []));
   const known = parts.reduce((s, p) => s + p.percent, 0);
@@ -174,8 +184,8 @@ export function mixValues(components) {
   put('omd', mean((p) => p.v.omd, (p) => p.dm * (1000 - (p.v.ash ?? 0))));
   put('ndfd', mean((p) => p.v.ndfd, (p) => p.dm * (p.v.andfom ?? 0)));
   const protein = (/** @type {typeof parts[number]} */ p) => p.dm * (p.v.cp ?? 0);
-  put('edg', mean((p) => degradationOf(p.v), protein));
-  put('siDUdp', mean((p) => p.v.siDUdp, (p) => protein(p) * (100 - (degradationOf(p.v) ?? 100))));
+  put('edg', mean((p) => degradationOf(p.v, fan), protein));
+  put('siDUdp', mean((p) => p.v.siDUdp, (p) => protein(p) * (100 - (degradationOf(p.v, fan) ?? 100))));
   return { sum, known, values };
 }
 

@@ -28,9 +28,10 @@ Zum Ausprobieren gibt es in den Einstellungen einen Demo-Modus mit Beispieldaten
 - Restfutter-Regelung, Rationsübergang über mehrere Tage, Weide wirkt auf die Mischration
 - Futterkosten, Milch und IOFC (Milcherlös minus Futterkosten)
 - Nährstoffe je Futtermittel und Charge (GfE 2023) aus Laborbericht, Lieferschein oder der selbst eingelesenen Futterwerttabelle der DLG
+- Nährstoffe der Ration nach GfE 2023 und Schätzung, für wie viel Milch das Futter reicht
 - Sicherung als Datei, Abgleich per Sync-Datei, über einen gemeinsamen Ordner oder verschlüsselt über einen eigenen kleinen Server
 
-Noch offen sind unter anderem WebDAV-Abgleich und die Nährstoffbewertung der Ration. Die Ausbaustufen stehen im
+Noch offen sind unter anderem WebDAV-Abgleich und Nährstoffe der Weide. Die Ausbaustufen stehen im
 [Konzept](docs/konzept.md#ausbaustufen).
 
 ## Entwicklung

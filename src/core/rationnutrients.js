@@ -1,0 +1,196 @@
+// Nährstoffe der ganzen Ration und Schätzung der Milchleistung nach GfE 2023. Bei hoher Futteraufnahme sinken Verdaulichkeit, Methan und Abbau im
+// Pansen; deshalb zählt nicht der Tabellenwert (Erhaltungsniveau), sondern der Wert beim Futteraufnahmeniveau (FAN) der Ration.
+// Formeln: DLG-Merkblätter 503 und 504, DLG-Information 1/2025. Belege im Projektdokument und in docs/konzept.md.
+
+import { degradationOf, mixValues } from './feedmix.js';
+import { gfe2023Values } from './nutrients.js';
+import { groupAnimalsOn, animalTimelines, milkByDay } from './milk.js';
+import { shiftDate } from './weatherdays.js';
+
+/** @typedef {import('./feedtable.js').FeedValues} FeedValues */
+/** @typedef {NonNullable<ReturnType<typeof import('./nutrients.js').effectiveNutrients>>} Effective */
+
+/**
+ * @typedef {{bodyMassKg:number, fatPercent:number, proteinPercent:number, assumed:boolean}} Cow assumed: mindestens ein Wert ist die Vorgabe
+ * @typedef {{key:string, name:string, dmKg:number, nutrients?:Effective}} NutritionPart Futter mit seiner Menge je Tier und Tag
+ */
+
+/** Vorgabe ohne eigene Angaben: 700 kg wie in den DLG-Unterlagen, Milch mit 4,0 % Fett und 3,4 % Eiweiß (Standardmilch) */
+export const DEFAULT_COW = Object.freeze({ bodyMassKg: 700, fatPercent: 4, proteinPercent: 3.4 });
+const LACTOSE_PERCENT = 4.8;
+/** Energie in 1 kg Standardmilch (ECM), MJ */
+const ECM_MJ = 3.15;
+/** Fehlen Werte für mehr als diesen Anteil der TM, gibt es keine Schätzung */
+export const MAX_UNKNOWN_SHARE = 0.05;
+
+/** Kuhdaten einer Gruppe @param {any} group @returns {Cow} */
+export function cowOf(group) {
+  const own = { bodyMassKg: group?.bodyMassKg, fatPercent: group?.milkFatPercent, proteinPercent: group?.milkProteinPercent };
+  return { bodyMassKg: own.bodyMassKg ?? DEFAULT_COW.bodyMassKg, fatPercent: own.fatPercent ?? DEFAULT_COW.fatPercent, proteinPercent: own.proteinPercent ?? DEFAULT_COW.proteinPercent,
+    assumed: Object.values(own).some((x) => x === undefined) };
+}
+
+/** Prüft die Kuhdaten einer Gruppe, alle freiwillig @param {any} group @returns {string[]} */
+export function validateCow(group) {
+  const problems = [];
+  const outside = (/** @type {any} */ x, /** @type {number} */ min, /** @type {number} */ max) => x !== undefined && !(Number.isFinite(x) && x >= min && x <= max);
+  if (outside(group.bodyMassKg, 30, 1200)) problems.push('Das Gewicht je Tier muss zwischen 30 und 1200 kg liegen.');
+  if (outside(group.milkFatPercent, 1, 10)) problems.push('Der Fettgehalt der Milch muss zwischen 1 und 10 % liegen.');
+  if (outside(group.milkProteinPercent, 1, 8)) problems.push('Der Eiweißgehalt der Milch muss zwischen 1 und 8 % liegen.');
+  return problems;
+}
+
+/** Futteraufnahmeniveau: Vielfaches von 50 g TM je kg Körpermasse^0,75 @param {number} dmKg @param {number} bodyMassKg */
+export const intakeLevel = (dmKg, bodyMassKg) => dmKg / (0.05 * bodyMassKg ** 0.75);
+/** Verdaulichkeit der organischen Masse beim FAN @param {number} omd @param {number} fan */
+export const omdAt = (omd, fan) => omd - (1.5 + 0.05 * (omd - 65)) * (fan - 1);
+/** Methanenergie, MJ je kg OM; `omd` ist die Verdaulichkeit beim FAN 1 @param {number} omd @param {number} fan */
+export const methaneAt = (omd, fan) => (0.7 + 0.014 * omd + 0.9 * (fan - 1)) / fan;
+/** Mikrobielles Rohprotein, g je kg verdauliche OM @param {number} fan */
+export const microbialYield = (fan) => (fan <= 3.4 ? 150 : Math.min(180, Math.max(150, -11 + 47.1 * fan)));
+
+/**
+ * Energie und Eiweiß eines Futters je kg TM beim Futteraufnahmeniveau der Ration.
+ * @param {Effective} n @param {number} fan mindestens 1
+ * @returns {{me?:number, sidP?:number, rmd?:number, microbial?:number}}
+ */
+export function valuesAtIntake(n, fan) {
+  const v = n.values;
+  // Futterkalk, Salz: keine organische Masse
+  if (v.ash !== undefined && v.ash >= 999) return { me: 0, sidP: 0, rmd: 0, microbial: 0 };
+  /** @type {{me?:number, sidP?:number, rmd?:number, microbial?:number}} */
+  const out = { me: v.me, sidP: v.sidP, rmd: v.rmd };
+  if (v.omd === undefined || v.ash === undefined) return out;
+  const organic = 1000 - v.ash;
+  const omd = omdAt(v.omd, fan);
+  const ge = v.ge ?? gfe2023Values(v).ge;
+  // Vom bekannten ME ausgehen und nur den Unterschied durch die Futteraufnahme rechnen: gemessene Werte bleiben maßgeblich
+  if (v.me !== undefined && ge !== undefined) out.me = v.me + (ge * (omd - v.omd)) / 100 - ((methaneAt(v.omd, fan) - methaneAt(v.omd, 1)) * organic) / 1000;
+  // Mischfutter: Jeder Bestandteil wird unterschiedlich schnell abgebaut
+  const mix = n.mix?.values && n.own?.analysis.components ? mixValues(n.own.analysis.components, fan).values : undefined;
+  const degradation = mix ? mix.edg : degradationOf(v, fan);
+  const siDUdp = mix ? mix.siDUdp : v.siDUdp;
+  if (v.cp === undefined || degradation === undefined) return out;
+  const microbial = ((organic * omd) / 100) * (microbialYield(fan) / 1000);
+  const degraded = (v.cp * degradation) / 100;
+  out.microbial = microbial;
+  out.rmd = (degraded - microbial) / 6.25;
+  if (siDUdp !== undefined) out.sidP = microbial * 0.78 * 0.85 + ((v.cp - degraded) * siDUdp) / 100;
+  return out;
+}
+
+/** Bedarf einer Kuh je Tag ohne Milch und Bedarf je kg Milch; ohne Trächtigkeit und Zunahme @param {Cow} cow @param {number} dmKg */
+export function cowRequirement(cow, dmKg) {
+  const metabolic = cow.bodyMassKg ** 0.75;
+  const milkMj = (38.5 * cow.fatPercent * 10 + 24.2 * cow.proteinPercent * 10 + 16.5 * LACTOSE_PERCENT * 10) / 1000;
+  return {
+    me: 0.64 * metabolic,
+    sidP: (3 * dmKg * 6.25 * 0.72) / 0.7 + 0.05 * cow.bodyMassKg * 6.25 * 0.78 + (0.02 * metabolic * 6.25) / 0.7,
+    mePerKgMilk: milkMj / 0.66,
+    sidPPerKgMilk: (((cow.proteinPercent * 10) / 6.38) * 0.95 * 6.25) / 0.7,
+    ecmPerKgMilk: milkMj / ECM_MJ,
+  };
+}
+
+const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantStarch', 'sugar', 'andfom', 'adfom', 'ca', 'p', 'mg', 'na', 'k', 'cl', 's', 'dcab', 'nel']);
+
+/**
+ * Nährstoffe der Ration je kg TM und geschätzte Milch.
+ * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
+ * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[],
+ *   milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
+ */
+export function rationNutrition(parts, { cow, lactating }) {
+  const list = parts.filter((p) => p.dmKg > 0);
+  const dmKg = list.reduce((s, p) => s + p.dmKg, 0);
+  if (!(dmKg > 0)) return null;
+  const fan = Math.max(1, intakeLevel(dmKg, cow.bodyMassKg));
+  const rows = list.map((p) => ({ ...p, at: p.nutrients ? valuesAtIntake(p.nutrients, fan) : {}, v: p.nutrients?.values ?? {} }));
+  /** Mittel je kg TM; fehlt der Wert bei zu viel Futter, bleibt er offen. Kleine Mengen ohne Wert zählen wie das Mittel. @param {(r: typeof rows[number]) => number|undefined} of */
+  const mean = (of) => {
+    let known = 0;
+    let sum = 0;
+    for (const r of rows) { const x = of(r); if (x !== undefined) { known += r.dmKg; sum += r.dmKg * x; } }
+    return known >= dmKg * (1 - MAX_UNKNOWN_SHARE) ? sum / known : undefined;
+  };
+  /** @type {FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}} */
+  const perKg = {};
+  const put = (/** @type {keyof typeof perKg} */ key, /** @type {number|undefined} */ x) => { if (x !== undefined) perKg[key] = x; };
+  put('me', mean((r) => r.at.me));
+  put('sidP', mean((r) => r.at.sidP));
+  put('rmd', mean((r) => r.at.rmd));
+  for (const key of SUMMED) put(key, mean((r) => (r.v[key] === undefined && key === 'nel' && (r.v.ash ?? 0) >= 999 ? 0 : r.v[key])));
+  put('fibreFeedNdf', mean((r) => (r.v.andfom === undefined ? undefined : isFibreFeed(r.v) ? r.v.andfom : 0)));
+  if (perKg.starch !== undefined && perKg.sugar !== undefined) perKg.rumenStarchSugar = perKg.starch + perKg.sugar - (perKg.resistantStarch ?? 0);
+  const microbial = mean((r) => r.at.microbial);
+  const unknown = rows.filter((r) => r.at.me === undefined || r.at.sidP === undefined).map(({ key, name, dmKg: kg }) => ({ key, name, dmKg: kg }));
+  const out = { dmKg, fan, perKg, unknown, ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
+    // Bis 10 % weniger abgebautes Protein, als die Mikroben nutzen könnten, gilt als unbedenklich
+    ...(microbial !== undefined ? { rmdMin: (-0.1 * microbial) / 6.25 } : {}) };
+  if (!lactating || out.meMj === undefined || out.sidPG === undefined) return out;
+  const need = cowRequirement(cow, dmKg);
+  const fromEnergy = Math.max(0, (out.meMj - need.me) / need.mePerKgMilk);
+  const fromProtein = Math.max(0, (out.sidPG - need.sidP) / need.sidPPerKgMilk);
+  const kg = Math.min(fromEnergy, fromProtein);
+  return { ...out, milk: { fromEnergy, fromProtein, kg, ecmKg: kg * need.ecmPerKgMilk, limitedBy: fromEnergy <= fromProtein ? 'energy' : 'protein' } };
+}
+
+/** Grobfutter (Passagerate 2,6) und Saftfutter wie Pressschnitzel und Biertreber (2,9); Kraftfutter hat 3,5 @param {FeedValues} v */
+const isFibreFeed = (v) => v.passageRate !== undefined && v.passageRate < 3.2;
+
+/**
+ * Richtwerte für laktierende Kühe je kg TM (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g abbaubarer Stärke und Zucker,
+ * bei höchstens 210 g reichen 200 g Faser. RMD-Obergrenze nach Gruber Tabelle 2026 (Altmelker).
+ */
+export const RATION_GUIDE = Object.freeze({ fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, rmdMax: 2 });
+
+/** Was außerhalb der Richtwerte liegt @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {{key:'fibre'|'starch'|'sugar'|'rmd', kind:'low'|'high'}[]} */
+export function rationHints(r) {
+  const g = RATION_GUIDE;
+  const { fibreFeedNdf: fibre, rumenStarchSugar: starch, sugar, rmd } = r.perKg;
+  /** @type {{key:'fibre'|'starch'|'sugar'|'rmd', kind:'low'|'high'}[]} */
+  const out = [];
+  if (fibre !== undefined && fibre < (starch !== undefined && starch <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin)) out.push({ key: 'fibre', kind: 'low' });
+  if (starch !== undefined && starch > g.starchSugarMax) out.push({ key: 'starch', kind: 'high' });
+  if (sugar !== undefined && sugar > g.sugarMax) out.push({ key: 'sugar', kind: 'high' });
+  if (rmd !== undefined && r.rmdMin !== undefined && rmd < r.rmdMin) out.push({ key: 'rmd', kind: 'low' });
+  if (rmd !== undefined && rmd > g.rmdMax) out.push({ key: 'rmd', kind: 'high' });
+  return out;
+}
+
+/**
+ * Futter der Ration mit Nährstoffen. Kategorien und Lager als Mischung werden auf ihre Futtermittel aufgeteilt, die Weide zählt ohne Werte.
+ * @param {NonNullable<ReturnType<typeof import('./rationoverview.js').rationOverview>>} overview
+ * @param {Record<string, any>} feeds einschließlich der Lager als Mischung @param {(feedId:string) => Effective|undefined} nutrientsOf
+ * @param {number} [pastureDmKg] Weideaufnahme je Tier und Tag
+ * @returns {NutritionPart[]}
+ */
+export function nutritionParts(overview, feeds, nutrientsOf, pastureDmKg = 0) {
+  /** @type {Map<string, NutritionPart>} */
+  const out = new Map();
+  const add = (/** @type {string} */ feedId, /** @type {number} */ dmKg, depth = 0) => {
+    const f = feeds[feedId];
+    const comps = /** @type {any[]} */ (f?.components ?? []).filter((c) => c.feedId && c.share * c.dmFraction > 0);
+    const total = comps.reduce((s, c) => s + c.share * c.dmFraction, 0);
+    if (total > 0 && depth < 5) { for (const c of comps) add(c.feedId, (dmKg * c.share * c.dmFraction) / total, depth + 1); return; }
+    const have = out.get(feedId);
+    if (have) have.dmKg += dmKg; else out.set(feedId, { key: feedId, name: f?.name ?? 'Unbekanntes Futter', dmKg, nutrients: nutrientsOf(feedId) });
+  };
+  for (const r of [...overview.rows, ...overview.supplements]) for (const id of r.feedIds) add(id, r.dmKg / r.feedIds.length);
+  if (pastureDmKg > 0) out.set('@pasture', { key: '@pasture', name: 'Weide', dmKg: pastureDmKg });
+  return [...out.values()];
+}
+
+/**
+ * Milch je Kuh und Tag im Mittel der letzten Tage mit Eintrag (höchstens 7, nicht älter als 14 Tage).
+ * @param {import('./events.js').OmrEvent[]} events @param {string} groupId @param {{today:string, groups:Record<string, any>}} info
+ * @returns {{kg:number, days:number}|undefined}
+ */
+export function recentMilkPerCow(events, groupId, { today, groups }) {
+  const from = shiftDate(today, -14);
+  const days = milkByDay(events, { from, to: shiftDate(today, -1), today, groups });
+  const timelines = animalTimelines(events);
+  const list = Object.keys(days).sort().reverse().filter((d) => days[d][groupId] && !days[d][groupId].carried).slice(0, 7)
+    .map((d) => days[d][groupId].kg / groupAnimalsOn(events, groupId, d, timelines)).filter((x) => Number.isFinite(x) && x > 0);
+  return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length } : undefined;
+}

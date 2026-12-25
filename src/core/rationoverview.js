@@ -30,8 +30,8 @@ export function planningPrices(stock, feeds) {
 }
 
 /**
- * @typedef {{key:string, feedId?:string, categoryId?:string, dmKg:number, fmKg:number, dmShare:number, eur:number|null}} OverviewRow
- *   key: gleiche Futtermittel bzw. Kategorien in zwei Rationen haben denselben; eur null = kein Preis
+ * @typedef {{key:string, feedId?:string, categoryId?:string, feedIds:string[], dmKg:number, fmKg:number, dmShare:number, eur:number|null}} OverviewRow
+ *   feedIds: das Futtermittel oder die erlaubten einer Kategorie; key: gleiche Futtermittel bzw. Kategorien in zwei Rationen haben denselben; eur null = kein Preis
  */
 
 /** Position mit Futtermittel und Menge @param {any} i @param {Record<string, any>} feeds */
@@ -58,15 +58,18 @@ export function rationOverview(ration, feeds, prices) {
   };
   const dmKg = perAnimal.reduce((s, x) => s + x.dmKg, 0);
   const fmKg = perAnimal.reduce((s, x) => s + x.fmKg, 0);
-  const rows = perAnimal.map((x) => ({ key: x.feedId ? `feed:${x.feedId}` : `category:${x.categoryId}`, feedId: x.feedId, categoryId: x.categoryId, dmKg: x.dmKg, fmKg: x.fmKg, dmShare: dmKg > 0 ? x.dmKg / dmKg : 0,
-    eur: cost(x.feedId ? [x.feedId] : /** @type {any} */ (items.get(x.itemId)).feeds.map((/** @type {any} */ f) => f.feedId), x.dmKg) }));
+  const rows = perAnimal.map((x) => {
+    /** @type {string[]} */
+    const feedIds = x.feedId ? [x.feedId] : /** @type {any} */ (items.get(x.itemId)).feeds.map((/** @type {any} */ f) => f.feedId);
+    return { key: x.feedId ? `feed:${x.feedId}` : `category:${x.categoryId}`, feedId: x.feedId, categoryId: x.categoryId, feedIds, dmKg: x.dmKg, fmKg: x.fmKg, dmShare: dmKg > 0 ? x.dmKg / dmKg : 0, eur: cost(feedIds, x.dmKg) };
+  });
   /** @type {OverviewRow[]} */
   const supplements = [];
   for (const s of rationSupplements(ration)) {
     if (s.groupId !== ration.groupId) continue;
     let dm = NaN;
     try { dm = supplementDmPerAnimal(s, feeds); } catch { /* noch unvollständig */ }
-    if (dm > 0) supplements.push({ key: `feed:${s.feedId}`, feedId: s.feedId, dmKg: dm, fmKg: dm / feeds[s.feedId].dmFraction, dmShare: 0, eur: cost([s.feedId], dm) });
+    if (dm > 0) supplements.push({ key: `feed:${s.feedId}`, feedId: s.feedId, feedIds: [s.feedId], dmKg: dm, fmKg: dm / feeds[s.feedId].dmFraction, dmShare: 0, eur: cost([s.feedId], dm) });
   }
   const sum = (/** @type {OverviewRow[]} */ list, /** @type {'dmKg'|'eur'} */ k) => list.reduce((s, x) => s + (x[k] ?? 0), 0);
   return {

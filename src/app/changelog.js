@@ -3,6 +3,12 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.130.0', date: '2026-12-25', items: [
+    'Neu in der Ration: „Nährstoffe und Milch“. Die App schätzt, für wie viel Milch Energie und Eiweiß reichen, und zeigt daneben, was zuletzt gemolken wurde. Änderst du eine Menge, rechnet sie sofort mit.',
+    'Darunter stehen alle Nährstoffe der Ration: Energie, Eiweiß, Faser, Stärke, Zucker, Fett und Mineralstoffe. Für wichtige Werte gibt es Richtwerte, Abweichungen sind markiert.',
+    'Bei der Gruppe kannst du Gewicht je Tier sowie Fett und Eiweiß der Milch eintragen. Ohne Angabe rechnet die App mit Durchschnittswerten und sagt das dazu.',
+    'Voraussetzung sind Nährstoffe für die Futtermittel der Ration (Stammdaten → Nährstoffe). Was fehlt, wird genannt.',
+  ] },
   { version: '0.129.0', date: '2026-12-25', items: [
     'Nährstoffe für Mischfutter: Trag beim Lieferschein die Zusammensetzung mit ein, dann rechnet die App Energie (ME) und dünndarmverdauliches Protein (sidP), die dort meist fehlen. Dafür muss die Futterwerttabelle eingelesen sein.',
     'Weniger tippen: Den Text vom Lieferschein kannst du einfügen und „Auslesen“ antippen. Die App findet Gehalte, Zusammensetzung und Datum und ordnet bekannte Bestandteile zu. Bitte danach prüfen.',

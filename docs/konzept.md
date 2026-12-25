@@ -171,7 +171,23 @@ UDP). Futterkalk, Viehsalz, Magnesiumoxid und Natriumbicarbonat rechnet sie nach
 der übrigen. Angaben vom Lieferschein gehen vor; ME, sidP und RMD werden mit ihnen neu gerechnet. Der Eintrag speichert die Werte der Bestandteile mit und gilt so auch auf
 Geräten ohne Tabelle. Text vom Lieferschein lässt sich einfügen und auslesen (Gehalte, Zusammensetzung, Datum); der Text selbst wird nicht gespeichert.
 
-Noch offen: Nährstoffe der Ration, Schätzung der Milchleistung.
+**Nährstoffe der Ration und Milchschätzung** (Stand 25.12.2026) stehen im Rationsformular und in der Eingabehilfe, je kg TM für die Hauptgruppe mit Zufütterung, ohne
+Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der Ration (FAN = kg TM ÷ (0,05 × Gewicht^0,75), mindestens 1):
+
+- Verdaulichkeit: OMD − (1,5 + 0,05 × (OMD − 65)) × (FAN − 1). Methan in MJ je kg OM: (0,7 + 0,014 × OMD + 0,9 × (FAN − 1)) ÷ FAN, mit der OMD bei FAN 1 (Merkblatt 503).
+  Bekannte ME (Labor, Tabelle) bleibt der Ausgangspunkt, gerechnet wird nur die Änderung durch die Futteraufnahme.
+- Mikrobielles Protein: 150 g je kg verdauliche OM, über FAN 3,4: −11 + 47,1 × FAN, höchstens 180 g. Abbau im Pansen je Futter und Mischfutter-Bestandteil mit der Passagerate
+  beim FAN (Grobfutter 1,7286 + 0,8857 × FAN, Saftfutter 1,9607 + 0,9643 × FAN, Kraftfutter 2,2357 + 1,2429 × FAN in %/h, Merkblatt 504).
+- Bedarf: Erhaltung 0,64 MJ ME je kg^0,75; Milchenergie aus Fett, Eiweiß und 4,8 % Laktose ÷ 0,66; sidP nach Merkblatt 504. Milch = kleinerer Wert aus Energie und Eiweiß.
+  Ohne Trächtigkeit, Wachstum und Gewichtsänderung; das steht dabei.
+- Gewicht je Tier, Fett und Eiweiß stehen an der Gruppe. Ohne Angabe: 700 kg, 4,0 % Fett, 3,4 % Eiweiß, als Annahme gekennzeichnet.
+- Futter ohne ME oder sidP wird genannt. Bis 5 % der TM zählt es wie das Mittel der übrigen, darüber gibt es keine Schätzung. Kategorien zählen als Mittel ihrer Futtermittel, Lager als
+  Mischung nach ihren Anteilen. Je Futtermittel gelten die Werte der Charge, die als Nächstes gefüttert wird. Weide zählt zur Futtermenge, hat aber noch keine Werte.
+- Zum Vergleich steht die gemolkene Milch je Kuh dabei (Mittel der letzten bis zu 7 Tage mit Eintrag, höchstens 14 Tage alt).
+- Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
+  Zucker bis 75 g. RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
+
+Noch offen: Werte für die Weide, Schätzung und gemolkene Milch über die Zeit vergleichen, Mengen vorschlagen.
 
 ## Fütterungsablauf
 

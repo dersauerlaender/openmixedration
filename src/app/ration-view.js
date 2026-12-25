@@ -324,10 +324,10 @@ ${rationItemFields(draft, master, info.entryAnimals)}
 
       <h3>Beladereihenfolge</h3>
 ${rationSequenceFields(draft, master)}
-${wide ? '' : targets}
+${wide ? '' : targets}${wide || info.nutritionHtml === undefined ? '' : `<div id="ration-nutrition">${info.nutritionHtml}</div>`}
       ${renderRationExtras(draft, master)}
       ${rationMoreFields(draft, master, info.batches ?? [])}
-      ${wide ? `</div><aside><h3>Diese Ration</h3><div id="ration-overview">${info.overviewHtml}</div>${targets}</aside></div>` : ''}
+      ${wide ? `</div><aside><h3>Diese Ration</h3><div id="ration-overview">${info.overviewHtml}</div><div id="ration-nutrition">${info.nutritionHtml ?? ''}</div>${targets}</aside></div>` : ''}
 
       ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : rationPageActions(draft)}

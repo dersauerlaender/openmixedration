@@ -48,3 +48,4 @@ export * from './robotimport.js';
 export * from './feedtable.js';
 export * from './nutrients.js';
 export * from './feedmix.js';
+export * from './rationnutrients.js';

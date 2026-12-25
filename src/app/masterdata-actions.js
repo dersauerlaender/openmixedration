@@ -1,7 +1,7 @@
 // Stammdaten speichern: Futtermittel, Gruppen, Archivieren, Storno von Einträgen. Jede Änderung ist ein Ereignis
 // (Stammdaten-Änderung); gerechnet und geprüft wird im Kern.
 
-import { loadingDmEstimate, masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
+import { loadingDmEstimate, masterDataChange, makeEvent, EVENT_TYPES, percentToFraction, validateCow, validateFeed, validateFeedGroup, canVoidEntry, rationsUsingFeed } from '../core/index.js';
 import { state, now, reloadEvents, update, goBackTimes, recordEvent, currentStock, masterAtOpen } from './runtime.js';
 import { parseInput } from './format.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
@@ -72,8 +72,11 @@ export async function saveGroup() {
   if (v?.kind !== 'group') return;
   const data = formValues();
   const before = masterAtOpen(v, 'feedGroup', v.id);
-  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')), lactating: data.get('lactating') === 'on' ? true : undefined };
-  const problems = validateFeedGroup(after, state.master.feedGroup);
+  /** Leeres Feld = keine Angabe @param {string} name */
+  const optional = (name) => { const text = String(data.get(name) ?? '').trim(); return text ? parseInput(text) : undefined; };
+  const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')), lactating: data.get('lactating') === 'on' ? true : undefined,
+    bodyMassKg: optional('bodyMassKg'), milkFatPercent: optional('milkFatPercent'), milkProteinPercent: optional('milkProteinPercent') };
+  const problems = [...validateFeedGroup(after, state.master.feedGroup), ...validateCow(after)];
   if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });
   await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
 }
