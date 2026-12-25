@@ -4,6 +4,7 @@
 
 import {
   openDraftHint,
+  stepBaleCount,
   feedingHistory,
   EVENT_TYPES,
   backupStatus,
@@ -342,8 +343,7 @@ function handle(el) {
       const v = state.view;
       const id = el.dataset.batch ?? '';
       const d = action === 'bale-inc' ? 1 : -1;
-      // Ballen in halben Schritten
-      if (v?.kind === 'bales') v.draft.counts[id] = Math.max(0, (v.draft.counts[id] ?? 0) + d / 2);
+      if (v?.kind === 'bales') v.draft.counts[id] = stepBaleCount(v.draft.counts[id] ?? 0, d, baleStats()[id]?.remainingCount);
       if (v?.kind === 'bale-count') { const l = v.draft.lines.find((/** @type {any} */ x) => x.batchId === id); if (l) { const k = el.dataset.kind === 'disc' ? 'disc' : 'fed'; l[k] = Math.max(0, l[k] + d); } }
     });
     case 'bale-open': return update(() => { if (state.view?.kind === 'bales') state.view.draft.open = { ...state.view.draft.open, [el.dataset.value ?? '']: true }; });

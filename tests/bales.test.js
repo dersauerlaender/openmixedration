@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId, baleBatchesOfFeeding, onDemandClusters,
+  makeEvent, EVENT_TYPES, baleBatchStats, buildBaleFeedingPayload, validateBaleFeeding, computeStock, feedingReport, defaultBaleHours, freeFeedOptions, storageFeedId, baleBatchesOfFeeding, onDemandClusters, stepBaleCount,
 } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -465,4 +465,16 @@ test('Gruppen nach Bedarf: zusammen nach der letzten Vorlage, dringendste zuerst
   assert.deepEqual(onDemandClusters(split, ['alt', 'bulle', 'rind'], at(3)).map((x) => x.groupIds), [['alt', 'rind'], ['bulle']]);
   // Übergebene Gruppen ohne Vorlage nach Bedarf (z. B. bisher Mischwagen) bekommen keine Schätzung
   assert.equal(onDemandClusters(split, ['alt'], at(3)).length, 1);
+});
+
+test('Anzahl beim Vorlegen: erster Tipp ein ganzer Ballen, danach halbe Schritte', () => {
+  assert.equal(stepBaleCount(0, 1), 1);
+  assert.equal(stepBaleCount(1, 1), 1.5);
+  assert.equal(stepBaleCount(1, -1), 0.5);
+  assert.equal(stepBaleCount(0.5, -1), 0);
+  assert.equal(stepBaleCount(0, -1), 0);
+  assert.equal(stepBaleCount(0.5, 1), 1);
+  // Nur noch ein halber übrig
+  assert.equal(stepBaleCount(0, 1, 0.5), 0.5);
+  assert.equal(stepBaleCount(0, 1, 7), 1);
 });

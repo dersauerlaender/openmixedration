@@ -301,7 +301,7 @@ Gruppen, die zuletzt zusammen Futter bekamen, stehen zusammen, dazu „seit … 
 wahrscheinlich zuerst leer ist (ohne Schätzung: was am längsten her ist). Ein Tipp öffnet „Futter vorlegen“ mit diesen Gruppen;
 über ＋ oder eine Charge sind die Gruppen der ersten Zeile vorgewählt, ändern geht immer. Eine Vorlage hat Zeitpunkt,
 eine oder mehrere Gruppen (nach Tierzahl aufgeteilt, Tierzahl je Gruppe anpassbar), je Charge Ballen in halben
-Schritten, ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als
+Schritten (der erste Tipp auf „+“ gibt einen ganzen, „−“ geht auf einen halben, Stand 25.12.2026), ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als
 Verwurf gebucht, von der verfütterten Menge abgezogen). Stunden werden nicht eingegeben: Die Dauer einer Vorlage ist
 die Zeit bis zur nächsten Fütterung derselben Gruppe. Solange keine nächste da ist, ist die Vorlage offen; sie zählt
 in der Menge, aber nicht in kg TM je Tier und Tag. Ballengewicht je Charge: gewogen (aus gezählten Beladungen) vor

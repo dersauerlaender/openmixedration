@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.1', date: '2026-12-25', items: [
+    'Futter vorlegen: Der erste Tipp auf „+“ gibt jetzt gleich einen ganzen Ballen. Für einen halben einmal auf „−“ tippen.',
+  ] },
   { version: '0.126.0', date: '2026-12-25', items: [
     'Startseite: „Futter vorlegen“ hat jetzt eine Zeile je Gruppe. Gruppen, die zuletzt zusammen Futter bekamen, stehen zusammen in einer Zeile. Ein Tipp öffnet die Eingabe gleich mit den richtigen Gruppen. Oben steht, wo das Futter wahrscheinlich zuerst leer ist.',
     'Auch über ＋ sind die Gruppen vorgewählt, die als Nächste dran sind, nicht mehr die der letzten Vorlage.',

@@ -321,6 +321,16 @@ export function baleHoldEstimate(events, feedingId, nowIso, groupIds) {
 }
 
 /**
+ * Anzahl beim Vorlegen mit − und ＋ ändern: von 0 gleich auf einen ganzen Ballen (der Normalfall), sonst in halben Schritten.
+ * Ist nur noch ein halber da, kommt ein halber.
+ * @param {number} count bisher @param {1|-1} direction @param {number} [remaining] Ballen übrig
+ */
+export function stepBaleCount(count, direction, remaining = Infinity) {
+  if (direction > 0 && !(count > 0)) return remaining >= 1 || !(remaining > 0) ? 1 : 0.5;
+  return Math.max(0, count + direction / 2);
+}
+
+/**
  * Gruppen nach Bedarf, zusammengefasst nach ihrer letzten Fütterung (wer zuletzt zusammen Futter bekam, bekommt es meist wieder
  * zusammen), dringendste zuerst: nach dem geschätzten Leer-Zeitpunkt, ohne Schätzung nach der letzten Fütterung; noch nie
  * gefütterte ganz vorn. Reihenfolge der Gruppen wie übergeben.
