@@ -12,7 +12,7 @@ const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxi
 
 /**
  * @param {Nutrition|null} r
- * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number}}} info
+ * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean}}} info
  */
 export function renderRationNutrition(r, info) {
   if (!r) return '';
@@ -24,7 +24,7 @@ export function renderRationNutrition(r, info) {
   const m = r.milk;
   const tiles = m ? `<div class="tiles nutrition-tiles">
       ${tile('Milch geschätzt', `${n(m.kg, 1)} kg`, `knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
-      ${tile('Zuletzt gemolken', info.recent ? `${n(info.recent.kg, 1)} kg` : '–', info.recent ? `je Kuh, ${info.recent.days === 1 ? '1 Tag' : `Mittel aus ${info.recent.days} Tagen`}` : 'noch keine Milch eingetragen')}
+      ${tile(info.recent?.delivered ? 'Zuletzt abgeliefert' : 'Zuletzt gemolken', info.recent ? `${n(info.recent.kg, 1)} kg` : '–', info.recent ? `je Kuh, ${info.recent.days === 1 ? '1 Tag' : `Mittel aus ${info.recent.days} Tagen`}${info.recent.delivered ? ', ohne separierte Milch' : ''}` : 'noch keine Milch eingetragen')}
       ${tile('Energie reicht für', `${n(m.fromEnergy, 1)} kg`)}
       ${tile('Eiweiß reicht für', `${n(m.fromProtein, 1)} kg`)}
     </div>` : '';

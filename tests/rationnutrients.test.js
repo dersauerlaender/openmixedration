@@ -137,7 +137,16 @@ test('Milch je Kuh: Mittel der letzten Tage mit Eintrag, fortgeschriebene Tage z
   const group = ev(EVENT_TYPES.masterDataChanged, { entity: 'feedGroup', entityId: 'g', changes: [{ field: 'animalCount', to: 50 }] }, '2026-11-01');
   const milk = (/** @type {string} */ d, /** @type {number} */ totalKg) => ev(EVENT_TYPES.milkRecorded, { from: d, to: d, source: 'tanker', totalKg }, d);
   const info = { today: '2026-12-25', groups: { g: { id: 'g', lactating: true } } };
-  assert.deepEqual(recentMilkPerCow([group, milk('2026-12-20', 1500), milk('2026-12-21', 1700)], 'g', info), { kg: 32, days: 2 });
+  assert.deepEqual(recentMilkPerCow([group, milk('2026-12-20', 1500), milk('2026-12-21', 1700)], 'g', info), { kg: 32, days: 2, delivered: true });
+  // Roboter-Tabelle: alles Gemolkene samt separierter Milch, geteilt durch die gemolkenen Kühe; geht vor der Ablieferung
+  const robot = (/** @type {string} */ d, /** @type {any} */ r, /** @type {any} */ more = {}) => ev(EVENT_TYPES.milkRecorded, { from: d, to: d, source: 'robot', totalKg: r.totalKg - r.separatedKg, robot: r, ...more }, d);
+  const two = [group, milk('2026-12-21', 1500), robot('2026-12-21', { totalKg: 1680, separatedKg: 180, cows: 48 }), robot('2026-12-22', { totalKg: 1650, separatedKg: 100 })];
+  assert.deepEqual(recentMilkPerCow(two, 'g', info), { kg: (35 + 33) / 2, days: 2 }, 'ohne Kuhzahl zählt die Tierzahl der Gruppe');
+  const voided = ev(EVENT_TYPES.entryVoided, { eventId: two[2].id }, '2026-12-23');
+  assert.deepEqual(recentMilkPerCow([...two, voided], 'g', info), { kg: 33, days: 1 });
+  // Mehrere laktierende Gruppen: Die Summe des Roboters lässt sich nicht aufteilen
+  const groups = { ...info.groups, h: { id: 'h', lactating: true } };
+  assert.equal(recentMilkPerCow(two, 'g', { ...info, groups })?.delivered, true);
   assert.equal(recentMilkPerCow([group, milk('2026-12-01', 1500)], 'g', info), undefined, 'zu alt');
   assert.equal(recentMilkPerCow([group], 'g', info), undefined);
 });
@@ -148,6 +157,8 @@ test('Anzeige: Schätzung und gemolkene Milch, Annahmen genannt, Namen maskiert,
   assert.match(html, /Milch geschätzt/); assert.match(html, /31,4 kg/); assert.match(html, /mit Annahmen/);
   assert.ok(!html.includes('<b>') && !html.includes('NaN') && !html.includes('undefined'));
   const none = renderRationNutrition(rationNutrition([part('<i>', 10, undefined)], { cow, lactating: true }), info);
+  assert.match(html, /Zuletzt gemolken/);
+  assert.match(renderRationNutrition(rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }), { ...info, recent: { kg: 30, days: 3, delivered: true } }), /Zuletzt abgeliefert/);
   assert.match(none, /noch keine Nährstoffe hinterlegt/);
   const missing = renderRationNutrition(rationNutrition([part('g', 10, gras), part('<i>', 5, undefined)], { cow, lactating: true }), info);
   assert.ok(missing.includes('&lt;i&gt;') && !missing.includes('Milch geschätzt'));

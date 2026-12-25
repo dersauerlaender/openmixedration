@@ -5,6 +5,7 @@
 import { degradationOf, mixValues } from './feedmix.js';
 import { gfe2023Values } from './nutrients.js';
 import { groupAnimalsOn, animalTimelines, milkByDay } from './milk.js';
+import { voidedIds } from './stock.js';
 import { shiftDate } from './weatherdays.js';
 
 /** @typedef {import('./feedtable.js').FeedValues} FeedValues */
@@ -182,15 +183,26 @@ export function nutritionParts(overview, feeds, nutrientsOf, pastureDmKg = 0) {
 }
 
 /**
- * Milch je Kuh und Tag im Mittel der letzten Tage mit Eintrag (höchstens 7, nicht älter als 14 Tage).
+ * Milch je Kuh und Tag im Mittel der letzten Tage mit Eintrag (höchstens 7, nicht älter als 14 Tage). Aus der Roboter-Tabelle zählt alles Gemolkene samt
+ * separierter Milch, geteilt durch die gemolkenen Kühe. Ohne sie bleibt die Ablieferung (`delivered`), die um die separierte Milch zu niedrig ist.
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId @param {{today:string, groups:Record<string, any>}} info
- * @returns {{kg:number, days:number}|undefined}
+ * @returns {{kg:number, days:number, delivered?:true}|undefined}
  */
 export function recentMilkPerCow(events, groupId, { today, groups }) {
   const from = shiftDate(today, -14);
-  const days = milkByDay(events, { from, to: shiftDate(today, -1), today, groups });
+  const to = shiftDate(today, -1);
   const timelines = animalTimelines(events);
-  const list = Object.keys(days).sort().reverse().filter((d) => days[d][groupId] && !days[d][groupId].carried).slice(0, 7)
-    .map((d) => days[d][groupId].kg / groupAnimalsOn(events, groupId, d, timelines)).filter((x) => Number.isFinite(x) && x > 0);
-  return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length } : undefined;
+  const animals = (/** @type {string} */ d) => groupAnimalsOn(events, groupId, d, timelines);
+  const mean = (/** @type {number[]} */ all) => { const list = all.filter((x) => Number.isFinite(x) && x > 0).slice(0, 7); return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length } : undefined; };
+  // Der Roboter meldet die Summe des Betriebs: nur eindeutig, wenn es eine laktierende Gruppe gibt
+  if (Object.values(groups).filter((g) => g.lactating && !g.archived).length === 1) {
+    const voided = voidedIds(events);
+    const robot = events.filter((e) => e.type === 'milk.recorded' && e.payload.source === 'robot' && e.payload.robot?.totalKg > 0 && e.payload.from >= from && e.payload.from <= to && !voided.has(e.id))
+      .sort((a, b) => (a.payload.from < b.payload.from ? 1 : -1));
+    const milked = mean(robot.map((e) => e.payload.robot.totalKg / (e.payload.robot.cows > 0 ? e.payload.robot.cows : animals(e.payload.from))));
+    if (milked) return milked;
+  }
+  const days = milkByDay(events, { from, to, today, groups });
+  const delivered = mean(Object.keys(days).sort().reverse().filter((d) => days[d][groupId] && !days[d][groupId].carried).map((d) => days[d][groupId].kg / animals(d)));
+  return delivered && { ...delivered, delivered: true };
 }

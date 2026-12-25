@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.131.2', date: '2026-12-25', items: [
+    'Korrigiert: „Zuletzt gemolken“ in der Ration zeigte die Ablieferung ohne separierte Milch und war deshalb zu niedrig. Mit der Roboter-Tabelle zählt jetzt alles Gemolkene, geteilt durch die gemolkenen Kühe. Ohne Roboterwerte steht dort „Zuletzt abgeliefert“.',
+  ] },
   { version: '0.131.1', date: '2026-12-25', items: [
     'Neue Hauptkategorie „Sonstiges“ für alles, was in keine andere passt, z. B. Lockfutter, Milchaustauscher oder Futterreste.',
   ] },
