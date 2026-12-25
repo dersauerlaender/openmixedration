@@ -1,0 +1,117 @@
+// Gefressenes Futter je Tag und daraus geschätzte Milch: Futterreste, Verteilung auf Tage, Zufütterung, Vergleich mit der gemolkenen Milch
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderIntakeMilk } from '../src/app/intake-milk-view.js';
+import { computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, milkFromIntake, rationNutrition, recentIntakePerAnimal } from '../src/core/index.js';
+
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
+let n = 0;
+const id = () => `0195d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+const ymd = (d) => `2026-11-${String(d).padStart(2, '0')}`;
+/** Ortszeit (Winterzeit) */
+const at = (d, h = 0) => new Date(Date.parse(`${ymd(d)}T${String(h).padStart(2, '0')}:00:00+01:00`)).toISOString();
+const ev = (type, occurredAt, payload, eventId = id()) => makeEvent({ id: eventId, type, deviceId: 'dev', occurredAt, recordedAt: occurredAt, payload });
+const master = (entity, entityId, fields) => ev(EVENT_TYPES.masterDataChanged, '2026-10-01T08:00:00.000Z', { entity, entityId, changes: Object.entries(fields).map(([field, to]) => ({ field, from: undefined, to })) });
+
+const feeds = { gras: { id: 'gras', name: 'Gras', dmFraction: 0.4 }, kraft: { id: 'kraft', name: 'Kraftfutter', dmFraction: 0.8 }, robo: { id: 'robo', name: 'Roboterfutter', dmFraction: 0.8, stockTracked: false } };
+const groups = { a: { id: 'a', name: 'Kühe', lactating: true, animalCount: 50 } };
+const cow = { bodyMassKg: 700, fatPercent: 4, proteinPercent: 3.4, assumed: false };
+const values = { gras: { ash: 100, cp: 150, ge: 18.5, omd: 74, me: 10.6, sidP: 85, rmd: 2 }, kraft: { ash: 60, cp: 200, ge: 18.6, omd: 86, me: 13, sidP: 130, rmd: 2 } };
+const eff = (v) => effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'X', values: v }), []);
+const nutrientsOf = (feedId) => (values[feedId] ? eff(values[feedId]) : undefined);
+
+const base = [master('feedGroup', 'a', { name: 'Kühe', animalCount: 50, lactating: true }), ...Object.values(feeds).map((f) => master('feed', f.id, f)),
+  ev(EVENT_TYPES.batchStored, at(1), { feedId: 'gras', storageId: 's', fmKg: 60000, dmFraction: 0.4 }, 'b-gras'), ev(EVENT_TYPES.batchStored, at(1), { feedId: 'kraft', storageId: 's', fmKg: 20000, dmFraction: 0.8 }, 'b-kraft')];
+/** 50 Kühe, 24 h: 700 kg TM Gras und 300 kg TM Kraftfutter = 20 kg TM je Kuh */
+function feeding(d, h, trough, hours = 24) {
+  const eid = id();
+  return ev(EVENT_TYPES.feedingCompleted, at(d, h), { groupId: 'a', groupName: 'Kühe', animalCount: 50, hours, items: [{ itemId: 'g', feedId: 'gras' }, { itemId: 'k', feedId: 'kraft' }],
+    steps: [{ stepId: '1', kind: 'load', itemId: 'g', readings: [{ id: id(), fmKg: 1750 }] }, { stepId: '2', kind: 'load', itemId: 'k', readings: [{ id: id(), fmKg: 375 }] }],
+    feeds: { gras: { name: 'Gras', dmFraction: 0.4 }, kraft: { name: 'Kraftfutter', dmFraction: 0.8 } }, totals: { actualFmKg: 2125, actualDmKg: 1000 }, ...(trough ? { trough } : {}) }, eid);
+}
+const robot = (d, totalKg, cows = 48) => ev(EVENT_TYPES.milkRecorded, at(d, 23), { from: ymd(d), to: ymd(d), source: 'robot', totalKg: totalKg - 80, robot: { totalKg, separatedKg: 80, cows } });
+const run = (events, more = {}) => {
+  const asOf = at(8, 12);
+  const opts = { from: ymd(3), to: ymd(8), today: ymd(8), asOf, feeds, stock: computeStock(events, { feeds, storages: { s: { id: 's', name: 'S' } }, asOf }), groups, cow, nutrientsOf, ...more };
+  return { recent: recentIntakePerAnimal(events, 'a', opts), intake: intakeByDay(events, 'a', opts), milk: milkFromIntake(events, 'a', opts) };
+};
+
+test('Futterreste gehen anteilig ab, die Menge verteilt sich auf die Fresszeit', () => {
+  const f3 = feeding(3, 0), f4 = feeding(4, 0, { previousFeedingId: f3.id, action: 'discard', fmKg: 212.5, dmKg: 100, dmFraction: 0.47 }), f5 = feeding(5, 12), f6 = feeding(6, 12);
+  const { intake } = run([...base, f3, f4, f5, f6]);
+  const dm = (d) => intake[ymd(d)].parts.reduce((s, p) => s + p.dmKg, 0);
+  near(dm(3), 900);
+  near(intake[ymd(3)].parts.find((p) => p.feedId === 'gras').dmKg, 630);
+  assert.equal(intake[ymd(3)].parts.find((p) => p.feedId === 'gras').batchId, 'b-gras');
+  // Am 5. erst ab 12 Uhr neu gefüttert: Die vorige Fütterung reicht 12 h länger
+  near(dm(4) + dm(5), 1500, 1e-6);
+  near(dm(4), (1000 * 24) / 36, 1e-6);
+  assert.deepEqual([3, 4, 5, 6, 7].map((d) => intake[ymd(d)].complete), [true, true, true, false, false], 'Die letzte Fütterung zählt erst, wenn ihre Reste feststehen');
+});
+
+test('Auf Vorrat gefüttert (36 h, dann 12 h): Das neue Futter wird erst nach dem alten gefressen', () => {
+  const at7 = (/** @type {number} */ d, hours = 24, scale = 1, trough = undefined) => { const f = feeding(d, 7, trough, hours); f.payload.totals = { actualFmKg: 2125 * scale, actualDmKg: 1000 * scale }; f.payload.steps[0].readings[0].fmKg *= scale; f.payload.steps[1].readings[0].fmKg *= scale; return f; };
+  const dm = (/** @type {any} */ intake, /** @type {number} */ d) => intake[ymd(d)].parts.reduce((/** @type {number} */ s, /** @type {any} */ p) => s + p.dmKg, 0);
+  const { intake } = run([...base, at7(2), at7(3, 36, 1.5), at7(4, 12, 0.5), at7(5), at7(6), at7(7)]);
+  for (const d of [3, 4, 5, 6]) near(dm(intake, d), 1000, 1e-6);
+  // Reste bei der nächsten Fütterung angegeben: Das alte Futter ist bis dahin gefressen, der Rest zählt zum neuen
+  const f3 = at7(3, 36, 1.5);
+  const left = run([...base, at7(2), f3, at7(4, 12, 0.5, { previousFeedingId: f3.id, action: 'leave', fmKg: 1062.5, dmKg: 500, dmFraction: 0.47 }), at7(5), at7(6), at7(7)]).intake;
+  for (const d of [3, 4, 5]) near(dm(left, d), 1000, 1e-6);
+});
+
+test('Zwei Vorlagen zur selben Zeit werden nebeneinander gefressen', () => {
+  const { intake } = run([...base, ...[3, 4, 5].flatMap((d) => [feeding(d, 0), feeding(d, 1)])]);
+  for (const d of [3, 4]) assert.ok(Math.abs(intake[ymd(d)].parts.reduce((/** @type {number} */ s, /** @type {any} */ p) => s + p.dmKg, 0) - 2000) < 60, String(d));
+});
+
+test('Zufütterung nach der Ration zählt mit, auch ohne Lagerführung', () => {
+  const ration = master('ration', 'r', { groupId: 'a', name: 'R', validFrom: '2026-10-01', items: [], supplements: [{ id: 's1', groupId: 'a', feedId: 'robo', mode: 'station', amount: { value: 2.5, basis: 'fm', per: 'animal' } }] });
+  const { intake } = run([...base, ration, feeding(3, 0), feeding(4, 0), feeding(5, 0)]);
+  const p = intake[ymd(3)].parts.find((x) => x.feedId === 'robo');
+  near(p?.dmKg ?? 0, 100, 1e-3);
+  assert.equal(intake[ymd(3)].supplementEstimated, true);
+});
+
+test('Geschätzte und gemolkene Milch: gleiche Tage, Mittel wie die Ration mit denselben Mengen', () => {
+  const list = [3, 4, 5, 6, 7, 8].map((d) => feeding(d, 0));
+  const { milk } = run([...base, ...list, robot(4, 1584), robot(5, 1632), robot(7, 1536)]);
+  const expected = rationNutrition([{ key: 'g', name: 'Gras', dmKg: 14, nutrients: eff(values.gras) }, { key: 'k', name: 'Kraftfutter', dmKg: 6, nutrients: eff(values.kraft) }], { cow, lactating: true });
+  near(milk.nutrition.dmKg, 20);
+  near(milk.nutrition.milk.kg, expected.milk.kg);
+  near(milk.milked, (33 + 34 + 32) / 3);
+  assert.equal(milk.delivered, false);
+  assert.equal(milk.countedDays, 3);
+  assert.equal(milk.periodDays, 5);
+  near(milk.days.find((d) => d.date === ymd(3)).kg, expected.milk.kg);
+  assert.equal(milk.days.find((d) => d.date === ymd(3)).milked, undefined);
+  assert.equal(milk.days.at(-1)?.date, ymd(7), 'heute zählt nicht');
+  assert.equal(run([...base, ...list]).recent?.days, 5);
+  near(run([...base, ...list]).recent?.dmKg ?? 0, 20);
+  assert.equal(run(base).recent, undefined);
+  // Ohne Milch bleibt die Schätzung stehen
+  const none = run([...base, ...list]).milk;
+  assert.equal(none.milked, undefined);
+  assert.equal(none.countedDays, 5);
+});
+
+test('Ohne Nährstoffe für einen großen Teil gibt es keine Schätzung, das Futter wird einmal genannt', () => {
+  const { milk } = run([...base, feeding(3, 0), feeding(4, 0)], { nutrientsOf: (f) => (f === 'gras' ? undefined : nutrientsOf(f)) });
+  assert.equal(milk.nutrition.milk, undefined);
+  assert.deepEqual(milk.nutrition.unknown.map((u) => [u.key, u.name, Math.round(u.dmKg)]), [['gras', 'Gras', 14]]);
+  assert.equal(run(base).milk.nutrition, null);
+});
+
+test('Karte: Unterschied, Namen maskiert, ohne Nährstoffe gar nicht', () => {
+  const list = [3, 4, 5, 6, 7, 8].map((d) => feeding(d, 0));
+  const card = (/** @type {any} */ result) => renderIntakeMilk([{ groupId: 'a', name: 'Kühe', cow, result }]);
+  const html = card(run([...base, ...list, robot(4, 1920), robot(5, 1920)]).milk);
+  assert.match(html, /Gemolken wurden <strong>[\d,]+ kg mehr<\/strong> als geschätzt/);
+  assert.match(html, /Gerechnet mit 2 von 5 Tagen/);
+  assert.match(html, /series-2/);
+  assert.equal(card(run([...base, ...list], { nutrientsOf: () => undefined }).milk), '');
+  assert.equal(card(run(base).milk), '');
+  const evil = card(run([...base, ...list], { feeds: { ...feeds, gras: { ...feeds.gras, name: '<b>x' } }, nutrientsOf: (/** @type {string} */ f) => (f === 'gras' ? undefined : nutrientsOf(f)) }).milk);
+  assert.match(evil, /Keine Schätzung/);
+  assert.doesNotMatch(evil, /<b>x/);
+});

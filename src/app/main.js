@@ -83,7 +83,8 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderRationNutrition } from './ration-nutrition.js';
-import { cowOf, nutritionParts, pastureOf, rationNutrition, recentMilkPerCow } from '../core/index.js';
+import { cowOf, milkFromIntake, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkPerCow } from '../core/index.js';
+import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
@@ -991,7 +992,18 @@ function rationNutritionHtml(draft) {
   return renderRationNutrition(rationNutrition(nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)), { cow, lactating }), {
     cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,
     recent: lactating ? derived('recentMilk', `${group.id}|${today}`, () => recentMilkPerCow(state.events, group.id, { today, groups: state.master.feedGroup })) : undefined,
+    eaten: derived('recentIntake', `${group.id}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, group.id, { today, feeds: state.master.feed, ...stockNow() })),
   });
+}
+
+/** Milch aus dem gefressenen Futter im Zeitraum der Auswertung, je laktierender Gruppe @param {any} rp */
+function intakeMilkHtml(rp) {
+  const today = todayLocal();
+  const { stock, asOf } = stockNow();
+  const groups = activeEntities(state.master.feedGroup).filter((g) => g.lactating && (!rp.groupId || g.id === rp.groupId));
+  const list = derived('intakeMilk', `${rp.from}|${rp.to}|${rp.groupId}|${today}|${asOf}`, () => groups.map((g) => { const cow = cowOf(g); return { groupId: g.id, name: g.name, cow,
+    result: milkFromIntake(state.events, g.id, { from: rp.from, to: rp.to, today, asOf, stock, feeds: state.master.feed, groups: state.master.feedGroup, cow, nutrientsOf }) }; }));
+  return renderIntakeMilk(list, { wide: isWide() });
 }
 
 /** Zielgewichte (Maske) bzw. Menge je Tier (Eingabehilfe) beim Tippen aktualisieren @param {any} draft */
@@ -1492,7 +1504,7 @@ function renderTab() {
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     const today = todayLocal();
     const iofcResult = derived('iofc', `${rp.from}|${rp.to}|${today}|${asOf}`, () => iofc(state.events, { ...period, groups: state.master.feedGroup, today }));
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp) });
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp), intakeMilkHtml: intakeMilkHtml(rp) });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();

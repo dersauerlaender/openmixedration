@@ -158,6 +158,8 @@ test('Anzeige: Schätzung und gemolkene Milch, Annahmen genannt, Namen maskiert,
   assert.ok(!html.includes('<b>') && !html.includes('NaN') && !html.includes('undefined'));
   const none = renderRationNutrition(rationNutrition([part('<i>', 10, undefined)], { cow, lactating: true }), info);
   assert.match(html, /Zuletzt gemolken/);
+  assert.doesNotMatch(html, /Zuletzt gefressen/);
+  assert.match(renderRationNutrition(rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }), { ...info, eaten: { dmKg: 22.4, days: 6 } }), /Zuletzt gefressen: <strong>22,4 kg TM<\/strong>[^<]*Mittel aus 6 Tagen[^<]*sind es 21,0 kg/);
   assert.match(renderRationNutrition(rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }), { ...info, recent: { kg: 30, days: 3, delivered: true } }), /Zuletzt abgeliefert/);
   assert.match(none, /noch keine Nährstoffe hinterlegt/);
   const missing = renderRationNutrition(rationNutrition([part('g', 10, gras), part('<i>', 5, undefined)], { cow, lactating: true }), info);

@@ -183,26 +183,33 @@ export function nutritionParts(overview, feeds, nutrientsOf, pastureDmKg = 0) {
 }
 
 /**
- * Milch je Kuh und Tag im Mittel der letzten Tage mit Eintrag (höchstens 7, nicht älter als 14 Tage). Aus der Roboter-Tabelle zählt alles Gemolkene samt
- * separierter Milch, geteilt durch die gemolkenen Kühe. Ohne sie bleibt die Ablieferung (`delivered`), die um die separierte Milch zu niedrig ist.
+ * Milch je Kuh und Tag, nur Tage mit Eintrag bis gestern. Aus der Roboter-Tabelle zählt alles Gemolkene samt separierter Milch, geteilt durch die
+ * gemolkenen Kühe. Ohne sie bleibt die Ablieferung (`delivered`), die um die separierte Milch zu niedrig ist.
+ * @param {import('./events.js').OmrEvent[]} events @param {string} groupId @param {{from:string, to:string, today:string, groups:Record<string, any>}} info
+ * @returns {{byDay:Record<string, number>, delivered:boolean}}
+ */
+export function milkedPerCowByDay(events, groupId, { from, to, today, groups }) {
+  const timelines = animalTimelines(events);
+  /** @type {Record<string, number>} */
+  const byDay = {};
+  const put = (/** @type {string} */ d, /** @type {number} */ kg, /** @type {number} */ cows) => { const x = kg / (cows > 0 ? cows : groupAnimalsOn(events, groupId, d, timelines)); if (d < today && Number.isFinite(x) && x > 0) byDay[d] = x; };
+  // Der Roboter meldet die Summe des Betriebs: nur eindeutig, wenn es eine laktierende Gruppe gibt
+  if (Object.values(groups).filter((g) => g.lactating && !g.archived).length === 1) {
+    const voided = voidedIds(events);
+    for (const { id, type, payload: p } of events) if (type === 'milk.recorded' && p.source === 'robot' && p.robot?.totalKg > 0 && p.from >= from && p.from <= to && !voided.has(id)) put(p.from, p.robot.totalKg, p.robot.cows);
+    if (Object.keys(byDay).length) return { byDay, delivered: false };
+  }
+  for (const [d, x] of Object.entries(milkByDay(events, { from, to, today, groups }))) if (x[groupId] && !x[groupId].carried) put(d, x[groupId].kg, 0);
+  return { byDay, delivered: true };
+}
+
+/**
+ * Milch je Kuh und Tag im Mittel der letzten Tage mit Eintrag (höchstens 7, nicht älter als 14 Tage).
  * @param {import('./events.js').OmrEvent[]} events @param {string} groupId @param {{today:string, groups:Record<string, any>}} info
  * @returns {{kg:number, days:number, delivered?:true}|undefined}
  */
 export function recentMilkPerCow(events, groupId, { today, groups }) {
-  const from = shiftDate(today, -14);
-  const to = shiftDate(today, -1);
-  const timelines = animalTimelines(events);
-  const animals = (/** @type {string} */ d) => groupAnimalsOn(events, groupId, d, timelines);
-  const mean = (/** @type {number[]} */ all) => { const list = all.filter((x) => Number.isFinite(x) && x > 0).slice(0, 7); return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length } : undefined; };
-  // Der Roboter meldet die Summe des Betriebs: nur eindeutig, wenn es eine laktierende Gruppe gibt
-  if (Object.values(groups).filter((g) => g.lactating && !g.archived).length === 1) {
-    const voided = voidedIds(events);
-    const robot = events.filter((e) => e.type === 'milk.recorded' && e.payload.source === 'robot' && e.payload.robot?.totalKg > 0 && e.payload.from >= from && e.payload.from <= to && !voided.has(e.id))
-      .sort((a, b) => (a.payload.from < b.payload.from ? 1 : -1));
-    const milked = mean(robot.map((e) => e.payload.robot.totalKg / (e.payload.robot.cows > 0 ? e.payload.robot.cows : animals(e.payload.from))));
-    if (milked) return milked;
-  }
-  const days = milkByDay(events, { from, to, today, groups });
-  const delivered = mean(Object.keys(days).sort().reverse().filter((d) => days[d][groupId] && !days[d][groupId].carried).map((d) => days[d][groupId].kg / animals(d)));
-  return delivered && { ...delivered, delivered: true };
+  const { byDay, delivered } = milkedPerCowByDay(events, groupId, { from: shiftDate(today, -14), to: shiftDate(today, -1), today, groups });
+  const list = Object.keys(byDay).sort().reverse().slice(0, 7).map((d) => byDay[d]);
+  return list.length ? { kg: list.reduce((s, x) => s + x, 0) / list.length, days: list.length, ...(delivered ? { delivered: true } : {}) } : undefined;
 }

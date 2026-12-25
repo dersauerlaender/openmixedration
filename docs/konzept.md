@@ -196,7 +196,17 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g. RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
-Noch offen: Werte für die Weide, Schätzung und gemolkene Milch über die Zeit vergleichen, Mengen vorschlagen.
+**Milch aus dem gefressenen Futter** (Auswertung, Karte „Milch aus dem Futter“, Stand 25.12.2026), je laktierender Gruppe und Tag, berechnet und nie gespeichert:
+
+- Gefressen = tatsächlich geladene Mengen je Charge (dieselben Buchungen wie beim IOFC) nach Anteil der Gruppe, minus erfasste Futterreste (anteilig auf alle Futtermittel der
+  Fütterung), plus Zufütterung (gemessen, sonst nach der Ration), geteilt durch die Tierzahl. Weide zählt zur Menge, hat aber noch keine Werte. Es gelten die Nährstoffe der gefütterten Charge.
+- Verteilung auf Tage nach Fresszeit: Kommt neues Futter, bevor das alte aufgebraucht ist (36 h auf Vorrat), wird zuerst das alte gefressen. Kommt es vor der Hälfte der Zeit, liegt
+  es zusätzlich vor. Sind bei der nächsten Fütterung Reste angegeben, ist das alte bis dahin gefressen.
+- Es zählen vergangene, durchgehend gefütterte Tage, nach denen die Gruppe wieder gefüttert wurde, weil erst dann die Reste feststehen. Schätzung und gemolkene Milch werden über dieselben
+  Tage gemittelt; ohne Milch steht die Schätzung allein. Das Mittel rechnet mit der mittleren Ration dieser Tage.
+- Die Karte erscheint nur, wenn für gefressenes Futter Nährstoffe hinterlegt sind. In der Ration steht dazu die zuletzt gefressene TM je Tier (Mittel der letzten bis zu 7 vollständigen Tage).
+
+Noch offen: Werte für die Weide, Mengen vorschlagen.
 
 ## Fütterungsablauf
 

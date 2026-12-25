@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.132.0', date: '2026-12-25', items: [
+    'Neu in der Auswertung: „Milch aus dem Futter“. Die App schätzt aus dem, was die Kühe wirklich gefressen haben, für wie viel Milch es reicht, und stellt die gemolkene Milch Tag für Tag daneben. Futterreste sind abgezogen, Zufütterung ist dabei.',
+    'Liegt die gemolkene Milch dauerhaft höher als geschätzt, ist das Futter vermutlich besser als eingetragen, oder die Kühe nehmen ab.',
+    'In der Ration steht jetzt auch, wie viel Trockenmasse je Tier zuletzt gefressen wurde. So siehst du, ob die Menge der Ration dazu passt.',
+  ] },
   { version: '0.131.2', date: '2026-12-25', items: [
     'Korrigiert: „Zuletzt gemolken“ in der Ration zeigte die Ablieferung ohne separierte Milch und war deshalb zu niedrig. Mit der Roboter-Tabelle zählt jetzt alles Gemolkene, geteilt durch die gemolkenen Kühe. Ohne Roboterwerte steht dort „Zuletzt abgeliefert“.',
   ] },
