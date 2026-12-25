@@ -453,6 +453,15 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-tab=feed]');
     await page.waitFor("document.querySelector('[data-action=start-bales]')", 'Futter vorlegen auf der Startseite');
     assert.match(await page.text('[data-action=start-bales]'), /Jungrinder/);
+    // Sicherung speichern steht im ＋ von Füttern und Lager
+    await page.click('[data-action=fab-toggle]');
+    assert.ok(await page.has('.fab-menu [data-action=backup-save]'));
+    await page.click('[data-action=fab-close]');
+    await page.click('[data-tab=stock]');
+    await page.click('[data-action=fab-toggle]');
+    assert.ok(await page.has('.fab-menu [data-action=backup-save]'));
+    await page.click('[data-action=fab-close]');
+    await page.click('[data-tab=feed]');
 
     await page.click('[data-action=open-settings]');
     await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');

@@ -1473,10 +1473,11 @@ function fabActions() {
   const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
   const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Futter vorlegen', action: 'new-bales' }] : [];
   const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: 'Verbrauch Zufütterung', action: 'new-supplement-reading' }] : [];
-  if (state.tab === 'stock') return [{ icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
+  const backup = { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' };
+  if (state.tab === 'stock') return [backup, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
   const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
-  if (state.tab === 'feed') return [...stockActions, ...manual, ...dm, ...bales];
-  if (state.tab === 'history') return [{ icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }, { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' }, ...manual];
+  if (state.tab === 'feed') return [backup, ...stockActions, ...manual, ...dm, ...bales];
+  if (state.tab === 'history') return [{ icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }, backup, ...manual];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
     return [

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.126.4', date: '2026-12-25', items: [
+    '„Sicherung speichern“ steht jetzt auch im ＋ bei Füttern und Lager, nicht mehr nur beim Verlauf.',
+  ] },
   { version: '0.126.3', date: '2026-12-25', items: [
     'Startseite, „Futter im Trog“: Oben steht jetzt die Gruppe, deren Trog zuerst leer ist, nicht mehr nach dem Alphabet.',
   ] },
