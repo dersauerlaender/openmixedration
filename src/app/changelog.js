@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.124.0', date: '2026-12-25', items: [
+    'Auswertung: Neue Karte „Wetter“ mit Regen, Verdunstung und Temperatur im Zeitraum. Bei Hitze stehen auch die Stunden mit einem Hitzeindex (THI) ab 68 dabei.',
+    'Hast du in einem wetteroffenen Silo mindestens zweimal den TS gemessen, zeigt die Karte daneben, wie viel es seit der vorigen Messung geregnet hat und wie viel verdunstet ist.',
+    'Analyse: Regen, Verdunstung, Temperatur und Hitzeindex lassen sich jetzt als Werte wählen, zum Beispiel zusammen mit TM je Tier oder Milch je Kuh.',
+  ] },
   { version: '0.123.0', date: '2026-12-25', items: [
     'Wetter: Ist es eingeschaltet, speichert die App jetzt das Wetter jedes Tages: Regen, Verdunstung, Temperatur und den Hitzeindex THI. Ältere Tage holt sie nach, soweit der Dienst sie noch hat.',
     'Die Tageswerte kommen in Sicherung und Abgleich, sind also auf allen Geräten da. Standort und Schlüssel bleiben auf dem Gerät.',

@@ -98,6 +98,39 @@ export function renderWeatherSettings(draft, problems) {
   </section>`;
 }
 
+const signed = (/** @type {number} */ x, /** @type {(x:number)=>string} */ f) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${f(Math.abs(x))}`;
+
+/**
+ * Karte „Wetter“ in der Auswertung
+ * @param {ReturnType<typeof import('../core/index.js').weatherSummary>} w @param {ReturnType<typeof import('../core/index.js').dmWithWeather>} dm
+ * @param {{totalDays:number, feedName:(id:string)=>string, storageName:(id:string)=>string}} info totalDays: abgeschlossene Tage im Zeitraum
+ */
+export function renderWeatherReport(w, dm, info) {
+  if (!w) return '';
+  const tile = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ note = '') => `<div class="tile"><span class="label">${label}</span><strong>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
+  const mm = (/** @type {number|null} */ x) => (x === null ? '–' : `${fmt1(x)} mm`);
+  // Saldo nur, wenn die Verdunstung für alle Tage da ist
+  const balance = w.et0Mm !== null && w.et0Days === w.days ? w.rainMm - w.et0Mm : null;
+  return `<section class="card weather-report">
+      <h2>Wetter</h2>
+      <div class="tiles">
+        ${tile('Regen', mm(w.rainMm), `${w.rainDays} ${w.rainDays === 1 ? 'Tag' : 'Tage'} ab 1 mm`)}
+        ${w.et0Mm === null ? '' : tile('Verdunstung', mm(w.et0Mm), balance === null ? `an ${w.et0Days} von ${w.days} Tagen` : `Saldo ${signed(balance, fmt1)} mm`)}
+        ${w.tempMeanC === null ? '' : tile('Temperatur Ø', `${fmt1(w.tempMeanC)} °C`, `${fmt1(/** @type {number} */ (w.tempMinC))} bis ${fmt1(/** @type {number} */ (w.tempMaxC))} °C`)}
+        ${w.heatDays ? tile('THI ab 68', `${fmt1(w.heatHours)} h`, `an ${w.heatDays} ${w.heatDays === 1 ? 'Tag' : 'Tagen'}`) : ''}
+      </div>
+      ${w.days < info.totalDays ? `<p class="muted small">Werte für ${w.days} von ${info.totalDays} Tagen.</p>` : ''}
+      ${dm.length ? `<h3>TS in wetteroffenen Lagern</h3>
+      <table class="summary compact">
+        <thead><tr><th>Messung</th><th class="num">TS</th><th class="num">Regen</th><th class="num">Verdunstung</th></tr></thead>
+        <tbody>${dm.map((x) => `<tr><td>${esc(info.feedName(x.feedId))}<br><span class="muted small">${esc(formatDate(x.date))}${x.storageId ? ` · ${esc(info.storageName(x.storageId))}` : ''}</span></td>
+          <td class="num">${fmt1(x.dmFraction * 100)}&nbsp;%<br><span class="muted small">${Math.abs(x.change) < 0.0005 ? 'gleich' : signed(x.change * 100, fmt1)}</span></td><td class="num">${mm(x.rainMm)}</td><td class="num">${mm(x.et0Mm)}</td></tr>`).join('')}</tbody>
+      </table>
+      <p class="muted small help-text">Regen und Verdunstung seit der vorigen Messung desselben Futters im selben Lager, darunter die Änderung des TS in Prozentpunkten. Schätzungen zählen nicht. Ein Strich heißt: Für mindestens einen Tag fehlt der Wert. Auch Anschnitt, Abdeckung und Futterpartie ändern den TS.</p>` : ''}
+      <button class="link" data-action="open-weather-analysis">Verlauf in der Analyse ›</button>
+    </section>`;
+}
+
 /**
  * Hinweis auf dem Startbildschirm, je Art zusammengefasst
  * @param {{kind:'rain'|'dry', feedId:string, storageId:string, precipitationMm:number, et0Mm:number|null, sunshineH:number|null}[]} hints

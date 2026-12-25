@@ -132,3 +132,56 @@ export function weatherBlocks(dates, source) {
   }
   return out;
 }
+
+/**
+ * Wetter eines Zeitraums für die Auswertung, null ohne gespeicherte Tage. Summen und Mittel nur über die Tage mit Wert; `days` und `et0Days` sagen, über wie viele.
+ * @param {Map<string, WeatherDay>} byDate weatherDays() @param {string} from @param {string} to
+ */
+export function weatherSummary(byDate, from, to) {
+  const list = [...byDate.values()].filter((d) => d.date >= from && d.date <= to);
+  if (!list.length) return null;
+  const pick = (/** @type {keyof WeatherDay} */ k) => /** @type {number[]} */ (list.map((d) => d[k]).filter((v) => typeof v === 'number'));
+  const sum = (/** @type {number[]} */ xs) => xs.reduce((s, x) => s + x, 0);
+  const et0 = pick('et0Mm'), mean = pick('tempMeanC'), min = pick('tempMinC'), max = pick('tempMaxC'), heat = pick('thiHours');
+  return {
+    days: list.length, sources: [...new Set(list.map((d) => d.source))],
+    rainMm: sum(pick('rainMm')), rainDays: list.filter((d) => d.rainMm >= 1).length,
+    et0Mm: et0.length ? sum(et0) : null, et0Days: et0.length,
+    tempMeanC: mean.length ? sum(mean) / mean.length : null, tempMinC: min.length ? Math.min(...min) : null, tempMaxC: max.length ? Math.max(...max) : null,
+    heatDays: heat.filter((h) => h > 0).length, heatHours: sum(heat),
+  };
+}
+
+/**
+ * TS-Messungen in wetteroffenen Lagern neben dem Wetter seit der vorigen Messung desselben Futters im selben Lager. Schätzungen zählen nicht, sie
+ * würden nur die eigene Annahme zeigen. Gezählt wird vom Tag der vorigen Messung bis zum Tag vor dieser; fehlt ein Tag, bleiben die Summen leer.
+ * @param {OmrEvent[]} events @param {Map<string, WeatherDay>} byDate
+ * @param {{from:string, to:string, storages:Record<string, {weatherExposed?:boolean}>, exposedFeedIds?:string[]}} o exposedFeedIds: für Messungen ohne Lager
+ * @returns {{eventId:string, feedId:string, storageId?:string, date:string, since:string, dmFraction:number, change:number, rainMm:number|null, et0Mm:number|null}[]} neueste zuerst
+ */
+export function dmWithWeather(events, byDate, { from, to, storages, exposedFeedIds = [] }) {
+  const voided = voidedIds(events);
+  /** @type {Map<string, OmrEvent[]>} */
+  const groups = new Map();
+  for (const e of events) {
+    const p = e.payload;
+    if (e.type !== 'dm.measured' || voided.has(e.id) || p.method === 'estimate') continue;
+    if (p.storageId ? !storages[p.storageId]?.weatherExposed : !exposedFeedIds.includes(p.feedId)) continue;
+    const key = `${p.feedId}|${p.storageId ?? ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  const out = [];
+  for (const list of groups.values()) {
+    list.sort((a, b) => (a.payload.validFrom < b.payload.validFrom ? -1 : a.payload.validFrom > b.payload.validFrom ? 1 : a.recordedAt < b.recordedAt ? -1 : 1));
+    for (let i = 1; i < list.length; i++) {
+      const p = list[i].payload, prev = list[i - 1].payload;
+      const date = localDate(Date.parse(p.validFrom)), since = localDate(Date.parse(prev.validFrom));
+      if (date < from || date > to || date === since) continue;
+      const days = [];
+      for (let d = since; d < date; d = shiftDate(d, 1)) days.push(byDate.get(d));
+      const total = (/** @type {'rainMm'|'et0Mm'} */ k) => (days.every((x) => typeof x?.[k] === 'number') ? days.reduce((s, x) => s + /** @type {number} */ (x?.[k]), 0) : null);
+      out.push({ eventId: list[i].id, feedId: p.feedId, ...(p.storageId ? { storageId: p.storageId } : {}), date, since, dmFraction: p.dmFraction, change: p.dmFraction - prev.dmFraction, rainMm: total('rainMm'), et0Mm: total('et0Mm') });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}

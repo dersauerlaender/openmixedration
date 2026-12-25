@@ -23,7 +23,7 @@ const weekday = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', da
 
 /**
  * @param {Report} r
- * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean, wide?:boolean}} ui wide: Anordnung für den PC
+ * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean, wide?:boolean, weatherHtml?:string}} ui wide: Anordnung für den PC; weatherHtml: fertige Karte „Wetter“
  */
 export function renderReport(r, ui) {
   const controls = `
@@ -38,8 +38,9 @@ export function renderReport(r, ui) {
       <button class="secondary" data-action="open-milk">Milch eintragen</button>
     </section>`;
 
+  const weather = ui.weatherHtml ?? '';
   if (!r.feedingCount && !r.losses.discardFmKg && !r.losses.inventoryDiffFmKg) {
-    return `${controls}<section class="card"><p class="muted">Im Zeitraum ${formatDate(r.from)} bis ${formatDate(r.to)} gibt es keine Fütterungen.</p></section>`;
+    return `${controls}<section class="card"><p class="muted">Im Zeitraum ${formatDate(r.from)} bis ${formatDate(r.to)} gibt es keine Fütterungen.</p></section>${weather}`;
   }
 
   // Überblick
@@ -272,8 +273,8 @@ export function renderReport(r, ui) {
     </section>` : '';
 
   // PC: links der Verlauf und der IOFC, rechts die Aufstellungen je Futtermittel
-  if (ui.wide) return `${controls}${overview}<div class="cols report-cols"><div>${chart}${iofcCard}${accuracy}</div><div>${feedTable}${costCard}${extrasCard}${losses}</div></div>`;
-  return controls + overview + costCard + iofcCard + chart + feedTable + extrasCard + accuracy + losses;
+  if (ui.wide) return `${controls}${overview}<div class="cols report-cols"><div>${chart}${iofcCard}${accuracy}</div><div>${feedTable}${costCard}${extrasCard}${weather}${losses}</div></div>`;
+  return controls + overview + costCard + iofcCard + chart + feedTable + extrasCard + accuracy + weather + losses;
 }
 
 /**

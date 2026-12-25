@@ -1,8 +1,9 @@
 // Wetter je Tag: Tageswerte bilden, fehlende Tage finden, Abfragen bündeln
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyWeather, EVENT_TYPES, journalEntries, makeEvent, mergeEcowitt, missingWeatherDays, parseBrightSky, parseEcowitt, parseOpenMeteo, temperatureHumidityIndex, validateEvent, weatherBlocks, weatherDayAt, weatherDays, weatherRequestUrl } from '../src/core/index.js';
+import { analysisCsv, analysisSeries, dmWithWeather, validateAnalysis, weatherSummary, dailyWeather, EVENT_TYPES, journalEntries, makeEvent, mergeEcowitt, missingWeatherDays, parseBrightSky, parseEcowitt, parseOpenMeteo, temperatureHumidityIndex, validateEvent, weatherBlocks, weatherDayAt, weatherDays, weatherRequestUrl } from '../src/core/index.js';
 import { fetchWeatherDays } from '../src/app/weather-fetch.js';
+import { renderWeatherReport } from '../src/app/weather-view.js';
 
 const HOUR = 3600e3;
 /** Stundenwerte: der Zeitstempel ist das Ende der Stunde */
@@ -103,4 +104,40 @@ test('Abfragen bündeln: bei der eigenen Station höchstens 6 Tage, damit es bei
   assert.equal(blocks[0].to, '2026-11-20T23:00:00.000Z');
   assert.equal(new URL(weatherRequestUrl({ provider: 'ecowitt', mac: 'AABBCCDDEEFF' }, blocks[1].from, blocks[1].to)).searchParams.get('cycle_type'), '30min');
   assert.equal(weatherBlocks(dates, 'bright-sky').length, 1);
+});
+
+test('Auswertung: Summen nur über Tage mit Wert, ohne Tage keine Karte', () => {
+  const days = weatherDays([day('2026-11-08', { rainMm: 50 }), day('2026-11-10', { rainMm: 4, et0Mm: 1, tempMinC: -2, tempMeanC: 3, tempMaxC: 8, thiHours: 0 }), day('2026-11-11', { rainMm: 0.4, tempMinC: 1, tempMeanC: 5, tempMaxC: 9, thiHours: 2 })]);
+  const w = weatherSummary(days, '2026-11-09', '2026-11-12');
+  assert.ok(w);
+  assert.deepEqual([w.days, w.rainDays, w.et0Mm, w.et0Days, w.tempMinC, w.tempMeanC, w.tempMaxC, w.heatDays, w.heatHours], [2, 1, 1, 1, -2, 4, 9, 1, 2]);
+  assert.ok(Math.abs(w.rainMm - 4.4) < 1e-9);
+  assert.equal(weatherSummary(days, '2026-12-01', '2026-12-02'), null);
+  const html = renderWeatherReport(w, [], { totalDays: 4, feedName: (x) => x, storageName: (x) => x });
+  assert.match(html, /4,4 mm/);
+  assert.match(html, /an 1 von 2 Tagen/); // Verdunstung unvollständig: kein Saldo
+  assert.match(html, /2 von 4 Tagen/);
+  assert.equal(renderWeatherReport(null, [], { totalDays: 4, feedName: (x) => x, storageName: (x) => x }), '');
+});
+
+test('TS-Messungen neben dem Wetter: seit der vorigen Messung im selben wetteroffenen Lager, ohne Schätzungen', () => {
+  const dmEv = (date, dmFraction, extra = {}) => ev(EVENT_TYPES.dmMeasured, `${date}T09:00:00.000Z`, { feedId: 'gras', storageId: 'aussen', method: 'microwave', dmFraction, validFrom: `${date}T09:00:00.000Z`, ...extra });
+  const events = [day('2026-11-08', { rainMm: 9, et0Mm: 9 }), day('2026-11-09', { rainMm: 3, et0Mm: 0.5 }), day('2026-11-10', { rainMm: 2, et0Mm: 0.4 }), day('2026-11-11', { rainMm: 7, et0Mm: 0.3 }),
+    dmEv('2026-11-09', 0.3), dmEv('2026-11-10', 0.35, { method: 'estimate', reason: 'sun' }), dmEv('2026-11-11', 0.28), dmEv('2026-11-13', 0.27),
+    dmEv('2026-11-09', 0.4, { storageId: 'halle' }), dmEv('2026-11-11', 0.4, { storageId: 'halle' }), dmEv('2026-11-09', 0.5, { feedId: 'mais', storageId: undefined }), dmEv('2026-11-11', 0.5, { feedId: 'mais', storageId: undefined })];
+  const o = { from: '2026-11-01', to: '2026-11-30', storages: { aussen: { weatherExposed: true }, halle: {} } };
+  const r = dmWithWeather(events, weatherDays(events), o);
+  assert.deepEqual(r.map((x) => [x.date, x.since, x.rainMm, x.et0Mm === null ? null : Math.round(x.et0Mm * 10) / 10, Math.round(x.change * 100)]), [['2026-11-13', '2026-11-11', null, null, -1], ['2026-11-11', '2026-11-09', 5, 0.9, -2]]);
+  assert.equal(dmWithWeather(events, weatherDays(events), { ...o, exposedFeedIds: ['mais'] }).length, 3);
+  assert.equal(dmWithWeather(events, weatherDays(events), { ...o, from: '2026-11-12' }).length, 1);
+});
+
+test('Freie Analyse: Wetter je Tag, unabhängig von der Gruppe, Lücken ohne Wert', () => {
+  const events = [day('2026-11-10', { rainMm: 4, et0Mm: 1.5, tempMinC: -2 }), day('2026-11-11', { rainMm: 1 })];
+  const series = [{ metric: 'rainMm' }, { metric: 'waterBalanceMm' }, { metric: 'tempMinC' }];
+  assert.deepEqual(validateAnalysis(series, 'day'), []);
+  assert.match(validateAnalysis(series, 'feeding').join(), /Wetter gibt es nur je Tag/);
+  const r = analysisSeries(events, { from: '2026-11-10', to: '2026-11-12', groupId: 'egal', granularity: 'day', series, feeds: {}, storages: {} });
+  assert.deepEqual(r.series.map((s) => s.values), [[4, 1, null], [2.5, null, null], [-2, null, null]]);
+  assert.match(analysisCsv(r), /Regen \(mm\);Regen minus Verdunstung \(mm\);Temperatur, Tiefstwert \(°C\)\n10\.11\.2026;4;2,5;-2/);
 });

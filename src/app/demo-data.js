@@ -47,7 +47,7 @@ export const demoRation = {
 import {
   makeEvent, EVENT_TYPES, masterDataChange, feedingTargets, startLoading, addReading, completeStep, startTimer, stopTimer,
   buildFeedingCompletedPayload, periodPreset, buildManualFeedingPayload, projectMasterData, computeStock, coGroupDmPerAnimal,
-  buildBaleFeedingPayload, mixDmFraction,
+  buildBaleFeedingPayload, mixDmFraction, temperatureHumidityIndex, weatherDayAt,
 } from '../core/index.js';
 
 /** Weitere Futtermittel der Rinder-Demo */
@@ -248,6 +248,18 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   for (let n = -DEMO_DAYS; n <= -2; n += 2) {
     ev(EVENT_TYPES.milkRecorded, at(dayOffset(n + 1), 8), { from: dayOffset(n), to: dayOffset(n + 1), source: 'tanker', totalKg: Math.round(jitter(2 * 60 * 31.5, 0.04)) });
   }
+  // Wetter je Tag, zur Jahreszeit passend; eine frühere TS-Messung, damit sich beides vergleichen lässt
+  for (let n = -30; n <= -1; n++) {
+    const date = dayOffset(n);
+    const season = Math.sin(((Date.parse(date) / 864e5) % 365.25 - 105) / 365.25 * 2 * Math.PI);
+    const wave = Math.sin(n * 1.3) + Math.sin(n * 0.47);
+    const mean = 8 + 9 * season + 1.8 * wave, spread = 3 + 2.5 * (season + 1);
+    const one = (/** @type {number} */ x) => Math.round(x * 10) / 10;
+    ev(EVENT_TYPES.weatherDayRecorded, weatherDayAt(date), { date, source: 'open-meteo', rainMm: wave < -0.4 ? one(-wave * 5) : 0, et0Mm: one(Math.max(0.2, 1.6 + 1.5 * season + 0.3 * wave)),
+      tempMinC: one(mean - spread), tempMeanC: one(mean), tempMaxC: one(mean + spread), humidityMean: Math.round(80 - 6 * wave), thiMean: one(temperatureHumidityIndex(mean, 80)), thiMax: one(temperatureHumidityIndex(mean + spread, 60)),
+      thiHours: Math.round(Math.max(0, Math.min(24, (temperatureHumidityIndex(mean + spread, 60) - 68) * 1.2))) });
+  }
+  ev(EVENT_TYPES.dmMeasured, at(dayOffset(-19), 10), { feedId: 'gras2', method: 'microwave', validFrom: at(dayOffset(-19), 10), storageId: 'fs2', wetG: 100, dryG: 30, dmFraction: 0.3 });
   ev(EVENT_TYPES.milkPriceSet, at(dayOffset(-1), 20), { month: dayOffset(-35).slice(0, 7), ctPerKg: 48.6 });
   return events;
 }

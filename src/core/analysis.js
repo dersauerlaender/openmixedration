@@ -8,10 +8,12 @@ import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset 
 import { feedingIntake } from './trough.js';
 import { feedCosts } from './costs.js';
 import { iofcByDay, iofcGroupsOfDay } from './milk.js';
+import { weatherDays } from './weatherdays.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
- * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln'|'€', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean}[]}
+ * weather: Wetter des Tages, unabhängig von der Gruppe.
+ * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln'|'€'|'mm'|'°C'|'THI'|'h', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean, weather?:boolean}[]}
  */
 export const ANALYSIS_METRICS = Object.freeze([
   { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
@@ -39,9 +41,17 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'scoopMaxKg', label: 'Schwerste Schaufel je Futtermittel', unit: 'kg', agg: 'max', needsFeed: true },
   { key: 'scoopMinutes', label: 'Zeit je Schaufel je Futtermittel (Ø)', unit: 'min', agg: 'weighted', needsFeed: true },
   { key: 'scoopCount', label: 'Schaufeln je Futtermittel', unit: 'Schaufeln', agg: 'sum', needsFeed: true },
+  { key: 'rainMm', label: 'Regen', unit: 'mm', agg: 'sum', daily: true, weather: true },
+  { key: 'et0Mm', label: 'Verdunstung (ET0)', unit: 'mm', agg: 'sum', daily: true, weather: true },
+  { key: 'waterBalanceMm', label: 'Regen minus Verdunstung', unit: 'mm', agg: 'sum', daily: true, weather: true },
+  { key: 'tempMeanC', label: 'Temperatur, Tagesmittel', unit: '°C', agg: 'mean', daily: true, weather: true },
+  { key: 'tempMinC', label: 'Temperatur, Tiefstwert', unit: '°C', agg: 'mean', daily: true, weather: true },
+  { key: 'tempMaxC', label: 'Temperatur, Höchstwert', unit: '°C', agg: 'mean', daily: true, weather: true },
+  { key: 'thiMean', label: 'Hitzeindex THI, Tagesmittel', unit: 'THI', agg: 'mean', daily: true, weather: true },
+  { key: 'thiHours', label: 'Stunden mit THI ab 68', unit: 'h', agg: 'sum', daily: true, weather: true },
 ]);
 
-const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€' };
+const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€', mm: 'mm', '°C': '°C', THI: 'THI', h: 'h' };
 const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.key === key);
 
 /** @typedef {{metric:string, feedId?:string}} SeriesSpec */
@@ -54,7 +64,7 @@ export function validateAnalysis(series, granularity) {
   const units = new Set(series.map((s) => metricOf(s.metric)?.unit).filter(Boolean));
   if (units.size > 2) problems.push('Höchstens zwei Einheiten auf einmal (eine je Achse).');
   if (series.some((s) => !metricOf(s.metric))) problems.push('Unbekannter Wert.');
-  if (granularity === 'feeding' && series.some((s) => metricOf(s.metric)?.daily)) problems.push('Milch und IOFC gibt es nur je Tag.');
+  if (granularity === 'feeding' && series.some((s) => metricOf(s.metric)?.daily)) problems.push('Milch, IOFC und Wetter gibt es nur je Tag.');
   if (series.some((s) => metricOf(s.metric)?.needsFeed && !s.feedId)) problems.push('Bitte für jeden Wert je Futtermittel das Futtermittel wählen.');
   return problems;
 }
@@ -184,6 +194,12 @@ function dailyValue(key, day, groupId, groups) {
   return revenue > 0 ? (revenue - list.reduce((s, g) => s + g.feedEur, 0)) / cows : null;
 }
 
+/** Wetter eines Tages, ohne gespeicherten Wert null @param {string} key @param {import('./weatherdays.js').WeatherDay|undefined} day @returns {number|null} */
+function weatherValue(key, day) {
+  if (key === 'waterBalanceMm') return day?.et0Mm === undefined ? null : day.rainMm - day.et0Mm;
+  return /** @type {any} */ (day)?.[key] ?? null;
+}
+
 /**
  * Werte für die freie Analyse.
  * @param {import('./events.js').OmrEvent[]} events
@@ -213,8 +229,9 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
     ? feedCosts(events, { from, to, feeds, storages, asOf: asOf ?? endOfLocalDay(to) }).byFeeding : undefined;
 
   // Milch und IOFC: je Tag, einmal für den Zeitraum
-  const milkDays = series.some((s) => metricOf(s.metric)?.daily) && granularity === 'day' && groups
+  const milkDays = series.some((s) => metricOf(s.metric)?.daily && !metricOf(s.metric)?.weather) && granularity === 'day' && groups
     ? new Map(iofcByDay(events, { from, to, feeds, storages, groups, asOf: asOf ?? endOfLocalDay(to), today: today ?? to }).days.map((d) => [d.date, d])) : undefined;
+  const weather = series.some((s) => metricOf(s.metric)?.weather) ? weatherDays(events) : undefined;
 
   return {
     granularity,
@@ -224,7 +241,8 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
       const ctx = { feedId: s.feedId, intake, laterOfGroup, costs };
       /** @type {(number|null)[]} */
       let values;
-      if (m.daily) values = x.map((p) => dailyValue(m.key, milkDays?.get(p.date), groupId, groups));
+      if (m.weather) values = x.map((p) => (granularity === 'day' ? weatherValue(m.key, weather?.get(p.date)) : null));
+      else if (m.daily) values = x.map((p) => dailyValue(m.key, milkDays?.get(p.date), groupId, groups));
       else if (m.key === 'stockFm') values = stocks.map((st) => st[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);
       else if (m.key === 'stockDm') values = stocks.map((st) => st[/** @type {string} */ (s.feedId)]?.remainingDmKg ?? 0);
       else if (granularity === 'feeding') values = feedings.map((f) => feedingValue(m.key, f, ctx).value);

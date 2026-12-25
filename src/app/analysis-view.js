@@ -15,6 +15,8 @@ export function formatValue(v, unit) {
   if (unit === 'kg') return `${nf(Math.abs(v) < 100 ? 1 : 0).format(v)} kg`;
   if (unit === 'min') return `${nf(Math.abs(v) < 10 ? 1 : 0).format(v)} min`;
   if (unit === '€') return `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} €`;
+  if (unit === 'mm' || unit === '°C' || unit === 'h') return `${nf(1).format(v)} ${unit}`;
+  if (unit === 'THI') return nf(1).format(v);
   return nf(0).format(v);
 }
 /** Achsenwert mit so vielen Nachkommastellen, wie der Schritt braucht @param {number} v @param {string} unit @param {number} step */
@@ -119,8 +121,9 @@ function renderChart(r, kind, selected, dual, wide = false) {
  */
 export function renderAnalysis(a, info) {
   const chip = (/** @type {string} */ action, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
+  const options = (/** @type {readonly any[]} */ list, /** @type {any} */ s) => list.map((m) => `<option value="${m.key}" ${m.key === s.metric ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
   const metricSelect = (/** @type {any} */ s, /** @type {number} */ i) => `<select data-analysis-series="${i}" data-field="metric" aria-label="Wert ${i + 1}">
-      ${info.metrics.map((m) => `<option value="${m.key}" ${m.key === s.metric ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>`;
+      ${options(info.metrics.filter((m) => !m.weather), s)}${info.metrics.some((m) => m.weather) ? `<optgroup label="Wetter">${options(info.metrics.filter((m) => m.weather), s)}</optgroup>` : ''}</select>`;
   const feedSelect = (/** @type {any} */ s, /** @type {number} */ i) => (info.metrics.find((m) => m.key === s.metric)?.needsFeed
     ? `<select data-analysis-series="${i}" data-field="feedId" aria-label="Futtermittel"><option value="">Futtermittel wählen …</option>
         ${info.feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === s.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>` : '');

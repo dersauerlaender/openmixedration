@@ -622,6 +622,10 @@ die Art der Quelle. Standort, Schlüssel und Stationskennung stehen nicht darin.
   Höchstens stündlich, nicht während einer Fütterung.
 - **Vollständig:** Ein Tag zählt nur, wenn mindestens 90 % seiner Zeit mit Werten belegt sind; das gilt für jede Größe einzeln. Was fehlt, bleibt leer.
 - **Mehrere Quellen für einen Tag:** Die eigene Station geht vor, sonst gilt der zuletzt erfasste Wert.
+- **Auswertung:** Karte „Wetter“ mit Summe von Regen und ET0, Temperatur und Stunden mit THI ab 68. Darunter jede TS-Messung in einem wetteroffenen Lager mit der
+  Änderung zur vorigen Messung (gleiches Futter, gleiches Lager) und Regen und ET0 dazwischen, gezählt vom Tag der vorigen Messung bis zum Tag vor dieser.
+  Schätzungen zählen nicht, sie würden die eigene Annahme zurückspielen. Fehlt ein Tag, bleiben die Summen leer. Nur Anzeige, kein Vorschlag.
+- **Freie Analyse:** Regen, ET0, Saldo, Temperatur (Mittel, Tiefst-, Höchstwert), THI-Mittel und Stunden mit THI ab 68, nur je Tag und unabhängig von der Gruppe.
 - **THI** nach NRC 1971: 1,8 T + 32 − (0,55 − 0,0055 RF) × (1,8 T − 26). Es zählt das Wetter draußen, nicht das Stallklima.
 
 **Silomaße und Restmenge** (Stand 02.12.2026, ersetzt den Stand vom 29.11.2026)

@@ -132,7 +132,7 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
-import { duplicateFeedings, planningPrices, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, planningPrices, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -153,7 +153,7 @@ import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { demoFeeds, demoRation, buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
-import { renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
+import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, formatTarget, formatReading, parseInput, formatDate, formatStock, devBadge, fmDevBadge, setSeverityGrades } from './format.js';
@@ -1230,6 +1230,14 @@ function handle(el) {
       state.historyMode = 'analysis';
       Object.assign(state.analysis, { preset: '30d', ...periodPreset('30d', todayLocal()), groupId: el.dataset.group ?? '', granularity: 'day', chart: 'line', dualAxis: false,
         series: [{ metric: 'dmPerAnimalDay' }, { metric: 'intakePerAnimalDay' }], selected: undefined, viewId: undefined });
+    });
+    // Aus der Auswertung: Regen, Verdunstung und Temperatur im selben Zeitraum
+    case 'open-weather-analysis': return update(() => {
+      const { preset, from, to } = state.report;
+      switchTab('history');
+      state.historyMode = 'analysis';
+      Object.assign(state.analysis, { preset, from, to, granularity: 'day', chart: 'line', dualAxis: false,
+        series: [{ metric: 'rainMm' }, { metric: 'et0Mm' }, { metric: 'tempMeanC' }], selected: undefined, viewId: undefined });
     });
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
     case 'usage-toggle': return update(() => { setUsageEnabled(el.dataset.value === '1'); state.message = el.dataset.value === '1' ? 'Nutzungsprotokoll eingeschaltet. Es bleibt auf diesem Gerät.' : 'Nutzungsprotokoll ausgeschaltet.'; });
@@ -2699,7 +2707,7 @@ function renderTab() {
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     const today = todayLocal();
     const iofcResult = derived('iofc', `${rp.from}|${rp.to}|${today}|${asOf}`, () => iofc(state.events, { ...period, groups: state.master.feedGroup, today }));
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide() });
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp) });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();
@@ -2713,6 +2721,17 @@ function renderTab() {
     return updateBar + (empty ? renderEmptyStart() : '') + renderMasterMenu(state.master);
   }
   return updateBar + homeHints() + renderHome(history);
+}
+
+/** Karte „Wetter“ der Auswertung, leer ohne gespeicherte Tageswerte @param {{from:string, to:string}} rp */
+function weatherReportHtml(rp) {
+  const days = derived('weatherDays', '', () => weatherDays(state.events));
+  const summary = weatherSummary(days, rp.from, rp.to);
+  if (!summary) return '';
+  const today = todayLocal();
+  const total = Math.max(0, Math.round((Date.parse(rp.to < today ? rp.to : today) - Date.parse(rp.from)) / 864e5) + (rp.to < today ? 1 : 0));
+  const dm = dmWithWeather(state.events, days, { from: rp.from, to: rp.to, storages: state.master.storage, exposedFeedIds: Object.keys(weatherExposedFeeds(currentStock(), state.master)) });
+  return renderWeatherReport(summary, dm, { totalDays: total, feedName: (id) => state.master.feed[id]?.name ?? id, storageName: (id) => state.master.storage[id]?.name ?? '' });
 }
 
 /** Warnungen und Hinweise oben auf der Startseite, leer = nichts zu tun */

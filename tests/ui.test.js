@@ -1085,6 +1085,16 @@ test('Klicktest: Wetter – abgeschlossene Tage werden geholt und gespeichert, o
     assert.equal((await page.evaluate(stored)).length, days.length, 'nicht doppelt');
     await page.click('[data-action=open-settings]');
     await page.waitFor(`document.body.innerText.includes('${days.length} Tage gespeichert')`, 'Stand in den Einstellungen');
+    await page.click('[data-action=back]');
+
+    // Auswertung: Karte „Wetter“ mit dem Vergleich zur TS-Messung, von dort in die Analyse
+    await page.click('[data-action=tab][data-tab=history]');
+    await page.evaluate("[...document.querySelectorAll('.tabs button')].find((e) => e.innerText.includes('Auswertung')).click()");
+    await page.waitFor("/Regen[\\s\\S]*mm/.test(document.querySelector('.weather-report')?.innerText ?? '')", 'Karte Wetter');
+    assert.match(await page.text('.weather-report'), /Gras 2\. Schnitt[\s\S]*28,5[\s\S]*−1,5/);
+    await page.click('[data-action=open-weather-analysis]');
+    await page.waitFor("document.querySelector('.an-chart') && /Verdunstung/.test(document.querySelector('.an-legend').innerText)", 'Wetter in der Analyse');
+    assert.ok(await page.has('optgroup[label=Wetter]'));
     assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
   } finally {
     await cdp.close();
