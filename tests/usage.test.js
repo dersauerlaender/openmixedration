@@ -1,7 +1,7 @@
 // Nutzungsprotokoll: Einträge enthalten nie eingegebene Werte, IDs oder Namen; Exportformat mit Version
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tapEntry, inputEntry, viewEntry, usageExport, USAGE_FORMAT, USAGE_FORMAT_VERSION, viewKeyOf } from '../src/app/usage-log.js';
+import { tapEntry, inputEntry, viewEntry, usageExport, USAGE_FORMAT, USAGE_FORMAT_VERSION, viewKeyOf, startEntry, isLabelEcho } from '../src/app/usage-log.js';
 
 const ctx = { view: 'trough', session: 's1', at: 1000 };
 
@@ -37,4 +37,18 @@ test('Ansichts-Schlüssel: der Bereich des Verlaufs steht nur beim Verlauf', () 
   assert.equal(viewKeyOf({ view: null, active: null, tab: 'history', historyMode: 'journal' }), 'tab:history:journal');
   assert.equal(viewKeyOf({ view: null, active: {}, tab: 'feed' }), 'loading');
   assert.equal(viewKeyOf({ view: { kind: 'bales' }, active: {}, tab: 'feed' }), 'bales');
+});
+
+test('Sitzungsbeginn: App-Version, sonst nichts', () => {
+  assert.deepEqual(startEntry('0.126.6', ctx), { s: 's1', at: 1000, view: 'trough', kind: 'start', app: '0.126.6' });
+});
+
+test('Kästchen über den Text angetippt: der zweite Klick des Browsers zählt nicht', () => {
+  const a = {}; const b = {};
+  assert.equal(isLabelEcho(null, { el: a, at: 100, tag: 'label' }), false);
+  assert.equal(isLabelEcho({ el: a, at: 100 }, { el: a, at: 102, tag: 'label' }), true);
+  // schnell hin und her getippt, anderes Feld oder Knopf: zählt
+  assert.equal(isLabelEcho({ el: a, at: 100 }, { el: a, at: 300, tag: 'label' }), false);
+  assert.equal(isLabelEcho({ el: a, at: 100 }, { el: b, at: 102, tag: 'label' }), false);
+  assert.equal(isLabelEcho({ el: a, at: 100 }, { el: a, at: 102, tag: 'button' }), false);
 });

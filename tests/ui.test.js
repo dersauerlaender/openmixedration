@@ -1181,6 +1181,45 @@ test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“
   }
 });
 
+test('Klicktest: Nutzungsprotokoll mit App-Version, ein Eintrag je Kästchen, keine Zeit im Hintergrund', chromeSkip, async () => {
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    await page.evaluate("localStorage.setItem('omr-usage-log', '1')");
+    await page.reload();
+    await page.click('[data-action=open-settings]');
+    await page.click('[data-action=weather-open]');
+    await page.waitFor("document.querySelector('[data-bind=enabled]')", 'Wettermaske');
+    await page.evaluate("document.querySelector('[data-bind=enabled]').closest('label').click()");
+    // App in den Hintergrund, nach 600 ms wieder da
+    const visibility = (/** @type {string} */ v) => page.evaluate(`(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => '${v}' }); document.dispatchEvent(new Event('visibilitychange')); })()`);
+    await visibility('hidden');
+    await sleep(600);
+    await visibility('visible');
+    await page.click('[data-action=weather-provider][data-value=bright-sky]');
+    await visibility('hidden');
+    const read = `(async () => { const name = (await indexedDB.databases()).find((d) => d.name.endsWith('-usage')).name;
+      const db = await new Promise((r) => { const q = indexedDB.open(name); q.onsuccess = () => r(q.result); });
+      return new Promise((r) => { const q = db.transaction('log').objectStore('log').getAll(); q.onsuccess = () => { db.close(); r(q.result); }; }); })()`;
+    /** @type {any[]} */
+    let log = [];
+    for (let i = 0; i < 40 && !log.some((e) => e.action === 'weather-provider'); i++) { await sleep(50); log = await page.evaluate(read); }
+    assert.match(log.find((e) => e.kind === 'start')?.app ?? '', /^\d+\.\d+\.\d+$/);
+    assert.equal(log.filter((e) => e.view === 'weather' && e.action === 'label').length, 1);
+    const views = log.filter((e) => e.kind === 'view' && e.view === 'weather');
+    assert.equal(views.length, 2);
+    assert.ok(views[1].ms < 500, `Hintergrundzeit zählt mit: ${views[1].ms} ms`);
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+  }
+});
+
 test('Klicktest: Zurück fragt nur nach, wenn wirklich etwas eingegeben wurde (Wetter, Futter vorlegen)', chromeSkip, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
   const file = join(dir, 'test.omr.json');

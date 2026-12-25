@@ -1814,7 +1814,7 @@ setHooks({ render, persist, afterReload: () => { scheduleFolderSync(); scheduleR
 async function init() {
   applyTheme();
   // Nutzungsprotokoll: zeichnet erst auf, wenn es in den Einstellungen eingeschaltet ist; nur lokal
-  initUsageLog({ dbName: `${DB_NAME}-usage`, enabledKey: localKey('usage-log'), viewKey: () => helpKey() });
+  initUsageLog({ dbName: `${DB_NAME}-usage`, enabledKey: localKey('usage-log'), viewKey: () => helpKey(), appVersion: APP_VERSION });
   document.body.classList.toggle('demo-mode', DATA_MODE === 'demo');
   /** @type {{rev:number, active:Active|null}[]} */
   const candidates = [];

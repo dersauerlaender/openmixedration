@@ -57,6 +57,18 @@ export function viewEntry(v, session) {
   };
 }
 
+/**
+ * Eintrag zu Beginn einer Sitzung (oder beim Einschalten): die App-Version, damit sich Vorher und Nachher trennen lassen.
+ * @param {string} app @param {{view:string, session:string, at:number}} ctx
+ */
+export const startEntry = (app, ctx) => ({ s: ctx.session, at: ctx.at, view: ctx.view, kind: 'start', app });
+
+/**
+ * Tipp auf den Text neben einem Kästchen: Der Browser meldet danach von selbst einen zweiten Klick auf das Kästchen. Der zählt nicht.
+ * @param {{el:any, at:number}|null} prev voriger Tipp @param {{el:any, at:number, tag:string}} cur
+ */
+export const isLabelEcho = (prev, cur) => cur.tag === 'label' && prev?.el === cur.el && cur.at - /** @type {any} */ (prev).at < 50;
+
 /** Datei zum Exportieren @param {any[]} entries @param {{createdAt:string, appVersion:string}} info */
 export function usageExport(entries, info) {
   return { format: USAGE_FORMAT, formatVersion: USAGE_FORMAT_VERSION, createdAt: info.createdAt, appVersion: info.appVersion, entryCount: entries.length, entries };
@@ -64,7 +76,7 @@ export function usageExport(entries, info) {
 
 // ---------- Speicher und Ereignisse im Browser (nur nach initUsageLog) ----------
 
-/** @type {{dbName:string, enabledKey:string, viewKey:() => string}|null} */
+/** @type {{dbName:string, enabledKey:string, viewKey:() => string, appVersion:string}|null} */
 let cfg = null;
 /** @type {Promise<IDBDatabase>|undefined} */
 let dbp;
@@ -104,7 +116,7 @@ export function usageEnabled() {
 export function setUsageEnabled(on) {
   if (!cfg) return;
   try { if (on) localStorage.setItem(cfg.enabledKey, '1'); else localStorage.removeItem(cfg.enabledKey); } catch { /* egal */ }
-  if (!on) { buffer = []; current = null; }
+  if (on) logStart(); else { buffer = []; current = null; }
 }
 
 /** Puffer in die Datenbank schreiben, Überzähliges (älteste) löschen */
@@ -128,14 +140,17 @@ export async function flushUsage() {
 export const usageCount = () => (cfg ? run('readonly', (s) => s.count()).catch(() => 0) : Promise.resolve(0));
 /** Alle Einträge (für den Export) */
 export const usageEntries = () => (cfg ? run('readonly', (s) => s.getAll()).catch(() => []) : Promise.resolve([]));
-/** Alles löschen */
-export const clearUsage = () => { buffer = []; return cfg ? run('readwrite', (s) => s.clear()) : Promise.resolve(); };
+/** Alles löschen; das neue Protokoll beginnt wieder mit der App-Version */
+export const clearUsage = () => { buffer = []; return cfg ? run('readwrite', (s) => s.clear()).then(logStart) : Promise.resolve(); };
 
 const log = (/** @type {any} */ e) => { if (usageEnabled()) buffer.push(e); };
 
+const logStart = () => { if (cfg) log(startEntry(cfg.appVersion, { view: cfg.viewKey(), session, at: Date.now() })); };
+
 /** Ansichtswechsel melden (nach jedem Zeichnen aufrufen); schließt die vorige Ansicht ab */
 export function usageView() {
-  if (!cfg || !usageEnabled()) return;
+  // Im Hintergrund zählt keine Zeit; beim Wiederkommen beginnt die Ansicht neu
+  if (!cfg || !usageEnabled() || document.visibilityState === 'hidden') return;
   const view = cfg.viewKey();
   if (current?.view === view) return;
   const at = Date.now();
@@ -145,15 +160,22 @@ export function usageView() {
 
 /**
  * Protokoll vorbereiten: Ereignisse abhören (zeichnen nur, wenn eingeschaltet).
- * @param {{dbName:string, enabledKey:string, viewKey:() => string}} c
+ * @param {{dbName:string, enabledKey:string, viewKey:() => string, appVersion:string}} c
  */
 export function initUsageLog(c) {
   cfg = c;
   session = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  logStart();
+  /** @type {{el:any, at:number}|null} */
+  let lastTap = null;
   document.addEventListener('click', (ev) => {
     if (!usageEnabled()) return;
     const el = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target)?.closest?.('[data-action], button, summary, a, label'));
     if (!el) return;
+    const tap = { el, at: Date.now(), tag: el.tagName.toLowerCase() };
+    const echo = isLabelEcho(lastTap, tap);
+    lastTap = tap;
+    if (echo) return;
     log(tapEntry({
       action: el.dataset.action ?? (el.tagName === 'SUMMARY' ? 'summary' : undefined),
       data: { ...el.dataset }, tag: el.tagName.toLowerCase(),
@@ -171,8 +193,9 @@ export function initUsageLog(c) {
     if (current) { current.maxScroll = Math.max(current.maxScroll, scrollY); current.scrollable = Math.max(current.scrollable, document.documentElement.scrollHeight - innerHeight); }
   }, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') return;
-    if (current && usageEnabled()) { log(viewEntry({ ...current, to: Date.now() }, session)); current = { ...current, from: Date.now(), maxScroll: scrollY }; }
+    if (document.visibilityState !== 'hidden') return usageView();
+    if (current && usageEnabled()) log(viewEntry({ ...current, to: Date.now() }, session));
+    current = null;
     flushUsage();
   });
   setInterval(flushUsage, 5000);
