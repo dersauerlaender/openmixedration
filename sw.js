@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.132.0';
+const VERSION = 'omr-shell-0.132.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '790fe76001eb04e4',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '38452bc359b1845c',
+  'src/app/version.js': '46ee6c2ba9704c9f',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'cc4e2990aecb346b',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0faa1d1aadfdbe6c',
   'src/app/analysis-actions.js': 'bb95884d4a338e54',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '20f7ee256df63629',
+  'src/app/changelog.js': 'c757923307530ddf',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -110,8 +110,8 @@ const HASHES = {
   'src/core/mixdm.js': 'ca63c050eb58e6a6',
   'src/app/hold-text.js': 'dd10ed51040f663a',
   'src/core/refusalcontrol.js': 'ce5a29ad523f7ee7',
-  'src/core/costs.js': '2e93043731957fd8',
-  'src/core/eating.js': '1343aafa3c549d9e',
+  'src/core/costs.js': '72581ebb9ccd9cae',
+  'src/core/eating.js': 'e326c5c8841d87ff',
   'src/core/consumption.js': 'ab109dddb692c85a',
   'src/core/milk.js': '58b071115b8cd87f',
   'src/app/milk-actions.js': '85be84fa2e7893da',
@@ -160,7 +160,7 @@ const HASHES = {
   'src/core/rationnutrients.js': '4d172fe6f06dd2bb',
   'src/app/ration-nutrition.js': '4c277909480791ac',
   'src/core/feedcategories.js': '90540f6255f0d91a',
-  'src/core/intakemilk.js': '963eda1ed0db00aa',
+  'src/core/intakemilk.js': '2473a733091e73c9',
   'src/app/intake-milk-view.js': '07466dc9daa5b2f2',
 };
 

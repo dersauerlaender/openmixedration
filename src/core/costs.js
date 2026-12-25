@@ -8,7 +8,7 @@ import { effectiveFeedings } from './events.js';
 import { withEffectiveGroups } from './bales.js';
 import { feedingGroupShares } from './unloading.js';
 import { fmToDm } from './units.js';
-import { feedingPeriods, splitByDay } from './eating.js';
+import { eatenPeriods, splitByDay } from './eating.js';
 
 /**
  * @typedef {Object} FeedCosts
@@ -67,7 +67,7 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, sp
   /** @type {FeedCosts} */
   const out = { totalEur: 0, feedingEur: 0, supplementEur: 0, lossEur: 0, consumptionEur: 0, consumptionByFeed: {}, provisional: false, byGroup: {}, byFeed: {}, estimated: {}, unpriced: {}, byFeeding: {}, byDay: {} };
   const dayOf = (/** @type {string} */ d) => (out.byDay[d] ??= { totalEur: 0, consumptionEur: 0, lossEur: 0, byGroup: {}, split: {} });
-  const periods = spread ? feedingPeriods(events, asOf) : null;
+  const periods = spread ? eatenPeriods(events, asOf) : null;
   /** Tage im Zeitraum mit ihrem Anteil an den Kosten einer Gruppe @type {Map<string, {date:string, share:number}[]>} */
   const spreadCache = new Map();
   const daysOf = (/** @type {string} */ feedingId, /** @type {string} */ gid, /** @type {string} */ d) => {

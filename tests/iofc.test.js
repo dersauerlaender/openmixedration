@@ -344,3 +344,11 @@ test('Zwei laktierende Gruppen, eine nicht gefüttert: kein Tag für „alle“ 
   assert.equal(/** @type {any} */ (r.lactating).days, 0);
   assert.equal(r.herd.iofcEur, null);
 });
+
+test('Auf Vorrat gefüttert (36 h, dann 12 h): Die Kosten je Tag bleiben gleich', () => {
+  const at7 = (/** @type {number} */ d) => day(d, 6);
+  const list = [animals('a', 40), stored('b1', 1, 'gras', 50000, 40), feeding(1, 'a', 40, { gras: 1000 }, 24, at7(1)), feeding(2, 'a', 40, { gras: 1500 }, 36, at7(2)), feeding(3, 'a', 40, { gras: 500 }, 12, at7(3)),
+    feeding(4, 'a', 40, { gras: 1000 }, 24, at7(4)), feeding(5, 'a', 40, { gras: 1000 }, 24, at7(5))];
+  const { days } = iofcByDay(list, { ...opts, groups: { a: groups.a } });
+  for (const d of [2, 3, 4]) close(days.find((x) => x.date === ymd(d)).groups.a.feedEur, 40);
+});

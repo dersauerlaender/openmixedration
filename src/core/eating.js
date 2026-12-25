@@ -114,6 +114,51 @@ export function feedingPeriods(events, asOf) {
   return out;
 }
 
+const HOUR = 3600_000;
+/** Höchstens so lange nach dem Füttern beginnt das Fressen, wenn noch altes Futter liegt */
+const MAX_WAIT_HOURS = 24;
+
+/**
+ * Wann jede Gruppe das Futter einer Fütterung frisst, um Futter und Kosten auf Tage zu verteilen (Stand 25.12.2026). Wie `feedingPeriods`, aber nacheinander:
+ * Kommt neues Futter, bevor das alte aufgebraucht ist (36 h auf Vorrat), wird zuerst das alte gefressen. Kommt es schon vor der Hälfte der Zeit, liegt es
+ * zusätzlich vor (z. B. Ballen neben der Mischung). Sind bei der nächsten Fütterung Reste angegeben, ist das alte bis dahin gefressen.
+ * @param {OmrEvent[]} events @param {string} asOf @param {ReturnType<typeof feedingPeriods>} [periods] wenn schon berechnet
+ * @returns {Map<string, Map<string, {fromMs:number, toMs:number}>>} je Fütterung (Ereignis-ID) und Gruppe
+ */
+export function eatenPeriods(events, asOf, periods = feedingPeriods(events, asOf)) {
+  const onDemand = onDemandHours(events);
+  /** Fütterungen je Gruppe, älteste zuerst @type {Map<string, {id:string, payload:any, hours:number}[]>} */
+  const byGroup = new Map();
+  for (const f of effectiveFeedings(events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1))) {
+    for (const sh of feedingGroupShares(f.payload)) {
+      const g = /** @type {string} */ (sh.groupId);
+      const list = byGroup.get(g) ?? [];
+      list.push({ id: f.event.id, payload: f.payload, hours: onDemand.get(f.event.id)?.get(g) ?? sh.hours ?? 0 });
+      byGroup.set(g, list);
+    }
+  }
+  /** @type {Map<string, Map<string, {fromMs:number, toMs:number}>>} */
+  const out = new Map([...periods.keys()].map((id) => [id, new Map()]));
+  for (const [g, list] of byGroup) {
+    let busyUntil = -Infinity;
+    /** Ab dann gilt neues Futter als Nachschub, vorher als Zusatz */
+    let halfTime = -Infinity;
+    list.forEach((f, i) => {
+      const p = periods.get(f.id)?.get(g);
+      if (!p) return;
+      const fromMs = p.fromMs < halfTime ? p.fromMs : Math.min(Math.max(p.fromMs, busyUntil), p.fromMs + MAX_WAIT_HOURS * HOUR);
+      let toMs = Math.max(p.toMs, fromMs + f.hours * HOUR);
+      const next = list[i + 1];
+      const nextMs = next ? periods.get(next.id)?.get(g)?.fromMs : undefined;
+      if (nextMs !== undefined && troughEntries(next.payload).some((t) => t.previousFeedingId === f.id && (t.groupId === g || t.groupId === '*'))) toMs = Math.max(fromMs, Math.min(toMs, nextMs));
+      out.get(f.id)?.set(g, { fromMs, toMs });
+      busyUntil = Math.max(busyUntil, toMs);
+      halfTime = p.fromMs + (f.hours * HOUR) / 2;
+    });
+  }
+  return out;
+}
+
 /** Folgetag @param {string} date */
 const dayAfter = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.132.1', date: '2026-12-25', items: [
+    'IOFC je Tag: Fütterst du auf Vorrat (z. B. für 36 Stunden, am nächsten Tag für 12), verteilen sich Kosten und Futtermenge jetzt richtig auf die Tage. Vorher waren einzelne Tage zu teuer und andere zu billig.',
+  ] },
   { version: '0.132.0', date: '2026-12-25', items: [
     'Neu in der Auswertung: „Milch aus dem Futter“. Die App schätzt aus dem, was die Kühe wirklich gefressen haben, für wie viel Milch es reicht, und stellt die gemolkene Milch Tag für Tag daneben. Futterreste sind abgezogen, Zufütterung ist dabei.',
     'Liegt die gemolkene Milch dauerhaft höher als geschätzt, ist das Futter vermutlich besser als eingetragen, oder die Kühe nehmen ab.',

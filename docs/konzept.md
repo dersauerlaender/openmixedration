@@ -200,7 +200,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 
 - Gefressen = tatsächlich geladene Mengen je Charge (dieselben Buchungen wie beim IOFC) nach Anteil der Gruppe, minus erfasste Futterreste (anteilig auf alle Futtermittel der
   Fütterung), plus Zufütterung (gemessen, sonst nach der Ration), geteilt durch die Tierzahl. Weide zählt zur Menge, hat aber noch keine Werte. Es gelten die Nährstoffe der gefütterten Charge.
-- Verteilung auf Tage nach Fresszeit: Kommt neues Futter, bevor das alte aufgebraucht ist (36 h auf Vorrat), wird zuerst das alte gefressen. Kommt es vor der Hälfte der Zeit, liegt
+- Verteilung auf Tage nach Fresszeit, beim IOFC genauso (`eatenPeriods`): Kommt neues Futter, bevor das alte aufgebraucht ist (36 h auf Vorrat), wird zuerst das alte gefressen. Kommt es vor der Hälfte der Zeit, liegt
   es zusätzlich vor. Sind bei der nächsten Fütterung Reste angegeben, ist das alte bis dahin gefressen.
 - Es zählen vergangene, durchgehend gefütterte Tage, nach denen die Gruppe wieder gefüttert wurde, weil erst dann die Reste feststehen. Schätzung und gemolkene Milch werden über dieselben
   Tage gemittelt; ohne Milch steht die Schätzung allein. Das Mittel rechnet mit der mittleren Ration dieser Tage.
@@ -991,7 +991,8 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   mit Futter abgedeckt war; der laufende Tag zählt nie. Für „alle laktierenden“ und die Herde müssen alle laktierenden Gruppen mit
   Milch an dem Tag vollständig sein. Kosten und TM einer Fütterung verteilen sich für den IOFC **nach Stunden auf die Zeit, für die sie
   reicht**: die gespeicherte Dauer (z. B. 48 h), bis zu 12 h länger, wenn die nächste Fütterung der Gruppe später kommt. Vorlagen nach
-  Bedarf reichen bis zur nächsten Fütterung der Gruppe; die laufende verteilt sich bis jetzt, zählt aber nicht als vollständig. Das gilt für alle
+  Bedarf reichen bis zur nächsten Fütterung der Gruppe; die laufende verteilt sich bis jetzt, zählt aber nicht als vollständig. Überschneiden sich Fütterungen, wird nacheinander
+  gefressen (Stand 25.12.2026, Regeln bei „Milch aus dem gefressenen Futter“). Das gilt für alle
   Gruppen, auch Jungvieh in der Herde. Die Karte „Futterkosten“ zählt weiter ganz am Tag der Fütterung.
 - **IOFC Zukauf** (Stand 21.12.2026, Zeile unter dem IOFC, je laktierender Gruppe und für alle laktierenden): Milcherlös − Kosten nur
   der zugekauften Futtermittel (Mischration und Zufütterung). Eigenes Futter verursacht andere Kosten und zählt hier nicht. Welche

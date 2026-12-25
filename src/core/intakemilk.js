@@ -1,7 +1,7 @@
 // Gefressenes Futter je Tag und die daraus geschätzte Milch, zum Vergleich mit der gemolkenen. Grundlage sind dieselben Buchungen wie beim IOFC
 // (tatsächlich geladen, je Charge, auf die Fresszeit verteilt), abzüglich der erfassten Futterreste. Berechnet, nie gespeichert.
 
-import { fedAllDay, feedingPeriods, onDemandHours, splitByDay, troughEntries } from './eating.js';
+import { eatenPeriods, fedAllDay, feedingPeriods, splitByDay } from './eating.js';
 import { withEffectiveGroups } from './bales.js';
 import { effectiveFeedings } from './events.js';
 import { animalTimelines, groupAnimalsOn } from './milk.js';
@@ -25,38 +25,6 @@ import { shiftDate } from './weatherdays.js';
  * @property {boolean} complete Tag vorbei, durchgehend gefüttert und die Reste aller beteiligten Fütterungen stehen fest (die Gruppe hat danach wieder etwas bekommen)
  */
 
-const HOUR = 3600_000;
-/** Höchstens so lange nach dem Füttern beginnt das Fressen, wenn noch altes Futter liegt */
-const MAX_WAIT_HOURS = 24;
-
-/**
- * Wann eine Gruppe das Futter jeder Fütterung frisst. Wie `feedingPeriods`, aber nacheinander: Kommt neues Futter, bevor das alte aufgebraucht ist
- * (36 h auf Vorrat), wird zuerst das alte gefressen. Kommt es schon vor der Hälfte der Zeit, liegt es zusätzlich vor (z. B. Ballen neben der Mischung). Sind bei der nächsten Fütterung Reste angegeben, ist das alte bis dahin gefressen.
- * @param {OmrEvent[]} events @param {string} groupId @param {ReturnType<typeof feedingPeriods>} periods
- * @returns {Map<string, {fromMs:number, toMs:number}>} je Fütterung
- */
-function eatenPeriods(events, groupId, periods) {
-  const feedings = effectiveFeedings(events).filter((f) => periods.get(f.event.id)?.has(groupId)).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
-  const onDemand = onDemandHours(events);
-  /** @type {Map<string, {fromMs:number, toMs:number}>} */
-  const out = new Map();
-  let busyUntil = -Infinity;
-  /** Ab dann gilt neues Futter als Nachschub, vorher als Zusatz */
-  let halfTime = -Infinity;
-  for (const [i, f] of feedings.entries()) {
-    const p = /** @type {{fromMs:number, toMs:number, open:boolean}} */ (periods.get(f.event.id)?.get(groupId));
-    const hours = onDemand.get(f.event.id)?.get(groupId) ?? feedingGroupShares(f.payload).find((g) => g.groupId === groupId)?.hours ?? 0;
-    const fromMs = p.fromMs < halfTime ? p.fromMs : Math.min(Math.max(p.fromMs, busyUntil), p.fromMs + MAX_WAIT_HOURS * HOUR);
-    let toMs = Math.max(p.toMs, fromMs + hours * HOUR);
-    const next = feedings[i + 1];
-    if (next && troughEntries(next.payload).some((t) => t.previousFeedingId === f.event.id && (t.groupId === groupId || t.groupId === '*'))) toMs = Math.max(fromMs, Math.min(toMs, Date.parse(next.occurredAt)));
-    out.set(f.event.id, { fromMs, toMs });
-    busyUntil = Math.max(busyUntil, toMs);
-    halfTime = p.fromMs + (hours * HOUR) / 2;
-  }
-  return out;
-}
-
 /**
  * Gefressenes Futter einer Gruppe je Tag. Futterreste zählen anteilig auf alle Futtermittel der Fütterung.
  * @param {OmrEvent[]} events @param {string} groupId
@@ -67,7 +35,7 @@ export function intakeByDay(events, groupId, { from, to, feeds, stock, asOf, tod
   if (from > to) return {};
   const periods = feedingPeriods(events, asOf);
   const fedAll = fedAllDay(periods);
-  const eatenIn = eatenPeriods(events, groupId, periods);
+  const eatenIn = eatenPeriods(events, asOf, periods);
   const intake = feedingIntake(events);
   /** Anteil der Gruppe an jeder Fütterung @type {Map<string, number>} */
   const shareOf = new Map();
@@ -99,7 +67,7 @@ export function intakeByDay(events, groupId, { from, to, feeds, stock, asOf, tod
     if (!share) continue;
     const x = intake[c.sourceId]?.byGroup[groupId];
     const eaten = x && x.fedDmKg > 0 ? x.intakeDmKg / x.fedDmKg : 1;
-    const p = eatenIn.get(c.sourceId);
+    const p = eatenIn.get(c.sourceId)?.get(groupId);
     for (const s of p ? splitByDay(p.fromMs, p.toMs) : [{ date: localDate(Date.parse(c.at)), share: 1 }]) add(s.date, c.feedId, c.batchId, dmOf(c) * share * eaten * s.share);
   }
   const use = supplementUse(events, { asOf });
