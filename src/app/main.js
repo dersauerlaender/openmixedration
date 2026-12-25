@@ -16,6 +16,7 @@ import {
   removeStep,
   rationStatus,
   suggestBatchPrice,
+  categorySuggestions,
   feedsInCategory,
   chooseBatch,
   feedingReport,
@@ -147,7 +148,7 @@ import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnect
 import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard, rationWizardTouched } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
 import { applyGroupDefaults, rememberGroupSetup, coGroupAllowanceFor } from './start-setup.js';
-import { archiveCategory, saveCategory } from './category-actions.js';
+import { applyCategorySuggestions, archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, stationFeedIds, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
 import { renderBatchWizard } from './batch-wizard.js';
@@ -328,9 +329,10 @@ function handle(el) {
     case 'save-device-name': return saveDeviceName();
     case 'conflict-confirm': return resolveConflict(el.dataset.key ?? '');
     case 'conflict-choose': return resolveConflict(el.dataset.key ?? '', el.dataset.event);
-    case 'new-category': return update(() => openView({ kind: 'category', draft: {}, problems: [] }));
+    case 'new-category': return update(() => openView({ kind: 'category', draft: { parentId: el.dataset.parent || undefined }, problems: [] }));
     case 'edit-category': return update(() => { const c = state.master.feedCategory[el.dataset.id ?? '']; openView({ kind: 'category', id: c.id, draft: { ...c }, problems: [] }); });
     case 'save-category': return saveCategory();
+    case 'assign-categories': return applyCategorySuggestions();
     case 'archive-category': return archiveCategory(Number(el.dataset.value) === 1);
     case 'new-bales': return update(() => openView({ kind: 'bales', draft: newBaleDraft(), problems: [] }));
     case 'bale-animals-inc': case 'bale-animals-dec': return update(() => {
@@ -1329,7 +1331,7 @@ function renderView() {
     const exposedIn = weatherExposedFeeds(currentStock(), state.master)[v.draft.feedId] ?? [];
     return renderDmForm(v.draft, { master: state.master, problems: v.problems, result: dmResultText(draftDm(v.draft), current), current, feedOrder: feedsInActiveRations(), exposedIn });
   }
-  if (v?.kind === 'categories') return renderCategoryList(state.master);
+  if (v?.kind === 'categories') return renderCategoryList(state.master, categorySuggestions(state.master, todayLocal()));
   if (v?.kind === 'category') {
     return renderCategoryForm(v.draft, { isNew: !v.id, problems: v.problems, master: state.master });
   }

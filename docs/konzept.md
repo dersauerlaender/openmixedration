@@ -65,7 +65,15 @@ Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
 Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgelegten aktiven Futtermitteln
 („Futterreste Milchvieh“, „3. Schnitt“, „5. Schnitt“). Das Mischungsverhältnis ist frei. Je Futtermittel sind
 Mindest- und Höchstmengen möglich. Beim Speichern gilt: Summe der Mindestmengen ≤ Ziel ≤ Summe der Höchstmengen.
-Kategorien sind hierarchisch, z. B. Grundfutter › Grassilage.
+
+**Kategorien** (Stand 25.12.2026): Die Hauptkategorien sind fest: Grassilage, Grünfutter · Maissilage, Pressschnitzel · Heu, Stroh ·
+Eiweißkraftfutter · Energie- oder Ausgleichskraftfutter · Mineralfutter, Zusatz. Der Betrieb legt darunter eigene Unterkategorien an, auch
+mehrstufig. Ein Futtermittel gehört zu einer Haupt- oder Unterkategorie oder zu keiner. Die Hauptkategorie ist zugleich die Futterart für die
+Wirkung der Weide, eine eigene Angabe dafür gibt es nicht mehr.
+- Ältere Stände: Futtermittel nur mit Futterart gehören direkt zur passenden Hauptkategorie. Eigene Kategorien ohne Hauptkategorie gelten weiter,
+  bis sie zugeordnet sind; so lange zählt die bisherige Futterart am Futtermittel.
+- Zum Zuordnen macht die App Vorschläge nach der Futterart der Futtermittel, sonst nach dem Namen. Reine Sammelkategorien wie „Grundfutter“
+  kommen dabei ins Archiv, außer eine laufende oder künftige Ration nutzt sie. Übernommen wird erst auf Knopfdruck.
 
 **Eingabehilfe** (Stand 22.12.2026): Eine neue Ration wird Schritt für Schritt angelegt (Grundlage, Futtermittel, Beladereihenfolge,
 Dauer und Futterreste, Zusätzliches, Prüfen; bei „Ballen frei“ Grundlage, Ballen, Prüfen). Sie füllt denselben Entwurf wie die Maske,
@@ -128,7 +136,7 @@ und den Verbrauch in Ballen je Tag (über das mittlere Gewicht der übrigen Ball
 der geschätzten Aufnahme W.
 - **Gar nicht** (auch alle Rationen mit Weide von vor diesem Stand): Mischung bleibt, Weide steht nur in der Auswertung.
 - **Gleichmäßig** (Vorgabe bei neuer Weide): Die Mischung wird um perKg × W kleiner (Vorgabe 1), alle Positionen im gleichen Verhältnis.
-  Mineralfutter behält seine Menge, wenn es am Futtermittel als Futterart gekennzeichnet ist.
+  Mineralfutter behält seine Menge, wenn es zur Hauptkategorie „Mineralfutter, Zusatz“ gehört.
 - **Je Futtermittel:** Jede Position wird um ihren Faktor × W kleiner, mindestens 0; dann entfällt sie samt Ladeschritt. „Empfohlene Werte“:
   Grassilage 0,8 und Eiweißkraftfutter 0,2, sonst 0; mehrere Futtermittel einer Art teilen sich den Wert nach Menge.
 - **Zwischen zwei Rationen:** Zur Ration ohne Weide gehört eine zweite bei voller Weide (nur Positionen und Reihenfolge) und die Aufnahme, ab der
@@ -557,7 +565,7 @@ kg FM des gewählten Futtermittels (Stand 23.12.2026).
 - Kategorie-Positionen werden in TM bewertet, feste Futtermittel in FM. Das gilt auch für die Abweichung je
   Position in Zusammenfassung, Historie und Nachtragen; das FM-Ziel einer Kategorie beruht nur auf dem mittleren
   TS-Gehalt der aktiven Futtermittel und ist deshalb nur ein Richtwert.
-- Kategorien sind hierarchisch (z. B. Grundfutter › Grassilage) und dürfen keine Schleife bilden. Wählt man in der
+- Unterkategorien (z. B. Grassilage, Grünfutter › Ballensilage) dürfen keine Schleife bilden. Wählt man in der
   Ration eine Kategorie, werden ihre Futtermittel samt Unterkategorien als aktiv vorgeschlagen. Mindest- und
   Höchstmengen haben denselben Bezug wie das Ziel.
 - Ein Rest-Schritt rechnet mit dem Ist der vorherigen Schritte; ist dort noch nichts geladen, mit deren Plan
@@ -1094,7 +1102,7 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 | Betrieb | Stammdaten | Betriebs-ID, Name, Geräte, Waagenmodus, Waagenschritt |
 | Futtergruppe | Stammdaten | Name, Tierzahl |
 | Futtermittel | Stammdaten | Name, Kategorie, TS-Gehalt, Lagerführung, Standardpreis |
-| Futtermittelkategorie | Stammdaten | Name, übergeordnete Kategorie |
+| Futtermittelkategorie | Stammdaten | Name, übergeordnete Kategorie; Hauptkategorien fest |
 | Ration | Stammdaten | Gruppe, Start, Ende, Restfutter-Zuschlag, Standardabstand in Stunden, übliche Fütterungszeiten, Positionen, Beladereihenfolge, Übergang in Tagen |
 | Rationsposition | Stammdaten | Futtermittel, Kategorie mit aktiven Futtermitteln und Min/Max, oder Ration als Baustein; Menge mit Bezug |
 | Beladeschritt | Stammdaten | Position, Art (Laden, Anweisung, Zeit), Menge (fest, Bereich, Rest), Text, Zeitziele |

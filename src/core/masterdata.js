@@ -6,6 +6,7 @@
 
 import { stableStringify } from './backup.js';
 import { addDerivedBaleRations } from './balerations.js';
+import { addMainCategories, categoryFeedType, isMainCategory, MAIN_CATEGORIES } from './feedcategories.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -98,7 +99,7 @@ export function projectMasterData(events) {
     }
     data[entity][entityId] = obj;
   }
-  return addDerivedBaleRations(data, events);
+  return addDerivedBaleRations(addMainCategories(data), events);
 }
 
 /**
@@ -113,9 +114,6 @@ export function activeEntities(byId, { includeArchived = false } = {}) {
     .filter((x) => includeArchived || !x.archived)
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
-
-/** Futterart, für die Wirkung der Weide: Grassilage, Eiweiß-, Energiekraftfutter, Mais und Nebenprodukte, Heu und Stroh, Mineralfutter */
-export const FEED_TYPES = /** @type {const} */ (['grass', 'protein', 'energy', 'maize', 'straw', 'mineral']);
 
 /** @param {string} name */
 const normName = (name) => name.trim().toLocaleLowerCase('de');
@@ -147,7 +145,7 @@ export function validateFeed(feed, feeds) {
   if (interval !== undefined && !(Number.isInteger(interval) && interval >= 1 && interval <= 365)) problems.push('Die Erinnerung zur TS-Messung braucht ganze Tage zwischen 1 und 365.');
   if (feed.homeGrown !== undefined && typeof feed.homeGrown !== 'boolean') problems.push('Selbst erzeugt muss ja oder nein sein.');
   const type = /** @type {any} */ (feed).feedType;
-  if (type !== undefined && !FEED_TYPES.includes(type)) problems.push('Bitte eine Futterart aus der Liste wählen.');
+  if (type !== undefined && !MAIN_CATEGORIES.some((m) => m.feedType === type)) problems.push('Bitte eine Futterart aus der Liste wählen.');
   const c = /** @type {any} */ (feed).consumption;
   if (c !== undefined) {
     if (!['bales', 'amount'].includes(c?.input)) problems.push('Verbrauch ohne Futteraufnahme: Bitte Ballen oder Menge wählen.');
@@ -228,12 +226,13 @@ export function validateStorage(storage, storages) {
 }
 
 /**
- * Prüft eine Futtermittelkategorie. Leere Liste = in Ordnung.
+ * Prüft eine eigene Kategorie: Sie gehört unter eine Hauptkategorie, auch über andere eigene Kategorien. Leere Liste = in Ordnung.
  * @param {import('./types.js').FeedCategory} category
  * @param {Record<string, import('./types.js').FeedCategory & {archived?:boolean}>} categories alle Kategorien
  * @returns {string[]}
  */
 export function validateFeedCategory(category, categories) {
+  if (isMainCategory(category.id)) return ['Hauptkategorien sind fest.'];
   const problems = checkName(category, categories, 'Eine Kategorie');
   if (category.parentId) {
     if (!categories[category.parentId] && category.parentId !== category.id) problems.push('Die übergeordnete Kategorie gibt es nicht.');
@@ -246,6 +245,7 @@ export function validateFeedCategory(category, categories) {
       next = categories[next]?.parentId;
     }
   }
+  if (!problems.length && !categoryFeedType(category.parentId, categories)) problems.push('Bitte unter „Gehört zu“ eine Hauptkategorie wählen.');
   return problems;
 }
 
@@ -264,7 +264,7 @@ export function feedsInCategory(categoryId, feeds, categories) {
   return activeEntities(feeds).filter((f) => f.categoryId && within(f.categoryId));
 }
 
-/** Pfad einer Kategorie, z. B. „Grundfutter › Grassilage“ @param {string} categoryId @param {Record<string, import('./types.js').FeedCategory>} categories */
+/** Pfad einer Kategorie, z. B. „Grassilage, Grünfutter › Ballensilage“ @param {string} categoryId @param {Record<string, import('./types.js').FeedCategory>} categories */
 export function categoryPath(categoryId, categories) {
   const names = [];
   for (let c = categoryId, i = 0; c && categories[c] && i < 50; c = categories[c].parentId, i++) names.unshift(categories[c].name);

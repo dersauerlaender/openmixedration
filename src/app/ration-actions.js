@@ -290,7 +290,7 @@ export function suggestPastureFactors() {
   try {
     const { factors } = suggestedPastureFactors(v.draft, allFeeds());
     editDraft((d) => { const x = /** @type {any} */ (d); x.pastureEffect = { ...x.pastureEffect, factors }; return d; });
-    if (!Object.values(factors).some((f) => f > 0)) update(() => { state.message = 'Keine Empfehlung möglich: Bitte zuerst bei den Futtermitteln die Futterart wählen.'; });
+    if (!Object.values(factors).some((f) => f > 0)) update(() => { state.message = 'Keine Empfehlung möglich: Bitte zuerst bei den Futtermitteln die Kategorie wählen.'; });
   } catch {
     update(() => { state.message = 'Bitte zuerst alle Futtermittel und Mengen der Ration eintragen.'; });
   }

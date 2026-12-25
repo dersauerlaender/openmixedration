@@ -3,7 +3,7 @@
 import { esc } from './home.js';
 import { formatStock, formatPercent, formatEuroPerT, formatKg, formatDate } from './format.js';
 import { deviceName } from './sync-view.js';
-import { MILK_SOURCES } from '../core/index.js';
+import { mainCategoryId, MILK_SOURCES } from '../core/index.js';
 import { monthLabel, formatCt } from './milk-view.js';
 import { METHOD_LABELS } from './dm-view.js';
 
@@ -30,9 +30,11 @@ const WITHDRAWAL = { together: 'zusammen', sequential: 'nacheinander', separate:
 
 const dateTime = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
-/** @param {string} field @param {any} v */
-function value(field, v) {
+/** @param {string} field @param {any} v @param {MasterData} master */
+function value(field, v, master) {
   if (v === undefined || v === null) return '–';
+  if (field === 'categoryId' || field === 'parentId') return master.feedCategory[v]?.name ?? '?';
+  if (field === 'feedType') return master.feedCategory[mainCategoryId(v)]?.name ?? v;
   if (field === 'dmFraction' || field === 'refusalAllowance') return formatPercent(v);
   if (field === 'capacityFmKg') return formatStock(v);
   if (field === 'withdrawal') return WITHDRAWAL[/** @type {keyof typeof WITHDRAWAL} */ (v)] ?? v;
@@ -108,7 +110,7 @@ export function describe(x, master, byId) {
     case 'masterdata.changed': {
       const obj = /** @type {any} */ (master)[p.entity]?.[p.entityId];
       const created = p.changes?.some((c) => c.field === 'name' && c.from === undefined);
-      const fields = (p.changes ?? []).filter((c) => !created || c.field === 'name').map((c) => (created ? '' : `${FIELD[/** @type {keyof typeof FIELD} */ (c.field)] ?? c.field}: ${value(c.field, c.from)} → ${value(c.field, c.to)}`)).filter(Boolean);
+      const fields = (p.changes ?? []).filter((c) => !created || c.field === 'name').map((c) => (created ? '' : `${FIELD[/** @type {keyof typeof FIELD} */ (c.field)] ?? c.field}: ${value(c.field, c.from, master)} → ${value(c.field, c.to, master)}`)).filter(Boolean);
       return { title: `${ENTITY[/** @type {keyof typeof ENTITY} */ (p.entity)] ?? p.entity} ${created ? 'angelegt' : 'geändert'}`, detail: `${obj?.name ?? p.entityId}${fields.length ? ` · ${fields.join(', ')}` : ''}` };
     }
     case 'masterdata.conflictResolved':

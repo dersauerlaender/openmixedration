@@ -17,7 +17,7 @@ Releases.
 | Betriebscode | `farmCode` |
 | Vermittlungsserver | `relay` |
 | Wirkung der Weide | `PastureEffect` (`off`, `even`, `feeds`, `between`) |
-| Futterart | `feedType` |
+| Hauptkategorie (= Futterart) | `MAIN_CATEGORIES`, `feedType` (`feedcategories.js`) |
 | Beladeschritt (Laden, Anweisung, Zeit) | `LoadStep` (`load`, `instruction`, `timer`) |
 | Waagenstand je Schaufel | `ScaleReading` |
 | Fütterung | `Feeding` |

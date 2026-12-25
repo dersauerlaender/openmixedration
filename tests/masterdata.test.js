@@ -63,7 +63,7 @@ test('projectMasterData baut den aktuellen Stand aus Ereignissen', () => {
   assert.deepEqual(data.feed.f1, v2);
   assert.deepEqual(data.feedGroup.g1, group);
   assert.deepEqual(data.ration, {});
-  assert.deepEqual(data.feedCategory, {});
+  assert.deepEqual(Object.keys(data.feedCategory).filter((id) => !id.startsWith('main-')), [], 'nur die festen Hauptkategorien');
 });
 
 test('projectMasterData: Reihenfolge der Ereignisse im Speicher spielt keine Rolle, maßgeblich ist recordedAt', () => {
@@ -176,9 +176,10 @@ test('rationStatus: aktiv, künftig, abgelöst, archiviert', async () => {
 });
 
 test('validateFeedCategory: Name, übergeordnete Kategorie und keine Schleifen', async () => {
-  const { validateFeedCategory } = await import('../src/core/index.js');
+  const { validateFeedCategory, mainCategories } = await import('../src/core/index.js');
   const cats = {
-    grund: { id: 'grund', name: 'Grundfutter' },
+    ...mainCategories(),
+    grund: { id: 'grund', name: 'Grundfutter', parentId: 'main-grass' },
     gras: { id: 'gras', name: 'Grassilage', parentId: 'grund' },
     kraft: { id: 'kraft', name: 'Kraftfutter' },
   };

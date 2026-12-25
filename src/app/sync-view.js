@@ -1,5 +1,6 @@
 // Abgleich zwischen Geräten: Gerätename, Stand senden und empfangen, Konflikte bei Stammdaten. Nur Darstellung.
 
+import { mainCategoryId } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent, formatStock } from './format.js';
 
@@ -95,16 +96,18 @@ function renderFolderCard(f) {
 }
 
 const FIELD_LABELS = {
-  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', animalCount: 'Tierzahl',
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', feedType: 'Futterart', animalCount: 'Tierzahl',
   refusalAllowance: 'Restfutter-Zuschlag', defaultIntervalHours: 'Stunden', validFrom: 'Gültig ab', items: 'Positionen',
   sequence: 'Beladereihenfolge', groupId: 'Gruppe', archived: 'Archiviert', kind: 'Art', capacityFmKg: 'Kapazität',
   gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann', weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie', nutrients: 'Nährstoffe', lactating: 'Laktierend', bodyMassKg: 'Gewicht je Tier', milkFatPercent: 'Fett in %', milkProteinPercent: 'Eiweiß in %',
 };
 const ENTITY_LABELS = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', setting: 'Einstellung' };
 
-/** Wert eines Felds lesbar @param {string} field @param {any} value */
-function fieldValue(field, value) {
+/** Wert eines Felds lesbar @param {string} field @param {any} value @param {MasterData} master */
+function fieldValue(field, value, master) {
   if (value === undefined || value === null) return '–';
+  if (field === 'categoryId' || field === 'parentId') return master.feedCategory[value]?.name ?? '?';
+  if (field === 'feedType') return master.feedCategory[mainCategoryId(value)]?.name ?? value;
   if (field === 'dmFraction' || field === 'refusalAllowance') return formatPercent(value);
   if (typeof value === 'boolean') return value ? 'ja' : 'nein';
   if (field === 'nutrients') return String(value.name ?? 'geändert');
@@ -134,15 +137,15 @@ export function renderConflicts(conflicts, master, ownId) {
     const rows = c.changes.map((x) => {
       const isCurrent = JSON.stringify(x.to) === JSON.stringify(c.current);
       return `<div class="conflict-option ${isCurrent ? 'on' : ''}">
-        <span><strong>${esc(fieldValue(c.field, x.to))}</strong><br><span class="muted small">${esc(deviceName(master, x.deviceId, ownId))} · ${esc(dateTime(x.recordedAt))}</span></span>
+        <span><strong>${esc(fieldValue(c.field, x.to, master))}</strong><br><span class="muted small">${esc(deviceName(master, x.deviceId, ownId))} · ${esc(dateTime(x.recordedAt))}</span></span>
         ${isCurrent ? '<span class="muted small">gilt jetzt</span>' : `<button class="secondary" data-action="conflict-choose" data-key="${esc(c.key)}" data-event="${esc(x.eventId)}">Diesen Wert nehmen</button>`}
       </div>`;
     }).join('');
     return `<section class="card">
       <h2>${esc(ENTITY_LABELS[/** @type {keyof typeof ENTITY_LABELS} */ (c.entity)] ?? c.entity)}: ${esc(obj?.name ?? c.entityId)}</h2>
-      <p class="muted">${esc(FIELD_LABELS[/** @type {keyof typeof FIELD_LABELS} */ (c.field)] ?? c.field)} wurde auf mehreren Geräten gleichzeitig geändert. Vorher: ${esc(fieldValue(c.field, c.from))}</p>
+      <p class="muted">${esc(FIELD_LABELS[/** @type {keyof typeof FIELD_LABELS} */ (c.field)] ?? c.field)} wurde auf mehreren Geräten gleichzeitig geändert. Vorher: ${esc(fieldValue(c.field, c.from, master))}</p>
       ${rows}
-      <button class="primary big" data-action="conflict-confirm" data-key="${esc(c.key)}">So lassen (${esc(fieldValue(c.field, c.current))})</button>
+      <button class="primary big" data-action="conflict-confirm" data-key="${esc(c.key)}">So lassen (${esc(fieldValue(c.field, c.current, master))})</button>
     </section>`;
   });
   return cards.join('') + '<p class="muted small help-text">Ohne Entscheidung gilt die zuletzt erfasste Änderung. Die Entscheidung wird beim nächsten Abgleich an die anderen Geräte weitergegeben.</p>';

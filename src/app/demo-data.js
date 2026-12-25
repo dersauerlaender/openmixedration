@@ -115,11 +115,10 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   md('storage', { id: 'halle', name: 'Halle', kind: 'hall' });
   md('storage', { id: 'ballen', name: 'Ballenlager', kind: 'bales' });
   md('storage', { id: 'fs3', name: 'Fahrsilo 3', kind: 'bunker', capacityFmKg: 500000, weatherExposed: true, withdrawal: 'together' });
-  md('feedCategory', { id: 'grund', name: 'Grundfutter' });
-  md('feedCategory', { id: 'gs', name: 'Grassilage', parentId: 'grund' });
+  md('feedCategory', { id: 'gs', name: 'Grassilage', parentId: 'main-grass' });
   for (const f of Object.values(heiferFeeds)) md('feed', { ...f, stockTracked: true });
   md('feed', { ...demoFeeds.gras2, stockTracked: true, categoryId: 'gs' });
-  md('feedCategory', { id: 'ms', name: 'Maissilage', parentId: 'grund' });
+  md('feedCategory', { id: 'ms', name: 'Maissilage', parentId: 'main-maize' });
   md('feed', { id: 'gras1', name: 'Gras 1. Schnitt', dmFraction: 0.33, stockTracked: true, categoryId: 'gs' });
   md('feed', { id: 'mais', name: 'Maissilage 26', dmFraction: 0.34, stockTracked: true, categoryId: 'ms' });
   md('feedGroup', { id: 'demo-rinder', name: 'Rinder', animalCount: 30 });

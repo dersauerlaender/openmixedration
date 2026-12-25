@@ -330,9 +330,10 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=back]');
     await page.click('[data-view=categories]');
     await page.click('[data-action=new-category]');
-    await fill('[data-bind=name]', 'Grundfutter Test');
+    await fill('[data-bind=name]', 'Ballen Test');
+    await page.evaluate("(() => { const el = document.querySelector('[data-bind=parentId]'); el.value = 'main-grass'; el.dispatchEvent(new Event('change', { bubbles: true })); })()");
     await page.click('[data-action=save-category]');
-    await page.waitFor("document.body.innerText.includes('„Grundfutter Test“ gespeichert.')", 'Kategorie gespeichert');
+    await page.waitFor("document.body.innerText.includes('„Ballen Test“ gespeichert.')", 'Kategorie gespeichert');
     await page.click('[data-action=back]');
 
     // Lager: Heu in die Halle mit Pressschnitzeln einlagern (fragt nach der Entnahme), dann Verwurf buchen

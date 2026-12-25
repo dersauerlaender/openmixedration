@@ -1,12 +1,13 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { applyPasture, transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, categoryPath, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { applyPasture, transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, sortedCategories, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget } from './format.js';
 import { renderRationExtras } from './supplement-view.js';
 import { actionBar, moreFields, pageActions } from './form.js';
+import { categoryOptions } from './masterdata-view.js';
 import { transitionText } from './transition-view.js';
 import { renderPastureNote } from './pasture-view.js';
 
@@ -182,8 +183,7 @@ export function rationItemFields(draft, master, entryAnimals) {
         <input data-entry-animals type="text" inputmode="numeric" value="${num(animals)}"></label>
       <div class="items">${items.join('') || '<p class="muted">Noch keine Futtermittel in der Ration.</p>'}</div>
       ${feeds.length ? `<div class="row"><button class="secondary" data-action="ration-add-item">+ Futtermittel</button>
-        ${activeEntities(master.feedCategory).length ? '<button class="secondary" data-action="ration-add-category">+ Kategorie</button>' : ''}</div>
-        ${activeEntities(master.feedCategory).length ? '' : '<p class="muted small">Für Kategorie-Positionen (z. B. Grassilage frei aus mehreren Silos) zuerst unter Stammdaten Kategorien anlegen und den Futtermitteln zuordnen.</p>'}`
+        <button class="secondary" data-action="ration-add-category">+ Kategorie</button></div>`
         : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}`;
 }
 
@@ -376,7 +376,6 @@ export function renderRationPreview(draft, master) {
  * @param {any} item @param {number} i @param {MasterData} master @param {number|undefined} animals Tierzahl zum Umrechnen
  */
 function renderCategoryItem(item, i, master, animals) {
-  const cats = activeEntities(master.feedCategory).map((c) => ({ c, path: categoryPath(c.id, master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
   const candidates = item.categoryId ? feedsInCategory(item.categoryId, master.feed, master.feedCategory) : [];
   // Aktive Futtermittel, die (inzwischen) nicht mehr in der Kategorie sind, bleiben sichtbar
   const extra = item.feeds.filter((f) => !candidates.some((c) => c.id === f.feedId)).map((f) => master.feed[f.feedId]).filter(Boolean);
@@ -392,7 +391,7 @@ function renderCategoryItem(item, i, master, animals) {
   return `<div class="item-row category">
       <select data-bind="items.${i}.categoryId" data-rerender data-cat-select="${i}" aria-label="Kategorie">
         <option value="">Kategorie wählen …</option>
-        ${cats.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === item.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}
+        ${categoryOptions(master.feedCategory, item.categoryId)}
       </select>
       <button class="icon" data-action="ration-remove-item" data-index="${i}" aria-label="Position entfernen">✕</button>
       <input data-bind="items.${i}.target.value" data-type="number" type="text" inputmode="decimal" value="${num(item.target.value)}" placeholder="Ziel" aria-label="Ziel">
@@ -413,12 +412,12 @@ function renderCategoryItem(item, i, master, animals) {
  * @param {{feedId?:string, categoryId?:string}[]} list @param {MasterData} master
  */
 function renderBaleFeeds(list, master) {
-  const cats = activeEntities(master.feedCategory);
+  const cats = sortedCategories(master.feedCategory);
   const feeds = activeEntities(master.feed).filter((f) => !/** @type {any} */ (f).storageId && !/** @type {any} */ (f).restGroupId);
   const rows = list.map((x, i) => `<div class="item-row">
       <select data-bale-feed="${i}" aria-label="Futtermittel oder Kategorie">
         <option value="">wählen …</option>
-        ${cats.length ? `<optgroup label="Kategorie (alle Futtermittel darin)">${cats.map((c) => `<option value="cat:${esc(c.id)}" ${x.categoryId === c.id ? 'selected' : ''}>${esc(categoryPath(c.id, master.feedCategory))}</option>`).join('')}</optgroup>` : ''}
+        ${cats.length ? `<optgroup label="Kategorie (alle Futtermittel darin)">${cats.map(({ category: c, path }) => `<option value="cat:${esc(c.id)}" ${x.categoryId === c.id ? 'selected' : ''}>${esc(path)}</option>`).join('')}</optgroup>` : ''}
         <optgroup label="Futtermittel">${feeds.map((f) => `<option value="feed:${esc(f.id)}" ${x.feedId === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>
       </select>
       <button class="icon" data-action="ration-remove-bale-feed" data-index="${i}" aria-label="Eintrag entfernen">✕</button></div>`).join('');

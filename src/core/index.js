@@ -6,6 +6,7 @@ export * from './loading.js';
 export * from './events.js';
 export * from './backup.js';
 export * from './masterdata.js';
+export * from './feedcategories.js';
 export * from './rationedit.js';
 export * from './transition.js';
 export { mixRations } from './rationmix.js';

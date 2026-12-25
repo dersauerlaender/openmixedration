@@ -3,6 +3,12 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.131.0', date: '2026-12-25', items: [
+    'Futterart und Kategorie sind jetzt eins. Die bisherigen Futterarten sind feste Hauptkategorien, z. B. „Grassilage, Grünfutter“ oder „Eiweißkraftfutter“. Darunter legst du eigene Unterkategorien an.',
+    'Beim Futtermittel wählst du nur noch die Kategorie. Daraus weiß die App auch, wie die Weide das Futter in der Ration ersetzt.',
+    'Deine bisherigen Kategorien gelten weiter. Unter Stammdaten → Kategorien schlägt die App vor, wohin sie gehören. Mit „Vorschläge übernehmen“ ist es erledigt, oder du ordnest sie einzeln zu.',
+    'Protokoll und Konflikte zeigen bei Kategorien jetzt den Namen statt einer Kennung.',
+  ] },
   { version: '0.130.0', date: '2026-12-25', items: [
     'Neu in der Ration: „Nährstoffe und Milch“. Die App schätzt, für wie viel Milch Energie und Eiweiß reichen, und zeigt daneben, was zuletzt gemolken wurde. Änderst du eine Menge, rechnet sie sofort mit.',
     'Darunter stehen alle Nährstoffe der Ration: Energie, Eiweiß, Faser, Stärke, Zucker, Fett und Mineralstoffe. Für wichtige Werte gibt es Richtwerte, Abweichungen sind markiert.',

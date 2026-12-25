@@ -2,7 +2,7 @@
 // Abgleich); zugeordnete Werte stehen als Stammdatum am Futtermittel (Feld `nutrients`) und gelten damit auf allen Geräten.
 // Eigene Werte (Laborbericht, Lieferschein) sind Ereignisse `feed.analysed`, für ein Futtermittel oder eine Charge.
 
-import { analysesByFeed, batchLineage, categoryPath, cleanComponents, componentEntry, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, matchComponent, MINERAL_ENTRIES, nutrientsFromEntry, openBatches, parseLabelText, parseFeedTable, percentToFraction, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
+import { analysesByFeed, batchLineage, cleanComponents, componentEntry, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, matchComponent, MINERAL_ENTRIES, nutrientsFromEntry, openBatches, ownCategoryPath, parseLabelText, parseFeedTable, percentToFraction, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
 import { confirmDialog, voidReasonDialog } from './dialog.js';
 import { rememberMore } from './form.js';
 import { formatDate } from './format.js';
@@ -204,7 +204,7 @@ export function entryListHtml(v) {
     return renderEntryList({ suggested: [...entries.filter((e) => e.id === match?.id), ...suggested.filter((e) => e.id !== match?.id)], found: entries });
   }
   if (v.q.trim()) return renderEntryList({ found: searchFeedTable(entries, v.q) });
-  return renderEntryList({ suggested: suggestFeedTableEntries(feed, feed.categoryId ? categoryPath(feed.categoryId, state.master.feedCategory) : '', entries), found: entries });
+  return renderEntryList({ suggested: suggestFeedTableEntries(feed, ownCategoryPath(feed.categoryId, state.master.feedCategory), entries), found: entries });
 }
 
 /** Alle Seiten zum Futtermittel schließen: zurück zur Liste oder zum Futtermittel */

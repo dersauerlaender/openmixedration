@@ -1,8 +1,7 @@
 // Stammdaten-Ansichten: Futtermittel und Futtergruppen. Nur Darstellung; Prüfen und Speichern im Kern bzw. in main.js.
 
-import { archivedEntities, activeEntities, categoryPath } from '../core/index.js';
+import { archivedEntities, activeEntities, categoryPath, isMainCategory, mainCategoryId, ownCategoryPath, sortedCategories } from '../core/index.js';
 import { esc } from './home.js';
-import { FEED_TYPE_LABELS } from './pasture-view.js';
 import { formatPercent } from './format.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 
@@ -29,7 +28,7 @@ export function renderMasterMenu(master, withNutrients) {
       <div class="list">
         ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Kategorie, Lagerführung')}
         ${row('nutrients', 'Nährstoffe', withNutrients, 'Energie, Eiweiß und mehr je Futtermittel')}
-        ${row('categories', 'Kategorien', activeEntities(master.feedCategory).length, 'z. B. Grundfutter › Grassilage')}
+        ${row('categories', 'Kategorien', activeEntities(master.feedCategory).filter((c) => !isMainCategory(c.id)).length, 'Feste Hauptkategorien, eigene Unterkategorien')}
         ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
         ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
         ${row('storages', 'Lagerorte', activeEntities(master.storage).length, 'Silos, Ballenlager, Behälter')}
@@ -92,9 +91,8 @@ export function renderFeedForm(feed, info) {
         <label class="input"><span class="label">TS-Gehalt</span>
           <span class="with-unit"><input name="dmPercent" type="text" inputmode="decimal" value="${inputNumber(feed.dmFraction === undefined ? undefined : feed.dmFraction * 100)}" placeholder="z. B. 32,5"> %</span></label>
         <label class="input"><span class="label">Kategorie (optional)</span>
-          <select name="categoryId"><option value="">keine</option>${activeEntities(info.categories ?? {})
-            .map((c) => ({ c, path: categoryPath(c.id, info.categories ?? {}) })).sort((a, b) => a.path.localeCompare(b.path, 'de'))
-            .map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === feed.categoryId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
+          <select name="categoryId"><option value="">keine</option>${categoryOptions(info.categories ?? {}, feed.categoryId)}</select>
+          <span class="muted small help-text">Die Hauptkategorien sind fest, Unterkategorien legst du unter Stammdaten → Kategorien an. Die Hauptkategorie bestimmt auch, wie die Weide dieses Futter in der Ration ersetzt: Mineralfutter behält beim gleichmäßigen Kürzen seine Menge, Grassilage und Eiweißkraftfutter bekommen empfohlene Werte.</span></label>
         <label class="check"><input name="stockTracked" type="checkbox" ${feed.stockTracked === false ? '' : 'checked'}> Lagerführung (Bestand aus Chargen)</label>
         <label class="check"><input name="homeGrown" type="checkbox" ${feed.homeGrown ? 'checked' : ''}> Selbst erzeugt (zählt nicht in „IOFC Zukauf“)</label>
         <label class="input"><span class="label">Verbrauch ohne Futteraufnahme</span>
@@ -107,16 +105,13 @@ export function renderFeedForm(feed, info) {
         <label class="input if-consumption"><span class="label">Startschätzung (optional)</span>
           <span class="with-unit"><input name="consumptionPerDay" type="text" inputmode="decimal" value="${inputNumber(/** @type {any} */ (feed).consumption?.perDayFmKg)}" placeholder="–" style="max-width:100px"> kg FM je Tag</span></label>
         ${moreFields(`
-        <label class="input"><span class="label">Futterart (für die Weide)</span>
-          <select name="feedType"><option value="">keine Angabe</option>${Object.entries(FEED_TYPE_LABELS).map(([k, l]) => `<option value="${k}" ${k === /** @type {any} */ (feed).feedType ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          <span class="muted small help-text">Bestimmt, wie die Weide dieses Futter in der Ration ersetzt: Mineralfutter behält beim gleichmäßigen Kürzen seine Menge, Grassilage und Eiweißkraftfutter bekommen empfohlene Werte.</span></label>
         <label class="input"><span class="label">Reichweite zusammen mit</span>
           <input name="rangeGroup" type="text" list="range-groups" value="${esc(/** @type {any} */ (feed).rangeGroup ?? '')}" placeholder="z. B. Ballen 4./5. Schnitt" autocomplete="off">
           <datalist id="range-groups">${(info.rangeGroups ?? []).map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
           <span class="muted small help-text">Futtermittel mit demselben Namen hier werden im Lager als eine Reichweite gezeigt, weil sie sich gegenseitig ersetzen. Bestand und Verbrauch werden addiert.</span></label>
         <label class="input"><span class="label">An TS-Messung erinnern</span>
           <span class="with-unit">alle <input name="dmIntervalDays" type="text" inputmode="numeric" value="${/** @type {any} */ (feed).dmIntervalDays ?? ''}" placeholder="–" style="max-width:80px"> Tage</span></label>
-        `, { key: 'feed', open: !!(/** @type {any} */ (feed).feedType || /** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
+        `, { key: 'feed', open: !!(/** @type {any} */ (feed).rangeGroup || /** @type {any} */ (feed).dmIntervalDays) })}
       </form>
       ${info.isNew ? '' : '<p class="muted small help-text">Ein neuer TS-Gehalt gilt für künftige Fütterungen. Gespeicherte Fütterungen behalten den Wert, mit dem sie gerechnet wurden.</p>'}
       ${actionBar({ ok: 'Speichern', okAction: 'save-feed', cancel: 'Abbrechen' })}
@@ -176,36 +171,64 @@ export function renderGroupForm(group, info) {
 
 // ---------- Kategorien ----------
 
-/** @param {MasterData} master */
-export function renderCategoryList(master) {
-  const cats = activeEntities(master.feedCategory);
-  const depth = (c) => { let d = 0; for (let p = c.parentId; p && master.feedCategory[p] && d < 10; p = master.feedCategory[p].parentId) d++; return d; };
+/**
+ * Auswahl einer Kategorie: je Hauptkategorie gruppiert, ältere ohne Hauptkategorie am Ende. Eine gewählte archivierte bleibt sichtbar.
+ * @param {Record<string, any>} categories @param {string|undefined} selected @param {string} [exceptId] diese Kategorie nicht anbieten
+ */
+export function categoryOptions(categories, selected, exceptId) {
+  const rows = sortedCategories(categories).filter((r) => r.category.id !== exceptId);
+  const option = (/** @type {string} */ id, /** @type {string} */ label) => `<option value="${esc(id)}" ${id === selected ? 'selected' : ''}>${esc(label)}</option>`;
+  const mains = rows.filter((r) => r.category.id === r.mainId).map(({ category }) => {
+    const subs = rows.filter((r) => r.mainId === category.id && r.category.id !== category.id).map((r) => option(r.category.id, ownCategoryPath(r.category.id, categories)));
+    return subs.length ? `<optgroup label="${esc(category.name)}">${option(category.id, category.name)}${subs.join('')}</optgroup>` : option(category.id, category.name);
+  }).join('');
+  const open = rows.filter((r) => !r.mainId).map((r) => option(r.category.id, r.path));
+  const archived = selected && categories[selected]?.archived ? option(selected, `${categories[selected].name} (archiviert)`) : '';
+  return mains + (open.length ? `<optgroup label="Noch ohne Hauptkategorie">${open.join('')}</optgroup>` : '') + archived;
+}
+
+/** Bisherige Kategorien ohne Hauptkategorie mit Vorschlag @param {ReturnType<typeof import('../core/index.js').categorySuggestions>} suggestions @param {MasterData} master */
+function renderCategoryAssign(suggestions, master) {
+  if (!suggestions.length) return '';
+  const target = (/** @type {typeof suggestions[number]} */ s) => (s.action === 'assign' ? `→ ${master.feedCategory[mainCategoryId(s.feedType ?? '')]?.name}` : s.action === 'drop' ? 'entfällt, kommt ins Archiv' : 'bitte antippen und selbst zuordnen');
+  return `<section class="card">
+      <h2>Kategorien zuordnen</h2>
+      <p>Die Hauptkategorien sind jetzt fest. Deine bisherigen Kategorien brauchen noch einen Platz darunter. Bis dahin gelten sie weiter.</p>
+      <div class="list">${suggestions.map((s) => `<button class="list-row" data-action="edit-category" data-id="${esc(s.category.id)}">
+        <span>${esc(s.category.name)}<br><span class="muted small">${esc(target(s))}</span></span><span class="num">›</span></button>`).join('')}</div>
+      ${suggestions.some((s) => s.action !== 'none') ? '<button class="primary big" data-action="assign-categories">Vorschläge übernehmen</button>' : ''}
+    </section>`;
+}
+
+/** @param {MasterData} master @param {ReturnType<typeof import('../core/index.js').categorySuggestions>} [suggestions] */
+export function renderCategoryList(master, suggestions = []) {
   const within = (cid, id) => { for (let c = cid, i = 0; c && i < 10; c = master.feedCategory[c]?.parentId, i++) if (c === id) return true; return false; };
-  const sorted = cats.map((c) => ({ c, path: categoryPath(c.id, master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
-  // Mit allen Unterkategorien: Grundfutter zählt auch Grassilage und Maissilage
-  const count = (id) => activeEntities(master.feed).filter((f) => within(f.categoryId, id)).length;
-  return `
+  // Mit allen Unterkategorien
+  const count = (id) => `${activeEntities(master.feed).filter((f) => within(f.categoryId, id)).length} Futtermittel`;
+  const row = ({ category: c, depth }) => (isMainCategory(c.id)
+    ? `<div class="list-row"><span><strong>${esc(c.name)}</strong><br><span class="muted small">${count(c.id)}</span></span>
+        <button class="secondary" data-action="new-category" data-parent="${esc(c.id)}" aria-label="Neue Unterkategorie in ${esc(c.name)}">＋</button></div>`
+    : `<button class="list-row" data-action="edit-category" data-id="${esc(c.id)}" style="padding-left:${depth * 18}px">
+        <span>└ ${esc(c.name)}</span><span class="num muted small">${count(c.id)}</span></button>`);
+  return `${renderCategoryAssign(suggestions, master)}
     <section class="card">
       <h2>Kategorien</h2>
-      ${newButton('new-category', 'Neue Kategorie')}
-      <div class="list">${sorted.length ? sorted.map(({ c }) => `<button class="list-row" data-action="edit-category" data-id="${esc(c.id)}" style="padding-left:${depth(c) * 18}px">
-        <span>${depth(c) ? '└ ' : ''}${esc(c.name)}</span><span class="num muted small">${count(c.id)} Futtermittel</span></button>`).join('') : '<p class="muted">Noch keine Kategorien.</p>'}</div>
-      <p class="muted small help-text">Kategorien fassen Futtermittel zusammen, z. B. Grundfutter › Grassilage mit „3. Schnitt“ und „Ballensilage“. In einer Ration kann dann eine Kategorie-Position stehen: ein TM-Ziel, das frei aus mehreren Futtermitteln geladen wird.</p>
+      ${newButton('new-category', 'Neue Unterkategorie')}
+      <div class="list">${sortedCategories(master.feedCategory).filter((r) => r.mainId).map(row).join('')}</div>
+      <p class="muted small help-text">Die Hauptkategorien sind fest. Darunter fasst du Futtermittel zusammen, z. B. Grassilage, Grünfutter › Ballensilage. In einer Ration kann dann eine Kategorie-Position stehen: ein TM-Ziel, das frei aus mehreren Futtermitteln geladen wird.</p>
     </section>`;
 }
 
 /** @param {any} draft @param {{isNew:boolean, problems:string[], master: MasterData}} info */
 export function renderCategoryForm(draft, info) {
-  const others = activeEntities(info.master.feedCategory).filter((c) => c.id !== draft.id)
-    .map((c) => ({ c, path: categoryPath(c.id, info.master.feedCategory) })).sort((a, b) => a.path.localeCompare(b.path, 'de'));
   return `
     <section class="card">
-      <h2>${info.isNew ? 'Neue Kategorie' : esc(draft.name ?? '')}</h2>
+      <h2>${info.isNew ? 'Neue Unterkategorie' : esc(draft.name ?? '')}</h2>
       ${problemList(info.problems)}
       <div class="form">
-        <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Grassilage"></label>
-        <label class="input"><span class="label">Gehört zu (optional)</span>
-          <select data-bind="parentId"><option value="">keine (oberste Ebene)</option>${others.map(({ c, path }) => `<option value="${esc(c.id)}" ${c.id === draft.parentId ? 'selected' : ''}>${esc(path)}</option>`).join('')}</select></label>
+        <label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name ?? '')}" placeholder="z. B. Ballensilage"></label>
+        <label class="input"><span class="label">Gehört zu</span>
+          <select data-bind="parentId"><option value="">Hauptkategorie wählen …</option>${categoryOptions(info.master.feedCategory, draft.parentId, draft.id)}</select></label>
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-category', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : archiveButton('archive-category', draft.archived)}

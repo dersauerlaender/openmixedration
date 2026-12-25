@@ -1,9 +1,9 @@
 // Futtermittelkategorien speichern und archivieren (Stammdaten-Änderungen).
 
-import { validateFeedCategory } from '../core/index.js';
+import { categorySuggestions, mainCategoryId, validateFeedCategory } from '../core/index.js';
 import { uuidv7 } from './ids.js';
-import { commitMasterData } from './masterdata-actions.js';
-import { state, update, masterAtOpen } from './runtime.js';
+import { commitMasterData, saveMasterData } from './masterdata-actions.js';
+import { state, update, masterAtOpen, reloadEvents, todayLocal } from './runtime.js';
 
 export async function saveCategory() {
   const v = state.view;
@@ -21,4 +21,18 @@ export async function archiveCategory(archived) {
   if (v?.kind !== 'category' || !v.id) return;
   const before = state.master.feedCategory[v.id];
   await commitMasterData('feedCategory', before, { ...before, archived: archived || undefined }, { kind: 'categories' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+}
+
+/** Vorschläge für Kategorien ohne Hauptkategorie übernehmen */
+export async function applyCategorySuggestions() {
+  try {
+    for (const { category, action, feedType } of categorySuggestions(state.master, todayLocal())) {
+      if (action === 'assign') await saveMasterData('feedCategory', category, { ...category, parentId: mainCategoryId(feedType ?? '') });
+      if (action === 'drop') await saveMasterData('feedCategory', category, { ...category, archived: true });
+    }
+    await reloadEvents();
+    update(() => { state.message = 'Kategorien zugeordnet.'; });
+  } catch (err) {
+    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+  }
 }

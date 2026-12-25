@@ -1,12 +1,12 @@
 // Weide: Angaben je Gruppe, Wirkung auf die Mischration und Hinweis vor dem Beladen. Nur Darstellung; rechnet der Kern (pasture.js).
 
-import { pastureFactorSum, itemFeedType } from '../core/index.js';
+import { MAIN_CATEGORIES, pastureFactorSum, itemFeedType } from '../core/index.js';
 import { actionBar, pageActions } from './form.js';
 import { formatPercent } from './format.js';
 import { esc } from './home.js';
 
 export const QUALITY_LABELS = { low: 'wenig', medium: 'mittel', high: 'viel' };
-export const FEED_TYPE_LABELS = { grass: 'Grassilage, Grünfutter', protein: 'Eiweißkraftfutter', energy: 'Energie- oder Ausgleichskraftfutter', maize: 'Maissilage, Pressschnitzel', straw: 'Heu, Stroh', mineral: 'Mineralfutter, Zusatz' };
+const FEED_TYPE_LABELS = /** @type {Record<string, string>} */ (Object.fromEntries(MAIN_CATEGORIES.map((m) => [m.feedType, m.name])));
 const EFFECT_LABELS = { off: 'gar nicht', even: 'gleichmäßig kürzen', feeds: 'je Futtermittel kürzen', between: 'zwischen zwei Rationen' };
 
 const num = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
@@ -38,16 +38,16 @@ export function renderPastureEffect(draft, master) {
     off: () => '<p class="muted small">Die Mischung bleibt, wie sie ist. Die Weide steht nur in der Auswertung.</p>',
     even: () => `<label class="input"><span class="label">1 kg TM Weide ersetzt</span>
           <span class="with-unit"><input data-bind="pastureEffect.perKg" data-type="number" type="text" inputmode="decimal" value="${num(e.perKg ?? 1)}"> kg TM Mischung</span></label>
-        <p class="muted small">Die Verhältnisse bleiben gleich. ${items.some((/** @type {any} */ i) => type(i) === 'mineral') ? 'Mineralfutter behält seine Menge.' : 'Mineralfutter soll seine Menge behalten? Dann unter Stammdaten beim Futtermittel die Futterart „Mineralfutter“ wählen, sonst wird es mitgekürzt.'}</p>`,
+        <p class="muted small">Die Verhältnisse bleiben gleich. ${items.some((/** @type {any} */ i) => type(i) === 'mineral') ? 'Mineralfutter behält seine Menge.' : 'Mineralfutter soll seine Menge behalten? Dann unter Stammdaten beim Futtermittel die Kategorie „Mineralfutter, Zusatz“ wählen, sonst wird es mitgekürzt.'}</p>`,
     feeds: () => {
       const sum = pastureFactorSum({ ...draft, items });
       const unknown = items.filter((/** @type {any} */ i) => !type(i)).map(name);
       return `<span class="label">1 kg TM Weide ersetzt so viel kg TM</span>
-        ${items.map((/** @type {any} */ i) => `<label class="factor-row"><span>${esc(name(i))}${type(i) ? `<small>${esc(FEED_TYPE_LABELS[/** @type {keyof typeof FEED_TYPE_LABELS} */ (type(i))])}</small>` : ''}</span>
+        ${items.map((/** @type {any} */ i) => `<label class="factor-row"><span>${esc(name(i))}${type(i) ? `<small>${esc(FEED_TYPE_LABELS[type(i) ?? ''])}</small>` : ''}</span>
           <input data-bind="pastureEffect.factors.${esc(i.id)}" data-type="number" data-rerender type="text" inputmode="decimal" value="${num(e.factors?.[i.id])}" placeholder="0"></label>`).join('')}
         <p><strong>Zusammen ${n2(Number.isFinite(sum) ? sum : 0)} kg TM</strong> je kg TM Weide</p>
         <button class="secondary" data-action="pasture-suggest">Empfohlene Werte eintragen</button>
-        ${unknown.length ? `<p class="muted small">Ohne Futterart, deshalb ohne Empfehlung: ${esc(unknown.join(', '))}. Die Art wählst du unter Stammdaten beim Futtermittel.</p>` : ''}
+        ${unknown.length ? `<p class="muted small">Ohne Hauptkategorie, deshalb ohne Empfehlung: ${esc(unknown.join(', '))}. Die Kategorie wählst du unter Stammdaten beim Futtermittel.</p>` : ''}
         <p class="muted small help-text">Empfohlen sind 0,8 für Grassilage und 0,2 für Eiweißkraftfutter, alles andere 0. Mehrere Futtermittel einer Art teilen sich den Wert. Weidegras enthält mehr Eiweiß als Grassilage, deshalb wird vor allem Eiweißkraftfutter überflüssig. Die Werte sind so gewählt, dass Energie und nutzbares Eiweiß ungefähr gleich bleiben; ein Versuch hat sie so nicht gemessen. Prüfe sie am Milchharnstoff, an der Milchmenge und an den Futterresten.</p>`;
     },
     between: () => `<label class="input"><span class="label">Volle Weide heißt</span>
