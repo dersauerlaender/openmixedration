@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.131.1', date: '2026-12-25', items: [
+    'Neue Hauptkategorie „Sonstiges“ für alles, was in keine andere passt, z. B. Lockfutter, Milchaustauscher oder Futterreste.',
+  ] },
   { version: '0.131.0', date: '2026-12-25', items: [
     'Futterart und Kategorie sind jetzt eins. Die bisherigen Futterarten sind feste Hauptkategorien, z. B. „Grassilage, Grünfutter“ oder „Eiweißkraftfutter“. Darunter legst du eigene Unterkategorien an.',
     'Beim Futtermittel wählst du nur noch die Kategorie. Daraus weiß die App auch, wie die Weide das Futter in der Ration ersetzt.',

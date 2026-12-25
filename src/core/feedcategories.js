@@ -13,6 +13,7 @@ export const MAIN_CATEGORIES = /** @type {const} */ ([
   { feedType: 'protein', name: 'Eiweißkraftfutter' },
   { feedType: 'energy', name: 'Energie- oder Ausgleichskraftfutter' },
   { feedType: 'mineral', name: 'Mineralfutter, Zusatz' },
+  { feedType: 'other', name: 'Sonstiges' },
 ]);
 
 /** Kennung der Hauptkategorie einer Futterart @param {string} feedType */
@@ -76,7 +77,7 @@ export function sortedCategories(categories) {
 
 /** Übliche Namen von Kategorien, nur für den Vorschlag */
 const NAME_HINTS = /** @type {[string, RegExp][]} */ ([['grass', /gras|grün|schnitt|luzerne|klee/], ['maize', /maissil|schnitzel|^mais$/], ['straw', /\bheu\b|stroh/], ['protein', /eiwei|raps|soja/],
-  ['energy', /energie|ausgleich|getreide/], ['mineral', /mineral|salz|zusatz/]]);
+  ['energy', /energie|ausgleich|getreide/], ['mineral', /mineral|salz|zusatz/], ['other', /sonstig|lockfutter|austauscher/]]);
 
 /** @param {string} name */
 function typeFromName(name) {

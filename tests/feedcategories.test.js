@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { categoryFeedType, categorySuggestions, feedsInCategory, feedTypeForCategory, itemFeedType, MAIN_CATEGORIES, mainCategories, mainCategoryId, masterDataChange, ownCategoryPath, projectMasterData, sortedCategories, validateFeedCategory } from '../src/core/index.js';
+import { categoryFeedType, categorySuggestions, feedsInCategory, feedTypeForCategory, itemFeedType, MAIN_CATEGORIES, mainCategories, mainCategoryId, masterDataChange, ownCategoryPath, projectMasterData, sortedCategories, suggestedPastureFactors, validateFeed, validateFeedCategory } from '../src/core/index.js';
 
 let n = 0;
 const change = (entity, before, after) => /** @type {any} */ ({ id: String(++n).padStart(4, '0'), type: 'masterdata.changed', recordedAt: String(n).padStart(4, '0'), payload: masterDataChange({ entity, before, after }) });
@@ -12,9 +12,9 @@ const TODAY = '2026-12-25';
 test('Hauptkategorien sind immer da, in fester Reihenfolge und nicht änderbar', () => {
   const data = project(category('main-grass', 'Umbenannt'), category('b', 'Ballen', 'main-grass'), category('a', 'Alt'));
   assert.equal(data.feedCategory['main-grass'].name, 'Grassilage, Grünfutter');
-  assert.deepEqual(sortedCategories(data.feedCategory).map((r) => r.category.id), ['main-grass', 'b', 'main-maize', 'main-straw', 'main-protein', 'main-energy', 'main-mineral', 'a']);
+  assert.deepEqual(sortedCategories(data.feedCategory).map((r) => r.category.id), ['main-grass', 'b', 'main-maize', 'main-straw', 'main-protein', 'main-energy', 'main-mineral', 'main-other', 'a']);
   assert.match(validateFeedCategory({ id: 'main-grass', name: 'X' }, data.feedCategory).join(), /fest/);
-  assert.equal(MAIN_CATEGORIES.length, 6);
+  assert.equal(MAIN_CATEGORIES.length, 7);
 });
 
 test('Eigene Kategorien brauchen eine Hauptkategorie, auch über eine andere Unterkategorie', () => {
@@ -52,6 +52,13 @@ test('Speichern: Kategorie wechseln oder entfernen gilt auch nach abgeleiteter Z
   assert.deepEqual([save(undefined).categoryId, save(undefined).feedType], [undefined, undefined]);
   assert.equal(masterDataChange({ entity: 'feed', before, after: { ...before, feedType: feedTypeForCategory('main-grass', 'grass', cats) } }), null, 'ohne Änderung kein Ereignis');
   assert.equal(feedTypeForCategory('grund', 'grass', { ...cats, grund: { id: 'grund', name: 'Grundfutter' } }), 'grass');
+});
+
+test('Sonstiges: gültige Hauptkategorie, bei der Weide Vorschlag 0 und nicht als fehlend gemeldet', () => {
+  const { feed } = project(['feed', { id: 'lock', name: 'Lockfutter', dmFraction: 0.88, categoryId: 'main-other' }]);
+  assert.deepEqual(validateFeed(feed.lock, feed), []);
+  const ration = { items: [{ kind: 'feed', id: 'i', feedId: 'lock', amount: { value: 1, basis: 'dm', per: 'animal' } }] };
+  assert.deepEqual(suggestedPastureFactors(ration, feed), { factors: { i: 0 }, unknown: [] });
 });
 
 test('Pfad ohne Hauptkategorie', () => {

@@ -67,7 +67,7 @@ Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgele
 Mindest- und Höchstmengen möglich. Beim Speichern gilt: Summe der Mindestmengen ≤ Ziel ≤ Summe der Höchstmengen.
 
 **Kategorien** (Stand 25.12.2026): Die Hauptkategorien sind fest: Grassilage, Grünfutter · Maissilage, Pressschnitzel · Heu, Stroh ·
-Eiweißkraftfutter · Energie- oder Ausgleichskraftfutter · Mineralfutter, Zusatz. Der Betrieb legt darunter eigene Unterkategorien an, auch
+Eiweißkraftfutter · Energie- oder Ausgleichskraftfutter · Mineralfutter, Zusatz · Sonstiges (z. B. Lockfutter, Milchaustauscher, Futterreste). Der Betrieb legt darunter eigene Unterkategorien an, auch
 mehrstufig. Ein Futtermittel gehört zu einer Haupt- oder Unterkategorie oder zu keiner. Die Hauptkategorie ist zugleich die Futterart für die
 Wirkung der Weide, eine eigene Angabe dafür gibt es nicht mehr.
 - Ältere Stände: Futtermittel nur mit Futterart gehören direkt zur passenden Hauptkategorie. Eigene Kategorien ohne Hauptkategorie gelten weiter,
