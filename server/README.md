@@ -42,6 +42,7 @@ Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.
 | `hello` | `farmId`, `deviceId`, `nonce` | `proof` (HMAC, weist den Server gegenüber dem Gerät aus) |
 | `leave` | Zugang | `ok` |
 | `delete` | Zugang, `joinKey` | `ok` |
+| `renew` | Zugang, `joinKey`, `after` (letzte geholte Nummer), `next` (`farmId`, `joinKey`, `deviceKey`) | `logId` des neuen Bestands; der alte ist weg |
 
 Zugang = `farmId`, `deviceId`, `deviceKey`. Den Geräteschlüssel (32 Bytes, hex) erzeugt das Gerät selbst; gespeichert wird nur sein Hash.
 Tests: `tests/relay-server.test.js` (mit SQLite; andere Datenbank über `OMR_TEST_DSN`).

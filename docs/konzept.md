@@ -975,10 +975,15 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
   einrichten“ und als QR-Code für das erste Gerät. Den QR-Code zum Verbinden weiterer Geräte (Adresse und Betriebscode) zeigt nur die App, auf
   Tippen und eine Minute lang; er ist kein Link, damit der Betriebscode nicht in den Browserverlauf gerät. Gescannte Angaben bestätigt der Nutzer.
   Das Kamerabild bleibt auf dem Gerät.
+- **Gerät verloren** (Stand 25.12.2026): „Neuer Betriebscode“ holt zuerst alles vom Server und ersetzt dann dort den Betrieb. Alle anderen Zugänge und die
+  alten Pakete sind weg, das Gerät schickt seinen Bestand mit dem neuen Schlüssel neu. Die übrigen Geräte melden „neuer Betriebscode“ und werden damit
+  neu verbunden; ihre offenen Einträge gehen dann mit. Der alte Code legt auch keinen neuen Betrieb mehr an. Was auf dem verlorenen Gerät gespeichert
+  ist, bleibt dort lesbar.
+- **Daten auf dem Server löschen:** eigener Knopf mit Rückfrage, beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.
 - Den Server für einen Windows-PC lädt man in der App herunter (ZIP, bei jeder Veröffentlichung aus `server/` gepackt).
 - **Wann:** beim Start, beim Zurückkehren, 3 Sekunden nach jeder Änderung, sonst jede Minute, solange die App sichtbar ist. Steht der Cursor
   in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.
-- **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch
+- **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, neuem Betriebscode, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch
   oder über 24 Stunden ohne Abgleich mit offenen Einträgen. Beim Beladen keiner.
 - **Server suchen:** Antwortet ein Server im eigenen Netz zweimal nicht, sucht die App ihn, höchstens einmal pro Stunde, nicht beim Beladen und
   nicht über Mobilfunk, sonst per Knopf: zuerst über den Namen des PCs und seine letzten Adressen, dann im selben Adressbereich (/24). Er muss

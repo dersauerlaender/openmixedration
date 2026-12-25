@@ -18,7 +18,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
 const freePort = () => new Promise((resolve) => { const s = createServer(); s.listen(0, () => { const { port } = /** @type {any} */ (s.address()); s.close(() => resolve(port)); }); });
 const INVITE = 'einladung-0123456789';
 
-test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden, Änderungen kommen an, Server aus und wieder an, beenden', { skip, timeout: 180_000 }, async () => {
+test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden, Änderungen kommen an, Server aus und wieder an, neuer Betriebscode, löschen, beenden', { skip, timeout: 240_000 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omr-relay-ui-'));
   const [port, relayPort] = [await freePort(), await freePort()];
   const app = `http://localhost:${port}/`;
@@ -133,13 +133,76 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     const events = await a.evaluate("import('/src/app/runtime.js').then(({ state }) => JSON.stringify(state.events))");
     for (const s of secrets) assert.ok(!events.includes(s));
 
-    // Beenden: Daten bleiben, nichts wird mehr übertragen
+    // Gerät verloren: Am ersten Gerät entsteht ein neuer Code, das zweite verliert den Zugang und kommt mit dem neuen Code wieder dazu
     await b.click('[data-action=open-settings]');
+    await setAnimals(b, 44);
+    for (let i = 0; i < 60 && await pending(b); i++) await sleep(200);
+    await a.click('.card details summary', 'Gerät verloren');
+    await a.click('[data-action=relay-renew]');
+    await a.click('[data-dialog=ok]');
+    await a.waitFor(`document.querySelector('.farm-code') && document.body.innerText.includes('der alte gilt nicht mehr') && document.querySelector('.message')?.innerText.includes('gesendet')`, 'neuer Betriebscode', 20_000);
+    assert.equal(await animals(a), 44, 'vor dem Wechsel alles geholt');
+    const newCode = await a.evaluate("[...document.querySelectorAll('.farm-code span')].map((e) => e.innerText).join('-')");
+    assert.notEqual(newCode, code);
+    for (let i = 0; i < 60 && await pending(a); i++) await sleep(200);
+    assert.equal(await pending(a), 0);
+    await setAnimals(b, 45);
+    await b.evaluate("import('/src/app/relay-actions.js').then((m) => m.runRelay(true))");
+    await b.waitFor("document.querySelector('.card .relay-notice')?.innerText.includes('neuen Betriebscode')", 'Hinweis am zweiten Gerät');
+    assert.equal(await b.evaluate("document.querySelectorAll('[data-action=relay-sync]').length"), 0);
+    await b.click('.card [data-action=relay-setup][data-mode=join]');
+    await type(b, 'code', code);
+    await b.click('[data-action=relay-connect]');
+    await b.click('[data-dialog=ok]');
+    await b.waitFor("document.querySelector('.message')?.innerText.includes('gilt nicht mehr')", 'alter Code abgelehnt');
+    await type(b, 'code', newCode);
+    await b.click('[data-action=relay-connect]');
+    await b.click('[data-dialog=ok]');
+    await b.waitFor("document.querySelector('.message')?.innerText.includes('1 gesendet')", 'mit neuem Code verbunden');
+    await a.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+    for (let i = 0; i < 60 && await animals(a) !== 45; i++) await sleep(200);
+    assert.equal(await animals(a), 45);
+    assert.equal(await count(a), await count(b));
+
+    // Antwort des Servers verloren: Der neue Code ist trotzdem nicht weg
+    await a.evaluate(`(() => { const real = window.fetch; window.fetch = async (url, o) => { const r = await real(url, o); if (String(o?.body).includes('"renew"')) { window.fetch = async (u, x) => { if (String(x?.body).includes('"join"')) { window.fetch = real; } throw new TypeError('weg'); }; throw new TypeError('weg'); } return r; }; })()`);
+    const secretOf = (/** @type {any} */ p) => p.evaluate("import('/src/app/relay-actions.js').then(({ relay }) => relay.config?.secret ?? '')");
+    const secretBefore = await secretOf(a);
+    await a.click('[data-action=back]');
+    await a.click('.card details summary', 'Gerät verloren');
+    await a.click('[data-action=relay-renew]');
+    await a.click('[data-dialog=ok]');
+    await a.waitFor("document.querySelector('.message')?.innerText.includes('Kein neuer Betriebscode')", 'Antwort verloren', 20_000);
+    await a.goto(app);
+    for (let i = 0; i < 60 && ['', secretBefore].includes(await secretOf(a)); i++) await sleep(200);
+    assert.ok(!['', secretBefore].includes(await secretOf(a)), 'neuer Code übernommen');
+    for (let i = 0; i < 60 && await pending(a); i++) await sleep(200);
+    assert.equal(await pending(a), 0);
+    // Das zweite Gerät hat es vielleicht schon von selbst gemerkt
+    await b.evaluate("import('/src/app/relay-actions.js').then((m) => m.runRelay(true))");
+    await b.click('.card [data-action=relay-setup][data-mode=join]');
+    await type(b, 'code', await a.evaluate("import('/src/app/relay-actions.js').then((m) => m.farmCode())"));
+    await b.click('[data-action=relay-connect]');
+    await b.click('[data-dialog=ok]');
+    await b.waitFor("document.querySelector('.message')?.innerText.includes('Abgleich fertig')", 'noch einmal verbunden');
+
+    // Daten auf dem Server löschen: Abgleich endet, die Daten bleiben auf beiden Geräten
+    await a.click('[data-action=open-settings]');
+    await a.click('.card details summary', 'Gerät verloren');
+    await a.click('[data-action=relay-delete]');
+    await a.click('[data-dialog=ok]');
+    await a.waitFor("document.querySelector('.message')?.innerText.includes('Auf dem Server gelöscht')", 'gelöscht');
+    assert.equal(await animals(a), 45);
+    await b.evaluate("import('/src/app/relay-actions.js').then((m) => m.runRelay(true))");
+    await b.waitFor("document.querySelector('.card .relay-notice')?.innerText.includes('kennt deinen Betrieb nicht mehr')", 'zweites Gerät merkt es');
+    assert.equal(await animals(b), 45);
+
+    // Beenden: Daten bleiben, nichts wird mehr übertragen
     await b.click('[data-action=relay-disconnect]');
     await b.click('[data-dialog=ok]');
     await b.waitFor("document.querySelector('.message')?.innerText.includes('beendet')", 'beendet');
     assert.equal(await b.evaluate("document.querySelectorAll('[data-action=relay-setup]').length"), 2);
-    assert.equal(await animals(b), 43);
+    assert.equal(await animals(b), 45);
     assert.ok(await text(b));
     assert.deepEqual([...(a.errors ?? []), ...(b.errors ?? [])].filter((/** @type {any} */ e) => !/ERR_CONNECTION|Failed to load/.test(String(e))), []);
   } finally {

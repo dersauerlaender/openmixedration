@@ -14,6 +14,8 @@ const TEXTS = {
   badInvite: 'Der Einladungscode stimmt nicht.',
   unknownFarm: 'Zu diesem Betriebscode gibt es auf dem Server keinen Betrieb.',
   notConnected: 'Der Server kennt dieses Gerät nicht mehr.',
+  farmRenewed: 'Dieser Betriebscode gilt nicht mehr. Bitte dieses Gerät mit dem neuen verbinden.',
+  notCurrent: 'Gerade sind neue Einträge angekommen. Bitte noch einmal versuchen.',
   tooManyDevices: 'Für diesen Betrieb sind schon zu viele Geräte verbunden.',
   full: 'Der Server nimmt keine weiteren Betriebe auf.',
   farmFull: 'Der Speicherplatz auf dem Server ist voll.',

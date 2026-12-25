@@ -180,11 +180,12 @@ const STALE_MS = 86_400_000;
 
 /**
  * Worauf die Startseite beim Abgleich hinweisen soll, das Wichtigste zuerst. null = nichts.
- * @param {{now: string, connectedAt: string, lastOkAt?: string, pending: number, needsPermission?: boolean, unknownFarm?: boolean, newerFormat?: boolean, clockDriftMs?: number|null}} s
- * @returns {'permission'|'unknownFarm'|'newerFormat'|'clock'|'stale'|null}
+ * @param {{now: string, connectedAt: string, lastOkAt?: string, pending: number, needsPermission?: boolean, farmRenewed?: boolean, unknownFarm?: boolean, newerFormat?: boolean, clockDriftMs?: number|null}} s
+ * @returns {'permission'|'farmRenewed'|'unknownFarm'|'newerFormat'|'clock'|'stale'|null}
  */
 export function relayNotice(s) {
   if (s.needsPermission) return 'permission';
+  if (s.farmRenewed) return 'farmRenewed';
   if (s.unknownFarm) return 'unknownFarm';
   if (s.newerFormat) return 'newerFormat';
   if (Math.abs(s.clockDriftMs ?? 0) >= CLOCK_WARN_MS) return 'clock';

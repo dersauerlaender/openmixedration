@@ -8,7 +8,7 @@
 
 declare(strict_types=1);
 
-const API_VERSION = 2;
+const API_VERSION = 3;
 const MAX_PACKET_CHARS = 1000000;
 const PAGE_CHARS = 1000000;
 const PAGE_PACKETS = 200;
@@ -33,7 +33,8 @@ function openDatabase(array $config): PDO {
   $sqlite = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
   if ($sqlite) $db->exec('PRAGMA busy_timeout = 10000');
   try {
-    $db->query('SELECT 1 FROM omr_packets LIMIT 1')->fetchAll();
+    // Zuletzt dazugekommene Tabelle: Fehlt sie, ist die Datenbank neu oder von einer älteren Fassung
+    $db->query('SELECT 1 FROM omr_renewed LIMIT 1')->fetchAll();
   } catch (PDOException) {
     if ($sqlite) $db->exec('PRAGMA journal_mode = WAL');
     // Kennungen sind Groß/klein-genau; Textspalten deshalb binär vergleichen
@@ -41,6 +42,7 @@ function openDatabase(array $config): PDO {
     $db->exec("CREATE TABLE IF NOT EXISTS omr_farms (id {$text}(32) PRIMARY KEY, join_hash {$text}(64) NOT NULL, log_id {$text}(32) NOT NULL, last_seq BIGINT NOT NULL, bytes BIGINT NOT NULL, day {$text}(10) NOT NULL, day_packets BIGINT NOT NULL, created_at {$text}(24) NOT NULL){$end}");
     $db->exec("CREATE TABLE IF NOT EXISTS omr_devices (farm_id {$text}(32) NOT NULL, id {$text}(64) NOT NULL, key_hash {$text}(64) NOT NULL, is_owner SMALLINT NOT NULL, created_at {$text}(24) NOT NULL, PRIMARY KEY (farm_id, id)){$end}");
     $db->exec("CREATE TABLE IF NOT EXISTS omr_packets (farm_id {$text}(32) NOT NULL, seq BIGINT NOT NULL, id {$text}(64) NOT NULL, v INTEGER NOT NULL, size BIGINT NOT NULL, data {$big} NOT NULL, PRIMARY KEY (farm_id, seq), UNIQUE (farm_id, id)){$end}");
+    $db->exec("CREATE TABLE IF NOT EXISTS omr_renewed (id {$text}(32) PRIMARY KEY, join_hash {$text}(64) NOT NULL, created_at {$text}(24) NOT NULL){$end}");
   }
   return $db;
 }
@@ -104,6 +106,10 @@ function authorize(PDO $db, array $in): array {
 function authorizeJoin(PDO $db, array $in): array {
   $farm = row($db, 'SELECT * FROM omr_farms WHERE id = ?', [field($in, 'farmId', HEX32)]);
   $key = field($in, 'joinKey', HEX64);
+  if ($farm === null) {
+    $old = row($db, 'SELECT join_hash FROM omr_renewed WHERE id = ?', [$in['farmId']]);
+    if ($old !== null && hash_equals($old['join_hash'], hash('sha256', $key))) throw new RelayError(410, 'farmRenewed', 'Dieser Betriebscode gilt nicht mehr.');
+  }
   if ($farm === null || !hash_equals($farm['join_hash'], hash('sha256', $key))) throw new RelayError(404, 'unknownFarm', 'Zu diesem Betriebscode gibt es hier keinen Betrieb.');
   return $farm;
 }
@@ -129,12 +135,42 @@ function createFarm(PDO $db, array $in, array $config): array {
   $joinHash = hash('sha256', field($in, 'joinKey', HEX64));
   field($in, 'deviceId', ID);
   field($in, 'deviceKey', HEX64);
-  if (row($db, 'SELECT id FROM omr_farms WHERE id = ?', [$farmId]) !== null) return joinFarm($db, $in, $config);
+  // Vorhanden: nur verbinden. Durch einen neuen Betriebscode abgelöst: joinFarm meldet das
+  if (row($db, 'SELECT id FROM omr_farms WHERE id = ?', [$farmId]) !== null || row($db, 'SELECT id FROM omr_renewed WHERE id = ?', [$farmId]) !== null) return joinFarm($db, $in, $config);
   if ((int)row($db, 'SELECT COUNT(*) AS n FROM omr_farms', [])['n'] >= $config['maxFarms']) throw new RelayError(409, 'full', 'Dieser Server nimmt keine weiteren Betriebe auf.');
+  $logId = transaction($db, fn () => insertFarm($db, $in, $config, $joinHash));
+  return ['logId' => publicLogId(['log_id' => $logId], $config)];
+}
+
+/** Leeren Betrieb mit seinem Besitzergerät eintragen @param array<string,mixed> $in farmId, deviceId, deviceKey @return string Kennung des Bestands */
+function insertFarm(PDO $db, array $in, array $config, string $joinHash): string {
   $logId = bin2hex(random_bytes(16));
-  transaction($db, function () use ($db, $in, $config, $farmId, $joinHash, $logId) {
-    run($db, 'INSERT INTO omr_farms (id, join_hash, log_id, last_seq, bytes, day, day_packets, created_at) VALUES (?, ?, ?, 0, 0, ?, 0, ?)', [$farmId, $joinHash, $logId, '', nowIso()]);
-    addDevice($db, $in, $config, true);
+  run($db, 'INSERT INTO omr_farms (id, join_hash, log_id, last_seq, bytes, day, day_packets, created_at) VALUES (?, ?, ?, 0, 0, ?, 0, ?)', [$in['farmId'], $joinHash, $logId, '', nowIso()]);
+  addDevice($db, $in, $config, true);
+  return $logId;
+}
+
+/**
+ * Gerät verloren: Der Betrieb bekommt neue Schlüssel, das anfragende Gerät ist schon verbunden. Alle anderen Zugänge und die alten Pakete
+ * sind weg; die Geräte schicken ihren Bestand mit dem neuen Schlüssel neu. Nur, wenn das Gerät alles geholt hat (after), sonst ginge etwas verloren.
+ */
+function renewFarm(PDO $db, array $in, array $config): array {
+  $farm = authorize($db, $in);
+  authorizeJoin($db, $in);
+  $next = is_array($in['next'] ?? null) ? $in['next'] : [];
+  $new = ['farmId' => field($next, 'farmId', HEX32), 'deviceId' => $in['deviceId'], 'deviceKey' => field($next, 'deviceKey', HEX64)];
+  $joinHash = hash('sha256', field($next, 'joinKey', HEX64));
+  $after = $in['after'] ?? null;
+  if (!is_int($after)) throw new RelayError(400, 'badRequest', 'Ungültige Anfrage (after).');
+  $logId = transaction($db, function () use ($db, $config, $farm, $new, $joinHash, $after) {
+    // Schreibt zuerst und sperrt damit den Betrieb: Bis zum Ende kommt kein Paket mehr dazu
+    run($db, 'UPDATE omr_farms SET day_packets = day_packets + 1 WHERE id = ?', [$farm['id']]);
+    $now = row($db, 'SELECT last_seq, join_hash FROM omr_farms WHERE id = ?', [$farm['id']]) ?? throw new RelayError(403, 'notConnected', 'Dieses Gerät ist hier nicht verbunden.');
+    if ((int)$now['last_seq'] !== $after) throw new RelayError(409, 'notCurrent', 'Dieses Gerät hat noch nicht alles geholt.');
+    if (row($db, 'SELECT id FROM omr_farms WHERE id = ?', [$new['farmId']]) !== null) throw new RelayError(409, 'badRequest', 'Den neuen Betrieb gibt es schon.');
+    foreach (['omr_packets' => 'farm_id', 'omr_devices' => 'farm_id', 'omr_farms' => 'id'] as $table => $column) run($db, "DELETE FROM $table WHERE $column = ?", [$farm['id']]);
+    run($db, 'INSERT INTO omr_renewed (id, join_hash, created_at) VALUES (?, ?, ?)', [$farm['id'], $now['join_hash'], nowIso()]);
+    return insertFarm($db, $new, $config, $joinHash);
   });
   return ['logId' => publicLogId(['log_id' => $logId], $config)];
 }
@@ -289,6 +325,7 @@ function main(): void {
       'hello' => proveIdentity($db, $in),
       'leave' => leaveFarm($db, $in),
       'delete' => deleteFarm($db, $in),
+      'renew' => renewFarm($db, $in, $config),
       default => throw new RelayError(400, 'badRequest', 'Unbekannte Aktion.'),
     };
     respond(200, $result + ['serverTime' => nowIso()]);

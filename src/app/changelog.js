@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.121.0', date: '2026-12-25', items: [
+    'Automatischer Abgleich, Gerät verloren: Unter Einstellungen erzeugst du einen neuen Betriebscode. Das verlorene Gerät sieht neue Einträge dann nicht mehr. Die übrigen Geräte melden das und werden mit dem neuen Code neu verbunden. Dafür bitte den Server neu herunterladen und die Dateien überschreiben, die Daten bleiben.',
+    'Automatischer Abgleich: Du kannst die Daten deines Betriebs auf dem Server löschen. Die Daten auf den Geräten bleiben.',
+  ] },
   { version: '0.120.0', date: '2026-12-25', items: [
     'Neu bei mehreren Geräten: Haben zwei Geräte innerhalb von 2 Stunden eine Fütterung für dieselbe Gruppe gespeichert, fragt die Startseite nach, ob beide richtig sind. Du kannst eine stornieren oder beide behalten. Die Antwort gilt auf allen Geräten.',
   ] },

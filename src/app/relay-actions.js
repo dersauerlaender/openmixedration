@@ -14,6 +14,8 @@ import * as store from './store.js';
 const CONFIG_KEY = localKey('relay');
 const STATE_KEY = localKey('relayState');
 const STATUS_KEY = localKey('relayStatus');
+/** Neuer Betriebscode, solange der Server ihn noch nicht bestätigt hat */
+const RENEW_KEY = localKey('relayRenew');
 
 /**
  * @typedef {{url: string, secret: string, deviceKey: string, connectedAt: string, hints?: any}} RelayConfig secret = Betriebscode (Base64), hints = Name und Adressen des Servers im eigenen Netz
@@ -84,6 +86,13 @@ export async function runRelay(manual) {
     } catch (err) {
       // Gerät dort unbekannt (z. B. Datenbank des Servers älter): mit dem Betriebscode neu anmelden
       if (/** @type {any} */ (err).kind !== 'notConnected') throw err;
+      // Neuer Betriebscode war schon angenommen, nur die Antwort kam nicht an
+      if (await adoptRenewed()) {
+        again = true;
+        changed = true;
+        state.message = 'Der neue Betriebscode gilt jetzt. Er steht unter Einstellungen → Automatischer Abgleich → Betriebscode.';
+        return;
+      }
       await call({ action: 'join', joinKey: keys.joinKey });
       if (changed) await reloadEvents();
       result = await run();
@@ -202,6 +211,7 @@ export async function connectRelay() {
     await store.set(STATE_KEY, emptyRelayState());
     await store.set(STATUS_KEY, {});
     await store.set(CONFIG_KEY, config);
+    await store.set(RENEW_KEY, undefined);
     Object.assign(relay, { config, state: emptyRelayState(), status: {} });
     // Betrieb neu angelegt: erst den Code zeigen, damit er aufgeschrieben wird
     if (v.mode === 'create') update(() => { state.view = /** @type {any} */ ({ kind: 'relay-code', fresh: true }); });
@@ -237,15 +247,90 @@ export async function copyFarmCode() {
   }
 }
 
+/** Verbindung auf diesem Gerät vergessen */
+async function forget() {
+  Object.assign(relay, { config: null, status: {}, state: emptyRelayState() });
+  clearTimeout(timer);
+  for (const key of [CONFIG_KEY, STATE_KEY, STATUS_KEY, RENEW_KEY]) await store.set(key, undefined);
+}
+
+/** Mit dem neuen Betriebscode weitermachen, wenn der Server ihn kennt. Alles, was dort noch fehlt, geht beim nächsten Abgleich hinaus @returns {Promise<boolean>} */
+async function adoptRenewed() {
+  const next = await store.get(RENEW_KEY);
+  const config = relay.config;
+  if (!next || !config) return false;
+  const keys = await deriveFarmKeys(fromBase64(next.secret));
+  const fresh = { ...config, secret: next.secret, deviceKey: next.deviceKey, connectedAt: now() };
+  try { await relayCall(config.url, { action: 'join', ...access(fresh, keys.farmId), joinKey: keys.joinKey }); } catch { return false; }
+  await store.set(STATE_KEY, emptyRelayState());
+  await store.set(STATUS_KEY, {});
+  await store.set(CONFIG_KEY, fresh);
+  await store.set(RENEW_KEY, undefined);
+  Object.assign(relay, { config: fresh, state: emptyRelayState(), status: {} });
+  return true;
+}
+
+/** Gerade laufenden Abgleich abwarten und dann einmal abgleichen; wirft, wenn es nicht klappt @param {string} nextSecret schon übernommen = fertig */
+async function syncNow(nextSecret) {
+  while (relay.running || relay.searching) await new Promise((r) => setTimeout(r, 200));
+  await runRelay(true);
+  if (relay.config?.secret === nextSecret) return;
+  if (!relay.status.lastOkAt || relay.status.error) throw new Error(relay.status.error ?? 'Der Abgleich hat nicht geklappt.');
+  if (relay.status.newerFormat) throw new Error('Ein anderes Gerät hat eine neuere App-Version. Bitte zuerst diese App aktualisieren.');
+}
+
+/** Gerät verloren: neuer Betriebscode, alle anderen Geräte verlieren ihren Zugang. Vorher holt dieses Gerät alles vom Server */
+export async function renewFarmCode() {
+  if (!relay.config) return;
+  if (!(await confirmDialog('Neuen Betriebscode erzeugen? Alle anderen Geräte verlieren den Zugang, auch das verlorene. Die übrigen verbindest du danach mit dem neuen Code neu. Was auf dem verlorenen Gerät schon gespeichert ist, bleibt dort lesbar.', { ok: 'Neuer Code' }))) return;
+  try {
+    // Zuerst merken: Kommt die Antwort des Servers nicht an, geht der neue Code nicht verloren
+    const next = (await store.get(RENEW_KEY)) ?? { secret: toBase64(randomBytes(16)), deviceKey: toHex(randomBytes(32)) };
+    await store.set(RENEW_KEY, next);
+    const nextKeys = await deriveFarmKeys(fromBase64(next.secret));
+    for (let round = 0; relay.config && relay.config.secret !== next.secret; round++) {
+      await syncNow(next.secret);
+      const config = relay.config;
+      if (config.secret === next.secret) break;
+      const keys = await deriveFarmKeys(fromBase64(config.secret));
+      try {
+        await relayCall(config.url, { action: 'renew', ...access(config, keys.farmId), joinKey: keys.joinKey, after: relay.state.cursor, next: { farmId: nextKeys.farmId, joinKey: nextKeys.joinKey, deviceKey: next.deviceKey } });
+      } catch (err) {
+        const kind = /** @type {any} */ (err).kind;
+        // Eigene Einträge gerade erst gesendet oder andere dazugekommen: noch einmal holen
+        if (kind === 'notCurrent' && round < 3) continue;
+        if (kind === 'badRequest') throw new Error('Der Server ist zu alt dafür. Bitte den Server neu herunterladen, die Daten bleiben.');
+        throw err;
+      }
+      if (!(await adoptRenewed())) throw new Error('Der Server ist nicht erreichbar. Bitte noch einmal abgleichen.');
+    }
+    update(() => openView(/** @type {any} */ ({ kind: 'relay-code', fresh: true, renewed: true })));
+    await runRelay(true);
+  } catch (err) {
+    update(() => { state.message = `Kein neuer Betriebscode: ${err instanceof Error ? err.message : String(err)}`; });
+  }
+}
+
+/** Alles zu diesem Betrieb auf dem Server löschen. Die Daten auf den Geräten bleiben */
+export async function deleteRelayData() {
+  const config = relay.config;
+  if (!config) return;
+  if (!(await confirmDialog('Alle Daten deines Betriebs auf dem Server löschen? Der Abgleich endet damit auf allen Geräten. Die Daten auf den Geräten bleiben.', { ok: 'Löschen', danger: true }))) return;
+  try {
+    const keys = await deriveFarmKeys(fromBase64(config.secret));
+    await relayCall(config.url, { action: 'delete', ...access(config, keys.farmId), joinKey: keys.joinKey });
+    await forget();
+    update(() => { state.message = 'Auf dem Server gelöscht, der Abgleich ist beendet.'; });
+  } catch (err) {
+    update(() => { state.message = `Nicht gelöscht: ${err instanceof Error ? err.message : String(err)}`; });
+  }
+}
+
 export async function disconnectRelay() {
   const config = relay.config;
   if (!config) return;
   if (!(await confirmDialog('Automatischen Abgleich auf diesem Gerät beenden? Die Daten auf diesem Gerät und auf den anderen Geräten bleiben. Zum erneuten Verbinden brauchst du den Betriebscode.', { ok: 'Beenden' }))) return;
-  relay.config = null;
-  relay.status = {};
-  relay.state = emptyRelayState();
-  clearTimeout(timer);
-  for (const key of [CONFIG_KEY, STATE_KEY, STATUS_KEY]) await store.set(key, undefined);
+  await forget();
   update(() => { state.message = 'Automatischer Abgleich beendet.'; });
   // Zugang auf dem Server entfernen, wenn er gerade erreichbar ist
   deriveFarmKeys(fromBase64(config.secret)).then((keys) => relayCall(config.url, { action: 'leave', ...access(config, keys.farmId) })).catch(() => {});
@@ -276,6 +361,7 @@ export function relayInfo() {
   const c = relay.config;
   const pending = c ? pendingEvents(state.events, relay.state).length : 0;
   const unknownFarm = relay.status.errorKind === 'unknownFarm';
+  const farmRenewed = relay.status.errorKind === 'farmRenewed';
   return { demo: DATA_MODE === 'demo', connected: !!c, host: c ? new URL(c.url).host : '', secure: !!c?.url.startsWith('https:'), running: relay.running, searching: relay.searching, searchable: searchable(c), canScan: canScanQr(), permission: relay.permission, pending, unknownFarm, ...relay.status,
-    notice: c ? relayNotice({ ...relay.status, now: now(), connectedAt: c.connectedAt, pending, unknownFarm, needsPermission: relay.permission === 'prompt' }) : null };
+    notice: c ? relayNotice({ ...relay.status, now: now(), connectedAt: c.connectedAt, pending, unknownFarm, farmRenewed, needsPermission: relay.permission === 'prompt' }) : null };
 }

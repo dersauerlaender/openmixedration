@@ -262,6 +262,7 @@ test('Hinweis zum Abgleich: das Wichtigste zuerst, Erinnerung erst nach 24 Stund
   assert.equal(relayNotice({ ...s, pending: 0, clockDriftMs: 119_999 }), null);
   assert.equal(relayNotice({ ...s, clockDriftMs: 1e6, newerFormat: true }), 'newerFormat');
   assert.equal(relayNotice({ ...s, newerFormat: true, unknownFarm: true }), 'unknownFarm');
+  assert.equal(relayNotice({ ...s, farmRenewed: true, newerFormat: true }), 'farmRenewed');
   assert.equal(relayNotice({ ...s, unknownFarm: true, needsPermission: true }), 'permission');
 });
 

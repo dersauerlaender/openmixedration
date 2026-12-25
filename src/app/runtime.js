@@ -107,7 +107,7 @@ export function setWorking(r, f) {
  *   | {kind:'trough', groupId:string, draft:any, question:any, problems:string[]}
  *   | {kind:'silo-check', id:string, draft:any, problems:string[]}
  *   | {kind:'relay', mode:'create'|'join', draft:any, secret:string, deviceKey:string, problems:string[], busy:boolean, given?:boolean}
- *   | {kind:'relay-code', fresh?:boolean, qr?:string}
+ *   | {kind:'relay-code', fresh?:boolean, renewed?:boolean, qr?:string}
  *   | {kind:'pasture', id:string, draft:any, problems:string[]}
  *   | {kind:'silo-dims', id:string, draft:any, prompt?:boolean, isNew?:boolean, step?:string, fromReview?:boolean, problems:string[]}
  *   | {kind:'archive'}

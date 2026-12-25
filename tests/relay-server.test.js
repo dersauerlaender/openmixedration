@@ -154,7 +154,7 @@ test('Zugriff aus dem Browser nur für die eingetragene Adresse der App', { skip
   assert.equal((await post({ action: 'x' }, { Origin: ORIGIN })).headers.get('access-control-allow-origin'), ORIGIN);
   assert.equal((await post({ action: 'x' }, { Origin: 'https://fremd.example' })).headers.get('access-control-allow-origin'), null);
   assert.equal((await fetch(url, { method: 'OPTIONS', headers: { Origin: ORIGIN } })).status, 204);
-  assert.deepEqual(await (await fetch(url)).json(), { service: 'openmixedration-relay', api: 2 });
+  assert.deepEqual(await (await fetch(url)).json(), { service: 'openmixedration-relay', api: 3 });
 });
 
 test('Datenbankfehler: allgemeine Meldung ohne Einzelheiten', { skip }, async () => {
@@ -195,6 +195,45 @@ test('Zwei Geräte über den Server: gleicher Stand, nach Wiederherstellung (neu
   assert.equal((await post({ action: 'delete', joinKey: keys.joinKey, ...access })).status, 200);
   await assert.rejects(b.sync(), /notConnected/);
   assert.equal((await post({ action: 'join', joinKey: keys.joinKey, ...other })).body.error, 'unknownFarm');
+});
+
+test('Gerät verloren: neuer Betriebscode, alte Zugänge und Pakete sind weg, das andere Gerät kommt nur mit dem neuen Code wieder hinein', { skip }, async () => {
+  const { keys, access } = await farm();
+  const lost = { farmId: keys.farmId, deviceId: 'verloren', deviceKey: hex(32) };
+  await post({ action: 'join', joinKey: keys.joinKey, ...lost });
+  const a = device(keys, access, events('a', 5));
+  const l = device(keys, lost, events('l', 3));
+  await a.sync();
+  await l.sync();
+  const newKeys = await deriveFarmKeys(crypto.getRandomValues(new Uint8Array(16)));
+  const next = { farmId: newKeys.farmId, joinKey: newKeys.joinKey, deviceKey: hex(32) };
+  const renew = (/** @type {any} */ extra = {}) => post({ action: 'renew', joinKey: keys.joinKey, after: a.relay.cursor, next, ...access, ...extra });
+  // Nicht alles geholt, falscher Schlüssel, unvollständig: nichts ändert sich
+  assert.deepEqual(await renew().then((r) => [r.status, r.body.error]), [409, 'notCurrent']);
+  await a.sync();
+  assert.equal(a.events.length, 8);
+  assert.equal((await renew({ joinKey: hex(32) })).status, 404);
+  assert.equal((await renew({ deviceKey: hex(32) })).status, 403);
+  assert.equal((await renew({ next: { ...next, joinKey: 'x' } })).status, 400);
+  assert.equal((await renew({ next: { ...next, farmId: keys.farmId } })).status, 409);
+  assert.equal((await send(access)).status, 200);
+  await a.sync();
+  assert.equal((await renew()).status, 200);
+
+  // Verlorenes Gerät: weder Zugang noch neu anmelden noch den alten Betrieb neu anlegen
+  assert.equal((await post({ action: 'fetch', ...lost, after: 0 })).body.error, 'notConnected');
+  assert.deepEqual(await post({ action: 'join', joinKey: keys.joinKey, ...lost }).then((r) => [r.status, r.body.error]), [410, 'farmRenewed']);
+  assert.equal((await post({ action: 'create', invite: INVITE, joinKey: keys.joinKey, ...lost })).body.error, 'farmRenewed');
+  assert.equal((await post({ action: 'join', joinKey: hex(32), ...lost })).body.error, 'unknownFarm');
+
+  const newAccess = { farmId: next.farmId, deviceId: access.deviceId, deviceKey: next.deviceKey };
+  const a2 = device(newKeys, newAccess, a.events);
+  assert.equal((await a2.sync()).sent, a.events.length);
+  const other = { farmId: next.farmId, deviceId: 'zweites', deviceKey: hex(32) };
+  assert.equal((await post({ action: 'join', joinKey: newKeys.joinKey, ...other })).status, 200);
+  const b = device(newKeys, other, events('b', 2));
+  await b.sync();
+  assert.equal(b.events.length, a.events.length + 2);
 });
 
 test('Ausweis des Servers: passt nur zum Zugang dieses Geräts und zu dieser Zufallszahl', { skip }, async () => {

@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.120.0';
+const VERSION = 'omr-shell-0.121.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': 'd2461959b1bcda0a',
-  'src/app/main.js': '73415b75a9718464',
+  'src/app/main.js': '6afc5e0acb0787be',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': 'a14aab47acf6896c',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '699356cf8d51b691',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'f739cf5e7be7fdc7',
+  'src/app/version.js': 'fd022befa14159ad',
   'src/app/shell.js': '6d5f3a9c2d92e3d4',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'c5936a1980cb004b',
@@ -75,7 +75,7 @@ const HASHES = {
   'src/core/compensation.js': '950edd2870114b4b',
   'src/core/setup.js': '9a42cbdadb72afae',
   'src/app/dialog.js': '0667bc1c23fa1113',
-  'src/app/runtime.js': '4148afebb7543344',
+  'src/app/runtime.js': '73b515b62e1d59f7',
   'src/app/masterdata-actions.js': 'a37b8e1fdf675b39',
   'src/app/stock-actions.js': 'cc62fcb91905218c',
   'src/app/dm-actions.js': '0148875e542daa88',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'e8b1f39f9fbb3356',
   'src/app/analysis-actions.js': '931593289579b7ea',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '3bb18a7605d9bc3c',
+  'src/app/changelog.js': '8b6d9088c84d0478',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -133,11 +133,11 @@ const HASHES = {
   'src/core/rationmix.js': 'ce1ee52f40d8dfb9',
   'src/app/pasture-view.js': 'a7e1078695a3259b',
   'src/core/et0.js': '66cb6b04fd1e16bf',
-  'src/core/relay.js': '8f2e51247b21588a',
+  'src/core/relay.js': 'a1765e12c31503b9',
   'src/core/relaycode.js': '301fd425fc0d5029',
-  'src/app/relay-client.js': 'a2d3ff57ca83b14f',
-  'src/app/relay-actions.js': 'f7a262cb41e610d7',
-  'src/app/relay-view.js': '743ff8e1c7f0f2fa',
+  'src/app/relay-client.js': 'ccbdc952a80cfde3',
+  'src/app/relay-actions.js': 'a96f4e7b486ee7bc',
+  'src/app/relay-view.js': 'd7c8efa67a50875a',
   'src/core/qr.js': '72dac294d38cc0c2',
   'src/app/qr-scan.js': '7db839f49feae485',
 };

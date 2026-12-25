@@ -13,6 +13,7 @@ function noticeText(info) {
   const minutes = Math.round(Math.abs(info.clockDriftMs ?? 0) / 60_000);
   return {
     permission: 'Der Abgleich braucht einmal die Erlaubnis, auf dein lokales Netz zuzugreifen.',
+    farmRenewed: 'Dein Betrieb hat einen neuen Betriebscode. Bitte dieses Gerät damit neu verbinden. Deine Einträge bleiben hier und werden danach abgeglichen.',
     unknownFarm: 'Der Server kennt deinen Betrieb nicht mehr.',
     newerFormat: 'Ein anderes Gerät hat eine neuere App-Version. Bitte diese App aktualisieren, dann kommen die übrigen Einträge an.',
     clock: `Die Uhr dieses Geräts geht ${minutes} Minuten ${(info.clockDriftMs ?? 0) > 0 ? 'vor' : 'nach'}. Bitte stellen, sonst kann bei Stammdaten die falsche Änderung gelten.`,
@@ -24,7 +25,7 @@ function noticeText(info) {
 export function renderRelayNotice(info) {
   if (!info.connected || !info.notice) return '';
   const button = info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>'
-    : info.notice === 'unknownFarm' || info.notice === 'stale' ? '<button class="secondary" data-action="open-settings">Ansehen</button>' : '';
+    : ['farmRenewed', 'unknownFarm', 'stale'].includes(info.notice) ? '<button class="secondary" data-action="open-settings">Ansehen</button>' : '';
   return `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${button}</div>`;
 }
 
@@ -61,16 +62,24 @@ export function renderRelayCard(info) {
   ].filter(Boolean).join(' ');
   return `<section class="card">${head}
     ${info.notice ? `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>' : info.notice === 'unknownFarm' ? '<button class="primary" data-action="relay-setup" data-mode="create">Neu anlegen</button>' : ''}</div>` : ''}
+    ${info.notice === 'farmRenewed' ? `${info.canScan ? '<button class="primary big" data-action="relay-scan">QR-Code scannen</button>' : ''}<button class="${info.canScan ? 'secondary' : 'primary'} big" data-action="relay-setup" data-mode="join">Neu verbinden</button>` : ''}
     <p><strong>${info.searching ? 'Sucht den Server im WLAN …' : info.running ? 'Gleicht gerade ab …' : info.lastOkAt ? `Zuletzt abgeglichen ${esc(when(info.lastOkAt))}` : 'Noch nicht abgeglichen'}</strong><br>
       <span class="muted small">${info.pending ? `${entries(info.pending)} noch nicht gesendet` : 'Alles gesendet'} · Server ${esc(info.host)}</span></p>
-    ${info.error && !info.running && !info.searching ? `<p class="warn-text small">${esc(info.error)}</p>` : ''}
+    ${info.error && !info.running && !info.searching && info.notice !== 'farmRenewed' ? `<p class="warn-text small">${esc(info.error)}</p>` : ''}
     ${extra ? `<p class="warn-text small">${esc(extra)}</p>` : ''}
-    <button class="primary big" data-action="relay-sync" ${info.running || info.searching ? 'disabled' : ''}>Jetzt abgleichen</button>
+    ${info.notice === 'farmRenewed' ? '' : `<button class="primary big" data-action="relay-sync" ${info.running || info.searching ? 'disabled' : ''}>Jetzt abgleichen</button>`}
     ${info.searchable && info.errorKind === 'unreachable' ? `<button class="secondary big" data-action="relay-search" ${info.running || info.searching ? 'disabled' : ''}>Server suchen</button>` : ''}
     <div class="page-actions">
       <button class="secondary big" data-action="relay-disconnect">Beenden</button>
       <button class="secondary big" data-action="relay-code">Betriebscode</button>
     </div>
+    <details class="small">
+      <summary>Gerät verloren oder Server aufräumen</summary>
+      <p><strong>Gerät verloren:</strong> Du bekommst einen neuen Betriebscode. Das verlorene Gerät sieht neue Einträge nicht mehr und kann nichts mehr ändern. Die übrigen Geräte verbindest du neu.</p>
+      <button class="secondary big" data-action="relay-renew">Neuer Betriebscode</button>
+      <p><strong>Daten auf dem Server löschen:</strong> beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.</p>
+      <button class="secondary big danger" data-action="relay-delete">Auf dem Server löschen</button>
+    </details>
     <p class="muted small help-text">Läuft beim Start, kurz nach jeder Änderung und jede Minute, solange die App offen ist. Die Sicherung als Datei bleibt nötig: Auch ein Storno wird abgeglichen.${info.secure ? '' : ' Hat der PC eine neue Adresse bekommen, sucht die App ihn im WLAN, höchstens einmal pro Stunde. Die Verbindung im eigenen Netz läuft ohne https, der Inhalt der Einträge ist trotzdem verschlüsselt.'}</p>
   </section>`;
 }
@@ -100,11 +109,11 @@ export function renderRelaySetup(v, info) {
   </section>`;
 }
 
-/** Betriebscode zeigen @param {string} code @param {{fresh?:boolean, qr?:string}} o qr: fertiges SVG */
+/** Betriebscode zeigen @param {string} code @param {{fresh?:boolean, renewed?:boolean, qr?:string}} o qr: fertiges SVG, renewed: ersetzt einen alten Code */
 export function renderFarmCode(code, o) {
   return `<section class="card">
     <h2>Betriebscode</h2>
-    ${o.fresh ? '<p>Der Abgleich ist eingerichtet. <strong>Bitte den Code jetzt aufschreiben</strong> und sicher aufbewahren.</p>' : ''}
+    ${o.fresh ? `<p>${o.renewed ? 'Das ist dein neuer Betriebscode, der alte gilt nicht mehr.' : 'Der Abgleich ist eingerichtet.'} <strong>Bitte den Code jetzt aufschreiben</strong> und sicher aufbewahren.</p>${o.renewed ? '<p>Danach die übrigen Geräte neu verbinden: dort Einstellungen → Automatischer Abgleich.</p>' : ''}` : ''}
     <p class="farm-code">${code.split('-').map((g) => `<span>${esc(g)}</span>`).join('')}</p>
     ${o.qr ? `<div class="join-qr">${o.qr}</div><p class="muted small">Am neuen Gerät: Einstellungen → Automatischer Abgleich → „QR-Code scannen“. Verschwindet nach einer Minute. Bitte nicht fotografieren oder verschicken.</p>`
       : '<button class="secondary big" data-action="relay-qr">QR-Code zeigen</button>'}
