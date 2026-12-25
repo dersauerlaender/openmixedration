@@ -105,7 +105,7 @@ const WALL_FORMAT = new Intl.DateTimeFormat('en-US', {
 });
 
 /** Versatz von Europe/Berlin gegenüber UTC in ms zu einem Zeitpunkt @param {number} ms */
-function berlinOffset(ms) {
+export function berlinOffset(ms) {
   const parts = Object.fromEntries(WALL_FORMAT.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
   const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
   return wall - Math.floor(ms / 1000) * 1000;

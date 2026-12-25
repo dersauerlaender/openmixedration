@@ -65,11 +65,13 @@ import { renderEntry } from './journal-view.js';
 import { renderTroughQuestion, renderBaleRest } from './trough-view.js';
 import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.js';
 import { renderRangeDetail, renderSimResult } from './range-view.js';
+import { openClockChange, saveClockChange, setClockChange, stepClockDays } from './clock-actions.js';
+import { renderClockCard, renderClockSettings } from './clock-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
-import { dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, planningPrices, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, planningPrices, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -249,6 +251,10 @@ function handle(el) {
     case 'toggle-help': return update(() => { const k = `${helpKey()}#${el.dataset.help}`; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings' }));
+    case 'clock-open': return openClockChange();
+    case 'clock-set': return setClockChange(el.dataset.field, el.dataset.value);
+    case 'clock-days': return stepClockDays(Number(el.dataset.value));
+    case 'clock-save': return saveClockChange();
     case 'thresholds-open': return update(() => openView({ kind: 'thresholds', draft: structuredClone(limits()), problems: [] }));
     case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
     case 'threshold-defaults': return confirmDialog('Alle Grenzwerte auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
@@ -569,7 +575,8 @@ function handle(el) {
         syncMainAllowance();
       } else s.refusalAllowance = step < 0 ? Math.max(-0.5, Math.round((before - 0.01) * 100) / 100) : Math.round((before + 0.01) * 100) / 100;
     });
-    case 'hours': return update(() => { s.hours = Number(el.dataset.value); });
+    case 'hours': return update(() => { s.hours = Number(el.dataset.value); delete s.hoursExact; });
+    case 'hours-exact': return update(() => { s.hoursExact = true; });
     case 'co-animals-dec': case 'co-animals-inc': case 'co-refusal-dec': case 'co-refusal-inc': return update(() => {
       const g = el.dataset.group ?? '';
       const v = coGroupValues(g);
@@ -1095,7 +1102,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter-Hinweise', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1308,9 +1315,10 @@ function renderView() {
     const sizeText = sizeInfo
       ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
       : 'Wird berechnet …';
-    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
+    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
   }
   if (v?.kind === 'setup') return renderSetup();
+  if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
     const r = rangeForView(v);
@@ -1586,7 +1594,7 @@ app.addEventListener('change', (ev) => {
     render();
     return;
   }
-  update(() => { state.setup.hours = h; });
+  update(() => { state.setup.hours = h; state.setup.hoursExact = true; });
 });
 
 // ---------- Zeichnen ----------

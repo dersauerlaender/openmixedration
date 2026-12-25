@@ -30,6 +30,7 @@ export function applyGroupDefaults(groupId) {
   const adjusted = r?.adjustAllowance ? allowanceFor(groupId, r.refusalAllowance) : undefined;
   const d = startDefaults({ group: state.master.feedGroup[groupId], ration: r, last: lastFeedingOf(groupId), saved: state.setupByGroup[groupId], coGroupIds, adjusted, animalCountChangedAt: animalCountChangedAt(groupId) });
   delete s.refusalOffset;
+  delete s.hoursExact;
   Object.assign(s, { groupId, animalCount: d.animalCount, animalCountAt: state.setupByGroup[groupId]?.animalCountAt, refusalAllowance: d.refusalAllowance, hours: d.hours, scaleMode: d.scaleMode ?? s.scaleMode, coGroups: d.coGroups });
 }
 

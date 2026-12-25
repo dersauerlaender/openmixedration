@@ -2,7 +2,7 @@
 // Futtermitteln gerade gearbeitet wird (syncContext). Rechnet nichts selbst, sondern ruft den Rechenkern auf.
 
 import {
-  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, feedingTargets, groupTargets, isBaleRation, largeManualChange,
+  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, isBaleRation, largeManualChange,
   mainGroupDmPerAnimalDay, moveInOrder, orderGroups, perAnimalDay, reserveTarget, restConsumers, restFeedId, scaleBase, sessionFeeds, startLoading,
   thresholdsOf, troughQuestion, wagonContents,
 } from '../core/index.js';
@@ -16,6 +16,7 @@ import { uuidv7 } from './ids.js';
 import { keepScreenOn } from './wakelock.js';
 import { esc } from './home.js';
 import { saveMasterData } from './masterdata-actions.js';
+import { hoursMinutes, renderClockNote } from './clock-view.js';
 import { LARGE_CHANGE_HINT, renderAllowancePage } from './trough-view.js';
 import { renderEmptyStart } from './masterdata-view.js';
 import { renderCoGroups, renderReserves } from './unload-view.js';
@@ -63,6 +64,15 @@ export function itemLabel(itemId, feedId) {
   if (item.kind === 'feed') return feeds[item.feedId].name;
   if (feedId) return feeds[feedId]?.name ?? feedId;
   return `${state.master.feedCategory[item.categoryId]?.name ?? 'Kategorie'} (frei)`;
+}
+
+/** Stunden bis zur nächsten Fütterung mit Zeitumstellung; frei eingegebene gelten genau so */
+const clockHours = () => { const s = state.setup; return s.hoursExact ? { hours: s.hours } : clockChangeHours(now(), s.hours, clockChangeOf(state.master)); };
+
+/** Starteinstellungen mit den Stunden, für die wirklich gerechnet wird @returns {Setup} */
+function plannedSetup() {
+  const { hoursExact, ...s } = state.setup;
+  return { ...s, hours: clockHours().hours };
 }
 
 /**
@@ -140,7 +150,7 @@ export function startNewLoading(carriedOver, asRestLoad = false) {
   const groups = setupGroups();
   const carried = carriedOver.reduce((x, c) => x + c.fmKg, 0);
   const startReading = s.scaleMode === 'cumulative' && carried > 0 ? Math.round(carried * 10) / 10 : s.startReading;
-  state.active = { setup: { ...s, startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
+  state.active = { setup: { ...plannedSetup(), startReading }, groups, phase: 'load', ration: structuredClone(ration), feeds: structuredClone(feeds), groupName: state.master.feedGroup[s.groupId ?? '']?.name, startedAt: now(), feedingId: uuidv7(),
     session: startLoading({ scaleMode: s.scaleMode, startReading, scaleStep: limits().scaleStepKg, tolerance: limits().load, fineScaleLimitKg: limits().fineScaleLimitKg }), ui: { input: '' }, ...(carriedOver.length ? { carriedOver } : {}), ...(s.trough ? { trough: s.trough } : {}),
     ...(adjust ? { allowanceAdjusted: { target: ration.refusalAllowance + (s.refusalOffset ?? 0) } } : {}) };
   // Futterreste der mitgefütterten Gruppen (nur die jetzt dabei sind)
@@ -254,7 +264,7 @@ export function allowancePageHtml() {
     return { groupId: g.groupId, groupName: g.groupName, main, allowance: g.refusalAllowance, adjusted, target: info.target, feedings: /** @type {any} */ (info).feedings ?? 0,
       trough: main ? s.trough : s.coTroughs?.[g.groupId], largeChange: adjusted && largeManualChange(manualOffset(g.groupId, main), thresholdsOf(state.master).refusalControl) };
   });
-  return renderAllowancePage(rows, targetsFor(s, groups).totalFmKg);
+  return renderAllowancePage(rows, targetsFor(plannedSetup(), groups).totalFmKg);
 }
 
 /** Hauptgruppe und eingeschaltete mitgefütterte Gruppen für die nächste Beladung */
@@ -315,12 +325,13 @@ export function renderSetup() {
       <button class="primary big" data-action="new-ration" data-group="${esc(s.groupId ?? '')}">Ration anlegen</button></section>`;
   }
   const sg = setupGroups();
-  const t = targetsFor(s, sg);
-  const perGroup = sg.length > 1 ? groupTargets(ration, feeds, sg, s.hours) : undefined;
+  const planned = plannedSetup();
+  const t = targetsFor(planned, sg);
+  const perGroup = sg.length > 1 ? groupTargets(ration, feeds, sg, planned.hours) : undefined;
   const coHtml = renderCoGroups(coGroupCandidates(), s.coGroups ?? [], Object.fromEntries(coGroupCandidates().map((g) => [g.id, coGroupValues(g.id)])),
     Object.fromEntries((perGroup?.groups ?? []).map((g) => [g.groupId, g.targetFmKg])))
     + renderReserves(reserveCandidates(), s.reserves ?? []);
-  const next = new Date(Date.now() + s.hours * 3600_000);
+  const next = new Date(Date.now() + planned.hours * 3600_000);
   const last = lastFeedingOf(s.groupId ?? '');
   // Ist der letzten Fütterung je Position (gleiche Position oder gleiches Futtermittel)
   const lastActual = (it) => {
@@ -329,7 +340,7 @@ export function renderSetup() {
   };
   // TM je Tier der Hauptgruppe (bei Mitfüttern: Anteil der Hauptgruppe am Soll)
   const mainShare = perGroup ? perGroup.groups[0].targetFmKg / perGroup.total.totalFmKg : 1;
-  const perAnimal = (kg) => { const x = perAnimalDay(kg * mainShare, s); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
+  const perAnimal = (kg) => { const x = perAnimalDay(kg * mainShare, planned); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
   const rows = t.items
     .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, scaleStep())}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
     .join('');
@@ -356,7 +367,8 @@ export function renderSetup() {
             <input data-input="hours" type="text" inputmode="decimal" value="${QUICK_HOURS.includes(s.hours) ? '' : esc(String(s.hours).replace('.', ','))}" placeholder="frei" aria-label="Stunden frei eingeben"> h
           </label>
         </div>
-        <p class="muted">Nächste Fütterung: <strong>${esc(clockText(next))} Uhr</strong>${last ? ` <span class="hint">· zuletzt ${esc(String(last.hours).replace('.', ','))} h</span>` : ''}</p>
+        <p class="muted">Nächste Fütterung: <strong>${esc(clockText(next))} Uhr</strong>${last ? ` <span class="hint">· zuletzt ${esc(hoursMinutes(last.hours))}</span>` : ''}</p>
+        ${renderClockNote(clockHours(), s.hours)}
       </div>
       <div class="field">
         <span class="label">Waage</span>

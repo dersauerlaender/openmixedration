@@ -38,7 +38,8 @@ export function setWorking(r, f) {
  * @property {number} animalCount
  * @property {string} [animalCountAt] Zeitpunkt, zu dem die Tierzahl auf dem Startbildschirm geändert wurde
  * @property {number} refusalAllowance
- * @property {number} hours Stunden bis zur nächsten Fütterung
+ * @property {number} hours Stunden bis zur nächsten Fütterung; vor dem Start wie gewählt, in einer Beladung mit Zeitumstellung (plannedSetup)
+ * @property {boolean} [hoursExact] Stunden frei eingegeben: ohne Anpassung an die Zeitumstellung
  * @property {'cumulative'|'perStep'} scaleMode
  * @property {number} startReading
  * @property {string} [groupId]
@@ -88,6 +89,7 @@ export function setWorking(r, f) {
  *   | {kind:'changelog'}
  *   | {kind:'arrange', area:'feed'|'stock', selected?:string}
  *   | {kind:'thresholds', draft:any, problems:string[]}
+ *   | {kind:'clock-change', draft:import('../core/clockchange.js').ClockChangeSettings, problems:string[]}
  *   | {kind:'range-detail', feedId?:string, group?:string, sim:{mode:'change'|'date', percent:number, kg:string, date:string}}
  *   | {kind:'weather', draft:any, problems:string[]}
  *   | {kind:'conflicts'}
@@ -252,7 +254,7 @@ const viewStack = [];
 // ---------- Ungespeicherte Eingaben ----------
 
 /** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
-const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'weather', 'pasture']);
+const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'clock-change', 'weather', 'pasture']);
 /** Stand des Entwurfs beim Öffnen je Ansicht @type {WeakMap<object, string>} */
 const openedDrafts = new WeakMap();
 /** Stand des Entwurfs merken; danach zählt nur, was sich seitdem geändert hat @param {any} v */

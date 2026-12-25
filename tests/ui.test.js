@@ -1102,3 +1102,60 @@ test('Klicktest: Wetter – abgeschlossene Tage werden geholt und gespeichert, o
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“, sanft einstellen, Beladung mit den angepassten Stunden', chromeSkip, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup()));
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    // Uhr des Browsers: Samstag, 27.03.2027, 7:00 Uhr
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const Real = Date; const shift = Real.UTC(2027, 2, 27, 6, 0) - Real.now();
+      window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } }; })()` });
+    await page.goto(`http://localhost:${port}/`);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    const total = async () => Number((await page.text('.targets tr.total td.num')).replace(/[^\d]/g, ''));
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    assert.match(await page.text('.clock-note'), /So\., 28\.03\.: gerechnet für 23 h statt 24 h/);
+    assert.match(await page.evaluate('document.body.innerText'), /Nächste Fütterung: So\., 28\.03\., 07:0\d Uhr/);
+    const short = await total();
+    await page.click('[data-action=hours-exact]');
+    assert.equal(await page.has('.clock-note'), false);
+    assert.match(await page.evaluate('document.body.innerText'), /Nächste Fütterung: So\., 28\.03\., 08:0\d Uhr/);
+    const full = await total();
+    assert.ok(Math.abs(short / full - 23 / 24) < 0.005, `${short} von ${full}`);
+    await page.click('[data-action=hours][data-value="24"]');
+    assert.ok(await page.has('.clock-note'), 'wieder angepasst');
+    await page.click('[data-action=back]');
+
+    // Sanft, 6 Tage, ab der Umstellung: morgen 7:50
+    await page.click('[data-action=open-settings]');
+    await page.click('[data-action=clock-open]');
+    assert.match(await page.text('.clock-plan'), /So\., 28\.03\.[\s\S]*7:00 Uhr/);
+    await page.click('[data-action=clock-set][data-field=gentle][data-value="1"]');
+    await page.click('[data-action=clock-set][data-value=after]');
+    assert.match(await page.text('.clock-plan'), /7:50 Uhr[\s\S]*Fr\., 02\.04\.[\s\S]*7:00 Uhr/);
+    await page.click('[data-action=clock-days][data-value="1"]');
+    assert.ok(await page.evaluate("document.querySelector('[data-action=clock-days][data-value=\"1\"]').disabled"), 'höchstens 7 Tage');
+    await page.click('[data-action=clock-days][data-value="-1"]');
+    await page.click('[data-action=clock-save]');
+    await page.waitFor("/Sanft über 6 Tage, danach/.test(document.body.innerText)", 'Einstellung gespeichert');
+    await page.click('[data-action=back]');
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    assert.match(await page.text('.clock-note'), /23 h 50 min statt 24 h \(10 von 60 min geschafft\)/);
+    await page.click('[data-action=start]');
+    await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
+    const hours = await page.evaluate("import('/src/app/runtime.js').then((r) => r.state.active.setup.hours)");
+    assert.ok(Math.abs(hours * 60 - (24 * 60 - 10)) < 1e-6, String(hours));
+    assert.deepEqual(page.errors, [], `Fehler in der Konsole:\n${page.errors.join('\n')}`);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

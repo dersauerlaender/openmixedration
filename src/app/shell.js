@@ -187,7 +187,7 @@ function updateOverlay() {
 
 /**
  * @param {{backup: {days:number|null, remind:boolean}, eventCount:number, update?: {version:string, newer:boolean}|null,
- *   updateText?: string, storageText?: string, sizeText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, weatherCard?: string, loading?: boolean}} info
+ *   updateText?: string, storageText?: string, sizeText?: string, theme: 'system'|'light'|'dark', dataMode: 'real'|'demo', syncCard?: string, weatherCard?: string, clockCard?: string, loading?: boolean}} info
  */
 /** Nutzungsprotokoll: Schalter, Anzahl, Export, Löschen @param {{enabled:boolean, count:number|null}|undefined} u */
 export function renderUsageCard(u) {
@@ -221,6 +221,7 @@ export function renderSettings(info) {
   return `${info.syncCard ?? ''}
     ${display}
     ${info.weatherCard ?? ''}
+    ${info.clockCard ?? ''}
     <section class="card">
       <h2>Grenzwerte</h2>
       <p class="muted small">Toleranzen beim Beladen und Entladen, Bewertung der Abweichung, Waagenschritt und Feinwaage.</p>

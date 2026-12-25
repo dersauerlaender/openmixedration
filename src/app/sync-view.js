@@ -98,9 +98,9 @@ const FIELD_LABELS = {
   name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', animalCount: 'Tierzahl',
   refusalAllowance: 'Restfutter-Zuschlag', defaultIntervalHours: 'Stunden', validFrom: 'Gültig ab', items: 'Positionen',
   sequence: 'Beladereihenfolge', groupId: 'Gruppe', archived: 'Archiviert', kind: 'Art', capacityFmKg: 'Kapazität',
-  weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie',
+  gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann', weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie',
 };
-const ENTITY_LABELS = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät' };
+const ENTITY_LABELS = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', setting: 'Einstellung' };
 
 /** Wert eines Felds lesbar @param {string} field @param {any} value */
 function fieldValue(field, value) {

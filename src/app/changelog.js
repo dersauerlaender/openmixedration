@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.125.0', date: '2026-12-25', items: [
+    'Zeitumstellung: Die App passt die Stunden bis zur nächsten Fütterung jetzt von selbst an, damit du danach wieder zur gewohnten Uhrzeit fütterst. Im März rechnet sie am Samstag für 23 statt 24 Stunden, im Oktober für 25.',
+    'Auf Wunsch geht es sanft: Unter Einstellungen → Zeitumstellung verteilst du die Stunde auf 2 bis 7 Tage, vor oder ab der Umstellung. Eine Vorschau zeigt die Uhrzeiten.',
+    'Beim Start der Fütterung steht dabei, wenn etwas angepasst ist. Mit einem Tipp gelten doch die normalen Stunden.',
+  ] },
   { version: '0.124.1', date: '2026-12-25', items: [
     'Nur intern aufgeräumt: Beladen und Entladen liegen jetzt in eigenen Dateien. An der Bedienung ändert sich nichts.',
   ] },

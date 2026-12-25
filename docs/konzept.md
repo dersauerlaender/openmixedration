@@ -160,8 +160,17 @@ Aus Ration, Tierzahl, Restfutter-Zuschlag und den Stunden bis zur nächsten Füt
 mit Schnellauswahl 24, 36 und 48 Stunden und freier Eingabe; die App zeigt den Zeitpunkt der nächsten Fütterung.
 Die Menge wird linear zu 24 Stunden angepasst. So lässt sich z. B. am Samstag für 25 und am Sonntag für 23 Stunden
 füttern, oder die Fütterung von morgens auf abends verlegen. In der Ration werden der Standardabstand und die
-üblichen Fütterungszeiten hinterlegt. Später: automatische Anpassung bei der Zeitumstellung (der Tag hat dann
-23 oder 25 Stunden).
+üblichen Fütterungszeiten hinterlegt.
+
+**Zeitumstellung** (Stand 25.12.2026): Die App passt die Stunden bis zur nächsten Fütterung an, damit danach wieder zur gewohnten Uhrzeit
+gefüttert wird. Einstellung für alle Geräte (Stammdaten `setting`/`clockChange`):
+- **Gleich** (Vorgabe): Die Fütterung über die Umstellung hinweg gilt für eine Stunde weniger (März) oder mehr (Oktober).
+- **Sanft:** Die Stunde wird gleichmäßig auf 2 bis 7 Tage verteilt, in ganzen Minuten. „Tage davor“ ist am Tag vor der Umstellung fertig, „Ab der
+  Umstellung“ beginnt an diesem Tag. Beispiel März, sonst 7:00 Uhr, 6 Tage davor: Montag 6:50 bis Samstag 6:00, ab Sonntag wieder 7:00.
+- Es zählt nur das Datum dieser und der nächsten Fütterung, eine verspätete Fütterung ändert die Anpassung nicht. Bei mehreren Fütterungen am Tag oder
+  Fütterungen über mehrere Tage zählt die Umstellung ebenfalls genau einmal.
+- Die Startseite der Fütterung zeigt die Anpassung mit „Doch 24 h“. Frei eingegebene Stunden gelten genau so. Gespeichert werden die gerechneten
+  Stunden. „Futter vorlegen“ hat keine Stunden, beim Nachtragen gibt man sie selbst ein.
 
 **Startseite** (Stand 29.11.2026): Hinweise (Sicherung, TS, Wetter, Rest im Wagen), darunter „Füttern“ mit einer
 Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Ballen
