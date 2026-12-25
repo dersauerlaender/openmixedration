@@ -189,7 +189,7 @@ export function update(fn) {
 export const render = () => hooks.render();
 
 /** Bestand zwischenspeichern, solange sich die Ereignisse nicht ändern (Beladung zeichnet bei jeder Eingabe neu) */
-let stockCache = { events: /** @type {any} */ (null), minute: '', stock: /** @type {any} */ (null) };
+let stockCache = { events: /** @type {any} */ (null), minute: '', asOf: '', stock: /** @type {any} */ (null) };
 
 /** Futtermittel einschließlich der Silos als Mischung (für Rationen) */
 export function allFeeds() {
@@ -204,12 +204,30 @@ let restCache = /** @type {{events: any, master: any, feeds: Record<string, any>
 export const masterForRations = () => ({ ...state.master, feed: allFeeds() });
 
 /** Bestand jetzt (aus allen Ereignissen) */
-export function currentStock() {
+export const currentStock = () => stockNow().stock;
+
+/** Bestand jetzt mit dem Zeitpunkt der Rechnung, für Auswertungen, die darauf aufbauen @returns {{stock: any, asOf: string}} */
+export function stockNow() {
   const t = now();
   if (stockCache.events !== state.events || stockCache.minute !== t.slice(0, 16)) {
-    stockCache = { events: state.events, minute: t.slice(0, 16), stock: computeStock(state.events, { feeds: state.master.feed, storages: state.master.storage, asOf: t }) };
+    stockCache = { events: state.events, minute: t.slice(0, 16), asOf: t, stock: computeStock(state.events, { feeds: state.master.feed, storages: state.master.storage, asOf: t }) };
   }
-  return stockCache.stock;
+  return stockCache;
+}
+
+/** @type {Map<string, {events: any, master: any, key: string, value: any}>} */
+const derivedCache = new Map();
+
+/**
+ * Teure Auswertung merken, solange sich Ereignisse, Stammdaten und `key` nicht ändern; je Name nur die letzte. Das Ergebnis nicht verändern.
+ * @template T @param {string} name @param {string} key alles, wovon das Ergebnis sonst noch abhängt @param {() => T} compute @returns {T}
+ */
+export function derived(name, key, compute) {
+  const have = derivedCache.get(name);
+  if (have && have.events === state.events && have.master === state.master && have.key === key) return have.value;
+  const value = compute();
+  derivedCache.set(name, { events: state.events, master: state.master, key, value });
+  return value;
 }
 
 /** Ereignis speichern und neu laden @param {string} type @param {any} payload @param {string} [occurredAt] */

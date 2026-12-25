@@ -111,11 +111,18 @@ function berlinOffset(ms) {
   return wall - Math.floor(ms / 1000) * 1000;
 }
 
+/** Schon gerechnete Tagesanfänge, weil das Formatieren teuer ist @type {Map<string, number>} */
+const dayStartCache = new Map();
+
 /** Beginn eines Tages (YYYY-MM-DD) in Europe/Berlin als ms @param {string} date */
 export function berlinDayStart(date) {
-  const guess = Date.parse(`${date}T00:00:00Z`);
-  let t = guess - berlinOffset(guess);
-  t = guess - berlinOffset(t);
+  let t = dayStartCache.get(date);
+  if (t === undefined) {
+    const guess = Date.parse(`${date}T00:00:00Z`);
+    t = guess - berlinOffset(guess);
+    t = guess - berlinOffset(t);
+    dayStartCache.set(date, t);
+  }
   return t;
 }
 

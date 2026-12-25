@@ -78,10 +78,10 @@ const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : nu
 /**
  * Auswertung eines Zeitraums.
  * @param {OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>, grades?:{excellent:number, good:number, fair:number, poor:number}, asOf?:string, storages?:Record<string, any>}} options from/to als Datum in Europe/Berlin;
- *   mit `asOf` (jetzt) zusätzlich die Futterkosten
+ * @param {{from:string, to:string, groupId?:string, feeds?:Record<string, any>, grades?:{excellent:number, good:number, fair:number, poor:number}, asOf?:string, storages?:Record<string, any>, stock?:ReturnType<typeof computeStock>}} options from/to als Datum in Europe/Berlin;
+ *   mit `asOf` (jetzt) zusätzlich die Futterkosten; stock: Lagerrechnung zu `asOf`, wenn sie schon da ist
  */
-export function feedingReport(events, { from, to, groupId, feeds = {}, grades, asOf, storages = {} }) {
+export function feedingReport(events, { from, to, groupId, feeds = {}, grades, asOf, storages = {}, stock: stockNow }) {
   const voided = voidedIds(events);
   const inPeriod = (e) => { const d = localDate(Date.parse(e.occurredAt)); return d >= from && d <= to; };
   // Gültige Fassung je Fütterung (Korrekturen eingerechnet, Stornos ausgeschlossen)
@@ -230,8 +230,9 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
     losses.byReason[reason] = (losses.byReason[reason] ?? 0) + e.payload.fmKg;
   }
   const end = new Date(`${to}T23:59:59.999+01:00`).toISOString();
-  const stock = computeStock(events, { feeds, storages: {}, asOf: end });
-  for (const entry of stock.inventoryLog) {
+  // Ohne Inventur im Zeitraum gibt es keine Differenz: die Lagerrechnung sparen
+  const counted = events.some((e) => e.type === 'inventory.counted' && inPeriod(e));
+  for (const entry of counted ? computeStock(events, { feeds, storages: {}, asOf: end }).inventoryLog : []) {
     const d = localDate(Date.parse(entry.at));
     if (d < from || d > to) continue;
     losses.inventoryDiffFmKg += entry.diffFmKg;
@@ -253,7 +254,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
 
   // Futterkosten (nur mit Stichtag „jetzt“, damit spätere Preisänderungen gelten); je Tier und Tag über die Tiertage
   const costs = asOf ? (() => {
-    const c = feedCosts(events, { from, to, groupId, feeds, storages, asOf });
+    const c = feedCosts(events, { from, to, groupId, feeds, storages, asOf, stock: stockNow });
     const closed = Object.values(c.byGroup).reduce((x, g) => x + g.closedEur, 0);
     return {
       ...c,

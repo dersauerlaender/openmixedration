@@ -50,13 +50,12 @@ import { feedingPeriods, splitByDay } from './eating.js';
 /**
  * Futterkosten im Zeitraum. `asOf` ist „jetzt“: Preise gelten in ihrem aktuellen Stand, auch für frühere Fütterungen.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, feeds:Record<string, any>, storages:Record<string, any>, asOf:string, spread?:boolean}} options
+ * @param {{from:string, to:string, groupId?:string, feeds:Record<string, any>, storages:Record<string, any>, asOf:string, spread?:boolean, stock?:ReturnType<typeof computeStock>}} options
  *   from/to als Datum in Europe/Berlin; spread: Kosten der Fütterungen auf die Zeit verteilen, für die sie reichen (für den IOFC),
- *   sonst zählen sie ganz am Tag der Fütterung; `byFeeding` bleibt dann leer
+ *   sonst zählen sie ganz am Tag der Fütterung; `byFeeding` bleibt dann leer. stock: Lagerrechnung zu `asOf`, wenn sie schon da ist
  * @returns {FeedCosts}
  */
-export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, spread = false }) {
-  const stock = computeStock(events, { feeds, storages, asOf });
+export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, spread = false, stock = computeStock(events, { feeds, storages, asOf }) }) {
   /** Zuletzt eingelagerte Charge mit Preis je Futtermittel @type {Record<string, any>} */
   const latest = {};
   for (const b of Object.values(stock.batches).sort((a, c) => (a.storedAt < c.storedAt ? -1 : a.storedAt > c.storedAt ? 1 : a.id < c.id ? -1 : 1))) {
@@ -158,12 +157,12 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, sp
 /**
  * Futterkosten einer einzelnen Fütterung (ganz, alle Gruppen).
  * @param {import('./events.js').OmrEvent[]} events @param {string} feedingId
- * @param {{feeds:Record<string, any>, storages:Record<string, any>, asOf:string}} options
+ * @param {{feeds:Record<string, any>, storages:Record<string, any>, asOf:string, stock?:ReturnType<typeof computeStock>}} options stock wie bei `feedCosts`
  * @returns {FeedingCost|null} null, wenn die Fütterung nichts abgebucht hat oder nicht (mehr) gilt
  */
-export function feedingCost(events, feedingId, { feeds, storages, asOf }) {
+export function feedingCost(events, feedingId, { feeds, storages, asOf, stock }) {
   const f = effectiveFeedings(events).find((x) => x.event.id === feedingId);
   if (!f) return null;
   const d = localDate(Date.parse(f.occurredAt));
-  return feedCosts(events, { from: d, to: d, feeds, storages, asOf }).byFeeding[feedingId] ?? null;
+  return feedCosts(events, { from: d, to: d, feeds, storages, asOf, stock }).byFeeding[feedingId] ?? null;
 }

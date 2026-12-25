@@ -180,6 +180,8 @@ import {
   allFeeds,
   masterForRations,
   currentStock,
+  derived,
+  stockNow,
   recordEvent,
   rationOfGroup,
   feedingRationOf,
@@ -2416,10 +2418,13 @@ async function saveThresholds() {
   update(() => { state.message = 'Grenzwerte gespeichert.'; goBack(); });
 }
 
+/** Fütterungen für Verlauf und Startseite, neueste zuerst */
+const effectiveHistory = () => derived('history', '', () => withEffectiveGroups(feedingHistory(state.events), state.events));
+
 function renderView() {
   const v = state.view;
   // Dauer und Anteile je Gruppe, wie sie zählen (Fressstunden, aufgeteilte gemeinsame Vorlagen)
-  const history = withEffectiveGroups(feedingHistory(state.events), state.events);
+  const history = effectiveHistory();
   if (v?.kind === 'feeding') {
     const entry = history.find((h) => h.event.id === v.id);
     const mixDm = entry && !entry.payload.baleFeeding && !entry.payload.openEnded
@@ -2428,7 +2433,7 @@ function renderView() {
     // Laufende Ballen-Vorlage: wie lange hält sie, nach dem Verbrauch der letzten abgeschlossenen
     const holdEstimate = entry && !entry.voided && entry.payload.openEnded && entry.payload.hours === null ? baleHoldEstimate(state.events, entry.event.id, new Date().toISOString()) : null;
     return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate: holdEstimate ?? undefined,
-      cost: entry && !entry.voided ? feedingCost(state.events, entry.event.id, { feeds: state.master.feed, storages: state.master.storage, asOf: now() }) : null }) : '<p class="muted">Nicht gefunden.</p>';
+      cost: entry && !entry.voided ? feedingCost(state.events, entry.event.id, { feeds: state.master.feed, storages: state.master.storage, ...stockNow() }) : null }) : '<p class="muted">Nicht gefunden.</p>';
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
@@ -2634,7 +2639,8 @@ function renderHome(history) {
     history: () => renderHistory(history, { limit: 3, compact: true, link: true }),
     intake: () => {
       const main = intakeGroup(activeEntities(state.master.feedGroup), groups, Object.fromEntries(rows.map((r) => [r.id, r.status?.at])), tileLayouts.feed?.intakeGroupId);
-      return main ? renderIntakeSpark(feedingReport(state.events, { ...periodPreset('14d', todayLocal()), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days, main.name, main.id) : '';
+      const today = todayLocal();
+      return main ? renderIntakeSpark(derived('intake', `${today}|${main.id}`, () => feedingReport(state.events, { ...periodPreset('14d', today), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days), main.name, main.id) : '';
     },
     ranges: () => renderRangeOverview(combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now()), state.master.feed),
   }) + arrangeButton('feed', HOME_TILES, tileLayouts.feed);
@@ -2651,7 +2657,7 @@ function setTileLayout(area, layout) {
 
 function renderTab() {
   // Dauer und Anteile je Gruppe, wie sie zählen (Fressstunden, aufgeteilte gemeinsame Vorlagen)
-  const history = withEffectiveGroups(feedingHistory(state.events), state.events);
+  const history = effectiveHistory();
   const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
   if (state.tab === 'history') {
     const tabs = `<div class="tabs" role="tablist">
@@ -2664,9 +2670,12 @@ function renderTab() {
     if (state.historyMode === 'analysis') return updateBar + tabs + renderAnalysisTab();
     const rp = state.report;
     if (!rp.from || !rp.to) Object.assign(rp, periodPreset(/** @type {any} */ (rp.preset ?? '30d'), todayLocal()));
-    const report = feedingReport(state.events, { from: rp.from, to: rp.to, groupId: rp.groupId || undefined, feeds: state.master.feed, grades: limits().grades, asOf: now(), storages: state.master.storage });
+    const { stock, asOf } = stockNow();
+    const period = { from: rp.from, to: rp.to, feeds: state.master.feed, storages: state.master.storage, asOf, stock };
+    const report = derived('report', `${rp.from}|${rp.to}|${rp.groupId}|${asOf}`, () => feedingReport(state.events, { ...period, groupId: rp.groupId || undefined, grades: limits().grades }));
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
-    const iofcResult = iofc(state.events, { from: rp.from, to: rp.to, feeds: state.master.feed, storages: state.master.storage, groups: state.master.feedGroup, asOf: now(), today: todayLocal() });
+    const today = todayLocal();
+    const iofcResult = derived('iofc', `${rp.from}|${rp.to}|${today}|${asOf}`, () => iofc(state.events, { ...period, groups: state.master.feedGroup, today }));
     return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds });
   }
   if (state.tab === 'stock') {

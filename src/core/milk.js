@@ -241,12 +241,13 @@ export function iofcGroupsOfDay(day, groupId) {
 /**
  * Milch, Milcherlös und Futterkosten je Tag und laktierender Gruppe (Grundlage für IOFC und freie Analyse).
  * @param {OmrEvent[]} events
- * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string}} options
+ * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string, stock?:any}} options
+ *   stock: Lagerrechnung zu `asOf`, wenn sie schon da ist
  * @returns {{days: DayIofc[], costs: ReturnType<typeof feedCosts>}}
  */
-export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, today }) {
+export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, today, stock }) {
   // Fütterungen auf die Zeit verteilt, für die sie reichen (z. B. 48 h auf zwei Tage)
-  const costs = feedCosts(events, { from, to, feeds, storages, asOf, spread: true });
+  const costs = feedCosts(events, { from, to, feeds, storages, asOf, spread: true, stock });
   const fedAll = fedAllDay(feedingPeriods(events, asOf));
   const milk = milkByDay(events, { from, to, today, groups });
   const timelines = animalTimelines(events);
@@ -309,8 +310,8 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
  * an denen eine laktierende Gruppe Milch hat): Futterkosten und Tiertage an Tagen ohne Milch (z. B. vor der ersten
  * Milchmenge) verfälschen sonst den IOFC. Je Kuh und Tag über die Tiertage (Tierzahl am Tag).
  * @param {OmrEvent[]} events
- * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string}} options
- *   from/to/today als Datum in Europe/Berlin, asOf = jetzt (Zeitstempel)
+ * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string, stock?:any}} options
+ *   from/to/today als Datum in Europe/Berlin, asOf = jetzt (Zeitstempel), stock wie bei `iofcByDay`
  */
 export function iofc(events, options) {
   const { days, costs } = iofcByDay(events, options);

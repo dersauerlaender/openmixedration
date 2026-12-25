@@ -5,7 +5,7 @@ import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { renderAnalysis } from './analysis-view.js';
-import { state, todayLocal, allFeeds, update, reloadEvents, now } from './runtime.js';
+import { state, todayLocal, allFeeds, update, reloadEvents, now, derived } from './runtime.js';
 
 /** Analyse-Tab zeichnen */
 export function renderAnalysisTab() {
@@ -19,7 +19,10 @@ export function renderAnalysisTab() {
   }
   const problems = validateAnalysis(a.series, a.granularity);
   const feeds = allFeeds();
-  const result = problems.length ? null : analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: now(), groups: state.master.feedGroup, today: todayLocal() });
+  // Antippen eines Punkts zeichnet neu: dann nicht noch einmal rechnen. Neu gerechnet wird höchstens einmal je Minute
+  const at = now();
+  const result = problems.length ? null : derived('analysis', JSON.stringify([a.from, a.to, a.groupId, a.granularity, a.series, at.slice(0, 16)]),
+    () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal() }));
   lastResult = result;
   return renderAnalysis(a, {
     result, problems, metrics: ANALYSIS_METRICS, groups,

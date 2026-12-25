@@ -87,8 +87,16 @@ const chronological = (a, b) =>
 /** Einmal angelegt: Das Anlegen ist teuer, localDate läuft je Auswertung tausendfach */
 const DATE_FORMAT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' });
 
+/** Datum je Viertelstunde: Innerhalb einer Viertelstunde wechselt es nie, das Formatieren ist teuer @type {Map<number, string>} */
+const dateCache = new Map();
+
 /** Datum (YYYY-MM-DD) in Europe/Berlin @param {number} ms */
-export const localDate = (ms) => DATE_FORMAT.format(new Date(ms));
+export const localDate = (ms) => {
+  const slot = Math.floor(ms / 900_000);
+  let date = dateCache.get(slot);
+  if (date === undefined) { date = DATE_FORMAT.format(new Date(ms)); dateCache.set(slot, date); }
+  return date;
+};
 
 /** IDs stornierter Ereignisse @param {OmrEvent[]} events */
 export function voidedIds(events) {
@@ -115,28 +123,87 @@ export function correctedStoredAt(events) {
   return out;
 }
 
+/** @typedef {{feeds: Record<string, Feed & {archived?:boolean}>, storages: Record<string, {id:string, name:string}>, asOf: string, rangeDays?: number}} StockOptions */
+
 /**
  * Lagerbestände zum Stichtag.
- * @param {OmrEvent[]} events
- * @param {{feeds: Record<string, Feed & {archived?:boolean}>, storages: Record<string, {id:string, name:string}>, asOf: string, rangeDays?: number}} options
+ * @param {OmrEvent[]} events @param {StockOptions} options
  */
-export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
+export const computeStock = (events, options) => bookStock(prepareStock(events), options);
+
+/** Was für jeden Stichtag gleich ist @param {OmrEvent[]} events */
+function prepareStock(events) {
   const voided = voidedIds(events);
-  // TS-Gehalt zu einem Zeitpunkt: je Futtermittel aus den Stammdaten-Änderungen, sonst der aktuelle
-  const dmTimeline = feedDmTimeline(events);
-  const feedDm = (/** @type {string} */ feedId, /** @type {string} */ at) => dmTimeline(feedId, at, feeds[feedId]?.dmFraction);
-  const dmMeasurements = events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id));
-  const tracked = (feedId) => feeds[feedId]?.stockTracked !== false;
   // Fütterungen in ihrer gültigen (ggf. korrigierten) Fassung
   const effective = new Map(effectiveFeedings(events).map((f) => [f.id, f]));
   // Zurückdatierte Einlagerungen gelten ab dem korrigierten Zeitpunkt
   const storedAt = correctedStoredAt(events);
-  const relevant = events
+  const movements = events
     .filter((e) => ['batch.stored', 'batch.priceChanged', 'batch.moved', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
     .filter((e) => !voided.has(e.id))
     .map((e) => { const f = e.type === 'feeding.completed' ? effective.get(e.id) : undefined; return f ? { ...e, occurredAt: f.occurredAt, payload: f.payload } : e; })
-    .map((e) => (e.type === 'batch.stored' && storedAt.has(e.id) ? { ...e, occurredAt: /** @type {string} */ (storedAt.get(e.id)) } : e))
-    .filter((e) => e.occurredAt <= asOf);
+    .map((e) => (e.type === 'batch.stored' && storedAt.has(e.id) ? { ...e, occurredAt: /** @type {string} */ (storedAt.get(e.id)) } : e));
+  /** @type {Map<string, ReturnType<typeof levelPoints>>} */
+  const levels = new Map();
+  return {
+    events, movements,
+    dmTimeline: feedDmTimeline(events),
+    dmMeasurements: events.filter((e) => e.type === 'dm.measured' && !voided.has(e.id)),
+    /** Stände eines Futtermittels @param {string} feedId @param {Record<string, any>} feeds */
+    levelsOf: (feedId, feeds) => levels.get(feedId) ?? /** @type {any} */ (levels.set(feedId, levelPoints(events, feedId, { feeds })).get(feedId)),
+  };
+}
+
+/**
+ * Bestand weniger Futtermittel zu vielen Zeitpunkten, für Verläufe: dieselbe Rechnung wie `computeStock`, aber nur mit den Bewegungen,
+ * die diese Futtermittel betreffen. Bei Lagern mit Entnahme „nacheinander“ gehören alle Futtermittel des Lagers dazu, weil sie sich
+ * gegenseitig sperren.
+ * @param {OmrEvent[]} events
+ * @param {{feeds: StockOptions['feeds'], storages: StockOptions['storages'], feedIds: string[], at: string[]}} options at = Zeitpunkte
+ * @returns {Record<string, {remainingFmKg:number, remainingDmKg:number}>[]} je Zeitpunkt; ohne Charge fehlt das Futtermittel
+ */
+export function stockHistory(events, { feeds, storages, feedIds, at }) {
+  const prep = prepareStock(events);
+  /** @type {Map<string, string>} */
+  const feedOfBatch = new Map(prep.movements.filter((e) => e.type === 'batch.stored').map((e) => [e.id, e.payload.feedId]));
+  const moves = prep.movements.filter((e) => e.type === 'batch.moved').sort(chronological);
+  for (const e of moves) { const f = feedOfBatch.get(e.payload.batchId); if (f) feedOfBatch.set(e.id, f); }
+  /** Futtermittel je Lager mit Entnahme „nacheinander“ @type {Map<string, Set<string>>} */
+  const chains = new Map();
+  for (const e of prep.movements) {
+    const storageId = e.type === 'batch.stored' ? e.payload.storageId : e.type === 'batch.moved' ? e.payload.toStorageId : undefined;
+    const feedId = feedOfBatch.get(e.id);
+    if (storageId && feedId && withdrawalMode(storages[storageId]) === 'sequential') (chains.get(storageId) ?? chains.set(storageId, new Set()).get(storageId))?.add(feedId);
+  }
+  const only = new Set(feedIds);
+  for (let size = 0; size !== only.size;) {
+    size = only.size;
+    for (const set of chains.values()) if ([...set].some((f) => only.has(f))) set.forEach((f) => only.add(f));
+  }
+  const concerns = (/** @type {OmrEvent} */ e) => {
+    const p = e.payload;
+    if (e.type === 'feeding.completed') return Object.keys(feedingConsumption(p)).some((id) => only.has(id) || p.feeds?.[id]?.components?.some((/** @type {any} */ c) => only.has(c.feedId)));
+    const feedId = e.type === 'batch.stored' || (e.type === 'discard.recorded' && !p.batchId) ? p.feedId : feedOfBatch.get(p.batchId);
+    return feedId === undefined || only.has(feedId) || only.has(p.feedId);
+  };
+  const supplied = (/** @type {OmrEvent} */ e) => (e.type === 'supplement.consumed' ? only.has(e.payload.feedId)
+    : e.type === 'masterdata.changed' && e.payload.entity === 'ration' && e.payload.changes.some((/** @type {any} */ c) => c.field === 'supplements' && Array.isArray(c.to) && c.to.some((/** @type {any} */ s) => only.has(s.feedId))));
+  const own = { ...prep, movements: prep.movements.filter(concerns) };
+  const supplements = events.some(supplied);
+  return at.map((asOf) => bookStock(own, { feeds, storages, asOf }, { feedIds: only, supplements }));
+}
+
+/**
+ * @param {ReturnType<typeof prepareStock>} prep @param {StockOptions} options
+ * @param {{feedIds:Set<string>, supplements:boolean}} [part] nur diese Futtermittel rechnen und nur ihren Bestand zurückgeben
+ *   (supplements: kommen sie in einer Zufütterung vor?)
+ */
+function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, { feeds, storages, asOf, rangeDays = 7 }, part) {
+  // TS-Gehalt zu einem Zeitpunkt: je Futtermittel aus den Stammdaten-Änderungen, sonst der aktuelle
+  const feedDm = (/** @type {string} */ feedId, /** @type {string} */ at) => dmTimeline(feedId, at, feeds[feedId]?.dmFraction);
+  const tracked = (feedId) => feeds[feedId]?.stockTracked !== false;
+  const skipped = (/** @type {string} */ feedId) => !!part && !part.feedIds.has(feedId);
+  const relevant = movements.filter((e) => e.occurredAt <= asOf);
   // Zufütterung (Station, von Hand): geschätzt aus der Ration oder als Ist-Wert, je Tagesabschnitt (gebucht zu
   // dessen Beginn; Abschnitte enden spätestens am Stichtag)
   // Anteilig über die Zeit: ein Abschnitt wird an Einlagerung, Umlagerung, Verwurf und Inventur desselben
@@ -149,7 +216,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       : e.type === 'batch.moved' || e.type === 'inventory.counted' ? feedOfBatch.get(e.payload.batchId) : undefined;
     if (feedId) (cuts.get(feedId) ?? cuts.set(feedId, []).get(feedId))?.push(Date.parse(e.occurredAt));
   }
-  supplementUse(events, { asOf }).supplements.forEach((c, k) => {
+  if (!part || part.supplements) supplementUse(events, { asOf }).supplements.forEach((c, k) => {
+    if (skipped(c.feedId)) return;
     const a = Date.parse(c.start);
     const b = Date.parse(c.at);
     const inner = [...new Set((cuts.get(c.feedId) ?? []).filter((t) => t > a && t < b))].sort((x, y) => x - y);
@@ -167,8 +235,8 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   /** @type {Set<string>} */
   const standFeeds = new Set();
   for (const feedId of Object.keys(feeds)) {
-    if (!levelTracked(feeds[feedId])) continue;
-    const points = levelPoints(events, feedId, { feeds }).filter((pt) => pt.at <= asOf);
+    if (skipped(feedId) || !levelTracked(feeds[feedId])) continue;
+    const points = levelsOf(feedId, feeds).filter((pt) => pt.at <= asOf);
     if (!points.length) continue;
     standFeeds.add(feedId);
     for (const pt of points) {
@@ -219,7 +287,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
    */
   const noStock = (feedId, fmKg, at, warn) => {
     const info = infoOf(feedId);
-    if (!Object.values(batches).some((b) => b.feedId === feedId)) {
+    if (!storedFeeds.has(feedId)) {
       logCost(feedId, null, fmKg, at);
       info.preStockFmKg += fmKg;
       info.preStock.push({ at, fmKg });
@@ -249,12 +317,22 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   // laufen sie noch (Ende unbekannt).
   const feedingsInOrder = relevant.filter((e) => e.type === 'feeding.completed');
   const groupsOf = (/** @type {any} */ p) => (p.groups?.length ? p.groups.map((/** @type {any} */ g) => g.groupId) : p.groupId ? [p.groupId] : []);
+  /** Fütterungszeiten je Gruppe, älteste zuerst @type {Map<string, string[]>} */
+  const timesOfGroup = new Map();
+  for (const f of feedingsInOrder) for (const g of new Set(groupsOf(f.payload))) (timesOfGroup.get(g) ?? timesOfGroup.set(g, []).get(g))?.push(f.occurredAt);
+  /** Nächste Fütterung einer Gruppe nach einem Zeitpunkt @param {string} groupId @param {string} at @returns {string|undefined} */
+  const nextFeedingAt = (groupId, at) => {
+    const times = timesOfGroup.get(groupId) ?? [];
+    let lo = 0;
+    for (let hi = times.length; lo < hi;) { const mid = (lo + hi) >> 1; if (times[mid] > at) hi = mid; else lo = mid + 1; }
+    return times[lo];
+  };
   /** @type {Map<string, string|null>} */
   const openEndUntil = new Map();
-  for (const [i, f] of feedingsInOrder.entries()) {
+  for (const f of feedingsInOrder) {
     if (!(f.payload.openEnded || f.payload.hours === null)) continue;
     const groups = groupsOf(f.payload);
-    const nexts = groups.map((g) => feedingsInOrder.slice(i + 1).find((x) => x.occurredAt > f.occurredAt && groupsOf(x.payload).includes(g))?.occurredAt);
+    const nexts = groups.map((g) => nextFeedingAt(g, f.occurredAt));
     openEndUntil.set(f.id, groups.length && nexts.every(Boolean) ? /** @type {string} */ (nexts.sort().at(-1)) : null);
   }
 
@@ -269,30 +347,45 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     const sum = shares.reduce((s, x) => s + x.share, 0);
     if (!(sum > 0)) return [];
     const onDemand = p.openEnded || p.hours === null;
-    const later = feedingsInOrder.slice(feedingsInOrder.indexOf(e) + 1).filter((x) => x.occurredAt > e.occurredAt);
     return shares.map((x) => ({
       groupId: /** @type {string} */ (x.groupId), name: x.groupName, share: x.share / sum,
-      until: onDemand ? later.find((f) => groupsOf(f.payload).includes(x.groupId))?.occurredAt ?? null
+      until: onDemand ? nextFeedingAt(/** @type {string} */ (x.groupId), e.occurredAt) ?? null
         : new Date(Date.parse(e.occurredAt) + (x.hours ?? p.hours ?? 24) * 3600_000).toISOString(),
     }));
   };
 
   const byAge = (a, b) => (a.storedAt < b.storedAt ? -1 : a.storedAt > b.storedAt ? 1 : a.id < b.id ? -1 : 1);
+  /** Futtermittel, von denen schon eine Charge eingelagert wurde @type {Set<string>} */
+  const storedFeeds = new Set();
+  /** Chargen mit Bestand je Lager, älteste zuerst: Leere sammeln sich über die Jahre an und bremsen sonst jede Entnahme @type {Map<string, BatchStock[]>} */
+  const openByStorage = new Map();
+  /** Charge nach einer Änderung ihres Bestands ein- oder austragen @param {BatchStock} b */
+  const trackOpen = (b) => {
+    const list = openByStorage.get(b.storageId) ?? [];
+    const i = list.indexOf(b);
+    if (b.remainingFmKg > 0 ? i >= 0 : i < 0) return;
+    if (i >= 0) list.splice(i, 1);
+    else { const at = list.findIndex((x) => byAge(b, x) < 0); list.splice(at < 0 ? list.length : at, 0, b); }
+    openByStorage.set(b.storageId, list);
+  };
+  /** Neue Charge aufnehmen @param {BatchStock} b */
+  const addBatch = (b) => { batches[b.id] = b; storedFeeds.add(b.feedId); trackOpen(b); };
   /** Chargen mit Bestand eines Lagers in seiner Entnahme-Reihenfolge (FIFO oder LIFO) @param {string} storageId */
   const storageSeq = (storageId) => {
-    const list = Object.values(batches).filter((x) => x.storageId === storageId && x.remainingFmKg > EPS).sort(byAge);
+    const list = (openByStorage.get(storageId) ?? []).filter((x) => x.remainingFmKg > EPS);
     return batchOrder(storages[storageId]) === 'lifo' ? list.reverse() : list;
   };
-  /** Bei „nacheinander“ ist nur die erste Charge des Lagers (nach seiner Reihenfolge) entnehmbar @param {BatchStock} b */
-  const available = (b) => withdrawalMode(storages[b.storageId]) !== 'sequential' || storageSeq(b.storageId)[0]?.id === b.id;
+  /** Entnehmbare Chargen eines Lagers: bei „nacheinander“ nur die erste (nach seiner Reihenfolge) @param {string} storageId */
+  const availableIn = (storageId) => { const seq = storageSeq(storageId); return withdrawalMode(storages[storageId]) === 'sequential' ? seq.slice(0, 1) : seq; };
   /**
    * Entnehmbare Chargen eines Futtermittels in Entnahme-Reihenfolge: je Lager nach dessen Reihenfolge, über die Lager
    * hinweg zuerst das Lager, dessen nächste Charge am ältesten ist (bei reinem FIFO = älteste Charge zuerst).
    * @param {string} feedId @param {string} [storageId]
    */
   const fifo = (feedId, storageId, excluded = NO_EXCLUSIONS) => {
-    const ids = storageId ? [storageId] : [...new Set(Object.values(batches).filter((b) => b.feedId === feedId).map((b) => b.storageId))];
-    const queues = ids.map((s) => storageSeq(s).filter((b) => b.feedId === feedId && available(b) && !excluded.has(b.id))).filter((q) => q.length);
+    const queues = (storageId ? [storageId] : [...openByStorage.keys()])
+      .map((s) => availableIn(s).filter((b) => b.feedId === feedId && !excluded.has(b.id))).filter((q) => q.length);
+    if (queues.length < 2) return queues[0] ?? [];
     /** @type {BatchStock[]} */
     const out = [];
     while (queues.some((q) => q.length)) {
@@ -302,7 +395,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
     return out;
   };
   /** Gibt es Bestand, der nur wegen „nacheinander“ gesperrt ist? @param {string} feedId */
-  const blocked = (feedId) => Object.values(batches).some((b) => b.feedId === feedId && b.remainingFmKg > EPS && !available(b));
+  const blocked = (feedId) => [...openByStorage.keys()].some((s) => { const free = availableIn(s); return storageSeq(s).some((b) => b.feedId === feedId && !free.includes(b)); });
 
   /**
    * Menge nach FIFO entnehmen. Gibt den Rest zurück, für den kein Bestand da war.
@@ -325,6 +418,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
   const setDm = (b, dmKg) => {
     b.remainingDmKg = dmKg > EPS * b.refDmFraction ? dmKg : 0;
     b.remainingFmKg = b.remainingDmKg / b.refDmFraction;
+    trackOpen(b);
   };
   /** @type {Record<string, 'fedDmKg'|'discardedDmKg'|'usedDmKg'>} */
   const DM_FIELD = { fedFmKg: 'fedDmKg', discardedFmKg: 'discardedDmKg', usedFmKg: 'usedDmKg' };
@@ -419,12 +513,12 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       const known = p.dmFraction > 0 ? p.dmFraction : feedDm(p.feedId, e.occurredAt);
       const ref = known > 0 ? /** @type {number} */ (known) : 1;
       if (!(known > 0)) noDm.add(e.id);
-      batches[e.id] = {
+      addBatch({
         id: e.id, feedId: p.feedId, storageId: p.storageId, storedAt: e.occurredAt, storedFmKg: p.fmKg,
         count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, pricePerTDm: p.pricePerTDm, priceProvisional: p.priceProvisional, note: p.note,
         fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: p.fmKg * ref, empty: false,
         refDmFraction: ref, storedDmKg: p.fmKg * ref, fedDmKg: 0, discardedDmKg: 0, usedDmKg: 0, inventoryDiffDmKg: 0,
-      };
+      });
     } else if (e.type === 'batch.moved') {
       // Umlagern: Teil der Charge wird eine eigene Charge im anderen Lager, mit Alter, Preis und TS der alten
       const from = batches[p.batchId];
@@ -436,11 +530,11 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         from.movedDmKg = (from.movedDmKg ?? 0) + dmKg;
         const whole = Math.abs(dmKg - from.storedDmKg) < EPS;
         setDm(from, from.remainingDmKg - dmKg);
-        batches[e.id] = {
+        addBatch({
           ...from, id: e.id, storageId: p.toStorageId, storedFmKg: dmKg / from.refDmFraction, storedDmKg: dmKg, count: whole ? from.count : undefined, movedFrom: from.id,
           note: from.note, fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, movedFmKg: 0, empty: false,
           fedDmKg: 0, discardedDmKg: 0, usedDmKg: 0, inventoryDiffDmKg: 0, movedDmKg: 0, remainingFmKg: 0, remainingDmKg: 0,
-        };
+        });
         setDm(batches[e.id], dmKg);
         if (noDm.has(from.id)) noDm.add(e.id);
       }
@@ -453,6 +547,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
         if (feedId.startsWith('@rest:') || fmKg <= EPS) continue;
+        if (skipped(feedId) && !p.feeds?.[feedId]?.components?.length) continue;
         // Ohne Lagerführung: kein Bestand, aber für die Kosten sichtbar („ohne Preis“)
         if (!tracked(feedId)) { logCost(feedId, null, fmKg, e.occurredAt); continue; }
         // Mischsilo: nach den mit der Fütterung gespeicherten Anteilen auf die Futtermittel des Silos verteilen,
@@ -462,7 +557,7 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
         if (storageId && mix?.length) {
           for (const c of mix) {
             const kg = fmKg * c.share;
-            if (kg <= EPS) continue;
+            if (kg <= EPS || skipped(c.feedId)) continue;
             if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt); continue; }
             noteFlow(c.feedId, kg, e.occurredAt);
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, dmKg: kg * (c.dmFraction ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName, parts });
@@ -603,6 +698,16 @@ export function computeStock(events, { feeds, storages, asOf, rangeDays = 7 }) {
       b.storedDmKg = 0;
     } else if (current > 0) b.remainingFmKg = b.remainingDmKg / /** @type {number} */ (current);
     b.empty = b.remainingFmKg <= EPS;
+  }
+  if (part) {
+    /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number}>} */
+    const left = {};
+    for (const b of Object.values(batches)) {
+      const x = (left[b.feedId] ??= { remainingFmKg: 0, remainingDmKg: 0 });
+      x.remainingFmKg += b.remainingFmKg;
+      x.remainingDmKg += b.remainingDmKg;
+    }
+    return /** @type {any} */ (left);
   }
 
   /** @type {Record<string, {remainingFmKg:number, remainingDmKg:number, batchIds:string[], usePerDayFmKg:number, usePerDayDmKg:number, daysLeft:number|null, emptyOn:string|null}>} */

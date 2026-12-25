@@ -1,7 +1,7 @@
 // Lager: Bestände aus Ereignissen (Einlagerung, Fütterung nach FIFO, Verwurf, Inventur, Storno)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedingConsumption, suggestBatchPrice, batchPrices, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, stockHistory, feedCosts, feedingConsumption, suggestBatchPrice, batchPrices, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -493,4 +493,56 @@ test('Bestand in TM: Charge mit eigenem TS und Verwurf mit dem TS zum Zeitpunkt 
   close(s.batches.b2.refDmFraction, 0.4);
   close(s.batches.b2.remainingDmKg, 4000, 1e-6);
   close(s.batches.b2.remainingFmKg, 10000);
+});
+
+test('Bestandsverlauf rechnet wie der Bestand je Zeitpunkt, auch bei Lagern „nacheinander“, Ständen und Zufütterung', () => {
+  const master = {
+    gras: { id: 'gras', name: 'Gras', dmFraction: 0.3 }, mais: { id: 'mais', name: 'Mais', dmFraction: 0.35 }, ps: { id: 'ps', name: 'Pressschnitzel', dmFraction: 0.22 },
+    heu: { id: 'heu', name: 'Heu', dmFraction: 0.86, consumption: { input: 'amount', perDayFmKg: 20 } }, kf: { id: 'kf', name: 'Kraftfutter', dmFraction: 0.88 },
+  };
+  const places = { fs1: { id: 'fs1', name: 'Fahrsilo 1', withdrawal: 'sequential' }, fs2: { id: 'fs2', name: 'Fahrsilo 2' } };
+  const md = (entity, entityId, fields) => ev(EVENT_TYPES.masterDataChanged, day(1, 1), { entity, entityId, changes: Object.entries(fields).map(([field, to]) => ({ field, to })) });
+  const events = [
+    ...Object.values(master).map((f) => md('feed', f.id, { name: f.name, dmFraction: f.dmFraction })),
+    md('feedGroup', 'kuehe', { name: 'Kühe', animalCount: 10 }),
+    md('ration', 'r', { groupId: 'kuehe', name: 'R', validFrom: '2026-11-01', items: [], sequence: { steps: [] }, supplements: [{ id: 'z', groupId: 'kuehe', feedId: 'kf', mode: 'station', amount: { value: 2, basis: 'fm', per: 'animal' } }] }),
+    stored('m1', 1, 'mais', 'fs1', 3000), stored('g1', 2, 'gras', 'fs1', 9000), stored('g2', 3, 'gras', 'fs2', 1500),
+    stored('p1', 1, 'ps', 'fs2', 4000), stored('h1', 1, 'heu', 'fs2', 2000), stored('k1', 1, 'kf', 'fs2', 500),
+    ...[3, 4, 5, 6, 7, 8].map((d) => feeding(d, { gras: 700, mais: 600, ps: 300 })),
+    ev(EVENT_TYPES.feedLevelRecorded, day(4), { feedId: 'heu', fmKg: 1800 }), ev(EVENT_TYPES.feedLevelRecorded, day(7), { feedId: 'heu', fmKg: 1500 }),
+    ev(EVENT_TYPES.batchMoved, day(5, 9), { batchId: 'p1', toStorageId: 'fs1', fmKg: 1000 }),
+    ev(EVENT_TYPES.discardRecorded, day(6, 9), { batchId: 'g1', feedId: 'gras', fmKg: 200, reason: 'Schimmel' }),
+    ev(EVENT_TYPES.inventoryCounted, day(7, 9), { batchId: 'g1', fmKg: 6000 }),
+    ev(EVENT_TYPES.supplementConsumed, day(6, 8), { feedId: 'kf', from: '2026-11-03', to: '2026-11-05', fmKg: 75 }),
+  ];
+  const at = [2, 3, 4, 5, 6, 7, 8, 9].flatMap((d) => [day(d, 7), day(d, 20)]);
+  for (const feedIds of [['gras'], ['mais'], ['ps', 'heu'], ['kf']]) {
+    const history = stockHistory(events, { feeds: master, storages: places, feedIds, at });
+    at.forEach((asOf, i) => {
+      const full = computeStock(events, { feeds: master, storages: places, asOf });
+      for (const f of feedIds) {
+        close(history[i][f]?.remainingFmKg ?? 0, full.feeds[f]?.remainingFmKg ?? 0);
+        close(history[i][f]?.remainingDmKg ?? 0, full.feeds[f]?.remainingDmKg ?? 0);
+      }
+    });
+  }
+  // Gras war bis zum Ende des Maises gesperrt: Der Verlauf muss den Mais mitrechnen, obwohl er nicht gefragt ist
+  assert.ok(computeStock(events, { feeds: master, storages: places, asOf: day(4, 20) }).batches.g1.remainingFmKg === 9000);
+});
+
+test('Futterkosten mit schon gerechnetem Lager sind dieselben wie ohne', () => {
+  const events = [stored('b1', 1, 'gras', 'fs1', 10000, { pricePerT: 60 }), feeding(2, { gras: 2500 }), feeding(3, { gras: 2600 })];
+  const o = { feeds, storages, asOf: day(4) };
+  const period = { ...o, from: '2026-11-01', to: '2026-11-04' };
+  assert.deepEqual(feedCosts(events, { ...period, stock: computeStock(events, o) }), feedCosts(events, period));
+});
+
+test('Leere Chargen sperren nichts und kommen nach einer Inventur wieder dazu', () => {
+  const lager = { fs1: { id: 'fs1', name: 'Fahrsilo 1', withdrawal: 'sequential' } };
+  const events = [stored('a', 1, 'gras', 'fs1', 1000), stored('b', 2, 'gras', 'fs1', 5000), feeding(3, { gras: 1000 }),
+    ev(EVENT_TYPES.inventoryCounted, day(4), { batchId: 'a', fmKg: 300 }), feeding(5, { gras: 200 })];
+  const s = computeStock(events, { feeds, storages: lager, asOf: day(6) });
+  close(s.batches.a.remainingFmKg, 100);
+  close(s.batches.b.remainingFmKg, 5000);
+  assert.deepEqual(s.nextOrder.gras, ['a']);
 });

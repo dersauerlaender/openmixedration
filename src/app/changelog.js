@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.119.1', date: '2026-12-25', items: [
+    'Schneller bei vielen Einträgen: Startseite, Auswertung und die Analyse „Bestand“ brauchen nach einem Jahr Daten nur noch einen Bruchteil der Zeit. Die Ergebnisse bleiben gleich.',
+  ] },
   { version: '0.119.0', date: '2026-12-24', items: [
     'Automatischer Abgleich mit QR-Code: Der Server-PC öffnet beim Start eine Seite, auf der du ihn mit einem Klick als erstes Gerät einrichtest. Danach zeigt die App dort einen QR-Code, den die Handys unter Einstellungen → Automatischer Abgleich scannen. Dafür bitte den Server neu herunterladen.',
     'Scannen geht in Chrome auf Android. Auf anderen Geräten gibst du Adresse und Betriebscode wie bisher von Hand ein.',
