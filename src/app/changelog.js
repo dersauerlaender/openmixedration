@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.133.1', date: '2026-12-25', items: [
+    'Lely Horizon: Eine Datei reicht jetzt. Der Bericht „Melken – Herde gesamt“ liefert Milch, separierte Milch, Kuhzahl, Kraftfutter, Fett und Eiweiß auf einmal. „Roboter täglich“ und „Herdenübersicht“ gehen weiterhin.',
+  ] },
   { version: '0.133.0', date: '2026-12-25', items: [
     'Unter „Milch eintragen“ gibt es jetzt Felder für Fett und Eiweiß, mit oder ohne Milchmenge. So kannst du die Werte der Molkerei nachtragen.',
     'Fett und Eiweiß kommen auch aus Lely Horizon: Lies die Tabelle „Melken – Herdenübersicht“ genauso ein wie die Roboter-Tabelle. „Kuh täglich“ geht auch. Die Vorlage für andere Hersteller hat dafür zwei neue Spalten.',

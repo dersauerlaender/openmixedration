@@ -3,7 +3,7 @@
 import { actionBar, moreFields, pageActions } from './form.js';
 import { esc } from './home.js';
 import { formatKg, formatDate } from './format.js';
-import { MILK_SOURCES } from '../core/index.js';
+import { FEED_SUM_COLUMN, MILK_SOURCES } from '../core/index.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
@@ -69,6 +69,7 @@ export function renderRobotImport(v, plan, feedPlan, contentPlan, feeds) {
       <h2>Kraftfutter</h2>
       <div class="form">${v.table.feedColumns.map((c) => `<label class="input"><span class="label">Spalte „${esc(c)}“ ist</span>
         <select data-robot-feed="${esc(c)}"><option value="">nicht übernehmen</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === v.feedOfColumn[c] ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`).join('')}</div>
+      ${v.table.feedColumns.some((c) => c.toLowerCase() === FEED_SUM_COLUMN) ? '<p class="muted small">Diese Spalte ist die Summe aller Futter am Roboter. Nur zuordnen, wenn dort ein einziges Futter läuft.</p>' : ''}
       ${Object.values(v.feedOfColumn).some(Boolean) ? headline(feedRows) : ''}
       ${hints([same(feedPlan.same), feedPlan.covered.length ? `${days(feedPlan.covered.length)} (${dateSpan(feedPlan.covered)}) schon von Hand eingetragen und ausgelassen. Sollen die Roboterwerte gelten, den Eintrag im Verlauf stornieren und neu einlesen.` : ''])}
       ${feedRows.length ? `<table class="summary compact"><thead><tr><th>Tag</th>${several ? '<th>Futter</th>' : ''}<th class="num">Verbrauch</th></tr></thead><tbody>
@@ -77,7 +78,7 @@ export function renderRobotImport(v, plan, feedPlan, contentPlan, feeds) {
     ${v.contents.days.length ? `<section class="card">
       <h2>Fett und Eiweiß</h2>
       ${headline(contentRows)}
-      ${hints([same(contentPlan.same), v.contents.perCow ? 'Diese Datei enthält für frühere Tage nur Kühe, die heute noch da sind. Genauer ist die „Herdenübersicht“ (Melken).' : ''])}
+      ${hints([same(contentPlan.same), v.contents.perCow ? 'Diese Datei enthält für frühere Tage nur Kühe, die heute noch da sind. Genauer ist „Melken – Herde gesamt“.' : ''])}
       ${contentRows.length ? `<table class="summary compact"><thead><tr><th>Tag</th><th class="num">Fett</th><th class="num">Eiweiß</th></tr></thead><tbody>
         ${contentRows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td><td class="num">${percent2(x.payload.fatPercent)}</td><td class="num">${percent2(x.payload.proteinPercent)}</td></tr>`).join('')}</tbody></table>` : ''}
     </section>` : ''}
@@ -151,7 +152,7 @@ export function renderMilk(draft, info) {
     </section>
     <section class="card">
       <h2>Aus Roboter-Tabelle</h2>
-      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV, z. B. aus Lely Horizon mit den Spalten „Datum“, „Milchertrag gesamt“, „Separierte Milch“ und „Anz. Kühe gemolken“. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor. Kraftfutter kommt aus „Futteraufnahme 1“ bis „5“ (Betriebssumme je Tag) und gilt als Ist-Verbrauch der Zufütterung. Fett und Eiweiß stehen bei Lely in „Melken – Herdenübersicht“: Diese Datei hier genauso einlesen. Von Hand eingetragene Werte gehen vor.</p>
+      <p class="muted small help-text">Tabelle mit einer Zeile je Tag als CSV. Am besten aus Lely Horizon ein Bericht für die ganze Herde mit „Datum“, „Anzahl Kühe“, „Milchproduktion“, „Milchmenge separiert“, „Aufnahme gesamt“, „Fett“ und „Eiweiß“, dann reicht eine Datei. „Roboter täglich“ geht auch, hat aber kein Fett und Eiweiß. Andere Hersteller: die Vorlage ausfüllen. Die Ablieferung wird geschätzt als Gesamtmenge minus separierte Milch. Mengen vom Milchwagen gehen immer vor. Kraftfutter kommt aus „Aufnahme gesamt“ oder „Futteraufnahme 1“ bis „5“ (Betriebssumme je Tag) und gilt als Ist-Verbrauch der Zufütterung. Von Hand eingetragenes Fett und Eiweiß geht vor. Am besten immer denselben Bericht nehmen: Die Berichte weichen je Tag etwas voneinander ab, dann ersetzt der neue die alten Werte.</p>
       ${info.deviation ? `<p class="muted small">Schätzung gegen Milchwagen: ${esc(signedPercent(info.deviation.deviation))} (${info.deviation.count} ${info.deviation.count === 1 ? 'Abholung' : 'Abholungen'})</p>` : ''}
       ${pageActions({ main: [{ label: 'Vorlage', action: 'robot-template' }, { label: 'Datei einlesen', action: 'robot-load' }] })}
       ${moreFields(info.robotEntries.length ? `<div class="list">${info.robotEntries.map(entry).join('')}</div>` : '', { title: `Eingelesene Werte (letzte ${info.robotEntries.length})`, key: 'robot-days' })}

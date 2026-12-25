@@ -117,7 +117,7 @@ stecken im Bestand laut App). Gespeichert wird der so berechnete Verbrauch als I
 eingegebene Bestand steht zusätzlich im Ereignis (`stockFmKg`). Ist das Ergebnis nicht größer als 0, fragt die App
 nach einer fehlenden Einlagerung.
 Aus der **Roboter-Tabelle** (Stand 21.12.2026, siehe „Milch und IOFC“) kommt der Ist-Verbrauch je Tag als Betriebssumme
-(`source: 'robot'`, `columns`): Spalten „Futteraufnahme 1“ bis „5“ (Lely) oder „Kraftfutter“ (Vorlage). Jede Spalte mit Mengen wird
+(`source: 'robot'`, `columns`): Spalten „Futteraufnahme 1“ bis „5“ (Lely) oder „Kraftfutter“ (Vorlage), ohne diese „Aufnahme gesamt“ (Lely „Herde gesamt“, Summe aller Futter am Roboter). Jede Spalte mit Mengen wird
 einem Futtermittel zugeordnet; vorgeschlagen wird die Zuordnung vom letzten Einlesen, sonst das einzige Futtermittel an einer
 Station. Tage mit einem Ist-Verbrauch von Hand werden ausgelassen und genannt. Für heute, Tage vor der ersten Fütterung und erneutes
 Einlesen gilt dasselbe wie bei der Milch.
@@ -954,7 +954,7 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   übrigen Gruppen. Je Kuh und Tag gilt für jede Gruppe ohne eigenen Eintrag.
 - **Überschneidung** je Tag und Gruppe: Gruppen-Eintrag vor „alle“, bei gleichem Bezug Milchwagen vor Roboter vor anderer
   Quelle, sonst der zuletzt erfasste.
-- **Roboter-Tabelle** (Stand 21.12.2026, z. B. Lely Horizon „Roboter täglich“ oder eigene Vorlage): je Tag ein Eintrag für alle
+- **Roboter-Tabelle** (Stand 25.12.2026, z. B. Lely Horizon „Melken – Herde gesamt“, „Roboter täglich“ oder eigene Vorlage; aus der „Herdenübersicht“ je Gruppe keine Milchmenge, dort fehlen Kühe): je Tag ein Eintrag für alle
   laktierenden mit Quelle `robot`; Menge = Milch gesamt − separierte Milch als Schätzung der Ablieferung, die Rohwerte und die
   Zahl der gemolkenen Kühe stehen dabei (`robot`). Milchwagen-Mengen gehen immer vor, auch später eingetragene. Solche Tage gelten nicht als
   fortgeschrieben, die Auswertung nennt sie „geschätzt (Roboter)“. Mehrere Roboter werden je Tag addiert, die Kühe nicht.
@@ -966,8 +966,8 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
   wird nur die Änderung, nicht der Unterschied zur Gruppe. Mit mehreren Robotern gibt es keine Kuhzahl und keinen Hinweis.
 - **Fett und Eiweiß** (`milk.analysed`, stornierbar, Stand 25.12.2026): Zeitraum, Bezug und Quelle wie bei der Milchmenge, immer beide Werte in %. Getrennt von der Menge, weil die Molkereiwerte
   oft später kommen; ein Formular, Menge oder Inhaltsstoffe dürfen fehlen. Vorrang je Tag: Eintrag der Gruppe vor „alle“, dann von Hand (Molkerei, dann andere) vor Roboter, dann zuletzt
-  erfasst. Aus der Robotersoftware: Tabelle mit Datum, Fett und Eiweiß je Tag, Gruppe oder Kuh, nach Milchmenge gemittelt (Lely „Melken – Herdenübersicht“, „Kuh täglich“ oder die
-  eigene Vorlage). Erneutes Einlesen: bis 0,03 Prozentpunkte Unterschied gilt als gleich. „Kuh täglich“ führt nur heute vorhandene Kühe und füllt deshalb nur fehlende Tage.
+  erfasst. Aus der Robotersoftware: Tabelle mit Datum, Fett und Eiweiß je Tag, Gruppe oder Kuh, nach Milchmenge gemittelt (Lely „Melken – Herde gesamt“, „Herdenübersicht“, „Kuh täglich“ oder
+  die eigene Vorlage). Erneutes Einlesen: bis 0,03 Prozentpunkte Unterschied gilt als gleich. „Kuh täglich“ führt nur heute vorhandene Kühe und füllt deshalb nur fehlende Tage.
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
   markiert als „vorläufig“ (wie beim Milchpreis). Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags

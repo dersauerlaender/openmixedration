@@ -1,4 +1,4 @@
-// Import von Tageswerten aus der Robotersoftware (z. B. Lely Horizon „Roboter täglich“) oder der eigenen Vorlage.
+// Import von Tageswerten aus der Robotersoftware (z. B. Lely Horizon „Melken – Herde gesamt“ oder „Roboter täglich“) oder der eigenen Vorlage.
 // Milch: Ablieferung je Tag geschätzt = Milch gesamt − separierte Milch (`milk.recorded`, Quelle `robot`).
 // Kraftfutter: Betriebssumme je Tag und Spalte als Ist-Verbrauch der Zufütterung (`supplement.consumed`, Quelle `robot`).
 
@@ -12,14 +12,17 @@ import { milkContentEntries, validContents } from './milkcontents.js';
 /** Spaltenüberschriften je Wert: Lely Horizon und eigene Vorlage (verglichen ohne Groß-/Kleinschreibung) */
 const COLUMNS = {
   date: ['datum'],
-  robot: ['roboter adresse', 'roboter'],
-  total: ['milchertrag gesamt', 'milch gesamt'],
-  separated: ['separierte milch', 'milch separiert'],
-  cows: ['anz. kühe gemolken', 'kühe gemolken'],
+  robot: ['roboter adresse', 'roboter', 'name herde'],
+  total: ['milchertrag gesamt', 'milch gesamt', 'milchproduktion'],
+  separated: ['separierte milch', 'milch separiert', 'milchmenge separiert'],
+  cows: ['anz. kühe gemolken', 'kühe gemolken', 'anzahl kühe'],
 };
 
 /** Kraftfutter-Spalten: „Futteraufnahme 1“ bis „5“ (Lely) oder „Kraftfutter“, „Kraftfutter 2“ … (eigene Vorlage) */
 const FEED_COLUMN = /^(futteraufnahme|kraftfutter)( \d+)?$/;
+
+/** Summe über alle Kraftfutter („Herde gesamt“), nur wenn die einzelnen Spalten fehlen */
+export const FEED_SUM_COLUMN = 'aufnahme gesamt';
 
 /** Eigene Vorlage (Semikolon, damit Excel sie auf Deutsch richtig öffnet) */
 export const ROBOT_TEMPLATE = 'Datum;Milch gesamt;Milch separiert;Kühe gemolken;Kraftfutter;Fett;Eiweiß\r\n';
@@ -85,8 +88,12 @@ export function parseRobotTable(text) {
   const { head, rows } = readTable(text);
   const names = head.map((h) => h.toLowerCase());
   const col = Object.fromEntries(Object.entries(COLUMNS).map(([k, list]) => [k, names.findIndex((n) => list.includes(n))]));
+  // Lely „Herdenübersicht“: je Gruppe eine Zeile, aber nicht alle Kühe. Die Summe wäre zu niedrig, nur Fett und Eiweiß taugen (`parseMilkContents`)
+  if (names.includes('gruppenname') && names[col.total] === 'milchproduktion') col.total = -1;
   const missing = [col.date < 0 ? '„Datum“' : '', col.total < 0 ? '„Milchertrag gesamt“ (oder „Milch gesamt“)' : '', col.separated < 0 ? '„Separierte Milch“ (oder „Milch separiert“)' : ''].filter(Boolean);
-  const feedCols = head.map((label, i) => ({ label, i })).filter((c) => FEED_COLUMN.test(names[c.i]));
+  const columns = head.map((label, i) => ({ label, i }));
+  const single = columns.filter((c) => FEED_COLUMN.test(names[c.i]));
+  const feedCols = single.length ? single : columns.filter((c) => names[c.i] === FEED_SUM_COLUMN);
   if (missing.length) return { days: [], feedColumns: [], problems: [`In der Datei fehlt die Spalte ${missing.join(' und ')}.`], notes: [] };
 
   /** @type {Map<string, Map<string, {totalKg:number, separatedKg:number, cows:number|null, feeds:Record<string, number>}>>} */
@@ -136,8 +143,8 @@ const CONTENT_COLUMNS = { date: /^(datum|produktionsdatum)$/, fat: /^(milch)?fet
 const CONTENT_WEIGHTS = ['milchproduktion', 'milchertrag gesamt', 'milch gesamt', 'tagesmilchproduktion'];
 
 /**
- * Fett und Eiweiß je Tag aus einer Tabelle mit einer Zeile je Tag, Gruppe oder Kuh, nach Milchmenge gemittelt (Lely Horizon: „Melken – Herdenübersicht“ oder
- * „Kuh täglich“, eigene Vorlage). Zeilen ohne Datum, ohne Milch oder mit unmöglichen Werten bleiben außen vor.
+ * Fett und Eiweiß je Tag aus einer Tabelle mit einer Zeile je Tag, Gruppe oder Kuh, nach Milchmenge gemittelt (Lely Horizon: „Herde gesamt“,
+ * „Herdenübersicht“ oder „Kuh täglich“, eigene Vorlage). Zeilen ohne Datum, ohne Milch oder mit unmöglichen Werten bleiben außen vor.
  * @param {string} text
  * @returns {{days:{date:string, fatPercent:number, proteinPercent:number}[], perCow:boolean}} perCow: eine Zeile je Kuh, frühere Tage enthalten dann nur heute vorhandene Kühe
  */

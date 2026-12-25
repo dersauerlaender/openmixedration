@@ -1,7 +1,7 @@
 // Roboter-Tabelle: lesen, Plan für den Import, Vorrang Milchwagen (alle Zahlen erfunden)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, parseRobotTable, planRobotImport, robotTankerDeviation, planRobotFeed, robotCowChange, suggestRobotFeeds, supplementSummary, supplementUse, milkByDay, iofcByDay, validateMilk, ROBOT_TEMPLATE } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, parseRobotTable, planRobotImport, robotTankerDeviation, planRobotFeed, robotCowChange, suggestRobotFeeds, supplementSummary, supplementUse, milkByDay, iofcByDay, parseMilkContents, validateMilk, ROBOT_TEMPLATE } from '../src/core/index.js';
 
 let n = 0;
 const ev = (type, occurredAt, payload, id = `0195c000-0000-7000-8000-${String(++n).padStart(12, '0')}`) => makeEvent({ id, type, deviceId: 'dev', occurredAt, recordedAt: occurredAt, payload });
@@ -154,4 +154,25 @@ test('Kuhzahl: Hinweis nur bei Änderung seit der letzten Anpassung der Gruppe',
   assert.equal(robotCowChange([...events, cows('07', 50)], g), null);
   assert.equal(robotCowChange(events, { a: { ...g.a, lactating: false } }), null);
   assert.equal(robotCowChange([count('02', 53), cows('03', 0), cows('04', 0)], g), null);
+});
+
+test('Lely „Herde gesamt“: eine Datei für Milch, Kühe, Kraftfutter, Fett und Eiweiß', () => {
+  const head = '"Name Herde","Datum","Anzahl Kühe","Milchproduktion","Tagesmilchproduktion","Aufnahme gesamt","Milchmenge separiert","Fett","Eiweiß"\r\n';
+  const text = `\ufeff${head}"AVG","","","1.500,0","30,0","","20,0","4,40","3,60"\r\n"Hof","2026-12-11","51","1520.5","29.8","210.00","","4.42","3.61"\r\n"Hof","2026-12-10","50","1500.0","30.0","205.00","25.0","4.40","3.60"\r\n`;
+  const r = parseRobotTable(text);
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.feedColumns, ['Aufnahme gesamt']);
+  assert.deepEqual(r.days, [
+    { date: '2026-12-10', totalKg: 1500, separatedKg: 25, cows: 50, feeds: { 'Aufnahme gesamt': 205 } },
+    { date: '2026-12-11', totalKg: 1520.5, separatedKg: 0, cows: 51, feeds: { 'Aufnahme gesamt': 210 } },
+  ]);
+  assert.deepEqual(parseMilkContents(text).days[1], { date: '2026-12-11', fatPercent: 4.42, proteinPercent: 3.61 });
+});
+
+test('Herdenübersicht je Gruppe: keine Milchmenge, dort fehlen Kühe; „Aufnahme gesamt“ zählt nicht neben den einzelnen Spalten', () => {
+  const groupsOnly = parseRobotTable('Gruppenname;Datum;Anzahl Kühe;Milchproduktion;Milchmenge separiert;Fett;Eiweiß\nJung;2026-12-10;20;500;5;4,4;3,6\nAlt;2026-12-10;30;1000;9;4,4;3,6\n');
+  assert.equal(groupsOnly.days.length, 0);
+  assert.match(groupsOnly.problems[0], /Milchertrag gesamt/);
+  const both = parseRobotTable('Datum;Milch gesamt;Milch separiert;Futteraufnahme 1;Aufnahme gesamt\n2026-12-10;1000;50;200;200\n');
+  assert.deepEqual(both.feedColumns, ['Futteraufnahme 1']);
 });
