@@ -20,15 +20,16 @@ Zum Ausprobieren gibt es in den Einstellungen einen Demo-Modus mit Beispieldaten
   Additionswaage, Vorschläge nach jeder Eingabe, Fehlbeladung ausgleichen
 - Mitfüttern weiterer Gruppen, Entladen je Gruppe, Rest im Wagen, Restbeladung und Zwischenlager
 - Ballen nach Bedarf und Ballenzählung je Charge
-- Zufütterung (Kraftfutterstation, von Hand) und einfache Weide in der Ration
+- Zufütterung (Kraftfutterstation, von Hand) und Weide in der Ration
 - Nachtragen und Korrigieren von Fütterungen, Storno, Protokoll aller Einträge
 - Lager mit Silos und Chargen, FIFO/LIFO, Mischlager, Verwurf, Inventur, Preise, Reichweite
 - TS-Messung (Mikrowelle, Heißluftfritteuse, Trockenschrank, Labor) mit Erinnerung
 - Auswertungen in FM und TM: TM je Tier und Tag, Mischgenauigkeit, Verluste
-- Sicherung als Datei, Abgleich per Sync-Datei und automatisch über einen gemeinsamen Ordner
+- Restfutter-Regelung, Rationsübergang über mehrere Tage, Weide wirkt auf die Mischration
+- Futterkosten, Milch und IOFC (Milcherlös minus Futterkosten)
+- Sicherung als Datei, Abgleich per Sync-Datei, über einen gemeinsamen Ordner oder verschlüsselt über einen eigenen kleinen Server
 
-Noch offen sind unter anderem Restfutter-Regelung, Rationsübergang, WebDAV-Abgleich, Weide wirkt auf
-die Ration und der Hof-Server. Die Ausbaustufen stehen im
+Noch offen sind unter anderem eine Ansicht für den PC, WebDAV-Abgleich und Nährstoffe. Die Ausbaustufen stehen im
 [Konzept](docs/konzept.md#ausbaustufen).
 
 ## Entwicklung

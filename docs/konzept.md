@@ -981,6 +981,7 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
   ist, bleibt dort lesbar.
 - **Daten auf dem Server löschen:** eigener Knopf mit Rückfrage, beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.
 - Den Server für einen Windows-PC lädt man in der App herunter (ZIP, bei jeder Veröffentlichung aus `server/` gepackt).
+  Auf Wunsch startet er nach der Windows-Anmeldung von selbst (`autostart-windows.bat`, Stand 25.12.2026).
 - **Wann:** beim Start, beim Zurückkehren, 3 Sekunden nach jeder Änderung, sonst jede Minute, solange die App sichtbar ist. Steht der Cursor
   in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.
 - **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, neuem Betriebscode, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch

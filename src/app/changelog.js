@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.121.1', date: '2026-12-25', items: [
+    'Server auf dem Windows-PC: Er kann jetzt nach jeder Anmeldung von selbst starten. Dafür den Server neu herunterladen und einmal „autostart-windows.bat“ öffnen. Noch einmal öffnen schaltet es wieder aus.',
+  ] },
   { version: '0.121.0', date: '2026-12-25', items: [
     'Automatischer Abgleich, Gerät verloren: Unter Einstellungen erzeugst du einen neuen Betriebscode. Das verlorene Gerät sieht neue Einträge dann nicht mehr. Die übrigen Geräte melden das und werden mit dem neuen Code neu verbunden. Dafür bitte den Server neu herunterladen und die Dateien überschreiben, die Daten bleiben.',
     'Automatischer Abgleich: Du kannst die Daten deines Betriebs auf dem Server löschen. Die Daten auf den Geräten bleiben.',

@@ -45,4 +45,20 @@ jobs:
           if ($lan.StatusCode -ne 404 -or $lan.Content.Contains($invite)) { throw 'Startseite im Netz sichtbar' }
           if (-not (Select-String -Path out.txt -Pattern 'http://\d+\.\d+\.\d+\.\d+:8787')) { throw 'Adresse fehlt' }
           taskkill /T /F /PID $p.Id | Out-Null
+
+          # Automatischer Start: einschalten, wie nach der Anmeldung starten, wieder ausschalten
+          $link = "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Startup/OpenMixedRation Server.lnk"
+          $toggle = { Start-Process cmd -ArgumentList '/c', 'autostart-windows.bat' -RedirectStandardInput in.txt -RedirectStandardOutput auto.txt -Wait -NoNewWindow; Get-Content auto.txt }
+          & $toggle
+          if (-not (Test-Path $link)) { throw 'Autostart nicht eingerichtet' }
+          for ($i = 0; $i -lt 20; $i++) { try { Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 2 | Out-Null; Start-Sleep 1 } catch { break } }
+          Start-Process $link
+          $answer = $null
+          for ($i = 0; $i -lt 60 -and -not $answer; $i++) { Start-Sleep 2; try { $answer = Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch {} }
+          if ($answer.service -ne 'openmixedration-relay') { throw 'Server startet nicht über den Autostart' }
+          $again = & $call @{ action = 'fetch'; after = 0 }
+          if ($again.packets[0].data -ne 'QUJD') { throw 'Daten nach dem Neustart weg' }
+          & $toggle
+          if (Test-Path $link) { throw 'Autostart nicht ausgeschaltet' }
+          Get-Process php -ErrorAction SilentlyContinue | Stop-Process -Force
           exit 0

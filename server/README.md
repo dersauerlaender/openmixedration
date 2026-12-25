@@ -15,6 +15,9 @@ Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster
 Ändert sich die IP-Adresse des PCs, sucht die App ihn im selben Adressbereich. Am zuverlässigsten bleibt eine feste IP-Adresse im Router. Für eine neuere Fassung die Dateien
 überschreiben; `config.php` und `data/` bleiben.
 
+Mit Windows von selbst starten: `autostart-windows.bat` öffnen (noch einmal öffnen schaltet es aus). Das legt eine Verknüpfung in den
+Autostart-Ordner dieses Benutzers, der Server startet nach dessen Anmeldung. Den Ordner danach nicht mehr verschieben.
+
 Läuft nur, solange das Fenster offen und der PC wach ist, und nur im eigenen WLAN. Keine Portfreigabe im Router einrichten: Die Verbindung
 ist hier nicht per https gesichert. Daten liegen in `data/`.
 

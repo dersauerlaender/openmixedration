@@ -50,7 +50,7 @@ export function renderRelayCard(info) {
           <li>Rechtsklick auf die ZIP-Datei → „Alle extrahieren“, dann im neuen Ordner „start-windows.bat“ öffnen. Warnt Windows vor einer unbekannten App: „Weitere Informationen“ → „Trotzdem ausführen“.</li>
           <li>Fehlt PHP, bietet das Fenster die Installation an. Fragt die Firewall, nur „Private Netzwerke“ erlauben.</li>
           <li>Im Browser öffnet sich die Startseite. Dort „Diesen PC einrichten“ wählen. Danach zeigt die App am PC den QR-Code für die Handys.</li>
-          <li>Das schwarze Fenster muss offen bleiben und der PC an sein.</li>
+          <li>Das schwarze Fenster muss offen bleiben und der PC an sein. Damit der Server nach jeder Windows-Anmeldung von selbst startet, einmal „autostart-windows.bat“ öffnen.</li>
         </ol>
         <a class="button secondary big" href="server/openmixedration-server.zip" download>Server herunterladen</a>
       </details>
