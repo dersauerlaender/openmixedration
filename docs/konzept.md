@@ -19,6 +19,20 @@ Open-Source-Projekt auf GitHub entwickelt. Gerechnet wird konsequent auf Basis d
 **Bewusst später:** Nährstoffbewertung, echte Rationsberechnung, Fütterungsberater, Herdenmanagement-Anbindung,
 Wetterdaten, Rollen und Rechte, Waagenanbindung.
 
+## Einrichtung eines neuen Betriebs
+
+(Stand 26.12.2026) Die leere App bietet „Betrieb einrichten“ an: Tiere, Technik, Futter, danach die Rationen. Der Assistent schreibt dieselben
+Stammdaten wie die einzelnen Formulare, mit denselben Prüfungen, und speichert jeden Schritt beim „Weiter“. Bis zur ersten Ration zeigt die Startseite, was
+noch fehlt; der Stand ergibt sich aus den Daten.
+- **Gruppen aus Vorlagen:** Laktierende (laktierend), Trockensteher (eine Ration für die ganze Zeit), Jungvieh, Kälber, eigene.
+- **Technik:** Anzeige der Waage (je Gerät), Waagenstufe (Grenzwerte), Kraftfutterstation ja oder nein, Restfutter-Zuschlag als Vorgabe für Gruppen ohne bisherige
+  Ration (beides Einstellung `farmSetup`, wird abgeglichen).
+- **Futter aus Vorlagen** mit TS-Grundwert: Grassilage 35 %, Grünfutter 18 %, Maissilage 30 %, Pressschnitzel 22 %, Heu und Stroh 86 %, Kraftfutter 88 %,
+  Mineralfutter 95 %. Ist eine Futterwerttabelle eingelesen, kommt der Vorschlag aus ihrem besten Treffer. Eigenes Futter bekommt keinen Vorschlag.
+- Ein übernommener Vorschlag wird als Schätzung gespeichert (`dm.measured`, Grund „Grundwert“ oder „DLG-Tabelle“) und gilt als geschätzt, bis gemessen oder der
+  Wert von Hand geändert wird.
+- Abgewählte, schon gespeicherte Gruppen und Futtermittel werden archiviert, außer sie gehören zu einer Ration.
+
 ## Fachliches Modell
 
 Jede Futtergruppe hat zu jedem Zeitpunkt genau eine aktive Ration. Alte Rationen bleiben mit ihrem

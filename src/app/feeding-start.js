@@ -2,7 +2,7 @@
 // Futtermitteln gerade gearbeitet wird (syncContext). Rechnet nichts selbst, sondern ruft den Rechenkern auf.
 
 import {
-  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, isBaleRation, largeManualChange,
+  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, isBaleRation, largeManualChange, setupProgress,
   mainGroupDmPerAnimalDay, moveInOrder, orderGroups, perAnimalDay, reserveTarget, restConsumers, restFeedId, scaleBase, sessionFeeds, startLoading,
   thresholdsOf, troughQuestion, wagonContents,
 } from '../core/index.js';
@@ -18,7 +18,7 @@ import { esc } from './home.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { hoursMinutes, renderClockNote } from './clock-view.js';
 import { LARGE_CHANGE_HINT, renderAllowancePage } from './trough-view.js';
-import { renderEmptyStart } from './masterdata-view.js';
+import { renderSetupStart } from './farm-setup-view.js';
 import { renderCoGroups, renderReserves } from './unload-view.js';
 import { formatKg, formatPercent, formatTarget } from './format.js';
 import { renderTransition } from './transition-view.js';
@@ -317,7 +317,7 @@ export function inUnloadOrder(groups) {
 export function renderSetup() {
   const s = state.setup;
   const groups = startGroups();
-  if (!groups.length) return renderEmptyStart(state.master);
+  if (!groups.length) return renderSetupStart(setupProgress(state.master));
   const groupPicker = groups.length > 1
     ? `<div class="segmented groups">${groups.map((g) => `<button data-action="select-group" data-id="${esc(g.id)}" class="${g.id === s.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div>`
     : `<p class="muted">${esc(groups[0].name)}</p>`;

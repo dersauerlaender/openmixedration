@@ -37,34 +37,6 @@ export function renderMasterMenu(master, withNutrients) {
     </section>`;
 }
 
-/** Leerer Start: noch keine Gruppe oder Ration. Sind schon Futtermittel da, führt er zum nächsten Schritt. @param {MasterData} master */
-export function renderEmptyStart(master) {
-  const feeds = activeEntities(master.feed).length;
-  if (feeds) {
-    return `
-    <section class="card">
-      <h2>Einrichtung</h2>
-      <p>${feeds === 1 ? '1 Futtermittel ist' : `${feeds} Futtermittel sind`} angelegt. Als Nächstes brauchst du eine Gruppe mit Tierzahl, danach ihre Ration.</p>
-      <div class="form">
-        <button class="primary big" data-action="open-view" data-view="groups">Weiter: Gruppe anlegen</button>
-        <button class="secondary big" data-action="open-view" data-view="feeds">Weitere Futtermittel</button>
-      </div>
-    </section>`;
-  }
-  return `
-    <section class="card">
-      <h2>Willkommen</h2>
-      <p>Auf diesem Gerät sind noch keine Stammdaten. Lies eine Sicherung oder den Stand eines anderen Geräts ein,
-        oder lege Futtermittel, Gruppen und eine Ration an. Zum Ausprobieren gibt es den Demo-Modus mit eigenen
-        Beispieldaten, getrennt von deinen echten Daten.</p>
-      <div class="form">
-        <button class="primary big" data-action="backup-load">Sicherung oder Stand einlesen</button>
-        <button class="secondary big" data-action="open-view" data-view="feeds">Futtermittel anlegen</button>
-        <button class="secondary big" data-action="data-mode" data-value="demo">Demo ansehen</button>
-      </div>
-    </section>`;
-}
-
 // ---------- Futtermittel ----------
 
 /** @param {MasterData} master @param {boolean} showArchived */

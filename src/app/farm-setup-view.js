@@ -1,0 +1,93 @@
+// Einrichtungs-Assistent für einen neuen Betrieb: Tiere, Technik, Futter. Nur Darstellung; Ablauf und Speichern in farm-setup-actions.js,
+// Vorlagen und Prüfungen im Kern (feedtemplates.js, farmsetup.js).
+
+import { DM_SOURCE_TEXT, GROUP_TEMPLATES, MAIN_CATEGORIES, sameDm, templatesByCategory } from '../core/index.js';
+import { wizardFrame } from './form.js';
+import { esc } from './home.js';
+
+/** @typedef {'animals'|'technique'|'feeds'} SetupStep */
+/** @type {SetupStep[]} */
+export const SETUP_STEPS = ['animals', 'technique', 'feeds'];
+const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?' };
+const PART_LABELS = { animals: 'Tiere', technique: 'Technik', feeds: 'Futter', rations: 'Rationen' };
+
+const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
+const pick = (/** @type {string} */ list, /** @type {{key:string, name:string}} */ t, /** @type {boolean} */ on) => `<button data-action="setup-pick" data-list="${list}" data-key="${esc(t.key)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(t.name)}</button>`;
+const remove = (/** @type {string} */ list, /** @type {number} */ i, /** @type {string} */ name) => `<button class="icon" data-action="setup-remove" data-list="${list}" data-index="${i}" aria-label="${esc(name || 'Zeile')} entfernen">✕</button>`;
+/** Zeilen mit ihrer Stelle im Entwurf, ohne abgewählte @param {any[]} rows */
+const shown = (rows) => rows.map((row, i) => ({ row, i })).filter((x) => !x.row.removed);
+
+/** @param {any} d */
+function animals(d) {
+  const rows = shown(d.animals);
+  return `<p class="muted small">Antippen und die Tierzahl eintragen. Eine Gruppe sind Tiere, die dieselbe Ration bekommen.</p>
+    <div class="picks">${GROUP_TEMPLATES.map((t) => pick('animals', t, rows.some((x) => x.row.template === t.key))).join('')}
+      <button data-action="setup-add" data-list="animals">＋ Eigene Gruppe</button></div>
+    ${rows.map(({ row, i }) => `<div class="setup-row"><label class="input grow"><span class="label">Name</span><input data-bind="animals.${i}.name" type="text" value="${esc(row.name)}"></label>
+      <label class="input"><span class="label">Tierzahl</span><input class="short" data-bind="animals.${i}.animalCount" data-type="number" type="text" inputmode="numeric" value="${num(row.animalCount)}"></label>
+      ${row.template ? '' : remove('animals', i, row.name)}</div>`).join('')}`;
+}
+
+/** @param {any} t */
+function technique(t) {
+  const seg = (/** @type {string} */ field, /** @type {[any, string][]} */ options) => `<div class="segmented">${options.map(([v, label]) => `<button data-action="setup-set" data-field="${field}" data-value="${v}" class="${t[field] === v ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  return `<div class="field"><span class="label">Was zeigt die Waage beim Beladen?</span>${seg('scaleMode', [['cumulative', 'Gesamtgewicht im Wagen'], ['perStep', 'Jedes Futter ab 0']])}</div>
+    <div class="field"><span class="label">In welchen Stufen zeigt sie an (kg)?</span>${seg('scaleStepKg', [1, 2, 5, 10, 20].map((n) => [n, String(n)]))}</div>
+    <div class="field"><span class="label">Gibt es Kraftfutter an einer Station, z. B. am Melkroboter?</span>${seg('station', [[true, 'Ja'], [false, 'Nein']])}</div>
+    <label class="input"><span class="label">Restfutter-Zuschlag</span><span class="with-unit"><input data-bind="technique.refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(t.refusalAllowance * 100)}"> %</span>
+      <span class="muted small">So viel mehr wird geladen, als die Tiere fressen sollen. Gilt als Vorgabe für neue Rationen.</span></label>`;
+}
+
+/** @param {any} d */
+function feeds(d) {
+  const rows = shown(d.feeds);
+  const line = (/** @type {{row:any, i:number}} */ { row, i }) => {
+    const guess = row.suggested && Number.isFinite(row.dmFraction) && sameDm(row.suggested.dmFraction, row.dmFraction);
+    return `<div class="setup-row"><label class="input grow"><span class="label">Name</span><input data-bind="feeds.${i}.name" type="text" value="${esc(row.name)}"></label>
+      <label class="input"><span class="label">TS-Gehalt</span><span class="with-unit"><input class="short" data-bind="feeds.${i}.dmFraction" data-type="percent" data-rerender type="text" inputmode="decimal" value="${num(row.dmFraction * 100)}"> %</span></label>
+      ${row.template ? '' : remove('feeds', i, row.name)}
+      <span class="setup-note"><label class="check small"><input type="checkbox" data-bind="feeds.${i}.homeGrown" data-type="check" ${row.homeGrown ? 'checked' : ''}> selbst erzeugt</label>
+        <span class="muted small">${guess ? `${DM_SOURCE_TEXT[/** @type {'template'|'table'} */ (row.suggested.source)]}, geschätzt` : ''}</span></span></div>`;
+  };
+  const categories = templatesByCategory({ station: d.technique.station });
+  const own = rows.filter(({ row }) => !categories.some((c) => c.templates.some((t) => t.key === row.template)));
+  return `<p class="muted small">Alles antippen, was du fütterst. Der TS-Gehalt ist ein Vorschlag; trag deinen Wert ein, wenn du ihn kennst.</p>
+    ${categories.map((c) => `<h3>${esc(c.name)}</h3><div class="picks">${c.templates.map((t) => pick('feeds', t, rows.some((x) => x.row.template === t.key))).join('')}</div>
+      ${rows.filter((x) => c.templates.some((t) => t.key === x.row.template)).map(line).join('')}`).join('')}
+    <h3>Eigenes Futter</h3>
+    ${own.map((x) => `${line(x)}${x.row.saved ? '' : `<label class="input"><span class="label">Kategorie</span><select data-bind="feeds.${x.i}.feedType">
+      ${MAIN_CATEGORIES.map((m) => `<option value="${m.feedType}" ${m.feedType === (x.row.feedType ?? 'other') ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`}`).join('')}
+    <button class="secondary" data-action="setup-add" data-list="feeds">＋ Eigenes Futter</button>`;
+}
+
+/** @param {{step:SetupStep, draft:any, problems:string[]}} v */
+export function renderFarmSetup(v) {
+  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique), feeds: () => feeds(v.draft) }[v.step];
+  return wizardFrame({ no: SETUP_STEPS.indexOf(v.step) + 1, count: SETUP_STEPS.length, title: TITLES[v.step], body: `<div class="form">${body()}</div>`, problems: v.problems, next: 'setup-next',
+    save: { ok: 'Weiter zu den Rationen', action: 'setup-next' }, cls: 'farm-setup' });
+}
+
+/** Leere App @returns {string} */
+const welcome = () => `<section class="card">
+    <h2>Willkommen</h2>
+    <p>Lege in wenigen Schritten deinen Betrieb an: Tiere, Technik, Futter und Rationen. Danach kannst du die erste Fütterung starten.</p>
+    <div class="form"><button class="primary big" data-action="setup-start">Betrieb einrichten</button></div>
+    <h3>Schon Daten auf einem anderen Gerät?</h3>
+    <div class="form"><button class="secondary big" data-action="relay-setup" data-mode="join">Mit Betriebscode verbinden</button>
+      <button class="secondary big" data-action="backup-load">Sicherung oder Stand einlesen</button></div>
+    <h3>Erst umsehen?</h3>
+    <div class="form"><button class="secondary big" data-action="data-mode" data-value="demo">Demo ansehen</button>
+      <span class="muted small">Eigene Beispieldaten, getrennt von deinen echten Daten.</span></div>
+  </section>`;
+
+/**
+ * Startseite ohne Daten, danach bis zur ersten Ration die Karte mit dem Stand der Einrichtung.
+ * @param {ReturnType<typeof import('../core/farmsetup.js').setupProgress>} p
+ */
+export function renderSetupStart(p) {
+  if (p.empty) return welcome();
+  if (!p.active || !p.next) return '';
+  return `<section class="card setup-card"><h2>Einrichtung</h2>
+    <ul class="setup-parts">${Object.entries(PART_LABELS).map(([k, label]) => { const done = p.done[/** @type {keyof typeof PART_LABELS} */ (k)]; return `<li class="${done ? 'done' : ''}" aria-label="${label}: ${done ? 'erledigt' : 'offen'}"><span aria-hidden="true">${done ? '✓' : '○'}</span> ${label}</li>`; }).join('')}</ul>
+    <button class="primary big" data-action="setup-start">Weiter: ${PART_LABELS[p.next]}</button></section>`;
+}

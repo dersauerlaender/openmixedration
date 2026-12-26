@@ -1,7 +1,7 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
-import { applyPasture, canCompensateAt, canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState, pastureFullProblems, suggestedPastureFactors, validatePastureEffect } from '../core/index.js';
+import { applyPasture, canCompensateAt, farmSetupOf, canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState, pastureFullProblems, suggestedPastureFactors, validatePastureEffect } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -24,7 +24,7 @@ function emptyRation(groupId, mode) {
   const current = rationOfGroup(groupId);
   return {
     id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
-    refusalAllowance: current?.refusalAllowance ?? 0, ...(current?.adjustAllowance ? { adjustAllowance: true } : {}), defaultIntervalHours: current?.defaultIntervalHours ?? 24,
+    refusalAllowance: current?.refusalAllowance ?? farmSetupOf(state.master).refusalAllowance ?? 0, ...(current?.adjustAllowance ? { adjustAllowance: true } : {}), defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
     // Gruppe bekommt gerade Ballen frei: neue Ration gleicher Art vorschlagen
     ...(mode === 'bales' || isBaleRation(current) ? { mode: 'bales', baleFeeds: [] } : {}),

@@ -1409,6 +1409,7 @@ test('Klicktest: „Weiter“ gleich nach Preis oder TS-Gehalt braucht nur einen
 test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Schritt, der Zuschlag der ersten Ration gilt beim Start', chromeSkip, () => withApp(null, async ({ page }) => {
   const fill = (/** @type {string} */ sel, /** @type {string} */ value) => page.evaluate(`(() => { const e = document.querySelector('${sel}'); e.value = '${value}'; for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); })()`);
   const pick = (/** @type {string} */ sel) => page.evaluate(`(() => { const e = document.querySelector('${sel}'); e.selectedIndex = 1; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.click('[data-tab=master]');
   await page.click('[data-view=feeds]');
   await page.click('[data-action=new-feed]');
   await fill('[name=name]', 'Testgras');
@@ -1416,9 +1417,11 @@ test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Sch
   await page.click('[data-action=save-feed]');
   await page.waitFor("document.body.innerText.includes('„Testgras“ gespeichert')", 'Futtermittel gespeichert');
   await page.click('[data-action=back]');
-  await page.waitFor("document.body.innerText.includes('1 Futtermittel ist angelegt')", 'Startseite kennt das Futtermittel');
-  assert.equal(await page.evaluate("document.body.innerText.includes('noch keine Stammdaten')"), false);
-  await page.click('[data-view=groups]', 'Gruppe anlegen');
+  await page.click('[data-tab=feed]');
+  await page.waitFor("document.querySelector('.setup-card')?.innerText.includes('Weiter: Tiere')", 'Startseite kennt das Futtermittel');
+  assert.match(await page.text('.setup-parts'), /✓ Futter/);
+  await page.click('[data-tab=master]');
+  await page.click('[data-view=groups]');
   await page.click('[data-action=new-group]');
   await fill('[name=name]', 'Testkühe');
   await fill('[name=animalCount]', '60');
@@ -1458,4 +1461,86 @@ test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Sch
   await page.waitFor("document.body.innerText.includes('Kein Bestand eingetragen.')", 'Rechnung ohne Bestand');
   await page.click('[data-action=new-batch]');
   await page.waitFor("document.querySelector('[data-bind=feedId]')?.selectedOptions[0].text === 'Testgras'", 'Einlagern mit dem Futtermittel');
+}));
+
+test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter; mittendrin schließen, fortsetzen, zurück und ändern', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
+  const fill = async (/** @type {string} */ sel, /** @type {string} */ value) => { await press(sel); await page.evaluate("document.activeElement.select()"); await typeText(value); };
+  const names = (/** @type {string} */ list) => page.evaluate(`[...document.querySelectorAll('[data-bind^="${list}."][data-bind$=".name"]')].map((e) => e.value)`);
+  const step = () => page.evaluate("document.querySelector('.wizard-step')?.innerText");
+  assert.equal(await page.has('.news'), false, 'keine Versionshinweise auf der leeren App');
+  await press('[data-action=setup-start]');
+  assert.equal(await step(), 'Schritt 1 von 3');
+  // Ohne Auswahl und ohne Tierzahl geht es nicht weiter
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('mindestens eine Gruppe')", 'Meldung');
+  await press('[data-key=lactating]');
+  assert.equal(await page.evaluate('document.activeElement.dataset.bind'), 'animals.0.animalCount', 'Tierzahl ist gleich dran');
+  await typeText('60');
+  await press('[data-key=dry]');
+  await press('[data-key=young]');
+  await press('[data-key=young]');
+  assert.deepEqual(await names('animals'), ['Laktierende', 'Trockensteher'], 'zweiter Tipp wählt ab');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('Trockensteher: Die Tierzahl')", 'Meldung mit Namen');
+  await fill('[data-bind="animals.1.animalCount"]', '8');
+  // Doppelt getippt legt nichts doppelt an
+  await page.evaluate("(() => { const b = document.querySelector('[data-action=setup-next]'); b.click(); b.click(); })()");
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 2 von 3'", 'Technik');
+
+  // App geschlossen: Tiere sind gespeichert, die Startseite führt zur Technik
+  await page.reload();
+  await page.waitFor("document.querySelector('.setup-card')?.innerText.includes('Weiter: Technik')", 'fortsetzen');
+  await press('[data-action=setup-start]');
+  await press('[data-field=scaleMode][data-value=perStep]');
+  await press('[data-field=scaleStepKg][data-value="1"]');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('ob es Kraftfutter an einer Station gibt')", 'Station fehlt');
+  await press('[data-field=station][data-value=true]');
+  await fill('[data-bind="technique.refusalAllowance"]', '5');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 3 von 3'", 'Futter');
+
+  await press('[data-key=grassSilage1]');
+  await press('[data-key=beetPulp]');
+  await press('[data-key=stationFeed]');
+  assert.equal(await page.evaluate(`document.querySelector('[data-bind="feeds.0.dmFraction"]').value`), '35');
+  assert.match(await page.text('.setup-note'), /Grundwert, geschätzt/);
+  await fill('[data-bind="feeds.1.dmFraction"]', '24,5');
+  await press('[data-list=feeds][data-action=setup-add]');
+  await typeText('Melasse');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('Melasse: Bitte den TS-Gehalt eintragen')", 'TS fehlt');
+  await fill('[data-bind="feeds.3.dmFraction"]', '75');
+
+  // Zurück-Taste: vorige Schritte zeigen das Gespeicherte, die Eingaben zum Futter bleiben
+  await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 2 von 3'", 'zurück zur Technik');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 3 von 3'", 'wieder Futter');
+  assert.deepEqual((await names('feeds')).sort(), ['Grassilage 1. Schnitt', 'Melasse', 'Milchleistungsfutter', 'Pressschnitzel']);
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('Jetzt noch die Rationen')", 'weiter zu den Rationen');
+
+  // Neue Ration: Zuschlag aus der Einrichtung
+  await page.click('[data-action=new-ration]');
+  await page.click('[data-action=ration-as-form]');
+  await page.waitFor("document.querySelector('.ration-form, .tabs')", 'Maske');
+  await page.click('[data-action=ration-tab]', 'Beladen');
+  assert.equal(await page.evaluate("document.querySelector('[data-bind=refusalAllowance]').value"), '5');
+  await page.click('[data-action=back]');
+  await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Rationen');
+  await page.click('[data-action=back]');
+  await page.waitFor("document.querySelector('.setup-card')", 'Startseite');
+  assert.match(await page.text('.setup-card'), /✓ Tiere\s+✓ Technik\s+✓ Futter\s+○ Rationen[\s\S]*Weiter: Rationen/);
+  const stored = await page.evaluate(`(async () => {
+    const db = await new Promise((r) => { const q = indexedDB.open('omr-main'); q.onsuccess = () => r(q.result); });
+    const all = await new Promise((r) => { const q = db.transaction('events').objectStore('events').getAll(); q.onsuccess = () => r(q.result); });
+    db.close();
+    return all.map((e) => [e.type, e.payload.entity ?? '', e.payload.reasonText ?? '']);
+  })()`);
+  const count = (/** @type {string} */ type, /** @type {string} */ entity) => stored.filter((/** @type {any} */ e) => e[0] === type && e[1] === entity).length;
+  assert.equal(count('masterdata.changed', 'feedGroup'), 2);
+  assert.equal(count('masterdata.changed', 'feed'), 4);
+  assert.equal(count('masterdata.changed', 'setting'), 2, 'Einrichtung und Waagenstufe je einmal');
+  assert.deepEqual(stored.filter((/** @type {any} */ e) => e[0] === 'dm.measured').map((/** @type {any} */ e) => e[2]), ['Grundwert', 'Grundwert']);
 }));

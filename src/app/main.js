@@ -10,6 +10,7 @@ import {
   backupStatus,
   activeEntities,
   rationsUsingFeed,
+  setupProgress,
   syncSequence,
   splitStep,
   moveStep,
@@ -103,7 +104,9 @@ import { HOME_TILES, arrangeButton, intakeGroup, moveTile, renderArrange, render
 import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage, viewKeyOf } from './usage-log.js';
 import { isWide, onWideChange, renderWideNav, wideKey, wideLabel } from './wide.js';
 import { APP_VERSION } from './version.js';
-import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderEmptyStart, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
+import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
+import { renderFarmSetup, renderSetupStart } from './farm-setup-view.js';
+import { addSetupRow, nextSetupStep, pickTemplate, removeSetupRow, setTechnique, startFarmSetup } from './farm-setup-actions.js';
 import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
@@ -259,6 +262,12 @@ function handle(el) {
       Object.assign(state.analysis, { preset, from, to, granularity: 'day', chart: 'line', dualAxis: false,
         series: [{ metric: 'rainMm' }, { metric: 'et0Mm' }, { metric: 'tempMeanC' }], selected: undefined, viewId: undefined });
     });
+    case 'setup-start': return startFarmSetup();
+    case 'setup-pick': return pickTemplate(el.dataset.list, el.dataset.key);
+    case 'setup-add': return addSetupRow(el.dataset.list);
+    case 'setup-remove': return removeSetupRow(el.dataset.list, Number(el.dataset.index));
+    case 'setup-set': return setTechnique(el.dataset.field, el.dataset.value);
+    case 'setup-next': return nextSetupStep();
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
     case 'usage-toggle': return update(() => { setUsageEnabled(el.dataset.value === '1'); state.message = el.dataset.value === '1' ? 'Nutzungsprotokoll eingeschaltet. Es bleibt auf diesem Gerät.' : 'Nutzungsprotokoll ausgeschaltet.'; });
     case 'usage-export': return exportUsage();
@@ -1245,7 +1254,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
 const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
-const VIEW_TITLES = { 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1485,6 +1494,7 @@ function renderView() {
     return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
   }
   if (v?.kind === 'setup') return renderSetup();
+  if (v?.kind === 'farm-setup') return renderFarmSetup(v);
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
@@ -1528,9 +1538,10 @@ const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: n
 function renderHome(history) {
   const groups = startGroups();
   const onDemand = onDemandRows();
-  if (!groups.length && !onDemand.length) return renderChangelogTile() + renderEmptyStart(state.master);
+  const setup = setupProgress(state.master);
+  if (!groups.length && !onDemand.length) return (setup.empty ? '' : renderChangelogTile()) + renderSetupStart(setup);
   const rows = groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) }));
-  return renderTiles(HOME_TILES, tileLayouts.feed, {
+  return renderSetupStart(setup) + renderTiles(HOME_TILES, tileLayouts.feed, {
     quick: () => renderQuickStart({ groups: rows, onDemand, nowMs: Date.now() }),
     // Virtueller Trog je Gruppe
     troughs: () => {
@@ -1590,7 +1601,7 @@ function renderTab() {
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
-    return updateBar + (empty ? renderEmptyStart(state.master) : '') + renderMasterMenu(state.master, feedsWithNutrients());
+    return updateBar + (empty ? renderSetupStart(setupProgress(state.master)) : '') + renderMasterMenu(state.master, feedsWithNutrients());
   }
   return updateBar + homeHints() + renderHome(history);
 }

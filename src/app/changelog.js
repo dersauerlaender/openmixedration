@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.150.0', date: '2026-12-26', items: [
+    'Neu: „Betrieb einrichten“ führt neue Betriebe Schritt für Schritt durch Tiere, Technik und Futter. Gruppen und Futtermittel tippst du nur an, der TS-Gehalt ist vorgeschlagen. Bis zur ersten Ration zeigt die Startseite, was noch fehlt.',
+  ] },
   { version: '0.149.10', date: '2026-12-26', items: [
     'Reichweite: Futter, das noch nie eingelagert wurde, steht jetzt mit „kein Bestand eingetragen“ unten in der Liste statt als „leer“ in Warnfarbe. Auf der Startseite erscheint es erst mit Bestand.',
   ] },

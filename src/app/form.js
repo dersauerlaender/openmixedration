@@ -62,8 +62,8 @@ export function pageActions(o) {
 
 /**
  * Rahmen eines Schritts der Eingabehilfen: „Schritt 2 von 4“ mit Balken, Überschrift, Meldungen, Inhalt und feste Knöpfe unten.
- * @param {{no:number, count:number, title:string, body:string, problems:string[], fromReview?:boolean, asForm:string, next:string, save:{ok:string, action:string}, cls?:string}} o
- *   `asForm`, `next`: Aktionen für „Alles auf einer Seite“ und „Weiter“; `save`: Knopf im letzten Schritt
+ * @param {{no:number, count:number, title:string, body:string, problems:string[], fromReview?:boolean, asForm?:string, next:string, save:{ok:string, action:string}, cls?:string}} o
+ *   `asForm`, `next`: Aktionen für „Alles auf einer Seite“ (ohne Angabe kein Knopf) und „Weiter“; `save`: Knopf im letzten Schritt
  */
 export function wizardFrame(o) {
   const last = o.no === o.count;
@@ -75,7 +75,7 @@ export function wizardFrame(o) {
       <h2>${esc(o.title)}</h2>
       ${o.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${o.problems.map(esc).join('<br>')}</div>` : ''}
       ${o.body}
-      <button class="link" data-action="${o.asForm}">Alles auf einer Seite</button>
+      ${o.asForm ? `<button class="link" data-action="${o.asForm}">Alles auf einer Seite</button>` : ''}
     </section>
     ${bar}`;
 }
