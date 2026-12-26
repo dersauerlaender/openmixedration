@@ -201,6 +201,22 @@ export function update(fn) {
 /** Neu zeichnen, ohne den Zustand zu ändern */
 export const render = () => hooks.render();
 
+/** Neu zeichnen, ohne beim Tippen zu stören: Steht der Cursor in einem Feld, erst nach dem Verlassen */
+let renderLater = false;
+export function renderQuietly() {
+  const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea');
+  if (!typing()) return render();
+  if (renderLater) return;
+  renderLater = true;
+  const later = () => setTimeout(() => {
+    if (typing()) return;
+    document.removeEventListener('focusout', later);
+    renderLater = false;
+    render();
+  }, 300);
+  document.addEventListener('focusout', later);
+}
+
 /** Bestand zwischenspeichern, solange sich die Ereignisse nicht ändern (Beladung zeichnet bei jeder Eingabe neu) */
 let stockCache = { events: /** @type {any} */ (null), minute: '', asOf: '', stock: /** @type {any} */ (null) };
 

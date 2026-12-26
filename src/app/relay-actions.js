@@ -8,7 +8,7 @@ import { canScanQr, detectQrSupport, scanQr } from './qr-scan.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { DATA_MODE, localKey } from './settings.js';
-import { goBack, now, openView, reloadEvents, render, state, update } from './runtime.js';
+import { goBack, now, openView, reloadEvents, render, renderQuietly, state, update } from './runtime.js';
 import * as store from './store.js';
 
 const CONFIG_KEY = localKey('relay');
@@ -36,22 +36,6 @@ export function scheduleRelaySync(delay = 3000) {
   if (!relay.config) return;
   clearTimeout(timer);
   timer = setTimeout(() => runRelay(false), delay);
-}
-
-/** Neu zeichnen, ohne beim Tippen zu stören: Steht der Cursor in einem Feld, erst nach dem Verlassen */
-let renderLater = false;
-function renderQuietly() {
-  const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea');
-  if (!typing()) return render();
-  if (renderLater) return;
-  renderLater = true;
-  const later = () => setTimeout(() => {
-    if (typing()) return;
-    document.removeEventListener('focusout', later);
-    renderLater = false;
-    render();
-  }, 300);
-  document.addEventListener('focusout', later);
 }
 
 /** Einmal abgleichen @param {boolean} manual nach einem Tipp des Nutzers: Meldung zeigen, Browser darf nach der Erlaubnis fragen */

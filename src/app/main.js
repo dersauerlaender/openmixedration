@@ -149,6 +149,7 @@ import {
   BACKUP_KEY, masterAtOpen,
   limits,
   setupState,
+  renderQuietly,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
@@ -1780,8 +1781,7 @@ async function runUpdateCheck(manual) {
     if (!manual) return;
     state.updateText = `Updatesuche fehlgeschlagen: ${err instanceof Error ? err.message : err}`;
   }
-
-  render();
+  if (manual) render(); else renderQuietly();
 }
 
 app.addEventListener('click', (ev) => {
@@ -2069,7 +2069,7 @@ async function init() {
   navigator.storage?.persisted?.().then((p) => {
     storageText = p ? 'Der Browser hält die Daten dauerhaft vor.' : 'Der Browser hat dauerhaften Speicher noch nicht bestätigt. Installieren hilft, und regelmäßig sichern.';
   }).catch(() => {});
-  initInstall(() => render());
+  initInstall(() => renderQuietly());
   initFolderSync();
   initRelaySync();
   setTimeout(() => runUpdateCheck(false), 3000);

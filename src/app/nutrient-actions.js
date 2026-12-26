@@ -8,7 +8,7 @@ import { rememberMore } from './form.js';
 import { formatDate } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { compositionResultHtml, renderEntryList } from './nutrient-view.js';
-import { currentStock, derived, goBack, goBackTimes, hasUnsavedInput, now, occurredOn, openView, openViews, recordEvent, reloadEvents, render, state, todayLocal, update } from './runtime.js';
+import { currentStock, derived, goBack, goBackTimes, hasUnsavedInput, now, occurredOn, openView, openViews, recordEvent, reloadEvents, renderQuietly, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 import { readFromZip } from './zip.js';
 
@@ -24,7 +24,7 @@ let loading = false;
 export function feedTable() {
   if (table === undefined && !loading) {
     loading = true;
-    store.get(TABLE_KEY).then((t) => { table = t?.format === 1 && Array.isArray(t.entries) ? t : null; }, () => { table = null; }).finally(() => { loading = false; render(); });
+    store.get(TABLE_KEY).then((t) => { table = t?.format === 1 && Array.isArray(t.entries) ? t : null; }, () => { table = null; }).finally(() => { loading = false; renderQuietly(); });
   }
   return table;
 }

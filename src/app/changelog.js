@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.152.1', date: '2026-12-26', items: [
+    'Behoben: Sucht die App im Hintergrund nach Updates, zum Beispiel wenn der Empfang zurückkommt, geht eine gerade getippte Eingabe nicht mehr verloren.',
+  ] },
   { version: '0.152.0', date: '2026-12-26', items: [
     'Einrichtung: Nach den Rationen trägst du ein, was heute noch im Lager liegt. Orte wie Fahrsilo, Halle und Ballenlager sind schon vorgeschlagen, du kannst das Lager auch überspringen. Die Übersicht am Ende führt direkt zur ersten Fütterung.',
   ] },

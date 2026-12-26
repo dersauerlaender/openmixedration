@@ -1644,3 +1644,14 @@ test('Klicktest: Nach Eingabe und Tipp auf einen Knopf bleiben angetippte Felder
   await press('[data-key=mineral]');
   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-bind$=\".dmFraction\"]')].map((e) => e.value).sort()"), ['31', '33', '85', '87', '95']);
 }));
+
+test('Klicktest: Updatesuche im Hintergrund stört nicht beim Tippen', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
+  await press('[data-action=setup-start]');
+  await press('[data-key=lactating]');
+  await typeText('6');
+  // Empfang kommt zurück: Die App sucht nach Updates und zeichnet danach neu
+  await page.evaluate("window.dispatchEvent(new Event('online'))");
+  await new Promise((r) => { setTimeout(r, 1000); });
+  await typeText('2');
+  assert.deepEqual(await page.evaluate('[document.activeElement.dataset.bind, document.activeElement.value]'), ['animals.0.animalCount', '62']);
+}));

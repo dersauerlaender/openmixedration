@@ -6,7 +6,7 @@ import { masterDataConflicts } from '../core/index.js';
 import { folderPermission, folderSyncSupported, pickFolder, syncWithFolder } from './folder-sync.js';
 import { DATA_MODE, localKey } from './settings.js';
 import { confirmDialog } from './dialog.js';
-import { BACKUP_KEY, now, reloadEvents, render, state, update } from './runtime.js';
+import { BACKUP_KEY, now, reloadEvents, render, renderQuietly, state, update } from './runtime.js';
 import * as store from './store.js';
 
 export const FOLDER_KEY = localKey('syncFolder');
@@ -61,7 +61,7 @@ export async function runFolderSync(manual) {
     if (manual) state.message = `Ordnerabgleich fehlgeschlagen: ${folder.error}`;
   } finally {
     folder.running = false;
-    render();
+    if (manual) render(); else renderQuietly();
     if (folderAgain) { folderAgain = false; scheduleFolderSync(1000); }
   }
 }
@@ -97,7 +97,7 @@ export async function initFolderSync() {
     if (!folder.handle) return;
     folder.permission = await folderPermission(folder.handle, false);
     if (folder.permission === 'granted') await runFolderSync(false);
-    else render();
+    else renderQuietly();
   } catch (err) {
     folder.error = String(err);
   }
