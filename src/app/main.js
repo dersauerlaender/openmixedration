@@ -107,7 +107,7 @@ import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { renderFarmSetup, renderSetupStart } from './farm-setup-view.js';
 import {
-  addSetupRow, changeSetupStore, editSetupStep, hideStockReminder, leaveSetup, nextSetupStep, pickTemplate, removeSetupRow, setSetupStore, setTechnique, setupInfo, skipSetupStock, startFarmSetup, toggleSetupGroup,
+  addSetupRow, changeSetupStore, editSetupStep, hideStockReminder, leaveSetup, nextSetupStep, pickSetupEntry, pickTemplate, refreshSetupFeeds, removeSetupRow, setSetupEntry, setSetupStore, setTechnique, setupInfo, skipSetupStock, startFarmSetup, toggleSetupGroup,
 } from './farm-setup-actions.js';
 import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
@@ -277,6 +277,8 @@ function handle(el) {
     case 'setup-stock-skip': return skipSetupStock();
     case 'setup-stock-later': return hideStockReminder();
     case 'setup-edit': return editSetupStep(el.dataset.step);
+    case 'setup-nutrient-pick': return pickSetupEntry(el.dataset.id ?? '');
+    case 'setup-nutrient-none': return setSetupEntry(null);
     case 'setup-home': return leaveSetup(false);
     case 'setup-feed': return leaveSetup(true);
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
@@ -529,7 +531,8 @@ function handle(el) {
     case 'component-add': return pickComponent();
     case 'component-pick': return pickComponent(Number(el.dataset.index));
     case 'component-none': return setComponent(undefined);
-    case 'nutrient-entry': if (state.view?.kind === 'nutrient-pick' && state.view.component) return setComponent(el.dataset.id);
+    case 'nutrient-entry': if (state.view?.kind === 'nutrient-pick' && state.view.setup) return setSetupEntry(el.dataset.id ?? null);
+      if (state.view?.kind === 'nutrient-pick' && state.view.component) return setComponent(el.dataset.id);
       return update(() => { const v = state.view; if (v?.kind === 'nutrient-pick') openView({ kind: 'nutrient-entry', id: v.id, entryId: el.dataset.id ?? '', ...(v.id === PASTURE_ID ? { draft: { date: todayLocal() } } : {}) }); });
     case 'nutrient-save': return saveFeedNutrients();
     case 'nutrient-remove': return removeFeedNutrients();
@@ -1259,7 +1262,7 @@ document.getElementById('backup-file')?.addEventListener('change', (ev) => {
 document.getElementById('feed-table-file')?.addEventListener('change', (ev) => {
   const input = /** @type {HTMLInputElement} */ (ev.target);
   if (!input.files?.[0]) return;
-  loadFeedTable(input.files[0]);
+  loadFeedTable(input.files[0]).then(refreshSetupFeeds);
   input.value = '';
 });
 
@@ -1371,7 +1374,7 @@ function renderView() {
     const entry = v.kind === 'nutrient-entry' ? table?.entries.find((e) => e.id === v.entryId) : undefined;
     if (entry) return renderEntryPreview(feedOf(v.id), entry, v.draft);
     const component = v.kind === 'nutrient-pick' ? v.component : undefined;
-    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || 'Neuer Bestandteil' : feedOf(v.id).name, v.q, entryListHtml(v), !!component) : renderTableHelp();
+    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || 'Neuer Bestandteil' : feedOf(v.id).name, v.q, entryListHtml(v), !!component, v.setup) : renderTableHelp();
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {

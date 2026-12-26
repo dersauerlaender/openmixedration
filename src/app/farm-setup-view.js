@@ -4,12 +4,13 @@
 import { DM_SOURCE_TEXT, GROUP_TEMPLATES, MAIN_CATEGORIES, sameDm, templatesByCategory } from '../core/index.js';
 import { moreFields, reviewBlock, wizardFrame } from './form.js';
 import { esc } from './home.js';
+import { entryFacts, entryTitle, tableHelpBody } from './nutrient-view.js';
 import { STORAGE_KINDS, WITHDRAWAL_MODES } from './stock-view.js';
 
-/** @typedef {'animals'|'technique'|'feeds'|'rations'|'stock'|'done'} SetupStep */
-/** @type {SetupStep[]} */
+/** @typedef {'animals'|'technique'|'feeds'|'nutrients'|'rations'|'stock'|'done'} SetupStep */
+/** „nutrients“ gehört zum Futter-Schritt und kommt nur mit eingelesener Futterwerttabelle @type {SetupStep[]} */
 export const SETUP_STEPS = ['animals', 'technique', 'feeds', 'rations', 'stock', 'done'];
-const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?', rations: 'Was bekommen die Gruppen?', stock: 'Was liegt heute noch da?', done: 'Alles eingerichtet' };
+const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?', nutrients: 'Nährstoffe zuordnen', rations: 'Was bekommen die Gruppen?', stock: 'Was liegt heute noch da?', done: 'Alles eingerichtet' };
 const PART_LABELS = { animals: 'Tiere', technique: 'Technik', feeds: 'Futter', rations: 'Rationen', stock: 'Lager' };
 /** Arten für neue Lagerorte; das Zwischenlager entsteht beim Füttern */
 const NEW_KINDS = STORAGE_KINDS.filter((k) => k.key !== 'temporary');
@@ -55,8 +56,19 @@ function rationList(d, rations) {
   }).join('')}`;
 }
 
-/** @param {any} d */
-function feeds(d) {
+/** @param {SetupInfo} info */
+function nutrients(info) {
+  return `<p class="muted small">Zu jedem Futter der Eintrag aus der DLG-Tabelle, der am besten passt. Bitte durchsehen, „Weiter“ übernimmt alle. Einen selbst eingetragenen TS-Gehalt ändert das nicht.</p>
+    ${info.nutrientRows.some((r) => r.state === 'open') ? '<p class="muted small">Mischfutter und Mineralfutter stehen nicht in der Tabelle. Die Werte vom Lieferschein trägst du später unter Stammdaten → Nährstoffe ein.</p>' : ''}
+    ${info.nutrientRows.map(({ feed, state, entry }) => {
+    const text = state === 'open' ? 'Kein passender Eintrag gefunden' : state === 'none' ? 'Ohne Nährstoffe' : state === 'kept' ? `✓ ${esc(entryTitle(feed.nutrients))}` : entry ? `${esc(entryTitle(entry))}<br>${esc(entryFacts(entry))}` : '';
+    return `<div class="setup-ration"><span><strong>${esc(feed.name)}</strong><br><span class="muted small">${text}</span></span>
+      <button class="secondary" data-action="setup-nutrient-pick" data-id="${esc(feed.id)}" aria-label="Eintrag für ${esc(feed.name)} wählen">${state === 'open' ? 'Wählen' : 'Ändern'}</button></div>`;
+  }).join('')}`;
+}
+
+/** @param {any} d @param {SetupInfo} info */
+function feeds(d, info) {
   const rows = shown(d.feeds);
   const line = (/** @type {{row:any, i:number}} */ { row, i }) => {
     const guess = row.suggested && Number.isFinite(row.dmFraction) && sameDm(row.suggested.dmFraction, row.dmFraction);
@@ -69,6 +81,7 @@ function feeds(d) {
   const categories = templatesByCategory({ station: d.technique.station });
   const own = rows.filter(({ row }) => !categories.some((c) => c.templates.some((t) => t.key === row.template)));
   return `<p class="muted small">Alles antippen, was du fütterst. Der TS-Gehalt ist ein Vorschlag; trag deinen Wert ein, wenn du ihn kennst.</p>
+    ${info.tableSize ? `<p class="small">✓ DLG-Tabelle eingelesen, ${info.tableSize} Einträge. Die Nährstoffe ordnest du auf der nächsten Seite zu.</p>` : moreFields(tableHelpBody('secondary'), { title: 'DLG-Futterwerttabelle einlesen (freiwillig)', key: 'setup-table' })}
     ${categories.map((c) => `<h3>${esc(c.name)}</h3><div class="picks">${c.templates.map((t) => pick('feeds', t, rows.some((x) => x.row.template === t.key))).join('')}</div>
       ${rows.filter((x) => c.templates.some((t) => t.key === x.row.template)).map(line).join('')}`).join('')}
     <h3>Eigenes Futter</h3>
@@ -82,7 +95,9 @@ function feeds(d) {
  * @property {Record<string, {id:string, name:string}>} rations gültige Ration je Gruppe
  * @property {Record<string, string>} feedNames @property {Record<string, string>} booked schon eingelagert, als Text je Futtermittel
  * @property {{storeId:string, feedIds:string[]}[]} mixed Orte, bei denen nach der Entnahme gefragt wird
- * @property {{key:string, text:string}[]} summary Übersicht je Teil @property {string} firstGroup Gruppe der ersten Fütterung, leer: keine
+ * @property {number} tableSize Einträge der eingelesenen Futterwerttabelle, 0: keine
+ * @property {ReturnType<typeof import('../core/farmsetup.js').setupNutrientRows>} nutrientRows
+ * @property {{key:string, label?:string, text:string}[]} summary Übersicht je Teil @property {string} firstGroup Gruppe der ersten Fütterung, leer: keine
  */
 
 /** @param {any} d @param {SetupInfo} info @param {boolean} edit */
@@ -121,13 +136,13 @@ function stock(d, info, edit) {
 
 /** @param {SetupInfo} info */
 const done = (info) => `<p>${info.firstGroup ? 'Du kannst jetzt füttern.' : 'Du findest alles auf der Startseite.'} Preise, Laborwerte, Milch und Weide kannst du später ergänzen.</p>
-    ${info.summary.map((x) => reviewBlock(PART_LABELS[/** @type {keyof typeof PART_LABELS} */ (x.key)], `<p>${esc(x.text)}</p>`, 'setup-edit', x.key)).join('')}
+    ${info.summary.map((x) => reviewBlock(x.label ?? PART_LABELS[/** @type {keyof typeof PART_LABELS} */ (x.key)], `<p>${esc(x.text)}</p>`, 'setup-edit', x.key)).join('')}
     ${info.firstGroup ? '<button class="secondary" data-action="setup-home">Zur Startseite</button>' : ''}`;
 
 /** @param {{step:SetupStep, draft:any, problems:string[], edit?:boolean}} v `edit`: aus der Übersicht geöffnet @param {SetupInfo} info */
 export function renderFarmSetup(v, info) {
-  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique, shown(v.draft.animals).map((x) => x.row)), feeds: () => feeds(v.draft), rations: () => rationList(v.draft, info.rations), stock: () => stock(v.draft, info, !!v.edit), done: () => done(info) }[v.step];
-  return wizardFrame({ no: SETUP_STEPS.indexOf(v.step) + 1, count: SETUP_STEPS.length, title: TITLES[v.step], body: `<div class="form">${body()}</div>`, problems: v.problems, next: 'setup-next', fromReview: v.edit,
+  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique, shown(v.draft.animals).map((x) => x.row)), feeds: () => feeds(v.draft, info), nutrients: () => nutrients(info), rations: () => rationList(v.draft, info.rations), stock: () => stock(v.draft, info, !!v.edit), done: () => done(info) }[v.step];
+  return wizardFrame({ no: SETUP_STEPS.indexOf(v.step === 'nutrients' ? 'feeds' : v.step) + 1, count: SETUP_STEPS.length, title: TITLES[v.step], body: `<div class="form">${body()}</div>`, problems: v.problems, next: 'setup-next', fromReview: v.edit,
     save: info.firstGroup ? { ok: 'Erste Fütterung starten', action: 'setup-feed' } : { ok: 'Zur Startseite', action: 'setup-home' }, cls: 'farm-setup' });
 }
 

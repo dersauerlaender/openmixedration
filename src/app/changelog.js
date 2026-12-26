@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.153.0', date: '2026-12-26', items: [
+    'Einrichtung: Beim Futter kannst du die DLG-Futterwerttabelle einlesen, wenn du willst. Die TS-Gehalte kommen dann daraus, und auf der nächsten Seite schlägt die App zu jedem Futter den passenden Nährstoff-Eintrag vor. Du siehst sie durch, änderst sie bei Bedarf und übernimmst alle auf einmal.',
+  ] },
   { version: '0.152.1', date: '2026-12-26', items: [
     'Behoben: Sucht die App im Hintergrund nach Updates, zum Beispiel wenn der Empfang zurückkommt, geht eine gerade getippte Eingabe nicht mehr verloren.',
   ] },

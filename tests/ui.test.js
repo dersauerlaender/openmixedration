@@ -1655,3 +1655,61 @@ test('Klicktest: Updatesuche im Hintergrund stört nicht beim Tippen', chromeSki
   await typeText('2');
   assert.deepEqual(await page.evaluate('[document.activeElement.dataset.bind, document.activeElement.value]'), ['animals.0.animalCount', '62']);
 }));
+
+test('Klicktest: Einrichtung mit DLG-Tabelle – Vorschläge auffrischen, Nährstoffe übernehmen, ändern, auslassen', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
+  const at = (/** @type {string} */ title) => page.waitFor(`document.querySelector('.wizard h2')?.innerText === ${JSON.stringify(title)}`, title);
+  await press('[data-action=setup-start]');
+  await press('[data-key=lactating]');
+  await typeText('60');
+  await press('[data-action=setup-next]');
+  for (const f of ['station', 'pasture']) await press(`[data-field=${f}][data-value=false]`);
+  await press('[data-action=setup-next]');
+  for (const k of ['grassSilage1', 'grassSilage2', 'maizeSilage', 'rapeseedMeal', 'mineral']) await press(`[data-key=${k}]`);
+  const dm = () => page.evaluate("[...document.querySelectorAll('[data-bind$=\".dmFraction\"]')].map((e) => e.value)");
+  assert.deepEqual(await dm(), ['35', '35', '30', '88', '95']);
+  await press('[data-bind="feeds.1.dmFraction"]');
+  await page.evaluate('document.activeElement.select()');
+  await typeText('29');
+  // Erfundene Tabelle, keine Werte der DLG
+  const cell = (/** @type {any} */ value) => ({ value: String(value), unit: '' });
+  const row = (/** @type {string} */ id, /** @type {string} */ name, /** @type {string} */ kind, /** @type {number} */ tm, /** @type {string|null} */ growth = null) => ({ PRIMARYID: id, KURZBEZEICHNUNG: name, KONSERVIERUNG: kind, AUFWUCHS: growth, TMGEHALT: cell(tm), MEFAN1: cell(9.9), CP: cell(111) });
+  const dir = mkdtempSync(join(tmpdir(), 'omr-table-'));
+  const file = join(dir, 'tabelle.json');
+  writeFileSync(file, JSON.stringify([row('1', 'Dauergrünland', 'siliert', 330, '1'), row('2', 'Dauergrünland', 'siliert', 370, '2'), row('3', 'Maissilage, Testsorte', 'siliert', 310), row('4', 'Rapsextraktionsschrot', 'trocken', 890)]));
+  await page.setFile('#feed-table-file', file);
+  await page.waitFor("document.body.innerText.includes('DLG-Tabelle eingelesen, 4 Einträge')", 'eingelesen');
+  await page.waitFor("document.querySelector('[data-bind=\"feeds.0.dmFraction\"]').value === '33'", 'aufgefrischt');
+  assert.deepEqual(await dm(), ['33', '29', '31', '89', '95'], 'eigener Wert bleibt');
+  await press('[data-action=setup-next]');
+  await at('Nährstoffe zuordnen');
+  assert.equal(await page.text('.wizard-step'), 'Schritt 3 von 6');
+  assert.match(await page.text('.setup-ration'), /Mineralfutter\s+Kein passender Eintrag/);
+  // Anderen Eintrag wählen, einen auslassen
+  await press('[aria-label="Eintrag für Grassilage 1. Schnitt wählen"]');
+  await press('[data-action=nutrient-entry][data-id="2"]');
+  await at('Nährstoffe zuordnen');
+  await press('[aria-label="Eintrag für Rapsschrot wählen"]');
+  await press('[data-action=setup-nutrient-none]');
+  await page.waitFor("/Rapsschrot\\s+Ohne Nährstoffe/.test(document.body.innerText)", 'ausgelassen');
+  await page.evaluate("(() => { const b = document.querySelector('[data-action=setup-next]'); b.click(); b.click(); })()");
+  await at('Was bekommen die Gruppen?');
+  // Zurück bis zum Futter: TS ist dem gewählten Eintrag gefolgt und bleibt so
+  await page.evaluate('history.back()');
+  await at('Nährstoffe zuordnen');
+  await page.evaluate('history.back()');
+  await at('Welche Futter setzt du ein?');
+  assert.deepEqual(await dm(), ['37', '29', '31', '89', '95']);
+  await press('[data-action=setup-next]');
+  await at('Nährstoffe zuordnen');
+  await press('[data-action=setup-next]');
+  await at('Was bekommen die Gruppen?');
+  const stored = await page.evaluate(`(async () => {
+    const db = await new Promise((r) => { const q = indexedDB.open('omr-main'); q.onsuccess = () => r(q.result); });
+    const all = await new Promise((r) => { const q = db.transaction('events').objectStore('events').getAll(); q.onsuccess = () => r(q.result); });
+    db.close();
+    return all.map((e) => [e.type, e.payload.entity ?? '', e.payload.reasonText ?? '']);
+  })()`);
+  assert.equal(stored.filter((/** @type {any} */ e) => e[1] === 'feed').length, 5 + 3, 'fünf angelegt, drei zugeordnet');
+  assert.deepEqual(stored.filter((/** @type {any} */ e) => e[0] === 'dm.measured').map((/** @type {any} */ e) => e[2]).sort(), ['DLG-Tabelle', 'DLG-Tabelle', 'DLG-Tabelle', 'DLG-Tabelle', 'Grundwert']);
+  rmSync(dir, { recursive: true, force: true });
+}));

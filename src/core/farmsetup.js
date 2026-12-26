@@ -2,10 +2,13 @@
 // Fortschritt aus den vorhandenen Daten ableiten. Es gelten dieselben Prüfungen wie in den einzelnen Formularen.
 
 import { MAIN_CATEGORIES, mainCategoryId } from './feedcategories.js';
-import { DM_SOURCE_TEXT, FEED_TEMPLATES } from './feedtemplates.js';
+import { nutrientsFromEntry, suggestFeedTableEntries } from './feedtable.js';
+import { DM_SOURCE_TEXT, FEED_TEMPLATES, suggestDm } from './feedtemplates.js';
 import { activeEntities, validateFeed, validateFeedGroup, validateStorage } from './masterdata.js';
 import { sameDm } from './dm.js';
 import { batchProblems, withdrawalMode } from './stock.js';
+
+/** @typedef {import('./feedtable.js').FeedTableEntry} FeedTableEntry */
 
 /** Vorlagen für Gruppen */
 export const GROUP_TEMPLATES = Object.freeze([
@@ -73,6 +76,7 @@ export function setupGroups(rows, groups) {
 
 /**
  * Futtermittel des Assistenten als Stammdaten. Ein unverändert übernommener TS-Vorschlag gilt als geschätzt: `estimate` nennt dann die Herkunft.
+ * Schon angelegte bekommen nur eine neue Schätzung, wenn sich ihr Vorschlag geändert hat.
  * @param {{id:string, name:string, feedType?:string, dmFraction:number, homeGrown?:boolean, suggested?:{dmFraction:number, source:'template'|'table'}}[]} rows
  * @param {Record<string, any>} feeds vorhandene Futtermittel
  * @returns {{after:{feed:any, estimate?:{dmFraction:number, reasonText:string}}[], problems:string[]}}
@@ -89,10 +93,57 @@ export function setupFeeds(rows, feeds) {
       id: row.id, name: (row.name ?? '').trim(), dmFraction: row.dmFraction, homeGrown: row.homeGrown ? true : undefined };
     problems.push(...named(feed.name, Number.isFinite(row.dmFraction) ? validateFeed(feed, all) : ['Bitte den TS-Gehalt eintragen, geschätzt reicht.']));
     const s = row.suggested;
-    after.push({ feed, ...(!before && s && sameDm(s.dmFraction, row.dmFraction) ? { estimate: { dmFraction: row.dmFraction, reasonText: DM_SOURCE_TEXT[s.source] } } : {}) });
+    after.push({ feed, ...(s && sameDm(s.dmFraction, row.dmFraction) && !(before && sameDm(before.dmFraction, row.dmFraction)) ? { estimate: { dmFraction: row.dmFraction, reasonText: DM_SOURCE_TEXT[s.source] } } : {}) });
     all = { ...all, [feed.id]: feed };
   }
   return { after, problems };
+}
+
+/**
+ * TS-Vorschläge nach dem Einlesen der Futterwerttabelle auffrischen. Von Hand geänderte Werte und eigene Futtermittel bleiben.
+ * @template {{template?:string, dmFraction:number, suggested?:{dmFraction:number, source:'template'|'table'}}} T
+ * @param {T[]} rows @param {FeedTableEntry[]} entries @returns {T[]}
+ */
+export const refreshDmSuggestions = (rows, entries) => rows.map((row) => {
+  const t = FEED_TEMPLATES.find((x) => x.key === row.template);
+  if (!t || !row.suggested || !sameDm(row.suggested.dmFraction, row.dmFraction)) return row;
+  const suggested = suggestDm(t, entries);
+  return { ...row, dmFraction: suggested.dmFraction, suggested };
+});
+
+/**
+ * Tabelleneintrag je Futtermittel für die Einrichtung: gewählter, schon zugeordneter oder bester Treffer; ohne Treffer zuerst. Futter mit dem
+ * Namen einer Vorlage wird wie beim TS-Vorschlag gesucht, damit beides aus demselben Eintrag kommt.
+ * @param {{feeds:any[], entries:FeedTableEntry[], choices?:Record<string, string|null>, categoryOf?:(feed:any) => string}} o `choices`: gewählter Eintrag, null = ohne Nährstoffe
+ * @returns {{feed:any, state:'open'|'none'|'kept'|'entry', entry?:FeedTableEntry}[]}
+ */
+export function setupNutrientRows({ feeds, entries, choices = {}, categoryOf = () => '' }) {
+  const rows = feeds.map((feed) => {
+    const choice = choices[feed.id];
+    if (choice === null) return { feed, state: /** @type {'none'} */ ('none') };
+    const chosen = choice && entries.find((e) => e.id === choice);
+    if (!chosen && feed.nutrients) return { feed, state: /** @type {'kept'} */ ('kept') };
+    const template = FEED_TEMPLATES.find((t) => t.name === feed.name);
+    const entry = chosen || (template ? suggestFeedTableEntries(template, '', entries, 1) : suggestFeedTableEntries(feed, categoryOf(feed), entries, 1))[0];
+    return entry ? { feed, state: /** @type {'entry'} */ ('entry'), entry } : { feed, state: /** @type {'open'} */ ('open') };
+  });
+  return [...rows.filter((r) => r.state === 'open'), ...rows.filter((r) => r.state !== 'open')];
+}
+
+/**
+ * Zuordnungen als geänderte Futtermittel. Der TS-Gehalt folgt dem Eintrag nur, solange er ein Vorschlag ist (`estimated`).
+ * @param {ReturnType<typeof setupNutrientRows>} rows @param {ReadonlySet<string>} estimated Futtermittel, deren TS-Gehalt noch vorgeschlagen ist
+ * @returns {{feed:any, estimate?:{dmFraction:number, reasonText:string}}[]}
+ */
+export function setupNutrients(rows, estimated) {
+  return rows.flatMap(({ feed, state, entry }) => {
+    if (state === 'none') return feed.nutrients ? [{ feed: { ...feed, nutrients: undefined } }] : [];
+    if (!entry) return [];
+    const dm = entry.dmFraction;
+    const follows = estimated.has(feed.id) && dm !== undefined && dm > 0 && dm <= 1 && !sameDm(dm, feed.dmFraction);
+    if (feed.nutrients?.entryId === entry.id && !follows) return [];
+    return [{ feed: { ...feed, nutrients: nutrientsFromEntry(entry), ...(follows ? { dmFraction: dm } : {}) }, ...(follows ? { estimate: { dmFraction: dm, reasonText: DM_SOURCE_TEXT.table } } : {}) }];
+  });
 }
 
 /** Namen neuer Lagerorte je Art; Silos und Schläuche werden immer nummeriert */

@@ -2,8 +2,8 @@
 // Ansicht, alle zeigen denselben Entwurf (runtime.js, isWizardView). Der Fortschritt kommt aus den Daten (setupProgress im Kern).
 
 import {
-  activeEntities, activeRation, EVENT_TYPES, farmSetupOf, FEED_TEMPLATES, GROUP_TEMPLATES, makeEvent, masterDataChange, newSetupStore, normalizeThresholds,
-  rationsUsingFeed, setupFeeds, setupGroups, setupMixedStores, setupStock, setupStockLines, suggestDm, validateFarmTechnique,
+  activeEntities, activeRation, DM_SOURCE_TEXT, dmStatus, EVENT_TYPES, farmSetupOf, FEED_TEMPLATES, GROUP_TEMPLATES, makeEvent, masterDataChange, newSetupStore, normalizeThresholds,
+  ownCategoryPath, rationsUsingFeed, refreshDmSuggestions, setupFeeds, setupGroups, setupMixedStores, setupNutrientRows, setupNutrients, setupStock, setupStockLines, suggestDm, validateFarmTechnique,
 } from '../core/index.js';
 import { markChangelogSeen } from './changelog-view.js';
 import { SETUP_STEPS } from './farm-setup-view.js';
@@ -11,12 +11,19 @@ import { startGroups } from './feeding-start.js';
 import { formatStock } from './format.js';
 import { uuidv7 } from './ids.js';
 import { saveMasterData } from './masterdata-actions.js';
-import { feedTableReady } from './nutrient-actions.js';
+import { feedTable, feedTableReady } from './nutrient-actions.js';
 import {
   afterPop, currentStock, goBack, goBackTimes, limits, now, openView, openViews, rationOfGroup, reloadEvents, setupState, state, todayLocal, trackDraft, update, wizardDepth,
 } from './runtime.js';
 import { applyGroupDefaults } from './start-setup.js';
 import * as store from './store.js';
+
+/** TS-Vorschlag, der noch gilt: weder gemessen noch von Hand geändert @param {any} feed @returns {{dmFraction:number, source:'template'|'table'}|undefined} */
+function currentSuggestion(feed) {
+  const s = dmStatus(state.events, feed, todayLocal());
+  const source = s.kind === 'estimated' ? /** @type {const} */ (['template', 'table']).find((x) => DM_SOURCE_TEXT[x] === s.reasonText) : undefined;
+  return source && { dmFraction: feed.dmFraction, source };
+}
 
 /** Entwurf aus den vorhandenen Stammdaten, damit man später weitermachen kann */
 function setupDraft() {
@@ -26,7 +33,9 @@ function setupDraft() {
   const draft = {
     animals: activeEntities(master.feedGroup).map((g) => ({ id: g.id, saved: true, template: templateOf(GROUP_TEMPLATES, g.name), name: g.name, animalCount: g.animalCount })),
     technique: { scaleMode: state.setup.scaleMode, scaleStepKg: limits().scaleStepKg, station: setup.station, stationGroupIds: setup.stationGroupIds, pasture: setup.pasture, pastureGroupIds: setup.pastureGroupIds, refusalAllowance: setup.refusalAllowance ?? 0 },
-    feeds: activeEntities(master.feed).map((f) => ({ id: f.id, saved: true, template: templateOf(FEED_TEMPLATES, f.name), name: f.name, feedType: f.feedType, dmFraction: f.dmFraction, homeGrown: !!f.homeGrown })),
+    feeds: activeEntities(master.feed).map((f) => ({ id: f.id, saved: true, template: templateOf(FEED_TEMPLATES, f.name), name: f.name, feedType: f.feedType, dmFraction: f.dmFraction, homeGrown: !!f.homeGrown, suggested: currentSuggestion(f) })),
+    // Gewählter Tabelleneintrag je Futtermittel, null = ohne Nährstoffe
+    nutrients: {},
   };
   prepareStock(draft);
   return draft;
@@ -92,6 +101,29 @@ export async function pickTemplate(list, key) {
   if (current() !== v || v.draft.feeds.some((/** @type {any} */ x) => x.template === key)) return;
   const suggested = suggestDm(t, entries);
   update(() => { v.draft.feeds.push({ id: uuidv7(), template: key, name: t.name, feedType: t.feedType, dmFraction: suggested.dmFraction, homeGrown: !!t.homeGrown, suggested }); });
+}
+
+/** Futterwerttabelle neu eingelesen: noch nicht geänderte TS-Vorschläge auffrischen */
+export async function refreshSetupFeeds() {
+  const v = current();
+  const table = await feedTableReady();
+  if (v?.step === 'feeds' && current() === v && table) update(() => { v.draft.feeds = refreshDmSuggestions(v.draft.feeds, table.entries); });
+}
+
+/** Futtermittel mit Tabelleneintrag für die Seite „Nährstoffe zuordnen“ @param {any} v */
+const nutrientRows = (v) => setupNutrientRows({ feeds: activeEntities(state.master.feed), entries: feedTable()?.entries ?? [], choices: v.draft.nutrients,
+  categoryOf: (f) => (f.categoryId ? ownCategoryPath(f.categoryId, state.master.feedCategory) : '') });
+
+/** Eintrag für ein Futtermittel suchen @param {string} id */
+export const pickSetupEntry = (id) => update(() => { if (current()?.step === 'nutrients') openView({ kind: 'nutrient-pick', id, q: '', setup: true }); });
+
+/** Gewählten Eintrag merken, null = ohne Nährstoffe; gespeichert wird beim „Weiter“ @param {string|null} entryId */
+export function setSetupEntry(entryId) {
+  const v = /** @type {any} */ (state.view);
+  const form = openViews().at(-2);
+  if (v?.kind !== 'nutrient-pick' || !v.setup || form?.kind !== 'farm-setup') return;
+  form.draft.nutrients[v.id] = entryId;
+  goBack();
 }
 
 /** Eigene Gruppe oder eigenes Futter @param {string|undefined} list */
@@ -160,17 +192,19 @@ export function setupInfo(v) {
   const booked = bookedStock();
   const feedNames = Object.fromEntries(Object.values(master.feed).map((f) => [f.id, f.name]));
   const mixed = v.step === 'stock' ? setupMixedStores({ ...v.draft.stock, rows: v.draft.stock.rows.filter((/** @type {any} */ r) => !booked[r.feedId]) }, currentStock()) : [];
-  if (v.step !== 'done') return { rations, booked, feedNames, mixed, summary: [], firstGroup: '' };
+  const tableSize = feedTable()?.entries.length ?? 0;
+  if (v.step !== 'done') return { rations, booked, feedNames, mixed, tableSize, nutrientRows: v.step === 'nutrients' ? nutrientRows(v) : [], summary: [], firstGroup: '' };
   const groups = activeEntities(master.feedGroup);
   const feeds = activeEntities(master.feed);
   const setup = farmSetupOf(master);
   const names = (/** @type {string[]} */ ids) => ids.map((id) => master.feedGroup[id]?.name).join(', ') || 'keine Gruppe';
   const withRation = groups.filter((g) => rationOfGroup(g.id)).length;
   const inStock = feeds.filter((f) => booked[f.id]).length;
-  return { rations, booked, feedNames, mixed, firstGroup: firstFeedingGroup()?.id ?? '', summary: [
+  return { rations, booked, feedNames, mixed, tableSize, nutrientRows: [], firstGroup: firstFeedingGroup()?.id ?? '', summary: [
     { key: 'animals', text: groups.map((g) => `${g.name}: ${g.animalCount}`).join(', ') },
     { key: 'technique', text: `Waage in Stufen von ${limits().scaleStepKg} kg. Station: ${names(setup.stationGroupIds)}. Weidegang: ${names(setup.pastureGroupIds)}.` },
     { key: 'feeds', text: feeds.map((f) => f.name).join(', ') },
+    ...(tableSize ? [{ key: 'nutrients', label: 'Nährstoffe', text: `${feeds.filter((f) => /** @type {any} */ (f).nutrients).length} von ${feeds.length} Futtermitteln mit Tabelleneintrag` }] : []),
     { key: 'rations', text: `${withRation} von ${groups.length} Gruppen mit Ration` },
     { key: 'stock', text: inStock ? `${inStock} von ${feeds.length} Futtermitteln mit Bestand` : 'Noch nichts eingetragen' },
   ] };
@@ -240,6 +274,11 @@ function changesOf(v) {
     return { problems, estimates: [], changes: [...archived('animals', 'feedGroup'), ...after.map((g) => ({ entity: 'feedGroup', before: master.feedGroup[g.id], after: g }))] };
   }
   if (v.step === 'rations') return { problems: Object.keys(setupRations(v)).length ? [] : ['Bitte mindestens eine Ration anlegen. Mit „Zurück“ kannst du die Einrichtung auch später fortsetzen.'], changes: [], estimates: [] };
+  if (v.step === 'nutrients') {
+    const estimated = new Set(Object.values(master.feed).filter((f) => currentSuggestion(f)).map((f) => f.id));
+    const after = setupNutrients(nutrientRows(v), estimated);
+    return { problems: [], estimates: after.filter((x) => x.estimate).map((x) => ({ feedId: x.feed.id, ...x.estimate })), changes: after.map(({ feed }) => ({ entity: 'feed', before: master.feed[feed.id], after: feed })) };
+  }
   if (v.step === 'stock') {
     const booked = bookedStock();
     const lines = { stores: d.stock.stores, rows: d.stock.rows.filter((/** @type {any} */ r) => !booked[r.feedId]) };
@@ -295,9 +334,13 @@ export async function nextSetupStep() {
     state.setup.scaleMode = v.draft.technique.scaleMode;
     for (const s of Object.values(state.setupByGroup)) s.scaleMode = v.draft.technique.scaleMode;
   }
+  // Der TS-Gehalt kann dem gewählten Eintrag gefolgt sein: Der Futter-Schritt darf ihn nicht zurückstellen
+  if (v.step === 'nutrients') v.draft.feeds = v.draft.feeds.map((/** @type {any} */ x) => { const f = state.master.feed[x.id]; return f && x.saved ? { ...x, dmFraction: f.dmFraction, suggested: currentSuggestion(f) } : x; });
   prepareStock(v.draft);
   // Gespeichert: alle Schritte zeigen diesen Stand, beim Verlassen nicht mehr nachfragen
   for (const x of openViews()) if (x.kind === 'farm-setup') { x.draft = v.draft; trackDraft(x); }
   if (v.edit) return goBack();
-  update(() => openStep(SETUP_STEPS[SETUP_STEPS.indexOf(v.step) + 1], v.draft));
+  const table = v.step === 'feeds' ? await feedTableReady() : null;
+  if (current() !== v) return;
+  update(() => openStep(table ? 'nutrients' : SETUP_STEPS[SETUP_STEPS.indexOf(v.step === 'nutrients' ? 'feeds' : v.step) + 1], v.draft));
 }

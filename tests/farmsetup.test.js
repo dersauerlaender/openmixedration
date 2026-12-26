@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DM_SOURCE_TEXT, EVENT_TYPES, computeStock, FEED_TEMPLATES, dmBase, dmEstimate, dmStatus, farmSetupOf, makeEvent, masterDataChange, projectMasterData,
-  newSetupStore, setupFeeds, setupGroups, setupMixedStores, setupProgress, setupStock, setupStockLines, suggestDm, templatesByCategory, validateDmMeasurement, validateFarmTechnique,
+  newSetupStore, refreshDmSuggestions, setupFeeds, setupGroups, setupMixedStores, setupNutrientRows, setupNutrients, setupProgress, setupStock, setupStockLines, suggestDm, templatesByCategory, validateDmMeasurement, validateFarmTechnique,
 } from '../src/core/index.js';
 
 const template = (key) => /** @type {any} */ (FEED_TEMPLATES.find((t) => t.key === key));
@@ -181,4 +181,39 @@ test('Zwei Futtermittel in einem Silo: Entnahme angeben, bei „nacheinander“ 
   assert.deepEqual(setupStock(more, c2).storages, []);
   more.stores[0].withdrawal = 'together';
   assert.deepEqual(setupStock(more, c2).storages, [{ ...west, withdrawal: 'together' }]);
+});
+
+// Erfundene Einträge, keine Tabellenwerte
+const TABLE = [
+  { id: 'gs1', name: 'Dauergrünland, 1. Aufwuchs', conservation: 'siliert', growth: '1', dmFraction: 0.33, values: { me: 10, cp: 151 } },
+  { id: 'gs2', name: 'Dauergrünland, 2. Aufwuchs', conservation: 'siliert', growth: '2', dmFraction: 0.37, values: { me: 9, cp: 141 } },
+  { id: 'raps', name: 'Rapsextraktionsschrot', conservation: 'trocken', values: { me: 11, cp: 391 } },
+];
+
+test('DLG-Tabelle eingelesen: Vorschläge werden aufgefrischt, eigene Werte bleiben; geänderter Vorschlag ist eine neue Schätzung', () => {
+  const suggested = { dmFraction: 0.35, source: /** @type {'template'} */ ('template') };
+  const rows = [{ id: 'g', template: 'grassSilage1', name: 'Grassilage 1. Schnitt', feedType: 'grass', dmFraction: 0.35, suggested }, { id: 'h', template: 'grassSilage2', name: 'Grassilage 2. Schnitt', feedType: 'grass', dmFraction: 0.29, suggested },
+    { id: 'x', name: 'Melasse', feedType: 'other', dmFraction: 0.75 }];
+  const after = refreshDmSuggestions(rows, TABLE);
+  assert.deepEqual(after.map((r) => r.dmFraction), [0.33, 0.29, 0.75]);
+  assert.deepEqual(after[0].suggested, { dmFraction: 0.33, source: 'table', entryId: 'gs1' });
+  const before = { g: { id: 'g', name: 'Grassilage 1. Schnitt', dmFraction: 0.35, feedType: 'grass' } };
+  assert.deepEqual(setupFeeds([after[0]], before).after[0].estimate, { dmFraction: 0.33, reasonText: 'DLG-Tabelle' });
+});
+
+test('Nährstoffe zuordnen: Treffer, Wahl, ohne, schon zugeordnet; ohne Treffer zuerst; TS folgt nur einem Vorschlag', () => {
+  const kept = { source: 'table', table: 'T', entryId: 'alt', name: 'Alt', values: {} };
+  const feeds = [{ id: 'g1', name: 'Grassilage 1. Schnitt', feedType: 'grass', dmFraction: 0.35 }, { id: 'g2', name: 'Grassilage 2. Schnitt', feedType: 'grass', dmFraction: 0.29 },
+    { id: 'm', name: 'Mineralfutter', feedType: 'mineral', dmFraction: 0.95 }, { id: 'r', name: 'Rapsschrot', feedType: 'protein', dmFraction: 0.88 }, { id: 'k', name: 'Heu', feedType: 'straw', dmFraction: 0.86, nutrients: kept }];
+  const rows = setupNutrientRows({ feeds, entries: TABLE });
+  assert.deepEqual(rows.map((r) => [r.feed.id, r.state, r.entry?.id]), [['m', 'open', undefined], ['g1', 'entry', 'gs1'], ['g2', 'entry', 'gs2'], ['r', 'entry', 'raps'], ['k', 'kept', undefined]]);
+  // g1 noch Vorschlag: TS folgt; g2 von Hand; Raps ohne TS in der Tabelle; Heu und Mineralfutter unverändert
+  const after = setupNutrients(rows, new Set(['g1', 'r']));
+  assert.deepEqual(after.map((x) => [x.feed.id, x.feed.dmFraction, x.feed.nutrients.entryId, x.estimate?.reasonText]), [['g1', 0.33, 'gs1', 'DLG-Tabelle'], ['g2', 0.29, 'gs2', undefined], ['r', 0.88, 'raps', undefined]]);
+  // Noch einmal „Weiter“ ändert nichts
+  const saved = feeds.map((f) => after.find((x) => x.feed.id === f.id)?.feed ?? f);
+  assert.deepEqual(setupNutrients(setupNutrientRows({ feeds: saved, entries: TABLE }), new Set(['g1', 'r'])), []);
+  // Anderer Eintrag und „Ohne Nährstoffe“, auch wenn schon etwas zugeordnet war
+  const changed = setupNutrients(setupNutrientRows({ feeds: saved, entries: TABLE, choices: { g1: 'gs2', k: null, m: null } }), new Set(['g1']));
+  assert.deepEqual(changed.map((x) => [x.feed.id, x.feed.dmFraction, x.feed.nutrients?.entryId]), [['g1', 0.37, 'gs2'], ['k', 0.86, undefined]]);
 });

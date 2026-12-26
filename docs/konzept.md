@@ -40,6 +40,9 @@ noch fehlt; der Stand ergibt sich aus den Daten.
   für den ganzen Betrieb ausblenden (`farmSetup.stockLater`).
 - **Futter aus Vorlagen** mit TS-Grundwert: Grassilage 35 %, Grünfutter 18 %, Maissilage 30 %, Pressschnitzel 22 %, Heu und Stroh 86 %, Kraftfutter 88 %,
   Mineralfutter 95 %. Ist eine Futterwerttabelle eingelesen, kommt der Vorschlag aus ihrem besten Treffer. Eigenes Futter bekommt keinen Vorschlag.
+- **DLG-Tabelle (freiwillig)** lässt sich im Futter-Schritt einlesen; noch nicht geänderte TS-Vorschläge werden dabei aufgefrischt. Danach folgt „Nährstoffe zuordnen“: je Futtermittel
+  der beste Treffer, änderbar oder „Ohne Nährstoffe“. Erst „Weiter“ speichert die gezeigten Einträge; schon Zugeordnetes bleibt. Futter ohne Treffer steht oben und hält nicht auf.
+  Der TS-Gehalt folgt dem gewählten Eintrag, solange er noch ein Vorschlag ist.
 - Ein übernommener Vorschlag wird als Schätzung gespeichert (`dm.measured`, Grund „Grundwert“ oder „DLG-Tabelle“) und gilt als geschätzt, bis gemessen oder der
   Wert von Hand geändert wird.
 - Abgewählte, schon gespeicherte Gruppen und Futtermittel werden archiviert, außer sie gehören zu einer Ration.

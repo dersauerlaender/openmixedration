@@ -57,7 +57,7 @@ const energyText = (v) => (v.me !== undefined ? `${num(v.me, 1)} MJ` : v.nel !==
 const summaryOf = (e) => ({ text: e?.own ? analysisTitle(e.own.analysis) : e?.table ? entryTitle(e.table) : 'noch keine Werte', value: e ? `${energyText(e.values)} ›` : 'Eintragen ›' });
 
 /** Bezeichnung mit Konservierung @param {{name:string, conservation?:string}} e */
-const entryTitle = (e) => `${e.name}${e.conservation && !lowerIncludes(e.name, e.conservation) ? ` (${e.conservation})` : ''}`;
+export const entryTitle = (e) => `${e.name}${e.conservation && !lowerIncludes(e.name, e.conservation) ? ` (${e.conservation})` : ''}`;
 const lowerIncludes = (/** @type {string} */ a, /** @type {string} */ b) => a.toLocaleLowerCase('de').includes(b.toLocaleLowerCase('de'));
 
 /**
@@ -105,13 +105,15 @@ export function renderPastureNutrients({ effective: e, analyses }) {
     ${list ? `<section class="card"><h2>Einträge</h2><div class="list">${list}</div></section>` : ''}`;
 }
 
-/** Anleitung, solange auf diesem Gerät keine Tabelle eingelesen ist */
-export const renderTableHelp = () => `<section class="card"><h2>Futterwerttabelle</h2>
-      <p>Die DLG stellt ihre Futterwerttabellen für Wiederkäuer (GfE 2023) kostenlos bereit. Die App darf sie nicht mitliefern, deshalb holst du sie einmal selbst:</p>
+/** Woher die Tabelle kommt und Knopf zum Einlesen @param {'primary big'|'secondary'} [cls] */
+export const tableHelpBody = (cls = 'primary big') => `<p>Die DLG stellt ihre Futterwerttabellen für Wiederkäuer (GfE 2023) kostenlos bereit. Die App darf sie nicht mitliefern, deshalb holst du sie einmal selbst:</p>
       <ol class="small"><li>Seite der DLG öffnen und dort „Downloadbare Dateien für Programmierer“ herunterladen.</li><li>Hier das ZIP auswählen. Entpacken ist nicht nötig.</li></ol>
       <p><a href="${DLG_PAGE}" target="_blank" rel="noopener noreferrer">Seite der DLG öffnen</a></p>
-      <button class="primary big" data-action="feed-table-load">ZIP auswählen</button>
-      <p class="muted small help-text">Die Tabelle bleibt auf diesem Gerät. Werte, die du einem Futtermittel zuordnest, gehen mit in Sicherung und Abgleich.</p></section>`;
+      <button class="${cls}" data-action="feed-table-load">ZIP auswählen</button>
+      <p class="muted small help-text">Die Tabelle bleibt auf diesem Gerät. Werte, die du einem Futtermittel zuordnest, gehen mit in Sicherung und Abgleich.</p>`;
+
+/** Anleitung, solange auf diesem Gerät keine Tabelle eingelesen ist */
+export const renderTableHelp = () => `<section class="card"><h2>Futterwerttabelle</h2>${tableHelpBody()}</section>`;
 
 /**
  * Werte eines Futtermittels, allgemein oder für eine Charge
@@ -243,17 +245,20 @@ export function renderAnalysisForm(d, info) {
     </section>`;
 }
 
-/** Eintrag für ein Futtermittel oder einen Bestandteil suchen @param {string} title @param {string} q @param {string} listHtml @param {boolean} [component] */
-export const renderEntryPicker = (title, q, listHtml, component = false) => `<section class="card"><h2>${esc(title)}</h2>
+/** Eintrag für ein Futtermittel oder einen Bestandteil suchen @param {string} title @param {string} q @param {string} listHtml @param {boolean} [component] @param {boolean} [setup] aus der Einrichtung: auch ohne Nährstoffe */
+export const renderEntryPicker = (title, q, listHtml, component = false, setup = false) => `<section class="card"><h2>${esc(title)}</h2>
       <p class="muted small">Welcher Eintrag passt am besten? ${component ? 'Gibt es keinen, bleibt der Bestandteil ohne Werte.' : 'Mischfutter steht nicht in der Tabelle, dafür gibt es „Eigene Werte eintragen“ mit der Zusammensetzung.'}</p>
-      ${component ? '<p><button class="secondary" data-action="component-none">Ohne Werte lassen</button></p>' : ''}
+      ${component ? '<p><button class="secondary" data-action="component-none">Ohne Werte lassen</button></p>' : ''}${setup ? '<p><button class="secondary" data-action="setup-nutrient-none">Ohne Nährstoffe</button></p>' : ''}
       <label class="input"><span class="label">Suchen</span><input type="search" data-nutrient-search value="${esc(q)}" placeholder="z. B. ${component ? 'Weizenkleie' : 'Grassilage 2. Schnitt'}" autocomplete="off"></label>
       <div id="nutrient-list">${listHtml}</div>
     </section>`;
 
+/** Die wichtigsten Angaben eines Eintrags in einer Zeile @param {FeedTableEntry} e */
+export const entryFacts = (e) => `${e.dmFraction === undefined ? '' : `TS ${formatPercent(e.dmFraction)} · `}Rohprotein ${num(e.values.cp, 0)} g${e.values.starch ? ` · Stärke ${num(e.values.starch, 0)} g` : ''}`;
+
 /** @param {{suggested?:FeedTableEntry[], found:FeedTableEntry[]}} o ohne Suche: Vorschläge, darunter alle */
 export function renderEntryList({ suggested, found }) {
-  const row = (/** @type {FeedTableEntry} */ e) => `<button class="list-row" data-action="nutrient-entry" data-id="${esc(e.id)}"><span>${esc(entryTitle(e))}<br><span class="muted small">${e.dmFraction === undefined ? '' : `TS ${formatPercent(e.dmFraction)} · `}Rohprotein ${num(e.values.cp, 0)} g${e.values.starch ? ` · Stärke ${num(e.values.starch, 0)} g` : ''}</span></span>
+  const row = (/** @type {FeedTableEntry} */ e) => `<button class="list-row" data-action="nutrient-entry" data-id="${esc(e.id)}"><span>${esc(entryTitle(e))}<br><span class="muted small">${entryFacts(e)}</span></span>
       <span class="num">${num(e.values.me, 1)} MJ ›</span></button>`;
   const list = (/** @type {FeedTableEntry[]} */ es) => `<div class="list">${es.map(row).join('')}</div>`;
   if (!found.length) return '<p class="muted">Nichts gefunden. Versuche ein kürzeres Wort.</p>';
