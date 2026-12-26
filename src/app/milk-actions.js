@@ -3,7 +3,7 @@
 import { EVENT_TYPES, makeEvent, parseMilkContents, parseRobotTable, planMilkContents, planRobotFeed, planRobotImport, robotCowChange, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkContents, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
-import { now, occurredOn, openView, recordEvent, reloadEvents, state, todayLocal, trackDraft, update, goBack } from './runtime.js';
+import { now, occurredOn, openView, recordEvent, reloadEvents, replaceView, state, todayLocal, trackDraft, update, goBack } from './runtime.js';
 import * as store from './store.js';
 import { stationFeedIds } from './dm-actions.js';
 import { localKey } from './settings.js';
@@ -56,13 +56,18 @@ export async function loadRobotFile(file) {
     const bytes = await file.arrayBuffer();
     let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
-    const table = parseRobotTable(text), contents = parseMilkContents(text);
-    // Datei nur mit Fett und Eiweiß (z. B. Herdenübersicht): fehlende Milchspalten sind dann kein Fehler
-    if (contents.days.length && table.problems.length) table.problems = [];
-    update(() => openView({ kind: 'robot-import', fileName: file.name, table, contents, feedOfColumn: suggestRobotFeeds(table.feedColumns, state.events, stationFeedIds()) }));
+    openRobotText(file.name, text);
   } catch (err) {
     update(() => { state.message = `Datei konnte nicht gelesen werden: ${err instanceof Error ? err.message : err}`; });
   }
+}
+
+/** Vorschau öffnen @param {string} fileName @param {string} text @param {boolean} [replace] an die Stelle der jetzigen Ansicht (geteilte Datei) */
+export function openRobotText(fileName, text, replace = false) {
+  const table = parseRobotTable(text), contents = parseMilkContents(text);
+  // Datei nur mit Fett und Eiweiß (z. B. Herdenübersicht): fehlende Milchspalten sind dann kein Fehler
+  if (contents.days.length && table.problems.length) table.problems = [];
+  update(() => (replace ? replaceView : openView)({ kind: 'robot-import', fileName, table, contents, feedOfColumn: suggestRobotFeeds(table.feedColumns, state.events, stationFeedIds()) }));
 }
 
 export function downloadRobotTemplate() {

@@ -51,4 +51,6 @@ export * from './nutrients.js';
 export * from './feedmix.js';
 export * from './rationnutrients.js';
 export * from './intakemilk.js';
+export * from './labreport.js';
+export * from './filekind.js';
 export * from './milkcontents.js';

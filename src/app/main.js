@@ -142,7 +142,9 @@ import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisV
 import { temporaryStorages, saveWagonAction, createTemporaryStorage } from './wagon-actions.js';
 import { baleStats, onDemandRows, onDemandGroups, baleBatchesFor, freeFeedsFor, newBaleDraft, baleViewForBatch, baleDraftAt, baleRestDraft, emptyAtOf, baleLivePlan, saveBaleFeeding, saveBaleCount } from './bale-actions.js';
 import { voidFeeding } from './feeding-actions.js';
-import { saveDeviceName, resolveConflict, keepBothFeedings, processShareInbox, saveBackup, loadBackup } from './sync-actions.js';
+import { saveDeviceName, resolveConflict, keepBothFeedings, saveBackup, loadBackup } from './sync-actions.js';
+import { assignReport, loadReportFile, processShareInbox, reportFeeds, useShared } from './shared-actions.js';
+import { renderReportFeed, renderShared } from './shared-view.js';
 import { relay, scheduleRelaySync, runRelay, searchRelay, scanRelayCode, showJoinQr, openRelaySetup, connectRelay, disconnectRelay, renewFarmCode, deleteRelayData, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
 import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
@@ -482,6 +484,9 @@ function handle(el) {
     case 'edit-feed': return update(() => { const f = state.master.feed[el.dataset.id ?? '']; openView({ kind: 'feed', id: f.id, draft: { ...f }, problems: [] }); });
     case 'save-feed': return saveFeed();
     case 'archive-feed': return archive('feed', Number(el.dataset.value) === 1);
+    case 'report-load': return document.getElementById('report-file')?.click();
+    case 'report-feed': return assignReport(el.dataset.id ?? '');
+    case 'shared-use': return useShared(Number(el.dataset.index), /** @type {any} */ (el.dataset.kind));
     case 'feed-table-load': return document.getElementById('feed-table-file')?.click();
     case 'nutrient-feed': return openFeedNutrients(el.dataset.id ?? '', el.dataset.batch);
     case 'nutrient-own': return openNewAnalysis();
@@ -1172,6 +1177,13 @@ document.getElementById('feed-table-file')?.addEventListener('change', (ev) => {
   input.value = '';
 });
 
+document.getElementById('report-file')?.addEventListener('change', (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  if (!input.files?.[0]) return;
+  loadReportFile(input.files[0]);
+  input.value = '';
+});
+
 document.getElementById('robot-file')?.addEventListener('change', (ev) => {
   const input = /** @type {HTMLInputElement} */ (ev.target);
   if (!input.files?.[0]) return;
@@ -1180,7 +1192,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1260,6 +1272,8 @@ function renderView() {
     const usedIds = new Set(Object.keys(state.master.feed).filter((id) => rationsUsingFeed(state.master.ration, id, state.master.feedGroup).length));
     return renderNutrients({ table: feedTable(), master: state.master, usedIds, effectiveOf: currentNutrientsOf });
   }
+  if (v?.kind === 'shared') return renderShared(v);
+  if (v?.kind === 'report-feed') return renderReportFeed(v, reportFeeds(v.report));
   if (v?.kind === 'nutrient-feed') return renderFeedNutrients(state.master.feed[v.id], feedNutrientsInfo(v));
   if (v?.kind === 'nutrient-own') return renderAnalysisForm(v.draft, analysisFormInfo(v));
   if (v?.kind === 'nutrient-pick' || v?.kind === 'nutrient-entry') {

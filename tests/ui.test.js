@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { findChrome, launchChrome, openPage } from '../tools/cdp.js';
 import { makeEvent, EVENT_TYPES, createBackup, effectiveFeedings } from '../src/core/index.js';
 import { buildDemoEvents } from '../src/app/demo-data.js';
+import { buildPdf, LAB_ROWS, table } from './pdf-build.js';
 
 const chrome = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -682,6 +683,17 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
     await page.evaluate("for (const [k, v] of [['fatPercent', '4,2'], ['proteinPercent', '3,5']]) { const i = document.querySelector(`[data-bind=${k}]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }");
     await page.click('[data-action=save-milk]');
     await page.waitFor("document.body.innerText.includes('Fett und Eiweiß eingetragen.')", 'Eintrag von Hand');
+    // Laborbericht als PDF: Futtermittel wählen, Felder sind ausgefüllt
+    const pdf = `${csv}.pdf`;
+    writeFileSync(pdf, Buffer.from(buildPdf([table(LAB_ROWS)])));
+    await page.setFile('#report-file', pdf);
+    await page.waitFor("document.body.innerText.includes('Maissilage Test · 03.09.26 · TS 32,5')", 'Laborbericht erkannt');
+    await page.click('[data-action=report-feed]');
+    await page.waitFor("document.querySelector('[data-bind=\"values.me\"]')?.value === '11,2'", 'Werte aus dem PDF');
+    await page.evaluate("document.querySelector('[data-bind=date]').value = '2026-11-01'; document.querySelector('[data-bind=date]').dispatchEvent(new Event('input', { bubbles: true }))");
+    await page.click('[data-action=nutrient-own-save]');
+    await page.waitFor("/Eigene Werte für .* gespeichert/.test(document.body.innerText)", 'Laborbericht gespeichert');
+    rmSync(pdf);
     // Kuhzahl 40 → 38: Hinweis auf der Startseite, „Passt so“ blendet ihn aus
     await page.reload();
     await page.waitFor("document.querySelector('.cow-hint')?.innerText.includes('38 statt 40 melkende Kühe')", 'Hinweis Kuhzahl');

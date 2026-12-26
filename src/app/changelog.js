@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.134.0', date: '2026-12-26', items: [
+    'Laborbericht und Lieferschein lassen sich direkt als PDF einlesen: unter Stammdaten → Nährstoffe oder beim Eintragen eigener Werte. Die App füllt die Felder aus, du prüfst und speicherst. Gescannte PDF ohne Text gehen nicht.',
+    'Dateien aus dem Teilen-Menü: Die App erkennt jetzt, was es ist (Sicherung, Roboter-Tabelle, Laborbericht, Lieferschein, Futterwerttabelle), und schlägt den nächsten Schritt vor. Erkennt sie es nicht, wählst du selbst.',
+    'Auch Text lässt sich teilen, zum Beispiel ein Lieferschein aus Google Lens.',
+  ] },
   { version: '0.133.3', date: '2026-12-26', items: [
     'Beim Einlesen einer Roboter-Tabelle steht jetzt ganz oben, was gefunden wurde (Milchmenge, Inhaltsstoffe, Kraftfutter), was neu ist und was in der Datei fehlt.',
   ] },

@@ -1,5 +1,5 @@
 // Abgleich und Sicherung: Stand senden (Sicherung als Datei teilen), Stand empfangen und zusammenführen,
-// Posteingang aus dem Teilen-Menü, Gerätename und Stammdaten-Konflikte. Zusammengeführt wird im Kern.
+// Gerätename und Stammdaten-Konflikte. Zusammengeführt wird im Kern.
 
 import { createBackup, EVENT_TYPES, masterDataConflicts, mergeEvents, parseBackup, summarizeImport } from '../core/index.js';
 import { deviceName } from './sync-view.js';
@@ -50,21 +50,6 @@ export async function resolveConflict(key, chosenEventId) {
     else render();
   } catch (err) {
     update(() => { state.message = `Konnte nicht gespeichert werden: ${err}`; });
-  }
-}
-
-/** Dateien aus dem Teilen-Menü (Android) einlesen, die der Service Worker im Posteingang abgelegt hat */
-export async function processShareInbox() {
-  if (!('caches' in window) || !new URLSearchParams(location.search).has('share')) return;
-  history.replaceState(null, '', location.pathname);
-  const inbox = await caches.open('omr-share-inbox');
-  for (const req of await inbox.keys()) {
-    const res = await inbox.match(req);
-    if (res) {
-      const name = decodeURIComponent(res.headers.get('X-Filename') ?? 'geteilt.omr.json');
-      await loadBackup(new File([await res.blob()], name));
-    }
-    await inbox.delete(req);
   }
 }
 

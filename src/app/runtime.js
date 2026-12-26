@@ -299,6 +299,15 @@ export function openView(v) {
   window.scrollTo(0, 0);
 }
 
+/** Ansicht gegen die nächste tauschen: „Zurück“ führt dann dorthin, wo man vorher war @param {any} v */
+export function replaceView(v) {
+  v.openedMaster ??= state.master;
+  state.view = v;
+  trackDraft(v);
+  justOpened = v;
+  window.scrollTo(0, 0);
+}
+
 /** Ansicht schließen, z. B. nach dem Speichern. „Zurück“ und „Abbrechen“ des Nutzers: `userBack` */
 export function goBack() {
   if (!state.view) return;

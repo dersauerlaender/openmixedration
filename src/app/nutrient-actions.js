@@ -29,6 +29,12 @@ export function feedTable() {
   return table;
 }
 
+/** Wie `feedTable`, wartet aber, bis sie geladen ist */
+export async function feedTableReady() {
+  if (table === undefined) table = await store.get(TABLE_KEY).then((t) => (t?.format === 1 && Array.isArray(t.entries) ? t : null), () => null);
+  return table;
+}
+
 /** ZIP der DLG oder die JSON-Datei daraus @param {File} file */
 export async function loadFeedTable(file) {
   try {

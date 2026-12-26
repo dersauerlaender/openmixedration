@@ -78,7 +78,10 @@ export function renderNutrients({ table, master, usedIds, effectiveOf }) {
       <p class="small">${DLG_TABLE_NAME}: ${table.entries.length} Einträge, eingelesen am ${esc(day(table.readAt))}</p>
       <button class="secondary" data-action="feed-table-load">Neu einlesen</button></section>`
       : renderTableHelp();
-  return `${tableCard}
+  return `<section class="card"><h2>Laborbericht oder Lieferschein</h2>
+      <p class="muted small">PDF auswählen, die App liest die Werte heraus. Am Handy geht es auch direkt: PDF öffnen, „Teilen“, OpenMixedRation.</p>
+      <button class="secondary" data-action="report-load">PDF einlesen</button></section>
+    ${tableCard}
     <section class="card"><h2>Futtermittel</h2>
       <p class="muted small">Rechts die Energie (ME, sonst NEL) je kg TM.</p>
       ${used.length ? `<h3>In Rationen</h3><div class="list">${used.map(row).join('')}</div>` : ''}
@@ -198,6 +201,7 @@ export function renderAnalysisForm(d, info) {
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
       <div class="form">
         <div class="segmented">${seg('lab', 'Laborbericht')}${seg('label', 'Lieferschein, Sack')}</div>
+        ${info.isNew ? '<button class="secondary" data-action="report-load">Aus PDF einlesen</button>' : ''}
         <div class="two">
           <label class="input"><span class="label">Datum</span><input data-bind="date" type="date" value="${esc(d.date)}"></label>
           <label class="input"><span class="label">TS-Gehalt${label ? '' : ' (optional)'}</span><span class="with-unit"><input data-bind="dmPercent" data-type="number" type="text" inputmode="decimal" value="${inputText(d.dmPercent)}" placeholder="–"> %</span></label>
@@ -205,7 +209,7 @@ export function renderAnalysisForm(d, info) {
         ${info.batches.length ? `<label class="input"><span class="label">Gilt für</span><select data-bind="batchId"><option value="">alle Chargen</option>${info.batches.map((b) => `<option value="${esc(b.id)}" ${b.id === d.batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
         ${label ? moreFields(`<label class="input"><span class="label">Text vom Lieferschein</span><textarea data-bind="text" rows="5" placeholder="Hier einfügen">${esc(d.text ?? '')}</textarea></label>
         <button class="secondary" data-action="label-read">Auslesen</button>
-        <p class="muted small help-text">Im PDF den Text markieren und kopieren, vom Papier zum Beispiel mit Google Lens. Die App sucht Gehalte und Zusammensetzung heraus, der Rest wird nicht gespeichert.</p>`, { title: 'Text einfügen statt tippen', key: 'label-text' }) : ''}
+        <p class="muted small help-text">Vom Papier zum Beispiel mit Google Lens kopieren. Ein PDF liest die App oben direkt ein. Die App sucht Gehalte und Zusammensetzung heraus, der Rest wird nicht gespeichert.</p>`, { title: 'Text einfügen statt tippen', key: 'label-text' }) : ''}
         <p class="muted small">${label ? 'Werte so eintragen, wie sie auf dem Lieferschein stehen. Die App rechnet mit dem TS-Gehalt auf Trockenmasse um. Spurenelemente fehlen hier, weil dort nur die Zusätze stehen.' : 'Nimm die Spalte „pro kg TS“. Was nicht im Bericht steht, bleibt leer.'}</p>
         ${groups}
         ${label ? renderCompositionFields(d, info.hasTable !== false) : ''}

@@ -31,6 +31,7 @@
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {
+      "text": "text",
       "files": [
         {
           "name": "files",
@@ -39,7 +40,15 @@
             ".json",
             "text/plain",
             "application/octet-stream",
-            "text/*"
+            "text/*",
+            "text/csv",
+            ".csv",
+            "text/comma-separated-values",
+            "application/vnd.ms-excel",
+            "application/pdf",
+            ".pdf",
+            "application/zip",
+            ".zip"
           ]
         }
       ]

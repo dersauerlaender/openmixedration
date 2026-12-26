@@ -197,6 +197,14 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g. RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
+**Berichte und geteilte Dateien** (Stand 26.12.2026):
+
+- Laborbericht und Lieferschein als PDF: Die App liest den Text auf dem Gerät aus (`src/app/pdf.js`), nichts wird gesendet. Im Laborbericht zählt die Spalte je kg TS, der TS-Gehalt kommt aus der
+  Originalsubstanz, Datum ist die Probennahme (sonst Eingang, sonst Bericht). ME nur mit Hinweis auf GfE 2023; steht dort nur die ältere, sagt die App das. Alles landet im Formular
+  „Eigene Werte“, gespeichert wird erst nach Prüfung. Gescannte und geschützte PDF gehen nicht.
+- Teilen-Menü: Die Art wird am Inhalt erkannt (Sicherung, Roboter-Tabelle, Laborbericht, Lieferschein, Futterwerttabelle) und eine Aktion vorgeschlagen, auch bei Sicherungen erst nach
+  Antippen. Unbekanntes: Auswahl. Geteilter Text gilt wie eine Textdatei. Während einer Fütterung wartet die Datei.
+
 **Milch aus dem gefressenen Futter** (Auswertung, Karte „Milch aus dem Futter“, Stand 25.12.2026), je laktierender Gruppe und Tag, berechnet und nie gespeichert:
 
 - Gefressen = tatsächlich geladene Mengen je Charge (dieselben Buchungen wie beim IOFC) nach Anteil der Gruppe, minus erfasste Futterreste (anteilig auf alle Futtermittel der
