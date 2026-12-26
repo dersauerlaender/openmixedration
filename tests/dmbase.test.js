@@ -86,3 +86,13 @@ test('Lageranzeige und Erinnerung: zurückgestellter Wert gilt nicht als geschä
   const loading = ev(EVENT_TYPES.dmMeasured, at(12), loadingDmEstimate([start], feed(0.3), 0.29, batch(1), at(12)));
   assert.deepEqual(dmReminders({ events: [start, measured(at(2), 0.3), loading], master, today: '2026-12-12' }).map((r) => r.days), [10]);
 });
+
+test('Schätzung: Grund bleibt, auch wenn das Formular länger offen war als eine Minute', () => {
+  const opened = '2026-12-20T09:20:00.000Z', saved = '2026-12-20T09:23:10.000Z', changed = '2026-12-20T09:23:10.400Z';
+  const ev = (/** @type {string} */ type, /** @type {string} */ when, /** @type {any} */ payload) => makeEvent({ id: `x${when}${type}`, type, deviceId: 'd', occurredAt: when, recordedAt: when, payload });
+  const list = [ev(EVENT_TYPES.masterDataChanged, '2026-12-10T08:00:00.000Z', { entity: 'feed', entityId: 'g', changes: [{ field: 'dmFraction', from: undefined, to: 0.32 }] }),
+    ev(EVENT_TYPES.dmMeasured, '2026-12-11T08:00:00.000Z', { feedId: 'g', method: 'microwave', dmFraction: 0.32, validFrom: '2026-12-11T08:00:00.000Z' }),
+    ev(EVENT_TYPES.dmMeasured, saved, { feedId: 'g', method: 'estimate', dmFraction: 0.31, validFrom: opened, reason: 'rain' }),
+    ev(EVENT_TYPES.masterDataChanged, changed, { entity: 'feed', entityId: 'g', changes: [{ field: 'dmFraction', from: 0.32, to: 0.31 }] })];
+  assert.equal(dmEstimate(list, /** @type {any} */ ({ id: 'g', dmFraction: 0.31 }), undefined)?.reason, 'rain');
+});

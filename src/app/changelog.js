@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.141.1', date: '2026-12-26', items: [
+    'Behoben: Beim Hinweis „TS geschätzt“ fehlte der Grund (z. B. Regen), wenn das Formular länger als eine Minute offen war.',
+  ] },
   { version: '0.141.0', date: '2026-12-26', items: [
     'Trockensteher haben eigene Richtwerte: Bei der Gruppe „Trockensteher“ auswählen (eine Ration für die ganze Zeit, früh oder Vorbereitung). Die Ration prüft dann Energie, Eiweiß, Faser, Mineralstoffe und DCAB passend dazu.',
   ] },

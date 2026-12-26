@@ -285,9 +285,10 @@ export function dmEstimate(events, feed, batch) {
     const known = lastKnownDm(events, feed.id, undefined, voidedIds(events));
     if (known === undefined || sameDm(known, current)) return null;
   }
-  const last = dmHistory(events, feed.id)[0]?.payload;
-  // „gültig ab“ ist auf Minuten genau, die Stammdaten-Änderung folgt Sekunden später
-  const reason = last?.method === 'estimate' && since && last.validFrom.slice(0, 16) >= since.slice(0, 16) ? { reason: last.reason, reasonText: last.reasonText } : {};
+  const entry = dmHistory(events, feed.id)[0];
+  const last = entry?.payload;
+  // Die Stammdaten-Änderung folgt kurz nach der Schätzung. „gültig ab“ ist der Zeitpunkt, an dem das Formular geöffnet wurde, und kann Minuten davor liegen: Es zählt die Erfassung.
+  const reason = last?.method === 'estimate' && since && (last.validFrom.slice(0, 16) >= since.slice(0, 16) || Date.parse(entry.recordedAt) >= Date.parse(since) - 60_000) ? { reason: last.reason, reasonText: last.reasonText } : {};
   return { current, base: base.dmFraction, origin: base.origin, since, ...reason };
 }
 
