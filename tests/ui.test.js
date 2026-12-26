@@ -1406,7 +1406,7 @@ test('Klicktest: „Weiter“ gleich nach Preis oder TS-Gehalt braucht nur einen
   await page.waitFor("document.body.classList.contains('loading')", 'Beladung läuft nach einem Tipp');
 }));
 
-test('Klicktest: Betrieb von Hand anlegen – der Zuschlag der ersten Ration gilt beim Start', chromeSkip, () => withApp(null, async ({ page }) => {
+test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Schritt, der Zuschlag der ersten Ration gilt beim Start', chromeSkip, () => withApp(null, async ({ page }) => {
   const fill = (/** @type {string} */ sel, /** @type {string} */ value) => page.evaluate(`(() => { const e = document.querySelector('${sel}'); e.value = '${value}'; for (const t of ['input', 'change']) e.dispatchEvent(new Event(t, { bubbles: true })); })()`);
   const pick = (/** @type {string} */ sel) => page.evaluate(`(() => { const e = document.querySelector('${sel}'); e.selectedIndex = 1; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await page.click('[data-view=feeds]');
@@ -1416,14 +1416,16 @@ test('Klicktest: Betrieb von Hand anlegen – der Zuschlag der ersten Ration gil
   await page.click('[data-action=save-feed]');
   await page.waitFor("document.body.innerText.includes('„Testgras“ gespeichert')", 'Futtermittel gespeichert');
   await page.click('[data-action=back]');
-  await page.click('[data-tab=master]');
-  await page.click('[data-view=groups]');
+  await page.waitFor("document.body.innerText.includes('1 Futtermittel ist angelegt')", 'Startseite kennt das Futtermittel');
+  assert.equal(await page.evaluate("document.body.innerText.includes('noch keine Stammdaten')"), false);
+  await page.click('[data-view=groups]', 'Gruppe anlegen');
   await page.click('[data-action=new-group]');
   await fill('[name=name]', 'Testkühe');
   await fill('[name=animalCount]', '60');
   await page.click('[data-action=save-group]');
   await page.waitFor("document.body.innerText.includes('„Testkühe“ gespeichert')", 'Gruppe gespeichert');
   await page.click('[data-action=back]');
+  await page.click('[data-tab=master]');
   await page.click('[data-view=rations]');
   await page.click('[data-action=new-ration]');
   await page.click('[data-action=ration-next]');

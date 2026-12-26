@@ -317,7 +317,7 @@ export function inUnloadOrder(groups) {
 export function renderSetup() {
   const s = state.setup;
   const groups = startGroups();
-  if (!groups.length) return renderEmptyStart();
+  if (!groups.length) return renderEmptyStart(state.master);
   const groupPicker = groups.length > 1
     ? `<div class="segmented groups">${groups.map((g) => `<button data-action="select-group" data-id="${esc(g.id)}" class="${g.id === s.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div>`
     : `<p class="muted">${esc(groups[0].name)}</p>`;

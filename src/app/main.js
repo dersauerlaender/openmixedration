@@ -1528,7 +1528,7 @@ const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: n
 function renderHome(history) {
   const groups = startGroups();
   const onDemand = onDemandRows();
-  if (!groups.length && !onDemand.length) return renderChangelogTile() + renderEmptyStart();
+  if (!groups.length && !onDemand.length) return renderChangelogTile() + renderEmptyStart(state.master);
   const rows = groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) }));
   return renderTiles(HOME_TILES, tileLayouts.feed, {
     quick: () => renderQuickStart({ groups: rows, onDemand, nowMs: Date.now() }),
@@ -1590,7 +1590,7 @@ function renderTab() {
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
-    return updateBar + (empty ? renderEmptyStart() : '') + renderMasterMenu(state.master, feedsWithNutrients());
+    return updateBar + (empty ? renderEmptyStart(state.master) : '') + renderMasterMenu(state.master, feedsWithNutrients());
   }
   return updateBar + homeHints() + renderHome(history);
 }

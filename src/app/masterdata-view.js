@@ -37,8 +37,20 @@ export function renderMasterMenu(master, withNutrients) {
     </section>`;
 }
 
-/** Leerer Start: noch keine Gruppe oder Ration */
-export function renderEmptyStart() {
+/** Leerer Start: noch keine Gruppe oder Ration. Sind schon Futtermittel da, führt er zum nächsten Schritt. @param {MasterData} master */
+export function renderEmptyStart(master) {
+  const feeds = activeEntities(master.feed).length;
+  if (feeds) {
+    return `
+    <section class="card">
+      <h2>Einrichtung</h2>
+      <p>${feeds === 1 ? '1 Futtermittel ist' : `${feeds} Futtermittel sind`} angelegt. Als Nächstes brauchst du eine Gruppe mit Tierzahl, danach ihre Ration.</p>
+      <div class="form">
+        <button class="primary big" data-action="open-view" data-view="groups">Weiter: Gruppe anlegen</button>
+        <button class="secondary big" data-action="open-view" data-view="feeds">Weitere Futtermittel</button>
+      </div>
+    </section>`;
+  }
   return `
     <section class="card">
       <h2>Willkommen</h2>
