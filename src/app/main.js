@@ -100,7 +100,7 @@ import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu
 import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
-import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref } from './settings.js';
+import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref, iofcEcmPref, setIofcEcm } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, parseInput, formatStock, setSeverityGrades } from './format.js';
 import { renderReport } from './report-view.js';
@@ -390,6 +390,7 @@ function handle(el) {
     case 'history-mode': return update(() => { state.historyMode = /** @type {any} */ (el.dataset.value); });
     case 'report-preset': return update(() => { Object.assign(state.report, { preset: el.dataset.value, selectedDay: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'report-iofc-group': return update(() => { state.report.iofcGroup = el.dataset.value || undefined; });
+    case 'report-iofc-ecm': return update(() => setIofcEcm(el.dataset.value === '1'));
     case 'report-iofc-feeds': return update(() => { state.report.iofcFeeds = !state.report.iofcFeeds; });
     case 'report-day': return update(() => { state.report.selectedDay = state.report.selectedDay === el.dataset.value ? undefined : el.dataset.value; });
     case 'open-arrange': return update(() => openView({ kind: 'arrange', area: el.dataset.value === 'stock' ? 'stock' : 'feed' }));
@@ -1519,7 +1520,7 @@ function renderTab() {
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     const today = todayLocal();
     const iofcResult = derived('iofc', `${rp.from}|${rp.to}|${today}|${asOf}`, () => iofc(state.events, { ...period, groups: state.master.feedGroup, today }));
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp), intakeMilkHtml: intakeMilkHtml(rp) });
+    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcEcm: iofcEcmPref(), iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp), intakeMilkHtml: intakeMilkHtml(rp) });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();

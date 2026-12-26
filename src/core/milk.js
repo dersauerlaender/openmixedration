@@ -4,6 +4,7 @@
 import { localDate, voidedIds } from './stock.js';
 import { feedCosts } from './costs.js';
 import { feedingPeriods, fedAllDay } from './eating.js';
+import { ecmLookup } from './milkcontents.js';
 
 /** @typedef {import('./events.js').OmrEvent} OmrEvent */
 
@@ -222,9 +223,9 @@ export function milkPriceFor(events, month) {
  * @typedef {Object} DayIofc
  * @property {string} date
  * @property {boolean} counted Tag bis heute: nur dann Tiertage und Milch
- * @property {Record<string, {milkKg:number, revenueEur:number, feedEur:number, mixEur:number, supplementEur:number, mixDmKg:number, supplementDmKg:number, mixDmByFeed:Record<string, number>, homeGrownEur:number, cowDays:number, hasMilk:boolean, carried:boolean, milkEstimated:boolean, priceProvisional:boolean, noPrice:boolean, complete:boolean}>} groups je laktierender Gruppe;
+ * @property {Record<string, {milkKg:number, ecmKg:number, noEcm:boolean, revenueEur:number, feedEur:number, mixEur:number, supplementEur:number, mixDmKg:number, supplementDmKg:number, mixDmByFeed:Record<string, number>, homeGrownEur:number, cowDays:number, hasMilk:boolean, carried:boolean, milkEstimated:boolean, priceProvisional:boolean, noPrice:boolean, complete:boolean}>} groups je laktierender Gruppe;
  *   complete = Tag vorbei und durchgehend gefüttert: nur solche Tage zählen für den IOFC;
- *   feedEur = mixEur (Mischration) + supplementEur (Zufütterung)
+ *   feedEur = mixEur (Mischration) + supplementEur (Zufütterung); ecmKg: Milch als ECM, noEcm: Milch ohne Fett- und Eiweißgehalt
  * @property {{revenueEur:number, feedEur:number, consumptionEur:number, lossEur:number}} herd feedEur: alle Gruppen, Verbrauch ohne Futteraufnahme und Verwurf
  */
 
@@ -254,6 +255,7 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
   const prices = /** @type {Record<string, ReturnType<typeof milkPriceFor>>} */ ({});
   const priceOf = (/** @type {string} */ month) => (prices[month] ??= milkPriceFor(events, month));
   const lactating = Object.values(groups).filter((g) => g.lactating).map((g) => g.id);
+  const ecmOf = Object.fromEntries(lactating.map((g) => [g, ecmLookup(events, g, groups[g], { from, to })]));
   /** @type {DayIofc[]} */
   const days = [];
   for (const d of from <= to ? eachDay(from, to) : []) {
@@ -264,10 +266,12 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
     let herdRevenue = 0;
     for (const g of lactating) {
       const sp = c?.split[g];
-      const r = { milkKg: 0, revenueEur: 0, feedEur: c?.byGroup[g] ?? 0, mixEur: sp?.mixEur ?? 0, supplementEur: sp?.supplementEur ?? 0, mixDmKg: sp?.mixDmKg ?? 0, supplementDmKg: sp?.supplementDmKg ?? 0, mixDmByFeed: sp?.mixDmByFeed ?? {}, homeGrownEur: sp?.homeGrownEur ?? 0, cowDays: counted ? groupAnimalsOn(events, g, d, timelines) : 0, hasMilk: false, carried: false, milkEstimated: false, priceProvisional: false, noPrice: false, complete: d < today && fedAll(g, d) };
+      const r = { milkKg: 0, ecmKg: 0, noEcm: false, revenueEur: 0, feedEur: c?.byGroup[g] ?? 0, mixEur: sp?.mixEur ?? 0, supplementEur: sp?.supplementEur ?? 0, mixDmKg: sp?.mixDmKg ?? 0, supplementDmKg: sp?.supplementDmKg ?? 0, mixDmByFeed: sp?.mixDmByFeed ?? {}, homeGrownEur: sp?.homeGrownEur ?? 0, cowDays: counted ? groupAnimalsOn(events, g, d, timelines) : 0, hasMilk: false, carried: false, milkEstimated: false, priceProvisional: false, noPrice: false, complete: d < today && fedAll(g, d) };
       const m = milk[d]?.[g];
       if (m) {
         r.milkKg = m.kg; r.hasMilk = true; r.carried = m.carried; r.milkEstimated = !!m.estimated;
+        const factor = ecmOf[g](d);
+        if (factor === undefined) r.noEcm = true; else r.ecmKg = m.kg * factor;
         const p = priceOf(d.slice(0, 7));
         if (p.ctPerKg === null) r.noPrice = true;
         else { r.revenueEur = (m.kg * p.ctPerKg) / 100; r.priceProvisional = p.provisional; }
@@ -282,7 +286,7 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
 
 /**
  * @typedef {Object} GroupIofc
- * @property {number} milkKg
+ * @property {number} milkKg @property {number|null} ecmKg Milch als ECM; null, wenn für einen Teil Fett und Eiweiß fehlen
  * @property {number} revenueEur Milcherlös (nur Milch mit Preis)
  * @property {number} feedEur Futterkosten der Gruppe (Fütterungen und Zufütterung)
  * @property {number} mixEur davon Mischration (Fütterungen) @property {number} supplementEur davon Zufütterung
@@ -318,12 +322,13 @@ export function iofc(events, options) {
   const lactating = Object.values(options.groups).filter((g) => g.lactating).map((g) => g.id);
   /** @type {Record<string, GroupIofc>} */
   const byGroup = {};
-  const empty = () => ({ milkKg: 0, revenueEur: 0, feedEur: 0, mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: /** @type {Record<string, number>} */ ({}), homeGrownEur: 0, iofcEur: /** @type {number|null} */ (null), iofcPurchasedEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, periodDays: 0, carried: false, milkEstimated: false, priceProvisional: false, provisional: false, noPrice: false });
+  const empty = () => ({ milkKg: 0, ecmKg: /** @type {number|null} */ (0), revenueEur: 0, feedEur: 0, mixEur: 0, supplementEur: 0, mixDmKg: 0, supplementDmKg: 0, mixDmByFeed: /** @type {Record<string, number>} */ ({}), homeGrownEur: 0, iofcEur: /** @type {number|null} */ (null), iofcPurchasedEur: /** @type {number|null} */ (null), cowDays: 0, perCowDayEur: /** @type {number|null} */ (null), days: 0, milkDays: 0, periodDays: 0, carried: false, milkEstimated: false, priceProvisional: false, provisional: false, noPrice: false });
   /** Einen Gruppen-Tag mit Milch hinzuzählen @param {GroupIofc} r @param {DayIofc['groups'][string]} x */
   const add = (r, x) => {
     r.feedEur += x.feedEur; r.mixEur += x.mixEur; r.supplementEur += x.supplementEur; r.mixDmKg += x.mixDmKg; r.supplementDmKg += x.supplementDmKg; r.homeGrownEur += x.homeGrownEur;
     for (const [f, kg] of Object.entries(x.mixDmByFeed)) r.mixDmByFeed[f] = (r.mixDmByFeed[f] ?? 0) + kg;
     r.cowDays += x.cowDays; r.milkKg += x.milkKg; r.revenueEur += x.revenueEur;
+    r.ecmKg = r.ecmKg === null || x.noEcm ? null : r.ecmKg + x.ecmKg;
     if (x.carried) r.carried = true;
     if (x.milkEstimated) r.milkEstimated = true;
     if (x.priceProvisional) r.priceProvisional = true;
@@ -397,21 +402,23 @@ export function iofc(events, options) {
  * Milch der laktierenden Gruppen).
  * @param {GroupIofc} g
  * @param {ReturnType<typeof iofc>['herd']} [herd]
+ * @param {{ecm?:boolean}} [options] ecm: Milch als ECM und Bezug je 100 kg ECM; nur mit `ecmKg`. Erlös und Kosten bleiben gleich
  * @returns {IofcRow[]}
  */
-export function iofcTable(g, herd) {
+export function iofcTable(g, herd, { ecm = false } = {}) {
+  const milkKg = ecm ? g.ecmKg ?? 0 : g.milkKg;
   const div = (/** @type {number|null} */ x, /** @type {number} */ d, f = 1) => (x === null || !(d > 0) ? null : (x / d) * f);
-  const row = (/** @type {IofcRow['key']} */ key, /** @type {number|null} */ x, per100 = true) => /** @type {IofcRow} */ ({ key, perCow: div(x, g.cowDays), perDay: div(x, g.days), per100: per100 ? div(x, g.milkKg, 100) : null });
+  const row = (/** @type {IofcRow['key']} */ key, /** @type {number|null} */ x, per100 = true) => /** @type {IofcRow} */ ({ key, perCow: div(x, g.cowDays), perDay: div(x, g.days), per100: per100 ? div(x, milkKg, 100) : null });
   const rows = [
     { key: /** @type {const} */ ('cows'), perCow: g.cowDays > 0 ? 1 : null, perDay: div(g.cowDays, g.days), per100: null },
-    row('milk', g.milkKg, false),
+    row('milk', milkKg, false),
     row('mixDm', g.mixDmKg),
     ...Object.entries(g.mixDmByFeed).filter(([, kg]) => kg > 0).sort(([, a], [, b]) => b - a).map(([feedId, kg]) => ({ ...row('mixDmFeed', kg), feedId })),
     row('supplementDm', g.supplementDmKg),
     row('revenue', g.revenueEur), row('mixCost', g.mixEur), row('supplementCost', g.supplementEur),
     row('iofc', g.iofcEur), row('iofcPurchased', g.iofcPurchasedEur),
   ];
-  if (herd) rows.push({ key: 'herdIofc', perCow: div(herd.iofcEur, herd.cowDays), perDay: div(herd.iofcEur, herd.days), per100: div(herd.iofcEur, herd.milkKg, 100) });
+  if (herd) rows.push({ key: 'herdIofc', perCow: div(herd.iofcEur, herd.cowDays), perDay: div(herd.iofcEur, herd.days), per100: div(herd.iofcEur, milkKg, 100) });
   return rows;
 }
 

@@ -5,7 +5,7 @@ import { eatenPeriods, fedAllDay, feedingPeriods, splitByDay } from './eating.js
 import { withEffectiveGroups } from './bales.js';
 import { effectiveFeedings } from './events.js';
 import { animalTimelines, groupAnimalsOn } from './milk.js';
-import { meanContents, milkContentsLookup } from './milkcontents.js';
+import { ecmLookup, meanContents, milkContentsLookup } from './milkcontents.js';
 import { cowOf, meanHerd, milkedPerCowByDay, perMilkedCow, rationNutrition } from './rationnutrients.js';
 import { localDate } from './stock.js';
 import { supplementUse } from './supplements.js';
@@ -100,10 +100,11 @@ export function recentIntakePerAnimal(events, groupId, options) {
 
 /**
  * @typedef {Object} IntakeMilk
- * @property {{date:string, dmKg?:number, kg?:number, milked?:number}[]} days gefressene TM je Tier der Gruppe, je Kuh geschätzte Milch (nur vollständige Tage), gemolkene Milch
+ * @property {{date:string, dmKg?:number, kg?:number, milked?:number, ecm?:number, cows?:number}[]} days (ecm: kg ECM je kg Milch, fehlt ohne Fett und Eiweiß; cows: gemolkene Kühe) gefressene TM je Tier der Gruppe, je Kuh geschätzte Milch (nur vollständige Tage), gemolkene Milch
  * @property {NonNullable<ReturnType<typeof rationNutrition>>|null} nutrition Mittel der gezählten Tage je Kuh; null ohne vollständigen Tag
  * @property {import('./rationnutrients.js').Herd} [herd] Tiere der Gruppe und gemolkene Kühe im Mittel; die geschätzte Milch gilt dann je gemolkener Kuh
  * @property {number} [milked] gemolkene Milch je Kuh, Mittel derselben Tage
+ * @property {number} [milkedEcm] dieselbe Milch als ECM
  * @property {boolean} delivered `milked` ist die Ablieferung ohne separierte Milch
  * @property {number} countedDays vollständige Tage mit Milch, ohne solche alle vollständigen Tage
  * @property {number} periodDays vergangene Tage im Zeitraum
@@ -143,12 +144,14 @@ export function milkFromIntake(events, groupId, options) {
     }
     return [...parts.values()];
   };
+  const ecmOn = ecmLookup(events, groupId, groups[groupId], { from, to });
   const contentsOn = milkContentsLookup(events, groupId, { from, to });
   /** Tag ohne Robotereintrag: Verhältnis im Mittel der übrigen Tage */
   const usual = meanHerd(Object.keys(intake).map((d) => herdOn[d]));
   const days = Object.entries(intake).map(([date, x]) => {
     const n = usable(x) ? rationNutrition(partsOf([x]), { cow: cowOf(groups[groupId], contentsOn(date)), lactating: true }) : null;
-    return { date, ...(n ? { dmKg: n.dmKg } : {}), ...(n?.milk ? { kg: perMilkedCow(n.milk, herdOn[date] ?? usual).kg } : {}), ...(milkedOn[date] !== undefined ? { milked: milkedOn[date] } : {}) };
+    return { date, ...(n ? { dmKg: n.dmKg } : {}), ...(n?.milk ? { kg: perMilkedCow(n.milk, herdOn[date] ?? usual).kg } : {}), ...(milkedOn[date] !== undefined ? { milked: milkedOn[date] } : {}),
+      ...(ecmOn(date) === undefined ? {} : { ecm: ecmOn(date) }), cows: (herdOn[date] ?? usual)?.cows ?? x.animals };
   });
   const full = Object.keys(intake).filter((d) => usable(intake[d]));
   const both = full.filter((d) => milkedOn[d] !== undefined);
@@ -166,8 +169,10 @@ export function milkFromIntake(events, groupId, options) {
     for (const u of nutrition.unknown) { const key = u.key.split('|')[0]; const have = unknown.get(key); if (have) have.dmKg += u.dmKg; else unknown.set(key, { ...u, key }); }
     nutrition.unknown = [...unknown.values()];
   }
+  // Mittel der Tageswerte: An Tagen mit viel Milch zählt deren Fettgehalt mehr
+  const milkedEcm = both.length && both.every((d) => ecmOn(d) !== undefined) ? both.reduce((s, d) => s + milkedOn[d] * /** @type {number} */ (ecmOn(d)), 0) / both.length : undefined;
   return {
-    days, nutrition, cow, delivered, ...(herd ? { herd } : {}), countedDays: counted.length, periodDays: Object.keys(intake).length,
+    days, nutrition, cow, ...(milkedEcm === undefined ? {} : { milkedEcm }), delivered, ...(herd ? { herd } : {}), countedDays: counted.length, periodDays: Object.keys(intake).length,
     ...(both.length ? { milked: both.reduce((s, d) => s + milkedOn[d], 0) / both.length } : {}),
     supplementEstimated: list.some((d) => d.supplementEstimated), pastureDmKg: list.length ? list.reduce((s, d) => s + d.pastureDmKg / d.animals, 0) / list.length : 0,
   };

@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.135.0', date: '2026-12-26', items: [
+    'IOFC: umschaltbar zwischen Milch und ECM (energiekorrigierte Milch, 4 % Fett und 3,4 % Eiweiß). So lassen sich Zeiträume und Betriebe besser vergleichen. Die App merkt sich die Wahl.',
+    'Freie Analyse: neue Kurven für gemolkene Milch, geschätzte Milch aus dem Futter, ECM sowie Fett und Eiweiß der Milch, gesammelt unter „Milch und Marge“.',
+    '„Milch aus dem Futter“ und die Ration zeigen die Milch auch als ECM.',
+  ] },
   { version: '0.134.0', date: '2026-12-26', items: [
     'Laborbericht und Lieferschein lassen sich direkt als PDF einlesen: unter Stammdaten → Nährstoffe oder beim Eintragen eigener Werte. Die App füllt die Felder aus, du prüfst und speicherst. Gescannte PDF ohne Text gehen nicht.',
     'Dateien aus dem Teilen-Menü: Die App erkennt jetzt, was es ist (Sicherung, Roboter-Tabelle, Laborbericht, Lieferschein, Futterwerttabelle), und schlägt den nächsten Schritt vor. Erkennt sie es nicht, wählst du selbst.',

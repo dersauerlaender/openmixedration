@@ -352,3 +352,19 @@ test('Auf Vorrat gefüttert (36 h, dann 12 h): Die Kosten je Tag bleiben gleich'
   const { days } = iofcByDay(list, { ...opts, groups: { a: groups.a } });
   for (const d of [2, 3, 4]) close(days.find((x) => x.date === ymd(d)).groups.a.feedEur, 40);
 });
+
+test('ECM: Fett und Eiweiß aus Einträgen, sonst Gruppe; Tabelle je 100 kg ECM, IOFC je Kuh bleibt', () => {
+  const list = [animals('a', 40), stored('b1', 1, 'gras', 50000, 40), ...[1, 2, 3, 4].map((d) => feeding(d, 'a', 40, { gras: 1000 }, 24, day(d, 0))), milk(1, 3, { totalKg: 3600 }), price('2026-11', 50)];
+  const run = (/** @type {any[]} */ ev2, /** @type {any} */ g = {}) => iofc([...list, ...ev2], { ...opts, groups: { a: { ...groups.a, ...g } } }).groups.a;
+  assert.equal(run([]).ecmKg, null, 'ohne Fett und Eiweiß keine Annahme');
+  const std = run([], { milkFatPercent: 4, milkProteinPercent: 3.4 });
+  close(std.ecmKg / std.milkKg, (38.5 * 4 + 24.2 * 3.4 + 16.5 * 4.8) / 100 / 3.15, 1e-9);
+  close(std.ecmKg / std.milkKg, 1, 0.01);
+  const rich = run([ev(EVENT_TYPES.milkAnalysed, day(3), { from: ymd(1), to: ymd(3), source: 'tanker', fatPercent: 5, proteinPercent: 3.8 })], { milkFatPercent: 4, milkProteinPercent: 3.4 });
+  assert.ok(rich.ecmKg > rich.milkKg * 1.1);
+  const real = iofcTable(rich), ecm = iofcTable(rich, undefined, { ecm: true });
+  const row = (/** @type {any[]} */ t, /** @type {string} */ k) => t.find((x) => x.key === k);
+  close(row(ecm, 'milk').perDay, rich.ecmKg / rich.days, 1e-9);
+  close(row(ecm, 'iofc').per100, (row(real, 'iofc').per100 * rich.milkKg) / rich.ecmKg, 1e-9);
+  assert.equal(row(ecm, 'iofc').perCow, row(real, 'iofc').perCow);
+});

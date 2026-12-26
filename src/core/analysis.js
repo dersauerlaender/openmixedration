@@ -8,12 +8,14 @@ import { mainGroupDmPerAnimalDay, perAnimalDay, deviationSeverity, periodPreset 
 import { feedingIntake } from './trough.js';
 import { feedCosts } from './costs.js';
 import { iofcByDay, iofcGroupsOfDay } from './milk.js';
+import { milkFromIntake } from './intakemilk.js';
+import { milkContentsByDay } from './milkcontents.js';
 import { weatherDays } from './weatherdays.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
- * weather: Wetter des Tages, unabhängig von der Gruppe.
- * @type {readonly {key:string, label:string, unit:'kg'|'share'|'min'|'Tiere'|'Schaufeln'|'€'|'mm'|'°C'|'THI'|'h', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean, weather?:boolean}[]}
+ * weather: Wetter des Tages, unabhängig von der Gruppe. milk: Milch und Marge; needsNutrients: nur mit hinterlegten Nährstoffen sinnvoll.
+ * @type {readonly {key:string, label:string, unit:'kg'|'%'|'share'|'min'|'Tiere'|'Schaufeln'|'€'|'mm'|'°C'|'THI'|'h', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean, weather?:boolean, milk?:boolean, needsNutrients?:boolean}[]}
  */
 export const ANALYSIS_METRICS = Object.freeze([
   { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
@@ -29,9 +31,16 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'troughFm', label: 'Futterreste', unit: 'kg', agg: 'sum' },
   { key: 'costTotal', label: 'Futterkosten', unit: '€', agg: 'sum' },
   { key: 'costPerAnimalDay', label: 'Futterkosten je Tier und Tag', unit: '€', agg: 'animalDay' },
-  { key: 'milkPerCowDay', label: 'Milch je Kuh und Tag', unit: 'kg', agg: 'mean', daily: true },
-  { key: 'iofcPerCowDay', label: 'IOFC je Kuh und Tag', unit: '€', agg: 'mean', daily: true },
-  { key: 'iofcHerd', label: 'IOFC Herde', unit: '€', agg: 'sum', daily: true },
+  { key: 'milkPerCowDay', label: 'Milch je Kuh und Tag (abgeliefert, alle Tiere der Gruppe)', unit: 'kg', agg: 'mean', daily: true, milk: true },
+  { key: 'ecmPerCowDay', label: 'ECM je Kuh und Tag (abgeliefert, alle Tiere der Gruppe)', unit: 'kg', agg: 'mean', daily: true, milk: true },
+  { key: 'milkedPerCow', label: 'Gemolkene Milch je gemolkener Kuh (Roboter)', unit: 'kg', agg: 'mean', daily: true, milk: true },
+  { key: 'milkedEcmPerCow', label: 'Gemolkene ECM je gemolkener Kuh (Roboter)', unit: 'kg', agg: 'mean', daily: true, milk: true },
+  { key: 'feedMilk', label: 'Milch aus dem Futter, geschätzt', unit: 'kg', agg: 'mean', daily: true, milk: true, needsNutrients: true },
+  { key: 'feedEcm', label: 'ECM aus dem Futter, geschätzt', unit: 'kg', agg: 'mean', daily: true, milk: true, needsNutrients: true },
+  { key: 'milkFat', label: 'Fettgehalt der Milch', unit: '%', agg: 'mean', daily: true, milk: true },
+  { key: 'milkProtein', label: 'Eiweißgehalt der Milch', unit: '%', agg: 'mean', daily: true, milk: true },
+  { key: 'iofcPerCowDay', label: 'IOFC je Kuh und Tag', unit: '€', agg: 'mean', daily: true, milk: true },
+  { key: 'iofcHerd', label: 'IOFC Herde', unit: '€', agg: 'sum', daily: true, milk: true },
   { key: 'feedFm', label: 'FM je Futtermittel', unit: 'kg', agg: 'sum', needsFeed: true },
   { key: 'feedDeviation', label: 'Abweichung je Futtermittel', unit: 'share', agg: 'ratio', needsFeed: true },
   { key: 'feedDmFraction', label: 'TS-Gehalt je Futtermittel', unit: 'share', agg: 'mean', needsFeed: true },
@@ -51,7 +60,7 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'thiHours', label: 'Stunden mit THI ab 68', unit: 'h', agg: 'sum', daily: true, weather: true },
 ]);
 
-const UNIT_LABELS = { kg: 'kg', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€', mm: 'mm', '°C': '°C', THI: 'THI', h: 'h' };
+const UNIT_LABELS = { kg: 'kg', '%': '%', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€', mm: 'mm', '°C': '°C', THI: 'THI', h: 'h' };
 const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.key === key);
 
 /** @typedef {{metric:string, feedId?:string}} SeriesSpec */
@@ -186,12 +195,32 @@ function dailyValue(key, day, groupId, groups) {
   if (key === 'iofcHerd') return iofcGroupsOfDay(day).length && day.herd.revenueEur > 0 ? day.herd.revenueEur - day.herd.feedEur : null;
   if (groupId && !groups?.[groupId]?.lactating) return null;
   // Milch zählt an jedem Tag, IOFC nur an vollständigen
-  const list = key === 'milkPerCowDay' ? Object.entries(day.groups).filter(([gid]) => !groupId || gid === groupId).map(([, g]) => g).filter((g) => g.hasMilk) : iofcGroupsOfDay(day, groupId);
+  const byMilk = key === 'milkPerCowDay' || key === 'ecmPerCowDay';
+  const list = byMilk ? Object.entries(day.groups).filter(([gid]) => !groupId || gid === groupId).map(([, g]) => g).filter((g) => g.hasMilk) : iofcGroupsOfDay(day, groupId);
   const cows = list.reduce((s, g) => s + g.cowDays, 0);
   if (!(cows > 0)) return null;
   if (key === 'milkPerCowDay') return list.reduce((s, g) => s + g.milkKg, 0) / cows;
+  if (key === 'ecmPerCowDay') return list.some((g) => g.noEcm) ? null : list.reduce((s, g) => s + g.ecmKg, 0) / cows;
   const revenue = list.reduce((s, g) => s + g.revenueEur, 0);
   return revenue > 0 ? (revenue - list.reduce((s, g) => s + g.feedEur, 0)) / cows : null;
+}
+
+const FEED_MILK = ['milkedPerCow', 'milkedEcmPerCow', 'feedMilk', 'feedEcm'];
+const CONTENTS = ['milkFat', 'milkProtein'];
+
+/**
+ * Gemolkene und geschätzte Milch eines Tages, mehrere Gruppen nach gemolkenen Kühen gewichtet. Fehlt einer Gruppe der Wert, gibt es keinen.
+ * @param {string} key @param {(import('./intakemilk.js').IntakeMilk['days'][number]|undefined)[]} groups @returns {number|null}
+ */
+function feedMilkValue(key, groups) {
+  let sum = 0, cows = 0;
+  for (const d of groups) {
+    const kg = key.startsWith('milked') ? d?.milked : d?.kg;
+    const x = kg === undefined ? undefined : key === 'milkedEcmPerCow' || key === 'feedEcm' ? (d?.ecm === undefined ? undefined : kg * d.ecm) : kg;
+    if (x === undefined || !d?.cows) return null;
+    sum += x * d.cows; cows += d.cows;
+  }
+  return cows > 0 ? sum / cows : null;
 }
 
 /** Wetter eines Tages, ohne gespeicherten Wert null @param {string} key @param {import('./weatherdays.js').WeatherDay|undefined} day @returns {number|null} */
@@ -203,11 +232,12 @@ function weatherValue(key, day) {
 /**
  * Werte für die freie Analyse.
  * @param {import('./events.js').OmrEvent[]} events
- * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>, asOf?:string, groups?:Record<string, any>, today?:string}} options
+ * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>, asOf?:string, groups?:Record<string, any>, today?:string,
+ *   intake?:{stock:any, asOf:string, nutrientsOf:Parameters<typeof milkFromIntake>[2]['nutrientsOf']}}} options
  *   asOf: „jetzt“ für die Futterkosten (aktueller Chargenpreis); ohne Angabe Ende des Zeitraums;
- *   groups (Stammdaten-Gruppen) und today für Milch und IOFC (nur je Tag)
+ *   groups (Stammdaten-Gruppen) und today für Milch und IOFC (nur je Tag); intake: Lagerrechnung und Nährstoffe für gemolkene und geschätzte Milch
  */
-export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages, asOf, groups, today }) {
+export function analysisSeries(events, { from, to, groupId, granularity, series, feeds, storages, asOf, groups, today, intake: feedInfo }) {
   // Stunden wie sie zählen: Fressstunden (ohne Zeit mit leerem Trog)
   const all = withEffectiveGroups(effectiveFeedings(events), events).sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : 1));
   const inRange = (/** @type {string} */ at) => { const d = localDate(Date.parse(at)); return d >= from && d <= to; };
@@ -229,8 +259,18 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
     ? feedCosts(events, { from, to, feeds, storages, asOf: asOf ?? endOfLocalDay(to) }).byFeeding : undefined;
 
   // Milch und IOFC: je Tag, einmal für den Zeitraum
-  const milkDays = series.some((s) => metricOf(s.metric)?.daily && !metricOf(s.metric)?.weather) && granularity === 'day' && groups
+  const milkGroups = Object.values(groups ?? {}).filter((g) => g.lactating && (groupId ? g.id === groupId : !g.archived));
+  const milkDays = series.some((s) => metricOf(s.metric)?.daily && !metricOf(s.metric)?.weather && !FEED_MILK.includes(s.metric) && !CONTENTS.includes(s.metric)) && granularity === 'day' && groups
     ? new Map(iofcByDay(events, { from, to, feeds, storages, groups, asOf: asOf ?? endOfLocalDay(to), today: today ?? to }).days.map((d) => [d.date, d])) : undefined;
+  // Gemolkene und aus dem Futter geschätzte Milch: je laktierender Gruppe ein Durchlauf
+  const feedMilk = feedInfo && groups && granularity === 'day' && series.some((s) => FEED_MILK.includes(s.metric))
+    ? milkGroups.map((g) => {
+      const r = milkFromIntake(events, g.id, { from, to, today: today ?? to, groups, feeds, ...feedInfo });
+      // Ohne Roboter ist nur die Ablieferung bekannt, nicht die gemolkene Milch
+      return new Map(r.days.map((d) => [d.date, r.delivered ? { ...d, milked: undefined } : d]));
+    }) : [];
+  const contents = granularity === 'day' && series.some((s) => CONTENTS.includes(s.metric)) ? milkGroups.map((g) => milkContentsByDay(events, g.id, { from, to })) : [];
+  const mean = (/** @type {number[]} */ xs) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null);
   const weather = series.some((s) => metricOf(s.metric)?.weather) ? weatherDays(events) : undefined;
 
   return {
@@ -242,6 +282,8 @@ export function analysisSeries(events, { from, to, groupId, granularity, series,
       /** @type {(number|null)[]} */
       let values;
       if (m.weather) values = x.map((p) => (granularity === 'day' ? weatherValue(m.key, weather?.get(p.date)) : null));
+      else if (FEED_MILK.includes(m.key)) values = x.map((p) => feedMilkValue(m.key, feedMilk.map((d) => d.get(p.date))));
+      else if (CONTENTS.includes(m.key)) values = x.map((p) => mean(contents.map((c) => c[p.date]).filter(Boolean).map((c) => (m.key === 'milkFat' ? c.fatPercent : c.proteinPercent))));
       else if (m.daily) values = x.map((p) => dailyValue(m.key, milkDays?.get(p.date), groupId, groups));
       else if (m.key === 'stockFm') values = stocks.map((st) => st[/** @type {string} */ (s.feedId)]?.remainingFmKg ?? 0);
       else if (m.key === 'stockDm') values = stocks.map((st) => st[/** @type {string} */ (s.feedId)]?.remainingDmKg ?? 0);

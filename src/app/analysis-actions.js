@@ -6,7 +6,8 @@ import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { renderAnalysis } from './analysis-view.js';
 import { isWide } from './wide.js';
-import { state, todayLocal, allFeeds, update, reloadEvents, now, derived } from './runtime.js';
+import { feedsWithNutrients, nutrientsOf } from './nutrient-actions.js';
+import { state, stockNow, todayLocal, allFeeds, update, reloadEvents, now, derived } from './runtime.js';
 
 /** Analyse-Tab zeichnen */
 export function renderAnalysisTab() {
@@ -23,12 +24,12 @@ export function renderAnalysisTab() {
   // Antippen eines Punkts zeichnet neu: dann nicht noch einmal rechnen. Neu gerechnet wird höchstens einmal je Minute
   const at = now();
   const result = problems.length ? null : derived('analysis', JSON.stringify([a.from, a.to, a.groupId, a.granularity, a.series, at.slice(0, 16)]),
-    () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal() }));
+    () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal(), intake: { ...stockNow(), nutrientsOf } }));
   lastResult = result;
   // Wetter nur anbieten, wenn Tageswerte da sind
   const hasWeather = derived('weatherDays', '', () => weatherDays(state.events)).size > 0;
   return renderAnalysis(a, {
-    result, problems, metrics: ANALYSIS_METRICS.filter((m) => !m.weather || hasWeather || a.series.some((s) => s.metric === m.key)), groups, wide: isWide(),
+    result, problems, metrics: ANALYSIS_METRICS.filter((m) => (!m.weather || hasWeather) && (!m.needsNutrients || feedsWithNutrients() > 0) || a.series.some((s) => s.metric === m.key)), groups, wide: isWide(),
     feeds: activeEntities(state.master.feed).sort((x, y) => x.name.localeCompare(y.name, 'de')),
     scoops: scoopStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined }),
     stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, grades: thresholdsOf(state.master).grades }),

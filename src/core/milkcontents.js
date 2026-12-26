@@ -61,6 +61,25 @@ export function milkContentsByDay(events, groupId, { from, to }) {
   return out;
 }
 
+/** Laktose ist kaum veränderlich und steht selten im Bericht */
+export const LACTOSE_PERCENT = 4.8;
+/** Energie in 1 kg ECM (4 % Fett, 3,4 % Eiweiß, 4,8 % Laktose), MJ; DLG-Information 1/2025 */
+const ECM_MJ = 3.15;
+/** Energie in 1 kg Milch, MJ @param {MilkContents} c */
+export const milkEnergyMj = (c) => (38.5 * c.fatPercent * 10 + 24.2 * c.proteinPercent * 10 + 16.5 * LACTOSE_PERCENT * 10) / 1000;
+/** kg energiekorrigierte Milch (ECM) je kg Milch @param {MilkContents} c */
+export const ecmFactor = (c) => milkEnergyMj(c) / ECM_MJ;
+
+/**
+ * ECM je kg Milch einer Gruppe an einem Tag: Milch-Eintrag des Tags oder in der Nähe, sonst die festen Werte der Gruppe; ohne beides undefined (keine Annahme).
+ * @param {OmrEvent[]} events @param {string} groupId @param {any} group @param {{from:string, to:string}} range @returns {(date:string) => number|undefined}
+ */
+export function ecmLookup(events, groupId, group, range) {
+  const of = milkContentsLookup(events, groupId, range);
+  const fixed = { fatPercent: group?.milkFatPercent, proteinPercent: group?.milkProteinPercent };
+  return (date) => { const c = of(date) ?? (validContents(fixed) ? fixed : undefined); return c && ecmFactor(c); };
+}
+
 /** Mittel mehrerer Tage @param {MilkContents[]} list @returns {MilkContents|undefined} */
 export const meanContents = (list) => (list.length ? { fatPercent: list.reduce((s, x) => s + x.fatPercent, 0) / list.length, proteinPercent: list.reduce((s, x) => s + x.proteinPercent, 0) / list.length } : undefined);
 

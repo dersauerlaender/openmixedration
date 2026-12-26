@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderIntakeMilk } from '../src/app/intake-milk-view.js';
-import { computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, milkFromIntake, rationNutrition, recentIntakePerAnimal } from '../src/core/index.js';
+import { analysisSeries, computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, milkFromIntake, rationNutrition, recentIntakePerAnimal } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 let n = 0;
@@ -128,4 +128,23 @@ test('Karte: Unterschied, Namen maskiert, ohne Nährstoffe gar nicht', () => {
   const evil = card(run([...base, ...list], { feeds: { ...feeds, gras: { ...feeds.gras, name: '<b>x' } }, nutrientsOf: (/** @type {string} */ f) => (f === 'gras' ? undefined : nutrientsOf(f)) }).milk);
   assert.match(evil, /Keine Schätzung/);
   assert.doesNotMatch(evil, /<b>x/);
+});
+
+test('Freie Analyse: gemolkene und geschätzte Milch, ECM, Fett und Eiweiß je Tag', () => {
+  const events = [...base, ...[3, 4, 5, 6, 7, 8].map((d) => feeding(d, 0)), robot(4, 1584), robot(5, 1632), ev(EVENT_TYPES.milkAnalysed, at(4), { from: ymd(4), to: ymd(4), source: 'tanker', fatPercent: 4.5, proteinPercent: 3.6 })];
+  const asOf = at(8, 12), storages = { s: { id: 's', name: 'S' } };
+  const series = (/** @type {string[]} */ keys, more = {}) => Object.fromEntries(analysisSeries(events, { from: ymd(3), to: ymd(8), granularity: 'day', series: keys.map((metric) => ({ metric })), feeds, storages, groups, today: ymd(8), asOf,
+    intake: { stock: computeStock(events, { feeds, storages, asOf }), asOf, nutrientsOf }, ...more }).series.map((s) => [s.metric, s.values]));
+  const a = series(['milkedPerCow', 'milkedEcmPerCow', 'feedMilk']);
+  assert.deepEqual(a.milkedPerCow, [null, 33, 34, null, null, null]);
+  const factor = (38.5 * 4.5 + 24.2 * 3.6 + 16.5 * 4.8) / 100 / 3.15;
+  near(a.milkedEcmPerCow[1], 33 * factor);
+  const own = run(events).milk.days;
+  assert.deepEqual(a.feedMilk, [...own.map((d) => d.kg ?? null), null]);
+  const b = series(['feedEcm', 'milkFat', 'milkProtein']);
+  near(b.feedEcm[1], own[1].kg * factor);
+  assert.deepEqual(b.milkFat, [null, 4.5, null, null, null, null]);
+  assert.equal(b.milkProtein[1], 3.6);
+  assert.equal(series(['feedMilk'], { intake: undefined }).feedMilk[1], null);
+  assert.equal(series(['ecmPerCowDay']).ecmPerCowDay.length, 6);
 });

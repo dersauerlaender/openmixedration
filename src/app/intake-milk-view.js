@@ -22,7 +22,7 @@ export function renderIntakeMilk(list, { wide } = {}) {
   return `<section class="card">
       <h2>Milch aus dem Futter</h2>
       ${shown.map((g) => `${shown.length > 1 ? `<h3>${esc(g.name)}</h3>` : ''}${groupHtml(g, !!wide)}`).join('')}
-      <p class="muted small help-text">Geschätzt nach GfE 2023 aus dem, was wirklich geladen und gefressen wurde: mit Zufütterung, ohne erfasste Futterreste. Es zählen vergangene Tage, an denen durchgehend gefüttert war und danach wieder gefüttert wurde. Liegt die gemolkene Milch dauerhaft höher, ist das Futter besser als eingetragen oder die Kühe nehmen ab. Liegt sie dauerhaft niedriger, ist es schlechter als eingetragen, Futterreste sind nicht erfasst oder die Kühe nehmen zu. Trächtigkeit und Wachstum sind nicht eingerechnet.</p>
+      <p class="muted small help-text">Geschätzt nach GfE 2023 aus dem, was wirklich geladen und gefressen wurde: mit Zufütterung, ohne erfasste Futterreste. Es zählen vergangene Tage, an denen durchgehend gefüttert war und danach wieder gefüttert wurde. Liegt die gemolkene Milch dauerhaft höher, ist das Futter besser als eingetragen oder die Kühe nehmen ab. Liegt sie dauerhaft niedriger, ist es schlechter als eingetragen, Futterreste sind nicht erfasst oder die Kühe nehmen zu. Trächtigkeit und Wachstum sind nicht eingerechnet. ECM ist die Milch umgerechnet auf 4 % Fett und 3,4 % Eiweiß.</p>
     </section>`;
 }
 
@@ -56,8 +56,8 @@ function groupHtml({ groupId, result: r }, wide) {
   ].filter(Boolean);
   return `
       <div class="tiles nutrition-tiles">
-        ${tile('Geschätzt', kg(m.kg), `knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
-        ${tile(milkName, kg(r.milked), 'je Kuh und Tag')}
+        ${tile('Geschätzt', kg(m.kg), `${cow.assumed && !cow.recorded ? '' : `${N1.format(m.ecmKg)}\u00a0kg ECM · `}knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
+        ${tile(milkName, kg(r.milked), r.milkedEcm === undefined ? 'je Kuh und Tag' : `${N1.format(r.milkedEcm)}\u00a0kg ECM je Kuh`)}
         ${tile('Gefressen', kg(n.dmKg), 'TM je Tier und Tag')}
         ${tile('Energie · Eiweiß', `${N1.format(m.fromEnergy)} · ${N1.format(m.fromProtein)}`, 'reicht für kg Milch')}
       </div>

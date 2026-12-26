@@ -26,6 +26,19 @@ export function setThemePref(pref) {
 /** Schlüssel (für localKey): Rationen lieber in der Maske anlegen; gilt auch für andere Eingabehilfen ohne eigene Wahl */
 export const RATION_AS_FORM = 'rationAsForm';
 
+const ECM_KEY = 'omr-iofcEcm';
+let ecmNow = /** @type {boolean|undefined} */ (undefined);
+/** IOFC mit ECM statt Milch zeigen; je Gerät gemerkt */
+export function iofcEcmPref() {
+  if (ecmNow === undefined) { try { ecmNow = localStorage.getItem(ECM_KEY) === '1'; } catch { ecmNow = false; } }
+  return ecmNow;
+}
+/** @param {boolean} on */
+export function setIofcEcm(on) {
+  ecmNow = on;
+  try { if (on) localStorage.setItem(ECM_KEY, '1'); else localStorage.removeItem(ECM_KEY); } catch { /* privater Modus: nur für diese Sitzung */ }
+}
+
 const SIMPLE_KEY = 'omr-simpleView';
 
 /** Einfachansicht beim Beladen und Entladen (Standard: an) */

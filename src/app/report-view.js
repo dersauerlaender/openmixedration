@@ -23,7 +23,7 @@ const weekday = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', da
 
 /**
  * @param {Report} r
- * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean, wide?:boolean, weatherHtml?:string, intakeMilkHtml?:string}} ui wide: Anordnung für den PC; weatherHtml, intakeMilkHtml: fertige Karten „Wetter“ und „Milch aus dem Futter“
+ * @param {{preset?:string, groups:{id:string, name:string}[], selectedDay?:string, feedNames?:Record<string,string>, iofc?: ReturnType<typeof import('../core/milk.js').iofc>, iofcGroup?:string, iofcFeeds?:boolean, iofcEcm?:boolean, wide?:boolean, weatherHtml?:string, intakeMilkHtml?:string}} ui wide: Anordnung für den PC; weatherHtml, intakeMilkHtml: fertige Karten „Wetter“ und „Milch aus dem Futter“
  */
 export function renderReport(r, ui) {
   const controls = `
@@ -174,7 +174,7 @@ export function renderReport(r, ui) {
   /** Bezeichnung, Einheit, Zahlenformat je Spalte (je Kuh, je Tag, je 100 kg) */
   const ROWS = /** @type {Record<string, {label:string, unit:string, f:Intl.NumberFormat[], cls?:string}>} */ ({
     cows: { label: 'Kühe', unit: '', f: [N0, N1, N1] },
-    milk: { label: 'Milch', unit: 'kg', f: [N1, N0, N1] },
+    milk: { label: '', unit: 'kg', f: [N1, N0, N1] },
     mixDm: { label: `<button class="link iofc-toggle" data-action="report-iofc-feeds">${feedsOpen ? '▾' : '▸'} TM Mischration</button>`, unit: 'kg', f: [N1, N0, N1] },
     mixDmFeed: { label: '', unit: '', f: [N2, N0, N1], cls: 'sub' },
     supplementDm: { label: 'TM Zufütterung', unit: 'kg', f: [N1, N0, N1] },
@@ -187,10 +187,15 @@ export function renderReport(r, ui) {
   });
   const ioLabel = (/** @type {import('../core/milk.js').IofcRow} */ x) => {
     const d = ROWS[x.key];
-    const name = x.key === 'mixDmFeed' ? esc(ui.feedNames?.[/** @type {string} */ (x.feedId)] ?? x.feedId ?? '') : d.label;
+    const name = x.key === 'mixDmFeed' ? esc(ui.feedNames?.[/** @type {string} */ (x.feedId)] ?? x.feedId ?? '') : x.key === 'milk' ? milkUnit : d.label;
     return `${name}${d.unit ? `&nbsp;<span class="muted small">${d.unit}</span>` : ''}`;
   };
-  const ioRows = ioG ? iofcTable(ioG, !ioSel && io ? io.herd : undefined) : [];
+  // Umschaltbar: Milch wie abgeliefert oder als ECM. Ohne Fett und Eiweiß gibt es keine ECM
+  const ecm = !!ui.iofcEcm && !!ioG && ioG.ecmKg !== null;
+  const milkUnit = ecm ? 'ECM' : 'Milch';
+  const ioRows = ioG ? iofcTable(ioG, !ioSel && io ? io.herd : undefined, { ecm }) : [];
+  const ecmToggle = `<div class="segmented">${[['', 'Milch'], ['1', 'ECM']].map(([v, text]) => `<button data-action="report-iofc-ecm" data-value="${v}" class="${!!ui.iofcEcm === !!v ? 'on' : ''}">${text}</button>`).join('')}</div>
+      ${ui.iofcEcm && !ecm ? '<p class="message small">Für ECM fehlen Fett und Eiweiß an einem Teil der Tage. Gezeigt wird die Milch ohne Umrechnung. <button class="link" data-action="open-milk">Eintragen</button></p>' : ''}`;
   const ioLact = io ? Object.keys(io.groups) : [];
   const ioChips = !r.groupId && ioLact.length > 1 ? `<div class="chip-row">
       <button data-action="report-iofc-group" data-value="" class="${ioSel ? '' : 'on'}">Alle laktierenden</button>
@@ -206,15 +211,16 @@ export function renderReport(r, ui) {
         : !ioHasMilk ? '<p class="muted">Für den Zeitraum ist keine Milch eingetragen.</p><button class="secondary" data-action="open-milk">Milch eintragen</button>'
         : ioG.iofcEur === null ? '<p class="muted">Für die Milch fehlt der Milchpreis.</p><button class="secondary" data-action="open-milk">Milchpreis eintragen</button>' : `
       ${ioChart}
+      ${ecmToggle}
       <div class="iofc-wrap"><table class="summary compact iofc">
-        <thead><tr><th></th><th class="num">je Kuh und Tag</th><th class="num">${ioSel ? 'Gruppe' : 'Betrieb'} je Tag</th><th class="num">je 100&nbsp;kg Milch</th></tr></thead>
+        <thead><tr><th></th><th class="num">je Kuh und Tag</th><th class="num">${ioSel ? 'Gruppe' : 'Betrieb'} je Tag</th><th class="num">je 100&nbsp;kg ${milkUnit}</th></tr></thead>
         <tbody>${ioRows.filter((x) => x.key !== 'mixDmFeed' || feedsOpen).map((x) => {
           const d = ROWS[x.key];
           return `<tr class="${d.cls ?? ''}"><td>${ioLabel(x)}</td>${cell(x.perCow, d.f[0])}${cell(x.perDay, d.f[1])}${cell(x.per100, d.f[2])}</tr>`;
         }).join('')}</tbody>
       </table></div>
       ${ioNotes.map((t) => `<p class="muted small">${esc(t)}</p>`).join('')}
-      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Es zählen nur vollständige Tage mit Milch (${ioG.days}), nicht der heutige; eine Fütterung für mehr als einen Tag wird auf die Zeit verteilt, für die sie reicht. IOFC Zukauf: ohne die Kosten selbst erzeugter Futtermittel.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
+      <p class="muted small help-text">Mischration: Fütterungen aus dem Mischwagen; Zufütterung: Station, Roboter, von Hand. Weide ohne Preis, nicht in der TM. Es zählen nur vollständige Tage mit Milch (${ioG.days}), nicht der heutige; eine Fütterung für mehr als einen Tag wird auf die Zeit verteilt, für die sie reicht. IOFC Zukauf: ohne die Kosten selbst erzeugter Futtermittel. ECM: Milch umgerechnet auf 4 % Fett und 3,4 % Eiweiß, damit sich Zeiträume und Betriebe vergleichen lassen. Erlös, Kosten und IOFC je Kuh ändern sich dadurch nicht.${ioSel ? '' : ' IOFC Herde: inkl. Jungvieh, Trockensteher, Verbrauch ohne Futteraufnahme und Verwurf.'}</p>`}
     </section>` : '';
 
   // Außerhalb des Mischwagens: Zufütterung und Weide

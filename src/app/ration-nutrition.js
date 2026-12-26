@@ -25,7 +25,7 @@ export function renderRationNutrition(r, info) {
   const m = r.milk && perMilkedCow(r.milk, info.recent?.herd);
   const herd = m ? herdNote(info.recent?.herd) : '';
   const tiles = m ? `<div class="tiles nutrition-tiles">
-      ${tile('Milch geschätzt', `${n(m.kg, 1)} kg`, `knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
+      ${tile('Milch geschätzt', `${n(m.kg, 1)} kg`, `${info.cow.assumed && !info.cow.recorded ? '' : `${n(m.ecmKg, 1)}\u00a0kg ECM · `}knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}`)}
       ${tile(info.recent?.delivered ? 'Zuletzt abgeliefert' : 'Zuletzt gemolken', info.recent ? `${n(info.recent.kg, 1)} kg` : '–', info.recent ? `je Kuh, ${info.recent.days === 1 ? '1 Tag' : `Mittel aus ${info.recent.days} Tagen`}${info.recent.delivered ? ', ohne separierte Milch' : ''}` : 'noch keine Milch eingetragen')}
       ${tile('Energie reicht für', `${n(m.fromEnergy, 1)} kg`)}
       ${tile('Eiweiß reicht für', `${n(m.fromProtein, 1)} kg`)}

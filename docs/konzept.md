@@ -878,6 +878,12 @@ Summe). Je Tag: Mengen als Summe, Abweichungen gewichtet (Σ Ist ÷ Σ Soll − 
 TM je Tier über die Tiertage, sonst Mittelwert. Höchstens zwei Einheiten; je Einheit ein eigenes Feld mit
 gemeinsamer Zeitachse statt zweier y-Achsen in einem Feld. Linie oder Balken, Tippen zeigt die Werte eines
 Zeitpunkts, Tabelle und CSV (Semikolon, Dezimalkomma, Anteile in %).
+**Milchwerte** (Stand 26.12.2026, nur je Tag): abgelieferte Milch je Tier der Gruppe, gemolkene Milch je gemolkener Kuh (nur mit Roboter-Tabelle), Milch aus dem gefressenen Futter (geschätzt,
+nur mit Nährstoffen), alle drei auch als ECM; dazu Fett und Eiweiß an Tagen mit Eintrag. Mehrere Gruppen: Mittel nach gemolkenen Kühen; fehlt einer der Wert, bleibt der Tag leer.
+**ECM** = Milch × (38,5 × Fett % + 24,2 × Eiweiß % + 16,5 × 4,8) ÷ 100 ÷ 3,15 (DLG-Information 1/2025, Laktose fest 4,8 %). Fett und Eiweiß wie bei „Milch aus dem gefressenen Futter“,
+aber ohne Annahme: Fehlen sie, gibt es keine ECM. Der IOFC lässt sich zwischen Milch und ECM umschalten (je Gerät gemerkt): Menge und Bezug je 100 kg ändern sich, Erlös, Kosten und IOFC je
+Kuh nicht.
+
 **Milch und IOFC** (Stand 15.12.2026, nur je Tag): „Milch je Kuh und Tag“, „IOFC je Kuh und Tag“ (mit Hauptgruppe nur diese,
 sonst alle laktierenden Gruppen zusammen; Jungvieh ohne Wert) und „IOFC Herde“ (ganze Herde, ohne Gruppenfilter; Futterkosten
 einschließlich Verbrauch ohne Futteraufnahme und Verwurf an dem Tag). Fortgeschriebene Milch zählt mit. Ohne Milch oder

@@ -5,6 +5,7 @@
 import { degradationOf, mixValues } from './feedmix.js';
 import { gfe2023Values } from './nutrients.js';
 import { groupAnimalsOn, animalTimelines, milkByDay } from './milk.js';
+import { ecmFactor, milkEnergyMj } from './milkcontents.js';
 import { voidedIds } from './stock.js';
 import { shiftDate } from './weatherdays.js';
 
@@ -19,9 +20,6 @@ import { shiftDate } from './weatherdays.js';
 
 /** Vorgabe ohne eigene Angaben: 700 kg wie in den DLG-Unterlagen, Milch mit 4,0 % Fett und 3,4 % Eiweiß (Standardmilch) */
 export const DEFAULT_COW = Object.freeze({ bodyMassKg: 700, fatPercent: 4, proteinPercent: 3.4 });
-const LACTOSE_PERCENT = 4.8;
-/** Energie in 1 kg Standardmilch (ECM), MJ */
-const ECM_MJ = 3.15;
 /** Fehlen Werte für mehr als diesen Anteil der TM, gibt es keine Schätzung */
 export const MAX_UNKNOWN_SHARE = 0.05;
 
@@ -87,13 +85,12 @@ export function valuesAtIntake(n, fan) {
 /** Bedarf einer Kuh je Tag ohne Milch und Bedarf je kg Milch; ohne Trächtigkeit und Zunahme @param {Cow} cow @param {number} dmKg */
 export function cowRequirement(cow, dmKg) {
   const metabolic = cow.bodyMassKg ** 0.75;
-  const milkMj = (38.5 * cow.fatPercent * 10 + 24.2 * cow.proteinPercent * 10 + 16.5 * LACTOSE_PERCENT * 10) / 1000;
   return {
     me: 0.64 * metabolic,
     sidP: (3 * dmKg * 6.25 * 0.72) / 0.7 + 0.05 * cow.bodyMassKg * 6.25 * 0.78 + (0.02 * metabolic * 6.25) / 0.7,
-    mePerKgMilk: milkMj / 0.66,
+    mePerKgMilk: milkEnergyMj(cow) / 0.66,
     sidPPerKgMilk: (((cow.proteinPercent * 10) / 6.38) * 0.95 * 6.25) / 0.7,
-    ecmPerKgMilk: milkMj / ECM_MJ,
+    ecmPerKgMilk: ecmFactor(cow),
   };
 }
 
