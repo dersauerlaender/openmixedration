@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DM_SOURCE_TEXT, EVENT_TYPES, FEED_TEMPLATES, dmBase, dmEstimate, dmStatus, farmSetupOf, makeEvent, masterDataChange, projectMasterData,
-  setupFeeds, setupGroups, setupProgress, suggestDm, templatesByCategory, validateDmMeasurement, validateFarmTechnique,
+  DM_SOURCE_TEXT, EVENT_TYPES, computeStock, FEED_TEMPLATES, dmBase, dmEstimate, dmStatus, farmSetupOf, makeEvent, masterDataChange, projectMasterData,
+  newSetupStore, setupFeeds, setupGroups, setupMixedStores, setupProgress, setupStock, setupStockLines, suggestDm, templatesByCategory, validateDmMeasurement, validateFarmTechnique,
 } from '../src/core/index.js';
 
 const template = (key) => /** @type {any} */ (FEED_TEMPLATES.find((t) => t.key === key));
@@ -83,22 +83,102 @@ test('Grundwert steht als „geschätzt“, bis gemessen oder von Hand geändert
 
 test('Fortschritt aus den Daten; Angaben zur Technik', () => {
   const base = { feedGroup: {}, feed: {}, ration: {}, setting: {} };
-  assert.deepEqual(setupProgress(base), { done: { animals: false, technique: false, feeds: false, rations: false }, next: 'animals', empty: true, active: false });
+  assert.deepEqual(setupProgress(base, false), { done: { animals: false, technique: false, feeds: false, rations: false, stock: false }, next: 'animals', empty: true, active: false });
   const farmSetup = { id: 'farmSetup', station: true, stationGroupIds: ['a', 'weg', 'alt'], stationFeedId: 'mlf', pasture: false, pastureGroupIds: ['a'], refusalAllowance: 0.05 };
   const some = { ...base, feedGroup: { a: { id: 'a', name: 'A' }, alt: { id: 'alt', name: 'Alt', archived: true } }, setting: { farmSetup } };
-  assert.equal(setupProgress(some).next, 'feeds');
-  assert.equal(setupProgress(some).active, true);
+  assert.equal(setupProgress(some, false).next, 'feeds');
+  assert.equal(setupProgress(some, false).active, true);
   // Unbekannte und archivierte Gruppen und Futtermittel fallen weg; bei „nein“ zählt keine Gruppe
   assert.deepEqual(farmSetupOf(some), { station: true, stationGroupIds: ['a'], pasture: false, pastureGroupIds: [], refusalAllowance: 0.05 });
   assert.equal(farmSetupOf({ ...some, feed: { mlf: { id: 'mlf' } } }).stationFeedId, 'mlf');
   assert.deepEqual(farmSetupOf(base), { stationGroupIds: [], pastureGroupIds: [] });
   // Stand von 0.150.0 ohne Gruppen: Technik noch einmal fragen
-  assert.equal(setupProgress({ ...some, setting: { farmSetup: { id: 'farmSetup', station: true, refusalAllowance: 0 } } }).next, 'technique');
+  assert.equal(setupProgress({ ...some, setting: { farmSetup: { id: 'farmSetup', station: true, refusalAllowance: 0 } } }, false).next, 'technique');
   // Betriebe von früher: Ration vorhanden, Technik nie abgefragt – keine Einrichtung mehr anbieten
-  assert.equal(setupProgress({ ...some, setting: {}, feed: { f: { id: 'f' } }, ration: { r: { id: 'r' } } }).active, false);
-  assert.equal(setupProgress({ ...base, feedGroup: { a: { id: 'a', name: 'A', archived: true } } }).empty, true);
+  assert.equal(setupProgress({ ...some, setting: {}, feed: { f: { id: 'f' } }, ration: { r: { id: 'r' } } }, false).active, false);
+  assert.equal(setupProgress({ ...base, feedGroup: { a: { id: 'a', name: 'A', archived: true } } }, false).empty, true);
   const ok = { refusalAllowance: 0.05, scaleStepKg: 5, station: true, stationGroupIds: ['a'], pasture: false, pastureGroupIds: [] };
   assert.deepEqual(validateFarmTechnique(ok), []);
   assert.deepEqual(validateFarmTechnique({ ...ok, stationGroupIds: [], pasture: true }), ['Kraftfutterstation: Bitte mindestens eine Gruppe anhaken.', 'Weidegang: Bitte mindestens eine Gruppe anhaken.']);
   assert.equal(validateFarmTechnique({ refusalAllowance: NaN, scaleStepKg: 0 }).length, 4);
+});
+
+test('Fortschritt: nur das Lager fehlt – Hinweis bis zur ersten Einlagerung oder bis er ausgeblendet wird', () => {
+  const setting = { farmSetup: { id: 'farmSetup', station: false, pasture: false } };
+  const m = { feedGroup: { a: { id: 'a', name: 'A' } }, feed: { f: { id: 'f' } }, ration: { r: { id: 'r' } }, setting };
+  assert.deepEqual([setupProgress(m, false).next, setupProgress(m, false).active], ['stock', true]);
+  assert.deepEqual([setupProgress(m, true).next, setupProgress(m, true).active], [null, false]);
+  assert.equal(setupProgress({ ...m, setting: { farmSetup: { ...setting.farmSetup, stockLater: true } } }, false).active, false);
+  // Ohne Ration bleibt die Einrichtung offen, auch wenn schon eingelagert wurde
+  assert.deepEqual([setupProgress({ ...m, ration: {} }, true).next, setupProgress({ ...m, ration: {} }, true).active], ['rations', true]);
+});
+
+const stockFeeds = { g1: { id: 'g1', name: 'Grassilage 1. Schnitt', feedType: 'grass' }, g2: { id: 'g2', name: 'Grassilage 2. Schnitt', feedType: 'grass' }, s: { id: 's', name: 'Stroh', feedType: 'straw' },
+  r: { id: 'r', name: 'Rapsschrot', feedType: 'protein' }, m: { id: 'm', name: 'Mineralfutter', feedType: 'mineral' }, x: { id: 'x', name: 'Melasse', feedType: 'other' } };
+const noStock = computeStock([], { feeds: stockFeeds, storages: {}, asOf: '2026-12-26T18:00:00.000Z' });
+const lines = (o = {}) => { let n = 0; return setupStockLines({ feeds: Object.values(stockFeeds), storages: [], newId: () => `n${++n}`, ...o }); };
+
+test('Lagerzeilen: Silo je Futtermittel, Halle und Ballenlager gemeinsam, angelegte Orte zuerst, Eingetragenes bleibt', () => {
+  const a = lines();
+  const place = (l) => Object.fromEntries(l.rows.map((r) => [r.feedId, l.stores.find((s) => s.id === r.storeId).name]));
+  assert.deepEqual(place(a), { g1: 'Fahrsilo 1', g2: 'Fahrsilo 2', s: 'Ballenlager', r: 'Halle', m: 'Halle', x: 'Halle' });
+  const again = lines({ previous: { ...a, rows: a.rows.filter((r) => r.feedId !== 'g2').map((r) => ({ ...r, tonnes: 5 })) }, newId: () => 'neu' });
+  assert.equal(again.rows[0].tonnes, 5);
+  assert.equal(place(again).g2, 'Fahrsilo 2');
+  const storages = [{ id: 'west', name: 'Silo West', kind: 'bunker' }, { id: 'ost', name: 'Silo Ost', kind: 'bunker' }, { id: 'h', name: 'Halle', kind: 'other' }];
+  assert.deepEqual(place(lines({ storages, usedStorageIds: ['west'] })), { g1: 'Silo Ost', g2: 'Fahrsilo 1', s: 'Ballenlager', r: 'Halle 2', m: 'Halle 2', x: 'Halle 2' });
+  const names = [];
+  for (const kind of ['bunker', 'bunker', 'tank', 'tank', 'tank']) names.push(newSetupStore(kind, names.map((name) => ({ id: name, name, kind })), 'i').name);
+  assert.deepEqual(names, ['Fahrsilo 1', 'Fahrsilo 2', 'Kraftfuttersilo', 'Kraftfuttersilo 2', 'Kraftfuttersilo 3']);
+});
+
+test('Lagerzeilen speichern: Tonnen in kg, Ballen × Gewicht, leere Zeilen und unbenutzte Orte fallen weg', () => {
+  const l = lines();
+  const ctx = { feeds: stockFeeds, storages: {}, stock: noStock, today: '2026-12-26' };
+  assert.deepEqual(setupStock(l, ctx), { storages: [], batches: [], problems: [] });
+  Object.assign(l.rows[0], { tonnes: 312.5 });
+  Object.assign(l.rows[2], { count: 40, kgPerBale: 280 });
+  const bunker = l.rows[0].storeId;
+  const bales = l.rows[2].storeId;
+  assert.deepEqual(setupStock(l, ctx), { problems: [],
+    storages: [{ id: bunker, name: 'Fahrsilo 1', kind: 'bunker', withdrawal: 'separate' }, { id: bales, name: 'Ballenlager', kind: 'bales', withdrawal: 'separate' }],
+    batches: [{ feedId: 'g1', storageId: bunker, fmKg: 312500 }, { feedId: 's', storageId: bales, fmKg: 11200, count: 40, balesWeighed: false }] });
+  l.rows[0].tonnes = 0;
+  l.rows[2].kgPerBale = NaN;
+  l.stores.find((s) => s.id === bales).name = 'Fahrsilo 1';
+  assert.deepEqual(setupStock(l, ctx).problems, ['Fahrsilo 1: Einen Lagerort „Fahrsilo 1“ gibt es schon.', 'Grassilage 1. Schnitt: Die Menge muss größer als 0 sein.',
+    'Stroh: Bitte die Zahl der Ballen und das Gewicht je Ballen eintragen, geschätzt reicht.']);
+});
+
+test('Zwei Futtermittel in einem Silo: Entnahme angeben, bei „nacheinander“ auch, was zuerst kommt; in der Halle keine Frage', () => {
+  const l = lines();
+  const ctx = { feeds: stockFeeds, storages: {}, stock: noStock, today: '2026-12-26' };
+  const silo = l.stores[0];
+  Object.assign(l.rows[0], { tonnes: 100 });
+  Object.assign(l.rows[1], { storeId: silo.id });
+  Object.assign(l.rows[3], { tonnes: 5 });
+  Object.assign(l.rows[4], { tonnes: 1 });
+  assert.deepEqual(setupStock(l, ctx).problems, [], 'zweite Zeile noch leer');
+  l.rows[1].tonnes = 80;
+  assert.deepEqual(setupMixedStores(l, noStock), [{ storeId: silo.id, feedIds: ['g1', 'g2'] }]);
+  assert.match(setupStock(l, ctx).problems.join(), /Fahrsilo 1: Bitte angeben, wie/);
+  silo.withdrawal = 'sequential';
+  assert.match(setupStock(l, ctx).problems.join(), /was zuerst verbraucht wird/);
+  silo.firstFeedId = 'g2';
+  const { problems, batches, storages } = setupStock(l, ctx);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(batches.map((b) => b.feedId), ['g2', 'g1', 'r', 'm']);
+  assert.equal(storages[0].withdrawal, 'sequential');
+
+  // Im angelegten Silo liegt schon etwas anderes: Entnahme gilt weiter und wird nur bei einer Änderung gespeichert, Maße bleiben
+  const at = '2026-12-20T08:00:00.000Z';
+  const west = { id: 'west', name: 'Silo West', kind: 'bunker', wallHeightM: 2, withdrawal: 'separate' };
+  const stored = makeEvent({ id: '0193f000-0000-7000-8000-000000000001', type: EVENT_TYPES.batchStored, deviceId: 'd', occurredAt: at, recordedAt: at, payload: { feedId: 'g1', storageId: 'west', fmKg: 1000 } });
+  const stock = computeStock([stored], { feeds: stockFeeds, storages: { west }, asOf: '2026-12-26T18:00:00.000Z' });
+  const more = { stores: [{ id: 'west', name: 'Silo West', kind: 'bunker', saved: true, withdrawal: 'separate' }], rows: [{ feedId: 'g2', storeId: 'west', tonnes: 10, count: NaN, kgPerBale: NaN }] };
+  const c2 = { ...ctx, storages: { west }, stock };
+  assert.deepEqual(setupMixedStores(more, stock), [{ storeId: 'west', feedIds: ['g1', 'g2'] }]);
+  assert.deepEqual(setupStock(more, c2).storages, []);
+  more.stores[0].withdrawal = 'together';
+  assert.deepEqual(setupStock(more, c2).storages, [{ ...west, withdrawal: 'together' }]);
 });

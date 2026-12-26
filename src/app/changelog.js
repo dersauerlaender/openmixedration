@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.152.0', date: '2026-12-26', items: [
+    'Einrichtung: Nach den Rationen trägst du ein, was heute noch im Lager liegt. Orte wie Fahrsilo, Halle und Ballenlager sind schon vorgeschlagen, du kannst das Lager auch überspringen. Die Übersicht am Ende führt direkt zur ersten Fütterung.',
+  ] },
   { version: '0.151.2', date: '2026-12-26', items: [
     'Behoben: Nach einer Eingabe und einem Tipp auf einen Knopf verloren angetippte Felder sofort wieder die Eingabemarke. Auch der Wechsel von Feld zu Feld klappt jetzt mit einem Tipp.',
   ] },

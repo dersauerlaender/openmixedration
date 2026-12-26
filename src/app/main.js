@@ -10,7 +10,6 @@ import {
   backupStatus,
   activeEntities,
   rationsUsingFeed,
-  setupProgress,
   farmSetupOf,
   syncSequence,
   splitStep,
@@ -107,7 +106,9 @@ import { isWide, onWideChange, renderWideNav, wideKey, wideLabel } from './wide.
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { renderFarmSetup, renderSetupStart } from './farm-setup-view.js';
-import { addSetupRow, nextSetupStep, pickTemplate, removeSetupRow, setTechnique, setupRations, startFarmSetup, toggleSetupGroup } from './farm-setup-actions.js';
+import {
+  addSetupRow, changeSetupStore, editSetupStep, hideStockReminder, leaveSetup, nextSetupStep, pickTemplate, removeSetupRow, setSetupStore, setTechnique, setupInfo, skipSetupStock, startFarmSetup, toggleSetupGroup,
+} from './farm-setup-actions.js';
 import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
@@ -147,6 +148,7 @@ import {
   rationOfGroup,
   BACKUP_KEY, masterAtOpen,
   limits,
+  setupState,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
 import { renderAnalysisTab, downloadAnalysisCsv, openAnalysisView, saveAnalysisView, removeAnalysisView } from './analysis-actions.js';
@@ -269,6 +271,13 @@ function handle(el) {
     case 'setup-remove': return removeSetupRow(el.dataset.list, Number(el.dataset.index));
     case 'setup-set': return setTechnique(el.dataset.field, el.dataset.value);
     case 'setup-next': return nextSetupStep();
+    case 'setup-withdrawal': return changeSetupStore(el.dataset.store, { withdrawal: el.dataset.value });
+    case 'setup-first': return changeSetupStore(el.dataset.store, { firstFeedId: el.dataset.value });
+    case 'setup-stock-skip': return skipSetupStock();
+    case 'setup-stock-later': return hideStockReminder();
+    case 'setup-edit': return editSetupStep(el.dataset.step);
+    case 'setup-home': return leaveSetup(false);
+    case 'setup-feed': return leaveSetup(true);
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
     case 'usage-toggle': return update(() => { setUsageEnabled(el.dataset.value === '1'); state.message = el.dataset.value === '1' ? 'Nutzungsprotokoll eingeschaltet. Es bleibt auf diesem Gerät.' : 'Nutzungsprotokoll ausgeschaltet.'; });
     case 'usage-export': return exportUsage();
@@ -1173,6 +1182,7 @@ app.addEventListener('change', (ev) => {
   if (!v?.draft) return;
   if (el.dataset.rationSource !== undefined) return void chooseRationSource(el.value);
   if (el.dataset.pastureMode !== undefined) return setPastureMode(el.value);
+  if (el.dataset.setupStore !== undefined) return setSetupStore(Number(el.dataset.setupStore), el.value);
   if (el.dataset.bind) {
     const before = v.draft[el.dataset.bind];
     setPath(v.draft, el.dataset.bind, boundValue(el));
@@ -1510,7 +1520,7 @@ function renderView() {
     return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
   }
   if (v?.kind === 'setup') return renderSetup();
-  if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupRations(v));
+  if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupInfo(v));
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
@@ -1554,7 +1564,7 @@ const backupInfo = () => backupStatus({ lastBackupAt: state.lastBackupAt, now: n
 function renderHome(history) {
   const groups = startGroups();
   const onDemand = onDemandRows();
-  const setup = setupProgress(state.master);
+  const setup = setupState();
   if (!groups.length && !onDemand.length) return (setup.empty ? '' : renderChangelogTile()) + renderSetupStart(setup);
   const rows = groups.map((g) => ({ id: g.id, name: g.name, rationName: rationOfGroup(g.id)?.name, status: groupFeedingStatus(state.events, g.id) }));
   return renderSetupStart(setup) + renderTiles(HOME_TILES, tileLayouts.feed, {
@@ -1617,7 +1627,7 @@ function renderTab() {
   }
   if (state.tab === 'master') {
     const empty = !activeEntities(state.master.feedGroup).length && !activeEntities(state.master.feed).length;
-    return updateBar + (empty ? renderSetupStart(setupProgress(state.master)) : '') + renderMasterMenu(state.master, feedsWithNutrients());
+    return updateBar + (empty ? renderSetupStart(setupState()) : '') + renderMasterMenu(state.master, feedsWithNutrients());
   }
   return updateBar + homeHints() + renderHome(history);
 }

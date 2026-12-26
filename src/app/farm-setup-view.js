@@ -1,15 +1,18 @@
-// Einrichtungs-Assistent für einen neuen Betrieb: Tiere, Technik, Futter, Rationen. Nur Darstellung; Ablauf und Speichern in farm-setup-actions.js,
+// Einrichtungs-Assistent für einen neuen Betrieb: Tiere, Technik, Futter, Rationen, Lager, Übersicht. Nur Darstellung; Ablauf und Speichern in farm-setup-actions.js,
 // Vorlagen und Prüfungen im Kern (feedtemplates.js, farmsetup.js).
 
 import { DM_SOURCE_TEXT, GROUP_TEMPLATES, MAIN_CATEGORIES, sameDm, templatesByCategory } from '../core/index.js';
-import { wizardFrame } from './form.js';
+import { moreFields, reviewBlock, wizardFrame } from './form.js';
 import { esc } from './home.js';
+import { STORAGE_KINDS, WITHDRAWAL_MODES } from './stock-view.js';
 
-/** @typedef {'animals'|'technique'|'feeds'|'rations'} SetupStep */
+/** @typedef {'animals'|'technique'|'feeds'|'rations'|'stock'|'done'} SetupStep */
 /** @type {SetupStep[]} */
-export const SETUP_STEPS = ['animals', 'technique', 'feeds', 'rations'];
-const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?', rations: 'Was bekommen die Gruppen?' };
-const PART_LABELS = { animals: 'Tiere', technique: 'Technik', feeds: 'Futter', rations: 'Rationen' };
+export const SETUP_STEPS = ['animals', 'technique', 'feeds', 'rations', 'stock', 'done'];
+const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?', rations: 'Was bekommen die Gruppen?', stock: 'Was liegt heute noch da?', done: 'Alles eingerichtet' };
+const PART_LABELS = { animals: 'Tiere', technique: 'Technik', feeds: 'Futter', rations: 'Rationen', stock: 'Lager' };
+/** Arten für neue Lagerorte; das Zwischenlager entsteht beim Füttern */
+const NEW_KINDS = STORAGE_KINDS.filter((k) => k.key !== 'temporary');
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 const pick = (/** @type {string} */ list, /** @type {{key:string, name:string}} */ t, /** @type {boolean} */ on) => `<button data-action="setup-pick" data-list="${list}" data-key="${esc(t.key)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(t.name)}</button>`;
@@ -74,17 +77,64 @@ function feeds(d) {
     <button class="secondary" data-action="setup-add" data-list="feeds">＋ Eigenes Futter</button>`;
 }
 
-/** @param {{step:SetupStep, draft:any, problems:string[]}} v @param {Record<string, {id:string, name:string}>} rations gültige Ration je Gruppe */
-export function renderFarmSetup(v, rations) {
-  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique, shown(v.draft.animals).map((x) => x.row)), feeds: () => feeds(v.draft), rations: () => rationList(v.draft, rations) }[v.step];
-  return wizardFrame({ no: SETUP_STEPS.indexOf(v.step) + 1, count: SETUP_STEPS.length, title: TITLES[v.step], body: `<div class="form">${body()}</div>`, problems: v.problems, next: 'setup-next',
-    save: { ok: 'Fertig', action: 'setup-next' }, cls: 'farm-setup' });
+/**
+ * @typedef {Object} SetupInfo Angaben aus den gespeicherten Daten
+ * @property {Record<string, {id:string, name:string}>} rations gültige Ration je Gruppe
+ * @property {Record<string, string>} feedNames @property {Record<string, string>} booked schon eingelagert, als Text je Futtermittel
+ * @property {{storeId:string, feedIds:string[]}[]} mixed Orte, bei denen nach der Entnahme gefragt wird
+ * @property {{key:string, text:string}[]} summary Übersicht je Teil @property {string} firstGroup Gruppe der ersten Fütterung, leer: keine
+ */
+
+/** @param {any} d @param {SetupInfo} info @param {boolean} edit */
+function stock(d, info, edit) {
+  const { rows, stores } = d.stock;
+  const store = (/** @type {string} */ id) => stores.find((/** @type {any} */ s) => s.id === id);
+  const seg = (/** @type {string} */ action, /** @type {string} */ id, /** @type {any} */ value, /** @type {string[][]} */ options) => `<div class="picks">${options.map(([v, label]) => `<button data-action="${action}" data-store="${esc(id)}" data-value="${esc(v)}" class="${v === value ? 'on' : ''}" aria-pressed="${v === value}">${esc(label)}</button>`).join('')}</div>`;
+  const question = (/** @type {{storeId:string, feedIds:string[]}} */ m) => {
+    const s = store(m.storeId);
+    const mode = WITHDRAWAL_MODES.find((x) => x.key === s.withdrawal);
+    const old = m.feedIds.some((id) => info.booked[id]);
+    return `<div class="setup-groups"><span class="label">${esc(s.name)}: ${m.feedIds.map((id) => esc(info.feedNames[id] ?? '?')).join(' und ')}. Wie entnimmst du?</span>
+      ${seg('setup-withdrawal', s.id, s.withdrawal, WITHDRAWAL_MODES.map((x) => [x.key, x.label]))}
+      ${mode ? `<p class="muted small">${esc(mode.text)}</p>` : ''}
+      ${s.withdrawal === 'sequential' && !old ? `<span class="label">Was kommt zuerst dran?</span>${seg('setup-first', s.id, s.firstFeedId, m.feedIds.map((id) => [id, info.feedNames[id] ?? '?']))}` : ''}</div>`;
+  };
+  const field = (/** @type {number} */ i, /** @type {string} */ key, /** @type {string} */ label, /** @type {string} */ mode) => `<label class="input"><span class="label">${label}</span><input class="short" data-bind="stock.rows.${i}.${key}" data-type="number" type="text" inputmode="${mode}" value="${num(rows[i][key])}"></label>`;
+  const line = (/** @type {any} */ row, /** @type {number} */ i) => {
+    const name = info.feedNames[row.feedId] ?? '?';
+    if (info.booked[row.feedId]) return `<div class="setup-ration"><span><strong>${esc(name)}</strong><br><span class="muted small">✓ ${esc(info.booked[row.feedId])}</span></span></div>`;
+    // Die Frage zur Entnahme steht unter der letzten Zeile dieses Lagers
+    const ask = info.mixed.find((m) => m.storeId === row.storeId && i === rows.findLastIndex((/** @type {any} */ r) => r.storeId === m.storeId && !info.booked[r.feedId]));
+    return `<div class="setup-row${store(row.storeId)?.kind === 'bales' ? ' bales' : ''}"><strong class="setup-name">${esc(name)}</strong>
+      <label class="input grow"><span class="label">Ort</span><select data-setup-store="${i}">
+        ${stores.map((/** @type {any} */ s) => `<option value="${esc(s.id)}" ${s.id === row.storeId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
+        <optgroup label="Neuer Ort">${NEW_KINDS.map((k) => `<option value="new:${k.key}">＋ ${esc(k.label)}</option>`).join('')}</optgroup></select></label>
+      ${store(row.storeId)?.kind === 'bales' ? field(i, 'count', 'Ballen', 'numeric') + field(i, 'kgPerBale', 'kg je Ballen', 'decimal') : field(i, 'tonnes', 'Menge (t)', 'decimal')}
+      </div>${ask ? question(ask) : ''}`;
+  };
+  const fresh = stores.map((/** @type {any} */ s, /** @type {number} */ i) => ({ s, i })).filter((/** @type {any} */ x) => !x.s.saved && rows.some((/** @type {any} */ r) => r.storeId === x.s.id && !info.booked[r.feedId]));
+  return `<p class="muted small">Nur eintragen, was du weißt, geschätzt reicht. Leere Zeilen bleiben ohne Bestand und lassen sich später im Lager nachtragen.</p>
+    ${edit ? '' : '<button class="secondary" data-action="setup-stock-skip">Lager später eintragen</button>'}
+    ${rows.map(line).join('')}
+    ${moreFields(fresh.map((/** @type {any} */ { s, i }) => `<label class="input"><span class="label">${esc(STORAGE_KINDS.find((k) => k.key === s.kind)?.label ?? 'Lager')}</span><input data-bind="stock.stores.${i}.name" data-rerender type="text" value="${esc(s.name)}"></label>`).join(''), { title: 'Orte umbenennen', key: 'setup-stores' })}`;
+}
+
+/** @param {SetupInfo} info */
+const done = (info) => `<p>${info.firstGroup ? 'Du kannst jetzt füttern.' : 'Du findest alles auf der Startseite.'} Preise, Laborwerte, Milch und Weide kannst du später ergänzen.</p>
+    ${info.summary.map((x) => reviewBlock(PART_LABELS[/** @type {keyof typeof PART_LABELS} */ (x.key)], `<p>${esc(x.text)}</p>`, 'setup-edit', x.key)).join('')}
+    ${info.firstGroup ? '<button class="secondary" data-action="setup-home">Zur Startseite</button>' : ''}`;
+
+/** @param {{step:SetupStep, draft:any, problems:string[], edit?:boolean}} v `edit`: aus der Übersicht geöffnet @param {SetupInfo} info */
+export function renderFarmSetup(v, info) {
+  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique, shown(v.draft.animals).map((x) => x.row)), feeds: () => feeds(v.draft), rations: () => rationList(v.draft, info.rations), stock: () => stock(v.draft, info, !!v.edit), done: () => done(info) }[v.step];
+  return wizardFrame({ no: SETUP_STEPS.indexOf(v.step) + 1, count: SETUP_STEPS.length, title: TITLES[v.step], body: `<div class="form">${body()}</div>`, problems: v.problems, next: 'setup-next', fromReview: v.edit,
+    save: info.firstGroup ? { ok: 'Erste Fütterung starten', action: 'setup-feed' } : { ok: 'Zur Startseite', action: 'setup-home' }, cls: 'farm-setup' });
 }
 
 /** Leere App @returns {string} */
 const welcome = () => `<section class="card">
     <h2>Willkommen</h2>
-    <p>Lege in wenigen Schritten deinen Betrieb an: Tiere, Technik, Futter und Rationen. Danach kannst du die erste Fütterung starten.</p>
+    <p>Lege in wenigen Schritten deinen Betrieb an: Tiere, Technik, Futter, Rationen und, wenn du willst, das Lager. Danach kannst du die erste Fütterung starten.</p>
     <div class="form"><button class="primary big" data-action="setup-start">Betrieb einrichten</button></div>
     <h3>Schon Daten auf einem anderen Gerät?</h3>
     <div class="form"><button class="secondary big" data-action="relay-setup" data-mode="join">Mit Betriebscode verbinden</button>
@@ -95,7 +145,7 @@ const welcome = () => `<section class="card">
   </section>`;
 
 /**
- * Startseite ohne Daten, danach bis zur ersten Ration die Karte mit dem Stand der Einrichtung.
+ * Startseite ohne Daten, danach die Karte mit dem Stand der Einrichtung. Fehlt nur noch das Lager, lässt sie sich ausblenden.
  * @param {ReturnType<typeof import('../core/farmsetup.js').setupProgress>} p
  */
 export function renderSetupStart(p) {
@@ -103,5 +153,6 @@ export function renderSetupStart(p) {
   if (!p.active || !p.next) return '';
   return `<section class="card setup-card"><h2>Einrichtung</h2>
     <ul class="setup-parts">${Object.entries(PART_LABELS).map(([k, label]) => { const done = p.done[/** @type {keyof typeof PART_LABELS} */ (k)]; return `<li class="${done ? 'done' : ''}" aria-label="${label}: ${done ? 'erledigt' : 'offen'}"><span aria-hidden="true">${done ? '✓' : '○'}</span> ${label}</li>`; }).join('')}</ul>
-    <button class="primary big" data-action="setup-start">Weiter: ${PART_LABELS[p.next]}</button></section>`;
+    ${p.next === 'stock' ? `<div class="actions-row"><button class="secondary" data-action="setup-start">Lager eintragen</button><button class="secondary" data-action="setup-stock-later">Ausblenden</button></div>`
+    : `<button class="primary big" data-action="setup-start">Weiter: ${PART_LABELS[p.next]}</button>`}</section>`;
 }

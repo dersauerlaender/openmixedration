@@ -2,14 +2,20 @@
 // Ansicht, alle zeigen denselben Entwurf (runtime.js, isWizardView). Der Fortschritt kommt aus den Daten (setupProgress im Kern).
 
 import {
-  activeEntities, activeRation, EVENT_TYPES, farmSetupOf, FEED_TEMPLATES, GROUP_TEMPLATES, makeEvent, masterDataChange, normalizeThresholds, rationsUsingFeed,
-  setupFeeds, setupGroups, setupProgress, suggestDm, validateFarmTechnique,
+  activeEntities, activeRation, EVENT_TYPES, farmSetupOf, FEED_TEMPLATES, GROUP_TEMPLATES, makeEvent, masterDataChange, newSetupStore, normalizeThresholds,
+  rationsUsingFeed, setupFeeds, setupGroups, setupMixedStores, setupStock, setupStockLines, suggestDm, validateFarmTechnique,
 } from '../core/index.js';
 import { markChangelogSeen } from './changelog-view.js';
 import { SETUP_STEPS } from './farm-setup-view.js';
+import { startGroups } from './feeding-start.js';
+import { formatStock } from './format.js';
 import { uuidv7 } from './ids.js';
+import { saveMasterData } from './masterdata-actions.js';
 import { feedTableReady } from './nutrient-actions.js';
-import { goBackTimes, limits, now, openView, rationOfGroup, reloadEvents, state, todayLocal, update, wizardDepth } from './runtime.js';
+import {
+  afterPop, currentStock, goBack, goBackTimes, limits, now, openView, openViews, rationOfGroup, reloadEvents, setupState, state, todayLocal, trackDraft, update, wizardDepth,
+} from './runtime.js';
+import { applyGroupDefaults } from './start-setup.js';
 import * as store from './store.js';
 
 /** Entwurf aus den vorhandenen Stammdaten, damit man später weitermachen kann */
@@ -17,20 +23,35 @@ function setupDraft() {
   const { master } = state;
   const setup = farmSetupOf(master);
   const templateOf = (/** @type {readonly {key:string, name:string}[]} */ list, /** @type {string} */ name) => list.find((t) => t.name === name)?.key;
-  return {
+  const draft = {
     animals: activeEntities(master.feedGroup).map((g) => ({ id: g.id, saved: true, template: templateOf(GROUP_TEMPLATES, g.name), name: g.name, animalCount: g.animalCount })),
     technique: { scaleMode: state.setup.scaleMode, scaleStepKg: limits().scaleStepKg, station: setup.station, stationGroupIds: setup.stationGroupIds, pasture: setup.pasture, pastureGroupIds: setup.pastureGroupIds, refusalAllowance: setup.refusalAllowance ?? 0 },
     feeds: activeEntities(master.feed).map((f) => ({ id: f.id, saved: true, template: templateOf(FEED_TEMPLATES, f.name), name: f.name, feedType: f.feedType, dmFraction: f.dmFraction, homeGrown: !!f.homeGrown })),
   };
+  prepareStock(draft);
+  return draft;
+}
+
+/** Lagerzeilen zu den heutigen Futtermitteln und Lagerorten; was schon eingetragen ist, bleibt @param {any} draft */
+function prepareStock(draft) {
+  const { batches } = currentStock();
+  draft.stock = setupStockLines({ feeds: activeEntities(state.master.feed), storages: activeEntities(state.master.storage).filter((s) => s.kind !== 'temporary'),
+    usedStorageIds: Object.values(batches).filter((b) => !b.empty).map((b) => b.storageId), previous: draft.stock, newId: uuidv7 });
+}
+
+/** Einen Schritt öffnen @param {string} step @param {any} draft @param {boolean} [edit] aus der Übersicht: danach dorthin zurück */
+function openStep(step, draft, edit = false) {
+  if (step === 'stock') prepareStock(draft);
+  openView(/** @type {any} */ ({ kind: 'farm-setup', step, draft, problems: [], ...(edit ? { edit } : {}) }));
 }
 
 /** Einrichtung beginnen oder beim nächsten offenen Schritt fortsetzen */
 export function startFarmSetup() {
-  const { next } = setupProgress(state.master);
+  const { next, empty } = setupState();
   update(() => {
     // Wer neu anfängt, braucht keine Hinweise zu früheren Versionen
-    if (setupProgress(state.master).empty) markChangelogSeen();
-    openView(/** @type {any} */ ({ kind: 'farm-setup', step: next ?? 'animals', draft: setupDraft(), problems: [] }));
+    if (empty) markChangelogSeen();
+    openStep(next ?? 'animals', setupDraft());
   });
 }
 
@@ -112,7 +133,91 @@ export function toggleSetupGroup(field, groupId, on) {
 }
 
 /** Heute gültige Ration je Gruppe des Assistenten @param {any} v @returns {Record<string, {id:string, name:string}>} */
-export const setupRations = (v) => Object.fromEntries(v.draft.animals.flatMap((/** @type {any} */ x) => { const r = rationOfGroup(x.id); return r ? [[x.id, { id: r.id, name: r.name }]] : []; }));
+const setupRations = (v) => Object.fromEntries(v.draft.animals.flatMap((/** @type {any} */ x) => { const r = rationOfGroup(x.id); return r ? [[x.id, { id: r.id, name: r.name }]] : []; }));
+
+/** Erste Fütterung: laktierende Gruppe mit Ration, sonst die erste, die sich mit dem Wagen füttern lässt */
+function firstFeedingGroup() {
+  const groups = startGroups().filter((g) => rationOfGroup(g.id));
+  return groups.find((g) => g.lactating) ?? groups[0];
+}
+
+/** Schon Eingelagertes je Futtermittel als Text („312,5 t in Fahrsilo 1“) @returns {Record<string, string>} */
+function bookedStock() {
+  /** @type {Record<string, {kg:number, places:Set<string>}>} */
+  const by = {};
+  for (const b of Object.values(currentStock().batches)) {
+    const x = by[b.feedId] ??= { kg: 0, places: new Set() };
+    x.kg += b.remainingFmKg;
+    x.places.add(state.master.storage[b.storageId]?.name ?? '?');
+  }
+  return Object.fromEntries(Object.entries(by).map(([id, x]) => [id, `${formatStock(x.kg)} in ${[...x.places].join(', ')}`]));
+}
+
+/** Angaben aus den gespeicherten Daten für die Anzeige @param {any} v @returns {import('./farm-setup-view.js').SetupInfo} */
+export function setupInfo(v) {
+  const { master } = state;
+  const rations = setupRations(v);
+  const booked = bookedStock();
+  const feedNames = Object.fromEntries(Object.values(master.feed).map((f) => [f.id, f.name]));
+  const mixed = v.step === 'stock' ? setupMixedStores({ ...v.draft.stock, rows: v.draft.stock.rows.filter((/** @type {any} */ r) => !booked[r.feedId]) }, currentStock()) : [];
+  if (v.step !== 'done') return { rations, booked, feedNames, mixed, summary: [], firstGroup: '' };
+  const groups = activeEntities(master.feedGroup);
+  const feeds = activeEntities(master.feed);
+  const setup = farmSetupOf(master);
+  const names = (/** @type {string[]} */ ids) => ids.map((id) => master.feedGroup[id]?.name).join(', ') || 'keine Gruppe';
+  const withRation = groups.filter((g) => rationOfGroup(g.id)).length;
+  const inStock = feeds.filter((f) => booked[f.id]).length;
+  return { rations, booked, feedNames, mixed, firstGroup: firstFeedingGroup()?.id ?? '', summary: [
+    { key: 'animals', text: groups.map((g) => `${g.name}: ${g.animalCount}`).join(', ') },
+    { key: 'technique', text: `Waage in Stufen von ${limits().scaleStepKg} kg. Station: ${names(setup.stationGroupIds)}. Weidegang: ${names(setup.pastureGroupIds)}.` },
+    { key: 'feeds', text: feeds.map((f) => f.name).join(', ') },
+    { key: 'rations', text: `${withRation} von ${groups.length} Gruppen mit Ration` },
+    { key: 'stock', text: inStock ? `${inStock} von ${feeds.length} Futtermitteln mit Bestand` : 'Noch nichts eingetragen' },
+  ] };
+}
+
+/** Lagerort einer Zeile wählen, „new:<Art>“ legt einen neuen an @param {number} index @param {string} value */
+export function setSetupStore(index, value) {
+  const s = current()?.draft.stock;
+  if (!s?.rows[index]) return;
+  update(() => {
+    if (value.startsWith('new:')) { const store = newSetupStore(value.slice(4), s.stores, uuidv7()); s.stores.push(store); s.rows[index].storeId = store.id; }
+    else s.rows[index].storeId = value;
+  });
+}
+
+/** Entnahme eines Lagers mit mehreren Futtermitteln @param {string|undefined} storeId @param {{withdrawal?:any, firstFeedId?:string}} change */
+export function changeSetupStore(storeId, change) {
+  const store = current()?.draft.stock?.stores.find((/** @type {any} */ s) => s.id === storeId);
+  if (store) update(() => { Object.assign(store, change); });
+}
+
+/** Lager überspringen: weiter zur Übersicht, ohne zu speichern */
+export function skipSetupStock() {
+  const v = current();
+  if (v?.step === 'stock') update(() => openStep('done', v.draft));
+}
+
+/** Aus der Übersicht einen Teil ändern, mit dem gespeicherten Stand @param {string|undefined} step */
+export function editSetupStep(step) {
+  if (current()?.step === 'done' && step) update(() => openStep(step, setupDraft(), true));
+}
+
+/** Einrichtung verlassen: zur Startseite oder gleich zur ersten Fütterung @param {boolean} feed */
+export function leaveSetup(feed) {
+  if (!current()) return;
+  const group = feed ? firstFeedingGroup() : undefined;
+  state.tab = 'feed';
+  if (group) afterPop(() => update(() => { applyGroupDefaults(group.id); openView({ kind: 'setup' }); }));
+  goBackTimes(wizardDepth());
+}
+
+/** Hinweis „Lager eintragen“ auf der Startseite ausblenden, für alle Geräte des Betriebs */
+export async function hideStockReminder() {
+  const before = state.master.setting?.farmSetup;
+  if (before) await saveMasterData('setting', before, { ...before, stockLater: true });
+  update(() => { state.message = 'Ausgeblendet. Einlagern kannst du jederzeit im Lager.'; });
+}
 
 /** Gleich in das Feld springen, das als Nächstes ausgefüllt wird @param {string} bind */
 function focusField(bind) {
@@ -121,7 +226,7 @@ function focusField(bind) {
   el?.scrollIntoView({ block: 'center' });
 }
 
-/** Zeilen des Schritts als Änderungen an den Stammdaten @param {any} v @returns {{problems:string[], changes:{entity:any, before:any, after:any}[], estimates:any[]}} */
+/** Zeilen des Schritts als Änderungen an den Stammdaten @param {any} v @returns {{problems:string[], changes:{entity:any, before:any, after:any}[], estimates:any[], batches?:any[]}} */
 function changesOf(v) {
   const { master } = state;
   const d = v.draft;
@@ -135,6 +240,12 @@ function changesOf(v) {
     return { problems, estimates: [], changes: [...archived('animals', 'feedGroup'), ...after.map((g) => ({ entity: 'feedGroup', before: master.feedGroup[g.id], after: g }))] };
   }
   if (v.step === 'rations') return { problems: Object.keys(setupRations(v)).length ? [] : ['Bitte mindestens eine Ration anlegen. Mit „Zurück“ kannst du die Einrichtung auch später fortsetzen.'], changes: [], estimates: [] };
+  if (v.step === 'stock') {
+    const booked = bookedStock();
+    const lines = { stores: d.stock.stores, rows: d.stock.rows.filter((/** @type {any} */ r) => !booked[r.feedId]) };
+    const { storages, batches, problems } = setupStock(lines, { feeds: master.feed, storages: master.storage, stock: currentStock(), today: todayLocal() });
+    return { problems, estimates: [], batches, changes: storages.map((s) => ({ entity: 'storage', before: master.storage[s.id], after: s })) };
+  }
   const setting = master.setting ?? {};
   if (v.step === 'feeds') {
     const { after, problems } = setupFeeds(kept('feeds'), without('feeds', master.feed));
@@ -156,11 +267,11 @@ function changesOf(v) {
 /** Während gespeichert wird, zählt ein zweiter Tipp nicht */
 let saving = false;
 
-/** „Weiter“: gezeigten Schritt prüfen und speichern, dann zum nächsten; nach den Rationen ist die Einrichtung fertig */
+/** „Weiter“: gezeigten Schritt prüfen und speichern, dann zum nächsten; aus der Übersicht geöffnet, dorthin zurück */
 export async function nextSetupStep() {
   const v = current();
   if (!v || saving) return;
-  const { problems, changes, estimates } = changesOf(v);
+  const { problems, changes, estimates, batches = [] } = changesOf(v);
   if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
   saving = true;
   try {
@@ -168,6 +279,8 @@ export async function nextSetupStep() {
     const event = (/** @type {any} */ type, /** @type {any} */ payload) => makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt: at, recordedAt: at, payload });
     const events = changes.flatMap(({ entity, before, after }) => { const p = masterDataChange({ entity, before, after }); return p ? [event(EVENT_TYPES.masterDataChanged, p)] : []; });
     for (const e of estimates) events.push(event(EVENT_TYPES.dmMeasured, { feedId: e.feedId, method: 'estimate', reason: 'other', reasonText: e.reasonText, dmFraction: e.dmFraction, validFrom: at, source: 'manual' }));
+    // Je Charge eine Millisekunde: Bei „nacheinander“ zählt die Reihenfolge
+    batches.forEach((payload, i) => events.push({ ...event(EVENT_TYPES.batchStored, payload), occurredAt: new Date(Date.parse(at) - batches.length + i).toISOString() }));
     if (events.length) { await store.addEvents(events); await reloadEvents(); }
   } catch (err) {
     saving = false;
@@ -182,9 +295,9 @@ export async function nextSetupStep() {
     state.setup.scaleMode = v.draft.technique.scaleMode;
     for (const s of Object.values(state.setupByGroup)) s.scaleMode = v.draft.technique.scaleMode;
   }
-  const next = SETUP_STEPS[SETUP_STEPS.indexOf(v.step) + 1];
-  if (next) return update(() => openView(/** @type {any} */ ({ kind: 'farm-setup', step: next, draft: v.draft, problems: [] })));
-  state.message = 'Einrichtung fertig. Tippe auf eine Gruppe, um die erste Fütterung zu starten.';
-  state.tab = 'feed';
-  goBackTimes(wizardDepth());
+  prepareStock(v.draft);
+  // Gespeichert: alle Schritte zeigen diesen Stand, beim Verlassen nicht mehr nachfragen
+  for (const x of openViews()) if (x.kind === 'farm-setup') { x.draft = v.draft; trackDraft(x); }
+  if (v.edit) return goBack();
+  update(() => openStep(SETUP_STEPS[SETUP_STEPS.indexOf(v.step) + 1], v.draft));
 }

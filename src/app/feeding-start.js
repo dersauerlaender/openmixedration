@@ -2,13 +2,13 @@
 // Futtermitteln gerade gearbeitet wird (syncContext). Rechnet nichts selbst, sondern ruft den Rechenkern auf.
 
 import {
-  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, isBaleRation, largeManualChange, setupProgress,
+  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, isBaleRation, largeManualChange,
   mainGroupDmPerAnimalDay, moveInOrder, orderGroups, perAnimalDay, reserveTarget, restConsumers, restFeedId, scaleBase, sessionFeeds, startLoading,
   thresholdsOf, troughQuestion, wagonContents,
 } from '../core/index.js';
 import {
   allFeeds, closeViews, feedingRationOf, feeds, limits, now, openView, ration, rationOfGroup, recordEvent, reloadEvents, render, scaleStep,
-  setWorking, state, todayLocal, update,
+  setWorking, state, todayLocal, update, setupState,
 } from './runtime.js';
 import { demoFeeds, demoRation } from './demo-data.js';
 import { allowanceDetails, allowanceFor, animalCountFor, applyGroupDefaults, coGroupAllowanceFor, lastFeedingOf } from './start-setup.js';
@@ -317,7 +317,7 @@ export function inUnloadOrder(groups) {
 export function renderSetup() {
   const s = state.setup;
   const groups = startGroups();
-  if (!groups.length) return renderSetupStart(setupProgress(state.master));
+  if (!groups.length) return renderSetupStart(setupState());
   const groupPicker = groups.length > 1
     ? `<div class="segmented groups">${groups.map((g) => `<button data-action="select-group" data-id="${esc(g.id)}" class="${g.id === s.groupId ? 'on' : ''}">${esc(g.name)}</button>`).join('')}</div>`
     : `<p class="muted">${esc(groups[0].name)}</p>`;

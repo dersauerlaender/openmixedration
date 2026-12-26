@@ -21,7 +21,7 @@ Wetterdaten, Rollen und Rechte, Waagenanbindung.
 
 ## Einrichtung eines neuen Betriebs
 
-(Stand 26.12.2026) Die leere App bietet „Betrieb einrichten“ an: Tiere, Technik, Futter, Rationen. Der Assistent schreibt dieselben
+(Stand 26.12.2026) Die leere App bietet „Betrieb einrichten“ an: Tiere, Technik, Futter, Rationen, Lager. Der Assistent schreibt dieselben
 Stammdaten wie die einzelnen Formulare, mit denselben Prüfungen, und speichert jeden Schritt beim „Weiter“. Bis zur ersten Ration zeigt die Startseite, was
 noch fehlt; der Stand ergibt sich aus den Daten.
 - **Gruppen aus Vorlagen:** Laktierende (laktierend), Trockensteher (eine Ration für die ganze Zeit), Jungvieh, Kälber, eigene.
@@ -31,7 +31,13 @@ noch fehlt; der Stand ergibt sich aus den Daten.
   steht in der Eingabehilfe schon bei den Futtermitteln; bleibt sie leer, fragt die App nach, entfernen geht mit ✕.
 - **Weidegang** heißt: Die Gruppe geht in der Weidezeit raus. Eine Weide wird nicht von selbst eingetragen, weil sie im Winter falsch wäre; die Eingabehilfe fragt bei
   angehakten Gruppen, ob sie zurzeit draußen sind.
-- **Rationen:** Eine reicht, um die Einrichtung abzuschließen.
+- **Rationen:** Eine reicht, um zum Lager und zur Übersicht weiterzugehen.
+- **Lager (überspringbar):** Es zählt, was heute noch da ist, Datum heute. Je Futtermittel eine Zeile mit Ort und Menge in t FM, im Ballenlager Ballen × geschätztes
+  Gewicht. Lagerort und Einlagerung entstehen zusammen. Vorgabe: Silagen je ein Fahrsilo, Pressschnitzel Siloschlauch, Heu und Stroh ein gemeinsames Ballenlager, Stationsfutter
+  Kraftfuttersilo, alles andere eine gemeinsame Halle; schon angelegte Orte zuerst. Leere Zeilen bleiben ohne Bestand.
+  Liegen zwei Futtermittel im selben Silo, fragt die App nach der Entnahme, bei „nacheinander“ auch, was zuerst drankommt. In Halle, Ballenlager und Kraftfuttersilo gilt „einzeln“.
+- **Übersicht** mit „Ändern“ je Teil und „Erste Fütterung starten“ (laktierende Gruppe mit Ration zuerst). Ohne Einlagerung erinnert die Startseite an das Lager; der Hinweis lässt sich
+  für den ganzen Betrieb ausblenden (`farmSetup.stockLater`).
 - **Futter aus Vorlagen** mit TS-Grundwert: Grassilage 35 %, Grünfutter 18 %, Maissilage 30 %, Pressschnitzel 22 %, Heu und Stroh 86 %, Kraftfutter 88 %,
   Mineralfutter 95 %. Ist eine Futterwerttabelle eingelesen, kommt der Vorschlag aus ihrem besten Treffer. Eigenes Futter bekommt keinen Vorschlag.
 - Ein übernommener Vorschlag wird als Schätzung gespeichert (`dm.measured`, Grund „Grundwert“ oder „DLG-Tabelle“) und gilt als geschätzt, bis gemessen oder der

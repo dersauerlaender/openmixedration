@@ -2,7 +2,7 @@
 // Navigation zwischen Unterseiten und update(). Die Abschnitte der Oberfläche importieren von hier, nicht aus main.js;
 // main.js meldet Zeichnen und Sichern über setHooks an. So gibt es keine gegenseitigen Importe.
 
-import { thresholdsOf, projectMasterData, activeRation, feedingRation, computeStock, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
+import { thresholdsOf, projectMasterData, activeRation, feedingRation, computeStock, setupProgress, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { localKey } from './settings.js';
@@ -218,6 +218,9 @@ export const masterForRations = () => ({ ...state.master, feed: allFeeds() });
 
 /** Bestand jetzt (aus allen Ereignissen) */
 export const currentStock = () => stockNow().stock;
+
+/** Stand der Einrichtung eines neuen Betriebs */
+export const setupState = () => setupProgress(state.master, Object.keys(currentStock().batches).length > 0);
 
 /** Bestand jetzt mit dem Zeitpunkt der Rechnung, für Auswertungen, die darauf aufbauen @returns {{stock: any, asOf: string}} */
 export function stockNow() {

@@ -2,9 +2,10 @@
 // Fortschritt aus den vorhandenen Daten ableiten. Es gelten dieselben Prüfungen wie in den einzelnen Formularen.
 
 import { MAIN_CATEGORIES, mainCategoryId } from './feedcategories.js';
-import { DM_SOURCE_TEXT } from './feedtemplates.js';
-import { activeEntities, validateFeed, validateFeedGroup } from './masterdata.js';
+import { DM_SOURCE_TEXT, FEED_TEMPLATES } from './feedtemplates.js';
+import { activeEntities, validateFeed, validateFeedGroup, validateStorage } from './masterdata.js';
 import { sameDm } from './dm.js';
+import { batchProblems, withdrawalMode } from './stock.js';
 
 /** Vorlagen für Gruppen */
 export const GROUP_TEMPLATES = Object.freeze([
@@ -17,7 +18,7 @@ export const GROUP_TEMPLATES = Object.freeze([
 /**
  * Angaben des Betriebs aus dem Assistenten (Einstellung „farmSetup“, wird abgeglichen). Archivierte Gruppen fallen weg.
  * @param {any} master
- * @returns {{station?:boolean, stationGroupIds:string[], stationFeedId?:string, pasture?:boolean, pastureGroupIds:string[], refusalAllowance?:number}}
+ * @returns {{station?:boolean, stationGroupIds:string[], stationFeedId?:string, pasture?:boolean, pastureGroupIds:string[], refusalAllowance?:number, stockLater?:true}}
  */
 export function farmSetupOf(master) {
   const s = master.setting?.farmSetup;
@@ -29,6 +30,8 @@ export function farmSetupOf(master) {
     ...(typeof s?.pasture === 'boolean' ? { pasture: s.pasture } : {}),
     pastureGroupIds: s?.pasture ? known(s.pastureGroupIds) : [],
     ...(Number.isFinite(s?.refusalAllowance) ? { refusalAllowance: s.refusalAllowance } : {}),
+    // Hinweis „Lager eintragen“ ausgeblendet
+    ...(s?.stockLater === true ? { stockLater: /** @type {true} */ (true) } : {}),
   };
 }
 
@@ -92,17 +95,121 @@ export function setupFeeds(rows, feeds) {
   return { after, problems };
 }
 
-/** Schritte der Einrichtung in ihrer Reihenfolge */
-export const SETUP_PARTS = /** @type {const} */ (['animals', 'technique', 'feeds', 'rations']);
+/** Namen neuer Lagerorte je Art; Silos und Schläuche werden immer nummeriert */
+const STORE_NAMES = /** @type {Record<string, string>} */ ({ bunker: 'Fahrsilo', heap: 'Freier Haufen', bag: 'Siloschlauch', tower: 'Hochsilo', bales: 'Ballenlager', hall: 'Halle', tank: 'Kraftfuttersilo', other: 'Lager' });
+/** Hier liegen die Futtermittel nebeneinander: ein Ort für alle, entnommen wird einzeln */
+const SHARED_KINDS = ['bales', 'hall'];
+/** Hier können Futtermittel über- oder hintereinander liegen: nach der Entnahme fragen */
+const LAYERED_KINDS = ['bunker', 'heap', 'bag', 'tower'];
 
 /**
- * Fortschritt der Einrichtung, abgeleitet aus den Stammdaten. `active`: begonnen, aber noch ohne Ration.
- * @param {any} master @returns {{done:Record<typeof SETUP_PARTS[number], boolean>, next:typeof SETUP_PARTS[number]|null, empty:boolean, active:boolean}}
+ * @typedef {{id:string, name:string, kind:string, saved?:boolean, withdrawal?:'together'|'sequential'|'separate', firstFeedId?:string}} SetupStore Lagerort im Entwurf
+ * @typedef {{feedId:string, storeId:string, tonnes:number, count:number, kgPerBale:number}} SetupStockRow Zeile je Futtermittel: Tonnen FM, im Ballenlager Ballen × kg
  */
-export function setupProgress(master) {
+
+/** Neuer Lagerort mit freiem Namen („Fahrsilo 2“) @param {string} kind @param {SetupStore[]} stores @param {string} id @returns {SetupStore} */
+export function newSetupStore(kind, stores, id) {
+  const base = STORE_NAMES[kind] ?? STORE_NAMES.other;
+  const taken = new Set(stores.map((s) => s.name.trim().toLowerCase()));
+  const free = (/** @type {string} */ name) => !taken.has(name.toLowerCase());
+  let name = base;
+  for (let n = kind === 'bunker' || kind === 'bag' ? 1 : 2; name === base ? n === 1 || !free(name) : !free(name); n++) name = `${base} ${n}`;
+  return { id, name, kind, ...(LAYERED_KINDS.includes(kind) ? {} : { withdrawal: /** @type {'separate'} */ ('separate') }) };
+}
+
+/**
+ * Lagerzeilen der Einrichtung: je Futtermittel eine Zeile mit der üblichen Lagerart. Schon Eingetragenes (`previous`) bleibt; angelegte
+ * Lagerorte werden zuerst genommen, Silos je Futtermittel eins, Halle und Ballenlager gemeinsam.
+ * @param {{feeds:any[], storages:any[], usedStorageIds?:string[], previous?:{stores:SetupStore[], rows:SetupStockRow[]}, newId:() => string}} o `usedStorageIds`: Orte mit Bestand
+ * @returns {{stores:SetupStore[], rows:SetupStockRow[]}}
+ */
+export function setupStockLines({ feeds, storages, usedStorageIds = [], previous, newId }) {
+  const known = new Set(storages.map((s) => s.id));
+  /** @type {SetupStore[]} */
+  const stores = [...storages.map((s) => ({ id: s.id, name: s.name, kind: s.kind, withdrawal: withdrawalMode(s), saved: true })), ...(previous?.stores ?? []).filter((s) => !s.saved && !known.has(s.id))];
+  const ids = new Set(stores.map((s) => s.id));
+  const before = (previous?.rows ?? []).filter((r) => ids.has(r.storeId));
+  const taken = new Set([...usedStorageIds, ...before.map((r) => r.storeId)]);
+  const rows = feeds.map((feed) => {
+    const kept = before.find((r) => r.feedId === feed.id);
+    if (kept) return kept;
+    const kind = (FEED_TEMPLATES.find((t) => t.name === feed.name) ?? FEED_TEMPLATES.find((t) => t.feedType === feed.feedType))?.storageKind ?? 'hall';
+    let store = stores.find((s) => s.kind === kind && (SHARED_KINDS.includes(kind) || !taken.has(s.id)));
+    if (!store) { store = newSetupStore(kind, stores, newId()); stores.push(store); }
+    taken.add(store.id);
+    return { feedId: feed.id, storeId: store.id, tonnes: NaN, count: NaN, kgPerBale: NaN };
+  });
+  return { stores, rows };
+}
+
+/** Steht in der Zeile etwas? Es zählen nur die Felder, die zur Lagerart gehören @param {SetupStockRow} row @param {SetupStore|undefined} store */
+const isFilled = (row, store) => (store?.kind === 'bales' ? !Number.isNaN(row.count) || !Number.isNaN(row.kgPerBale) : !Number.isNaN(row.tonnes));
+
+/**
+ * Lagerorte mit mehreren Futtermitteln übereinander oder hintereinander: Hier fragt die App, wie entnommen wird. Gezählt werden der Bestand und alle übergebenen Zeilen, auch ohne Menge.
+ * @param {{stores:SetupStore[], rows:SetupStockRow[]}} lines @param {ReturnType<typeof import('./stock.js').computeStock>} stock
+ * @returns {{storeId:string, feedIds:string[]}[]}
+ */
+export function setupMixedStores({ stores, rows }, stock) {
+  return stores.filter((s) => LAYERED_KINDS.includes(s.kind)).flatMap((s) => {
+    const added = rows.filter((r) => r.storeId === s.id).map((r) => r.feedId);
+    const there = Object.values(stock.batches).filter((b) => b.storageId === s.id && !b.empty).map((b) => b.feedId);
+    const feedIds = [...new Set([...there, ...added])];
+    return added.length && feedIds.length > 1 ? [{ storeId: s.id, feedIds }] : [];
+  });
+}
+
+/**
+ * Lagerzeilen als Stammdaten und Einlagerungen, mit denselben Prüfungen wie in den einzelnen Formularen. Leere Zeilen und Orte ohne Menge
+ * fallen weg. Die Einlagerungen stehen in der Reihenfolge, in der sie verbraucht werden (wichtig bei „nacheinander“).
+ * @param {{stores:SetupStore[], rows:SetupStockRow[]}} lines
+ * @param {{feeds:Record<string, any>, storages:Record<string, any>, stock:ReturnType<typeof import('./stock.js').computeStock>, today:string}} context
+ * @returns {{storages:any[], batches:{feedId:string, storageId:string, fmKg:number, count?:number, balesWeighed?:boolean}[], problems:string[]}}
+ */
+export function setupStock({ stores, rows }, { feeds, storages, stock, today }) {
+  const storeOf = (/** @type {SetupStockRow} */ r) => stores.find((s) => s.id === r.storeId);
+  const filled = rows.filter((r) => isFilled(r, storeOf(r)));
+  /** @type {string[]} */
+  const problems = [];
+  /** @type {any[]} */
+  const after = [];
+  let all = storages;
+  for (const s of stores.filter((x) => filled.some((r) => r.storeId === x.id))) {
+    const mixed = setupMixedStores({ stores: [s], rows: filled }, stock)[0];
+    if (mixed && !s.withdrawal) problems.push(`${s.name.trim()}: Bitte angeben, wie die Futtermittel entnommen werden.`);
+    if (mixed && s.withdrawal === 'sequential' && !(s.firstFeedId && mixed.feedIds.includes(s.firstFeedId)) && !Object.values(stock.batches).some((b) => b.storageId === s.id && !b.empty)) problems.push(`${s.name.trim()}: Bitte angeben, was zuerst verbraucht wird.`);
+    const before = storages[s.id];
+    const { mixed: _old, ...rest } = before ?? {};
+    const storage = before ? { ...rest, withdrawal: s.withdrawal ?? withdrawalMode(before) } : { id: s.id, name: s.name.trim(), kind: s.kind, withdrawal: s.withdrawal ?? 'separate' };
+    problems.push(...named(storage.name, validateStorage(storage, all)));
+    all = { ...all, [s.id]: storage };
+    if (!before || withdrawalMode(before) !== storage.withdrawal) after.push(storage);
+  }
+  const first = (/** @type {SetupStockRow} */ r) => (storeOf(r)?.firstFeedId === r.feedId ? 0 : 1);
+  const batches = [...filled].sort((a, b) => first(a) - first(b)).map((r) => {
+    const bales = storeOf(r)?.kind === 'bales';
+    const batch = { feedId: r.feedId, storageId: r.storeId, fmKg: bales ? r.count * r.kgPerBale : Math.round(r.tonnes * 1e6) / 1000, ...(bales ? { count: r.count, balesWeighed: false } : {}) };
+    const text = bales && !(Number.isInteger(r.count) && r.count >= 1 && r.kgPerBale > 0) ? ['Bitte die Zahl der Ballen und das Gewicht je Ballen eintragen, geschätzt reicht.']
+      : batchProblems({ ...batch, date: today }, { feeds, storages: all, today }).map((p) => p.text);
+    problems.push(...named(feeds[r.feedId]?.name ?? '', text));
+    return batch;
+  });
+  return { storages: after, batches, problems };
+}
+
+/** Teile der Einrichtung in ihrer Reihenfolge */
+export const SETUP_PARTS = /** @type {const} */ (['animals', 'technique', 'feeds', 'rations', 'stock']);
+
+/**
+ * Fortschritt der Einrichtung, abgeleitet aus den Daten. `active`: begonnen und noch ohne Ration, oder nur das Lager fehlt und der Hinweis
+ * darauf ist nicht ausgeblendet. Betriebe, die nie durch die Einrichtung gegangen sind, bekommen ihn nicht.
+ * @param {any} master @param {boolean} hasStock wurde schon etwas eingelagert? @returns {{done:Record<typeof SETUP_PARTS[number], boolean>, next:typeof SETUP_PARTS[number]|null, empty:boolean, active:boolean}}
+ */
+export function setupProgress(master, hasStock) {
   const some = (/** @type {string} */ entity) => activeEntities(master[entity] ?? {}).length > 0;
   const setup = farmSetupOf(master);
-  const done = { animals: some('feedGroup'), technique: setup.station !== undefined && setup.pasture !== undefined && (!setup.station || setup.stationGroupIds.length > 0), feeds: some('feed'), rations: some('ration') };
+  const done = { animals: some('feedGroup'), technique: setup.station !== undefined && setup.pasture !== undefined && (!setup.station || setup.stationGroupIds.length > 0), feeds: some('feed'), rations: some('ration'), stock: hasStock };
   const empty = !Object.values(done).some(Boolean);
-  return { done, next: SETUP_PARTS.find((p) => !done[p]) ?? null, empty, active: !empty && !done.rations };
+  const next = SETUP_PARTS.find((p) => !done[p]) ?? null;
+  return { done, next, empty, active: !empty && (!done.rations || (next === 'stock' && !setup.stockLater)) };
 }
