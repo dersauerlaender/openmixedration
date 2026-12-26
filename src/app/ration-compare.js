@@ -1,11 +1,13 @@
 // Vergleich mit einer anderen Ration im Rationsformular: was sich bei Milch, Kosten, IOFC, Mengen und Nährstoffen ändert. Nur Darstellung.
 
 import { moreFields } from './form.js';
+import { formatDate } from './format.js';
 import { esc } from './home.js';
 import { HINT_NAMES } from './ration-nutrition.js';
 
 /** @typedef {import('../core/rationcompare.js').RationResult} RationResult */
 /** @typedef {ReturnType<typeof import('../core/rationcompare.js').compareRations>} Comparison */
+/** @typedef {ReturnType<typeof import('../core/rationrange.js').rangeChanges>} RangeChanges */
 
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x);
 /** Unterschied mit Vorzeichen, „gleich“ unter der Anzeigegenauigkeit @param {number} x @param {number} d @param {string} unit */
@@ -20,7 +22,7 @@ const VALUES = /** @type {[string, string, string, number][]} */ ([
 
 /**
  * @param {{now:RationResult, before:RationResult|null, diff:Comparison|null}} c
- * @param {{options:{id:string, name:string}[], selected:string, lactating:boolean, milkCt:number|null, provisional:boolean, milkFactor:number}} info
+ * @param {{options:{id:string, name:string}[], selected:string, lactating:boolean, milkCt:number|null, provisional:boolean, milkFactor:number, ranges?:RangeChanges}} info
  *   milkFactor: Tiere der Gruppe je gemolkener Kuh, wie bei der Kachel „Milch geschätzt“
  */
 export function renderRationCompare({ now, before, diff }, info) {
@@ -32,9 +34,19 @@ export function renderRationCompare({ now, before, diff }, info) {
   return head + renderCompareBody({ now, before, diff }, info);
 }
 
+/** Reichweite der Futtermittel, deren Verbrauch sich ändert @param {RangeChanges} ranges @param {string} was @param {string} is */
+function rangesHtml(ranges, was, is) {
+  if (!ranges.length) return '';
+  const cell = (/** @type {import('../core/rationrange.js').Reach} */ r, /** @type {number} */ stock) => (r.daysLeft === null ? 'kein Verbrauch' : !(stock > 0) ? 'kein Bestand'
+    : r.daysLeft > 730 ? 'über 2 Jahre' : `${formatDate(/** @type {string} */ (r.emptyOn))}<br><span class="muted small">${n(r.daysLeft, r.daysLeft < 10 ? 1 : 0)} Tage</span>`);
+  return `<table class="summary compact"><thead><tr><th>Bestand reicht bis</th><th class="num">${was}</th><th class="num">${is}</th></tr></thead><tbody>
+      ${ranges.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${cell(r.before, r.remainingDmKg)}</td><td class="num">${cell(r.now, r.remainingDmKg)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small help-text">Gerechnet mit dem Verbrauch der letzten Tage, als würden die Mengen ab sofort gelten. Andere Gruppen, die dasselbe Futter fressen, sind eingerechnet. Futter, dessen Verbrauch sich nicht ändert, steht nicht dabei.</p>`;
+}
+
 /**
  * Veränderung ohne Auswahl, auch für Vorschläge
- * @param {{now:RationResult, before:RationResult, diff:Comparison}} c @param {{lactating:boolean, milkCt:number|null, provisional:boolean, milkFactor:number, words?:[string, string]}} info words: Spaltennamen für die alte und die neue Seite
+ * @param {{now:RationResult, before:RationResult, diff:Comparison}} c @param {{lactating:boolean, milkCt:number|null, provisional:boolean, milkFactor:number, ranges?:RangeChanges, words?:[string, string]}} info words: Spaltennamen für die alte und die neue Seite
  */
 export function renderCompareBody({ now, before, diff }, info) {
   const [was, is] = info.words ?? ['vorher', 'jetzt'];
@@ -59,7 +71,7 @@ export function renderCompareBody({ now, before, diff }, info) {
       ${diff.feeds.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${n(x.before, 2)}</td><td class="num">${n(x.now, 2)}</td><td class="num">${change(x.now - x.before, 2)}</td></tr>`).join('')}</tbody></table>`;
   const byKey = new Map(diff.perKg.map((x) => [x.key, x]));
   const values = VALUES.flatMap(([key, label, unit, digits]) => { const x = byKey.get(key); return x ? [`<tr><td>${label}<br><span class="muted small">${unit} je kg TM</span></td><td class="num">${n(x.before, digits)}</td><td class="num">${n(x.now, digits)}</td><td class="num">${change(x.now - x.before, digits)}</td></tr>`] : []; });
-  return `${tiles}${guide}${feeds}
+  return `${tiles}${guide}${feeds}${rangesHtml(info.ranges ?? [], was, is)}
     ${values.length ? moreFields(`<table class="summary compact"><thead><tr><th>Nährstoff</th><th class="num">${was}</th><th class="num">${is}</th><th class="num">±</th></tr></thead><tbody>${values.join('')}</tbody></table>`, { title: 'Nährstoffe im Vergleich', key: 'ration-compare' }) : ''}
     ${unpriced.length ? `<p class="${diff.eur === undefined ? 'message' : 'muted'} small">Ohne Preis und bei den Kosten nicht mitgezählt: ${unpriced.map(esc).join(', ')}.${diff.eur === undefined ? ' Weil sich die Menge ändert, gibt es keinen Vergleich der Kosten.' : ''}</p>` : ''}
     ${info.lactating && info.milkCt === null ? '<p class="muted small">Für den IOFC fehlt der Milchpreis (unter „Milch eintragen“).</p>' : ''}

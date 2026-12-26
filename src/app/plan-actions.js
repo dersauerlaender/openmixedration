@@ -2,7 +2,7 @@
 
 import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition, silageRisk } from '../core/index.js';
 import { currentNutrientsOf, nutrientsOf } from './nutrient-actions.js';
-import { herdData, milkPriceNow, rationParts, resultOf } from './ration-assess.js';
+import { herdData, milkPriceNow, rangesOf, rationParts, resultOf } from './ration-assess.js';
 import { goBack, openView, openViews, state, update } from './runtime.js';
 
 /** @typedef {import('../core/rationplan.js').PlanGoal} PlanGoal */
@@ -53,7 +53,7 @@ function compute(draft, goal, step) {
   if (!diff || !planHelps(diff, goal, { now: sum(near), before: sum(far) })) return { plan: { ...none.plan, binding: result.binding } };
   return { plan: { status: 'ok', goal, step, binding: result.binding, stationChanged: result.stationChanged,
     closer: Object.keys(near).filter((k) => far[k] > near[k] + 0.005), compare: { now, before, diff },
-    risk: after && silageRisk(after.parts, after.feeds, cow), riskBefore: silageRisk(r.parts, r.feeds, cow) }, next };
+    risk: after && silageRisk(after.parts, after.feeds, cow), ranges: rangesOf(after, r), riskBefore: silageRisk(r.parts, r.feeds, cow) }, next };
 }
 
 /** @param {string} goal */

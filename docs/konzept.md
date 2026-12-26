@@ -225,6 +225,9 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Unterschied je Tier und Tag bei Milch, Futterkosten, IOFC und Futter, dazu Mengen und Nährstoffe vorher und jetzt. IOFC = geschätzte Milch × Milchpreis (Monat, sonst letzter bekannter) − Futterkosten. Milch je
   gemolkener Kuh, Kosten und IOFC je Tier der Gruppe. Futter ohne Preis zählt nicht mit und wird genannt; ändert sich seine Menge, gibt es keinen Kostenvergleich.
 - Beide Seiten rechnen mit den Nährstoffen, Preisen und Milchinhaltsstoffen von heute und mit gemessener Zufütterung, wo deren Menge der gültigen Ration entspricht.
+- **Reichweite** (auch beim Vorschlag): „reicht bis“ mit beiden Rationen für jedes Futtermittel mit Lagerführung, dessen Verbrauch sich um mehr als 0,5 % unterscheidet, als würden die Mengen ab sofort gelten. Ausgangspunkt ist der
+  Verbrauch der Reichweitenübersicht. Geändert wird nur der Teil der Gruppen dieser Ration: Weicht der ganze Verbrauch höchstens 20 % vom Plan ab, anteilig, sonst höchstens die geplante Menge. Austauschbare Futtermittel zählen zusammen,
+  im Rationsübergang gilt die Menge danach. Sind Mengen unvollständig, steht keine Reichweite dabei.
 - Statt einer Gesamtnote für Gesundheit wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
 
 **Vorschläge für die Mengen** (Stand 26.12.2026), für laktierende Hauptgruppen aus dem Rationsformular:

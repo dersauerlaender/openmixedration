@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.144.0';
+const VERSION = 'omr-shell-0.145.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '62752a7509a8c328',
   'src/app/masterdata-view.js': '2da82fae321dfd8a',
   'src/app/ration-view.js': 'a3a4b8a811c8a4f8',
-  'src/core/index.js': '14bd0277b9bebd05',
+  'src/core/index.js': '234e84da3b0ff005',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'f37dbe20464d17bb',
+  'src/app/version.js': '5fdbb3c577929ada',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'cc4e2990aecb346b',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'd448f4e60e38f148',
+  'src/app/changelog.js': '6c06dcd839737a7c',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -174,14 +174,15 @@ const HASHES = {
   'src/app/limits-actions.js': '9ba539141bc376f7',
   'src/core/dryguide.js': '1ac2c2f02881100c',
   'src/core/rationcompare.js': 'c1f4aa9714caed2a',
-  'src/app/ration-compare.js': '11d124078957c2a2',
-  'src/app/plan-actions.js': '5a1b0a7d431622ef',
-  'src/app/plan-view.js': '80d2928ba2c4f2d3',
-  'src/app/ration-assess.js': 'e2f4536ab8997266',
+  'src/app/ration-compare.js': '567aa2bbfdf2b8ed',
+  'src/app/plan-actions.js': '56306ec9fa33693b',
+  'src/app/plan-view.js': '1ffa2b8d3a719bd3',
+  'src/app/ration-assess.js': 'e0c9ef8569359fef',
   'src/core/linprog.js': '114548c3d65ca735',
   'src/core/rationplan.js': '206dfcef30ad791e',
   'src/core/silagerisk.js': '3f4e9f2b86161fe5',
   'src/app/silage-risk-view.js': '667b0621d1af1d76',
+  'src/core/rationrange.js': '129308fc6f1b1258',
 };
 
 const SHELL = [
@@ -347,6 +348,7 @@ const SHELL = [
   'src/core/rationplan.js',
   'src/core/silagerisk.js',
   'src/app/silage-risk-view.js',
+  'src/core/rationrange.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

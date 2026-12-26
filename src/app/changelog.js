@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.145.0', date: '2026-12-26', items: [
+    'Ration vergleichen und Vorschlag: Die App zeigt jetzt auch, wie lange der Bestand mit den alten und den neuen Mengen reicht.',
+  ] },
   { version: '0.144.0', date: '2026-12-26', items: [
     'Ration: Die App zeigt, wie viel Milch übrig bleibt, wenn die Silage nasser oder schlechter verdaulich ist als eingetragen. Beim Vorschlag siehst du das für die jetzigen und die neuen Mengen.',
   ] },

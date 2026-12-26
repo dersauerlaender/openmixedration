@@ -1,7 +1,8 @@
 // Bewertung einer Ration im Formular: Futter je Tier und Tag, Nährstoffe und Milch, eigene Grenzen, Vergleich. Gerechnet wird im Kern.
 
-import { checkAmounts, compareRations, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
+import { checkAmounts, combineRanges, compareRations, feedRanges, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
   rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, withMeasuredSupplements } from '../core/index.js';
+import { baleStats } from './bale-actions.js';
 import { moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { renderAmountChecks } from './limits-view.js';
@@ -23,7 +24,7 @@ export function rationParts(draft) {
   const active = rationOfGroup(group.id);
   const recent = active ? derived('measuredSupplements', `${group.id}|${today}|${stockNow().asOf}`, () => measuredSupplements(state.events, active, group.id, { today, asOf: stockNow().asOf, feeds: state.master.feed })) : [];
   const { overview, used } = withMeasuredSupplements(plan, draft, active, recent, feeds);
-  return { group, feeds, plan, used, overview, costs: [...overview.rows, ...overview.supplements].map((x) => ({ key: x.key, name: (x.feedId ? feeds[x.feedId]?.name : state.master.feedCategory[x.categoryId ?? '']?.name) ?? '?', dmKg: x.dmKg, eur: x.eur })), parts: nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)) };
+  return { group, feeds, draft, plan, used, overview, costs: [...overview.rows, ...overview.supplements].map((x) => ({ key: x.key, name: (x.feedId ? feeds[x.feedId]?.name : state.master.feedCategory[x.categoryId ?? '']?.name) ?? '?', dmKg: x.dmKg, eur: x.eur })), parts: nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)) };
 }
 
 /** Kuhdaten und zuletzt gemolkene Milch einer Gruppe; milkFactor: Tiere der Gruppe je gemolkener Kuh @param {any} group */
@@ -40,6 +41,18 @@ export const milkPriceNow = () => milkPriceFor(state.events, todayLocal().slice(
 /** Ergebnis für Vergleich und Vorschlag @param {ReturnType<typeof rationParts>} r @param {any} cow */
 export const resultOf = (r, cow) => (r ? rationResult({ parts: r.parts, costs: r.costs, cow, lactating: !!r.group.lactating, dryPhase: r.group.dryPhase, milkCt: milkPriceNow().ctPerKg }) : null);
 
+/** Reichweite mit beiden Rationen, ohne Angabe bei unvollständigen Mengen @param {ReturnType<typeof rationParts>} now @param {ReturnType<typeof rationParts>} before */
+export function rangesOf(now, before) {
+  if (!now || !before || now.plan.open || before.plan.open) return [];
+  const { stock, asOf } = stockNow();
+  const { feeds, group } = now;
+  const today = todayLocal();
+  const ranges = derived('combinedRanges', `${today}|${asOf}`, () => combineRanges(feedRanges({ stock, master: state.master, feeds, today, asOf, bales: baleStats() }), state.master.feed, asOf));
+  const active = rationParts(rationOfGroup(group.id));
+  const side = (/** @type {NonNullable<ReturnType<typeof rationParts>>} */ x) => ({ ration: x.draft, measured: x.used });
+  return rangeChanges({ ranges, stock, master: state.master, feeds, today, asOf, now: side(now), before: side(before), active: active && side(active) });
+}
+
 /** Vergleich des Entwurfs mit einer anderen Ration der Gruppe: der gespeicherten, sonst der gültigen, oder der gewählten @param {any} draft @param {NonNullable<ReturnType<typeof rationParts>>} r @param {any} cow @param {number} milkFactor */
 function rationCompareHtml(draft, r, cow, milkFactor) {
   const v = /** @type {any} */ (state.view);
@@ -50,11 +63,12 @@ function rationCompareHtml(draft, r, cow, milkFactor) {
   const selected = [v?.compareId, v?.id, active?.id].find((id) => ids.has(id)) ?? list[0]?.id;
   if (!selected) return { html: '', changed: false };
   const price = milkPriceNow();
-  const now = resultOf(r, cow), before = resultOf(rationParts(state.master.ration[selected]), cow);
+  const other = rationParts(state.master.ration[selected]);
+  const now = resultOf(r, cow), before = resultOf(other, cow);
   if (!now) return { html: '', changed: false };
   const diff = before && compareRations(now, before);
   const options = list.map((x) => ({ id: x.id, name: x.id === v?.id ? `Gespeichert: ${x.name}` : `${x.name}${x.id === active?.id ? ' (gilt heute)' : ` (ab ${formatDate(x.validFrom)})`}` }));
-  return { html: renderRationCompare({ now, before, diff }, { options, selected, lactating, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor }), changed: !!diff && !diff.same };
+  return { html: renderRationCompare({ now, before, diff }, { options, selected, lactating, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor, ranges: diff && !diff.same ? rangesOf(r, other) : [] }), changed: !!diff && !diff.same };
 }
 
 /** Nährstoffe, geschätzte Milch und eigene Grenzen der Hauptgruppe @param {any} draft */
