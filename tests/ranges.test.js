@@ -42,13 +42,15 @@ test('Reichweite je Futtermittel statt je Silo: Gras und Pressschnitzel im selbe
   close(r.gras2.daysLeft, 32500 / 2500);
   close(r.ps.daysLeft, (9000 - 6300) / 900);
   assert.equal(r.ps.emptyOn, '2026-11-11');
-  // Futtermittel ohne Bestand und ohne Verbrauch: nach Ration geplant, Reichweite 0
+  // Nie eingelagert: nach Ration geplant, Bestand unbekannt statt leer (Regel vom 26.12.2026)
   assert.equal(r.af.basis, 'plan');
   close(r.af.perDayFmKg, 218 * 1.06);
-  close(r.af.daysLeft, 0);
+  assert.deepEqual([r.af.noStock, r.af.daysLeft, r.af.emptyOn], [true, null, null]);
+  assert.equal(r.gras2.noStock, undefined);
   // Sortiert: kürzeste Reichweite zuerst
   const order = feedRanges({ stock, master: m, today: '2026-11-08', asOf: day(8, 12) }).map((x) => x.feedId);
-  assert.equal(order[0], 'af');
+  assert.equal(order[0], 'ps');
+  assert.equal(order.at(-1) === 'ps' || order.at(-1) === 'gras2', false);
 });
 
 test('Futtermittel nur in einer künftigen Ration: Verbrauch ab deren Start nach Plan', () => {
@@ -242,4 +244,25 @@ test('Leer-Datum: winziger Verbrauch ergibt kein Datum statt eines Fehlers', () 
   assert.equal(emptyDate(start, 10), '2027-01-05');
   assert.equal(emptyDate(start, 1e12), null);
   assert.equal(simulateRange({ remainingFmKg: 1e6, perDayFmKg: 1e-6 }, {}, '2026-12-26T18:00:00.000Z').emptyOn, null);
+});
+
+test('Eingelagert und aufgebraucht bleibt „leer“, nie eingelagert ist „kein Bestand eingetragen“; zusammengefasst zählt der bekannte Bestand', () => {
+  const m = master();
+  const at = (list) => {
+    const stock = computeStock(list, { feeds, storages, asOf: day(8, 12) });
+    return feedRanges({ stock, master: m, today: '2026-11-08', asOf: day(8, 12) });
+  };
+  const stored = ev(EVENT_TYPES.batchStored, day(1, 10), { feedId: 'af', storageId: 'fs1', fmKg: 1000 }, 'b-af');
+  const empty = at([stored, ev(EVENT_TYPES.inventoryCounted, day(7), { batchId: 'b-af', fmKg: 0 })]).find((x) => x.feedId === 'af');
+  assert.equal(empty.noStock, undefined);
+  close(empty.daysLeft, 0);
+  assert.equal(empty.emptyOn, '2026-11-08');
+
+  const grouped = { ...feeds, af: { ...feeds.af, rangeGroup: 'KF' }, fhk: { ...feeds.fhk, rangeGroup: 'KF' } };
+  const both = (list) => combineRanges(at(list).filter((x) => ['af', 'fhk'].includes(x.feedId)), grouped, day(8, 12));
+  assert.deepEqual(both([]).map((x) => [x.noStock, x.daysLeft]), [[true, null]]);
+  const one = both([stored]);
+  assert.equal(one.length, 1);
+  assert.equal(one[0].noStock, undefined);
+  assert.ok(one[0].daysLeft > 0);
 });

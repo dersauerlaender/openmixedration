@@ -80,7 +80,7 @@ export function goalState(r, feeds, today, asOf) {
  * Verbrauch je Futtermittel mit anderen Rationen. Ausgangspunkt ist der jetzige Verbrauch; geändert wird nur der Teil, den die heute gültige Ration verbraucht.
  * Gruppen, die eine der Rationen nicht mitfüttert, fressen wie heute.
  * @param {RangeBase} input @param {{ration:any, measured:Measured}[]} rations
- * @returns {{feedId:string, name:string, feedIds:string[], ts:number, remainingDmKg:number, other:number, factor:number, uses:number[]}[]}
+ * @returns {{feedId:string, name:string, noStock:boolean, feedIds:string[], ts:number, remainingDmKg:number, other:number, factor:number, uses:number[]}[]}
  *   Verbrauch je Tag in kg TM = other + factor × uses[i]
  */
 function useModel({ ranges, stock, master, feeds, today, active }, rations) {
@@ -101,14 +101,15 @@ function useModel({ ranges, stock, master, feeds, today, active }, rations) {
   const plannedHere = sum(touched.map((g) => current.get(g.id) ?? {}));
   const known = new Set(ranges.flatMap((r) => (r.members ?? [r]).map((/** @type {any} */ m) => m.feedId)));
   const others = [...new Set(uses.flat().flatMap((u) => Object.keys(u)))].filter((id) => !known.has(id) && feeds[id]?.stockTracked !== false)
-    .map((feedId) => ({ feedId, remainingFmKg: stock.feeds[feedId]?.remainingFmKg ?? 0, remainingDmKg: stock.feeds[feedId]?.remainingDmKg ?? 0, perDayFmKg: 0, perDayDmKg: 0 }));
+    // Noch in keiner heutigen Ration: ohne Eintrag im Lager ist der Bestand unbekannt
+    .map((feedId) => ({ feedId, noStock: !stock.feeds[feedId], remainingFmKg: stock.feeds[feedId]?.remainingFmKg ?? 0, remainingDmKg: stock.feeds[feedId]?.remainingDmKg ?? 0, perDayFmKg: 0, perDayDmKg: 0 }));
   return [...ranges, ...others].map((/** @type {any} */ r) => {
     const feedIds = (r.members ?? [r]).map((/** @type {any} */ m) => m.feedId);
     const { base, ts, remainingDmKg } = currentUse(r, feeds);
     const planned = plannedHere(feedIds), all = plannedAll(feedIds);
     // Verbrauch dieser Gruppen: Läuft es ungefähr nach Plan, anteilig, sonst höchstens der Plan; der Rest bleibt, wie er ist
     const own = all > 0 && Math.abs(base - all) <= NEAR_PLAN * all ? (base * planned) / all : Math.min(base, planned);
-    return { feedId: r.feedId, name: r.name ?? feeds[r.feedId]?.name ?? '', feedIds, ts, remainingDmKg, other: base - own, factor: planned > 0 ? own / planned : 1, uses: uses.map((u) => sum(u)(feedIds)) };
+    return { feedId: r.feedId, name: r.name ?? feeds[r.feedId]?.name ?? '', noStock: !!r.noStock, feedIds, ts, remainingDmKg, other: base - own, factor: planned > 0 ? own / planned : 1, uses: uses.map((u) => sum(u)(feedIds)) };
   });
 }
 
@@ -119,7 +120,7 @@ function useModel({ ranges, stock, master, feeds, today, active }, rations) {
  */
 export function rangeChanges(input) {
   const { feeds, today, asOf, now, before } = input;
-  return useModel(input, [now, before]).flatMap((r) => {
+  return useModel(input, [now, before]).filter((r) => !r.noStock).flatMap((r) => {
     const until = stockGoal(r.feedIds, feeds, today);
     /** @param {number} use @returns {Reach} */
     const reach = (use) => {

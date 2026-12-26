@@ -36,7 +36,7 @@ export function renderRangeDetail(r, info) {
         ${w.label ? `<span class="row-sub">${esc(w.label)}</span>` : ''}
         <span class="row-sub">${w.until ? `bis ${esc(when(w.until))}` : skipsRunning ? 'läuft noch, zählt erst ab der nächsten Vorlage' : 'läuft noch'}</span></span>
       <span class="num">${esc(formatStock(w.fmKg))}</span></div>`)).join('');
-  const calc = alone ? `
+  const calc = alone && r.noStock ? '' : alone ? `
     <h3>Rechnung</h3>
     <table class="summary"><tbody>
       <tr><td>Verbrauch aller Gruppen je Tag</td><td class="num">${esc(formatStock(r.perDayFmKg))}<br><span class="muted small">${esc(formatStock(r.perDayDmKg))} TM</span></td></tr>
@@ -58,17 +58,19 @@ export function renderRangeDetail(r, info) {
     <h3>Rechnung</h3>
     ${r.consumption ? `<p>${r.consumption.basis === 'levels' ? `Aus den Ständen von ${esc(when(r.consumption.from ?? ''))} bis ${esc(when(r.consumption.to ?? ''))}` : 'Aus der Startschätzung'}: ${esc(formatStock(r.consumption.restPerDayFmKg))} je Tag ohne Futteraufnahme, dazu ${esc(formatStock(r.consumption.fedPerDayFmKg))} je Tag gefüttert (Mischwagen, Futter vorlegen, Zufütterung).</p>` : ''}
     <p>${r.consumption ? '' : r.transition ? `Rationsübergang: heute ${esc(formatStock(r.perDayFmKg))} je Tag, ab ${esc(formatDate(r.transition.fullFrom))} ${esc(formatStock(r.transition.afterPerDayFmKg))} je Tag. Tag für Tag mit der geplanten Mischung gerechnet, nicht mit dem Verbrauch der letzten Tage.` : r.basis === 'plan' ? `In den letzten Tagen nichts verbraucht. Gerechnet mit der Ration: ${esc(formatStock(r.perDayFmKg))} je Tag${info.plannedText ? ` (${esc(info.plannedText)})` : ''}.` : 'Kein Verbrauch und keine Menge aus einer Ration bekannt.'}</p>
-    ${r.transition ? `<p>${r.daysLeft === null ? `Bestand ${esc(formatStock(r.remainingFmKg))}. Reicht über den Übergang, danach wird es nicht mehr gefüttert.` : `Bestand ${esc(formatStock(r.remainingFmKg))} reicht <strong>${n(r.daysLeft)} Tage</strong>, leer am ${esc(formatDate(r.emptyOn ?? ''))}.`}</p>` : r.daysLeft !== null ? `<p>${esc(formatStock(r.remainingFmKg))} ÷ ${esc(formatStock(r.perDayFmKg))} je Tag = <strong>${n(r.daysLeft)} Tage</strong>${r.emptyOn ? `, leer am ${esc(formatDate(r.emptyOn))}` : ''}.</p>` : ''}`;
+    ${r.transition && !r.noStock ? `<p>${r.daysLeft === null ? `Bestand ${esc(formatStock(r.remainingFmKg))}. Reicht über den Übergang, danach wird es nicht mehr gefüttert.` : `Bestand ${esc(formatStock(r.remainingFmKg))} reicht <strong>${n(r.daysLeft)} Tage</strong>, leer am ${esc(formatDate(r.emptyOn ?? ''))}.`}</p>` : r.daysLeft !== null ? `<p>${esc(formatStock(r.remainingFmKg))} ÷ ${esc(formatStock(r.perDayFmKg))} je Tag = <strong>${n(r.daysLeft)} Tage</strong>${r.emptyOn ? `, leer am ${esc(formatDate(r.emptyOn))}` : ''}.</p>` : ''}`;
   return `<section class="card">
     <h2>${esc(info.name)}</h2>
     ${rows ? `<h3>Entnahmen der letzten Tage</h3><div class="usage-list">${rows}</div>` : ''}
+    ${r.noStock ? `<div class="message reminder"><span>Kein Bestand eingetragen. Mit einer Charge im Lager rechnet die App die Reichweite.</span>
+      <button class="secondary" data-action="new-batch" data-feed="${esc(r.feedId)}">Einlagern</button></div>` : ''}
     ${calc}
-  </section>${renderSimulation(r, info.sim, info.simResult ?? '')}`;
+  </section>${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
 }
 
 /** Zusammengefasste Reichweite (austauschbare Futtermittel) @param {any} r @param {any} info */
 function renderGroupDetail(r, info) {
-  const rows = info.members.map((/** @type {{name:string, r:any}} */ m) => `<tr><td>${esc(m.name)}<br><span class="muted small">${m.r.alone ? `reicht allein ${n(m.r.daysLeft)} Tage` : `${esc(formatStock(m.r.perDayFmKg))}/Tag`}</span></td>
+  const rows = info.members.map((/** @type {{name:string, r:any}} */ m) => `<tr><td>${esc(m.name)}<br><span class="muted small">${m.r.noStock ? 'kein Bestand eingetragen' : m.r.alone ? `reicht allein ${n(m.r.daysLeft)} Tage` : `${esc(formatStock(m.r.perDayFmKg))}/Tag`}</span></td>
     <td class="num">${esc(formatStock(m.r.remainingFmKg))}<br><button class="link small" data-action="range-detail" data-feed="${esc(m.r.feedId)}">Rechnung ›</button></td></tr>`).join('');
   const use = r.groupUse?.length ? `<h3>Verbrauch je Gruppe</h3>
     <table class="summary compact"><tbody>${r.groupUse.map((/** @type {any} */ g) => `<tr><td>${esc(g.name)}<br><span class="muted small">${esc(formatStock(g.totalFmKg))} in ${n(g.days)} ${n(g.days) === '1' ? 'Tag' : 'Tagen'}</span></td><td class="num">${esc(formatStock(g.perDayFmKg))}/Tag</td></tr>`).join('')}</tbody></table>
@@ -82,7 +84,7 @@ function renderGroupDetail(r, info) {
       <tr class="total"><td>Zusammen<br><span class="muted small">${esc(formatStock(r.perDayFmKg))}/Tag</span></td><td class="num">${esc(formatStock(r.remainingFmKg))}</td></tr>
       <tr><td>Reichweite</td><td class="num">${r.daysLeft === null ? '–' : `${n(r.daysLeft)} Tage`}${r.emptyOn ? `<br><span class="muted small">leer am ${esc(formatDate(r.emptyOn))}</span>` : ''}</td></tr>
     </tbody></table>
-  </section>${renderSimulation(r, info.sim, info.simResult ?? '')}`;
+  </section>${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
 }
 
 /** Ballengewicht für die Anzeige in Ballen @param {any} r */

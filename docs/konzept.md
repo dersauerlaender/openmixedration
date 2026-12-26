@@ -910,7 +910,8 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   zur nächsten Vorlage derselben Gruppen (bei mehreren Gruppen bis die letzte wieder etwas bekommt). Eine noch
   laufende Vorlage nach Bedarf zählt nicht mit, der Zeitraum endet dann an ihrem Beginn; gibt es nur laufende, reichen
   sie bis jetzt. Sonst mindestens bis jetzt, höchstens 7 Tage. Verwurf und Inventurdifferenzen zählen nicht als
-  Verbrauch. Gab es bisher nur Zufütterung und noch keinen vollen Tag lang, gilt der Plan (Stand 26.12.2026). „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
+  Verbrauch. Gab es bisher nur Zufütterung und noch keinen vollen Tag lang, gilt der Plan (Stand 26.12.2026). Ein Futtermittel, das nie eingelagert wurde und keinen Stand hat, gilt nicht als leer:
+  Es steht ohne Tage und ohne Warnfarbe unten mit „kein Bestand eingetragen“ und fehlt auf der Startseite (Stand 26.12.2026). „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
   aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.
   Daraus „reicht ca. x Tage“ und „leer am“. Gerechnet wird in TM (Stand 17.12.2026): Bestand TM ÷ Verbrauch TM je Tag
   (Fütterungen mit ihrem gespeicherten TS, der Plan mit dem aktuellen TS); FM je Tag steht mit dem aktuellen TS-Gehalt,

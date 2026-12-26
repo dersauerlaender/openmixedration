@@ -9,14 +9,14 @@ export const goalText = (until, missingFmKg) => `Ziel ${formatDate(until)}: ${mi
 
 /**
  * @param {{rows:{name:string, until:string}[]}} draft
- * @param {{ranges:{remainingFmKg:number, daysLeft:number|null, emptyOn:string|null}[], minDate:string, problems:string[]}} info ranges: je Zeile in derselben Reihenfolge
+ * @param {{ranges:{remainingFmKg:number, daysLeft:number|null, emptyOn:string|null, noStock?:boolean}[], minDate:string, problems:string[]}} info ranges: je Zeile in derselben Reihenfolge
  */
 export function renderStockGoals(draft, info) {
   const row = (/** @type {typeof draft.rows[number]} */ r, /** @type {number} */ i) => {
     const x = info.ranges[i];
-    const reach = x.emptyOn ? `, reicht bis ${formatDate(x.emptyOn)}` : x.daysLeft === null ? ', zurzeit kein Verbrauch' : '';
+    const reach = x.noStock ? '' : x.emptyOn ? `, reicht bis ${formatDate(x.emptyOn)}` : x.daysLeft === null ? ', zurzeit kein Verbrauch' : '';
     return `<label class="input"><span class="label">${esc(r.name)}</span><input data-bind="rows.${i}.until" type="date" min="${info.minDate}" value="${esc(r.until)}">
-        <span class="muted small">${esc(formatStock(x.remainingFmKg))} im Lager${esc(reach)}</span></label>`;
+        <span class="muted small">${x.noStock ? 'Kein Bestand eingetragen' : `${esc(formatStock(x.remainingFmKg))} im Lager`}${esc(reach)}</span></label>`;
   };
   return `<section class="card"><h2>Bis wann soll das Futter reichen?</h2>
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}

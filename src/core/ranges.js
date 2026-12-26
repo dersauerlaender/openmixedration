@@ -48,7 +48,7 @@ const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feed
  * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,
  *   feeds?: Record<string, any>, bales?: ReturnType<typeof import('./bales.js').baleBatchStats>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
  * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, perDayDmKg:number, useDays?:number, basis:'actual'|'plan'|'none',
- *   daysLeft:number|null, emptyOn:string|null, startsOn?:string, rationNames:string[], transition?:{fullFrom:string, afterPerDayFmKg:number}, bales?: {remainingCount:number, perDay:number, daysPerBale:number|null},
+ *   daysLeft:number|null, emptyOn:string|null, noStock?:true, startsOn?:string, rationNames:string[], transition?:{fullFrom:string, afterPerDayFmKg:number}, bales?: {remainingCount:number, perDay:number, daysPerBale:number|null},
  *   consumption?: {basis:'levels'|'estimate', restPerDayFmKg:number, fedPerDayFmKg:number, from:string|null, to:string|null, lastActual:{restPerDayFmKg:number, from:string, to:string}|null, open:any}}[]}
  */
 export function feedRanges({ stock, master, today, asOf, feeds = master.feed, bales }) {
@@ -114,6 +114,8 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
   }
   const baleInfo = bales ? balesByFeed(bales) : {};
   const asOfMs = Date.parse(asOf);
+  // Noch nie eingelagert (und ohne Stand): Der Bestand ist unbekannt, nicht leer. Dann gibt es keine Reichweite (noStock)
+  const everStored = new Set(Object.values(stock.batches).map((b) => b.feedId));
   const ramps = transitionPlans({ master, today, feeds, expand });
   // Ohne Lagerführung wird nichts abgebucht, eine Reichweite gibt es dann nicht
   const result = [...info.entries()].filter(([feedId]) => feeds[feedId]?.stockTracked !== false).map(([feedId, x]) => {
@@ -122,14 +124,15 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const remainingFmKg = s?.remainingFmKg ?? 0;
     // Im Übergang sagt der bisherige Verbrauch wenig: Tag für Tag mit der geplanten Mischung, danach mit der neuen Ration
     const ramp = cons || rangeGroupOf(master.feed[feedId]) ? undefined : ramps[feedId];
+    const noStock = !everStored.has(feedId) && !cons && !(remainingFmKg > 0);
     if (ramp) {
       const dmf = feeds[feedId]?.dmFraction ?? 0;
       const dmKg = s?.remainingDmKg ?? 0;
-      const daysLeft = rampDays(dmKg > 0 && dmf > 0 ? dmKg / dmf : remainingFmKg, ramp.perDay, (berlinDayStart(shiftDate(today, 1)) - asOfMs) / DAY_MS);
+      const daysLeft = noStock ? null : rampDays(dmKg > 0 && dmf > 0 ? dmKg / dmf : remainingFmKg, ramp.perDay, (berlinDayStart(shiftDate(today, 1)) - asOfMs) / DAY_MS);
       const bale = baleInfo[feedId];
       const perDay = bale && bale.kgPerBale > 0 ? ramp.perDay[0] / bale.kgPerBale : 0;
       return { feedId, remainingFmKg, remainingDmKg: dmKg, perDayFmKg: ramp.perDay[0], perDayDmKg: ramp.perDay[0] * dmf, basis: /** @type {any} */ ('plan'), daysLeft,
-        emptyOn: daysLeft === null ? null : emptyDate(asOfMs, daysLeft), startsOn: undefined, rationNames: [...x.rationNames],
+        emptyOn: daysLeft === null ? null : emptyDate(asOfMs, daysLeft), ...(noStock ? { noStock: /** @type {true} */ (true) } : {}), startsOn: undefined, rationNames: [...x.rationNames],
         transition: { fullFrom: ramp.fullFrom, afterPerDayFmKg: /** @type {number} */ (ramp.perDay.at(-1)) },
         ...(bale ? { bales: { remainingCount: bale.remainingCount, perDay, daysPerBale: perDay > 0 ? 1 / perDay : null } } : {}) };
     }
@@ -143,7 +146,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const startsOn = basis === 'plan' ? x.startsOn : undefined;
     let daysLeft = null;
     let emptyOn = null;
-    if (perDayFmKg > 0) {
+    if (perDayFmKg > 0 && !noStock) {
       daysLeft = perDayDmKg > 0 ? remainingDmKg / perDayDmKg : remainingFmKg / perDayFmKg;
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
       emptyOn = emptyDate(Math.max(startMs, asOfMs), daysLeft);
@@ -151,7 +154,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const b = baleInfo[feedId];
     const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
     const baleRange = b ? { remainingCount: b.remainingCount, perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } : undefined;
-    return { feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}), ...(consumption ? { consumption } : {}) };
+    return { feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, ...(noStock ? { noStock: /** @type {true} */ (true) } : {}), startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}), ...(consumption ? { consumption } : {}) };
   });
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }
@@ -293,17 +296,18 @@ export function combineRanges(ranges, feeds, asOf) {
     const remainingDmKg = sum(members.map((m) => m.remainingDmKg));
     let daysLeft = null;
     let emptyOn = null;
-    if (perDayFmKg > 0) {
+    if (perDayFmKg > 0 && !members.every((m) => m.noStock)) {
       daysLeft = perDayDmKg > 0 ? remainingDmKg / perDayDmKg : remainingFmKg / perDayFmKg;
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
       emptyOn = emptyDate(Math.max(startMs, asOfMs), daysLeft);
     }
+    const noStock = members.every((m) => m.noStock);
     const withBales = members.filter((m) => m.bales);
     const balesPerDay = groupUse ? sum(groupUse.map((g) => g.balesPerDay)) : sum((basis === 'actual' ? actual : plans.slice(0, 1)).map((m) => m.bales?.perDay ?? 0));
     out.push({
       feedId: `@range:${g}`, name: g, members: groupUse && perDayDmKg > 0 ? members.map((m) => aloneRange(m, perDayDmKg, feeds, asOfMs)) : members,
       ...(groupUse ? { groupUse } : {}),
-      remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, basis, daysLeft, emptyOn, startsOn,
+      remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, basis, daysLeft, emptyOn, ...(noStock ? { noStock: true } : {}), startsOn,
       ...(basis === 'actual' ? { useDays: Math.max(...actual.map((m) => m.useDays ?? 0)) } : {}),
       rationNames: [...new Set(members.flatMap((m) => m.rationNames))],
       ...(withBales.length ? { bales: { remainingCount: sum(withBales.map((m) => m.bales?.remainingCount ?? 0)), perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } } : {}),
@@ -319,6 +323,7 @@ export function combineRanges(ranges, feeds, asOf) {
  * @returns {R & {alone:true}}
  */
 function aloneRange(m, perDayDmKg, feeds, asOfMs) {
+  if (m.noStock) return { ...m, alone: true };
   const daysLeft = m.remainingDmKg / perDayDmKg;
   const dmf = feeds[m.feedId]?.dmFraction;
   const perDayFmKg = dmf > 0 ? perDayDmKg / dmf : m.remainingDmKg > 0 ? (perDayDmKg * m.remainingFmKg) / m.remainingDmKg : m.perDayFmKg;

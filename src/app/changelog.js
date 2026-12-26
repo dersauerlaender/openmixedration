@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.10', date: '2026-12-26', items: [
+    'Reichweite: Futter, das noch nie eingelagert wurde, steht jetzt mit „kein Bestand eingetragen“ unten in der Liste statt als „leer“ in Warnfarbe. Auf der Startseite erscheint es erst mit Bestand.',
+  ] },
   { version: '0.149.9', date: '2026-12-26', items: [
     'Neue Ration: Die Mengen stehen jetzt gleich auf „je Tier“ statt auf „Gruppe“. Umstellen geht wie bisher, bestehende Rationen bleiben unverändert.',
   ] },

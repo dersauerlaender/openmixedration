@@ -1446,4 +1446,16 @@ test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Sch
   await page.waitFor("document.querySelector('[data-action=refusal-inc]')", 'Neue Beladung');
   assert.match(await page.evaluate('document.body.innerText'), /Testgras\s+630 kg/);
   assert.match(await page.evaluate("document.querySelector('[data-action=refusal-inc]').closest('.stepper').innerText"), /5 %/);
+  // Noch kein Lager eingetragen: nicht als leer melden, erst nach dem Einlagern rechnen
+  await page.click('[data-action=back]');
+  await page.click('[data-tab=stock]');
+  await page.click('[data-action=new-storage]');
+  await fill('[data-bind=name]', 'Testsilo');
+  await page.click('[data-action=save-storage]');
+  await page.waitFor("document.body.innerText.includes('kein Bestand eingetragen')", 'Bestand unbekannt');
+  assert.equal(await page.evaluate("/unter 1 Tag|leer \\d/.test(document.body.innerText)"), false);
+  await page.click('[data-action=range-detail]');
+  await page.waitFor("document.body.innerText.includes('Kein Bestand eingetragen.')", 'Rechnung ohne Bestand');
+  await page.click('[data-action=new-batch]');
+  await page.waitFor("document.querySelector('[data-bind=feedId]')?.selectedOptions[0].text === 'Testgras'", 'Einlagern mit dem Futtermittel');
 }));
