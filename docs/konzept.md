@@ -227,6 +227,16 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Beide Seiten rechnen mit den Nährstoffen, Preisen und Milchinhaltsstoffen von heute und mit gemessener Zufütterung, wo deren Menge der gültigen Ration entspricht.
 - Statt einer Gesamtnote für Gesundheit wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
 
+**Vorschläge für die Mengen** (Stand 26.12.2026), für laktierende Hauptgruppen aus dem Rationsformular:
+
+- Vier Ziele: „Günstiger“ = höchster IOFC (mehr Milch bei etwas höheren Futterkosten zählt also als günstiger), „Mehr Milch“ ohne Rücksicht auf Kosten, „Gesünder“ = näher an die jetzt verletzten Richtwerte bei
+  höchstens 1 % weniger Milch, „Günstiger und gesünder“ = näher an die Richtwerte ohne sinkenden IOFC. Sind alle Richtwerte eingehalten, gibt es für „Gesünder“ nichts zu tun.
+- Geändert werden nur Mengen vorhandener Futtermittel, je Futtermittel höchstens um die gewählte Schrittweite (5, 10, 20 oder 50 %, Vorgabe 10 %). Fest bleiben Kategorien, „je 1000 kg Mischung“, Weide und Futter unter 1 % der TM.
+- Eigene Mindest- und Höchstmengen und der Höchstanteil des Herstellers gelten; liegt eine Menge schon außerhalb, geht sie so weit zurück, wie die Schrittweite erlaubt. Eingehaltene Richtwerte bleiben eingehalten, verletzte werden nicht schlechter.
+- Die Futteraufnahme bleibt gleich, außer bei der Zufütterung: 1 kg TM mehr erhöht sie um 0,5 kg TM und verdrängt 0,5 kg TM am Trog (Größenordnung nach Gruber Tabelle 2026).
+- Der gerundete Vorschlag wird mit derselben Rechnung wie die Ration geprüft und nur gezeigt, wenn er dem Ziel wirklich nützt. Genannt wird, welche Grenze einen besseren aufhält.
+- Übernehmen ändert nur das offene Formular; gespeichert wird erst mit „Speichern“. Fehlen Nährstoffe, Preise oder der Milchpreis, nennt die App sie, statt zu schätzen.
+
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
 Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / Vorbereitung / eine Ration:
 

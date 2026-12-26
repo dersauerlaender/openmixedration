@@ -1,0 +1,267 @@
+// Vorschlag für die Mengen einer Ration laktierender Kühe nach einem Ziel. Bei fester Futteraufnahme hat jedes Futter feste Werte je kg TM, alle Bedingungen sind dann linear.
+// Ob der Vorschlag wirklich besser ist, prüft der Aufrufer mit derselben Rechnung wie die Ration (`compareRations`).
+
+import { LEGAL_TRACE_MAX, TRACE_KEYS } from './feedlimits.js';
+import { maximize } from './linprog.js';
+import { cowRequirement, intakeLevel, MINERAL_NEED, RATION_GUIDE, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { shrinkSteps } from './rationmix.js';
+import { rationSupplements } from './supplements.js';
+
+/** @typedef {import('./rationnutrients.js').NutritionPart} NutritionPart */
+/** @typedef {'iofc'|'milk'|'healthy'|'both'} PlanGoal günstiger, mehr Milch, gesünder, günstiger und gesünder */
+export const PLAN_GOALS = /** @type {const} */ (['iofc', 'milk', 'healthy', 'both']);
+
+/**
+ * Ein kg TM mehr Kraftfutter an der Station verdrängt etwa ein halbes kg TM am Trog (Gruber Tabelle 2026: Gesamtaufnahme +0,65 kg zu Beginn, +0,4 kg gegen Ende der Laktation)
+ */
+export const STATION_INTAKE_GAIN = 0.5;
+/** Kleinere Anteile an der TM (Mineralfutter, Konservierer) bleiben, wie sie sind */
+const FIXED_SHARE = 0.01;
+/** So viel Milch darf „gesünder“ kosten */
+export const HEALTHY_MILK_LOSS = 0.01;
+/** Abstand zu den Richtwerten, damit gerundete Mengen sie nicht reißen */
+const MARGIN = 0.002;
+
+/**
+ * @typedef {Object} PlanPosition Futter der Ration in kg TM je Tier und Tag
+ * @property {string} id Futtermittel @property {string} name
+ * @property {'mix'|'station'} place am Trog oder als Zufütterung
+ * @property {number} dmKg @property {number|null} eurPerKg je kg TM
+ * @property {boolean} [fixed] nicht änderbar, z. B. Kategorien
+ * @property {NutritionPart[]} parts Futter mit Nährstoffen; mehrere bei einem Mischlager
+ */
+/**
+ * @typedef {{type:'step'|'limit'|'maker', name:string, kind:'low'|'high'}|{type:'guide', key:string, kind:'low'|'high'}} Binding was einen besseren Vorschlag aufhält
+ * @typedef {{status:'ok', amounts:Record<string, number>, binding:Binding[], stationChanged:boolean}
+ *   |{status:'nutrients', names:string[]}|{status:'price', names:string[]}|{status:'milkPrice'}|{status:'healthy'}|{status:'none'}} Plan
+ */
+
+/** Zeile „Σ aᵢ·xᵢ + m·Milch ≤ b“ mit Verweis, wofür sie steht @typedef {{x:number[], m?:number, b:number, eq?:boolean, slack?:number, max?:number, scale?:number, about?:Binding}} Row */
+
+/**
+ * @param {{positions:PlanPosition[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null, goal:PlanGoal, step:number,
+ *   limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} input step: größte Änderung je Futtermittel, 0,1 = 10 %
+ * @returns {Plan}
+ */
+export function planRation({ positions, pasture, cow, milkCt, goal, step, limits = {}, feeds }) {
+  const pastureParts = pasture && pasture.dmKg > 0 ? [pasture] : [];
+  const all = [...positions.flatMap((p) => p.parts), ...pastureParts];
+  const now = rationNutrition(all, { cow, lactating: true });
+  if (!now) return { status: 'none' };
+  if (!now.milk) return { status: 'nutrients', names: [...new Set(now.unknown.map((u) => u.name))] };
+  const total = now.dmKg;
+  const isFixed = (/** @type {PlanPosition} */ p) => !!p.fixed || p.dmKg < total * FIXED_SHARE;
+  const costly = goal === 'iofc' || goal === 'both';
+  if (costly) {
+    const names = positions.filter((p) => p.eurPerKg === null && !isFixed(p)).map((p) => p.name);
+    if (names.length) return { status: 'price', names: [...new Set(names)] };
+    if (milkCt === null) return { status: 'milkPrice' };
+  }
+  const violated = new Set(rationHints(now).map((h) => `${h.key}:${h.kind}`));
+  if (goal === 'healthy' && !violated.size) return { status: 'healthy' };
+
+  const station0 = positions.reduce((s, p) => s + (p.place === 'station' ? p.dmKg : 0), 0);
+  const range = positions.filter((p) => p.place === 'station' && !isFixed(p)).reduce((s, p) => s + p.dmKg * step, 0);
+  const levels = range > 0 ? [0, -1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1].map((f) => station0 + f * range) : [station0];
+  const milkValue = (milkCt ?? 0) / 100;
+  const cost = positions.map((p) => p.eurPerKg ?? 0);
+  const costNow = positions.reduce((s, p, i) => s + p.dmKg * cost[i], 0);
+  const iofcNow = now.milk.kg * milkValue - costNow;
+
+  /** @type {{score:number, x:number[], rows:Row[], m:number, station:number}|null} */
+  let best = null;
+  // Zuerst müssen die eigenen Grenzen eingehalten oder so weit wie möglich angesteuert werden; geht das nicht auf, darf nur nichts schlechter werden
+  for (const strict of [true, false]) {
+    for (const station of levels) {
+      const intake = total + STATION_INTAKE_GAIN * (station - station0);
+      for (const lowFibre of [false, true]) {
+        const rows = constraints(intake, station, lowFibre, strict);
+        const slackCount = rows.filter((r) => r.slack !== undefined).length;
+        const n = positions.length;
+        const size = n + 1 + slackCount;
+        const line = (/** @type {Row} */ r) => { const a = new Array(size).fill(0); r.x.forEach((v, i) => { a[i] = v; }); a[n] = r.m ?? 0; if (r.slack !== undefined) a[n + 1 + r.slack] = -1; return { a, b: r.b, eq: r.eq }; };
+        const base = rows.map(line);
+        for (const r of rows) if (r.slack !== undefined) { const a = new Array(size).fill(0); a[n + 1 + r.slack] = 1; base.push({ a, b: r.max ?? 0, eq: undefined }); }
+        // Gewicht je Überschreitung, bezogen auf den Richtwert
+        const weights = new Array(size).fill(0);
+        for (const r of rows) if (r.slack !== undefined && r.about?.type === 'guide' && violated.has(`${r.about.key}:${r.about.kind}`)) weights[n + 1 + r.slack] = 1 / Math.max(1e-6, Number(r.scale) * intake);
+        const iofc = [...cost.map((c) => -c), milkValue, ...new Array(slackCount).fill(0)];
+        const milk = [...cost.map((c) => -c * 1e-3), 1, ...new Array(slackCount).fill(0)];
+        const violationNow = rows.reduce((s, r) => s + (r.slack === undefined ? 0 : weights[n + 1 + r.slack] * Number(r.max)), 0);
+        const less = weights.map((w) => -w);
+        let solution = null;
+        let score = -Infinity;
+        if (goal === 'milk') { solution = maximize(milk, base); score = solution?.value ?? score; }
+        if (goal === 'iofc' || (goal === 'both' && !violated.size)) { solution = maximize(iofc, base); score = solution?.value ?? score; }
+        if (goal === 'healthy') {
+          const keep = new Array(size).fill(0); keep[n] = -1;
+          const second = milkCt !== null && positions.every((p) => p.eurPerKg !== null || isFixed(p)) ? iofc : milk;
+          solution = maximize(less.map((w, j) => w * 1000 + second[j]), [...base, { a: keep, b: -now.milk.kg * (1 - HEALTHY_MILK_LOSS) }]);
+          score = solution?.value ?? score;
+        }
+        if (goal === 'both' && violated.size) {
+          // Halber Weg zum gesündesten Vorschlag, der nichts kostet, dann der beste IOFC
+          const earn = { a: iofc.map((v) => -v), b: -iofcNow };
+          const healthiest = maximize(less, [...base, earn]);
+          if (healthiest) {
+            solution = maximize(iofc, [...base, earn, { a: weights, b: (violationNow - healthiest.value) / 2 + 1e-9 }]);
+            // Vorschläge verschiedener Kraftfutterstufen vergleichen: ein Zehntel eines Richtwerts zählt so viel wie 10 ct
+            if (solution) score = solution.value - weights.reduce((s, w, j) => s + w * (solution?.x[j] ?? 0), 0);
+          }
+        }
+        if (solution && score > (best?.score ?? -Infinity) + 1e-9) best = { score, x: solution.x.slice(0, n), rows, m: solution.x[n], station };
+      }
+    }
+    if (best) break;
+  }
+  if (!best) return { status: 'none' };
+  const { x, rows, m, station } = best;
+  /** @type {Binding[]} */
+  const binding = [];
+  for (const r of rows) {
+    if (!r.about || r.eq || r.slack !== undefined && Number(r.max) > 0) continue;
+    if (Math.abs(r.x.reduce((s, v, i) => s + v * x[i], 0) + (r.m ?? 0) * m - r.b) < 1e-6 * Math.max(1, Math.abs(r.b)) && !binding.some((b) => JSON.stringify(b) === JSON.stringify(r.about))) binding.push(r.about);
+  }
+  return { status: 'ok', amounts: Object.fromEntries(positions.map((p, i) => [`${p.place}:${p.id}`, x[i]])), binding, stationChanged: Math.abs(station - station0) > 1e-6 };
+
+  /** @param {number} intake @param {number} station @param {boolean} lowFibre @param {boolean} strict @returns {Row[]} */
+  function constraints(intake, station, lowFibre, strict) {
+    const current = /** @type {NonNullable<typeof now>} */ (now);
+    const milkNow = /** @type {{kg:number}} */ (current.milk).kg;
+    const fan = Math.max(1, intakeLevel(intake, cow.bodyMassKg));
+    /** @type {Row[]} */
+    const rows = [];
+    let slack = 0;
+    const unit = (/** @type {number} */ i, sign = 1) => positions.map((_, j) => (i === j ? sign : 0));
+    const at = new Map(all.map((p) => [p, p.nutrients ? valuesAtIntake(p.nutrients, fan) : {}]));
+    /** Wert je kg TM je Position; Futter ohne Angabe zählt wie das Mittel der Ration, wie dort. @param {(p:NutritionPart) => number|undefined} of @param {number} mean */
+    const perPosition = (of, mean) => positions.map((p) => p.parts.reduce((s, q) => s + (of(q) ?? mean) * q.dmKg, 0) / p.dmKg);
+    const fromPasture = (/** @type {(p:NutritionPart) => number|undefined} */ of, /** @type {number} */ mean) => pastureParts.reduce((s, q) => s + (of(q) ?? mean) * q.dmKg, 0);
+    // Mengen: Trog und Station
+    rows.push({ x: positions.map((p) => (p.place === 'station' ? 1 : 0)), b: station, eq: true });
+    rows.push({ x: positions.map((p) => (p.place === 'mix' ? 1 : 0)), b: intake - station - pastureParts.reduce((s, q) => s + q.dmKg, 0), eq: true });
+    positions.forEach((p, i) => {
+      const s = isFixed(p) ? 0 : step;
+      if (s === 0) { rows.push({ x: unit(i), b: p.dmKg, eq: true }); return; }
+      rows.push({ x: unit(i), b: p.dmKg * (1 + s), about: { type: 'step', name: p.name, kind: 'high' } });
+      rows.push({ x: unit(i, -1), b: -p.dmKg * (1 - s), about: { type: 'step', name: p.name, kind: 'low' } });
+    });
+    // Eigene Grenzen und Höchstanteil des Herstellers, je Futtermittel über alle Positionen
+    const bound = (/** @type {string} */ feedId, /** @type {'fm'|'dm'|'percent'} */ kindOf, /** @type {number} */ limit, /** @type {'low'|'high'} */ kind, /** @type {Binding} */ about) => {
+      const share = positions.map((p) => p.parts.reduce((s, q) => s + (q.key === feedId ? q.dmKg : 0), 0) / p.dmKg);
+      const amount = positions.reduce((s, p, i) => s + p.dmKg * share[i], 0);
+      const ts = feeds[feedId]?.dmFraction;
+      if (!(amount > 0) || (kindOf === 'fm' && !(ts > 0))) return;
+      const target = kindOf === 'percent' ? (limit / 100) * intake : kindOf === 'fm' ? limit * ts : limit;
+      const outside = kind === 'high' ? amount > target : amount < target;
+      // Schon außerhalb: so weit zurück, wie die Schrittweite erlaubt
+      const b = !outside ? target : kind === 'high' ? (strict ? Math.max(target, amount * (1 - step)) : amount) : strict ? Math.min(target, amount * (1 + step)) : amount;
+      rows.push({ x: share.map((v) => (kind === 'high' ? v : -v)), b: kind === 'high' ? b : -b, about });
+    };
+    for (const [feedId, l] of Object.entries(limits)) {
+      const name = feeds[feedId]?.name ?? '';
+      if (l.max !== undefined) bound(feedId, l.unit, l.max, 'high', { type: 'limit', name, kind: 'high' });
+      if (l.min !== undefined) bound(feedId, l.unit, l.min, 'low', { type: 'limit', name, kind: 'low' });
+    }
+    for (const q of all) {
+      const max = q.nutrients?.own?.analysis.maxPercent;
+      if (max !== undefined) bound(q.key, 'percent', max, 'high', { type: 'maker', name: q.name, kind: 'high' });
+    }
+    // Milch aus Energie und Eiweiß
+    const need = cowRequirement(cow, intake);
+    for (const [key, base, perKg] of /** @type {['me'|'sidP', number, number][]} */ ([['me', need.me, need.mePerKgMilk], ['sidP', need.sidP, need.sidPPerKgMilk]])) {
+      const of = (/** @type {NutritionPart} */ p) => /** @type {any} */ (at.get(p))[key];
+      const mean = Number(current.perKg[key]);
+      rows.push({ x: perPosition(of, mean).map((v) => -v), m: perKg, b: fromPasture(of, mean) - base });
+    }
+    // Richtwerte: eingehaltene bleiben eingehalten, verletzte werden nicht schlechter
+    /** @param {string} key @param {'low'|'high'} kind @param {(p:NutritionPart) => number|undefined} of @param {number|undefined} mean Mittel der Ration jetzt @param {number} limit je kg TM @param {number} [scale] @param {number} [perMilk] zusätzlicher Bedarf je kg Milch */
+    const guide = (key, kind, of, mean, limit, scale = Math.abs(limit), perMilk = 0) => {
+      if (mean === undefined) return;
+      const sign = kind === 'high' ? 1 : -1;
+      const wanted = limit - sign * MARGIN * scale;
+      const beyond = (/** @type {number} */ x) => Math.max(0, sign * (mean - x) + (perMilk * milkNow) / total);
+      // Spielraum nur, wo die Ration jetzt schon daneben liegt; die strengere Hälfte der Faserregel gilt dagegen ganz
+      const allowed = beyond(limit) <= 1e-9 || violated.has(`${key}:${kind}`) || TRACE_KEYS.includes(/** @type {any} */ (key));
+      rows.push({ x: perPosition(of, mean).map((v) => sign * v), m: perMilk, b: sign * wanted * intake - sign * fromPasture(of, mean), slack: slack++, max: allowed ? beyond(wanted) * Math.max(intake, total) : 0, scale, about: { type: 'guide', key, kind } });
+    };
+    const g = RATION_GUIDE;
+    const v = current.perKg;
+    const value = (/** @type {string} */ key) => (/** @type {NutritionPart} */ p) => /** @type {any} */ (p.nutrients?.values)?.[key];
+    const starch = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.starch === undefined || n.sugar === undefined ? undefined : n.starch + n.sugar - (n.resistantStarch ?? 0); };
+    const fibre = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.andfom === undefined ? undefined : n.passageRate !== undefined && n.passageRate < 3.2 ? n.andfom : 0; };
+    guide('fibre', 'low', fibre, v.fibreFeedNdf, lowFibre ? g.fibreMinLowStarch : g.fibreMin);
+    guide('starch', 'high', starch, v.rumenStarchSugar, lowFibre ? g.starchSugarLow : g.starchSugarMax);
+    guide('sugar', 'high', value('sugar'), v.sugar, g.sugarMax);
+    guide('fat', 'high', value('fat'), v.fat, g.fatMax);
+    const rmd = (/** @type {NutritionPart} */ p) => /** @type {any} */ (at.get(p)).rmd;
+    guide('rmd', 'high', rmd, v.rmd, g.rmdMax);
+    if (current.rmdMin !== undefined) guide('rmd', 'low', rmd, v.rmd, current.rmdMin, g.rmdMax);
+    for (const key of /** @type {import('./rationnutrients.js').MineralKey[]} */ (Object.keys(MINERAL_NEED))) {
+      if (!current.missing[key]) guide(key, 'low', value(key), v[key], MINERAL_NEED[key][0] * 0.98, MINERAL_NEED[key][0], MINERAL_NEED[key][1] * 0.98);
+    }
+    // Gesetzliche Höchstgehalte: nur Zusätze und Laborwerte, wie bei der Prüfung der Ration
+    for (const key of TRACE_KEYS) {
+      const of = (/** @type {NutritionPart} */ p) => { const own = p.nutrients?.own?.analysis; return (own?.source === 'label' ? own.additives?.[key] : own?.source === 'lab' ? own.values[key] : 0) ?? 0; };
+      guide(key, 'high', of, all.reduce((s, p) => s + of(p) * p.dmKg, 0) / total, LEGAL_TRACE_MAX[key] / 0.88);
+    }
+    return rows;
+  }
+}
+
+/** Praktisch runden: große Mengen auf ganze kg, kleine auf 10 g @param {number} x */
+const rounded = (x) => { const f = x >= 100 ? 1 : x >= 10 ? 10 : 100; return Math.round(x * f) / f; };
+
+/**
+ * Vorschlag in die Ration eintragen: Mengen wie eingegeben umgerechnet und gerundet, feste Teilmengen der Beladung im gleichen Verhältnis.
+ * @param {any} ration @param {PlanPosition[]} positions @param {Record<string, number>} amounts aus `planRation` @param {Record<string, any>} feeds
+ */
+export function applyPlan(ration, positions, amounts, feeds) {
+  const change = new Map(positions.map((p) => { const key = `${p.place}:${p.id}`; return [key, { factor: amounts[key] / p.dmKg, dmKg: amounts[key] }]; }));
+  const changed = (/** @type {string} */ key) => { const c = change.get(key); return c && Math.abs(c.factor - 1) > 1e-4 ? c : undefined; };
+  /** @type {Map<string, number>} */
+  const ratio = new Map();
+  const items = ration.items.map((/** @type {any} */ i) => {
+    const c = i.kind === 'feed' && i.amount.per !== 'mix1000' ? changed(`mix:${i.feedId}`) : undefined;
+    if (!c) return i;
+    const value = rounded(i.amount.value * c.factor);
+    ratio.set(i.id, value / i.amount.value);
+    return { ...i, amount: { ...i.amount, value } };
+  });
+  const own = rationSupplements(ration).filter((s) => s.groupId === ration.groupId);
+  const supplements = rationSupplements(ration).map((s) => {
+    const c = s.groupId === ration.groupId ? changed(`station:${s.feedId}`) : undefined;
+    if (!c) return s;
+    // Einziger Eintrag des Futtermittels: Menge direkt setzen, weil statt der geplanten die gemessene gelten kann
+    const single = own.filter((x) => x.feedId === s.feedId).length === 1;
+    return { ...s, amount: single ? { value: rounded(c.dmKg / feeds[s.feedId].dmFraction), basis: 'fm', per: 'animal' } : { ...s.amount, value: rounded(s.amount.value * c.factor) } };
+  });
+  return { ...ration, items, ...(ration.supplements ? { supplements } : {}), sequence: { ...ration.sequence, steps: shrinkSteps(ration.sequence.steps, ratio, Infinity) } };
+}
+
+/** Wie weit die Ration neben jedem verletzten Richtwert liegt, bezogen auf den Richtwert @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {Record<string, number>} „key:kind“ → Abstand */
+export function guideDistances(r) {
+  const g = RATION_GUIDE;
+  const v = r.perKg;
+  const need = (/** @type {import('./rationnutrients.js').MineralKey} */ key) => MINERAL_NEED[key][0] + (MINERAL_NEED[key][1] * (r.milk?.kg ?? 0)) / r.dmKg;
+  return Object.fromEntries(rationHints(r).map(({ key, kind }) => [`${key}:${kind}`, distance(key, kind)]));
+  /** @param {string} key @param {string} kind */
+  function distance(key, kind) {
+    if (key === 'fibre') return 1 - Number(v.fibreFeedNdf) / ((v.rumenStarchSugar ?? Infinity) <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin);
+    if (key === 'starch') return Number(v.rumenStarchSugar) / g.starchSugarMax - 1;
+    if (key === 'rmd') return (kind === 'high' ? Number(v.rmd) - g.rmdMax : Number(r.rmdMin) - Number(v.rmd)) / g.rmdMax;
+    if (key === 'sugar' || key === 'fat') return Number(v[key]) / (key === 'sugar' ? g.sugarMax : g.fatMax) - 1;
+    return 1 - Number(v[key]) / need(/** @type {any} */ (key));
+  }
+}
+
+/** Summe der Abstände @param {NonNullable<ReturnType<typeof rationNutrition>>} r */
+export const guideDistance = (r) => Object.values(guideDistances(r)).reduce((s, x) => s + x, 0);
+
+/** Bringt der Vorschlag beim gewählten Ziel wirklich etwas? @param {ReturnType<typeof import('./rationcompare.js').compareRations>} d @param {PlanGoal} goal @param {{now:number, before:number}} violation `guideDistance` beider Rationen */
+export function planHelps(d, goal, violation) {
+  if (d.same || d.worse.length) return false;
+  const healthier = violation.now < violation.before - 0.005;
+  const richer = (d.iofcEur ?? -1) >= 0.01;
+  return goal === 'milk' ? (d.milkKg ?? 0) >= 0.05 : goal === 'iofc' ? richer : goal === 'healthy' ? healthier : (d.iofcEur ?? -1) >= -0.005 && (healthier || (richer && violation.before === 0));
+}

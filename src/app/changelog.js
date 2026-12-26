@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.143.0', date: '2026-12-26', items: [
+    'Vorschlag für die Ration: Wähle „Günstiger“, „Mehr Milch“, „Gesünder“ oder „Günstiger und gesünder“. Die App ändert die Mengen in kleinen Schritten, hält deine Mindest- und Höchstmengen ein und zeigt vorher, was sich ändert.',
+  ] },
   { version: '0.142.0', date: '2026-12-26', items: [
     'Ration vergleichen: Änderst du eine Menge, zeigt die App sofort, was sich bei Milch, Futterkosten, IOFC, Nährstoffen und Richtwerten ändert. Du kannst auch mit einer anderen Ration der Gruppe vergleichen.',
   ] },

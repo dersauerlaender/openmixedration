@@ -1,0 +1,88 @@
+// Rationsvorschläge: rechnen, Ziel und Schrittweite wechseln, in das offene Rationsformular übernehmen.
+
+import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition } from '../core/index.js';
+import { currentNutrientsOf, nutrientsOf } from './nutrient-actions.js';
+import { herdData, milkPriceNow, rationParts, resultOf } from './ration-assess.js';
+import { goBack, openView, openViews, state, update } from './runtime.js';
+
+/** @typedef {import('../core/rationplan.js').PlanGoal} PlanGoal */
+/** @typedef {import('../core/rationplan.js').PlanPosition} PlanPosition */
+
+/** Futter der Ration als änderbare Positionen, gleiche Futtermittel zusammen @param {any} draft @param {NonNullable<ReturnType<typeof rationParts>>} r @returns {PlanPosition[]} */
+function positionsOf(draft, r) {
+  // „je 1000 kg Mischung“ folgt der übrigen Mischung und wird nicht eigens geändert
+  const relative = new Set(draft.items.filter((/** @type {any} */ i) => i.amount?.per === 'mix1000').map((/** @type {any} */ i) => i.feedId));
+  /** @type {Map<string, PlanPosition>} */
+  const out = new Map();
+  for (const place of /** @type {const} */ (['mix', 'station'])) for (const row of place === 'mix' ? r.overview.rows : r.overview.supplements) {
+    if (!(row.dmKg > 0)) continue;
+    const id = row.feedId ?? row.key;
+    const parts = nutritionParts(/** @type {any} */ ({ rows: [row], supplements: [] }), r.feeds, currentNutrientsOf);
+    const have = out.get(`${place}:${id}`);
+    if (have) {
+      have.eurPerKg = have.eurPerKg === null || row.eur === null ? null : (have.eurPerKg * have.dmKg + row.eur) / (have.dmKg + row.dmKg);
+      have.dmKg += row.dmKg;
+      for (const p of parts) { const same = have.parts.find((q) => q.key === p.key); if (same) same.dmKg += p.dmKg; else have.parts.push(p); }
+      continue;
+    }
+    out.set(`${place}:${id}`, { id, name: (row.feedId ? r.feeds[row.feedId]?.name : state.master.feedCategory[row.categoryId ?? '']?.name) ?? '?', place, dmKg: row.dmKg, eurPerKg: row.eur === null ? null : row.eur / row.dmKg, fixed: !row.feedId || relative.has(row.feedId), parts });
+  }
+  return [...out.values()];
+}
+
+/** @param {any} draft @param {PlanGoal} goal @param {number} step @returns {{plan:import('./plan-view.js').PlanView, next?:any}} */
+function compute(draft, goal, step) {
+  const r = rationParts(draft);
+  const none = { plan: /** @type {const} */ ({ status: 'none', goal, step, binding: [] }) };
+  if (!r) return none;
+  const { cow } = herdData(r.group);
+  const positions = positionsOf(draft, r);
+  const pastureDmKg = pastureOf(draft, draft.groupId);
+  const result = planRation({ positions, ...(pastureDmKg > 0 ? { pasture: { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } } : {}),
+    cow, milkCt: milkPriceNow().ctPerKg, goal, step, limits: r.group.feedLimits, feeds: r.feeds });
+  if (result.status === 'none') return none;
+  if (result.status !== 'ok') return { plan: { ...result, goal, step } };
+  // Eintragen und mit derselben Rechnung wie im Formular prüfen: gezeigt wird, was nach dem Runden herauskommt
+  const next = applyPlan(draft, positions, result.amounts, r.feeds);
+  const after = rationParts(next);
+  const now = resultOf(after, cow), before = resultOf(r, cow);
+  const distances = (/** @type {typeof after} */ x) => { const n = x && rationNutrition(x.parts, { cow, lactating: true }); return n ? guideDistances(n) : {}; };
+  const sum = (/** @type {Record<string, number>} */ d) => Object.values(d).reduce((s, x) => s + x, 0);
+  const far = distances(r), near = distances(after);
+  const diff = now && before && compareRations(now, before);
+  if (!diff || !planHelps(diff, goal, { now: sum(near), before: sum(far) })) return { plan: { ...none.plan, binding: result.binding } };
+  return { plan: { status: 'ok', goal, step, binding: result.binding, stationChanged: result.stationChanged,
+    closer: Object.keys(near).filter((k) => far[k] > near[k] + 0.005), compare: { now, before, diff } }, next };
+}
+
+/** @param {string} goal */
+export function openPlan(goal) {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'ration' || !PLAN_GOALS.includes(/** @type {any} */ (goal))) return;
+  const step = 0.1;
+  update(() => openView({ kind: 'ration-plan', ...compute(v.draft, /** @type {PlanGoal} */ (goal), step) }));
+}
+
+/** @param {{goal?:string, step?:number}} change */
+export const setPlan = (change) => update(() => {
+  const v = /** @type {any} */ (state.view);
+  const form = /** @type {any} */ (openViews().at(-2));
+  if (v?.kind !== 'ration-plan' || form?.kind !== 'ration') return;
+  Object.assign(v, { next: undefined }, compute(form.draft, /** @type {PlanGoal} */ (change.goal ?? v.plan.goal), change.step ?? v.plan.step));
+});
+
+/** Angaben für die Seite @param {any} _v */
+export function planInfo(_v) {
+  const form = /** @type {any} */ (openViews().at(-2));
+  const price = milkPriceNow();
+  return { rationName: form?.draft?.name ?? '', milkCt: price.ctPerKg, provisional: price.provisional, milkFactor: form?.draft ? herdData(state.master.feedGroup[form.draft.groupId]).milkFactor : 1 };
+}
+
+export function applyOpenPlan() {
+  const v = /** @type {any} */ (state.view);
+  const form = /** @type {any} */ (openViews().at(-2));
+  if (v?.kind !== 'ration-plan' || !v.next || form?.kind !== 'ration') return;
+  form.draft = v.next;
+  state.message = 'Vorschlag eingetragen, aber noch nicht gespeichert. Prüfe die Mengen und tippe auf „Speichern“. Soll die alte Ration bleiben, kopiere sie vorher.';
+  goBack();
+}

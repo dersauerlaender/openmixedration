@@ -19,12 +19,12 @@ export function withDm(item, dmKg, limitFactor) {
 }
 
 /**
- * Feste Teilmengen und Bereiche (kg FM) kleiner gewordener Positionen mitverkleinern, sonst passen sie nicht mehr hinein.
- * @param {any[]} steps @param {Map<string, number>} ratio Menge neu ÷ alt je Position @returns {any[]}
+ * Feste Teilmengen und Bereiche (kg FM) kleiner gewordener Positionen mitverkleinern, sonst passen sie nicht mehr hinein. Größere bleiben, außer mit `cap` über 1.
+ * @param {any[]} steps @param {Map<string, number>} ratio Menge neu ÷ alt je Position @param {number} [cap] größter Faktor @returns {any[]}
  */
-export function shrinkSteps(steps, ratio) {
+export function shrinkSteps(steps, ratio, cap = 1) {
   return steps.map((s) => {
-    const k = s.kind === 'load' ? Math.min(1, ratio.get(s.itemId) ?? 1) : 1;
+    const k = s.kind === 'load' ? Math.min(cap, ratio.get(s.itemId) ?? 1) : 1;
     if (k === 1) return s;
     const q = s.quantity;
     if (q.type === 'range') return { ...s, quantity: { ...q, minFmKg: q.minFmKg * k, maxFmKg: q.maxFmKg * k } };

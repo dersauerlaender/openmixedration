@@ -1,0 +1,64 @@
+// Rationsvorschläge: Einstieg in der Ration und Seite mit dem Vorschlag. Nur Darstellung.
+
+import { PLAN_GOALS } from '../core/index.js';
+import { actionBar } from './form.js';
+import { esc } from './home.js';
+import { hintText, renderCompareBody } from './ration-compare.js';
+import { HINT_NAMES } from './ration-nutrition.js';
+
+/** @typedef {import('../core/rationplan.js').PlanGoal} PlanGoal */
+/** @typedef {import('../core/rationplan.js').Binding} Binding */
+/**
+ * @typedef {{status:'ok'|'none', goal:PlanGoal, step:number, binding:Binding[], compare?:{now:any, before:any, diff:any}, stationChanged?:boolean, closer?:string[]}
+ *   |{status:'nutrients'|'price', goal:PlanGoal, step:number, names:string[]}|{status:'milkPrice'|'healthy', goal:PlanGoal, step:number}} PlanView
+ */
+
+/** @type {Record<PlanGoal, {name:string, text:string}>} */
+export const GOALS = {
+  iofc: { name: 'Günstiger', text: 'Höchster IOFC: Mehr Milch zählt mehr als niedrige Futterkosten, wenn unter dem Strich mehr übrig bleibt.' },
+  milk: { name: 'Mehr Milch', text: 'Möglichst viel Milch aus dem Futter, ohne Rücksicht auf die Kosten.' },
+  healthy: { name: 'Gesünder', text: 'Bringt Werte näher an die Richtwerte, die jetzt daneben liegen. Die Milch darf dabei höchstens 1 % sinken.' },
+  both: { name: 'Günstiger und gesünder', text: 'Näher an die Richtwerte, ohne dass der IOFC sinkt.' },
+};
+export const PLAN_STEPS = [0.05, 0.1, 0.2, 0.5];
+const TRACE = /** @type {Record<string, string>} */ ({ cu: 'Kupfer', zn: 'Zink', mn: 'Mangan', se: 'Selen' });
+
+/** Abschnitt in der Ration */
+export const renderPlanEntry = () => `<h3>Vorschlag für die Mengen</h3>
+    <div class="plan-goals">${PLAN_GOALS.map((g) => `<button class="secondary" data-action="plan-open" data-value="${g}">${GOALS[g].name}</button>`).join('')}</div>
+    <p class="muted small help-text">Die App ändert nur die Mengen der Futtermittel, die schon in der Ration sind, in kleinen Schritten und innerhalb deiner Mindest- und Höchstmengen. Du siehst zuerst, was sich ändert. Gespeichert wird nichts von selbst.</p>`;
+
+/** Was einen weitergehenden Vorschlag aufhält @param {Binding[]} binding @param {number} step */
+function reasons(binding, step) {
+  const percent = `${Math.round(step * 100)}\u00a0%`;
+  return binding.map((b) => {
+    if (b.type === 'step') return `${esc(b.name)} ist schon ${percent} ${b.kind === 'high' ? 'mehr' : 'weniger'}`;
+    if (b.type === 'limit') return `deine ${b.kind === 'high' ? 'Höchstmenge' : 'Mindestmenge'} bei ${esc(b.name)}`;
+    if (b.type === 'maker') return `Höchstanteil laut Hersteller bei ${esc(b.name)}`;
+    return TRACE[b.key] ? `gesetzlicher Höchstgehalt bei ${TRACE[b.key]}` : `Richtwert für ${HINT_NAMES[b.key] ?? b.key}`;
+  });
+}
+
+/**
+ * @param {PlanView} plan
+ * @param {{rationName:string, milkCt:number|null, provisional:boolean, milkFactor:number}} info
+ */
+export function renderPlan(plan, info) {
+  const goal = GOALS[plan.goal];
+  const head = `<div class="plan-goals">${PLAN_GOALS.map((g) => `<button class="secondary${g === plan.goal ? ' on' : ''}" data-action="plan-goal" data-value="${g}" aria-pressed="${g === plan.goal}">${GOALS[g].name}</button>`).join('')}</div>
+      <p class="muted small">${goal.text}</p>
+      <div class="form"><label class="input"><span class="label">Größte Änderung je Futtermittel</span><select data-plan-step>${PLAN_STEPS.map((s) => `<option value="${s}" ${s === plan.step ? 'selected' : ''}>${Math.round(s * 100)} %</option>`).join('')}</select></label></div>`;
+  const page = (/** @type {string} */ body, ok = false) => `<section class="card"><h2>${esc(info.rationName || 'Ration')}</h2>${head}${body}
+      ${ok ? actionBar({ ok: 'Übernehmen', okAction: 'plan-apply', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}</section>`;
+  if (plan.status === 'nutrients') return page(`<p class="message small">Für ${plan.names.map(esc).join(', ')} fehlen Nährstoffe. Ohne sie lässt sich nichts vorschlagen.</p><button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`);
+  if (plan.status === 'price') return page(`<p class="message small">Für ${plan.names.map(esc).join(', ')} fehlt der Preis. Trage ihn bei der Charge im Lager ein, bei eigenem Futter zum Beispiel die Herstellungskosten.</p>`);
+  if (plan.status === 'milkPrice') return page('<p class="message small">Es fehlt der Milchpreis (unter „Milch eintragen“).</p>');
+  if (plan.status === 'healthy') return page('<p class="message ok small">Alle Richtwerte sind eingehalten. Hier gibt es nichts zu verbessern.</p>');
+  const why = reasons(plan.binding, plan.step);
+  const more = why.length ? `<p class="small"><strong>Weiter geht es nicht wegen:</strong></p><ul class="small plan-why">${why.map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
+  if (plan.status === 'none' || !plan.compare) return page(`<p class="message small">Mit diesen Futtermitteln und Grenzen findet die App nichts Besseres.</p>${more}`);
+  const closer = plan.closer?.length ? `<p class="small"><strong>Näher am Richtwert, aber noch außerhalb:</strong> ${plan.closer.map(hintText).join(', ')}</p>` : '';
+  return page(`<h3>Veränderung</h3>${renderCompareBody(plan.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, words: ['jetzt', 'neu'] })}${closer}${more}
+      ${plan.stationChanged ? '<p class="muted small">Kraftfutter außerhalb des Trogs: Die Menge ist der Durchschnitt der Gruppe. Am Roboter musst du die Zuteilung selbst anpassen. Gerechnet ist, dass 1 kg TM mehr Kraftfutter etwa 0,5 kg TM am Trog verdrängt.</p>' : ''}
+      <p class="muted small help-text">Der Vorschlag ist eine Rechnung, keine Beratung. Er ist so gut wie die Futterwerte: Lass Silagen untersuchen und miss den TS-Gehalt. Stelle langsam um und beobachte Fressen, Kot, Wiederkauen und Milchinhaltsstoffe.</p>`, true);
+}
