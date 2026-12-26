@@ -162,6 +162,8 @@ test('Anzeige: Schätzung und gemolkene Milch, Annahmen genannt, Namen maskiert,
   assert.match(renderRationNutrition(rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }), { ...info, eaten: { dmKg: 22.4, days: 6 } }), /Zuletzt gefressen: <strong>22,4 kg TM<\/strong>[^<]*Mittel aus 6 Tagen[^<]*sind es 21,0 kg/);
   assert.match(renderRationNutrition(rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }), { ...info, recent: { kg: 30, days: 3, delivered: true } }), /Zuletzt abgeliefert/);
   assert.match(none, /noch keine Nährstoffe hinterlegt/);
+  const own = renderRationNutrition(rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }), { ...info, measured: [{ feedId: 'k', name: 'K <b>', fmKg: 4.83, plannedFmKg: 4.5, days: 7, canTake: true }] });
+  assert.match(own, /K &lt;b&gt;: gerechnet mit <strong>4,8 kg<\/strong>[^<]*In der Ration stehen 4,5 kg\. <button[^>]*data-value="4\.8"/);
   const missing = renderRationNutrition(rationNutrition([part('g', 10, gras), part('<i>', 5, undefined)], { cow, lactating: true }), info);
   assert.ok(missing.includes('&lt;i&gt;') && !missing.includes('Milch geschätzt'));
   assert.equal(renderRationNutrition(null, info), '');

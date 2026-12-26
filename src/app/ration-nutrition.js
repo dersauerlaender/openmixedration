@@ -13,7 +13,8 @@ const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxi
 
 /**
  * @param {Nutrition|null} r
- * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean, herd?:import('../core/rationnutrients.js').Herd}, eaten?:{dmKg:number, days:number}}} info
+ * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean, herd?:import('../core/rationnutrients.js').Herd}, eaten?:{dmKg:number, days:number},
+ *   planDmKg?:number, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt
  */
 export function renderRationNutrition(r, info) {
   if (!r) return '';
@@ -34,7 +35,8 @@ export function renderRationNutrition(r, info) {
   const cowText = info.lactating ? `${plain(cow.bodyMassKg)} kg je Kuh, Milch mit ${plain(cow.fatPercent)}\u00a0% Fett und ${plain(cow.proteinPercent)}\u00a0% Eiweiß${cow.recorded ? ' (zuletzt eingetragen unter „Milch“)' : ''}` : `${plain(cow.bodyMassKg)} kg je Tier`;
   const cowLine = info.lactating || info.bodyMassKnown
     ? `<p class="small">Gerechnet für ${cowText}${info.lactating && cow.assumed ? ' <strong>(mit Annahmen, weil Angaben bei der Gruppe fehlen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(info.groupId)}">${esc(info.groupName)} ändern</button></p>` : '';
-  const eaten = info.eaten ? `<p class="small">Zuletzt gefressen: <strong>${n(info.eaten.dmKg, 1)} kg TM</strong> je Tier und Tag (${info.eaten.days === 1 ? '1 Tag' : `Mittel aus ${info.eaten.days} Tagen`}, ohne Futterreste). In dieser Ration sind es ${n(r.dmKg, 1)} kg.</p>` : '';
+  const eaten = info.eaten ? `<p class="small">Zuletzt gefressen: <strong>${n(info.eaten.dmKg, 1)} kg TM</strong> je Tier und Tag (${info.eaten.days === 1 ? '1 Tag' : `Mittel aus ${info.eaten.days} Tagen`}, ohne Futterreste). In dieser Ration sind es ${n(info.planDmKg ?? r.dmKg, 1)} kg.</p>` : '';
+  const measured = (info.measured ?? []).filter((x) => Math.abs(x.fmKg - x.plannedFmKg) >= 0.05).map((x) => `<p class="small">${esc(x.name)}: gerechnet mit <strong>${n(x.fmKg, 1)} kg</strong> je Tier und Tag, so viel wurde zuletzt wirklich gefressen (${x.days === 1 ? '1 Tag' : `Mittel aus ${x.days} Tagen`}). In der Ration stehen ${n(x.plannedFmKg, 1)} kg.${x.canTake ? ` <button class="link" data-action="ration-take-measured" data-id="${esc(x.feedId)}" data-value="${Math.round(x.fmKg * 10) / 10}">${n(x.fmKg, 1)} kg übernehmen</button>` : ''}</p>`).join('');
   const hints = new Map((info.lactating ? rationHints(r) : []).map((h) => [h.key, h.kind]));
   const row = (/** @type {string} */ label, /** @type {number|undefined} */ x, /** @type {string} */ unit, /** @type {number} */ d, /** @type {string} */ key = '', /** @type {string} */ guide = '') => {
     const kind = hints.get(/** @type {any} */ (key));
@@ -57,10 +59,10 @@ export function renderRationNutrition(r, info) {
       ${row('Kalzium', v.ca, 'g', 1)}${row('Phosphor', v.p, 'g', 1)}${row('Magnesium', v.mg, 'g', 1)}${row('Natrium', v.na, 'g', 1)}${row('Kalium', v.k, 'g', 1)}${row('DCAB', v.dcab, 'meq', 0)}
     </tbody></table>`;
   return `<h3>Nährstoffe und Milch</h3>
-    ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${eaten}${cowLine}
+    ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}
     ${hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : ''}
     ${moreFields(`<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`, { title: 'Alle Nährstoffe der Ration', key: 'ration-nutrition' })}
-    <p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Weide zählt zur Futtermenge, hat aber noch keine Werte.</p>`;
+    <p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Gibt es für die Zufütterung Ist-Werte, zum Beispiel vom Roboter, zählen sie, bis du die Menge in der Ration änderst. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Bei der Weide gelten die Nährstoffe, die heute eingetragen sind.</p>`;
 }
 
 /** @type {Record<string, string>} */

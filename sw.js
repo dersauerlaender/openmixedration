@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.136.0';
+const VERSION = 'omr-shell-0.136.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '9df7a762e6d377d0',
-  'src/app/main.js': '5636be69016c1f9a',
+  'src/app/main.js': 'f8a7d05c0ea798de',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '82ceac4f2f037693',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '654560d3eb9f1541',
+  'src/app/version.js': '1cf00c27a2eb95dc',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'cc4e2990aecb346b',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '7156662705b94468',
+  'src/app/changelog.js': '44eb8126a21b4401',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -158,9 +158,9 @@ const HASHES = {
   'src/core/nutrients.js': '0e5e665070b693d1',
   'src/core/feedmix.js': 'c68cf6e9ea37c9df',
   'src/core/rationnutrients.js': 'ce97b1b906b8800d',
-  'src/app/ration-nutrition.js': '26f86d1a6fed8580',
+  'src/app/ration-nutrition.js': '8554efaeb113e13d',
   'src/core/feedcategories.js': '90540f6255f0d91a',
-  'src/core/intakemilk.js': '67b71f319d315a65',
+  'src/core/intakemilk.js': '449580ec60aba660',
   'src/app/intake-milk-view.js': '8ca233aa4e5e9385',
   'src/core/milkcontents.js': '0645e15357664b4a',
   'src/core/labreport.js': '32fc5d201998acc7',

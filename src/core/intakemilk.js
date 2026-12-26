@@ -8,8 +8,8 @@ import { animalTimelines, groupAnimalsOn } from './milk.js';
 import { ecmLookup, meanContents, milkContentsLookup } from './milkcontents.js';
 import { PASTURE_ID } from './nutrients.js';
 import { cowOf, meanHerd, milkedPerCowByDay, perMilkedCow, rationNutrition } from './rationnutrients.js';
-import { localDate } from './stock.js';
-import { supplementUse } from './supplements.js';
+import { localDate, voidedIds } from './stock.js';
+import { rationSupplements, supplementDmPerAnimal, supplementUse } from './supplements.js';
 import { feedingIntake } from './trough.js';
 import { fmToDm } from './units.js';
 import { feedingGroupShares } from './unloading.js';
@@ -98,6 +98,72 @@ export function recentIntakePerAnimal(events, groupId, options) {
   const list = Object.keys(intake).sort().reverse().map((d) => intake[d]).filter(usable).slice(0, 7);
   if (!list.length) return undefined;
   return { dmKg: list.reduce((s, x) => s + (x.parts.reduce((k, p) => k + p.dmKg, 0) + x.pastureDmKg) / x.animals, 0) / list.length, days: list.length };
+}
+
+/** Zufütterung eines Futtermittels für eine Gruppe laut Ration in kg TM je Tier und Tag @param {any} ration @param {string} groupId @param {string} feedId @param {Record<string, any>} feeds */
+function plannedDm(ration, groupId, feedId, feeds) {
+  let dm = 0;
+  for (const s of rationSupplements(ration)) if (s.groupId === groupId && s.feedId === feedId) { try { dm += supplementDmPerAnimal(s, feeds); } catch { return NaN; } }
+  return dm;
+}
+
+/**
+ * @typedef {{feedId:string, fmKg:number, plannedFmKg:number, days:number}} MeasuredSupplement kg FM je Tier und Tag, gemessen und laut Ration
+ */
+
+/**
+ * Tatsächlich gefressene Zufütterung (Roboter, Ist-Verbrauch) je Tier und Tag: Mittel der letzten bis zu 7 Tage mit Ist-Wert, höchstens 14 Tage alt. Der Roboter teilt nach Milch zu,
+ * die Menge in der Ration bleibt dabei stehen. Es zählen nur Tage nach der letzten Änderung der Menge in der Ration: Eine neue Planung wird nicht von alten Messwerten überstimmt.
+ * @param {OmrEvent[]} events @param {any} ration jetzt gültige Ration @param {string} groupId
+ * @param {{today:string, asOf:string, feeds:Record<string, any>}} options
+ * @returns {MeasuredSupplement[]}
+ */
+export function measuredSupplements(events, ration, groupId, { today, asOf, feeds }) {
+  const feedIds = new Set(rationSupplements(ration).filter((s) => s.groupId === groupId && feeds[s.feedId]?.dmFraction).map((s) => s.feedId));
+  if (!feedIds.size) return [];
+  const voided = voidedIds(events);
+  const history = events.filter((e) => e.type === 'masterdata.changed' && e.payload.entity === 'ration' && e.payload.entityId === ration.id && !voided.has(e.id))
+    .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
+  const timelines = animalTimelines(events);
+  const actual = supplementUse(events, { asOf }).supplements.filter((c) => c.source === 'actual' && c.groupId === groupId);
+  const from = shiftDate(today, -14);
+  /** @type {MeasuredSupplement[]} */
+  const out = [];
+  for (const feedId of feedIds) {
+    let before = 0;
+    let changedOn = '';
+    for (const e of history) for (const c of e.payload.changes) {
+      if (c.field !== 'supplements') continue;
+      const dm = plannedDm({ supplements: c.to }, groupId, feedId, feeds);
+      if (Math.abs(dm - before) > 1e-6) changedOn = localDate(Date.parse(e.occurredAt));
+      before = dm;
+    }
+    /** @type {Record<string, number>} */
+    const byDay = {};
+    for (const c of actual) {
+      const date = localDate(Date.parse(c.start));
+      const animals = groupAnimalsOn(events, groupId, date, timelines);
+      if (c.feedId === feedId && date >= from && date < today && date > changedOn && date >= (ration.validFrom ?? '') && animals > 0) byDay[date] = (byDay[date] ?? 0) + c.fmKg / animals;
+    }
+    const days = Object.keys(byDay).sort().slice(-7);
+    const planned = plannedDm(ration, groupId, feedId, feeds);
+    if (days.length && planned > 0) out.push({ feedId, fmKg: days.reduce((s, d) => s + byDay[d], 0) / days.length, plannedFmKg: planned / feeds[feedId].dmFraction, days: days.length });
+  }
+  return out;
+}
+
+/**
+ * Rationsübersicht mit der gemessenen statt der geplanten Zufütterung. Weicht der Entwurf bei einem Futtermittel von der gültigen Ration ab, gilt die Eingabe.
+ * @template {{supplements:{feedId?:string, dmKg:number}[]}} T
+ * @param {T} overview des Entwurfs @param {any} draft @param {any} active jetzt gültige Ration @param {MeasuredSupplement[]} measured @param {Record<string, any>} feeds
+ * @returns {{overview:T, used:MeasuredSupplement[]}}
+ */
+export function withMeasuredSupplements(overview, draft, active, measured, feeds) {
+  const of = (/** @type {any} */ r, /** @type {string} */ feedId) => plannedDm(r, draft.groupId, feedId, feeds);
+  const used = measured.filter((m) => of(draft, m.feedId) > 0 && Math.abs(of(draft, m.feedId) - of(active, m.feedId)) < 1e-6);
+  if (!used.length) return { overview, used };
+  const factor = new Map(used.map((m) => [m.feedId, m.fmKg / m.plannedFmKg]));
+  return { overview: { ...overview, supplements: overview.supplements.map((s) => ({ ...s, dmKg: s.dmKg * (factor.get(s.feedId ?? '') ?? 1) })) }, used };
 }
 
 /**

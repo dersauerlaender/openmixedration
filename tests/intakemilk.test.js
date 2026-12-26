@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderIntakeMilk } from '../src/app/intake-milk-view.js';
-import { analysesByFeed, analysisSeries, computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, milkFromIntake, PASTURE_ID, pastureNutrientsOn, rationNutrition, recentIntakePerAnimal } from '../src/core/index.js';
+import { analysesByFeed, analysisSeries, computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, measuredSupplements, milkFromIntake, PASTURE_ID, pastureNutrientsOn, rationNutrition, recentIntakePerAnimal, withMeasuredSupplements } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 let n = 0;
@@ -173,4 +173,32 @@ test('Weide: Nährstoffe nach Datum, die Schätzung rechnet mit den Werten des T
   assert.ok(kg[ymd(4)] > kg[ymd(5)] + 1, 'junges Gras gibt mehr Milch her');
   near(kg[ymd(3)], kg[ymd(4)]);
   assert.deepEqual(milk.nutrition.unknown, []);
+});
+
+test('Ration: Ist-Verbrauch der Zufütterung geht vor, bis die Menge in der Ration geändert wird', () => {
+  const sup = (/** @type {number} */ value) => [{ id: 's1', groupId: 'a', feedId: 'robo', mode: 'station', stationName: 'Melkroboter', amount: { value, basis: 'fm', per: 'animal' } }];
+  const change = (/** @type {string} */ when, /** @type {any} */ fields) => ev(EVENT_TYPES.masterDataChanged, when, { entity: 'ration', entityId: 'r', changes: Object.entries(fields).map(([field, to]) => ({ field, to })) });
+  const used = (/** @type {number} */ d, /** @type {number} */ fmKg) => ev(EVENT_TYPES.supplementConsumed, at(d, 23), { feedId: 'robo', from: ymd(d), to: ymd(d), fmKg });
+  const events = [...base, change('2026-10-01T08:00:00.000Z', { groupId: 'a', name: 'R', validFrom: '2026-10-01', items: [], supplements: sup(4) }), used(3, 200), used(4, 250), used(5, 270)];
+  const opts = { today: ymd(8), asOf: at(8, 12), feeds };
+  const ration = (/** @type {number} */ x, more = {}) => ({ id: 'r', groupId: 'a', validFrom: '2026-10-01', supplements: sup(x), ...more });
+  const m = measuredSupplements(events, ration(4), 'a', opts);
+  assert.deepEqual(m.map((x) => [x.feedId, x.days]), [['robo', 3]]);
+  near(m[0].fmKg, 4.8);
+  near(m[0].plannedFmKg, 4);
+  assert.deepEqual(measuredSupplements(events, ration(4), 'a', { ...opts, today: ymd(25) }), [], 'zu alt');
+  // Menge am 4. geändert: Nur der 5. zählt noch
+  const changed = [...events, change(at(4, 12), { supplements: sup(5) })];
+  near(measuredSupplements(changed, ration(5), 'a', opts)[0].fmKg, 5.4);
+  assert.deepEqual(measuredSupplements([...events, change(at(8, 9), { supplements: sup(3) })], ration(3), 'a', opts), [], 'neue Planung gilt, bis neue Messwerte da sind');
+  // Andere Änderung an der Zufütterung ohne neue Menge
+  assert.equal(measuredSupplements([...events, change(at(8, 9), { supplements: sup(4).map((s) => ({ ...s, storageId: 'x' })) })], ration(4), 'a', opts)[0].days, 3);
+
+  const overview = { supplements: [{ feedId: 'robo', dmKg: 3.2 }] };
+  const same = withMeasuredSupplements(overview, ration(4, { id: undefined }), ration(4), m, feeds);
+  near(same.overview.supplements[0].dmKg, 4.8 * 0.8);
+  assert.equal(same.used.length, 1);
+  assert.equal(overview.supplements[0].dmKg, 3.2, 'Vorlage bleibt unverändert');
+  const edited = withMeasuredSupplements(overview, ration(6), ration(4), m, feeds);
+  assert.deepEqual([edited.overview.supplements[0].dmKg, edited.used.length], [3.2, 0], 'im Formular geänderte Menge gilt');
 });

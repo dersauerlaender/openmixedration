@@ -191,7 +191,10 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Gewicht je Tier, Fett und Eiweiß stehen an der Gruppe. Eingetragene Milchinhaltsstoffe (`milk.analysed`, siehe „Milch und IOFC“) gehen vor: in der Ration das Mittel der letzten bis zu
   7 Tage mit Eintrag, höchstens 30 Tage alt; in der Auswertung je Tag der Eintrag des Tags, sonst der letzte davor, sonst der nächste danach, höchstens 30 Tage entfernt. Ohne Angabe: 700 kg, 4,0 % Fett, 3,4 % Eiweiß, als Annahme gekennzeichnet.
 - Futter ohne ME oder sidP wird genannt. Bis 5 % der TM zählt es wie das Mittel der übrigen, darüber gibt es keine Schätzung. Kategorien zählen als Mittel ihrer Futtermittel, Lager als
-  Mischung nach ihren Anteilen. Je Futtermittel gelten die Werte der Charge, die als Nächstes gefüttert wird. Weide zählt zur Futtermenge, hat aber noch keine Werte.
+  Mischung nach ihren Anteilen. Je Futtermittel gelten die Werte der Charge, die als Nächstes gefüttert wird. Bei der Weide gelten die Nährstoffe von heute (unten).
+- **Zufütterung mit Ist-Werten** (Stand 26.12.2026): Der Roboter teilt nach Milch zu, die Menge in der Ration bleibt stehen. Gibt es Ist-Verbrauch, rechnet die Ration mit dem Mittel der letzten bis zu
+  7 Tage (höchstens 14 Tage alt, je Tier der Gruppe) statt mit der geplanten Menge und nennt beide. Es zählen nur Tage nach der letzten Änderung dieser Menge; ändert man sie im Formular, gilt die Eingabe.
+  „Übernehmen“ setzt die gemessene Menge in die Ration. Die Auswertung rechnet je Tag ohnehin mit dem Ist-Verbrauch.
 - Zum Vergleich steht die gemolkene Milch je Kuh dabei (Mittel der letzten bis zu 7 Tage mit Eintrag, höchstens 14 Tage alt): aus der Roboter-Tabelle alles Gemolkene samt separierter
   Milch, geteilt durch die gemolkenen Kühe. Ohne Roboterwerte oder bei mehreren laktierenden Gruppen steht dort die Ablieferung, so benannt.
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;

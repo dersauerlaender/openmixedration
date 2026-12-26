@@ -83,7 +83,7 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderRationNutrition } from './ration-nutrition.js';
-import { cowOf, PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
+import { cowOf, PASTURE_ID, milkContentEntries, measuredSupplements, milkFromIntake, withMeasuredSupplements, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -569,6 +569,11 @@ function handle(el) {
       x.supplements = [...rationSupplements(x), { id: uuidv7(), groupId: d.groupId, feedId: '', mode: prev?.mode ?? 'station', stationName: prev?.stationName ?? '', storageId: '', amount: { value: NaN, basis: prev?.amount?.basis ?? 'fm', per: 'animal' } }];
       return d;
     });
+    case 'ration-take-measured': return editDraft((d) => {
+      const x = /** @type {any} */ (d);
+      x.supplements = rationSupplements(x).map((s) => (s.groupId === d.groupId && s.feedId === el.dataset.id ? { ...s, amount: { value: Number(el.dataset.value), basis: 'fm', per: 'animal' } } : s));
+      return d;
+    });
     case 'ration-remove-supplement': return editDraft((d) => { const x = /** @type {any} */ (d); x.supplements = rationSupplements(x).filter((_, i) => i !== Number(el.dataset.index)); return d; });
     case 'ration-add-pasture': return editDraft((d) => { const x = /** @type {any} */ (d); x.pasture = [...(x.pasture ?? []), { groupId: el.dataset.group ?? d.groupId, hoursPerDay: NaN, quality: 'medium', dmKgPerAnimal: NaN }]; x.pastureEffect ??= { mode: 'even', perKg: 1 }; return d; });
     case 'pasture-full': return openFullPasture();
@@ -991,12 +996,17 @@ function rationNutritionHtml(draft) {
   const group = /** @type {any} */ (state.master.feedGroup[draft.groupId]);
   if (!group || isBaleRation(draft)) return '';
   const feeds = masterForRations().feed;
-  const overview = rationOverview(draft, feeds, {});
-  if (!overview) return '';
+  const plan = rationOverview(draft, feeds, {});
+  if (!plan) return '';
   const today = todayLocal();
+  const active = rationOfGroup(group.id);
+  const recent = active ? derived('measuredSupplements', `${group.id}|${today}|${stockNow().asOf}`, () => measuredSupplements(state.events, active, group.id, { today, asOf: stockNow().asOf, feeds: state.master.feed })) : [];
+  const { overview, used } = withMeasuredSupplements(plan, draft, active, recent, feeds);
   const lactating = !!group.lactating;
   const cow = cowOf(group, lactating ? recentMilkContents(state.events, group.id, { today }) : undefined);
   return renderRationNutrition(rationNutrition(nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)), { cow, lactating }), {
+    planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
+    measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
     cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,
     recent: lactating ? derived('recentMilk', `${group.id}|${today}`, () => recentMilkPerCow(state.events, group.id, { today, groups: state.master.feedGroup })) : undefined,
     eaten: derived('recentIntake', `${group.id}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, group.id, { today, feeds: state.master.feed, ...stockNow() })),

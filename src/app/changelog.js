@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.136.1', date: '2026-12-26', items: [
+    'Milchschätzung in der Ration: Gibt es Ist-Werte vom Roboter, rechnet sie mit dem wirklich gefressenen Kraftfutter statt mit der Menge aus der Ration. Weichen beide ab, siehst du es und kannst die gemessene Menge mit einem Tipp übernehmen.',
+  ] },
   { version: '0.136.0', date: '2026-12-26', items: [
     'Nährstoffe für die Weide: unter Stammdaten → Nährstoffe → Weide einen Eintrag der DLG-Tabelle wählen (z. B. „Weide, Frühjahr, jung“) oder eigene Werte eintragen. Damit gibt es auch in der Weidezeit eine Milchschätzung.',
     'Jeder Eintrag gilt ab seinem Datum. So passt du die Weide im Lauf der Saison an, frühere Tage behalten ihre Werte.',
