@@ -13,7 +13,7 @@ import * as store from './store.js';
 /** @typedef {import('./mix-view.js').MixDraft} MixDraft */
 /** @typedef {import('./mix-view.js').MixRow} MixRow */
 
-const WISH_KEY = 'mixWish';
+export const WISH_KEY = 'mixWish';
 /** Danach gelten Preise als veraltet, Tage */
 const PRICE_DAYS = 28;
 
@@ -21,14 +21,14 @@ const PRICE_DAYS = 28;
 const rationForm = () => /** @type {any} */ (openViews().findLast((v) => v.kind === 'ration'));
 const mixForm = () => /** @type {any} */ (openViews().findLast((v) => v.kind === 'ration-mix'));
 
-/** Kraftfutter am Trog, das sich ersetzen lässt @param {any} draft */
-function replaceable(draft) {
+/** Kraftfutter am Trog, das sich ersetzen lässt; `any`: auch Silage und Saftfutter @param {any} draft @param {boolean} [any] */
+export function replaceable(draft, any = false) {
   const r = rationParts(draft);
   if (!r) return [];
   const all = positionsOf(draft, r);
   const total = all.reduce((s, p) => s + p.dmKg, 0);
   // Mineralfutter und Konservierer bleiben, Silage und Pressschnitzel sowieso
-  return all.filter((p) => p.place === 'mix' && !p.fixed && p.parts.length === 1 && p.dmKg >= total * 0.01 && r.feeds[p.id]?.dmFraction >= 0.8 && !r.feeds[p.id].components?.length && !((p.parts[0].nutrients?.values.passageRate ?? 3.5) < 3))
+  return all.filter((p) => p.place === 'mix' && !p.fixed && p.parts.length === 1 && p.dmKg >= total * 0.01 && r.feeds[p.id] && !r.feeds[p.id].components?.length && (any || r.feeds[p.id].dmFraction >= 0.8 && !((p.parts[0].nutrients?.values.passageRate ?? 3.5) < 3)))
     .map((p) => ({ id: p.id, name: p.name, dmKg: p.dmKg })).sort((a, b) => b.dmKg - a.dmKg);
 }
 

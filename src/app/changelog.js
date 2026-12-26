@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.156.0', date: '2026-12-26', items: [
+    'Neu: Neue Futtermittel vergleichen. In der Ration unter „Bewertung“ zeigt die App, welche Kraft- und Saftfutter aus der DLG-Tabelle zur Ration passen, was sie bei der Milch ändern und was sie höchstens kosten dürfen. Mit einem Tipp setzt du eines davon in die Ration ein.',
+  ] },
   { version: '0.155.0', date: '2026-12-26', items: [
     'Beladereihenfolge: Futter lässt sich jetzt am Griff ≡ an die richtige Stelle ziehen, mit dem Finger oder der Maus. Die Pfeile gibt es weiterhin.',
   ] },

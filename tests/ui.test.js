@@ -1748,9 +1748,9 @@ function mixEvents() {
   return events;
 }
 
-test('Klicktest: Mischfutter empfehlen – Auswahl aus dem heutigen Futter, Rezept, Ziel wechseln, übernehmen, Preise gemerkt', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+/** Erfundene Tabelle mit Gerste einlesen, keine Werte der DLG @param {any} page */
+async function loadMixTable(page) {
   await page.click('[data-tab=master]');
-  // Erfundene Tabelle, keine Werte der DLG
   await page.click('[data-view=nutrients]');
   const dir = mkdtempSync(join(tmpdir(), 'omr-table-'));
   const cells = { TMGEHALT: 880, MEFAN1: 13.1, SIDPFAN1: 104, RMDFAN1: -3, CP: 120, CL: 25, CA: 25, STAERKE: 560, BESTSTAERKE: 60, ZUCKER: 30, ANDFOM: 200, OMDFAN1: 88, GE: 18.5, PASSAGERATE1: 3.5, CAMIN: 0.8, P: 3.8, MG: 1.4, NA: 0.2, K: 5.5, CLMIN: 1.1, S: 1.6 };
@@ -1760,6 +1760,10 @@ test('Klicktest: Mischfutter empfehlen – Auswahl aus dem heutigen Futter, Reze
   rmSync(dir, { recursive: true, force: true });
   await page.evaluate('history.back()');
   await page.click('[data-view=rations]');
+}
+
+test('Klicktest: Mischfutter empfehlen – Auswahl aus dem heutigen Futter, Rezept, Ziel wechseln, übernehmen, Preise gemerkt', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  await loadMixTable(page);
   const open = async () => {
     await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
     await press('[data-action=ration-tab][data-value=rating]');
@@ -1867,4 +1871,28 @@ test('Klicktest: Beladereihenfolge per Ziehen ändern, in der Eingabehilfe und i
   assert.deepEqual(await order(), ['Stroh', 'Gras', 'Mais']);
   await drag(0, 2);
   assert.deepEqual(await order(), ['Gras', 'Mais', 'Stroh']);
+}));
+
+test('Klicktest: Neue Futtermittel – Höchstpreis, Preis eintragen, einsetzen; altes Futter wird weniger', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  await loadMixTable(page);
+  await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
+  await press('[data-action=ration-tab][data-value=rating]');
+  await page.evaluate("document.querySelector('[data-more=rating-new]').open = true");
+  await press('[data-action=new-feeds]');
+  await page.waitFor("document.querySelector('.new-feeds [data-action=table-feed]')", 'Liste');
+  assert.match(await page.text('.new-feeds .segmented.feeds .on'), /Ausgleichsfutter/);
+  assert.match(await page.text('[data-action=table-feed]'), /Gerste[\s\S]*Milch[\s\S]*€\/dt/);
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  await press('[data-action=new-feeds-amount][data-value="0.5"]');
+  await page.waitFor("document.querySelector('[data-action=new-feeds-amount].on')?.dataset.value === '0.5'", 'Menge');
+  await press('[data-action=table-feed]');
+  await page.waitFor("/0,50 kg TM \\(0,57 kg FM\\) statt Ausgleichsfutter/.test(document.body.innerText)", 'Einzelseite');
+  await press('[data-bind=priceDt]');
+  await typeText('18');
+  await press('[data-action=new-feed-apply]');
+  await page.waitFor("/ist angelegt und in der Ration eingesetzt/.test(document.querySelector('.message')?.innerText ?? '')", 'eingesetzt');
+  assert.match(await page.text('.ration-form'), /Ausgleichsfutter[\s\S]*Gerste/);
+  assert.doesNotMatch(await page.text('#ration-figures'), /–/, 'Preis bekannt');
+  await press('[data-action=ration-tab][data-value=load]');
+  assert.match(await page.text('.ration-form'), /Gerste/, 'Ladeschritt ergänzt');
 }));

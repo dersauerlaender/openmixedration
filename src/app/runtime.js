@@ -111,6 +111,8 @@ export function setWorking(r, f) {
  *   | {kind:'level', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
  *   | {kind:'allowance'}
+ *   | {kind:'new-feeds', replaces:string, dmKg:number, prices:Record<string, {priceDt:number, date:string}>}
+ *   | {kind:'new-feed', id:string, draft:{name:string, priceDt?:number}, view:any, problems:string[]}
  *   | {kind:'ration-mix', draft:import('./mix-view.js').MixDraft, stored:import('./mix-view.js').MixRow[], problems:string[]}
  *   | {kind:'ration-mix-result', draft:{name:string}, result:import('./mix-view.js').MixView, components?:any[], problems:string[]}
  *   | {kind:'trough', groupId:string, draft:any, question:any, problems:string[]}

@@ -39,7 +39,7 @@ export function renderMixForm(d, info) {
   return `<section class="card mix-form"><h2>Mischfutter empfehlen</h2>
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
       <h3>Ersetzt am Trog</h3>
-      <div class="segmented feeds">${info.options.map((o) => `<button class="secondary${d.replaces.includes(o.id) ? ' on' : ''}" data-action="mix-replace" data-id="${esc(o.id)}" aria-pressed="${d.replaces.includes(o.id)}">${esc(o.name)}<small>${n(o.dmKg, 2)} kg TM je Tier</small></button>`).join('')}</div>
+      <div class="segmented feeds stacked">${info.options.map((o) => `<button class="secondary${d.replaces.includes(o.id) ? ' on' : ''}" data-action="mix-replace" data-id="${esc(o.id)}" aria-pressed="${d.replaces.includes(o.id)}">${esc(o.name)}<small>${n(o.dmKg, 2)} kg TM je Tier</small></button>`).join('')}</div>
       <p class="muted small">Die Menge bleibt gleich${chosen.length ? `: ${n(chosen.reduce((s, o) => s + o.dmKg, 0), 2)} kg TM je Tier und Tag` : ''}. Gesucht wird nur das Rezept.</p>
       <h3>Das darf hinein</h3>
       ${d.rows.length ? '' : '<p class="muted small">Noch nichts ausgewählt.</p>'}

@@ -299,6 +299,14 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Mehrere Mischungen teilen sich die Menge; jeder Bestandteil gehört zu einer davon.
 - Spurenelemente und Vitamine werden nicht geplant.
 
+**Neue Futtermittel aus der Futterwerttabelle** (Stand 26.12.2026, `src/core/newfeeds.js`), für laktierende Hauptgruppen, im Rationsformular unter Bewertung:
+
+- Der Nutzer wählt ein Futter am Trog, das weicht, und die Menge (0,5, 1 oder 2 kg TM je Tier und Tag). Verschoben wird nur zwischen diesen beiden, alles andere bleibt gleich.
+- Höchstpreis frei Hof je dt FM = Preis des ersetzten Futters plus Wert der Milchänderung, umgelegt auf die neue Menge. Bei diesem Preis bleibt der IOFC gleich. Er braucht nur den Preis des ersetzten Futters und den Milchpreis.
+- Zuerst stehen die Futtermittel, die keinen Richtwert neu verletzen oder verschlechtern und die übliche Tagesmenge einhalten, nach Wert je kg TM; die übrigen stehen mit Grund darunter.
+- In Frage kommen Kraft- und Saftfutter mit Energie und Eiweiß. Nicht dabei: Grobfutter, Harnstoff, reine Fette, Glycerin, Spielarten nach Pansenstabilität und Einträge, die schon in der Ration sind.
+- Übernehmen legt ein Futtermittel mit Tabellenwerten und Preis an, verkleinert das alte im Entwurf und ergänzt den Ladeschritt.
+
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
 Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / Vorbereitung / eine Ration:
 
