@@ -13,11 +13,11 @@ const inputText = (/** @type {number|undefined} */ x) => (typeof x === 'number' 
 
 /**
  * Abschnitt in der Ration: Überschreitungen offen, alle Grenzen zum Aufklappen
- * @param {ReturnType<typeof import('../core/amountlimits.js').checkAmounts>} checks @param {{groupId:string, groupName:string, any:boolean}} info any: Für die Gruppe gibt es Grenzen
+ * @param {ReturnType<typeof import('../core/amountlimits.js').checkAmounts>} checks @param {{groupId:string, groupName:string, any:boolean, lactating?:boolean}} info any: Für die Gruppe gibt es Grenzen
  */
-export function renderAmountChecks(checks, { groupId, groupName, any }) {
+export function renderAmountChecks(checks, { groupId, groupName, any, lactating }) {
   const button = (/** @type {string} */ label) => `<button class="secondary" data-action="feed-limits" data-id="${esc(groupId)}">${label}</button>`;
-  if (!any) return `<h3>Mindest- und Höchstmengen</h3><p class="muted small">Lege je Futtermittel fest, wie viel ${esc(groupName)} mindestens und höchstens bekommen sollen, auch für Kraftfutter am Roboter.</p>${button('Grenzen festlegen')}`;
+  if (!any) return `<h3>Mindest- und Höchstmengen</h3><p class="muted small">Lege je Futtermittel fest, wie viel ${esc(groupName)} mindestens und höchstens bekommen sollen${lactating ? ', auch für Kraftfutter am Roboter' : ''}.</p>${button('Grenzen festlegen')}`;
   const bad = checks.filter((c) => c.kind);
   const line = (/** @type {typeof checks[number]} */ c) => `${esc(c.name)}: ${n(c.value)}\u00a0${UNIT[c.unit]}, ${c.kind === 'low' ? `mindestens ${plain(Number(c.min))}` : `höchstens ${plain(Number(c.max))}`}.`;
   const range = (/** @type {typeof checks[number]} */ c) => (c.min === undefined ? `bis ${plain(Number(c.max))}` : c.max === undefined ? `ab ${plain(c.min)}` : `${plain(c.min)} bis ${plain(c.max)}`);

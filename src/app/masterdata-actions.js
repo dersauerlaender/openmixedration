@@ -76,6 +76,8 @@ export async function saveGroup() {
   /** Leeres Feld = keine Angabe @param {string} name */
   const optional = (name) => { const text = String(data.get(name) ?? '').trim(); return text ? parseInput(text) : undefined; };
   const after = { ...(before ?? {}), id: v.id ?? uuidv7(), name: String(data.get('name') ?? '').trim(), animalCount: parseInput(String(data.get('animalCount') ?? '')), lactating: data.get('lactating') === 'on' ? true : undefined,
+    // Bei laktierenden ist die Auswahl ausgeblendet und zählt nicht
+    dryPhase: data.get('lactating') === 'on' ? undefined : /** @type {any} */ (String(data.get('dryPhase') ?? '') || undefined),
     bodyMassKg: optional('bodyMassKg'), milkFatPercent: optional('milkFatPercent'), milkProteinPercent: optional('milkProteinPercent') };
   const problems = [...validateFeedGroup(after, state.master.feedGroup), ...validateCow(after)];
   if (problems.length) return update(() => { state.view = { ...v, draft: after, problems }; });

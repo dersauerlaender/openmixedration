@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.141.0', date: '2026-12-26', items: [
+    'Trockensteher haben eigene Richtwerte: Bei der Gruppe „Trockensteher“ auswählen (eine Ration für die ganze Zeit, früh oder Vorbereitung). Die Ration prüft dann Energie, Eiweiß, Faser, Mineralstoffe und DCAB passend dazu.',
+  ] },
   { version: '0.140.0', date: '2026-12-26', items: [
     'Ration: eigene Mindest- und Höchstmengen je Futtermittel und Gruppe, in kg FM, kg TM oder % der TM, auch für Kraftfutter am Roboter. Liegt eine Menge außerhalb, steht es in der Ration.',
   ] },

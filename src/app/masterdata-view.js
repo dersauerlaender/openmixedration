@@ -141,8 +141,11 @@ export function renderGroupList(master, rationNames) {
     </section>`;
 }
 
+/** Trockensteher nach der Zeit vor der Kalbung */
+export const DRY_NAMES = { single: 'ja, eine Ration für die ganze Zeit', early: 'ja, früh (bis 3 Wochen vor der Kalbung)', close: 'ja, Vorbereitung (letzte 3 Wochen)' };
+
 /**
- * @param {{id?:string, name?:string, animalCount?:number, lactating?:boolean, bodyMassKg?:number, milkFatPercent?:number, milkProteinPercent?:number, archived?:boolean}} group Entwurf
+ * @param {{id?:string, name?:string, animalCount?:number, lactating?:boolean, dryPhase?:string, bodyMassKg?:number, milkFatPercent?:number, milkProteinPercent?:number, archived?:boolean}} group Entwurf
  * @param {{isNew:boolean, problems:string[]}} info
  */
 export function renderGroupForm(group, info) {
@@ -156,6 +159,8 @@ export function renderGroupForm(group, info) {
         <label class="input"><span class="label">Tierzahl</span>
           <input name="animalCount" type="text" inputmode="numeric" value="${group.animalCount ?? ''}"></label>
         <label class="check"><input name="lactating" type="checkbox" ${group.lactating ? 'checked' : ''}> Laktierend (Milch, IOFC)</label>
+        <label class="input if-not-lactating"><span class="label">Trockensteher</span>
+          <select name="dryPhase">${Object.entries({ '': 'nein', ...DRY_NAMES }).map(([key, text]) => `<option value="${key}" ${key === (group.dryPhase ?? '') ? 'selected' : ''}>${text}</option>`).join('')}</select></label>
         <label class="input"><span class="label">Gewicht je Tier (optional)</span>
           <span class="with-unit"><input name="bodyMassKg" type="text" inputmode="decimal" value="${inputNumber(group.bodyMassKg)}" placeholder="z. B. 650"> kg</span></label>
         <div class="two if-lactating">
@@ -163,7 +168,7 @@ export function renderGroupForm(group, info) {
           <label class="input"><span class="label">Eiweiß in der Milch</span><span class="with-unit"><input name="milkProteinPercent" type="text" inputmode="decimal" value="${inputNumber(group.milkProteinPercent, 2)}" placeholder="z. B. 3,5"> %</span></label>
         </div>
       </form>
-      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen). Mit Gewicht, Fett und Eiweiß rechnet die App bei der Ration, für wie viel Milch das Futter reicht. Ohne Angabe nimmt sie 700 kg, 4,0 % Fett und 3,4 % Eiweiß an. Werte, die unter „Milch eintragen“ stehen oder aus der Roboter-Tabelle kommen, gehen vor.</p>
+      <p class="muted small help-text">Die Tierzahl wird beim Start vorgeschlagen und lässt sich dort anpassen. Ob die Gruppe eine Mischration oder Ballen frei bekommt, legt ihre Ration fest (Stammdaten → Rationen). Für Trockensteher gelten in der Ration eigene Richtwerte. Mit Gewicht, Fett und Eiweiß rechnet die App bei der Ration, für wie viel Milch das Futter reicht. Ohne Angabe nimmt sie 700 kg, 4,0 % Fett und 3,4 % Eiweiß an. Werte, die unter „Milch eintragen“ stehen oder aus der Roboter-Tabelle kommen, gehen vor.</p>
       ${actionBar({ ok: 'Speichern', okAction: 'save-group', cancel: 'Abbrechen' })}
       ${info.isNew ? '' : archiveButton('archive-group', group.archived)}
     </section>`;

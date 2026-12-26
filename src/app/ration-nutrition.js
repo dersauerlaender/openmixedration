@@ -1,6 +1,6 @@
 // Nährstoffe der Ration und geschätzte Milch, im Rationsformular und in der Eingabehilfe. Nur Darstellung.
 
-import { MAX_UNKNOWN_SHARE, mineralNeed, perMilkedCow, RATION_GUIDE, rationHints } from '../core/index.js';
+import { dryGuide, dryHints, MAX_UNKNOWN_SHARE, mineralNeed, perMilkedCow, RATION_GUIDE, rationHints } from '../core/index.js';
 import { herdNote } from './intake-milk-view.js';
 import { moreFields } from './form.js';
 import { esc } from './home.js';
@@ -14,13 +14,13 @@ const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxi
 /**
  * @param {Nutrition|null} r
  * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean, herd?:import('../core/rationnutrients.js').Herd}, eaten?:{dmKg:number, days:number},
- *   planDmKg?:number, limits?:ReturnType<typeof import('../core/feedlimits.js').rationLimits>, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt
+ *   dryPhase?:import('../core/dryguide.js').DryPhase, planDmKg?:number, limits?:ReturnType<typeof import('../core/feedlimits.js').rationLimits>, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt
  */
 export function renderRationNutrition(r, info) {
   if (!r) return '';
   const known = r.dmKg - r.unknown.reduce((s, x) => s + x.dmKg, 0);
   const open = `<button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`;
-  if (!(known > 0)) return `<h3>Nährstoffe und Milch</h3><p class="muted small">Für die Futtermittel dieser Ration sind noch keine Nährstoffe hinterlegt.</p>${open}`;
+  if (!(known > 0)) return `<h3>${info.lactating ? 'Nährstoffe und Milch' : 'Nährstoffe'}</h3><p class="muted small">Für die Futtermittel dieser Ration sind noch keine Nährstoffe hinterlegt.</p>${open}`;
   const missing = r.unknown.length ? `<p class="${r.meMj === undefined || r.sidPG === undefined ? 'message small' : 'muted small'}">Ohne Werte für ME oder sidP: ${r.unknown.map((x) => `${esc(x.name)} (${n(x.dmKg, x.dmKg < 0.1 ? 2 : 1)} kg\u00a0TM)`).join(', ')}.${r.meMj === undefined || r.sidPG === undefined ? ` Geschätzt wird, wenn höchstens ${n(MAX_UNKNOWN_SHARE * 100, 0)} % der TM ohne Werte sind.` : ''}</p>${r.meMj === undefined || r.sidPG === undefined ? open : ''}` : '';
   const tile = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ note = '') => `<div class="tile"><span class="label">${label}</span><strong>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
   const m = r.milk && perMilkedCow(r.milk, info.recent?.herd);
@@ -37,22 +37,31 @@ export function renderRationNutrition(r, info) {
     ? `<p class="small">Gerechnet für ${cowText}${info.lactating && cow.assumed ? ' <strong>(mit Annahmen, weil Angaben bei der Gruppe fehlen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(info.groupId)}">${esc(info.groupName)} ändern</button></p>` : '';
   const eaten = info.eaten ? `<p class="small">Zuletzt gefressen: <strong>${n(info.eaten.dmKg, 1)} kg TM</strong> je Tier und Tag (${info.eaten.days === 1 ? '1 Tag' : `Mittel aus ${info.eaten.days} Tagen`}, ohne Futterreste). In dieser Ration sind es ${n(info.planDmKg ?? r.dmKg, 1)} kg.</p>` : '';
   const measured = (info.measured ?? []).filter((x) => Math.abs(x.fmKg - x.plannedFmKg) >= 0.05).map((x) => `<p class="small">${esc(x.name)}: gerechnet mit <strong>${n(x.fmKg, 1)} kg</strong> je Tier und Tag, so viel wurde zuletzt wirklich gefressen (${x.days === 1 ? '1 Tag' : `Mittel aus ${x.days} Tagen`}). In der Ration stehen ${n(x.plannedFmKg, 1)} kg.${x.canTake ? ` <button class="link" data-action="ration-take-measured" data-id="${esc(x.feedId)}" data-value="${Math.round(x.fmKg * 10) / 10}">${n(x.fmKg, 1)} kg übernehmen</button>` : ''}</p>`).join('');
-  const hints = new Map((info.lactating ? rationHints(r) : []).map((h) => [h.key, h.kind]));
+  const hints = new Map((info.lactating ? rationHints(r) : info.dryPhase ? dryHints(r, info.dryPhase, cow.bodyMassKg) : []).map((h) => [h.key, h.kind]));
+  const dry = !info.lactating && info.dryPhase ? dryGuide(r, info.dryPhase, cow.bodyMassKg) : undefined;
+  /** Richtwert der Zeile: für Trockensteher aus der Tabelle, sonst der übergebene @param {string} key @param {string} guide @param {string} unit @param {number} d */
+  const guideOf = (key, guide, unit, d) => {
+    if (info.lactating) return guide;
+    const g = dry?.[/** @type {import('../core/dryguide.js').DryKey} */ (key)];
+    if (!g) return '';
+    return g.min === undefined ? `bis ${n(g.max, d)} ${unit}` : g.max === undefined ? `ab ${n(g.min, d)} ${unit}` : `${n(g.min, d)} bis ${n(g.max, d)} ${unit}`;
+  };
   const row = (/** @type {string} */ label, /** @type {number|undefined} */ x, /** @type {string} */ unit, /** @type {number} */ d, /** @type {string} */ key = '', /** @type {string} */ guide = '') => {
     const kind = hints.get(/** @type {any} */ (key));
-    return `<tr><td>${label}${info.lactating && guide ? `<br><span class="muted small">Richtwert ${guide}</span>` : ''}</td><td class="num">${x === undefined ? '–' : `${n(x, d)} ${unit}`}${kind ? `<br><strong class="small nutrition-warn">${kind === 'low' ? 'zu niedrig' : 'zu hoch'}</strong>` : ''}</td></tr>`;
+    const shown = guideOf(key, guide, unit, d);
+    return `<tr><td>${label}${shown ? `<br><span class="muted small">Richtwert ${shown}</span>` : ''}</td><td class="num">${x === undefined ? '–' : `${n(x, d)} ${unit}`}${kind ? `<br><strong class="small nutrition-warn">${kind === 'low' ? 'zu niedrig' : 'zu hoch'}</strong>` : ''}</td></tr>`;
   };
   const v = r.perKg;
   const g = RATION_GUIDE;
   const need = info.lactating ? mineralNeed(r) : undefined;
   const mineral = (/** @type {string} */ label, /** @type {import('../core/rationnutrients.js').MineralKey} */ key) => row(label, v[key], 'g', 1, key, need ? `ab ${n(need[key], 1)} g` : '');
-  const noMinerals = need ? [...new Set(Object.values(r.missing).flat())] : [];
+  const noMinerals = need || dry ? [...new Set(Object.values(r.missing).flat())] : [];
   const main = `<table class="summary compact"><tbody>
-      ${row('Energie (ME)', v.me, 'MJ', 1)}
-      ${row('Dünndarmverdauliches Protein (sidP)', v.sidP, 'g', 0)}
+      ${row('Energie (ME)', v.me, 'MJ', 1, 'me')}
+      ${row('Dünndarmverdauliches Protein (sidP)', v.sidP, 'g', 0, 'sidP')}
       ${row('Stickstoffbilanz im Pansen (RMD)', v.rmd, 'g N', 1, 'rmd', `${n(r.rmdMin, 1)} bis ${n(g.rmdMax, 0)} g N`)}
-      ${row('Rohprotein', v.cp, 'g', 0)}
-      ${row('Faser (aNDFom)', v.andfom, 'g', 0)}
+      ${row('Rohprotein', v.cp, 'g', 0, 'cp')}
+      ${row('Faser (aNDFom)', v.andfom, 'g', 0, 'andfom')}
       ${row('davon aus Grob- und Saftfutter', v.fibreFeedNdf, 'g', 0, 'fibre', `ab ${g.fibreMin} g`)}
       ${row('Stärke', v.starch, 'g', 0)}
       ${row('Zucker', v.sugar, 'g', 0, 'sugar', `bis ${g.sugarMax} g`)}
@@ -61,12 +70,14 @@ export function renderRationNutrition(r, info) {
       ${v.nel === undefined ? '' : row('NEL (älteres System)', v.nel, 'MJ', 2)}
       ${mineral('Kalzium', 'ca')}${mineral('Phosphor', 'p')}${mineral('Magnesium', 'mg')}${mineral('Natrium', 'na')}${mineral('Kalium', 'k')}${mineral('Chlor', 'cl')}${mineral('Schwefel', 's')}
       ${v.k === undefined || !v.na ? '' : `<tr><td>Kalium zu Natrium${info.lactating ? '<br><span class="muted small">günstig etwa 12 : 1</span>' : ''}</td><td class="num">${n(v.k / v.na, 0)} : 1</td></tr>`}
-      ${row('DCAB', v.dcab, 'meq', 0)}
+      ${row('DCAB', v.dcab, 'meq', 0, 'dcab')}
     </tbody></table>
     ${noMinerals.length ? `<p class="muted small">Für ${noMinerals.map(esc).join(', ')} fehlen Mineralstoffwerte. Bis sie da sind, meldet die App bei diesen Stoffen kein „zu niedrig“.</p>` : ''}
-    ${need ? '<p class="muted small help-text">Der Bedarf an Mineralstoffen richtet sich nach der geschätzten Milch: Je mehr Milch die Ration hergibt, desto höher muss der Gehalt sein. Rohfett bis 45 g gilt ohne geschütztes Fett. Quellen: GfE 2023, DLG und Gruber Tabelle 2026.</p>' : ''}`;
-  return `<h3>Nährstoffe und Milch</h3>
-    ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}
+    ${need ? '<p class="muted small help-text">Der Bedarf an Mineralstoffen richtet sich nach der geschätzten Milch: Je mehr Milch die Ration hergibt, desto höher muss der Gehalt sein. Rohfett bis 45 g gilt ohne geschütztes Fett. Quellen: GfE 2023, DLG und Gruber Tabelle 2026.</p>' : ''}
+    ${dry ? '<p class="muted small help-text">Magnesium: zur Vorbeuge gegen Milchfieber besser 3 bis 4,5 g. Kalium möglichst unter 12 g. Wie viel Kalzium erlaubt ist, hängt an der DCAB: Je niedriger sie ist, desto mehr. Ob die Energie passt, zeigt am besten die Körperkondition der Kühe. Quellen: DLG-Information 1/2025 und Gruber Tabelle 2026. Bei saurer Fütterung (Anionen) gelten andere Werte, dann bitte mit der Beratung planen.</p>' : ''}`;
+  const drySummary = dry ? `<p class="small">Richtwerte für Trockensteher${info.dryPhase === 'early' ? ', frühe Zeit' : info.dryPhase === 'close' ? ', Vorbereitung' : ''}.${hints.size ? '' : ' Alle bekannten Werte liegen darin.'}</p>` : '';
+  return `<h3>${info.lactating ? 'Nährstoffe und Milch' : 'Nährstoffe'}</h3>
+    ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}${drySummary}
     ${hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : ''}
     ${info.limits ? limitsHtml(info.limits, info.lactating) : ''}
     ${moreFields(`<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`, { title: 'Alle Nährstoffe der Ration', key: 'ration-nutrition' })}
@@ -94,4 +105,4 @@ function limitsHtml({ trace, shares }, lactating) {
 }
 
 /** @type {Record<string, string>} */
-const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel' };
+const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel', dm: 'Futteraufnahme', me: 'Energie', sidP: 'Dünndarmverdauliches Protein', cp: 'Rohprotein', andfom: 'Faser (aNDFom)', dcab: 'DCAB' };

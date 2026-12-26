@@ -4,6 +4,7 @@
 // So bleiben Änderungen verschiedener Felder auf zwei Geräten beide erhalten. Die Bestätigung widersprüchlicher
 // Änderungen beim Abgleich kommt mit dem Sync (Stufe 2).
 
+import { DRY_PHASES } from './dryguide.js';
 import { stableStringify } from './backup.js';
 import { addDerivedBaleRations } from './balerations.js';
 import { addMainCategories, categoryFeedType, isMainCategory, MAIN_CATEGORIES } from './feedcategories.js';
@@ -165,6 +166,8 @@ export function validateFeedGroup(group, groups) {
   const problems = checkName(group, groups, 'Eine Gruppe');
   if (!(Number.isInteger(group.animalCount) && group.animalCount >= 1)) problems.push('Die Tierzahl muss eine ganze Zahl ab 1 sein.');
   if (group.lactating !== undefined && typeof group.lactating !== 'boolean') problems.push('Laktierend muss ja oder nein sein.');
+  if (group.dryPhase !== undefined && !DRY_PHASES.includes(group.dryPhase)) problems.push('Unbekannte Angabe bei Trockensteher.');
+  if (group.lactating && group.dryPhase) problems.push('Eine Gruppe ist entweder laktierend oder Trockensteher.');
   return problems;
 }
 

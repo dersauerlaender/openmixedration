@@ -219,6 +219,15 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Spurenelemente, empfohlen in mg je kg TM (Tab. 21): Cu 10, Zn 50, Mn 50, Se 0,2; angezeigt je kg Futter mit 88 % TS neben dem Höchstgehalt.
 - Hat ein Futter keinen Wert, wird es genannt und nichts als zu niedrig gemeldet: Schon wenig Mineralfutter ändert viel.
 
+**Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
+Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / Vorbereitung / eine Ration:
+
+- ME 9,0–9,8 / 9,7–10,4 / 9,2–10,2 MJ; sidP ab 89 / 95 / 92 g; Rohprotein ab 120 / 130 / 130 g; aNDFom ab 400 / 360 / 380 g, aus Grob- und Saftfutter ab 320 / 270 / 290 g.
+- Abbaubare Stärke und Zucker ab 120 g, in Vorbereitung und einer Ration bis 220 g; Zucker bis 75 g; Rohfett bis 40 g; RMD bis 1 g N, nach unten wie bei Laktierenden.
+- Ca ab 3,6 / 3,8 / 3,7 g; P bis 4 g; Na ab 1,2 g; Mg ab 2 g (Hinweis: zur Milchfieber-Vorbeuge 3 bis 4,5 g); K bis 15 g (Hinweis: möglichst unter 12 g).
+- Ca-Obergrenze nur in Vorbereitung und einer Ration, nach der DCAB: über 150 meq 6 g (Gruber Tabelle 2026; die DLG nennt ab 200 meq unter 4 g), bis 150 7 g, bis 50 9 g, unter 0 12 g, unter −100 14 g. DCAB bis 200 meq (Gruber).
+- Futteraufnahme ab 1,8 % des Gewichts (DLG 1/2025, Kap. 9.1). Trächtigkeit und Bedarf je Tag sind nicht eingerechnet, die Gehalte der Tabelle berücksichtigen sie.
+
 **Mindest- und Höchstmengen je Futtermittel** (Stand 26.12.2026):
 
 - Je Gruppe und Futtermittel frei wählbar (`feedLimits` an der Gruppe), je Tier und Tag in kg FM, kg TM oder % der TM, auch für Zufütterung wie Kraftfutter am Roboter (dort zählt der Ist-Wert, siehe oben).

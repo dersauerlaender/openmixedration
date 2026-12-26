@@ -677,6 +677,7 @@ button.mini-row { width: 100%; background: none; border: 0; border-top: 1px soli
 details.more-actions .actions-row { padding-bottom: 8px; }
 /* Abhängiges Feld nur zeigen, wenn die Auswahl davor nicht „aus“ ist (Futtermittel: Verbrauch ohne Futteraufnahme) */
 .form:has(input[name=lactating]:not(:checked)) .if-lactating { display: none; }
+.form:has(input[name=lactating]:checked) .if-not-lactating { display: none; }
 .nutrition-warn { color: var(--warn); }
 .nutrition-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nutrition-tiles .tile { align-content: start; }
