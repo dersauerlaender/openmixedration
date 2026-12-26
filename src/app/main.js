@@ -149,6 +149,7 @@ import {
   BACKUP_KEY, masterAtOpen,
   limits,
   setupState,
+  isPressed,
   renderQuietly,
 } from './runtime.js';
 import { journalListHtml, renderJournalTab } from './journal-actions.js';
@@ -1909,7 +1910,7 @@ function render() {
 
   // Laufende Zeitschritte jede Sekunde aktualisieren
   const running = state.active && Object.values(state.active.session.steps).some((x) => x.startedAt && !x.stoppedAt);
-  if (running && !ticker) ticker = setInterval(() => render(), 1000);
+  if (running && !ticker) ticker = setInterval(() => { if (!isPressed()) render(); }, 1000);
   if (running) checkTimerAlarms(/** @type {Active} */ (state.active));
   if (!running && ticker) { clearInterval(ticker); ticker = undefined; }
 }

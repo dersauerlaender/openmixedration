@@ -201,18 +201,30 @@ export function update(fn) {
 /** Neu zeichnen, ohne den Zustand zu ändern */
 export const render = () => hooks.render();
 
-/** Neu zeichnen, ohne beim Tippen zu stören: Steht der Cursor in einem Feld, erst nach dem Verlassen */
+/** Liegt gerade ein Finger (oder die Maustaste) auf der Seite? Neu gezeichnet ginge der Tipp ins Leere; der Klick kommt kurz nach dem Loslassen */
+let pressed = false;
+/** @type {ReturnType<typeof setTimeout>|undefined} */
+let releaseTimer;
+document.addEventListener('pointerdown', () => { clearTimeout(releaseTimer); pressed = true; }, true);
+for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, () => { clearTimeout(releaseTimer); releaseTimer = setTimeout(() => { pressed = false; }, 100); }, true);
+export const isPressed = () => pressed;
+
+/** Neu zeichnen, ohne zu stören: Steht der Cursor in einem Feld, erst nach dem Verlassen, während eines Tipps erst danach */
 let renderLater = false;
 export function renderQuietly() {
   const typing = () => !!document.activeElement?.matches('input:not([type=checkbox]):not([type=radio]), select, textarea');
-  if (!typing()) return render();
   if (renderLater) return;
+  if (!typing()) {
+    if (!pressed) return render();
+    setTimeout(renderQuietly, 150);
+    return;
+  }
   renderLater = true;
   const later = () => setTimeout(() => {
     if (typing()) return;
     document.removeEventListener('focusout', later);
     renderLater = false;
-    render();
+    renderQuietly();
   }, 300);
   document.addEventListener('focusout', later);
 }

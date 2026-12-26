@@ -1366,7 +1366,7 @@ async function withApp(options, run) {
       await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
       await sleep(60);
     };
-    await run({ page, press, typeText: (text) => cdp.send('Input.insertText', { text }) });
+    await run({ page, press, cdp, typeText: (text) => cdp.send('Input.insertText', { text }) });
     assert.deepEqual(page.errors, []);
   } finally {
     await cdp.close();
@@ -1712,4 +1712,15 @@ test('Klicktest: Einrichtung mit DLG-Tabelle – Vorschläge auffrischen, Nährs
   assert.equal(stored.filter((/** @type {any} */ e) => e[1] === 'feed').length, 5 + 3, 'fünf angelegt, drei zugeordnet');
   assert.deepEqual(stored.filter((/** @type {any} */ e) => e[0] === 'dm.measured').map((/** @type {any} */ e) => e[2]).sort(), ['DLG-Tabelle', 'DLG-Tabelle', 'DLG-Tabelle', 'DLG-Tabelle', 'Grundwert']);
   rmSync(dir, { recursive: true, force: true });
+}));
+
+test('Klicktest: Zeichnen im Hintergrund verschluckt keinen Tipp auf einen Knopf', chromeSkip, () => withApp(null, async ({ page, cdp }) => {
+  await page.waitFor("document.querySelector('[data-action=setup-start]')", 'Willkommen');
+  const { x, y } = await page.evaluate("(() => { const r = document.querySelector('[data-action=setup-start]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  // Finger liegt noch auf dem Knopf, da ist die Updatesuche fertig
+  await page.evaluate("window.dispatchEvent(new Event('online'))");
+  await new Promise((r) => { setTimeout(r, 1000); });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+  await page.waitFor("document.querySelector('.wizard-step')", 'Einrichtung geöffnet');
 }));

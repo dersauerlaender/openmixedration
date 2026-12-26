@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.153.1', date: '2026-12-26', items: [
+    'Behoben: Tippte man genau dann auf einen Knopf, wenn sich die Seite im Hintergrund auffrischte, ging der Tipp verloren. Das betraf auch das Beladen mit laufender Mischzeit.',
+  ] },
   { version: '0.153.0', date: '2026-12-26', items: [
     'Einrichtung: Beim Futter kannst du die DLG-Futterwerttabelle einlesen, wenn du willst. Die TS-Gehalte kommen dann daraus, und auf der nächsten Seite schlägt die App zu jedem Futter den passenden Nährstoff-Eintrag vor. Du siehst sie durch, änderst sie bei Bedarf und übernimmst alle auf einmal.',
   ] },
