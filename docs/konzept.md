@@ -61,6 +61,9 @@ Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
 - Lässt sich A nicht mehr rechnen (z. B. Mischlager leer) oder wird A archiviert, gilt B sofort voll; beim Archivieren weist die App
   darauf hin.
 
+**Mengen in einer neuen Ration** sind „je Tier“ vorbelegt (Stand 26.12.2026): Futtermittel in kg FM, Kategorien in kg TM. Weitere Futtermittel
+übernehmen den zuletzt gewählten Bezug.
+
 **Kategorie-Position:** Eine Rationsposition kann statt eines Futtermittels eine Futtermittelkategorie mit
 Zielmenge sein, z. B. Grassilage 600 kg TM für die Aufzuchtrinder, mit festgelegten aktiven Futtermitteln
 („Futterreste Milchvieh“, „3. Schnitt“, „5. Schnitt“). Das Mischungsverhältnis ist frei. Je Futtermittel sind

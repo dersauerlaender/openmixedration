@@ -571,13 +571,13 @@ function handle(el) {
     case 'archive-ration': return archiveRation(Number(el.dataset.value) === 1);
     case 'ration-add-item': return editDraft((d) => {
       const prev = /** @type {any} */ (d.items.filter((i) => i.kind === 'feed').at(-1))?.amount;
-      const amount = prev ? { basis: prev.basis, per: prev.per } : { basis: 'fm', per: 'group' };
+      const amount = prev ? { basis: prev.basis, per: prev.per } : { basis: 'fm', per: 'animal' };
       d.items.push(/** @type {any} */ ({ kind: 'feed', id: uuidv7(), feedId: '', amount: { ...amount, value: NaN, ...(amount.per === 'group' ? { referenceAnimalCount: entryAnimals(d) } : {}) } }));
       openRationRow(d.items.at(-1)?.id);
       return syncSequence(d, uuidv7);
     });
     case 'ration-add-category': return editDraft((d) => {
-      d.items.push(/** @type {any} */ ({ kind: 'category', id: uuidv7(), categoryId: '', target: { value: NaN, basis: 'dm', per: 'group', referenceAnimalCount: entryAnimals(d) }, feeds: [] }));
+      d.items.push(/** @type {any} */ ({ kind: 'category', id: uuidv7(), categoryId: '', target: { value: NaN, basis: 'dm', per: 'animal' }, feeds: [] }));
       openRationRow(d.items.at(-1)?.id);
       return syncSequence(d, uuidv7);
     });

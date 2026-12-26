@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.9', date: '2026-12-26', items: [
+    'Neue Ration: Die Mengen stehen jetzt gleich auf „je Tier“ statt auf „Gruppe“. Umstellen geht wie bisher, bestehende Rationen bleiben unverändert.',
+  ] },
   { version: '0.149.8', date: '2026-12-26', items: [
     'Korrigiert: Sind schon Futtermittel angelegt, behauptet die Startseite nicht mehr, es gäbe keine Stammdaten. Sie führt jetzt weiter zur ersten Gruppe.',
   ] },

@@ -1431,7 +1431,8 @@ test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Sch
   await page.click('[data-action=ration-next]');
   await page.click('[data-action=ration-add-item]');
   await pick('[data-bind="items.0.feedId"]');
-  await fill('[data-bind="items.0.amount.value"]', '600');
+  assert.equal(await page.evaluate(`document.querySelector('[data-unit="0"]').value`), 'fm-animal', 'Mengen sind je Tier vorbelegt');
+  await fill('[data-bind="items.0.amount.value"]', '10');
   await page.click('[data-action=ration-next]');
   await page.click('[data-action=ration-next]');
   await fill('[data-bind=refusalAllowance]', '5');
@@ -1443,5 +1444,6 @@ test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Sch
   await page.click('[data-tab=feed]');
   await page.click('[data-action=open-setup]');
   await page.waitFor("document.querySelector('[data-action=refusal-inc]')", 'Neue Beladung');
+  assert.match(await page.evaluate('document.body.innerText'), /Testgras\s+630 kg/);
   assert.match(await page.evaluate("document.querySelector('[data-action=refusal-inc]').closest('.stepper').innerText"), /5 %/);
 }));
