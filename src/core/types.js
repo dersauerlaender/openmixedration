@@ -48,6 +48,7 @@
  * @property {number} [bodyMassKg] Gewicht je Tier, für den Nährstoffbedarf
  * @property {number} [milkFatPercent] Fettgehalt der Milch in %
  * @property {number} [milkProteinPercent] Eiweißgehalt der Milch in %
+ * @property {import('./amountlimits.js').FeedLimits} [feedLimits] eigene Mindest- und Höchstmengen je Futtermittel
  */
 
 /**

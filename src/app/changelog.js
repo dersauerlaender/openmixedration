@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.140.0', date: '2026-12-26', items: [
+    'Ration: eigene Mindest- und Höchstmengen je Futtermittel und Gruppe, in kg FM, kg TM oder % der TM, auch für Kraftfutter am Roboter. Liegt eine Menge außerhalb, steht es in der Ration.',
+  ] },
   { version: '0.139.0', date: '2026-12-26', items: [
     'Ration: Richtwerte für Rohfett, Kalzium, Phosphor, Magnesium, Natrium, Kalium, Chlor und Schwefel, passend zur geschätzten Milch. Dazu Empfehlungen für Kupfer, Zink, Mangan und Selen neben den Höchstgrenzen.',
   ] },

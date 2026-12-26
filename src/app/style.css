@@ -332,6 +332,9 @@ body.loading .badge { display: none; }
 .ration-form .form input[type=text], .ration-form .form input[type=date], .ration-form .form select { width: 100%; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .two > * { min-width: 0; }
+.limit-row { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; align-items: end; }
+.limit-row > * { min-width: 0; }
+.limit-row input, .limit-row select { width: 100%; min-width: 0; box-sizing: border-box; padding-inline: 8px; }
 .ration-form h3 { margin-top: 22px; }
 .items { display: grid; gap: 10px; margin-bottom: 10px; }
 .item-row { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }

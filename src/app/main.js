@@ -83,7 +83,9 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderRationNutrition } from './ration-nutrition.js';
-import { cowOf, PASTURE_ID, milkContentEntries, measuredSupplements, rationLimits, milkFromIntake, withMeasuredSupplements, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
+import { renderAmountChecks, renderFeedLimits } from './limits-view.js';
+import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit } from './limits-actions.js';
+import { cowOf, PASTURE_ID, milkContentEntries, checkAmounts, feedAmounts, measuredSupplements, rationLimits, milkFromIntake, withMeasuredSupplements, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -509,6 +511,8 @@ function handle(el) {
     case 'new-group': return update(() => openView({ kind: 'group', draft: {}, problems: [] }));
     case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
+    case 'feed-limits': return openFeedLimits(el.dataset.id ?? '', rationParts(state.view?.kind === 'ration' ? /** @type {any} */ (state.view).draft : rationOfGroup(el.dataset.id ?? ''))?.parts ?? []);
+    case 'feed-limits-save': return saveFeedLimits();
     case 'archive-group': return archive('feedGroup', Number(el.dataset.value) === 1);
     case 'relay-setup': return openRelaySetup(el.dataset.mode === 'join' ? 'join' : 'create');
     case 'relay-connect': return connectRelay();
@@ -936,6 +940,14 @@ app.addEventListener('change', (ev) => {
   if (v?.kind === 'robot-import' && el.dataset.robotFeed !== undefined) update(() => { v.feedOfColumn = { ...v.feedOfColumn, [el.dataset.robotFeed ?? '']: el.value }; });
 });
 
+// Mindest- und Höchstmengen: Einheit wechseln, Futtermittel ergänzen
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLSelectElement} */ (ev.target);
+  if (state.view?.kind !== 'feed-limits') return;
+  if (el.dataset.limitUnit !== undefined) setLimitUnit(Number(el.dataset.limitUnit), el.value);
+  else if (el.dataset.limitAdd !== undefined && el.value) addLimitFeed(el.value);
+});
+
 // TS-Gehalt im Menü beim Laden: Eingabe merken, ohne neu zu zeichnen (das Feld behält den Fokus)
 app.addEventListener('input', (ev) => {
   const el = /** @type {HTMLInputElement} */ (ev.target);
@@ -992,21 +1004,30 @@ function rationOverviewHtml(v) {
   return renderRationOverview(rationOverview(v.draft, master.feed, prices), before, master, saved?.name);
 }
 
-/** Nährstoffe und geschätzte Milch der Hauptgruppe @param {any} draft */
-function rationNutritionHtml(draft) {
-  const group = /** @type {any} */ (state.master.feedGroup[draft.groupId]);
-  if (!group || isBaleRation(draft)) return '';
+/** Futter der Hauptgruppe je Tier und Tag, mit gemessener Zufütterung @param {any} draft */
+function rationParts(draft) {
+  const group = /** @type {any} */ (state.master.feedGroup[draft?.groupId]);
+  if (!group || isBaleRation(draft)) return null;
   const feeds = masterForRations().feed;
   const plan = rationOverview(draft, feeds, {});
-  if (!plan) return '';
+  if (!plan) return null;
   const today = todayLocal();
   const active = rationOfGroup(group.id);
   const recent = active ? derived('measuredSupplements', `${group.id}|${today}|${stockNow().asOf}`, () => measuredSupplements(state.events, active, group.id, { today, asOf: stockNow().asOf, feeds: state.master.feed })) : [];
   const { overview, used } = withMeasuredSupplements(plan, draft, active, recent, feeds);
+  return { group, feeds, plan, used, parts: nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)) };
+}
+
+/** Nährstoffe, geschätzte Milch und eigene Grenzen der Hauptgruppe @param {any} draft */
+function rationNutritionHtml(draft) {
+  const r = rationParts(draft);
+  if (!r) return '';
+  const { group, feeds, plan, used, parts } = r;
+  const today = todayLocal();
   const lactating = !!group.lactating;
   const cow = cowOf(group, lactating ? recentMilkContents(state.events, group.id, { today }) : undefined);
-  const parts = nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId));
-  return renderRationNutrition(rationNutrition(parts, { cow, lactating }), {
+  const amounts = renderAmountChecks(checkAmounts(feedAmounts(parts, state.master.feed), group.feedLimits), { groupId: group.id, groupName: group.name, any: !!group.feedLimits });
+  const nutrition = renderRationNutrition(rationNutrition(parts, { cow, lactating }), {
     limits: rationLimits(parts),
     planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
@@ -1014,6 +1035,8 @@ function rationNutritionHtml(draft) {
     recent: lactating ? derived('recentMilk', `${group.id}|${today}`, () => recentMilkPerCow(state.events, group.id, { today, groups: state.master.feedGroup })) : undefined,
     eaten: derived('recentIntake', `${group.id}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, group.id, { today, feeds: state.master.feed, ...stockNow() })),
   });
+  // Ohne Grenzen ist der Abschnitt nur ein Angebot und steht unten
+  return group.feedLimits ? amounts + nutrition : nutrition + amounts;
 }
 
 /** Milch aus dem gefressenen Futter im Zeitraum der Auswertung, je laktierender Gruppe @param {any} rp */
@@ -1207,7 +1230,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1389,6 +1412,7 @@ function renderView() {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
     return renderGroupList(state.master, names);
   }
+  if (v?.kind === 'feed-limits') return renderFeedLimits(v.draft, limitsInfo(v));
   if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
   if (v?.kind === 'rations') {
     const { feed } = masterForRations();

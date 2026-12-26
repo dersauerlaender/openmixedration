@@ -219,6 +219,13 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Spurenelemente, empfohlen in mg je kg TM (Tab. 21): Cu 10, Zn 50, Mn 50, Se 0,2; angezeigt je kg Futter mit 88 % TS neben dem Höchstgehalt.
 - Hat ein Futter keinen Wert, wird es genannt und nichts als zu niedrig gemeldet: Schon wenig Mineralfutter ändert viel.
 
+**Mindest- und Höchstmengen je Futtermittel** (Stand 26.12.2026):
+
+- Je Gruppe und Futtermittel frei wählbar (`feedLimits` an der Gruppe), je Tier und Tag in kg FM, kg TM oder % der TM, auch für Zufütterung wie Kraftfutter am Roboter (dort zählt der Ist-Wert, siehe oben).
+- Geprüft wird im Rationsformular und in der Eingabehilfe, Kategorien und Mischlager aufgeteilt auf ihre Futtermittel. Die Mindestmenge gilt nur, wenn das Futter in der Ration steht. Die App warnt, sie sperrt nichts.
+- Einheit wechseln rechnet die Grenze über die Menge in der Ration um; ist das Futter nicht darin, bleibt das Feld leer.
+- Zu einzelnen Futtermitteln steht für Milchkühe ein Anhaltswert mit Quelle daneben, dazu der Höchstanteil laut Hersteller. Beides wird nicht übernommen.
+
 **Berichte und geteilte Dateien** (Stand 26.12.2026):
 
 - Laborbericht und Lieferschein als PDF: Die App liest den Text auf dem Gerät aus (`src/app/pdf.js`), nichts wird gesendet. Im Laborbericht zählt die Spalte je kg TS, der TS-Gehalt kommt aus der

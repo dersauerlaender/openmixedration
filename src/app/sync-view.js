@@ -99,7 +99,7 @@ const FIELD_LABELS = {
   name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', feedType: 'Futterart', animalCount: 'Tierzahl',
   refusalAllowance: 'Restfutter-Zuschlag', defaultIntervalHours: 'Stunden', validFrom: 'Gültig ab', items: 'Positionen',
   sequence: 'Beladereihenfolge', groupId: 'Gruppe', archived: 'Archiviert', kind: 'Art', capacityFmKg: 'Kapazität',
-  gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann', weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie', nutrients: 'Nährstoffe', lactating: 'Laktierend', bodyMassKg: 'Gewicht je Tier', milkFatPercent: 'Fett in %', milkProteinPercent: 'Eiweiß in %',
+  gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann', weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie', nutrients: 'Nährstoffe', lactating: 'Laktierend', bodyMassKg: 'Gewicht je Tier', milkFatPercent: 'Fett in %', milkProteinPercent: 'Eiweiß in %', feedLimits: 'Mindest- und Höchstmengen',
 };
 const ENTITY_LABELS = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', setting: 'Einstellung' };
 
