@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.139.0', date: '2026-12-26', items: [
+    'Ration: Richtwerte für Rohfett, Kalzium, Phosphor, Magnesium, Natrium, Kalium, Chlor und Schwefel, passend zur geschätzten Milch. Dazu Empfehlungen für Kupfer, Zink, Mangan und Selen neben den Höchstgrenzen.',
+  ] },
   { version: '0.138.0', date: '2026-12-26', items: [
     'Roboter-Tabelle einlesen: Von Hand eingetragenes Kraftfutter lässt sich mit einem Knopf durch die Roboterwerte ersetzen. Vorher siehst du beide Summen.',
   ] },

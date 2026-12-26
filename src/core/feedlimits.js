@@ -9,6 +9,8 @@
  * @type {Readonly<Record<TraceKey, number>>}
  */
 export const LEGAL_TRACE_MAX = Object.freeze({ cu: 30, zn: 120, mn: 150, se: 0.5 });
+/** Versorgungsempfehlung für Milchkühe in mg je kg TM (Gruber Tabelle 2026, Tab. 21) @type {Readonly<Record<TraceKey, number>>} */
+export const TRACE_NEED = Object.freeze({ cu: 10, zn: 50, mn: 50, se: 0.2 });
 /** Reihenfolge in der Anzeige */
 export const TRACE_KEYS = /** @type {readonly TraceKey[]} */ (Object.freeze(['cu', 'zn', 'mn', 'se']));
 const REFERENCE_DM = 0.88;
@@ -26,9 +28,9 @@ function traceOf(part, key) {
 
 /**
  * Ration gegen die harten Grenzen prüfen. Überschritten (`over`) ist ein Höchstgehalt nur, wenn Zusätze und Laborwerte allein schon darüber liegen. Kommt er erst mit
- * Tabellenwerten zustande, ist er möglich (`maybe`). Fehlen Angaben, ist der Gehalt eine Untergrenze.
+ * Tabellenwerten zustande, ist er möglich (`maybe`). Fehlen Angaben, ist der Gehalt eine Untergrenze. Unter der Empfehlung (`low`) nur, wenn alle Angaben da sind.
  * @param {NutritionPart[]} parts Futter je Tier und Tag, mit Zufütterung und Weide
- * @returns {{trace:{key:TraceKey, mgPerKg:number, surePerKg:number, max:number, over:boolean, maybe:boolean, missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[]}}
+ * @returns {{trace:{key:TraceKey, mgPerKg:number, surePerKg:number, min:number, max:number, low:boolean, over:boolean, maybe:boolean, missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[]}}
  */
 export function rationLimits(parts) {
   const list = parts.filter((p) => p.dmKg > 0);
@@ -44,7 +46,7 @@ export function rationLimits(parts) {
     const surePerKg = (sure / dmKg) * REFERENCE_DM;
     const max = LEGAL_TRACE_MAX[key];
     const over = surePerKg > max + 1e-9;
-    return { key, mgPerKg, surePerKg, max, over, maybe: !over && mgPerKg > max + 1e-9, missing };
+    return { key, mgPerKg, surePerKg, min: TRACE_NEED[key] * REFERENCE_DM, max, low: !missing.length && mgPerKg < TRACE_NEED[key] * REFERENCE_DM * 0.98, over, maybe: !over && mgPerKg > max + 1e-9, missing };
   }).filter((x) => x.mgPerKg > 0);
   const shares = list.flatMap((p) => {
     const max = p.nutrients?.own?.analysis.maxPercent;

@@ -1,6 +1,6 @@
 // Nährstoffe der Ration und geschätzte Milch, im Rationsformular und in der Eingabehilfe. Nur Darstellung.
 
-import { MAX_UNKNOWN_SHARE, perMilkedCow, RATION_GUIDE, rationHints } from '../core/index.js';
+import { MAX_UNKNOWN_SHARE, mineralNeed, perMilkedCow, RATION_GUIDE, rationHints } from '../core/index.js';
 import { herdNote } from './intake-milk-view.js';
 import { moreFields } from './form.js';
 import { esc } from './home.js';
@@ -44,6 +44,9 @@ export function renderRationNutrition(r, info) {
   };
   const v = r.perKg;
   const g = RATION_GUIDE;
+  const need = info.lactating ? mineralNeed(r) : undefined;
+  const mineral = (/** @type {string} */ label, /** @type {import('../core/rationnutrients.js').MineralKey} */ key) => row(label, v[key], 'g', 1, key, need ? `ab ${n(need[key], 1)} g` : '');
+  const noMinerals = need ? [...new Set(Object.values(r.missing).flat())] : [];
   const main = `<table class="summary compact"><tbody>
       ${row('Energie (ME)', v.me, 'MJ', 1)}
       ${row('Dünndarmverdauliches Protein (sidP)', v.sidP, 'g', 0)}
@@ -54,35 +57,41 @@ export function renderRationNutrition(r, info) {
       ${row('Stärke', v.starch, 'g', 0)}
       ${row('Zucker', v.sugar, 'g', 0, 'sugar', `bis ${g.sugarMax} g`)}
       ${row('Stärke und Zucker, im Pansen abbaubar', v.rumenStarchSugar, 'g', 0, 'starch', `bis ${g.starchSugarMax} g`)}
-      ${row('Rohfett', v.fat, 'g', 0)}
+      ${row('Rohfett', v.fat, 'g', 0, 'fat', `bis ${g.fatMax} g`)}
       ${v.nel === undefined ? '' : row('NEL (älteres System)', v.nel, 'MJ', 2)}
-      ${row('Kalzium', v.ca, 'g', 1)}${row('Phosphor', v.p, 'g', 1)}${row('Magnesium', v.mg, 'g', 1)}${row('Natrium', v.na, 'g', 1)}${row('Kalium', v.k, 'g', 1)}${row('DCAB', v.dcab, 'meq', 0)}
-    </tbody></table>`;
+      ${mineral('Kalzium', 'ca')}${mineral('Phosphor', 'p')}${mineral('Magnesium', 'mg')}${mineral('Natrium', 'na')}${mineral('Kalium', 'k')}${mineral('Chlor', 'cl')}${mineral('Schwefel', 's')}
+      ${v.k === undefined || !v.na ? '' : `<tr><td>Kalium zu Natrium${info.lactating ? '<br><span class="muted small">günstig etwa 12 : 1</span>' : ''}</td><td class="num">${n(v.k / v.na, 0)} : 1</td></tr>`}
+      ${row('DCAB', v.dcab, 'meq', 0)}
+    </tbody></table>
+    ${noMinerals.length ? `<p class="muted small">Für ${noMinerals.map(esc).join(', ')} fehlen Mineralstoffwerte. Bis sie da sind, meldet die App bei diesen Stoffen kein „zu niedrig“.</p>` : ''}
+    ${need ? '<p class="muted small help-text">Der Bedarf an Mineralstoffen richtet sich nach der geschätzten Milch: Je mehr Milch die Ration hergibt, desto höher muss der Gehalt sein. Rohfett bis 45 g gilt ohne geschütztes Fett. Quellen: GfE 2023, DLG und Gruber Tabelle 2026.</p>' : ''}`;
   return `<h3>Nährstoffe und Milch</h3>
     ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}
     ${hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : ''}
-    ${info.limits ? limitsHtml(info.limits) : ''}
+    ${info.limits ? limitsHtml(info.limits, info.lactating) : ''}
     ${moreFields(`<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`, { title: 'Alle Nährstoffe der Ration', key: 'ration-nutrition' })}
     <p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Gibt es für die Zufütterung Ist-Werte, zum Beispiel vom Roboter, zählen sie, bis du die Menge in der Ration änderst. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Bei der Weide gelten die Nährstoffe, die heute eingetragen sind.</p>`;
 }
 
 const TRACE_NAMES = { cu: 'Kupfer', zn: 'Zink', mn: 'Mangan', se: 'Selen' };
 
-/** Harte Grenzen: Überschreitungen offen, der Rest zum Aufklappen @param {ReturnType<typeof import('../core/feedlimits.js').rationLimits>} l */
-function limitsHtml({ trace, shares }) {
+/** Harte Grenzen: Überschreitungen offen, der Rest zum Aufklappen @param {ReturnType<typeof import('../core/feedlimits.js').rationLimits>} l @param {boolean} lactating Empfehlungen gelten für Milchkühe */
+function limitsHtml({ trace, shares }, lactating) {
   if (!trace.length && !shares.length) return '';
   const mg = (/** @type {{key:string}} */ t, /** @type {number} */ x) => n(x, t.key === 'se' ? 2 : 0);
   const over = [...trace.filter((t) => t.over).map((t) => `${TRACE_NAMES[t.key]}: ${t.missing.length ? 'mindestens ' : ''}${mg(t, t.mgPerKg)}\u00a0mg je kg Futter, erlaubt sind ${mg(t, t.max)}\u00a0mg.`),
     ...shares.filter((s) => s.over).map((s) => `${esc(s.name)}: ${n(s.percent, 1)}\u00a0% der Ration, laut Hersteller höchstens ${plain(s.max)}\u00a0%.`)];
   const maybe = trace.filter((t) => t.maybe).map((t) => `${TRACE_NAMES[t.key]}: rechnerisch ${mg(t, t.mgPerKg)}\u00a0mg je kg Futter, erlaubt sind ${mg(t, t.max)}\u00a0mg. Aus Zusätzen und Laborwerten kommen ${mg(t, t.surePerKg)}\u00a0mg, der Rest sind Tabellenwerte.`);
+  const low = lactating ? trace.filter((t) => t.low) : [];
   const missing = [...new Set(trace.flatMap((t) => t.missing))];
   const warn = '<br><strong class="small nutrition-warn">zu hoch</strong>';
   return `${over.length ? `<p class="message small"><strong>Höchstgrenze überschritten</strong><br>${over.join('<br>')}</p>` : ''}${maybe.length ? `<p class="small"><strong>Höchstgrenze möglicherweise überschritten</strong><br>${maybe.join('<br>')} Tabellenwerte schwanken je nach Herkunft stark. Frag im Zweifel den Hersteller oder die Fütterungsberatung.</p>` : ''}
-    ${moreFields(`${trace.length ? `<table class="summary compact"><thead><tr><th>mg je kg Futter</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${trace.map((t) => `<tr><td>${TRACE_NAMES[t.key]}</td><td class="num">${t.missing.length ? 'ab ' : ''}${mg(t, t.mgPerKg)}${t.over ? warn : t.maybe ? '<br><strong class="small">möglich</strong>' : ''}</td><td class="num">${mg(t, t.max)}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${low.length ? `<p class="small">Unter der Empfehlung: ${low.map((t) => TRACE_NAMES[t.key]).join(', ')}.</p>` : ''}
+    ${moreFields(`${trace.length ? `<table class="summary compact"><thead><tr><th>mg je kg Futter</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${trace.map((t) => `<tr><td>${TRACE_NAMES[t.key]}${lactating ? `<br><span class="muted small">empfohlen ab ${n(t.min, t.key === 'se' ? 2 : 0)}</span>` : ''}</td><td class="num">${t.missing.length ? 'ab ' : ''}${mg(t, t.mgPerKg)}${lactating && t.low ? '<br><strong class="small nutrition-warn">zu niedrig</strong>' : ''}${t.over ? warn : t.maybe ? '<br><strong class="small">möglich</strong>' : ''}</td><td class="num">${mg(t, t.max)}</td></tr>`).join('')}</tbody></table>` : ''}
       ${missing.length ? `<p class="muted small">„ab“ heißt: Es kann mehr sein. Es fehlen Angaben für ${missing.map(esc).join(', ')}. Bei Mischfutter gehören die Zusätze und die Zusammensetzung vom Lieferschein dazu.</p>` : ''}
       ${shares.length ? `<table class="summary compact"><thead><tr><th>Anteil an der TM</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${shares.map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${n(s.percent, 1)} %${s.over ? warn : ''}</td><td class="num">${plain(s.max)} %</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="muted small help-text">Gesetzliche Höchstgehalte für wiederkäuende Rinder, je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen (EU-Verordnungen 2018/1039, 2016/1095, 2017/1490 und 2019/49). Der Höchstanteil kommt vom Lieferschein. Jod, Kobalt, Vitamine und Futter, das nicht in der Ration steht, prüft die App nicht.</p>`, { title: 'Höchstgrenzen', key: 'ration-limits' })}`;
+      <p class="muted small help-text">Gesetzliche Höchstgehalte für wiederkäuende Rinder, je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen (EU-Verordnungen 2018/1039, 2016/1095, 2017/1490 und 2019/49). Der Höchstanteil kommt vom Lieferschein. Jod, Kobalt, Vitamine und Futter, das nicht in der Ration steht, prüft die App nicht.</p>`, { title: 'Spurenelemente und Höchstgrenzen', key: 'ration-limits' })}`;
 }
 
 /** @type {Record<string, string>} */
-const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker' };
+const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel' };

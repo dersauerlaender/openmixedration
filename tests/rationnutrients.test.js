@@ -1,7 +1,7 @@
 // Nährstoffe der Ration und Milchschätzung. Rechenbeispiele der DLG als Prüfung der Formeln; Futterwerte erfunden.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cowOf, cowRequirement, degradationOf, effectiveNutrients, EVENT_TYPES, gfe2023Values, intakeLevel, makeEvent, methaneAt, microbialYield, mixValues, nutritionParts, omdAt, passageRateAt, rationHints, rationNutrition, rationOverview, recentMilkPerCow, validateCow, valuesAtIntake } from '../src/core/index.js';
+import { cowOf, cowRequirement, degradationOf, effectiveNutrients, EVENT_TYPES, gfe2023Values, intakeLevel, makeEvent, methaneAt, microbialYield, mineralNeed, mixValues, nutritionParts, omdAt, passageRateAt, rationHints, rationNutrition, rationOverview, recentMilkPerCow, validateCow, valuesAtIntake } from '../src/core/index.js';
 import { renderRationNutrition } from '../src/app/ration-nutrition.js';
 import { renderGroupForm } from '../src/app/masterdata-view.js';
 
@@ -110,6 +110,31 @@ test('Richtwerte: weniger Faser reicht nur bei wenig Stärke und Zucker', () => 
   assert.deepEqual(keys({ fibreFeedNdf: 250, rumenStarchSugar: 240, sugar: 80, rmd: 3 }), ['fibre:low', 'sugar:high', 'rmd:high']);
   assert.deepEqual(keys({ fibreFeedNdf: 190, rumenStarchSugar: 260, rmd: -2 }), ['fibre:low', 'starch:high', 'rmd:low']);
   assert.deepEqual(keys({}), []);
+});
+
+test('Mineralstoffe: Bedarf nach TM und Milch, Lücken verhindern die Meldung, Rohfett nach oben', () => {
+  // Gegenprobe Gruber Tabelle 2026, Tab. 19: 30 kg Milch bei 20,3 kg TM (dort gerundet)
+  const need = mineralNeed({ dmKg: 20.3, milk: { kg: 30 } });
+  for (const [key, x] of /** @type {[string, number][]} */ ([['ca', 5.6], ['p', 3], ['mg', 1.8], ['na', 1.6], ['k', 13], ['cl', 4.1], ['s', 2.2]])) near(/** @type {any} */ (need)[key], x, 0.1);
+  assert.equal(mineralNeed({ dmKg: 10 }), undefined);
+  const minerals = { ca: 6, p: 3.5, mg: 2.2, na: 1.0, k: 20, cl: 6, s: 2.5 };
+  const full = (/** @type {any} */ v) => ({ ...gras, ...minerals, ...v });
+  const run = (/** @type {any[]} */ parts, lactating = true) => /** @type {any} */ (rationNutrition(parts, { cow, lactating }));
+  const keys = (/** @type {any} */ r) => rationHints(r).map((h) => `${h.key}:${h.kind}`);
+  const r = run([part('g', 20, full({}))]);
+  assert.deepEqual(r.missing, {});
+  assert.deepEqual(keys(r).filter((k) => /low$/.test(k) && /^(ca|p|mg|na|k|cl|s):/.test(k)), ['na:low']);
+  // Etwas Mineralfutter ohne Werte: nicht melden, sondern nennen
+  const gap = run([part('g', 20, full({})), part('Mineral', 0.15, undefined)]);
+  assert.deepEqual(gap.missing.na, ['Mineral']);
+  assert.ok(!keys(gap).includes('na:low'));
+  assert.ok(!keys(run([part('g', 20, full({}))], false)).includes('na:low'), 'ohne Milch kein Bedarf');
+  assert.ok(keys(run([part('g', 20, full({ fat: 46 }))])).includes('fat:high'));
+  assert.ok(!keys(run([part('g', 20, full({ fat: 44 }))])).includes('fat:high'));
+  const html = renderRationNutrition(gap, { cow, lactating: true, groupId: 'g', groupName: 'Kühe', bodyMassKnown: true });
+  assert.match(html, /Natrium<br><span class="muted small">Richtwert ab 1,\d g/);
+  assert.match(html, /Für Mineral fehlen Mineralstoffwerte/);
+  assert.match(html, /20 : 1/);
 });
 
 test('Futter aus Ration, Kategorie, Zufütterung, Mischlager und Weide', () => {

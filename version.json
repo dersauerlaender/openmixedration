@@ -1,5 +1,5 @@
 {
- "version": "0.138.0",
+ "version": "0.139.0",
  "assets": [
   "./",
   "index.html",
@@ -177,7 +177,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "82ceac4f2f037693",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "546f57165ca91f7a",
+  "src/app/version.js": "dbaa8f73ddcbbce7",
   "src/app/shell.js": "57cd63abca77485b",
   "src/core/stock.js": "d524fcd591ef7897",
   "src/app/stock-view.js": "cc4e2990aecb346b",
@@ -234,7 +234,7 @@
   "src/app/analysis-view.js": "8cb9ba160b3268a6",
   "src/app/analysis-actions.js": "5ee04279a88fa4b0",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "6ac4f7d758de6880",
+  "src/app/changelog.js": "63058892b52edce8",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "9bfa4447f835f795",
   "src/core/thresholds.js": "10dde05e6392c4d3",
@@ -289,8 +289,8 @@
   "src/app/nutrient-view.js": "8a1cce8e2555f20d",
   "src/core/nutrients.js": "f2dc4cc115a38685",
   "src/core/feedmix.js": "c2ee6550e40b4b42",
-  "src/core/rationnutrients.js": "ce97b1b906b8800d",
-  "src/app/ration-nutrition.js": "5d450cf8922bb425",
+  "src/core/rationnutrients.js": "a122acd0e4462bb1",
+  "src/app/ration-nutrition.js": "55f5e9762d82f822",
   "src/core/feedcategories.js": "90540f6255f0d91a",
   "src/core/intakemilk.js": "449580ec60aba660",
   "src/app/intake-milk-view.js": "8ca233aa4e5e9385",
@@ -300,6 +300,6 @@
   "src/app/pdf.js": "bea2b5cd1e735b93",
   "src/app/shared-actions.js": "c5105027c5d3b857",
   "src/app/shared-view.js": "6b3a40de53b6a4b3",
-  "src/core/feedlimits.js": "4006f37ba6e9be9e"
+  "src/core/feedlimits.js": "b1990c44eb0ecc7a"
  }
 }

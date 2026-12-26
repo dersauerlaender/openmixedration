@@ -46,6 +46,14 @@ test('Fehlende Angaben: Untergrenze mit Namen, sicher überschritten nur, wenn s
   assert.deepEqual(LEGAL_TRACE_MAX, { cu: 30, zn: 120, mn: 150, se: 0.5 });
 });
 
+test('Empfehlung: zu niedrig nur, wenn alle Angaben da sind', () => {
+  const poor = effectiveNutrients(table({ me: 10, cu: 6, zn: 30, mn: 80, se: 0.05 }), []);
+  const r = rationLimits([part('Gras', 20, poor)]);
+  assert.deepEqual(r.trace.filter((t) => t.low).map((t) => t.key), ['cu', 'zn', 'se']);
+  near(of(r, 'cu').min, 8.8);
+  assert.deepEqual(rationLimits([part('Gras', 20, poor), part('Mineral', 0.1, undefined)]).trace.filter((t) => t.low), []);
+});
+
 test('Lieferschein: Zusätze je Element zusammengezählt, Höchstanteil aus dem Fütterungshinweis', () => {
   const text = `18,0 % Rohprotein, 3,0 % Rohfett. Zusatzstoffe: 5000 I.E. Vitamin A (3a672a), 300 mg Vitamin E, 5 mg Jod als Calciumjodat (3b202),
 50 mg Kupfer als Kupfer(II)-sulfat-Pentahydrat (3b405), 30 mg

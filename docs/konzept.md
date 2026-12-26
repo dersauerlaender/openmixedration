@@ -199,7 +199,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Zum Vergleich steht die gemolkene Milch je Kuh dabei (Mittel der letzten bis zu 7 Tage mit Eintrag, höchstens 14 Tage alt): aus der Roboter-Tabelle alles Gemolkene samt separierter
   Milch, geteilt durch die gemolkenen Kühe. Ohne Roboterwerte oder bei mehreren laktierenden Gruppen steht dort die Ablieferung, so benannt.
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
-  Zucker bis 75 g. RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
+  Zucker bis 75 g, Rohfett bis 45 g ohne geschütztes Fett (Gruber Tabelle 2026). RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
 **Harte Grenzen der Ration** (Stand 26.12.2026), im Rationsformular und in der Eingabehilfe bei den Nährstoffen, für jede Gruppe:
 
@@ -211,6 +211,13 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Fehlen Angaben, ist der Wert eine Untergrenze („ab“), und das Futtermittel wird genannt.
 - Höchstanteil laut Hersteller (`maxPercent` am Eintrag, Anteil an der TM der Ration mit Zufütterung und Weide).
 - Die App warnt nur, sie sperrt nichts. Empfohlene Mengen und Erfahrungswerte je Futtermittel sind keine harten Grenzen und fehlen noch.
+
+**Mineralstoffe, Richtwerte für laktierende Kühe** (Stand 26.12.2026):
+
+- Mengenelemente in g je kg TM-Aufnahme plus g je kg Milch (GfE 2023, Gruber Tabelle 2026, Tab. 17): Ca 2,0 + 2,5; P 1,25 + 1,24; Mg 1,0 + 0,55; Na 1,1 + 0,4; K 10,5 + 1,7; Cl 2,1 + 1,4; S 1,5 + 0,5.
+  Milch ist die geschätzte der Ration, je Tier der Gruppe. „Zu niedrig“ ab 2 % darunter. Kalium zu Natrium steht zur Einordnung dabei (günstig etwa 12 : 1), ohne Warnung.
+- Spurenelemente, empfohlen in mg je kg TM (Tab. 21): Cu 10, Zn 50, Mn 50, Se 0,2; angezeigt je kg Futter mit 88 % TS neben dem Höchstgehalt.
+- Hat ein Futter keinen Wert, wird es genannt und nichts als zu niedrig gemeldet: Schon wenig Mineralfutter ändert viel.
 
 **Berichte und geteilte Dateien** (Stand 26.12.2026):
 

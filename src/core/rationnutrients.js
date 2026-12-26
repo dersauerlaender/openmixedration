@@ -94,13 +94,21 @@ export function cowRequirement(cow, dmKg) {
   };
 }
 
+/** @typedef {'ca'|'p'|'mg'|'na'|'k'|'cl'|'s'} MineralKey */
+/** Bedarf laktierender Kühe an Mengenelementen: g je kg TM-Aufnahme und g je kg Milch (GfE 2023, Gruber Tabelle 2026, Tab. 17) @type {Readonly<Record<MineralKey, readonly [number, number]>>} */
+export const MINERAL_NEED = Object.freeze({ ca: [2, 2.5], p: [1.25, 1.24], mg: [1, 0.55], na: [1.1, 0.4], k: [10.5, 1.7], cl: [2.1, 1.4], s: [1.5, 0.5] });
+const MINERAL_KEYS = /** @type {MineralKey[]} */ (Object.keys(MINERAL_NEED));
+
+/** Nötiger Gehalt je kg TM für die Milch, die die Ration hergibt; ohne Milchschätzung unbekannt @param {{dmKg:number, milk?:{kg:number}}} r @returns {Record<MineralKey, number>|undefined} */
+export const mineralNeed = (r) => (r.milk ? /** @type {Record<MineralKey, number>} */ (Object.fromEntries(MINERAL_KEYS.map((k) => [k, MINERAL_NEED[k][0] + (MINERAL_NEED[k][1] * /** @type {{kg:number}} */ (r.milk).kg) / r.dmKg]))) : undefined);
+
 const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantStarch', 'sugar', 'andfom', 'adfom', 'ca', 'p', 'mg', 'na', 'k', 'cl', 's', 'dcab', 'nel']);
 
 /**
  * Nährstoffe der Ration je kg TM und geschätzte Milch.
  * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
  * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[],
- *   milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
+ *   missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
  */
 export function rationNutrition(parts, { cow, lactating }) {
   const list = parts.filter((p) => p.dmKg > 0);
@@ -126,7 +134,11 @@ export function rationNutrition(parts, { cow, lactating }) {
   if (perKg.starch !== undefined && perKg.sugar !== undefined) perKg.rumenStarchSugar = perKg.starch + perKg.sugar - (perKg.resistantStarch ?? 0);
   const microbial = mean((r) => r.at.microbial);
   const unknown = rows.filter((r) => r.at.me === undefined || r.at.sidP === undefined).map(({ key, name, dmKg: kg }) => ({ key, name, dmKg: kg }));
-  const out = { dmKg, fan, perKg, unknown, ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
+  // Ein paar Gramm Mineralfutter ohne Werte ändern viel: Futter ohne Angabe wird genannt, auch bei kleiner Menge
+  /** @type {Partial<Record<MineralKey, string[]>>} */
+  const missing = {};
+  for (const key of MINERAL_KEYS) { const names = rows.filter((r) => r.v[key] === undefined).map((r) => r.name); if (names.length) missing[key] = names; }
+  const out = { dmKg, fan, perKg, unknown, missing, ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
     // Bis 10 % weniger abgebautes Protein, als die Mikroben nutzen könnten, gilt als unbedenklich
     ...(microbial !== undefined ? { rmdMin: (-0.1 * microbial) / 6.25 } : {}) };
   if (!lactating || out.meMj === undefined || out.sidPG === undefined) return out;
@@ -142,21 +154,25 @@ const isFibreFeed = (v) => v.passageRate !== undefined && v.passageRate < 3.2;
 
 /**
  * Richtwerte für laktierende Kühe je kg TM (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g abbaubarer Stärke und Zucker,
- * bei höchstens 210 g reichen 200 g Faser. RMD-Obergrenze nach Gruber Tabelle 2026 (Altmelker).
+ * bei höchstens 210 g reichen 200 g Faser. RMD-Obergrenze nach Gruber Tabelle 2026 (Altmelker). Rohfett ohne geschütztes Fett höchstens 45 g (Gruber Tabelle 2026: 4 bis 4,5 %).
  */
-export const RATION_GUIDE = Object.freeze({ fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, rmdMax: 2 });
+export const RATION_GUIDE = Object.freeze({ fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, fatMax: 45, rmdMax: 2 });
 
-/** Was außerhalb der Richtwerte liegt @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {{key:'fibre'|'starch'|'sugar'|'rmd', kind:'low'|'high'}[]} */
+/** Was außerhalb der Richtwerte liegt @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {{key:'fibre'|'starch'|'sugar'|'rmd'|'fat'|MineralKey, kind:'low'|'high'}[]} */
 export function rationHints(r) {
   const g = RATION_GUIDE;
-  const { fibreFeedNdf: fibre, rumenStarchSugar: starch, sugar, rmd } = r.perKg;
-  /** @type {{key:'fibre'|'starch'|'sugar'|'rmd', kind:'low'|'high'}[]} */
+  const { fibreFeedNdf: fibre, rumenStarchSugar: starch, sugar, rmd, fat } = r.perKg;
+  /** @type {ReturnType<typeof rationHints>} */
   const out = [];
   if (fibre !== undefined && fibre < (starch !== undefined && starch <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin)) out.push({ key: 'fibre', kind: 'low' });
   if (starch !== undefined && starch > g.starchSugarMax) out.push({ key: 'starch', kind: 'high' });
   if (sugar !== undefined && sugar > g.sugarMax) out.push({ key: 'sugar', kind: 'high' });
   if (rmd !== undefined && r.rmdMin !== undefined && rmd < r.rmdMin) out.push({ key: 'rmd', kind: 'low' });
   if (rmd !== undefined && rmd > g.rmdMax) out.push({ key: 'rmd', kind: 'high' });
+  if (fat !== undefined && fat > g.fatMax) out.push({ key: 'fat', kind: 'high' });
+  // Zu wenig nur melden, wenn jedes Futter einen Wert hat; 2 % Spielraum, weil der Bedarf an der geschätzten Milch hängt
+  const need = mineralNeed(r);
+  if (need) for (const key of MINERAL_KEYS) { const x = r.perKg[key]; if (x !== undefined && !r.missing[key] && x < need[key] * 0.98) out.push({ key, kind: 'low' }); }
   return out;
 }
 
