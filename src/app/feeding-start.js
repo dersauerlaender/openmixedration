@@ -2,7 +2,7 @@
 // Futtermitteln gerade gearbeitet wird (syncContext). Rechnet nichts selbst, sondern ruft den Rechenkern auf.
 
 import {
-  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, isBaleRation, largeManualChange,
+  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, inLoadOrder, isBaleRation, largeManualChange,
   mainGroupDmPerAnimalDay, moveInOrder, orderGroups, perAnimalDay, reserveTarget, restConsumers, restFeedId, scaleBase, sessionFeeds, startLoading,
   thresholdsOf, troughQuestion, wagonContents,
 } from '../core/index.js';
@@ -343,7 +343,7 @@ export function renderSetup() {
   // TM je Tier der Hauptgruppe (bei Mitfüttern: Anteil der Hauptgruppe am Soll)
   const mainShare = perGroup ? perGroup.groups[0].targetFmKg / perGroup.total.totalFmKg : 1;
   const perAnimal = (kg) => { const x = perAnimalDay(kg * mainShare, planned); return x === null ? '–' : `${formatKg(x).replace(' kg', '')} kg`; };
-  const rows = t.items
+  const rows = inLoadOrder(ration, t.items)
     .map((it) => `<tr><td>${esc(itemLabel(it.itemId))}</td><td class="num">${formatTarget(it.fmKg, scaleStep())}${lastActual(it)}</td><td class="num">${perAnimal(it.dmKg)}</td></tr>`)
     .join('');
   const lastDm = last ? mainGroupDmPerAnimalDay(last) : null;

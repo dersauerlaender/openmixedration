@@ -1,7 +1,7 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
-import { applyPasture, transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, rationStatus, feedsInCategory, sortedCategories, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
+import { applyPasture, transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, inLoadOrder, rationStatus, feedsInCategory, sortedCategories, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
 import { formatTarget } from './format.js';
@@ -366,7 +366,7 @@ export function renderRationPreview(draft, master) {
   const name = (it) => (it.feedId ? master.feed[it.feedId]?.name : `${master.feedCategory[it.categoryId]?.name ?? 'Kategorie'} (frei)`) ?? '?';
   return `${renderPastureNote(r.pastureApplied)}<table class="targets">
       <thead><tr><th>Futtermittel</th><th class="num">FM</th><th class="num">TM</th></tr></thead>
-      <tbody>${t.items.map((it) => `<tr><td>${esc(name(it))}</td><td class="num">${formatTarget(it.fmKg, 5)}</td><td class="num">${formatTarget(it.dmKg, 5)}</td></tr>`).join('')}
+      <tbody>${inLoadOrder(r, t.items).map((it) => `<tr><td>${esc(name(it))}</td><td class="num">${formatTarget(it.fmKg, 5)}</td><td class="num">${formatTarget(it.dmKg, 5)}</td></tr>`).join('')}
         <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, 5)}</td><td class="num">${formatTarget(t.totalDmKg, 5)}</td></tr>
       </tbody></table>`;
 }

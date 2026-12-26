@@ -670,7 +670,7 @@ Korrektur; Lager und Auswertungen rechnen mit ihr, das Original lässt sich in d
 ## Beladereihenfolge und Erfassung je Schaufel
 
 Jede Ration hat eine feste Beladereihenfolge. „Frei“ muss ausdrücklich eingestellt werden und gilt nur innerhalb
-einer Kategorie-Position.
+einer Kategorie-Position. Zielgewichte vor der Beladung und in der Ration stehen in dieser Reihenfolge.
 
 | Schritt | Inhalt | Beispiel |
 | --- | --- | --- |

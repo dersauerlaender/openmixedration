@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changeItemUnit, entryAnimalCount, withEntryAnimals, fmToDm, dmToFm, percentToFraction, amountToDmPerAnimal, feedingTargets, rationPerAnimal, validateCategoryItem } from '../src/core/index.js';
+import { changeItemUnit, entryAnimalCount, withEntryAnimals, fmToDm, dmToFm, percentToFraction, amountToDmPerAnimal, feedingTargets, inLoadOrder, rationPerAnimal, validateCategoryItem } from '../src/core/index.js';
 import { feeds, lactatingRation, heiferGrassItem } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-9) =>
@@ -185,4 +185,13 @@ test('Tierzahl zum Umrechnen: Gruppen-Mengen folgen, die Ration bleibt gleich', 
   // Zwischenstände beim Tippen („5“, dann „57“, dann zurück) hinterlassen keinen Rest
   assert.equal(withEntryAnimals(withEntryAnimals(withEntryAnimals(r, 5), 57), 60).items[i].amount.value, 840);
   assert.equal(entryAnimalCount({ ...r, items: [] }, 12), 12);
+});
+
+test('Positionen in Beladereihenfolge: aufgeteiltes Futter beim ersten Schritt, ohne Ladeschritt am Ende', () => {
+  const load = (/** @type {string} */ itemId) => ({ kind: 'load', id: `s-${itemId}`, itemId });
+  const rows = ['gras', 'mais', 'extra', 'stroh'].map((itemId) => ({ itemId }));
+  const ids = (/** @type {any} */ r) => inLoadOrder(r, rows).map((x) => x.itemId);
+  assert.deepEqual(ids({ sequence: { steps: [load('stroh'), { kind: 'timer', id: 't' }, load('mais'), load('gras'), load('mais')] } }), ['stroh', 'mais', 'gras', 'extra']);
+  assert.deepEqual(ids({}), ['gras', 'mais', 'extra', 'stroh']);
+  assert.deepEqual(rows.map((x) => x.itemId), ['gras', 'mais', 'extra', 'stroh'], 'Eingabe bleibt unverändert');
 });

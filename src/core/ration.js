@@ -130,6 +130,17 @@ export function feedingTargets(ration, feedsById, options) {
 }
 
 /**
+ * Positionen in der Reihenfolge, in der sie geladen werden. Ein aufgeteiltes Futtermittel steht beim ersten Ladeschritt, Positionen ohne Ladeschritt am Ende.
+ * @template {{itemId:string}} T
+ * @param {{sequence?:{steps?:any[]}}} ration @param {T[]} rows @returns {T[]}
+ */
+export function inLoadOrder(ration, rows) {
+  const ids = (ration.sequence?.steps ?? []).filter((s) => s.kind === 'load').map((s) => s.itemId);
+  const at = (/** @type {T} */ r) => { const i = ids.indexOf(r.itemId); return i < 0 ? ids.length : i; };
+  return [...rows].sort((a, b) => at(a) - at(b));
+}
+
+/**
  * Prüft, ob die Mindest- und Höchstmengen einer Kategorie-Position zum Ziel passen:
  * Summe der Mindestmengen ≤ Ziel ≤ Summe der Höchstmengen.
  * Futtermittel ohne Höchstmenge zählen unbegrenzt. Verglichen wird in kg TM pro Tier.
