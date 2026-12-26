@@ -719,6 +719,20 @@ function setPath(obj, path, value) {
   target[keys.at(-1) ?? ''] = value;
 }
 
+// Tippt man nach einer Eingabe gleich auf einen Knopf, meldet das Feld seine Änderung mitten im Antippen. Würde die Seite
+// dann schon neu gezeichnet, wäre der Knopf ein anderer und der Tipp ginge ins Leere: erst nach dem Tipp zeichnen.
+let pressingButton = false;
+let redrawPending = false;
+document.addEventListener('mousedown', (ev) => { pressingButton = !!(/** @type {HTMLElement} */ (ev.target).closest?.('button')); }, true);
+document.addEventListener('mouseup', () => setTimeout(() => {
+  pressingButton = false;
+  if (redrawPending) update(() => {});
+}, 0), true);
+/** Nach einer Änderung in einem Feld neu zeichnen, während eines Tipps auf einen Knopf erst danach */
+function redrawAfterInput() {
+  if (pressingButton) redrawPending = true; else update(() => {});
+}
+
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)
 // Protokoll: Zeitraum und Gerät neu zeichnen, Suche nur die Liste (Tastatur bleibt offen)
 // Für die Rückfrage bei „Zurück“ mit ungespeicherten Eingaben
@@ -920,7 +934,7 @@ app.addEventListener('change', (ev) => {
     const m = w !== undefined ? v.draft.weights : dsc !== undefined ? v.draft.discards : (v.draft.amounts ??= {});
     m[/** @type {string} */ (w ?? dsc ?? free)] = Number.isFinite(x) ? x : undefined;
     // Neu zeichnen erst nach dem Wechsel des Feldes, sonst stört es den Fokuswechsel
-    setTimeout(() => render(), 0);
+    setTimeout(redrawAfterInput, 0);
   }
 });
 
@@ -1159,7 +1173,7 @@ app.addEventListener('change', (ev) => {
       const item = /** @type {any} */ (v.draft.items[Number(el.dataset.catSelect)]);
       item.feeds = feedsInCategory(item.categoryId, state.master.feed, state.master.feedCategory).map((f) => ({ feedId: f.id }));
     }
-    if (el.dataset.rerender !== undefined) return update(() => {});
+    if (el.dataset.rerender !== undefined) return redrawAfterInput();
     if (v.kind === 'manual') return refreshManual(v.draft);
     if (v.kind !== 'ration') return;
     refreshRationPreview(v.draft);
@@ -1745,10 +1759,10 @@ app.addEventListener('change', (ev) => {
   const h = parseInput(input.value);
   if (!(h > 0 && h <= 240)) {
     state.message = 'Bitte eine Stundenzahl zwischen 0 und 240 eingeben';
-    render();
-    return;
+    return redrawAfterInput();
   }
-  update(() => { state.setup.hours = h; state.setup.hoursExact = true; });
+  Object.assign(state.setup, { hours: h, hoursExact: true });
+  redrawAfterInput();
 });
 
 // ---------- Zeichnen ----------
@@ -1803,6 +1817,7 @@ function keepFormInput() {
 }
 
 function render() {
+  redrawPending = false;
   setSeverityGrades(limits().grades);
   if (!state.active) document.body.classList.remove('with-dock');
   const loading = !!state.active;

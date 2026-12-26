@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.5', date: '2026-12-26', items: [
+    'Korrigiert: Nach dem Eintippen von Preis, TS-Gehalt oder freien Stunden wirkte der erste Tipp auf „Weiter“ oder „Beladung starten“ nicht. Jetzt reicht ein Tipp.',
+  ] },
   { version: '0.149.4', date: '2026-12-26', items: [
     'Korrigiert: Mit Kraftfutter an der Station (z. B. Melkroboter) blieb die App beim ersten Einlagern oder beim Speichern der Ration hängen. Am ersten Tag rechnet die Reichweite dafür jetzt mit der Menge laut Ration.',
   ] },

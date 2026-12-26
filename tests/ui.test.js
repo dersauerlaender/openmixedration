@@ -1340,3 +1340,68 @@ test('Klicktest: Zurück fragt nur nach, wenn wirklich etwas eingegeben wurde (W
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** App mit der Testsicherung öffnen, `run` ausführen, aufräumen @param {any} options @param {(p:{page:any, press:(selector:string)=>Promise<void>, typeText:(text:string)=>Promise<void>}) => Promise<void>} run */
+async function withApp(options, run) {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp);
+    await page.goto(`http://localhost:${port}/`);
+    if (options) {
+      writeFileSync(file, JSON.stringify(fixtureBackup(options)));
+      await page.setFile('#backup-file', file);
+      await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    }
+    // Wie mit dem Finger: Drücken nimmt dem Feld den Fokus, erst das Loslassen löst den Klick aus
+    const press = async (/** @type {string} */ selector) => {
+      await page.waitFor(`document.querySelector(${JSON.stringify(selector)})`, selector);
+      const { x, y } = await page.evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+      await sleep(60);
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+      await sleep(60);
+    };
+    await run({ page, press, typeText: (text) => cdp.send('Input.insertText', { text }) });
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('Klicktest: „Weiter“ gleich nach Preis oder TS-Gehalt braucht nur einen Tipp, ebenso „Beladung starten“ nach freien Stunden', chromeSkip, () => withApp({}, async ({ page, press, typeText }) => {
+  await page.click('[data-tab=stock]');
+  await page.click('.fab-main');
+  await page.click('[data-action=new-batch]');
+  for (const [bind, text] of [['feedId', 'Pressschnitzel Test'], ['storageId', 'Halle Test']]) {
+    await page.evaluate(`(() => { const e = document.querySelector('[data-bind=${bind}]'); e.value = [...e.options].find((o) => o.text.startsWith('${text}')).value; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  }
+  await press('[data-action=wizard-next]');
+  await press('[data-bind=fmKg]');
+  await typeText('50000');
+  await press('[data-bind=dmPercent]');
+  await typeText('31');
+  await press('[data-action=wizard-next]');
+  await page.waitFor("document.body.innerText.includes('Schritt 3 von 4')", 'nach einem Tipp bei Preis und Notiz');
+  await press('[data-bind=pricePerT]');
+  await page.evaluate("document.activeElement.value = ''");
+  await typeText('45');
+  await press('[data-action=wizard-next]');
+  await page.waitFor("document.body.innerText.includes('Schritt 4 von 4')", 'nach einem Tipp bei der Prüfung');
+  assert.match(await page.evaluate('document.body.innerText'), /TS 31 %[\s\S]*45 €\/t FM/);
+  await press('[data-action=save-batch]');
+  await page.waitFor("document.body.innerText.includes('eingelagert.')", 'eingelagert');
+
+  await page.click('[data-tab=feed]');
+  await page.click('[data-action=open-setup][data-id=g-kuehe]');
+  await press('[data-input=hours]');
+  await typeText('26');
+  await press('[data-action=start]');
+  await page.waitFor("document.body.classList.contains('loading')", 'Beladung läuft nach einem Tipp');
+}));
