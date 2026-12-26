@@ -128,6 +128,8 @@ test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategor
 
 import { rememberMore, openStorageKeys } from '../src/app/form.js';
 import { renderRationList, renderRationForm } from '../src/app/ration-view.js';
+import { effectiveNutrients, rationLimits, rationNutrition } from '../src/core/index.js';
+import { renderNutritionRows } from '../src/app/ration-nutrition.js';
 import { rationRowTexts, renderRationFigures, renderRationTabs, tabOfProblem } from '../src/app/ration-tabs.js';
 
 test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offen', () => {
@@ -183,6 +185,19 @@ test('Ration am Handy: kurze Zeilen mit TM je Tier und Zielgewicht, nur die ange
   assert.equal(html('feed', 'i1').split('class="row-open"').length, 2);
   assert.equal(html('feed', 'i1').split('data-bind="items.0.amount.value"').length, 2);
   assert.match(html('load', 's1'), /class="row-open"[\s\S]*quantity\.minFmKg/);
+});
+
+test('Bewertung am Handy: Ergebnis je Zeile, Überschreitungen offen darüber', () => {
+  const values = { ash: 95, cp: 150, ge: 18.6, omd: 74, me: 10.5, sidP: 82, rmd: 1, fat: 32, starch: 0, sugar: 90, resistantStarch: 0, andfom: 470, passageRate: 2.6 };
+  const of = (additives) => [{ key: 'a', name: 'A', dmKg: 20, nutrients: effectiveNutrients({ source: 'table', table: 'T', entryId: '1', name: 'X', values }, [{ id: 'l', analysis: { feedId: 'a', source: 'label', date: '2026-12-01', values: {}, additives } }]) }];
+  const rows = (parts) => { const cow = { bodyMassKg: 650, fatPercent: 4.4, proteinPercent: 3.6, assumed: false }; return renderNutritionRows(rationNutrition(parts, { cow, lactating: true }), { cow, lactating: true, groupId: 'g', groupName: 'G', bodyMassKnown: true, limits: rationLimits(parts) }); };
+  const fine = rows(of({ cu: 5 })), over = rows(of({ cu: 80 }));
+  assert.match(fine.guide, /row-sub nutrition-warn">[^<]*Zucker zu hoch/);
+  assert.match(fine.milk, /reicht für [\d,]+\u00a0kg, knapp: /);
+  assert.equal(fine.alerts, '');
+  assert.match(over.alerts, /Höchstgrenze überschritten/);
+  assert.match(over.limits, /nutrition-warn">[^<]*Kupfer zu hoch/);
+  assert.equal(rows([{ ...of({})[0], nutrients: undefined }]), null);
 });
 
 import { renderQuickStart, renderRangeOverview, renderTroughLevels } from '../src/app/home-view.js';

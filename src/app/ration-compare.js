@@ -35,6 +35,13 @@ export function renderRationCompare({ now, before, diff }, info) {
   return head + renderCompareBody({ now, before, diff }, info);
 }
 
+/** Vergleich in wenigen Worten @param {Comparison} diff @param {number} milkFactor */
+export function compareResult(diff, milkFactor) {
+  if (diff.same) return 'Mengen unverändert';
+  const parts = [typeof diff.milkKg === 'number' ? `${signed(diff.milkKg * milkFactor, 1, 'kg')} Milch` : '', typeof diff.iofcEur === 'number' ? `${signed(diff.iofcEur, 2, '€')} IOFC` : typeof diff.eur === 'number' ? `${signed(diff.eur, 2, '€')} Futterkosten` : ''].filter(Boolean).map((x) => x.replace(/^gleich (.*)$/, '$1 gleich'));
+  return parts.join(', ') || 'Mengen geändert';
+}
+
 /** Reichweite der Futtermittel, deren Verbrauch sich ändert @param {RangeChanges} ranges @param {string} was @param {string} is */
 function rangesHtml(ranges, was, is) {
   if (!ranges.length) return '';

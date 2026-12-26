@@ -39,6 +39,12 @@ export function moreFields(inner, o = {}) {
 }
 
 /**
+ * Aufklappbare Zeile mit ihrem Ergebnis, damit man nur öffnet, was man wissen will. Ohne Inhalt entfällt sie.
+ * @param {string} title @param {string} result Ergebnis in wenigen Worten, reiner Text @param {string} inner fertiges HTML @param {string} key wie bei `moreFields` @param {boolean} [warn] Ergebnis in Warnfarbe
+ */
+export const resultRow = (title, result, inner, key, warn = false) => (inner && inner.trim() ? `<details class="extras more-fields result-row" data-more="${esc(key)}"${openKeys.has(key) ? ' open' : ''}><summary><span class="row-name">${esc(title)}</span>${result ? `<span class="row-sub${warn ? ' nutrition-warn' : ''}">${esc(result)}</span>` : ''}</summary>${inner}</details>` : '');
+
+/**
  * Seitenaktionen: die häufigsten als `secondary` nebeneinander (`main`, höchstens 3), der Rest unter
  * „Weitere Aktionen“ (`more`). Zerstörende Aktionen mit `danger: true` erhalten die Warnfarbe.
  * @typedef {{label:string, action:string, data?:object, danger?:boolean}} PageAction

@@ -1055,7 +1055,7 @@ function refreshRationPreview(draft) {
   const figures = document.getElementById('ration-figures');
   if (figures) figures.innerHTML = renderRationFigures(rationFigures(draft));
   const nutrition = document.getElementById('ration-nutrition');
-  if (nutrition) nutrition.innerHTML = rationNutritionHtml(draft);
+  if (nutrition) nutrition.innerHTML = rationNutritionHtml(draft, !!figures);
   const animal = document.getElementById('ration-animal');
   if (animal) animal.innerHTML = renderPerAnimal(draft, masterForRations());
 }
@@ -1433,7 +1433,7 @@ function renderView() {
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
     // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe
     const tab = isWide() || v.fullPasture || isBaleRation(v.draft) ? undefined : v.tab ?? (v.id ? 'feed' : 'base');
-    if (tab) return renderRationTabs(v.draft, { tab, openRow: v.openRow, figuresHtml: renderRationFigures(rationFigures(v.draft)), transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, nutritionHtml: tab === 'rating' ? rationNutritionHtml(v.draft) : undefined });
+    if (tab) return renderRationTabs(v.draft, { tab, openRow: v.openRow, figuresHtml: renderRationFigures(rationFigures(v.draft)), transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, nutritionHtml: tab === 'rating' ? rationNutritionHtml(v.draft, true) : undefined });
     return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined, nutritionHtml: v.fullPasture ? undefined : rationNutritionHtml(v.draft) });
   }
   if (v?.kind === 'pasture') return renderPastureForm(v.draft, { rationName: state.master.ration[v.id]?.name ?? '', master: state.master, applied: pasturePreview(v), problems: v.problems });

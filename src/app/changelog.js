@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.0', date: '2026-12-26', items: [
+    'Ration am Handy: Der Bereich Bewertung zeigt je Thema nur das Ergebnis, zum Beispiel „reicht für 31 kg Milch“. Antippen öffnet die Einzelheiten. Auch die mitgefütterten Gruppen sind jetzt eingeklappt.',
+  ] },
   { version: '0.148.0', date: '2026-12-26', items: [
     'Ration am Handy: Futter und Beladeschritte stehen jetzt in je einer kurzen Zeile, mit kg TM je Tier und Zielgewicht. Tippe auf den Namen oder den Schritt, um Futter, Einheit oder Reihenfolge zu ändern.',
   ] },

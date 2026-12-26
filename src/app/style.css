@@ -706,6 +706,14 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 .compact-rows .entry-animals small { display: none; }
 .compact-rows .entry-animals input { flex-basis: 82px; width: 82px; }
 .ration-form .row-edit span, .ration-form .step-line .row-main span { white-space: normal; overflow: visible; text-overflow: clip; }
+.result-row > summary { display: grid; grid-template-columns: minmax(0, 1fr) 14px; column-gap: 8px; align-items: center; min-height: 56px; list-style: none; color: var(--ink); }
+.result-row > summary::-webkit-details-marker { display: none; }
+.result-row > summary::after { content: '›'; grid-column: 2; grid-row: 1 / 3; font-size: 20px; color: var(--muted); }
+.result-row[open] > summary::after { transform: rotate(90deg); }
+.result-row > summary .row-name { font-size: 16px; font-weight: 600; white-space: normal; }
+.result-row > summary .row-sub { grid-row: 2; font-size: 15px; font-weight: 400; color: var(--muted); white-space: normal; }
+.result-row > summary .row-sub.nutrition-warn { color: var(--warn); font-weight: 600; }
+.result-row > h3:first-of-type { display: none; }
 .plan-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .plan-goals button { min-width: 0; margin: 0; }
 .plan-goals button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

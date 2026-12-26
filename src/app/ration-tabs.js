@@ -1,7 +1,7 @@
 // Ration bearbeiten am Handy: Kennzahlen oben fest, vier Bereiche, Futter und Beladeschritte als kurze Zeilen. Antippen öffnet die Felder der langen Maske.
 
-import { activeEntities, applyPasture, feedingTargets, rationGroupIds, rationPerAnimal, stepTargets } from '../core/index.js';
-import { actionBar, moreFields } from './form.js';
+import { activeEntities, applyPasture, feedingTargets, rationCoGroups, rationGroupIds, rationPerAnimal, stepTargets } from '../core/index.js';
+import { actionBar, moreFields, resultRow } from './form.js';
 import { formatTarget } from './format.js';
 import { esc } from './home.js';
 import { MODE_LABELS, renderRationExtras } from './supplement-view.js';
@@ -120,8 +120,8 @@ ${rationItemFields(draft, master, info.entryAnimals, itemRow)}
       ${rationModeSwitch(draft)}${info.sourceHtml ?? ''}
       <div class="form">
 ${rationBaseFields(draft, master, info.transitionFrom)}
-      ${activeEntities(master.feedGroup).length > 1 ? renderCoGroupFields(draft, activeEntities(master.feedGroup), master) : ''}
       </div>
+      ${activeEntities(master.feedGroup).length > 1 ? resultRow('Mitgefütterte Gruppen', rationCoGroups(draft).map((c) => master.feedGroup[c.groupId]?.name ?? '?').join(', ') || 'keine', `<div class="form">${renderCoGroupFields(draft, activeEntities(master.feedGroup), master)}</div>`, 'ration-cogroups') : ''}
       ${info.isNew ? '' : rationPageActions(draft)}`,
   };
   return `<div class="ration-head"><div id="ration-figures" class="ration-figures">${info.figuresHtml ?? ''}</div>

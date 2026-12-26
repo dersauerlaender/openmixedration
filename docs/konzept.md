@@ -84,6 +84,7 @@ für eine andere Gruppe übernommen, gelten Zufütterung und Weide der bisherige
 **Bereiche der Maske am Handy** (Stand 26.12.2026): Futter (Futtermittel, Zufütterung, Weide), Beladen (Reihenfolge, Zielgewichte, Dauer und Futterreste, Chargen ausschließen), Bewertung (Vorschlag, Nährstoffe, Grenzen, Vergleich) und
 Angaben (Name, Gruppe, Start, Übergang, mitgefütterte Gruppen, Kopieren, Archivieren). Darüber stehen fest TM je Tier (mit Zufütterung und Weide), geschätzte Milch je gemolkener Kuh, Futterkosten und IOFC je Tier; Kosten und IOFC nur, wenn für jedes Futter ab 1 % der TM
 ein Preis da ist. Jede Position, Zufütterung und jeder Beladeschritt ist eine kurze Zeile (mit kg TM je Tier bzw. Zielgewicht samt Zuschlag); Antippen öffnet die Felder, immer nur eine Zeile. Neue und unvollständige Zeilen sind gleich offen.
+Die Bewertung zeigt je Thema eine Zeile mit dem Ergebnis, Antippen öffnet die Einzelheiten; überschrittene gesetzliche Höchstgrenzen und Herstelleranteile stehen immer offen darüber.
 „Speichern“ gilt für alle Bereiche und führt bei Fehlern zum ersten betroffenen. „Ballen frei“, volle Weide und die PC-Ansicht haben keine Bereiche.
 
 **Kennzahlen beim Gestalten** (nur am PC, Stand 25.12.2026): Neben der Maske stehen je Tier und Tag kg TM und FM, Anteil an der TM, TS der
