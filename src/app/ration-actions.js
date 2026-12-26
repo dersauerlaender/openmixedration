@@ -22,12 +22,16 @@ const setPrefersForm = (/** @type {boolean} */ on) => { try { localStorage.setIt
 /** Leerer Entwurf mit den Vorgaben der bisherigen Ration @param {string} groupId @param {'bales'} [mode] @returns {any} */
 function emptyRation(groupId, mode) {
   const current = rationOfGroup(groupId);
+  const bales = mode === 'bales' || isBaleRation(current);
+  const setup = farmSetupOf(state.master);
   return {
     id: uuidv7(), groupId, name: '', validFrom: todayLocal(),
-    refusalAllowance: current?.refusalAllowance ?? farmSetupOf(state.master).refusalAllowance ?? 0, ...(current?.adjustAllowance ? { adjustAllowance: true } : {}), defaultIntervalHours: current?.defaultIntervalHours ?? 24,
+    refusalAllowance: current?.refusalAllowance ?? setup.refusalAllowance ?? 0, ...(current?.adjustAllowance ? { adjustAllowance: true } : {}), defaultIntervalHours: current?.defaultIntervalHours ?? 24,
     items: [], sequence: { free: false, timing: false, steps: [] },
     // Gruppe bekommt gerade Ballen frei: neue Ration gleicher Art vorschlagen
-    ...(mode === 'bales' || isBaleRation(current) ? { mode: 'bales', baleFeeds: [] } : {}),
+    ...(bales ? { mode: 'bales', baleFeeds: [] } : {}),
+    // Gruppe mit Kraftfutterstation (Einrichtung): Zeile dafür vorbereiten
+    ...(!bales && setup.stationGroupIds.includes(groupId) ? { supplements: [{ id: uuidv7(), groupId, feedId: setup.stationFeedId ?? '', mode: 'station', stationName: '', storageId: '', amount: { value: NaN, basis: 'fm', per: 'animal' } }] } : {}),
   };
 }
 
@@ -95,11 +99,14 @@ export function rationBaseChanged(field, before) {
   refreshName(v);
 }
 
-/** Weiter: nur den gezeigten Schritt prüfen */
+/** Steht das Kraftfutter der Station schon im Schritt „Futtermittel“? Bei Gruppen mit Station laut Einrichtung @param {any} draft */
+export const stationInItems = (draft) => farmSetupOf(state.master).stationGroupIds.includes(draft.groupId);
+
+/** Weiter: nur den gezeigten Schritt prüfen; die Station zählt zu dem Schritt, in dem sie zuerst steht */
 export function nextRationStep() {
   const v = /** @type {any} */ (state.view);
   if (!isWizardView(v)) return;
-  const problems = problemsOf(normalizeRation(v.draft)).filter((p) => p.section === v.step).map((p) => p.text);
+  const problems = problemsOf(normalizeRation(v.draft)).filter((p) => p.section === v.step || (v.step === 'items' && stationInItems(v.draft) && p.section === 'extras' && p.text.startsWith('Zufütterung'))).map((p) => p.text);
   if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
   v.problems = [];
   if (v.fromReview) return goBack();

@@ -5,7 +5,7 @@ import { activeEntities, isBaleRation, categoryPath, rationCoGroups, rationSuppl
 import { formatKg, formatPercent } from './format.js';
 import { esc } from './home.js';
 import { reviewBlock, wizardFrame } from './form.js';
-import { MODE_LABELS, renderRationExtras } from './supplement-view.js';
+import { MODE_LABELS, renderRationExtras, renderStationFields } from './supplement-view.js';
 import { rationModeSwitch, rationBaseFields, rationItemFields, rationSequenceFields, rationDurationFields, rationMoreFields, rationBaleFields, renderRationPreview } from './ration-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
@@ -108,9 +108,15 @@ function reviewBody(draft, master, info) {
     + block('extras', (extras.map(line).join('') || (excluded.length ? '' : '<p class="muted">Nichts eingetragen.</p>')) + excludedLine);
 }
 
+/** Gruppe mit Weidegang: Weide nur eintragen, solange sie draußen ist @param {any} draft @param {MasterData} master */
+const pastureHint = (draft, master) => `<div class="extra-row"><p><strong>Weidegang: ${esc(master.feedGroup[draft.groupId]?.name ?? '')}</strong><br>Geht die Gruppe zurzeit raus?</p>
+    <button class="secondary" data-action="ration-add-pasture" data-group="${esc(draft.groupId)}">Ja, Weide eintragen</button>
+    <p class="muted small">Im Stall einfach weiter. Zu Beginn der Weidezeit trägst du sie in der Ration unter „Weide“ nach.</p></div>`;
+
 /**
  * @param {any} draft
- * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, transitionFrom?:string, entryAnimals?:number, nutritionHtml?:string}} info
+ * @param {{step:WizardStep, fromReview?:boolean, sourceId:string, problems:string[], master:MasterData, batches:any[], replaced:{name:string, endsOn:string|null}|null, transitionFrom?:string, entryAnimals?:number, nutritionHtml?:string, station?:boolean, pastureGroup?:boolean}} info
+ *   `station`, `pastureGroup`: Gruppe mit Kraftfutterstation bzw. Weidegang laut Einrichtung
  */
 export function renderRationWizard(draft, info) {
   const { step, master } = info;
@@ -127,12 +133,13 @@ export function renderRationWizard(draft, info) {
     items: () => `<p class="muted small">Welche Futtermittel kommen in den Mischwagen, und wie viel davon am Tag?</p>
       ${rationItemFields(draft, master, info.entryAnimals)}
       ${hasFeeds ? '' : '<button class="secondary" data-action="new-feed">Futtermittel anlegen</button>'}
+      ${info.station ? renderStationFields(draft, master) : ''}
       <div id="ration-animal">${renderPerAnimal(draft, master)}</div>
       <div id="ration-nutrition">${info.nutritionHtml ?? ''}</div>`,
     sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.</p>${rationSequenceFields(draft, master)}`,
     duration: () => `<div class="form">${rationDurationFields(draft)}</div>
       <p class="muted small">Um den Zuschlag wird mehr geladen, als die Tiere fressen sollen. So wird der Trog nicht leer.</p>`,
-    extras: () => `<p class="muted small">Alles hier ist freiwillig. Ohne Eingabe einfach weiter.</p>${renderRationExtras(draft, master)}${rationMoreFields(draft, master, info.batches)}`,
+    extras: () => `<p class="muted small">Alles hier ist freiwillig. Ohne Eingabe einfach weiter.</p>${info.pastureGroup && !rationPasture(draft).length ? pastureHint(draft, master) : ''}${renderRationExtras(draft, master)}${rationMoreFields(draft, master, info.batches)}`,
     bales: () => `<p class="muted small">Beim Vorlegen werden nur diese Ballen angeboten. Ohne Eintrag sind es alle.</p>${rationBaleFields(draft, master)}${rationMoreFields(draft, master, info.batches)}`,
     review: () => reviewBody(draft, master, info),
   }[step];

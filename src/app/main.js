@@ -11,6 +11,7 @@ import {
   activeEntities,
   rationsUsingFeed,
   setupProgress,
+  farmSetupOf,
   syncSequence,
   splitStep,
   moveStep,
@@ -106,7 +107,7 @@ import { isWide, onWideChange, renderWideNav, wideKey, wideLabel } from './wide.
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { renderFarmSetup, renderSetupStart } from './farm-setup-view.js';
-import { addSetupRow, nextSetupStep, pickTemplate, removeSetupRow, setTechnique, startFarmSetup } from './farm-setup-actions.js';
+import { addSetupRow, nextSetupStep, pickTemplate, removeSetupRow, setTechnique, setupRations, startFarmSetup, toggleSetupGroup } from './farm-setup-actions.js';
 import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
@@ -158,7 +159,7 @@ import { renderReportFeed, renderShared } from './shared-view.js';
 import { relay, scheduleRelaySync, runRelay, searchRelay, scanRelayCode, showJoinQr, openRelaySetup, connectRelay, disconnectRelay, renewFarmCode, deleteRelayData, copyFarmCode, farmCode, initRelaySync, relayInfo } from './relay-actions.js';
 import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
-import { newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard, rationWizardTouched } from './ration-actions.js';
+import { stationInItems, newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard, rationWizardTouched } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
 import { applyGroupDefaults, rememberGroupSetup, coGroupAllowanceFor } from './start-setup.js';
 import { applyCategorySuggestions, archiveCategory, saveCategory } from './category-actions.js';
@@ -573,7 +574,8 @@ function handle(el) {
     case 'ration-edit-step': return openRationStep(/** @type {any} */ (el.dataset.step), true);
     case 'ration-as-form': return rationAsForm();
     case 'ration-as-wizard': return rationAsWizard();
-    case 'ration-mode': return editDraft((d) => ({ ...d, mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
+    // Ballen frei: vorbelegte, noch leere Zufütterung (Station) entfällt, sie wäre dort nicht zu sehen
+    case 'ration-mode': return editDraft((d) => ({ ...d, ...(el.dataset.value === 'bales' ? { supplements: rationSupplements(d).filter((s) => s.amount?.value > 0) } : {}), mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
     case 'ration-add-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: [.../** @type {any} */ (d).baleFeeds ?? [], {}] }));
     case 'ration-remove-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: /** @type {any} */ (d).baleFeeds.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== Number(el.dataset.index)) }));
     case 'copy-ration': return update(() => copyRationDraft());
@@ -945,6 +947,12 @@ app.addEventListener('change', (ev) => {
     // Neu zeichnen erst nach dem Wechsel des Feldes, sonst stört es den Fokuswechsel
     setTimeout(redrawAfterInput, 0);
   }
+});
+
+// Einrichtung: Gruppen mit Kraftfutterstation oder Weidegang anhaken
+app.addEventListener('change', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  if (el.dataset.setupGroup !== undefined) toggleSetupGroup(el.dataset.setupGroup, el.value, el.checked);
 });
 
 // Reserve (Rest für eine andere Gruppe) am Start ein- und ausschalten
@@ -1451,7 +1459,8 @@ function renderView() {
     const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] + (t ? ` ${transitionText(t)}.` : '') : undefined;
     if (v.step) {
       return renderRationWizard(v.draft, { step: v.step, fromReview: v.fromReview, sourceId: v.flow?.sourceId ?? '', problems: v.problems, master: masterForRations(),
-        batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name, nutritionHtml: ['items', 'review'].includes(v.step) ? rationNutritionHtml(v.draft) : undefined });
+        batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name, nutritionHtml: ['items', 'review'].includes(v.step) ? rationNutritionHtml(v.draft) : undefined,
+        station: stationInItems(v.draft), pastureGroup: farmSetupOf(state.master).pastureGroupIds.includes(v.draft.groupId) });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
     // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe
@@ -1494,7 +1503,7 @@ function renderView() {
     return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
   }
   if (v?.kind === 'setup') return renderSetup();
-  if (v?.kind === 'farm-setup') return renderFarmSetup(v);
+  if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupRations(v));
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
   if (v?.kind === 'range-detail') {

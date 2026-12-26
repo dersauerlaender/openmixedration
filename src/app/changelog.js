@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.151.0', date: '2026-12-26', items: [
+    'Einrichtung: Kraftfutterstation und Weidegang fragst du jetzt je Gruppe ab: bei „Ja“ hakst du die Gruppen an. Danach legst du die Rationen direkt in der Einrichtung an, das Kraftfutter der Station steht gleich bei den Futtermitteln.',
+  ] },
   { version: '0.150.0', date: '2026-12-26', items: [
     'Neu: „Betrieb einrichten“ führt neue Betriebe Schritt für Schritt durch Tiere, Technik und Futter. Gruppen und Futtermittel tippst du nur an, der TS-Gehalt ist vorgeschlagen. Bis zur ersten Ration zeigt die Startseite, was noch fehlt.',
   ] },

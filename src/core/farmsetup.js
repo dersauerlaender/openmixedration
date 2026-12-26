@@ -14,20 +14,33 @@ export const GROUP_TEMPLATES = Object.freeze([
   Object.freeze({ key: 'calves', name: 'Kälber' }),
 ]);
 
-/** Angaben des Betriebs aus dem Assistenten (Einstellung „farmSetup“, wird abgeglichen) @param {any} master @returns {{station?:boolean, refusalAllowance?:number}} */
+/**
+ * Angaben des Betriebs aus dem Assistenten (Einstellung „farmSetup“, wird abgeglichen). Archivierte Gruppen fallen weg.
+ * @param {any} master
+ * @returns {{station?:boolean, stationGroupIds:string[], stationFeedId?:string, pasture?:boolean, pastureGroupIds:string[], refusalAllowance?:number}}
+ */
 export function farmSetupOf(master) {
   const s = master.setting?.farmSetup;
+  const known = (/** @type {any} */ ids) => (Array.isArray(ids) ? ids : []).filter((id) => master.feedGroup?.[id] && !master.feedGroup[id].archived);
   return {
     ...(typeof s?.station === 'boolean' ? { station: s.station } : {}),
+    stationGroupIds: s?.station ? known(s.stationGroupIds) : [],
+    ...(s?.stationFeedId && master.feed?.[s.stationFeedId] && !master.feed[s.stationFeedId].archived ? { stationFeedId: s.stationFeedId } : {}),
+    ...(typeof s?.pasture === 'boolean' ? { pasture: s.pasture } : {}),
+    pastureGroupIds: s?.pasture ? known(s.pastureGroupIds) : [],
     ...(Number.isFinite(s?.refusalAllowance) ? { refusalAllowance: s.refusalAllowance } : {}),
   };
 }
 
-/** @param {{refusalAllowance:number, scaleStepKg:number}} t @returns {string[]} */
+/** @param {{refusalAllowance:number, scaleStepKg:number, station?:boolean, stationGroupIds?:string[], pasture?:boolean, pastureGroupIds?:string[]}} t @returns {string[]} */
 export function validateFarmTechnique(t) {
   const problems = [];
-  if (!(Number.isFinite(t.refusalAllowance) && t.refusalAllowance >= 0 && t.refusalAllowance <= 0.5)) problems.push('Der Restfutter-Zuschlag muss zwischen 0 und 50 % liegen.');
   if (!(t.scaleStepKg > 0 && t.scaleStepKg <= 100)) problems.push('Bitte die Stufe der Waage wählen.');
+  if (typeof t.station !== 'boolean') problems.push('Bitte angeben, ob es Kraftfutter an einer Station gibt.');
+  else if (t.station && !t.stationGroupIds?.length) problems.push('Kraftfutterstation: Bitte mindestens eine Gruppe anhaken.');
+  if (typeof t.pasture !== 'boolean') problems.push('Bitte angeben, ob eine Gruppe Weidegang hat.');
+  else if (t.pasture && !t.pastureGroupIds?.length) problems.push('Weidegang: Bitte mindestens eine Gruppe anhaken.');
+  if (!(Number.isFinite(t.refusalAllowance) && t.refusalAllowance >= 0 && t.refusalAllowance <= 0.5)) problems.push('Der Restfutter-Zuschlag muss zwischen 0 und 50 % liegen.');
   return problems;
 }
 
@@ -88,7 +101,8 @@ export const SETUP_PARTS = /** @type {const} */ (['animals', 'technique', 'feeds
  */
 export function setupProgress(master) {
   const some = (/** @type {string} */ entity) => activeEntities(master[entity] ?? {}).length > 0;
-  const done = { animals: some('feedGroup'), technique: farmSetupOf(master).station !== undefined, feeds: some('feed'), rations: some('ration') };
+  const setup = farmSetupOf(master);
+  const done = { animals: some('feedGroup'), technique: setup.station !== undefined && setup.pasture !== undefined && (!setup.station || setup.stationGroupIds.length > 0), feeds: some('feed'), rations: some('ration') };
   const empty = !Object.values(done).some(Boolean);
   return { done, next: SETUP_PARTS.find((p) => !done[p]) ?? null, empty, active: !empty && !done.rations };
 }

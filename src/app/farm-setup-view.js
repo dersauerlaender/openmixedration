@@ -1,14 +1,14 @@
-// Einrichtungs-Assistent für einen neuen Betrieb: Tiere, Technik, Futter. Nur Darstellung; Ablauf und Speichern in farm-setup-actions.js,
+// Einrichtungs-Assistent für einen neuen Betrieb: Tiere, Technik, Futter, Rationen. Nur Darstellung; Ablauf und Speichern in farm-setup-actions.js,
 // Vorlagen und Prüfungen im Kern (feedtemplates.js, farmsetup.js).
 
 import { DM_SOURCE_TEXT, GROUP_TEMPLATES, MAIN_CATEGORIES, sameDm, templatesByCategory } from '../core/index.js';
 import { wizardFrame } from './form.js';
 import { esc } from './home.js';
 
-/** @typedef {'animals'|'technique'|'feeds'} SetupStep */
+/** @typedef {'animals'|'technique'|'feeds'|'rations'} SetupStep */
 /** @type {SetupStep[]} */
-export const SETUP_STEPS = ['animals', 'technique', 'feeds'];
-const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?' };
+export const SETUP_STEPS = ['animals', 'technique', 'feeds', 'rations'];
+const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?', rations: 'Was bekommen die Gruppen?' };
 const PART_LABELS = { animals: 'Tiere', technique: 'Technik', feeds: 'Futter', rations: 'Rationen' };
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
@@ -28,14 +28,28 @@ function animals(d) {
       ${row.template ? '' : remove('animals', i, row.name)}</div>`).join('')}`;
 }
 
-/** @param {any} t */
-function technique(t) {
+/** @param {any} t @param {{id:string, name:string}[]} groups */
+function technique(t, groups) {
   const seg = (/** @type {string} */ field, /** @type {[any, string][]} */ options) => `<div class="segmented">${options.map(([v, label]) => `<button data-action="setup-set" data-field="${field}" data-value="${v}" class="${t[field] === v ? 'on' : ''}">${label}</button>`).join('')}</div>`;
+  // Ja: gleich darunter die Gruppen zum Anhaken
+  const perGroup = (/** @type {'station'|'pasture'} */ field, /** @type {string} */ question, /** @type {string} */ which) => `<div class="field"><span class="label">${question}</span>${seg(field, [[true, 'Ja'], [false, 'Nein']])}
+      ${t[field] ? `<div class="setup-groups"><span class="label">${which}</span>${groups.map((g) => `<label class="check"><input type="checkbox" data-setup-group="${field}" value="${esc(g.id)}" ${t[`${field}GroupIds`].includes(g.id) ? 'checked' : ''}> ${esc(g.name)}</label>`).join('')}</div>` : ''}</div>`;
   return `<div class="field"><span class="label">Was zeigt die Waage beim Beladen?</span>${seg('scaleMode', [['cumulative', 'Gesamtgewicht im Wagen'], ['perStep', 'Jedes Futter ab 0']])}</div>
     <div class="field"><span class="label">In welchen Stufen zeigt sie an (kg)?</span>${seg('scaleStepKg', [1, 2, 5, 10, 20].map((n) => [n, String(n)]))}</div>
-    <div class="field"><span class="label">Gibt es Kraftfutter an einer Station, z. B. am Melkroboter?</span>${seg('station', [[true, 'Ja'], [false, 'Nein']])}</div>
+    ${perGroup('station', 'Bekommt eine Gruppe Kraftfutter an einer Station, z. B. am Melkroboter?', 'Welche Gruppen?')}
+    ${perGroup('pasture', 'Hat eine der Gruppen Weidegang?', 'Welche Gruppen, auch wenn sie gerade im Stall sind?')}
     <label class="input"><span class="label">Restfutter-Zuschlag</span><span class="with-unit"><input data-bind="technique.refusalAllowance" data-type="percent" type="text" inputmode="decimal" value="${num(t.refusalAllowance * 100)}"> %</span>
       <span class="muted small">So viel mehr wird geladen, als die Tiere fressen sollen. Gilt als Vorgabe für neue Rationen.</span></label>`;
+}
+
+/** @param {any} d @param {Record<string, {id:string, name:string}>} rations gültige Ration je Gruppe */
+function rationList(d, rations) {
+  return `<p class="muted small">Für den Anfang reicht eine Ration, die anderen kannst du später anlegen.</p>
+    ${shown(d.animals).map(({ row }) => {
+    const r = rations[row.id];
+    return `<div class="setup-ration"><span><strong>${esc(row.name)}</strong><br><span class="muted small">${r ? `✓ ${esc(r.name)}` : `${num(row.animalCount)} Tiere, noch keine Ration`}</span></span>
+      ${r ? `<button class="secondary" data-action="edit-ration" data-id="${esc(r.id)}" aria-label="Ration ${esc(row.name)} ändern">Ändern</button>` : `<button class="secondary" data-action="new-ration" data-group="${esc(row.id)}" aria-label="Ration für ${esc(row.name)} anlegen">Ration anlegen</button>`}</div>`;
+  }).join('')}`;
 }
 
 /** @param {any} d */
@@ -60,11 +74,11 @@ function feeds(d) {
     <button class="secondary" data-action="setup-add" data-list="feeds">＋ Eigenes Futter</button>`;
 }
 
-/** @param {{step:SetupStep, draft:any, problems:string[]}} v */
-export function renderFarmSetup(v) {
-  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique), feeds: () => feeds(v.draft) }[v.step];
+/** @param {{step:SetupStep, draft:any, problems:string[]}} v @param {Record<string, {id:string, name:string}>} rations gültige Ration je Gruppe */
+export function renderFarmSetup(v, rations) {
+  const body = { animals: () => animals(v.draft), technique: () => technique(v.draft.technique, shown(v.draft.animals).map((x) => x.row)), feeds: () => feeds(v.draft), rations: () => rationList(v.draft, rations) }[v.step];
   return wizardFrame({ no: SETUP_STEPS.indexOf(v.step) + 1, count: SETUP_STEPS.length, title: TITLES[v.step], body: `<div class="form">${body()}</div>`, problems: v.problems, next: 'setup-next',
-    save: { ok: 'Weiter zu den Rationen', action: 'setup-next' }, cls: 'farm-setup' });
+    save: { ok: 'Fertig', action: 'setup-next' }, cls: 'farm-setup' });
 }
 
 /** Leere App @returns {string} */

@@ -84,6 +84,24 @@ export function renderRationExtras(draft, master, wrap) {
 }
 
 /**
+ * Kraftfutter an der Station im Schritt „Futtermittel“ der Eingabehilfe: nur Futter und Menge; Name der Station und Lager stehen bei „Zusätzlich“.
+ * @param {any} draft @param {MasterData} master
+ */
+export function renderStationFields(draft, master) {
+  const feeds = activeEntities(master.feed).filter((f) => !(/** @type {any} */ (f).storageId) && !(/** @type {any} */ (f).restGroupId));
+  const rows = (draft.supplements ?? []).map((/** @type {any} */ s, /** @type {number} */ i) => (s.mode !== 'station' || s.groupId !== draft.groupId ? '' : `<div class="item-row station-row">
+        <select data-bind="supplements.${i}.feedId" data-rerender aria-label="Futtermittel an der Station">
+          <option value="">Futtermittel wählen …</option>
+          ${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === s.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+        </select>
+        <button class="icon" data-action="ration-remove-supplement" data-index="${i}" aria-label="Zufütterung entfernen">✕</button>
+        <input data-bind="supplements.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(s.amount?.value)}" placeholder="0" aria-label="Menge an der Station">
+        <span class="unit">kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier, im Mittel</span></div>`)).join('');
+  return `<h3>Kraftfutter an der Station</h3><p class="muted small">Kommt nicht in den Mischwagen.</p>
+    <div class="items">${rows}</div><button class="secondary" data-action="ration-add-supplement">+ Kraftfutter an der Station</button>`;
+}
+
+/**
  * Ist-Verbrauch einer Zufütterung für einen Zeitraum.
  * @param {any} draft {feedId, from, to, fmKg, note}
  * @param {{master: MasterData, problems: string[], feedIds: string[], estimateFmKg?: number, last?: {from:string, to:string, fmKg:number}, today: string, fromStock?: {from:string, to:string, fmKg:number, bookStockFmKg:number}}} info

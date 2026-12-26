@@ -21,12 +21,17 @@ Wetterdaten, Rollen und Rechte, Waagenanbindung.
 
 ## Einrichtung eines neuen Betriebs
 
-(Stand 26.12.2026) Die leere App bietet „Betrieb einrichten“ an: Tiere, Technik, Futter, danach die Rationen. Der Assistent schreibt dieselben
+(Stand 26.12.2026) Die leere App bietet „Betrieb einrichten“ an: Tiere, Technik, Futter, Rationen. Der Assistent schreibt dieselben
 Stammdaten wie die einzelnen Formulare, mit denselben Prüfungen, und speichert jeden Schritt beim „Weiter“. Bis zur ersten Ration zeigt die Startseite, was
 noch fehlt; der Stand ergibt sich aus den Daten.
 - **Gruppen aus Vorlagen:** Laktierende (laktierend), Trockensteher (eine Ration für die ganze Zeit), Jungvieh, Kälber, eigene.
-- **Technik:** Anzeige der Waage (je Gerät), Waagenstufe (Grenzwerte), Kraftfutterstation ja oder nein, Restfutter-Zuschlag als Vorgabe für Gruppen ohne bisherige
-  Ration (beides Einstellung `farmSetup`, wird abgeglichen).
+- **Technik:** Anzeige der Waage (je Gerät), Waagenstufe (Grenzwerte), Restfutter-Zuschlag als Vorgabe für Gruppen ohne bisherige
+  Ration, dazu Kraftfutterstation und Weidegang: jeweils ja oder nein, bei ja mit den Gruppen (Einstellung `farmSetup`, wird abgeglichen).
+- **Station:** Eine neue Ration ohne Vorlage bekommt für eine angehakte Gruppe gleich eine Zeile „Kraftfutter an der Station“ mit dem Stationsfutter der Einrichtung. Sie
+  steht in der Eingabehilfe schon bei den Futtermitteln; bleibt sie leer, fragt die App nach, entfernen geht mit ✕.
+- **Weidegang** heißt: Die Gruppe geht in der Weidezeit raus. Eine Weide wird nicht von selbst eingetragen, weil sie im Winter falsch wäre; die Eingabehilfe fragt bei
+  angehakten Gruppen, ob sie zurzeit draußen sind.
+- **Rationen:** Eine reicht, um die Einrichtung abzuschließen.
 - **Futter aus Vorlagen** mit TS-Grundwert: Grassilage 35 %, Grünfutter 18 %, Maissilage 30 %, Pressschnitzel 22 %, Heu und Stroh 86 %, Kraftfutter 88 %,
   Mineralfutter 95 %. Ist eine Futterwerttabelle eingelesen, kommt der Vorschlag aus ihrem besten Treffer. Eigenes Futter bekommt keinen Vorschlag.
 - Ein übernommener Vorschlag wird als Schätzung gespeichert (`dm.measured`, Grund „Grundwert“ oder „DLG-Tabelle“) und gilt als geschätzt, bis gemessen oder der

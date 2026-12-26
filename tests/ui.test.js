@@ -1463,13 +1463,13 @@ test('Klicktest: Betrieb von Hand anlegen – Startseite nennt den nächsten Sch
   await page.waitFor("document.querySelector('[data-bind=feedId]')?.selectedOptions[0].text === 'Testgras'", 'Einlagern mit dem Futtermittel');
 }));
 
-test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter; mittendrin schließen, fortsetzen, zurück und ändern', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
+test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter, Rationen; mittendrin schließen, fortsetzen, zurück und ändern', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
   const fill = async (/** @type {string} */ sel, /** @type {string} */ value) => { await press(sel); await page.evaluate("document.activeElement.select()"); await typeText(value); };
   const names = (/** @type {string} */ list) => page.evaluate(`[...document.querySelectorAll('[data-bind^="${list}."][data-bind$=".name"]')].map((e) => e.value)`);
   const step = () => page.evaluate("document.querySelector('.wizard-step')?.innerText");
   assert.equal(await page.has('.news'), false, 'keine Versionshinweise auf der leeren App');
   await press('[data-action=setup-start]');
-  assert.equal(await step(), 'Schritt 1 von 3');
+  assert.equal(await step(), 'Schritt 1 von 4');
   // Ohne Auswahl und ohne Tierzahl geht es nicht weiter
   await press('[data-action=setup-next]');
   await page.waitFor("document.body.innerText.includes('mindestens eine Gruppe')", 'Meldung');
@@ -1485,7 +1485,7 @@ test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter; mittendrin s
   await fill('[data-bind="animals.1.animalCount"]', '8');
   // Doppelt getippt legt nichts doppelt an
   await page.evaluate("(() => { const b = document.querySelector('[data-action=setup-next]'); b.click(); b.click(); })()");
-  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 2 von 3'", 'Technik');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 2 von 4'", 'Technik');
 
   // App geschlossen: Tiere sind gespeichert, die Startseite führt zur Technik
   await page.reload();
@@ -1496,9 +1496,14 @@ test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter; mittendrin s
   await press('[data-action=setup-next]');
   await page.waitFor("document.body.innerText.includes('ob es Kraftfutter an einer Station gibt')", 'Station fehlt');
   await press('[data-field=station][data-value=true]');
+  await press('[data-field=pasture][data-value=true]');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('Kraftfutterstation: Bitte mindestens eine Gruppe anhaken')", 'Gruppe fehlt');
+  assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-setup-group=station]')].map((e) => e.closest('label').innerText.trim())"), ['Laktierende', 'Trockensteher']);
+  for (const f of ['station', 'pasture']) await page.evaluate(`[...document.querySelectorAll('[data-setup-group=${f}]')].find((e) => e.closest('label').innerText.includes('Laktierende')).click()`);
   await fill('[data-bind="technique.refusalAllowance"]', '5');
   await press('[data-action=setup-next]');
-  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 3 von 3'", 'Futter');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 3 von 4'", 'Futter');
 
   await press('[data-key=grassSilage1]');
   await press('[data-key=beetPulp]');
@@ -1514,24 +1519,50 @@ test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter; mittendrin s
 
   // Zurück-Taste: vorige Schritte zeigen das Gespeicherte, die Eingaben zum Futter bleiben
   await page.evaluate('history.back()');
-  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 2 von 3'", 'zurück zur Technik');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 2 von 4'", 'zurück zur Technik');
   await press('[data-action=setup-next]');
-  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 3 von 3'", 'wieder Futter');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 3 von 4'", 'wieder Futter');
   assert.deepEqual((await names('feeds')).sort(), ['Grassilage 1. Schnitt', 'Melasse', 'Milchleistungsfutter', 'Pressschnitzel']);
   await press('[data-action=setup-next]');
-  await page.waitFor("document.body.innerText.includes('Jetzt noch die Rationen')", 'weiter zu den Rationen');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 4 von 4'", 'Rationen');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('mindestens eine Ration')", 'Ration fehlt');
 
-  // Neue Ration: Zuschlag aus der Einrichtung
+  // Schließen und fortsetzen führt wieder zu den Rationen
+  await page.reload();
+  await page.waitFor("document.querySelector('.setup-card')?.innerText.includes('Weiter: Rationen')", 'fortsetzen bei den Rationen');
+  await press('[data-action=setup-start]');
+  // Ration der Laktierenden: Station ist vorbereitet, ohne Menge geht es nicht weiter
+  await page.click('[data-action=new-ration][aria-label*=Laktierende]');
+  await press('[data-action=ration-next]');
+  await press('[data-action=ration-add-item]');
+  await page.evaluate(`(() => { const e = document.querySelector('[data-bind="items.0.feedId"]'); e.value = [...e.options].find((o) => o.text.startsWith('Grassilage')).value; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await fill('[data-bind="items.0.amount.value"]', '30');
+  assert.equal(await page.evaluate(`document.querySelector('[data-bind="supplements.0.feedId"]').selectedOptions[0].text`), 'Milchleistungsfutter');
+  await press('[data-action=ration-next]');
+  await page.waitFor("document.body.innerText.includes('Zufütterung Milchleistungsfutter: Die Menge')", 'Menge an der Station fehlt');
+  await fill('[data-bind="supplements.0.amount.value"]', '3,5');
+  await press('[data-action=ration-next]');
+  await press('[data-action=ration-next]');
+  assert.equal(await page.evaluate("document.querySelector('[data-bind=refusalAllowance]').value"), '5', 'Zuschlag aus der Einrichtung');
+  await press('[data-action=ration-next]');
+  await page.waitFor("document.body.innerText.includes('Geht die Gruppe zurzeit raus?')", 'Frage zur Weide');
+  await press('[data-action=ration-next]');
+  await page.waitFor("document.body.innerText.includes('Milchleistungsfutter: 3,5 kg FM je Tier und Tag, Station')", 'Station auf der Prüfseite');
+  await press('[data-action=save-ration]');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 4 von 4' && /✓ Laktierende/.test(document.body.innerText)", 'zurück in der Einrichtung');
+  // Trockensteher ohne Station und Weide: nichts vorbereitet
   await page.click('[data-action=new-ration]');
-  await page.click('[data-action=ration-as-form]');
-  await page.waitFor("document.querySelector('.ration-form, .tabs')", 'Maske');
-  await page.click('[data-action=ration-tab]', 'Beladen');
-  assert.equal(await page.evaluate("document.querySelector('[data-bind=refusalAllowance]').value"), '5');
-  await page.click('[data-action=back]');
-  await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Rationen');
-  await page.click('[data-action=back]');
-  await page.waitFor("document.querySelector('.setup-card')", 'Startseite');
-  assert.match(await page.text('.setup-card'), /✓ Tiere\s+✓ Technik\s+✓ Futter\s+○ Rationen[\s\S]*Weiter: Rationen/);
+  await press('[data-action=ration-next]');
+  await page.waitFor("document.querySelector('[data-action=ration-add-item]')", 'Futtermittel');
+  assert.equal(await page.has('[data-bind^="supplements."]'), false);
+  await page.evaluate('history.back()');
+  await page.waitFor("document.body.innerText.includes('Schritt 1 von 6')", 'Grundlage');
+  await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('.wizard-step')?.innerText === 'Schritt 4 von 4'", 'wieder Einrichtung');
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.body.innerText.includes('Einrichtung fertig') && document.querySelector('[data-action=open-setup]')", 'Startseite');
+  assert.equal(await page.has('.setup-card'), false);
   const stored = await page.evaluate(`(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('omr-main'); q.onsuccess = () => r(q.result); });
     const all = await new Promise((r) => { const q = db.transaction('events').objectStore('events').getAll(); q.onsuccess = () => r(q.result); });
@@ -1541,6 +1572,6 @@ test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter; mittendrin s
   const count = (/** @type {string} */ type, /** @type {string} */ entity) => stored.filter((/** @type {any} */ e) => e[0] === type && e[1] === entity).length;
   assert.equal(count('masterdata.changed', 'feedGroup'), 2);
   assert.equal(count('masterdata.changed', 'feed'), 4);
-  assert.equal(count('masterdata.changed', 'setting'), 2, 'Einrichtung und Waagenstufe je einmal');
+  assert.equal(count('masterdata.changed', 'setting'), 3, 'Einrichtung, Waagenstufe und Futter an der Station');
   assert.deepEqual(stored.filter((/** @type {any} */ e) => e[0] === 'dm.measured').map((/** @type {any} */ e) => e[2]), ['Grundwert', 'Grundwert']);
 }));

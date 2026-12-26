@@ -84,14 +84,21 @@ test('Grundwert steht als „geschätzt“, bis gemessen oder von Hand geändert
 test('Fortschritt aus den Daten; Angaben zur Technik', () => {
   const base = { feedGroup: {}, feed: {}, ration: {}, setting: {} };
   assert.deepEqual(setupProgress(base), { done: { animals: false, technique: false, feeds: false, rations: false }, next: 'animals', empty: true, active: false });
-  const some = { ...base, feedGroup: { a: { id: 'a', name: 'A' } }, setting: { farmSetup: { id: 'farmSetup', station: false, refusalAllowance: 0.05 } } };
+  const farmSetup = { id: 'farmSetup', station: true, stationGroupIds: ['a', 'weg', 'alt'], stationFeedId: 'mlf', pasture: false, pastureGroupIds: ['a'], refusalAllowance: 0.05 };
+  const some = { ...base, feedGroup: { a: { id: 'a', name: 'A' }, alt: { id: 'alt', name: 'Alt', archived: true } }, setting: { farmSetup } };
   assert.equal(setupProgress(some).next, 'feeds');
   assert.equal(setupProgress(some).active, true);
-  assert.deepEqual(farmSetupOf(some), { station: false, refusalAllowance: 0.05 });
-  assert.deepEqual(farmSetupOf(base), {});
+  // Unbekannte und archivierte Gruppen und Futtermittel fallen weg; bei „nein“ zählt keine Gruppe
+  assert.deepEqual(farmSetupOf(some), { station: true, stationGroupIds: ['a'], pasture: false, pastureGroupIds: [], refusalAllowance: 0.05 });
+  assert.equal(farmSetupOf({ ...some, feed: { mlf: { id: 'mlf' } } }).stationFeedId, 'mlf');
+  assert.deepEqual(farmSetupOf(base), { stationGroupIds: [], pastureGroupIds: [] });
+  // Stand von 0.150.0 ohne Gruppen: Technik noch einmal fragen
+  assert.equal(setupProgress({ ...some, setting: { farmSetup: { id: 'farmSetup', station: true, refusalAllowance: 0 } } }).next, 'technique');
   // Betriebe von früher: Ration vorhanden, Technik nie abgefragt – keine Einrichtung mehr anbieten
   assert.equal(setupProgress({ ...some, setting: {}, feed: { f: { id: 'f' } }, ration: { r: { id: 'r' } } }).active, false);
   assert.equal(setupProgress({ ...base, feedGroup: { a: { id: 'a', name: 'A', archived: true } } }).empty, true);
-  assert.deepEqual(validateFarmTechnique({ refusalAllowance: 0.05, scaleStepKg: 5 }), []);
-  assert.equal(validateFarmTechnique({ refusalAllowance: NaN, scaleStepKg: 0 }).length, 2);
+  const ok = { refusalAllowance: 0.05, scaleStepKg: 5, station: true, stationGroupIds: ['a'], pasture: false, pastureGroupIds: [] };
+  assert.deepEqual(validateFarmTechnique(ok), []);
+  assert.deepEqual(validateFarmTechnique({ ...ok, stationGroupIds: [], pasture: true }), ['Kraftfutterstation: Bitte mindestens eine Gruppe anhaken.', 'Weidegang: Bitte mindestens eine Gruppe anhaken.']);
+  assert.equal(validateFarmTechnique({ refusalAllowance: NaN, scaleStepKg: 0 }).length, 4);
 });
