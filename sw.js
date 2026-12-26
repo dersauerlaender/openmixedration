@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.149.2';
+const VERSION = 'omr-shell-0.149.3';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,7 +26,7 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '4c217e2e33deab51',
+  'src/app/style.css': 'f0e4acea89963824',
   'src/app/main.js': '27a25ee46070ee1d',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '4469baac8826cd1d',
+  'src/app/version.js': '2350095d2fb07ae9',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': '303d8c810ca9dc65',
@@ -71,7 +71,7 @@ const HASHES = {
   'src/core/foldersync.js': '489df83e892ba7b2',
   'src/app/folder-sync.js': 'dddfb2b772e884b3',
   'src/core/supplements.js': '133d2e0ed546dda7',
-  'src/app/supplement-view.js': 'd43d8f4130b11f15',
+  'src/app/supplement-view.js': 'ad8558419aa4ec18',
   'src/core/compensation.js': '950edd2870114b4b',
   'src/core/setup.js': '9a42cbdadb72afae',
   'src/app/dialog.js': '0667bc1c23fa1113',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '0a94ec953f227671',
+  'src/app/changelog.js': '07ebbe8780d27b84',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -185,7 +185,7 @@ const HASHES = {
   'src/core/rationrange.js': 'deda84242a3e809d',
   'src/app/stock-goals-view.js': '140b5639b8805993',
   'src/app/stock-goals-actions.js': '798371755ad3325a',
-  'src/app/ration-tabs.js': '9e9a49ec60f32374',
+  'src/app/ration-tabs.js': 'd00703719c3f92c2',
 };
 
 const SHELL = [

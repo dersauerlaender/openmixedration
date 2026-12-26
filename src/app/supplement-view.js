@@ -5,7 +5,7 @@ import { actionBar, isMoreOpen } from './form.js';
 import { activeEntities, rationGroupIds, plannedSupplementUse } from '../core/index.js';
 import { esc } from './home.js';
 import { pastureRows, renderPastureEffect } from './pasture-view.js';
-import { formatKg, formatStock, formatDate } from './format.js';
+import { formatStock, formatDate } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
@@ -17,6 +17,9 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.ro
 const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
 /** @param {Record<string,string>} labels @param {string} current */
 const options = (labels, current) => Object.entries(labels).map(([k, l]) => `<option value="${k}" ${k === current ? 'selected' : ''}>${esc(l)}</option>`).join('');
+
+/** Gesamtmenge einer Gruppe am Tag @param {number} fmKg @param {{name:string, animalCount:number}} group @param {boolean} named Gruppe nennen, wenn die Ration mehrere füttert */
+export const dayTotalText = (fmKg, group, named) => `≈ ${new Intl.NumberFormat('de-DE', { maximumFractionDigits: fmKg >= 100 ? 0 : fmKg >= 1 ? 1 : 3 }).format(fmKg)}\u00a0kg FM am Tag für ${group.animalCount} Tiere${named ? ` (${group.name})` : ''}`;
 
 /**
  * Abschnitt „Außerhalb des Mischwagens“ im Rations-Editor.
@@ -42,8 +45,8 @@ export function renderRationExtras(draft, master, wrap) {
         <button class="icon" data-action="ration-remove-supplement" data-index="${i}" aria-label="Zufütterung entfernen">✕</button>
         <input data-bind="supplements.${i}.amount.value" data-type="number" type="text" inputmode="decimal" value="${num(s.amount?.value)}" placeholder="0" aria-label="Menge">
         <select data-bind="supplements.${i}.amount.basis" data-rerender aria-label="Bezug">
-          <option value="fm" ${s.amount?.basis !== 'dm' ? 'selected' : ''}>kg FM je Tier und Tag</option>
-          <option value="dm" ${s.amount?.basis === 'dm' ? 'selected' : ''}>kg TM je Tier und Tag</option>
+          <option value="fm" ${s.amount?.basis !== 'dm' ? 'selected' : ''}>kg FM je Tier</option>
+          <option value="dm" ${s.amount?.basis === 'dm' ? 'selected' : ''}>kg TM je Tier</option>
         </select>
       </div>
       <div class="two">
@@ -57,7 +60,7 @@ export function renderRationExtras(draft, master, wrap) {
           ${storages.map((st) => `<option value="${esc(st.id)}" ${st.id === s.storageId ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}
         </select></label>
       </div>
-      ${perDay ? `<p class="muted small">≈ ${formatKg(perDay)} FM am Tag für ${g.animalCount} Tiere${groupIds.length > 1 ? ` (${esc(g.name)})` : ''}</p>` : ''}
+      <p class="muted small"${s.id ? ` data-row-text="day:${esc(s.id)}"` : ''}>${perDay ? esc(dayTotalText(perDay, g, groupIds.length > 1)) : ''}</p>
     </div>`;
     return wrap ? wrap(s, i, full) : full;
   }).join('');

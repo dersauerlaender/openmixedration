@@ -178,12 +178,14 @@ test('Ration am Handy: kurze Zeilen mit TM je Tier und Zielgewicht, nur die ange
   const draft = { id: 'r1', name: 'W', groupId: 'g1', validFrom: '2026-12-01', refusalAllowance: 0.1, items: [{ id: 'i1', kind: 'feed', feedId: 'g', amount: { value: 2000, basis: 'fm', per: 'group', referenceAnimalCount: 50 } }],
     sequence: { steps: [{ id: 's1', kind: 'load', itemId: 'i1', quantity: { type: 'range', minFmKg: 500, maxFmKg: 700 } }, { id: 's2', kind: 'load', itemId: 'i1', quantity: { type: 'remainder' } }] },
     supplements: [{ id: 'z1', groupId: 'g1', feedId: 'k', mode: 'station', stationName: 'Roboter', amount: { value: 4, basis: 'fm', per: 'animal' } }] };
-  assert.deepEqual(rationRowTexts(draft, master), { i1: '12,00\u00a0kg TM je Tier', s1: '500 bis 700 kg', s2: 'Rest, 1.600 kg', total: '2.200 kg' });
+  assert.deepEqual(rationRowTexts(draft, master), { i1: '12,00\u00a0kg TM je Tier', 'day:i1': '≈ 2.000\u00a0kg FM am Tag für 50 Tiere, ohne Restfutter-Zuschlag', 'day:z1': '≈ 200\u00a0kg FM am Tag für 50 Tiere', s1: '500 bis 700 kg', s2: 'Rest, 1.600 kg', total: '2.200 kg' });
   const html = (tab, openRow) => renderRationTabs(draft, { isNew: false, problems: [], master, batches: [], tab, openRow });
   assert.equal(html('feed').includes('class="row-open"'), false);
   assert.match(html('feed'), /data-bind="items\.0\.amount\.value"[\s\S]*Roboter[\s\S]*data-bind="supplements\.0\.amount\.value"/);
   assert.equal(html('feed', 'i1').split('class="row-open"').length, 2);
   assert.equal(html('feed', 'i1').split('data-bind="items.0.amount.value"').length, 2);
+  assert.match(html('feed', 'i1'), /≈ 2\.000\u00a0kg FM am Tag[^<]*<\/p><\/div><button/);
+  assert.equal(html('feed').includes('am Tag für'), false);
   assert.match(html('load', 's1'), /class="row-open"[\s\S]*quantity\.minFmKg/);
 });
 

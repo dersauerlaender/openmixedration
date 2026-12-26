@@ -1,10 +1,10 @@
 // Ration bearbeiten am Handy: Kennzahlen oben fest, vier Bereiche, Futter und Beladeschritte als kurze Zeilen. Antippen öffnet die Felder der langen Maske.
 
-import { activeEntities, applyPasture, feedingTargets, rationCoGroups, rationGroupIds, rationPerAnimal, stepTargets } from '../core/index.js';
+import { activeEntities, applyPasture, feedingTargets, rationCoGroups, rationGroupIds, rationPerAnimal, rationSupplements, plannedSupplementUse, stepTargets } from '../core/index.js';
 import { actionBar, moreFields, resultRow } from './form.js';
 import { formatTarget } from './format.js';
 import { esc } from './home.js';
-import { MODE_LABELS, renderRationExtras } from './supplement-view.js';
+import { dayTotalText, MODE_LABELS, renderRationExtras } from './supplement-view.js';
 import { AMOUNT_UNITS, amountText, problemList, rationBaseFields, rationDurationFields, rationItemFields, rationModeSwitch, rationPageActions, rationSequenceFields, renderCoGroupFields, renderExclusions, renderRationPreview, unitKey } from './ration-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
@@ -32,18 +32,28 @@ export function renderRationFigures(f) {
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 
 /**
- * Texte der kurzen Zeilen, die sich beim Tippen ändern: TM je Tier je Position, Ziel je Beladeschritt
+ * Texte der Zeilen, die sich beim Tippen ändern: TM je Tier je Position, Ziel je Beladeschritt, unter `day:ID` die Gesamtmenge der Gruppe am Tag
  * @param {Ration} draft @param {MasterData} master @returns {Record<string, string>} ID der Position oder des Schritts → Text
  */
 export function rationRowTexts(draft, master) {
   /** @type {Record<string, string>} */
   const out = {};
-  const animals = master.feedGroup[draft.groupId]?.animalCount;
+  const group = master.feedGroup[draft.groupId];
+  const animals = group?.animalCount;
+  const named = rationGroupIds(draft).length > 1;
   const ready = draft.items.filter((/** @type {any} */ i) => (i.kind === 'feed' ? master.feed[i.feedId] && i.amount?.value > 0 : i.kind === 'category' && i.categoryId && i.target?.value > 0));
   try {
-    for (const r of rationPerAnimal({ ...draft, items: ready }, master.feed)) if (Number.isFinite(r.dmKg)) out[r.itemId] = `${n(r.dmKg, r.dmKg < 0.1 ? 3 : 2)}\u00a0kg TM je Tier`;
+    for (const r of rationPerAnimal({ ...draft, items: ready }, master.feed)) {
+      if (Number.isFinite(r.dmKg)) out[r.itemId] = `${n(r.dmKg, r.dmKg < 0.1 ? 3 : 2)}\u00a0kg TM je Tier`;
+      if (group && r.fmKg > 0) out[`day:${r.itemId}`] = `${dayTotalText(r.fmKg * animals, group, named)}${draft.refusalAllowance > 0 ? ', ohne Restfutter-Zuschlag' : ''}`;
+    }
   } catch { /* noch unvollständig */ }
   for (const i of draft.items) out[i.id] ??= 'Menge fehlt';
+  for (const s of rationSupplements(draft)) {
+    const g = master.feedGroup[s.groupId];
+    const fmKg = g && master.feed[s.feedId] ? plannedSupplementUse({ ...draft, supplements: [s] }, master.feed, g.id, g.animalCount)[s.feedId] : 0;
+    if (fmKg > 0) out[`day:${s.id}`] = dayTotalText(fmKg, g, named);
+  }
   try {
     const r = applyPasture(draft, master.feed);
     const targets = feedingTargets(r, master.feed, { animalCount: animals, refusalAllowance: draft.refusalAllowance, hours: draft.defaultIntervalHours ?? 24 });
@@ -79,7 +89,7 @@ export function renderRationTabs(draft, info) {
   const itemRow = (/** @type {any} */ item, /** @type {number} */ i, /** @type {string} */ full) => {
     const category = item.kind === 'category';
     const name = category ? master.feedCategory[item.categoryId]?.name : master.feed[item.feedId]?.name;
-    if (item.id === openRow || !name) return opened(full);
+    if (item.id === openRow || !name) return opened(full.replace(/<\/div>\s*$/, `<p class="muted small row-day" data-row-text="day:${esc(item.id)}">${esc(texts[`day:${item.id}`] ?? '')}</p></div>`));
     const spec = category ? item.target : item.amount;
     return `<div class="feed-line">${nameButton(item.id, category ? `${name} (frei)` : name, `<span data-row-text="${esc(item.id)}">${esc(texts[item.id])}</span>`)}
         ${amount(category ? `items.${i}.target.value` : `items.${i}.amount.value`, spec.value, name)}<span class="unit">${esc(AMOUNT_UNITS.find((u) => u.key === unitKey(spec))?.label ?? '')}</span></div>`;

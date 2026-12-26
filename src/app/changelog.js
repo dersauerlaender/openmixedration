@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.3', date: '2026-12-26', items: [
+    'Ration am Handy: Öffnest du ein Futtermittel, steht darunter jetzt auch die Gesamtmenge am Tag für die Gruppe, wie bei der Kraftfutterstation. Sie rechnet beim Tippen mit.',
+  ] },
   { version: '0.149.2', date: '2026-12-26', items: [
     'Ration am PC: Die Kennzahlen rechts rechnen beim Kraftfutter jetzt mit der zuletzt gefressenen Menge, wie der Vergleich darunter. Vorher standen dort zwei verschiedene Kostenänderungen.',
   ] },

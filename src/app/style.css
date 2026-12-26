@@ -565,6 +565,8 @@ button.primary.danger { background: var(--danger, #a3261c); color: #fff; border-
 /* Zufütterung und Weide im Rations-Editor */
 .extra-row { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
 .extra-row .item-row { border: 0; padding: 0; }
+.extra-row .item-row > select[data-bind$='amount.basis'] { grid-column: 2 / 4; }
+.item-row > .row-day { grid-column: 1 / -1; margin: 4px 0 0; }
 .extra-row .two > *, .extra-row input, .extra-row select { min-width: 0; max-width: 100%; }
 
 /* TS-Gehalt je Futtermittel unter den Chargen eines Lagers */
