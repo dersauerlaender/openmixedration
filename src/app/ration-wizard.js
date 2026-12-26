@@ -136,7 +136,7 @@ export function renderRationWizard(draft, info) {
       ${info.station ? renderStationFields(draft, master) : ''}
       <div id="ration-animal">${renderPerAnimal(draft, master)}</div>
       <div id="ration-nutrition">${info.nutritionHtml ?? ''}</div>`,
-    sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.</p>${rationSequenceFields(draft, master)}`,
+    sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.${draft.sequence.steps.length > 1 ? ' Zum Umsortieren am Griff ≡ ziehen oder die Pfeile nutzen.' : ''}</p>${rationSequenceFields(draft, master)}`,
     duration: () => `<div class="form">${rationDurationFields(draft)}</div>
       <p class="muted small">Um den Zuschlag wird mehr geladen, als die Tiere fressen sollen. So wird der Trog nicht leer.</p>`,
     extras: () => `<p class="muted small">Alles hier ist freiwillig. Ohne Eingabe einfach weiter.</p>${info.pastureGroup && !rationPasture(draft).length ? pastureHint(draft, master) : ''}${renderRationExtras(draft, master)}${rationMoreFields(draft, master, info.batches)}`,

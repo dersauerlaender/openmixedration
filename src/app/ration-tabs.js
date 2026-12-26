@@ -5,7 +5,7 @@ import { actionBar, moreFields, resultRow } from './form.js';
 import { formatTarget } from './format.js';
 import { esc } from './home.js';
 import { dayTotalText, MODE_LABELS, renderRationExtras } from './supplement-view.js';
-import { AMOUNT_UNITS, amountText, problemList, rationBaseFields, rationDurationFields, rationItemFields, rationModeSwitch, rationPageActions, rationSequenceFields, renderCoGroupFields, renderExclusions, renderRationPreview, unitKey } from './ration-view.js';
+import { AMOUNT_UNITS, amountText, dragGrip, problemList, rationBaseFields, rationDurationFields, rationItemFields, rationModeSwitch, rationPageActions, rationSequenceFields, renderCoGroupFields, renderExclusions, renderRationPreview, unitKey } from './ration-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -107,7 +107,7 @@ export function renderRationTabs(draft, info) {
     const name = s.kind === 'load' ? label : s.kind === 'instruction' ? s.text : s.label || 'Zeit';
     const sub = s.kind === 'instruction' ? 'Anweisung' : s.kind === 'timer' ? 'Zeit' : s.compensate ? 'gleicht Fehlbeladung aus' : '';
     const right = s.kind === 'load' ? `<span data-row-text="${esc(s.id)}">${esc(texts[s.id])}</span>` : s.kind === 'timer' ? `${amountText(s.targetSeconds / 60)} Min.` : '';
-    return `<li><button class="step-line" data-action="ration-row" data-key="${esc(s.id)}" aria-label="Schritt ${i + 1}, ${esc(name)}, bearbeiten"><span class="seq-no">${i + 1}</span><span class="row-main"><span class="row-name">${esc(name)}</span>${sub ? `<span class="row-sub">${sub}</span>` : ''}</span><strong class="num">${right}</strong><span class="muted" aria-hidden="true">›</span></button></li>`;
+    return `<li class="step-item">${draft.sequence.steps.length > 1 ? dragGrip(i) : ''}<button class="step-line" data-action="ration-row" data-key="${esc(s.id)}" aria-label="Schritt ${i + 1}, ${esc(name)}, bearbeiten"><span class="seq-no">${i + 1}</span><span class="row-main"><span class="row-name">${esc(name)}</span>${sub ? `<span class="row-sub">${sub}</span>` : ''}</span><strong class="num">${right}</strong><span class="muted" aria-hidden="true">›</span></button></li>`;
   };
 
   /** @type {Record<RationTab, () => string>} */

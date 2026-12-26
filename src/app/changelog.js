@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.155.0', date: '2026-12-26', items: [
+    'Beladereihenfolge: Futter lässt sich jetzt am Griff ≡ an die richtige Stelle ziehen, mit dem Finger oder der Maus. Die Pfeile gibt es weiterhin.',
+  ] },
   { version: '0.154.1', date: '2026-12-26', items: [
     'Zielgewichte vor der Beladung und in der Ration stehen jetzt in der Beladereihenfolge statt in der Reihenfolge der Eingabe.',
   ] },

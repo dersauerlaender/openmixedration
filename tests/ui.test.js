@@ -1817,3 +1817,54 @@ test('Klicktest: Mischfutter empfehlen – Auswahl aus dem heutigen Futter, Reze
   assert.equal(await page.evaluate("document.querySelector('[data-bind=\"rows.0.priceDt\"]').value"), '19');
   assert.match(await page.text('.segmented.feeds .on'), /Mischung Januar/);
 }));
+
+test('Klicktest: Beladereihenfolge per Ziehen ändern, in der Eingabehilfe und in der Maske', chromeSkip, () => withApp(null, async ({ page, press, cdp, typeText }) => {
+  await press('[data-action=setup-start]');
+  await press('[data-key=lactating]');
+  await typeText('60');
+  await press('[data-action=setup-next]');
+  for (const f of ['station', 'pasture']) await press(`[data-field=${f}][data-value=false]`);
+  await press('[data-action=setup-next]');
+  for (const k of ['grassSilage1', 'maizeSilage', 'straw']) await press(`[data-key=${k}]`);
+  await press('[data-action=setup-next]');
+  await press('[data-action=new-ration]');
+  await press('[data-action=ration-next]');
+  for (const [i, name] of ['Grassilage', 'Maissilage', 'Stroh'].entries()) {
+    await press('[data-action=ration-add-item]');
+    await page.evaluate(`(() => { const e = document.querySelector('[data-bind="items.${i}.feedId"]'); e.value = [...e.options].find((o) => o.text.startsWith('${name}')).value; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await press(`[data-bind="items.${i}.amount.value"]`);
+    await typeText('5');
+  }
+  await press('[data-action=ration-next]');
+  const wait = (/** @type {number} */ ms) => new Promise((r) => { setTimeout(r, ms); });
+  const order = () => page.evaluate("[...document.querySelectorAll('.sequence > li')].map((e) => /Gras|Mais|Stroh/.exec(e.innerText)[0])");
+  /** Mit dem Finger: Schritt `from` am Griff auf die Stelle von `to` ziehen @param {number} from @param {number} to @param {string} [end] */
+  const drag = async (from, to, end = 'touchEnd') => {
+    await page.waitFor(`document.querySelector('[data-drag-step="${from}"]')`, 'Griff');
+    const [a, b] = await page.evaluate(`(() => { document.querySelector('.sequence').scrollIntoView({ block: 'center' }); return [${from}, ${to}].map((i) => { const r = document.querySelector('[data-drag-step="' + i + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); })()`);
+    const touch = (/** @type {string} */ type, /** @type {any[]} */ touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [a]);
+    for (let i = 1; i <= 6; i++) { await touch('touchMove', [{ x: a.x, y: a.y + ((b.y - a.y) * i) / 6 }]); await wait(20); }
+    await touch(end, []);
+    await wait(150);
+  };
+  assert.deepEqual(await order(), ['Gras', 'Mais', 'Stroh']);
+  await drag(2, 0);
+  assert.deepEqual(await order(), ['Stroh', 'Gras', 'Mais']);
+  await drag(0, 1);
+  assert.deepEqual(await order(), ['Gras', 'Stroh', 'Mais']);
+  await drag(2, 0, 'touchCancel');
+  assert.deepEqual(await order(), ['Gras', 'Stroh', 'Mais'], 'abgebrochen');
+  assert.equal(await page.has('.dragged'), false);
+  // Pfeile bleiben
+  await press('[data-action=ration-move-step][data-index="1"][data-delta="-1"]');
+  assert.deepEqual(await order(), ['Stroh', 'Gras', 'Mais']);
+  for (let i = 0; i < 3; i++) await press('[data-action=ration-next]');
+  await press('[data-action=save-ration]');
+  // Gespeicherte Ration öffnet in der Maske, dort geht es genauso
+  await press('[data-action=edit-ration]');
+  await press('[data-action=ration-tab][data-value=load]');
+  assert.deepEqual(await order(), ['Stroh', 'Gras', 'Mais']);
+  await drag(0, 2);
+  assert.deepEqual(await order(), ['Gras', 'Mais', 'Stroh']);
+}));

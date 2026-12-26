@@ -73,11 +73,11 @@ body.wide .ration-cols { display: grid; grid-template-columns: minmax(0, 1.2fr) 
 body.wide .ration-cols > aside { position: sticky; top: 80px; max-height: calc(100vh - 176px); overflow-y: auto; padding-left: 28px; border-left: 1px solid var(--line); }
 body.wide .ration-cols > aside > h3:first-child { margin-top: 0; }
 body.wide .ration-wide .step-qty select { flex: 0 1 160px; }
-body.wide .ration-wide .seq-step { grid-template-columns: 1fr auto; align-items: center; }
-body.wide .ration-wide .seq-head { grid-column: 2; grid-row: 1; gap: 12px; }
-body.wide .ration-wide .seq-step > .step-main, body.wide .ration-wide .seq-step > input, body.wide .ration-wide .seq-step > .step-qty:nth-child(2) { grid-column: 1; grid-row: 1; }
-body.wide .ration-wide .seq-step > .step-main { justify-content: flex-start; gap: 14px; }
-body.wide .ration-wide .seq-step > .step-qty:nth-child(3), body.wide .ration-wide .seq-step > .check { grid-column: 1 / 3; }
+/* Griff, Name und Pfeile links, die Menge rechts daneben; alles Weitere darunter */
+body.wide .ration-wide .seq-step { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
+body.wide .ration-wide .seq-step > * { grid-column: 1 / 3; }
+body.wide .ration-wide .seq-step > .seq-head { grid-column: 1; }
+body.wide .ration-wide .seq-step > .step-main { grid-column: 2; gap: 14px; }
 body.wide #ration-overview .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 body.wide #ration-overview .tile .small { display: block; }
 body.wide .ration-wide .form-actions { justify-content: flex-end; }

@@ -108,6 +108,7 @@ import { isWide, onWideChange, renderWideNav, wideKey, wideLabel } from './wide.
 import { APP_VERSION } from './version.js';
 import { renderArchive, renderCategoryList, renderCategoryForm, renderMasterMenu, renderFeedList, renderFeedForm, renderGroupList, renderGroupForm } from './masterdata-view.js';
 import { renderFarmSetup, renderSetupStart } from './farm-setup-view.js';
+import { initStepDrag } from './step-drag.js';
 import {
   addSetupRow, changeSetupStore, editSetupStep, hideStockReminder, leaveSetup, nextSetupStep, pickSetupEntry, pickTemplate, refreshSetupFeeds, removeSetupRow, setSetupEntry, setSetupStore, setTechnique, setupInfo, skipSetupStock, startFarmSetup, toggleSetupGroup,
 } from './farm-setup-actions.js';
@@ -1801,6 +1802,7 @@ async function runUpdateCheck(manual) {
   if (manual) render(); else renderQuietly();
 }
 
+initStepDrag(app, (from, to) => editDraft((d) => moveStep(d, d.sequence.steps[from].id, to - from)));
 app.addEventListener('click', (ev) => {
   const el = /** @type {HTMLElement|null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-action]'));
   if (el && !el.hasAttribute('disabled')) handle(el);

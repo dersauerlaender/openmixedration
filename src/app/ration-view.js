@@ -188,6 +188,9 @@ export function rationItemFields(draft, master, entryAnimals, wrap = (_item, _i,
         : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}`;
 }
 
+/** Griff zum Ziehen eines Beladeschritts (step-drag.js); zum Bedienen ohne Ziehen gibt es die Pfeile @param {number} i */
+export const dragGrip = (i) => `<span class="drag-grip" data-drag-step="${i}" aria-hidden="true">≡</span>`;
+
 /** Beladereihenfolge mit Anweisungen und Zeiten @param {Ration} draft @param {MasterData} master @param {(step:any, i:number, full:string, name:string) => string} [wrap] Kurzform eines Schritts am Handy */
 export function rationSequenceFields(draft, master, wrap = (_step, _i, full) => full) {
   const loadCount = new Map();
@@ -223,9 +226,9 @@ export function rationSequenceFields(draft, master, wrap = (_step, _i, full) => 
             <span>–</span><input data-bind="sequence.steps.${i}.quantity.maxFmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).maxFmKg)}" placeholder="bis" aria-label="bis kg FM"><span>kg FM</span>` : ''}
           ${type === 'fixed' ? `<input data-bind="sequence.steps.${i}.quantity.fmKg" data-type="number" type="text" inputmode="decimal" value="${num(/** @type {any} */ (q).fmKg)}" placeholder="0" aria-label="kg FM"><span>kg FM</span>` : ''}`;
       const comp = canCompensateAt(draft, step.id);
-      body = `<div class="step-main"><strong>${esc(itemLabel(step.itemId))}</strong>
-          <button class="link small" data-action="ration-split-step" data-index="${i}">aufteilen</button></div>
-        <div class="step-qty">${qty}</div>
+      const splitButton = `<button class="link small" data-action="ration-split-step" data-index="${i}">aufteilen</button>`;
+      body = split ? `<div class="step-main"><span></span>${splitButton}</div><div class="step-qty">${qty}</div>` : `<div class="step-main">${qty}${splitButton}</div>
+        
         ${comp || /** @type {any} */ (step).compensate ? `<label class="check small"><input type="checkbox" data-bind="sequence.steps.${i}.compensate" data-type="check" ${/** @type {any} */ (step).compensate ? 'checked' : ''}> Fehlbeladung ausgleichen</label>` : ''}`;
     } else if (step.kind === 'instruction') {
       body = `<input data-bind="sequence.steps.${i}.text" type="text" value="${esc(step.text ?? '')}" placeholder="z. B. Schnecke an" aria-label="Anweisung">`;
@@ -234,7 +237,7 @@ export function rationSequenceFields(draft, master, wrap = (_step, _i, full) => 
         <input data-bind="sequence.steps.${i}.targetSeconds" data-type="minutes" type="text" inputmode="decimal" value="${num(step.targetSeconds === undefined ? undefined : step.targetSeconds / 60)}" placeholder="Min." aria-label="Dauer in Minuten" class="short"><span>Min.</span></div>`;
     }
     const kind = step.kind === 'load' ? '' : step.kind === 'instruction' ? 'Anweisung' : 'Zeit';
-    return wrap(step, i, `<li class="seq-step"><div class="seq-head"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${tools}</div>${body}</li>`, step.kind === 'load' ? itemLabel(step.itemId) : '');
+    return wrap(step, i, `<li class="seq-step"><div class="seq-head">${last > 0 ? dragGrip(i) : ''}<span class="seq-name"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${step.kind === 'load' ? ` <strong>${esc(itemLabel(step.itemId))}</strong>` : ''}</span>${tools}</div>${body}</li>`, step.kind === 'load' ? itemLabel(step.itemId) : '');
   });
   return `      <ol class="sequence">${steps.join('')}</ol>
       <div class="row">
