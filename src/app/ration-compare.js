@@ -3,6 +3,7 @@
 import { moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { esc } from './home.js';
+import { goalText } from './stock-goals-view.js';
 import { HINT_NAMES } from './ration-nutrition.js';
 
 /** @typedef {import('../core/rationcompare.js').RationResult} RationResult */
@@ -40,8 +41,8 @@ function rangesHtml(ranges, was, is) {
   const cell = (/** @type {import('../core/rationrange.js').Reach} */ r, /** @type {number} */ stock) => (r.daysLeft === null ? 'kein Verbrauch' : !(stock > 0) ? 'kein Bestand'
     : r.daysLeft > 730 ? 'über 2 Jahre' : `${formatDate(/** @type {string} */ (r.emptyOn))}<br><span class="muted small">${n(r.daysLeft, r.daysLeft < 10 ? 1 : 0)} Tage</span>`);
   return `<table class="summary compact"><thead><tr><th>Bestand reicht bis</th><th class="num">${was}</th><th class="num">${is}</th></tr></thead><tbody>
-      ${ranges.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${cell(r.before, r.remainingDmKg)}</td><td class="num">${cell(r.now, r.remainingDmKg)}</td></tr>`).join('')}</tbody></table>
-    <p class="muted small help-text">Gerechnet mit dem Verbrauch der letzten Tage, als würden die Mengen ab sofort gelten. Andere Gruppen, die dasselbe Futter fressen, sind eingerechnet. Futter, dessen Verbrauch sich nicht ändert, steht nicht dabei.</p>`;
+      ${ranges.map((r) => `<tr><td>${esc(r.name)}${r.until ? `<br><span class="small ${r.now.missingFmKg > 0 ? 'nutrition-warn' : 'muted'}">${esc(goalText(r.until, r.now.missingFmKg))}</span>` : ''}</td><td class="num">${cell(r.before, r.remainingDmKg)}</td><td class="num">${cell(r.now, r.remainingDmKg)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small help-text">Gerechnet mit dem Verbrauch der letzten Tage, als würden die Mengen ab sofort gelten. Andere Gruppen, die dasselbe Futter fressen, sind eingerechnet. Futter, dessen Verbrauch sich nicht ändert, steht nur mit Vorratsziel dabei. Der Text zum Ziel gilt für die neuen Mengen.</p>`;
 }
 
 /**

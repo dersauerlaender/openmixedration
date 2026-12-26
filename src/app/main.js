@@ -85,6 +85,8 @@ import { renderRationOverview } from './ration-overview.js';
 import { renderFeedLimits } from './limits-view.js';
 import { rationNutritionHtml, rationParts } from './ration-assess.js';
 import { renderPlan } from './plan-view.js';
+import { openStockGoals, rangesWithGoals, saveStockGoals, stockGoalsInfo } from './stock-goals-actions.js';
+import { renderStockGoals } from './stock-goals-view.js';
 import { applyOpenPlan, openPlan, planInfo, setPlan } from './plan-actions.js';
 import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit } from './limits-actions.js';
 import { PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents } from '../core/index.js';
@@ -514,6 +516,8 @@ function handle(el) {
     case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
     case 'feed-limits': return openFeedLimits(el.dataset.id ?? '', rationParts(state.view?.kind === 'ration' ? /** @type {any} */ (state.view).draft : rationOfGroup(el.dataset.id ?? ''))?.parts ?? []);
+    case 'stock-goals': return openStockGoals();
+    case 'stock-goals-save': return saveStockGoals();
     case 'plan-open': return openPlan(el.dataset.value ?? '');
     case 'plan-goal': return setPlan({ goal: el.dataset.value });
     case 'plan-apply': return applyOpenPlan();
@@ -1213,7 +1217,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
-const VIEW_TITLES = { 'ration-plan': 'Vorschlag', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1395,6 +1399,7 @@ function renderView() {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));
     return renderGroupList(state.master, names);
   }
+  if (v?.kind === 'stock-goals') return renderStockGoals(v.draft, stockGoalsInfo(v));
   if (v?.kind === 'ration-plan') return renderPlan(v.plan, planInfo(v));
   if (v?.kind === 'feed-limits') return renderFeedLimits(v.draft, limitsInfo(v));
   if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
@@ -1547,7 +1552,7 @@ function renderTab() {
   }
   if (state.tab === 'stock') {
     const stock = currentStock();
-    const ranges = combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now());
+    const ranges = rangesWithGoals();
     return updateBar + renderStoredRests(restLots(state.events).filter((l) => l.location === 'storage'), state.master) + renderStockTab(stock, state.master, state.showEmptyBatches, ranges, baleStats(), new Set(supplementFeedIds()),
       Object.fromEntries(activeEntities(state.master.feed).map((f) => [f.id, dmStatus(state.events, f, todayLocal())])),
       siloStatuses(), consumptionItems(), tileLayouts.stock, isWide());

@@ -5,6 +5,7 @@ import { arrangeButton, hiddenTiles, renderTiles, stockTiles } from './tiles.js'
 import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
+import { goalText } from './stock-goals-view.js';
 import { actionBar, moreFields, pageActions, isMoreOpen } from './form.js';
 import { archiveButton } from './masterdata-view.js';
 import { formatStock, formatDate, formatEuroPerT, formatPercent } from './format.js';
@@ -167,11 +168,12 @@ function renderRanges(ranges, master, supplementFeeds = new Set(), elsewhere = f
     const combined = r.members?.length > 1;
     const target = combined ? `data-group="${esc(r.name)}"` : `data-feed="${esc(r.feedId)}"`;
     return `<button class="range-row mini-row${member ? ' member' : ''}${r.daysLeft !== null && r.daysLeft < 7 ? ' short' : ''}" data-action="range-detail" ${target}>
-      <span class="row-main"><span class="row-name">${combined ? `${esc(r.name)} <span class="muted">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${esc(sub)}</span></span>
+      <span class="row-main"><span class="row-name">${combined ? `${esc(r.name)} <span class="muted">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${esc(sub)}</span>${r.goal ? `<span class="row-sub${r.goal.ok ? '' : ' nutrition-warn'}">${esc(goalText(r.goal.until, r.goal.ok ? 0 : -r.goal.restFmKg))}</span>` : ''}</span>
       <span class="num">${esc(days)} ›${r.emptyOn ? `<small>leer ${esc(formatDate(r.emptyOn))}</small>` : ''}</span></button>${supplementFeeds.has(r.feedId) ? `<button class="secondary range-extra" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
   };
   const rows = ranges.map((r) => row(r)).join('');
   return `<section class="card"><h2>Reichweite je Futtermittel</h2>${rows}
+    <button class="secondary" data-action="stock-goals">Vorratsziele festlegen</button>
     <p class="muted small help-text">Für alle Futtermittel aus aktiven und künftigen Rationen und alles, was in den letzten 7 Tagen verfüttert wurde (z. B. Ballen nach Bedarf), über alle Lagerorte. Grundlage ist der Verbrauch der letzten 7 Tage, ohne Verbrauch die Ration. Zufütterung (Station, von Hand) zählt geschätzt aus der Ration mit, bis du den echten Verbrauch einträgst.${elsewhere ? ' Heu, Einstreu und Lockfutter stehen mit ihrer Reichweite in der Karte „Ohne Futteraufnahme“.' : ''}</p></section>`;
 }
 

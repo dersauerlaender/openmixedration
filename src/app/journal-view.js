@@ -21,7 +21,7 @@ export const JOURNAL_CATEGORIES = /** @type {const} */ ([
 
 const ENTITY = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Ration', storage: 'Lagerort', feedCategory: 'Kategorie', device: 'Gerät', analysisView: 'Ansicht', setting: 'Einstellung' };
 const FIELD = {
-  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', rangeGroup: 'Reichweite zusammen mit', animalCount: 'Tierzahl', lactating: 'Laktierend', dryPhase: 'Trockensteher', bodyMassKg: 'Gewicht je Tier', milkFatPercent: 'Fett in %', milkProteinPercent: 'Eiweiß in %', feedLimits: 'Mindest- und Höchstmengen',
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', categoryId: 'Kategorie', rangeGroup: 'Reichweite zusammen mit', lastUntil: 'Soll reichen bis', animalCount: 'Tierzahl', lactating: 'Laktierend', dryPhase: 'Trockensteher', bodyMassKg: 'Gewicht je Tier', milkFatPercent: 'Fett in %', milkProteinPercent: 'Eiweiß in %', feedLimits: 'Mindest- und Höchstmengen',
   refusalAllowance: 'Restfutter', defaultIntervalHours: 'Stunden', validFrom: 'gültig ab', transitionDays: 'Übergang in Tagen', pasture: 'Weide', pastureEffect: 'Wirkung der Weide', feedType: 'Futterart', items: 'Positionen', sequence: 'Beladereihenfolge',
   groupId: 'Gruppe', archived: 'archiviert', kind: 'Art', capacityFmKg: 'Kapazität', weatherExposed: 'wetteroffen', parentId: 'übergeordnet',
   withdrawal: 'Entnahme', mixed: 'Mischlager', dmIntervalDays: 'TS-Erinnerung', nutrients: 'Nährstoffe', gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann',

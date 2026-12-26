@@ -240,6 +240,8 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Der gerundete Vorschlag wird mit derselben Rechnung wie die Ration geprüft und nur gezeigt, wenn er dem Ziel wirklich nützt. Genannt wird, welche Grenze einen besseren aufhält.
 - **Schlechtere Silage:** Vorschlag und Ration zeigen, für wie viel Milch das Futter reicht, wenn alle Futtermittel unter 60 % TS bei gleicher Menge FM 2 Prozentpunkte weniger TS haben, 3 Prozentpunkte schlechter
   verdaulich sind oder beides, und welche Richtwerte dann verletzt sind. Energie und Eiweiß folgen der Verdaulichkeit nach den Formeln der GfE 2023. Die Abweichungen sind Annahmen der App. Der Vorschlag selbst rechnet mit den eingetragenen Werten.
+- **Vorratsziele** gehen dem gewählten Ziel vor: Der Vorschlag nimmt höchstens so viel von dem Futter, dass der Bestand reicht. Geht das mit Schrittweite, eigenen Grenzen und Richtwerten nicht auf, spart er so viel wie möglich
+  und nennt die Menge, die noch fehlt. „Höchstens 1 % weniger Milch“ und „ohne sinkenden IOFC“ gelten dann gegenüber dem Besten, was beim Sparen möglich ist. Ein Vorschlag, der spart, wird auch gezeigt, wenn er Milch oder Geld kostet, mit Hinweis.
 - Übernehmen ändert nur das offene Formular; gespeichert wird erst mit „Speichern“. Fehlen Nährstoffe, Preise oder der Milchpreis, nennt die App sie, statt zu schätzen.
 
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
@@ -872,6 +874,8 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
     Dazu steht, wie viel bei jetzigem Verbrauch bis zu dem Tag fehlt bzw. an dem Tag übrig ist (bei Ballen auch in Ballen).
   Grundlage ist der Verbrauch je Tag der Reichweite (tatsächlich oder Plan; bei künftigen Rationen ab deren Start).
   Bei Ballen steht der Verbrauch zusätzlich in Ballen.
+- **Vorratsziele** (Stand 26.12.2026): je Futtermittel ein Datum, bis zu dessen Beginn der Bestand reichen soll (`lastUntil` am Futtermittel, bei austauschbaren an jedem; es gilt das späteste). Eintragen im Lager unter
+  „Reichweite je Futtermittel“ oder beim Vorschlag. Das Lager zeigt „reicht“ oder die Menge, die beim jetzigen Verbrauch fehlt (ab 0,5 % des Bestands). Vergangene Ziele zählen nicht.
 - **Reichweite zusammenfassen:** Futtermittel, die sich gegenseitig ersetzen (z. B. Ballen 4. und 5. Schnitt), tragen im
   Futtermittel denselben Namen unter „Reichweite zusammen mit“ (`rangeGroup`). Das Lager zeigt sie als eine Reichweite:
   Bestand und Ballenzahl werden addiert, auch von Futtermitteln, die gerade nicht verfüttert werden. Der tatsächliche

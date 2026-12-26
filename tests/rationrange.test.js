@@ -1,7 +1,7 @@
 // Reichweite mit geänderter Ration (erfundene Mengen)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rangeChanges } from '../src/core/index.js';
+import { goalState, rangeChanges, stockCaps } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const asOf = '2026-12-01T11:00:00.000Z';
@@ -60,4 +60,30 @@ test('Künftige und auslaufende Mengen: heute kein Verbrauch, im Übergang zähl
   near(r.mais.now.perDayDmKg, 200);
   assert.equal(r.mais.before.daysLeft, null);
   near(r.ps.before.perDayDmKg, 200);
+});
+
+test('Vorratsziel: fehlende Menge, nötiger Anteil und Bewertung im Lager', () => {
+  // 1.12. 12 Uhr bis 1.3. 0 Uhr = 89,5 Tage
+  const withGoal = (until) => ({ ...feeds, gras: { ...feeds.gras, lastUntil: until } });
+  const input = (until, r = range('gras', 40000, 500)) => ({ ranges: [r], stock, feeds: withGoal(until), today: '2026-12-01', asOf, master: /** @type {any} */ ({ feed: feeds, feedGroup, ration: { r: active } }), active: { ration: active, measured: [] } });
+  const same = { ration: active, measured: [] };
+  const [row] = rangeChanges({ ...input('2027-03-01'), now: { ration: ration({ gras: 8, ps: 4 }), measured: [] }, before: same });
+  near(row.before.missingFmKg, (500 * 89.5 - 40000) / 0.3, 1e-3);
+  assert.equal(row.now.missingFmKg, 0);
+  assert.equal(row.until, '2027-03-01');
+  // Mit Ziel steht das Futter auch ohne Änderung dabei
+  assert.equal(rangeChanges({ ...input('2027-03-01'), now: same, before: same }).length, 1);
+  const [cap] = stockCaps(input('2027-03-01'), same);
+  near(cap.maxShare, 40000 / 89.5 / 500);
+  // Verbrauch weit über dem Plan: der Rest läuft weiter
+  near(stockCaps(input('2027-03-01', range('gras', 40000, 650)), same)[0].maxShare, (40000 / 89.5 - 150) / 500);
+  // Vergangenes Ziel zählt nicht
+  assert.deepEqual(stockCaps(input('2026-12-01'), same), []);
+  const state = /** @type {any} */ (goalState(range('gras', 40000, 500), withGoal('2027-03-01'), '2026-12-01', asOf));
+  assert.equal(state.ok, false);
+  near(state.restFmKg, (40000 - 500 * 89.5) / 0.3, 1e-3);
+  assert.equal(goalState(range('ps', 1, 1), withGoal('2027-03-01'), '2026-12-01', asOf), null);
+  // Austauschbare: das späteste Ziel gilt
+  const pooled = { ...range('gras', 40000, 500), members: [{ feedId: 'gras' }, { feedId: 'mais' }] };
+  assert.equal(goalState(pooled, { ...withGoal('2027-01-01'), mais: { ...feeds.mais, lastUntil: '2027-02-01' } }, '2026-12-01', asOf)?.until, '2027-02-01');
 });

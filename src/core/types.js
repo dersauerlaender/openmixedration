@@ -8,6 +8,7 @@
  * @property {number} dmFraction TS-Gehalt als Anteil 0–1
  * @property {boolean} [stockTracked] Lagerführung (Standard: ja)
  * @property {'grass'|'protein'|'energy'|'maize'|'straw'|'mineral'|'other'} [feedType] Futterart, folgt der Hauptkategorie (feedcategories.js)
+ * @property {string} [lastUntil] Vorratsziel: Bestand soll bis zum Beginn dieses Tages reichen (YYYY-MM-DD)
  * @property {boolean} [homeGrown] selbst erzeugt: zählt nicht in „IOFC Zukauf“ (ohne Angabe Zukauf)
  * @property {import('./feedtable.js').FeedNutrients} [nutrients] Nährstoffe je kg TM
  * @property {{input:'bales'|'amount', perDayFmKg?:number}} [consumption] Verbrauch ohne Futteraufnahme: Bestand folgt

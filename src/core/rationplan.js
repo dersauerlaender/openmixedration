@@ -21,6 +21,8 @@ const FIXED_SHARE = 0.01;
 export const HEALTHY_MILK_LOSS = 0.01;
 /** Abstand zu den Richtwerten, damit gerundete Mengen sie nicht reißen */
 const MARGIN = 0.002;
+/** Dasselbe für Vorratsziele: gut ein Tag auf vier Monate */
+const STOCK_MARGIN = 0.01;
 
 /**
  * @typedef {Object} PlanPosition Futter der Ration in kg TM je Tier und Tag
@@ -31,7 +33,7 @@ const MARGIN = 0.002;
  * @property {NutritionPart[]} parts Futter mit Nährstoffen; mehrere bei einem Mischlager
  */
 /**
- * @typedef {{type:'step'|'limit'|'maker', name:string, kind:'low'|'high'}|{type:'guide', key:string, kind:'low'|'high'}} Binding was einen besseren Vorschlag aufhält
+ * @typedef {{type:'step'|'limit'|'maker'|'stock', name:string, kind:'low'|'high'}|{type:'guide', key:string, kind:'low'|'high'}} Binding was einen besseren Vorschlag aufhält
  * @typedef {{status:'ok', amounts:Record<string, number>, binding:Binding[], stationChanged:boolean}
  *   |{status:'nutrients', names:string[]}|{status:'price', names:string[]}|{status:'milkPrice'}|{status:'healthy'}|{status:'none'}} Plan
  */
@@ -40,10 +42,10 @@ const MARGIN = 0.002;
 
 /**
  * @param {{positions:PlanPosition[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null, goal:PlanGoal, step:number,
- *   limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} input step: größte Änderung je Futtermittel, 0,1 = 10 %
+ *   stock?:{name:string, feedIds:string[], maxShare:number}[], limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} input step: größte Änderung je Futtermittel, 0,1 = 10 %; stock: Vorratsziele aus `stockCaps`, sie gehen dem Ziel vor
  * @returns {Plan}
  */
-export function planRation({ positions, pasture, cow, milkCt, goal, step, limits = {}, feeds }) {
+export function planRation({ positions, pasture, cow, milkCt, goal, step, limits = {}, stock = [], feeds }) {
   const pastureParts = pasture && pasture.dmKg > 0 ? [pasture] : [];
   const all = [...positions.flatMap((p) => p.parts), ...pastureParts];
   const now = rationNutrition(all, { cow, lactating: true });
@@ -58,11 +60,19 @@ export function planRation({ positions, pasture, cow, milkCt, goal, step, limits
     if (milkCt === null) return { status: 'milkPrice' };
   }
   const violated = new Set(rationHints(now).map((h) => `${h.key}:${h.kind}`));
-  if (goal === 'healthy' && !violated.size) return { status: 'healthy' };
+  // Vorratsziele: Menge jetzt und höchstens erlaubt, je Futter (austauschbare zusammen)
+  const caps = stock.map(({ name, feedIds, maxShare }) => {
+    const share = positions.map((p) => p.parts.reduce((s, q) => s + (feedIds.includes(q.key) ? q.dmKg : 0), 0) / p.dmKg);
+    const amount = positions.reduce((s, p, i) => s + p.dmKg * share[i], 0);
+    return { name, share, amount, target: amount * maxShare * (1 - STOCK_MARGIN) };
+  }).filter((c) => c.amount > 0);
+  const short = caps.some((c) => c.amount > c.target);
+  if (goal === 'healthy' && !violated.size && !short) return { status: 'healthy' };
 
   const station0 = positions.reduce((s, p) => s + (p.place === 'station' ? p.dmKg : 0), 0);
   const range = positions.filter((p) => p.place === 'station' && !isFixed(p)).reduce((s, p) => s + p.dmKg * step, 0);
   const levels = range > 0 ? [0, -1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1].map((f) => station0 + f * range) : [station0];
+  const n = positions.length;
   const milkValue = (milkCt ?? 0) / 100;
   const cost = positions.map((p) => p.eurPerKg ?? 0);
   const costNow = positions.reduce((s, p, i) => s + p.dmKg * cost[i], 0);
@@ -72,45 +82,41 @@ export function planRation({ positions, pasture, cow, milkCt, goal, step, limits
   let best = null;
   // Zuerst müssen die eigenen Grenzen eingehalten oder so weit wie möglich angesteuert werden; geht das nicht auf, darf nur nichts schlechter werden
   for (const strict of [true, false]) {
-    for (const station of levels) {
-      const intake = total + STATION_INTAKE_GAIN * (station - station0);
-      for (const lowFibre of [false, true]) {
-        const rows = constraints(intake, station, lowFibre, strict);
-        const slackCount = rows.filter((r) => r.slack !== undefined).length;
-        const n = positions.length;
-        const size = n + 1 + slackCount;
-        const line = (/** @type {Row} */ r) => { const a = new Array(size).fill(0); r.x.forEach((v, i) => { a[i] = v; }); a[n] = r.m ?? 0; if (r.slack !== undefined) a[n + 1 + r.slack] = -1; return { a, b: r.b, eq: r.eq }; };
-        const base = rows.map(line);
-        for (const r of rows) if (r.slack !== undefined) { const a = new Array(size).fill(0); a[n + 1 + r.slack] = 1; base.push({ a, b: r.max ?? 0, eq: undefined }); }
-        // Gewicht je Überschreitung, bezogen auf den Richtwert
-        const weights = new Array(size).fill(0);
-        for (const r of rows) if (r.slack !== undefined && r.about?.type === 'guide' && violated.has(`${r.about.key}:${r.about.kind}`)) weights[n + 1 + r.slack] = 1 / Math.max(1e-6, Number(r.scale) * intake);
-        const iofc = [...cost.map((c) => -c), milkValue, ...new Array(slackCount).fill(0)];
-        const milk = [...cost.map((c) => -c * 1e-3), 1, ...new Array(slackCount).fill(0)];
-        const violationNow = rows.reduce((s, r) => s + (r.slack === undefined ? 0 : weights[n + 1 + r.slack] * Number(r.max)), 0);
-        const less = weights.map((w) => -w);
-        let solution = null;
-        let score = -Infinity;
-        if (goal === 'milk') { solution = maximize(milk, base); score = solution?.value ?? score; }
-        if (goal === 'iofc' || (goal === 'both' && !violated.size)) { solution = maximize(iofc, base); score = solution?.value ?? score; }
-        if (goal === 'healthy') {
-          const keep = new Array(size).fill(0); keep[n] = -1;
-          const second = milkCt !== null && positions.every((p) => p.eurPerKg !== null || isFixed(p)) ? iofc : milk;
-          solution = maximize(less.map((w, j) => w * 1000 + second[j]), [...base, { a: keep, b: -now.milk.kg * (1 - HEALTHY_MILK_LOSS) }]);
-          score = solution?.value ?? score;
-        }
-        if (goal === 'both' && violated.size) {
-          // Halber Weg zum gesündesten Vorschlag, der nichts kostet, dann der beste IOFC
-          const earn = { a: iofc.map((v) => -v), b: -iofcNow };
-          const healthiest = maximize(less, [...base, earn]);
-          if (healthiest) {
-            solution = maximize(iofc, [...base, earn, { a: weights, b: (violationNow - healthiest.value) / 2 + 1e-9 }]);
-            // Vorschläge verschiedener Kraftfutterstufen vergleichen: ein Zehntel eines Richtwerts zählt so viel wie 10 ct
-            if (solution) score = solution.value - weights.reduce((s, w, j) => s + w * (solution?.x[j] ?? 0), 0);
-          }
-        }
-        if (solution && score > (best?.score ?? -Infinity) + 1e-9) best = { score, x: solution.x.slice(0, n), rows, m: solution.x[n], station };
+    const cases = levels.flatMap((station) => [false, true].map((lowFibre) => problem(station, lowFibre, strict)));
+    let { milk: milkRef, iofc: iofcRef } = { milk: now.milk.kg, iofc: iofcNow };
+    // Fehlt Vorrat, zuerst so weit sparen wie möglich. „Ohne Verlust“ heißt dann: gegenüber dem Besten, was beim Sparen geht
+    if (short) {
+      const top = (/** @type {(c:ReturnType<typeof problem>) => number[]} */ of) => Math.max(...cases.map((c) => maximize(of(c), c.base)?.value ?? -Infinity));
+      const excess = -top((c) => c.saving);
+      if (!Number.isFinite(excess)) continue;
+      for (const c of cases) c.base.push({ a: c.saving.map((v) => -v), b: excess + 1e-3, eq: undefined });
+      milkRef = Math.min(milkRef, top((c) => c.onlyMilk));
+      iofcRef = Math.min(iofcRef, top((c) => c.iofc));
+    }
+    for (const { base, weights, iofc, milk, rows, station, size } of cases) {
+      const violationNow = rows.reduce((s, r) => s + (r.slack === undefined ? 0 : weights[n + 1 + r.slack] * Number(r.max)), 0);
+      const less = weights.map((w) => -w);
+      let solution = null;
+      let score = -Infinity;
+      if (goal === 'milk') { solution = maximize(milk, base); score = solution?.value ?? score; }
+      if (goal === 'iofc' || (goal === 'both' && !violated.size)) { solution = maximize(iofc, base); score = solution?.value ?? score; }
+      if (goal === 'healthy') {
+        const keep = new Array(size).fill(0); keep[n] = -1;
+        const second = milkCt !== null && positions.every((p) => p.eurPerKg !== null || isFixed(p)) ? iofc : milk;
+        solution = maximize(less.map((w, j) => w * 1000 + second[j]), [...base, { a: keep, b: -milkRef * (1 - HEALTHY_MILK_LOSS) }]);
+        score = solution?.value ?? score;
       }
+      if (goal === 'both' && violated.size) {
+        // Halber Weg zum gesündesten Vorschlag, der nichts kostet, dann der beste IOFC
+        const earn = { a: iofc.map((v) => -v), b: -iofcRef + (short ? 1e-6 : 0) };
+        const healthiest = maximize(less, [...base, earn]);
+        if (healthiest) {
+          solution = maximize(iofc, [...base, earn, { a: weights, b: (violationNow - healthiest.value) / 2 + 1e-9 }]);
+          // Vorschläge verschiedener Kraftfutterstufen vergleichen: ein Zehntel eines Richtwerts zählt so viel wie 10 ct
+          if (solution) score = solution.value - weights.reduce((s, w, j) => s + w * (solution?.x[j] ?? 0), 0);
+        }
+      }
+      if (solution && score > (best?.score ?? -Infinity) + 1e-9) best = { score, x: solution.x.slice(0, n), rows, m: solution.x[n], station };
     }
     if (best) break;
   }
@@ -123,6 +129,26 @@ export function planRation({ positions, pasture, cow, milkCt, goal, step, limits
     if (Math.abs(r.x.reduce((s, v, i) => s + v * x[i], 0) + (r.m ?? 0) * m - r.b) < 1e-6 * Math.max(1, Math.abs(r.b)) && !binding.some((b) => JSON.stringify(b) === JSON.stringify(r.about))) binding.push(r.about);
   }
   return { status: 'ok', amounts: Object.fromEntries(positions.map((p, i) => [`${p.place}:${p.id}`, x[i]])), binding, stationChanged: Math.abs(station - station0) > 1e-6 };
+
+  /** Aufgabe für eine Kraftfutterstufe und einen Fall der Faserregel @param {number} station @param {boolean} lowFibre @param {boolean} strict */
+  function problem(station, lowFibre, strict) {
+    const intake = total + STATION_INTAKE_GAIN * (station - station0);
+    const rows = constraints(intake, station, lowFibre, strict);
+    const slackCount = rows.filter((r) => r.slack !== undefined).length;
+    const size = n + 1 + slackCount;
+    const base = rows.map((r) => { const a = new Array(size).fill(0); r.x.forEach((v, i) => { a[i] = v; }); a[n] = r.m ?? 0; if (r.slack !== undefined) a[n + 1 + r.slack] = -1; return { a, b: r.b, eq: r.eq }; });
+    for (const r of rows) if (r.slack !== undefined) { const a = new Array(size).fill(0); a[n + 1 + r.slack] = 1; base.push({ a, b: r.max ?? 0, eq: undefined }); }
+    // Gewicht je Überschreitung, bezogen auf den Richtwert
+    const weights = new Array(size).fill(0);
+    const saving = new Array(size).fill(0);
+    for (const r of rows) {
+      if (r.slack === undefined) continue;
+      if (r.about?.type === 'guide' && violated.has(`${r.about.key}:${r.about.kind}`)) weights[n + 1 + r.slack] = 1 / Math.max(1e-6, Number(r.scale) * intake);
+      if (r.about?.type === 'stock') saving[n + 1 + r.slack] = -1 / Number(r.scale);
+    }
+    const rest = new Array(slackCount).fill(0);
+    return { rows, base, size, station, weights, saving, iofc: [...cost.map((c) => -c), milkValue, ...rest], milk: [...cost.map((c) => -c * 1e-3), 1, ...rest], onlyMilk: [...cost.map(() => 0), 1, ...rest] };
+  }
 
   /** @param {number} intake @param {number} station @param {boolean} lowFibre @param {boolean} strict @returns {Row[]} */
   function constraints(intake, station, lowFibre, strict) {
@@ -158,6 +184,7 @@ export function planRation({ positions, pasture, cow, milkCt, goal, step, limits
       const b = !outside ? target : kind === 'high' ? (strict ? Math.max(target, amount * (1 - step)) : amount) : strict ? Math.min(target, amount * (1 + step)) : amount;
       rows.push({ x: share.map((v) => (kind === 'high' ? v : -v)), b: kind === 'high' ? b : -b, about });
     };
+    for (const c of caps) rows.push({ x: c.share, b: c.target, slack: slack++, max: Math.max(0, c.amount - c.target), scale: c.amount, about: { type: 'stock', name: c.name, kind: 'high' } });
     for (const [feedId, l] of Object.entries(limits)) {
       const name = feeds[feedId]?.name ?? '';
       if (l.max !== undefined) bound(feedId, l.unit, l.max, 'high', { type: 'limit', name, kind: 'high' });
@@ -258,9 +285,10 @@ export function guideDistances(r) {
 /** Summe der Abstände @param {NonNullable<ReturnType<typeof rationNutrition>>} r */
 export const guideDistance = (r) => Object.values(guideDistances(r)).reduce((s, x) => s + x, 0);
 
-/** Bringt der Vorschlag beim gewählten Ziel wirklich etwas? @param {ReturnType<typeof import('./rationcompare.js').compareRations>} d @param {PlanGoal} goal @param {{now:number, before:number}} violation `guideDistance` beider Rationen */
-export function planHelps(d, goal, violation) {
+/** Bringt der Vorschlag beim gewählten Ziel wirklich etwas? @param {ReturnType<typeof import('./rationcompare.js').compareRations>} d @param {PlanGoal} goal @param {{now:number, before:number}} violation `guideDistance` beider Rationen @param {boolean} [saves] spart Futter, dessen Vorrat sonst nicht bis zum Ziel reicht: gilt bei jedem Ziel */
+export function planHelps(d, goal, violation, saves = false) {
   if (d.same || d.worse.length) return false;
+  if (saves) return true;
   const healthier = violation.now < violation.before - 0.005;
   const richer = (d.iofcEur ?? -1) >= 0.01;
   return goal === 'milk' ? (d.milkKg ?? 0) >= 0.05 : goal === 'iofc' ? richer : goal === 'healthy' ? healthier : (d.iofcEur ?? -1) >= -0.005 && (healthier || (richer && violation.before === 0));

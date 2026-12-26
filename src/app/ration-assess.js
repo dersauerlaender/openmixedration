@@ -1,7 +1,7 @@
 // Bewertung einer Ration im Formular: Futter je Tier und Tag, Nährstoffe und Milch, eigene Grenzen, Vergleich. Gerechnet wird im Kern.
 
 import { checkAmounts, combineRanges, compareRations, feedRanges, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
-  rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, withMeasuredSupplements } from '../core/index.js';
+  rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, stockCaps, withMeasuredSupplements } from '../core/index.js';
 import { baleStats } from './bale-actions.js';
 import { moreFields } from './form.js';
 import { formatDate } from './format.js';
@@ -41,16 +41,23 @@ export const milkPriceNow = () => milkPriceFor(state.events, todayLocal().slice(
 /** Ergebnis für Vergleich und Vorschlag @param {ReturnType<typeof rationParts>} r @param {any} cow */
 export const resultOf = (r, cow) => (r ? rationResult({ parts: r.parts, costs: r.costs, cow, lactating: !!r.group.lactating, dryPhase: r.group.dryPhase, milkCt: milkPriceNow().ctPerKg }) : null);
 
-/** Reichweite mit beiden Rationen, ohne Angabe bei unvollständigen Mengen @param {ReturnType<typeof rationParts>} now @param {ReturnType<typeof rationParts>} before */
-export function rangesOf(now, before) {
-  if (!now || !before || now.plan.open || before.plan.open) return [];
+/** Grundlage für Reichweiten mit anderen Rationen @param {NonNullable<ReturnType<typeof rationParts>>} r */
+function rangeBase({ feeds, group }) {
   const { stock, asOf } = stockNow();
-  const { feeds, group } = now;
   const today = todayLocal();
   const ranges = derived('combinedRanges', `${today}|${asOf}`, () => combineRanges(feedRanges({ stock, master: state.master, feeds, today, asOf, bales: baleStats() }), state.master.feed, asOf));
   const active = rationParts(rationOfGroup(group.id));
-  const side = (/** @type {NonNullable<ReturnType<typeof rationParts>>} */ x) => ({ ration: x.draft, measured: x.used });
-  return rangeChanges({ ranges, stock, master: state.master, feeds, today, asOf, now: side(now), before: side(before), active: active && side(active) });
+  return { ranges, stock, master: state.master, feeds, today, asOf, active: active && side(active) };
+}
+const side = (/** @type {NonNullable<ReturnType<typeof rationParts>>} */ x) => ({ ration: x.draft, measured: x.used });
+
+/** Höchstmengen aus den Vorratszielen @param {NonNullable<ReturnType<typeof rationParts>>} r */
+export const stockCapsOf = (r) => (r.plan.open ? [] : stockCaps(rangeBase(r), side(r)));
+
+/** Reichweite mit beiden Rationen, ohne Angabe bei unvollständigen Mengen @param {ReturnType<typeof rationParts>} now @param {ReturnType<typeof rationParts>} before */
+export function rangesOf(now, before) {
+  if (!now || !before || now.plan.open || before.plan.open) return [];
+  return rangeChanges({ ...rangeBase(now), now: side(now), before: side(before) });
 }
 
 /** Vergleich des Entwurfs mit einer anderen Ration der Gruppe: der gespeicherten, sonst der gültigen, oder der gewählten @param {any} draft @param {NonNullable<ReturnType<typeof rationParts>>} r @param {any} cow @param {number} milkFactor */

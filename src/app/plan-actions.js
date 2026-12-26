@@ -2,7 +2,7 @@
 
 import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition, silageRisk } from '../core/index.js';
 import { currentNutrientsOf, nutrientsOf } from './nutrient-actions.js';
-import { herdData, milkPriceNow, rangesOf, rationParts, resultOf } from './ration-assess.js';
+import { herdData, milkPriceNow, rangesOf, rationParts, resultOf, stockCapsOf } from './ration-assess.js';
 import { goBack, openView, openViews, state, update } from './runtime.js';
 
 /** @typedef {import('../core/rationplan.js').PlanGoal} PlanGoal */
@@ -39,7 +39,7 @@ function compute(draft, goal, step) {
   const positions = positionsOf(draft, r);
   const pastureDmKg = pastureOf(draft, draft.groupId);
   const result = planRation({ positions, ...(pastureDmKg > 0 ? { pasture: { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } } : {}),
-    cow, milkCt: milkPriceNow().ctPerKg, goal, step, limits: r.group.feedLimits, feeds: r.feeds });
+    cow, milkCt: milkPriceNow().ctPerKg, goal, step, limits: r.group.feedLimits, stock: stockCapsOf(r), feeds: r.feeds });
   if (result.status === 'none') return none;
   if (result.status !== 'ok') return { plan: { ...result, goal, step } };
   // Eintragen und mit derselben Rechnung wie im Formular prüfen: gezeigt wird, was nach dem Runden herauskommt
@@ -50,10 +50,13 @@ function compute(draft, goal, step) {
   const sum = (/** @type {Record<string, number>} */ d) => Object.values(d).reduce((s, x) => s + x, 0);
   const far = distances(r), near = distances(after);
   const diff = now && before && compareRations(now, before);
-  if (!diff || !planHelps(diff, goal, { now: sum(near), before: sum(far) })) return { plan: { ...none.plan, binding: result.binding } };
+  const ranges = rangesOf(after, r);
+  // Spart Futter, das sonst nicht bis zum Vorratsziel reicht
+  const saves = ranges.some((x) => x.before.missingFmKg > x.now.missingFmKg * 1.005) && !ranges.some((x) => x.now.missingFmKg > x.before.missingFmKg * 1.005);
+  if (!diff || !planHelps(diff, goal, { now: sum(near), before: sum(far) }, saves)) return { plan: { ...none.plan, binding: result.binding, missing: ranges.filter((x) => x.before.missingFmKg > 0).map((x) => ({ name: x.name, until: /** @type {string} */ (x.until), fmKg: x.before.missingFmKg })) } };
   return { plan: { status: 'ok', goal, step, binding: result.binding, stationChanged: result.stationChanged,
     closer: Object.keys(near).filter((k) => far[k] > near[k] + 0.005), compare: { now, before, diff },
-    risk: after && silageRisk(after.parts, after.feeds, cow), ranges: rangesOf(after, r), riskBefore: silageRisk(r.parts, r.feeds, cow) }, next };
+    risk: after && silageRisk(after.parts, after.feeds, cow), ranges, saves, riskBefore: silageRisk(r.parts, r.feeds, cow) }, next };
 }
 
 /** @param {string} goal */
@@ -64,13 +67,17 @@ export function openPlan(goal) {
   update(() => openView({ kind: 'ration-plan', ...compute(v.draft, /** @type {PlanGoal} */ (goal), step) }));
 }
 
-/** @param {{goal?:string, step?:number}} change */
-export const setPlan = (change) => update(() => {
-  const v = /** @type {any} */ (state.view);
-  const form = /** @type {any} */ (openViews().at(-2));
-  if (v?.kind !== 'ration-plan' || form?.kind !== 'ration') return;
+/** Offenen Vorschlag neu rechnen, auch wenn eine andere Seite darüber liegt @param {{goal?:string, step?:number}} [change] */
+export function recomputePlan(change = {}) {
+  const views = /** @type {any[]} */ (openViews());
+  const i = views.findLastIndex((x) => x?.kind === 'ration-plan');
+  const v = views[i], form = views[i - 1];
+  if (form?.kind !== 'ration') return;
   Object.assign(v, { next: undefined }, compute(form.draft, /** @type {PlanGoal} */ (change.goal ?? v.plan.goal), change.step ?? v.plan.step));
-});
+}
+
+/** @param {{goal?:string, step?:number}} change */
+export const setPlan = (change) => update(() => recomputePlan(change));
 
 /** Angaben für die Seite @param {any} _v */
 export function planInfo(_v) {

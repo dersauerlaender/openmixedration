@@ -91,6 +91,30 @@ test('Gesünder: Abstand zu den Richtwerten sinkt, Milch höchstens 1 % weniger;
   assert.deepEqual(plan('healthy', {}, positions(base, fine)), { status: 'healthy' });
 });
 
+test('Vorratsziel geht vor: Menge hält die Grenze, sonst wird so viel gespart wie möglich', () => {
+  const cap = (maxShare) => ({ stock: [{ name: 'gras', feedIds: ['gras'], maxShare }] });
+  for (const goal of ['iofc', 'milk', 'healthy', 'both']) {
+    const p = plan(goal, cap(0.97));
+    assert.equal(p.status, 'ok', goal);
+    assert.ok(dmOf(p).gras <= 11.5 * 0.97 + 1e-6, `${goal}: ${dmOf(p).gras}`);
+  }
+  // Mehr als erlaubt sparen geht nicht: Vergleich mit der kleinsten Grasmenge im Raster
+  const free = plan('milk', cap(0.5));
+  const before = new Set(rationHints(evaluate(base)).map((h) => `${h.key}:${h.kind}`));
+  let least = Infinity;
+  for (let s = -10; s <= 10; s += 2.5) for (let a = -10; a <= 10; a += 1) for (let b = -10; b <= 10; b += 1) {
+    const dm = { gras: 0, schnitzel: 3.2 * (1 + a / 100), ausgleich: 3.2 * (1 + b / 100), mlf: 4 * (1 + s / 100) };
+    dm.gras = sum(base) - 4 - (dm.mlf - 4) * 0.5 - dm.schnitzel - dm.ausgleich;
+    if (Math.abs(dm.gras / 11.5 - 1) <= 0.1 && !rationHints(evaluate(dm)).some((h) => !before.has(`${h.key}:${h.kind}`))) least = Math.min(least, dm.gras);
+  }
+  assert.ok(least < 11.5 && dmOf(free).gras <= least + 0.03, `${dmOf(free).gras} gegen ${least}`);
+  // Reicht der Vorrat, begrenzt er nur nach oben und ändert sonst nichts
+  assert.deepEqual(plan('iofc', cap(2)).amounts, plan('iofc').amounts);
+  // Austauschbare Futtermittel zählen zusammen
+  const both = dmOf(plan('milk', { stock: [{ name: 'S', feedIds: ['gras', 'schnitzel'], maxShare: 0.98 }] }));
+  assert.ok(both.gras + both.schnitzel <= 14.7 * 0.98 + 1e-6);
+});
+
 test('Fehlende Angaben werden genannt', () => {
   assert.deepEqual(plan('iofc', {}, positions(base, V, { ...PRICE, gras: undefined })), { status: 'price', names: ['gras'] });
   assert.equal(plan('milk', {}, positions(base, V, { ...PRICE, gras: undefined })).status, 'ok');
