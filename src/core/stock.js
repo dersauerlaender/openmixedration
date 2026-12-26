@@ -98,6 +98,12 @@ export const localDate = (ms) => {
   return date;
 };
 
+/**
+ * Leer-Datum in Europe/Berlin; null, wenn der Bestand über 100 Jahre reicht (winziger Verbrauch, kein sinnvolles Datum).
+ * @param {number} startMs @param {number} daysLeft @returns {string|null}
+ */
+export const emptyDate = (startMs, daysLeft) => (daysLeft <= 36_500 ? localDate(startMs + daysLeft * DAY_MS) : null);
+
 /** IDs stornierter Ereignisse @param {OmrEvent[]} events */
 export function voidedIds(events) {
   const ids = new Set();
@@ -641,7 +647,11 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   // Reichweite: Entnahmen der letzten rangeDays Tage bis zum Stichtag
   const asOfMs = Date.parse(asOf);
   const from = asOfMs - rangeDays * DAY_MS;
-  const window = (/** @type {any[]} */ list) => useWindow(list, asOfMs, rangeDays);
+  // Nur Zufütterung und noch kein voller Tag: sagt nichts über den Verbrauch je Tag, bis dahin gilt der Plan
+  const window = (/** @type {any[]} */ list) => {
+    const w = useWindow(list, asOfMs, rangeDays);
+    return w && w.end - w.first < DAY_MS && w.entries.every((x) => /** @type {any} */ (x).kind === 'supplement') ? null : w;
+  };
   const useDays = (/** @type {any[]} */ list) => window(list)?.days ?? 0;
   /**
    * Zufütterung je Tag (Europe/Berlin), Art und Station zu einer Entnahme zusammenfassen: Gebucht wird sie in Abschnitten, die
@@ -690,7 +700,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   const range = (remaining, use) => {
     if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
     const daysLeft = remaining / use;
-    return { daysLeft, emptyOn: localDate(asOfMs + daysLeft * DAY_MS) };
+    return { daysLeft, emptyOn: emptyDate(asOfMs, daysLeft) };
   };
 
   // FM zur Anzeige: Rest-TM mit dem aktuellen TS-Gehalt (der Charge, sonst des Futtermittels). Ohne bekannten TS

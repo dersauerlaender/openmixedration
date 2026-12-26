@@ -7,7 +7,7 @@ import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
 import { applyPasture } from './pasture.js';
 import { rationOnDay, shiftDate, transitionState } from './transition.js';
-import { localDate, useWindow } from './stock.js';
+import { emptyDate, useWindow } from './stock.js';
 import { plannedSupplementUse, rationSupplements, berlinDayStart } from './supplements.js';
 import { balesByFeed } from './bales.js';
 
@@ -129,7 +129,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
       const bale = baleInfo[feedId];
       const perDay = bale && bale.kgPerBale > 0 ? ramp.perDay[0] / bale.kgPerBale : 0;
       return { feedId, remainingFmKg, remainingDmKg: dmKg, perDayFmKg: ramp.perDay[0], perDayDmKg: ramp.perDay[0] * dmf, basis: /** @type {any} */ ('plan'), daysLeft,
-        emptyOn: daysLeft === null ? null : localDate(asOfMs + daysLeft * DAY_MS), startsOn: undefined, rationNames: [...x.rationNames],
+        emptyOn: daysLeft === null ? null : emptyDate(asOfMs, daysLeft), startsOn: undefined, rationNames: [...x.rationNames],
         transition: { fullFrom: ramp.fullFrom, afterPerDayFmKg: /** @type {number} */ (ramp.perDay.at(-1)) },
         ...(bale ? { bales: { remainingCount: bale.remainingCount, perDay, daysPerBale: perDay > 0 ? 1 / perDay : null } } : {}) };
     }
@@ -146,7 +146,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     if (perDayFmKg > 0) {
       daysLeft = perDayDmKg > 0 ? remainingDmKg / perDayDmKg : remainingFmKg / perDayFmKg;
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
-      emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
+      emptyOn = emptyDate(Math.max(startMs, asOfMs), daysLeft);
     }
     const b = baleInfo[feedId];
     const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
@@ -296,7 +296,7 @@ export function combineRanges(ranges, feeds, asOf) {
     if (perDayFmKg > 0) {
       daysLeft = perDayDmKg > 0 ? remainingDmKg / perDayDmKg : remainingFmKg / perDayFmKg;
       const startMs = startsOn ? new Date(`${startsOn}T00:00:00`).getTime() : asOfMs;
-      emptyOn = localDate(Math.max(startMs, asOfMs) + daysLeft * DAY_MS);
+      emptyOn = emptyDate(Math.max(startMs, asOfMs), daysLeft);
     }
     const withBales = members.filter((m) => m.bales);
     const balesPerDay = groupUse ? sum(groupUse.map((g) => g.balesPerDay)) : sum((basis === 'actual' ? actual : plans.slice(0, 1)).map((m) => m.bales?.perDay ?? 0));
@@ -324,7 +324,7 @@ function aloneRange(m, perDayDmKg, feeds, asOfMs) {
   const perDayFmKg = dmf > 0 ? perDayDmKg / dmf : m.remainingDmKg > 0 ? (perDayDmKg * m.remainingFmKg) / m.remainingDmKg : m.perDayFmKg;
   const perBale = kgPerBale(m);
   const perDay = perBale ? perDayFmKg / perBale : 0;
-  return { ...m, alone: true, basis: 'actual', perDayFmKg, perDayDmKg, daysLeft, emptyOn: localDate(asOfMs + daysLeft * DAY_MS),
+  return { ...m, alone: true, basis: 'actual', perDayFmKg, perDayDmKg, daysLeft, emptyOn: emptyDate(asOfMs, daysLeft),
     ...(m.bales ? { bales: { ...m.bales, perDay, daysPerBale: perDay > 0 ? 1 / perDay : null } } : {}) };
 }
 
@@ -351,7 +351,7 @@ export function simulateRange(r, change, asOf) {
   const daysLeft = perDayFmKg > 1e-9 ? usableFmKg(r) / perDayFmKg : null;
   return {
     perDayFmKg, changeKg, changePercent: r.perDayFmKg > 1e-9 ? (changeKg / r.perDayFmKg) * 100 : null, daysLeft,
-    emptyOn: daysLeft === null ? null : localDate(useStartMs(r, asOf) + daysLeft * DAY_MS),
+    emptyOn: daysLeft === null ? null : emptyDate(useStartMs(r, asOf), daysLeft),
   };
 }
 

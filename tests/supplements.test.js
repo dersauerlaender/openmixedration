@@ -267,3 +267,29 @@ test('Rechnung zur Reichweite: Zufütterung steht je Tag einmal, auch wenn Stamm
   close(s.usage.days, plain.usage.days);
   close(s.usage.entries.reduce((x, e) => x + e.fmKg, 0), s.usage.totalFmKg);
 });
+
+test('Zufütterung: erste Charge gerade eingelagert – kein Absturz, Reichweite nach Plan statt aus Sekunden (Nutzertest 26.12.2026)', () => {
+  const events = [
+    ...[kf, gras].map((f) => md('feed', undefined, f, '2026-10-01T08:00:00.000Z')),
+    md('feedGroup', undefined, lakt, '2026-10-01T08:00:00.000Z'),
+    md('storage', undefined, robot, '2026-10-01T08:00:00.000Z'),
+    md('ration', undefined, ration({ coGroups: [], supplements: [station] }), T0),
+  ];
+  const stored = ev(EVENT_TYPES.batchStored, '2026-11-01T11:10:00.000Z', { feedId: 'kf194', storageId: 's-robot', fmKg: 11000 });
+  const master = projectMasterData([...events, stored]);
+  const at = (asOf) => {
+    const stock = computeStock([...events, stored], { feeds: master.feed, storages: master.storage, asOf });
+    return { stock, r: feedRanges({ master, stock, asOf, today: '2026-11-01' }).find((x) => x.feedId === 'kf194') };
+  };
+  for (const asOf of ['2026-11-01T11:10:00.001Z', '2026-11-01T11:10:00.020Z', '2026-11-01T11:12:00.000Z', '2026-11-01T17:00:00.000Z']) {
+    const { stock, r } = at(asOf);
+    assert.equal(stock.feeds.kf194.usePerDayFmKg, 0, asOf);
+    assert.equal(r.basis, 'plan', asOf);
+    close(r.perDayFmKg, 240);
+    assert.ok(r.daysLeft > 44 && r.daysLeft < 46, `${asOf}: ${r.daysLeft} Tage`);
+  }
+  // Nach einem vollen Tag zählt der Verbrauch selbst
+  const next = at('2026-11-02T12:00:00.000Z');
+  assert.equal(next.r.basis, 'actual');
+  close(next.r.perDayFmKg, 240, 0.5);
+});

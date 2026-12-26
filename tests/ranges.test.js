@@ -1,7 +1,7 @@
 // Reichweite je Futtermittel aus aktiven und künftigen Rationen
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges, simulateRange, requiredUse, baleBatchStats } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, feedRanges, combineRanges, emptyDate, simulateRange, requiredUse, baleBatchStats } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -235,4 +235,11 @@ test('Reichweite zusammenfassen: Tage aus der Summe der TM', () => {
   close(c.remainingDmKg, 600);
   close(c.perDayDmKg, 60);
   close(c.daysLeft, 10);
+});
+
+test('Leer-Datum: winziger Verbrauch ergibt kein Datum statt eines Fehlers', () => {
+  const start = Date.parse('2026-12-26T18:00:00.000Z');
+  assert.equal(emptyDate(start, 10), '2027-01-05');
+  assert.equal(emptyDate(start, 1e12), null);
+  assert.equal(simulateRange({ remainingFmKg: 1e6, perDayFmKg: 1e-6 }, {}, '2026-12-26T18:00:00.000Z').emptyOn, null);
 });
