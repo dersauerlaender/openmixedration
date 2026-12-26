@@ -1,6 +1,6 @@
 // Nährstoffe je Futtermittel und Futterwerttabelle. Nur Darstellung.
 
-import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, valuesFromInput } from '../core/index.js';
+import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, PASTURE_FEED, valuesFromInput } from '../core/index.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 import { formatDate, formatPercent } from './format.js';
 import { esc } from './home.js';
@@ -65,7 +65,7 @@ const lowerIncludes = (/** @type {string} */ a, /** @type {string} */ b) => a.to
  * @param {{table: {readAt:string, entries:FeedTableEntry[]}|null|undefined, master: any, usedIds: Set<string>, effectiveOf: (feedId:string) => Effective}} info
  */
 export function renderNutrients({ table, master, usedIds, effectiveOf }) {
-  const feeds = activeEntities(master.feed);
+  const feeds = [...activeEntities(master.feed), PASTURE_FEED];
   const row = (/** @type {any} */ f) => {
     const s = summaryOf(effectiveOf(f.id));
     return `<button class="list-row" data-action="nutrient-feed" data-id="${esc(f.id)}"><span>${esc(f.name)}<br><span class="muted small">${esc(s.text)}</span></span>
@@ -86,8 +86,23 @@ export function renderNutrients({ table, master, usedIds, effectiveOf }) {
       <p class="muted small">Rechts die Energie (ME, sonst NEL) je kg TM.</p>
       ${used.length ? `<h3>In Rationen</h3><div class="list">${used.map(row).join('')}</div>` : ''}
       ${other.length ? `${used.length ? '<h3>Weitere</h3>' : ''}<div class="list">${other.map(row).join('')}</div>` : ''}
-      ${feeds.length ? '' : '<p class="muted">Noch keine Futtermittel.</p>'}
+      ${feeds.length > 1 ? '' : '<p class="muted">Noch keine Futtermittel.</p>'}
     </section>`;
+}
+
+/**
+ * Weide: was heute gilt und die Einträge im Lauf der Saison
+ * @param {{effective: Effective, analyses: {id:string, analysis:FeedAnalysis}[]}} info
+ */
+export function renderPastureNutrients({ effective: e, analyses }) {
+  const title = (/** @type {FeedAnalysis} */ a) => (a.table ? entryTitle(a.table) : analysisTitle(a));
+  const list = analyses.map(({ id, analysis: a }) => `<button class="list-row" data-action="${a.source === 'table' ? 'pasture-entry-void' : 'nutrient-own-edit'}" data-id="${esc(id)}"><span>${esc(title(a))}<br><span class="muted small">ab ${esc(formatDate(a.date))}${a.source === 'table' ? ' · antippen zum Stornieren' : ''}</span></span><span class="num">${energyText(a.values)} ›</span></button>`).join('');
+  return `<section class="card"><h2>Weide</h2>
+      ${e ? `<p class="small">Gilt heute: <strong>${esc(e.own ? analysisTitle(e.own.analysis) : entryTitle(/** @type {FeedNutrients} */ (e.table)))}</strong></p>${renderFeedValues(e.values, e.own ? e.origin : undefined)}` : '<p class="muted">Noch keine Werte. Ohne sie gibt es in der Weidezeit keine Milchschätzung.</p>'}
+      <p class="muted small help-text">Das Gras ändert sich im Lauf der Saison. Wähle deshalb zum Beispiel im Mai „Weide, Frühjahr, jung“ und im Sommer den passenden Eintrag dazu. Jeder gilt ab seinem Datum, bis ein neuer kommt; der erste gilt auch davor.</p>
+      ${pageActions({ main: [{ label: 'Aus der Tabelle wählen', action: 'nutrient-pick', data: { id: PASTURE_FEED.id } }, { label: 'Eigene Werte eintragen', action: 'nutrient-own' }], more: [] })}
+    </section>
+    ${list ? `<section class="card"><h2>Einträge</h2><div class="list">${list}</div></section>` : ''}`;
 }
 
 /** Anleitung, solange auf diesem Gerät keine Tabelle eingelesen ist */
@@ -239,11 +254,12 @@ export function renderEntryList({ suggested, found }) {
   return `${suggested.length ? `<h3>Passt vielleicht</h3>${list(suggested)}` : ''}<h3>Alle</h3>${list(found)}`;
 }
 
-/** Eintrag vor dem Übernehmen ansehen @param {any} feed @param {FeedTableEntry} e */
-export const renderEntryPreview = (feed, e) => `<section class="card"><h2>${esc(entryTitle(e))}</h2>
+/** Eintrag vor dem Übernehmen ansehen @param {any} feed @param {FeedTableEntry} e @param {{date:string}} [draft] nur Weide: gilt ab */
+export const renderEntryPreview = (feed, e, draft = undefined) => `<section class="card"><h2>${esc(entryTitle(e))}</h2>
       <p class="small">Für: <strong>${esc(feed.name)}</strong></p>
+      ${draft ? `<label class="input"><span class="label">Gilt ab</span><input data-bind="date" type="date" value="${esc(draft.date)}"></label>` : ''}
       ${renderFeedValues(e.values)}
-      <p class="muted small help-text">Der TS-Gehalt deines Futtermittels bleibt, wie er ist.</p>
+      ${draft ? '' : '<p class="muted small help-text">Der TS-Gehalt deines Futtermittels bleibt, wie er ist.</p>'}
       ${actionBar({ ok: 'Übernehmen', okAction: 'nutrient-save', cancel: 'Zurück' })}
     </section>`;
 

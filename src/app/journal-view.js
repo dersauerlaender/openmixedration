@@ -3,7 +3,7 @@
 import { esc } from './home.js';
 import { formatStock, formatPercent, formatEuroPerT, formatKg, formatDate } from './format.js';
 import { deviceName } from './sync-view.js';
-import { mainCategoryId, MILK_SOURCES } from '../core/index.js';
+import { mainCategoryId, MILK_SOURCES, PASTURE_ID } from '../core/index.js';
 import { monthLabel, formatCt, formatContents } from './milk-view.js';
 import { METHOD_LABELS } from './dm-view.js';
 
@@ -106,7 +106,7 @@ export function describe(x, master, byId) {
     case 'mix.dmMeasured':
       return { title: `TS der Mischung gemessen: ${formatPercent(p.dmFraction)}`, detail: p.computedDmFraction ? `berechnet ${formatPercent(p.computedDmFraction)}` : '' };
     case 'feed.analysed':
-      return { title: p.source === 'label' ? 'Werte laut Lieferschein' : 'Laborwerte', detail: `${feed(p.feedId)} · ${formatDate(p.date)}${p.batchId ? ' · für eine Charge' : ''}${p.note ? ` · ${p.note}` : ''}`, action: 'nutrient-feed', actionId: p.feedId };
+      return { title: p.source === 'label' ? 'Werte laut Lieferschein' : p.source === 'table' ? 'Richtwerte aus der Tabelle' : 'Laborwerte', detail: `${p.feedId === PASTURE_ID ? 'Weide' : feed(p.feedId)}${p.table?.name ? ` · ${p.table.name}` : ''} · ${formatDate(p.date)}${p.batchId ? ' · für eine Charge' : ''}${p.note ? ` · ${p.note}` : ''}`, action: 'nutrient-feed', actionId: p.feedId };
     case 'dm.measured':
       return { title: 'TS-Messung', detail: `${feed(p.feedId)} · ${formatPercent(p.dmFraction)} · ${METHOD_LABELS[/** @type {keyof typeof METHOD_LABELS} */ (p.method)] ?? p.method}${p.retroactive ? ' · rückwirkend' : ''}${p.note ? ` · ${p.note}` : ''}` };
     case 'masterdata.changed': {

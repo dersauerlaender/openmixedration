@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderIntakeMilk } from '../src/app/intake-milk-view.js';
-import { analysisSeries, computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, milkFromIntake, rationNutrition, recentIntakePerAnimal } from '../src/core/index.js';
+import { analysesByFeed, analysisSeries, computeStock, EVENT_TYPES, effectiveNutrients, intakeByDay, makeEvent, milkFromIntake, PASTURE_ID, pastureNutrientsOn, rationNutrition, recentIntakePerAnimal } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 let n = 0;
@@ -147,4 +147,30 @@ test('Freie Analyse: gemolkene und geschätzte Milch, ECM, Fett und Eiweiß je T
   assert.equal(b.milkProtein[1], 3.6);
   assert.equal(series(['feedMilk'], { intake: undefined }).feedMilk[1], null);
   assert.equal(series(['ecmPerCowDay']).ecmPerCowDay.length, 6);
+});
+
+test('Weide: Nährstoffe nach Datum, die Schätzung rechnet mit den Werten des Tages', () => {
+  const entry = (/** @type {number} */ d, /** @type {string} */ name, /** @type {any} */ v, /** @type {any} */ more = {}) => ev(EVENT_TYPES.feedAnalysed, at(d), { feedId: PASTURE_ID, source: 'table', date: ymd(d), values: v, table: { source: 'table', table: 'T', entryId: name, name, values: v }, ...more });
+  const young = { ...values.gras, me: 11.8, sidP: 100 }, old = { ...values.gras, me: 9.5, sidP: 80 };
+  const list = [entry(4, 'jung', young), entry(5, 'alt', old), ev(EVENT_TYPES.feedAnalysed, at(6), { feedId: PASTURE_ID, source: 'lab', date: ymd(6), values: { me: 11 } })];
+  const of = (/** @type {number} */ d) => pastureNutrientsOn(analysesByFeed(list).get(PASTURE_ID), ymd(d))?.nutrients;
+  assert.equal(of(3)?.values.me, 11.8, 'vor dem ersten gilt der erste');
+  assert.equal(of(4)?.table?.name, 'jung');
+  assert.equal(of(5)?.values.me, 9.5);
+  assert.equal(of(6)?.values.me, 11);
+  assert.equal(of(6)?.values.sidP, 80, 'Lücken aus dem Tabelleneintrag');
+  assert.equal(pastureNutrientsOn(undefined, ymd(3)), undefined);
+
+  const ration = master('ration', 'r', { groupId: 'a', name: 'R', validFrom: '2026-10-01', items: [], pasture: [{ groupId: 'a', hoursPerDay: 8, quality: 'medium', dmKgPerAnimal: 5 }] });
+  const events = [...base, ration, ...[3, 4, 5, 6, 7].map((d) => feeding(d, 0)), ...list];
+  const without = run(events).milk;
+  assert.equal(without.nutrition.milk, undefined);
+  assert.deepEqual(without.nutrition.unknown.map((u) => u.name), ['Weide']);
+  const analyses = analysesByFeed(events).get(PASTURE_ID);
+  const milk = run(events, { pastureOn: (/** @type {string} */ d) => pastureNutrientsOn(analyses, d) }).milk;
+  const kg = Object.fromEntries(milk.days.map((d) => [d.date, d.kg]));
+  near(milk.days[1].dmKg, 25, 0.01);
+  assert.ok(kg[ymd(4)] > kg[ymd(5)] + 1, 'junges Gras gibt mehr Milch her');
+  near(kg[ymd(3)], kg[ymd(4)]);
+  assert.deepEqual(milk.nutrition.unknown, []);
 });

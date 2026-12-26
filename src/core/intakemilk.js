@@ -6,6 +6,7 @@ import { withEffectiveGroups } from './bales.js';
 import { effectiveFeedings } from './events.js';
 import { animalTimelines, groupAnimalsOn } from './milk.js';
 import { ecmLookup, meanContents, milkContentsLookup } from './milkcontents.js';
+import { PASTURE_ID } from './nutrients.js';
 import { cowOf, meanHerd, milkedPerCowByDay, perMilkedCow, rationNutrition } from './rationnutrients.js';
 import { localDate } from './stock.js';
 import { supplementUse } from './supplements.js';
@@ -19,6 +20,7 @@ import { shiftDate } from './weatherdays.js';
 /**
  * @typedef {{feedId:string, batchId:string|null, dmKg:number}} EatenPart
  * @typedef {Object} IntakeDay
+ * @property {string} date
  * @property {EatenPart[]} parts gefressene TM der Gruppe je Futtermittel und Charge, mit Zufütterung
  * @property {number} pastureDmKg geschätzte Weideaufnahme der Gruppe
  * @property {number} animals Tierzahl der Gruppe an dem Tag
@@ -51,7 +53,7 @@ export function intakeByDay(events, groupId, { from, to, feeds, stock, asOf, tod
   const timelines = animalTimelines(events);
   /** @type {Record<string, IntakeDay>} */
   const out = {};
-  for (let d = from; d <= to; d = shiftDate(d, 1)) out[d] = { parts: [], pastureDmKg: 0, animals: groupAnimalsOn(events, groupId, d, timelines), supplementEstimated: false, complete: d < today && d < lastFeeding && fedAll(groupId, d) };
+  for (let d = from; d <= to; d = shiftDate(d, 1)) out[d] = { date: d, parts: [], pastureDmKg: 0, animals: groupAnimalsOn(events, groupId, d, timelines), supplementEstimated: false, complete: d < today && d < lastFeeding && fedAll(groupId, d) };
   const add = (/** @type {string} */ date, /** @type {string} */ feedId, /** @type {string|null} */ batchId, /** @type {number} */ dmKg) => {
     const day = out[date];
     if (!day || !(dmKg > 0)) return;
@@ -116,11 +118,12 @@ export function recentIntakePerAnimal(events, groupId, options) {
  * Milch, die das gefressene Futter hergibt, je Tag und im Mittel, daneben die gemolkene. Verglichen werden dieselben Tage. Fett und Eiweiß gelten je Tag
  * laut Milch-Eintrag, ohne Eintrag in der Nähe die Werte der Gruppe.
  * @param {OmrEvent[]} events @param {string} groupId laktierende Gruppe
- * @param {Parameters<typeof intakeByDay>[2] & {groups:Record<string, any>, nutrientsOf:(feedId:string, batchId?:string) => Effective|undefined}} options
+ * @param {Parameters<typeof intakeByDay>[2] & {groups:Record<string, any>, nutrientsOf:(feedId:string, batchId?:string) => Effective|undefined,
+ *   pastureOn?:(date:string) => {id:string, nutrients:Effective|undefined}|undefined}} options pastureOn: Nährstoffe der Weide an einem Tag
  * @returns {IntakeMilk}
  */
 export function milkFromIntake(events, groupId, options) {
-  const { from, today, groups, feeds, nutrientsOf } = options;
+  const { from, today, groups, feeds, nutrientsOf, pastureOn } = options;
   // Der laufende Tag ist nie vollständig
   const yesterday = shiftDate(today, -1);
   const to = options.to < yesterday ? options.to : yesterday;
@@ -140,7 +143,7 @@ export function milkFromIntake(events, groupId, options) {
     };
     for (const d of list) {
       for (const p of d.parts) put(`${p.feedId}|${p.batchId ?? ''}`, feeds[p.feedId]?.name ?? 'Unbekanntes Futter', p.dmKg / d.animals / list.length, () => nutrientsOf(p.feedId, p.batchId ?? undefined));
-      if (d.pastureDmKg > 0) put('@pasture', 'Weide', d.pastureDmKg / d.animals / list.length, () => undefined);
+      if (d.pastureDmKg > 0) { const w = pastureOn?.(d.date); put(`${PASTURE_ID}|${w?.id ?? ''}`, 'Weide', d.pastureDmKg / d.animals / list.length, () => w?.nutrients); }
     }
     return [...parts.values()];
   };

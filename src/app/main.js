@@ -69,8 +69,8 @@ import { renderSiloCheck, renderSiloResult, renderSiloDims } from './silo-view.j
 import { renderRangeDetail, renderSimResult } from './range-view.js';
 import { clockHintHtml, dismissClockHint, openClockChange, saveClockChange, setClockChange, stepClockDays } from './clock-actions.js';
 import { renderClockCard, renderClockSettings } from './clock-view.js';
-import { pickComponent, readLabelText, refreshComposition, setComponent, analysisFormInfo, currentNutrientsOf, entryListHtml, feedNutrientsInfo, feedsWithNutrients, feedTable, loadFeedTable, nutrientsOf, openAnalysis, openFeedNutrients, openNewAnalysis, removeFeedNutrients, saveAnalysis, saveFeedNutrients, setAnalysisSource, voidAnalysis } from './nutrient-actions.js';
-import { renderAnalysisForm, renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderNutrientRow, renderNutrients, renderTableHelp } from './nutrient-view.js';
+import { pickComponent, readLabelText, refreshComposition, setComponent, analysisFormInfo, currentNutrientsOf, entryListHtml, feedNutrientsInfo, feedOf, pastureOn, voidPastureEntry, feedsWithNutrients, feedTable, loadFeedTable, nutrientsOf, openAnalysis, openFeedNutrients, openNewAnalysis, removeFeedNutrients, saveAnalysis, saveFeedNutrients, setAnalysisSource, voidAnalysis } from './nutrient-actions.js';
+import { renderAnalysisForm, renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderPastureNutrients, renderNutrientRow, renderNutrients, renderTableHelp } from './nutrient-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
@@ -83,7 +83,7 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderRationNutrition } from './ration-nutrition.js';
-import { cowOf, milkContentEntries, milkFromIntake, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
+import { cowOf, PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -492,6 +492,7 @@ function handle(el) {
     case 'nutrient-feed': return openFeedNutrients(el.dataset.id ?? '', el.dataset.batch);
     case 'nutrient-own': return openNewAnalysis();
     case 'nutrient-own-edit': return openAnalysis(el.dataset.id ?? '');
+    case 'pasture-entry-void': return voidPastureEntry(el.dataset.id ?? '');
     case 'nutrient-own-save': return saveAnalysis();
     case 'nutrient-own-void': return voidAnalysis();
     case 'nutrient-source': return setAnalysisSource(el.dataset.value);
@@ -501,7 +502,7 @@ function handle(el) {
     case 'component-pick': return pickComponent(Number(el.dataset.index));
     case 'component-none': return setComponent(undefined);
     case 'nutrient-entry': if (state.view?.kind === 'nutrient-pick' && state.view.component) return setComponent(el.dataset.id);
-      return update(() => { const v = state.view; if (v?.kind === 'nutrient-pick') openView({ kind: 'nutrient-entry', id: v.id, entryId: el.dataset.id ?? '' }); });
+      return update(() => { const v = state.view; if (v?.kind === 'nutrient-pick') openView({ kind: 'nutrient-entry', id: v.id, entryId: el.dataset.id ?? '', ...(v.id === PASTURE_ID ? { draft: { date: todayLocal() } } : {}) }); });
     case 'nutrient-save': return saveFeedNutrients();
     case 'nutrient-remove': return removeFeedNutrients();
     case 'new-group': return update(() => openView({ kind: 'group', draft: {}, problems: [] }));
@@ -1008,7 +1009,7 @@ function intakeMilkHtml(rp) {
   const { stock, asOf } = stockNow();
   const groups = activeEntities(state.master.feedGroup).filter((g) => g.lactating && (!rp.groupId || g.id === rp.groupId));
   const list = derived('intakeMilk', `${rp.from}|${rp.to}|${rp.groupId}|${today}|${asOf}`, () => groups.map((g) => ({ groupId: g.id, name: g.name,
-    result: milkFromIntake(state.events, g.id, { from: rp.from, to: rp.to, today, asOf, stock, feeds: state.master.feed, groups: state.master.feedGroup, nutrientsOf }) })));
+    result: milkFromIntake(state.events, g.id, { from: rp.from, to: rp.to, today, asOf, stock, feeds: state.master.feed, groups: state.master.feedGroup, nutrientsOf, pastureOn }) })));
   return renderIntakeMilk(list, { wide: isWide() });
 }
 
@@ -1271,19 +1272,20 @@ function renderView() {
   }
   if (v?.kind === 'nutrients') {
     const usedIds = new Set(Object.keys(state.master.feed).filter((id) => rationsUsingFeed(state.master.ration, id, state.master.feedGroup).length));
+    if (activeEntities(state.master.feedGroup).some((g) => rationOfGroup(g.id)?.pasture?.length)) usedIds.add(PASTURE_ID);
     return renderNutrients({ table: feedTable(), master: state.master, usedIds, effectiveOf: currentNutrientsOf });
   }
   if (v?.kind === 'shared') return renderShared(v);
   if (v?.kind === 'report-feed') return renderReportFeed(v, reportFeeds(v.report));
-  if (v?.kind === 'nutrient-feed') return renderFeedNutrients(state.master.feed[v.id], feedNutrientsInfo(v));
+  if (v?.kind === 'nutrient-feed') return v.id === PASTURE_ID ? renderPastureNutrients(feedNutrientsInfo(v)) : renderFeedNutrients(feedOf(v.id), feedNutrientsInfo(v));
   if (v?.kind === 'nutrient-own') return renderAnalysisForm(v.draft, analysisFormInfo(v));
   if (v?.kind === 'nutrient-pick' || v?.kind === 'nutrient-entry') {
     const table = feedTable();
     if (table === undefined) return '<p class="muted">Lädt …</p>';
     const entry = v.kind === 'nutrient-entry' ? table?.entries.find((e) => e.id === v.entryId) : undefined;
-    if (entry) return renderEntryPreview(state.master.feed[v.id], entry);
+    if (entry) return renderEntryPreview(feedOf(v.id), entry, v.draft);
     const component = v.kind === 'nutrient-pick' ? v.component : undefined;
-    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || 'Neuer Bestandteil' : state.master.feed[v.id].name, v.q, entryListHtml(v), !!component) : renderTableHelp();
+    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || 'Neuer Bestandteil' : feedOf(v.id).name, v.q, entryListHtml(v), !!component) : renderTableHelp();
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {

@@ -1,9 +1,9 @@
 // Geteilte Dateien (Teilen-Menü am Handy) und PDF-Berichte: Art am Inhalt erkennen, passende Aktion vorschlagen, Berichte einem Futtermittel zuordnen.
 // Alles bleibt auf diesem Gerät; gespeichert wird erst, was der Nutzer danach bestätigt.
 
-import { activeEntities, backupSummary, feedsForSample, matchComponent, pdfKind, textKind } from '../core/index.js';
+import { activeEntities, backupSummary, feedsForSample, matchComponent, PASTURE_FEED, pdfKind, textKind } from '../core/index.js';
 import { openRobotText } from './milk-actions.js';
-import { feedTableReady, loadFeedTable } from './nutrient-actions.js';
+import { feedOf, feedTableReady, loadFeedTable } from './nutrient-actions.js';
 import { pdfRows, pdfText, readPdfItems } from './pdf.js';
 import { goBack, openView, replaceView, state, todayLocal, update } from './runtime.js';
 import { loadBackup } from './sync-actions.js';
@@ -112,7 +112,7 @@ const openReport = (report, name, replace) => update(() => (replace ? replaceVie
 /** Futtermittel zur Auswahl, passende zuerst: beim Laborbericht nach der Probenart, beim Lieferschein zugekauftes trockenes Futter @param {Report} report */
 export function reportFeeds(report) {
   const feeds = activeEntities(state.master.feed);
-  if (report.kind === 'lab') return feedsForSample(feeds, report.lab.sample);
+  if (report.kind === 'lab') return feedsForSample([...feeds, PASTURE_FEED], report.lab.sample);
   const bought = (/** @type {any} */ f) => !f.homeGrown && f.dmFraction >= 0.8;
   return { likely: feeds.filter(bought), other: feeds.filter((f) => !bought(f)) };
 }
@@ -138,14 +138,14 @@ function readMessage(report) {
 /** @param {Report} report */
 async function fillDraft(report) {
   const v = /** @type {any} */ (state.view);
-  const draft = await draftOf(report, state.master.feed[v.id]);
+  const draft = await draftOf(report, feedOf(v.id));
   update(() => { Object.assign(v.draft, draft, { note: v.draft.note || draft.note }); v.problems = []; state.message = readMessage(report); window.scrollTo(0, 0); });
 }
 
 /** Bericht gehört zu diesem Futtermittel: Formular ausgefüllt öffnen @param {string} feedId */
 export async function assignReport(feedId) {
   const v = /** @type {any} */ (state.view);
-  const feed = state.master.feed[feedId];
+  const feed = feedOf(feedId);
   if (v?.kind !== 'report-feed' || !feed) return;
   const draft = await draftOf(v.report, feed);
   update(() => {

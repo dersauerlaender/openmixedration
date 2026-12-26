@@ -41,10 +41,9 @@ function groupHtml({ groupId, result: r }, wide) {
   const tile = (/** @type {string} */ label, /** @type {string} */ value, /** @type {string} */ note = '') => `<div class="tile"><span class="label">${label}</span><strong>${value}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
   const milkName = r.delivered ? 'Abgeliefert' : 'Gemolken';
   const missing = n.unknown.map((u) => `${esc(u.name)} (${kg(u.dmKg)}\u00a0TM)`).join(', ');
-  const onlyPasture = n.unknown.every((u) => u.key === '@pasture');
   if (!m) return `<div class="tiles">${tile('Gefressen', kg(n.dmKg), 'TM je Tier und Tag')}${tile(milkName, kg(r.milked), 'je Kuh und Tag')}</div>
-      ${onlyPasture ? '<p class="message small">Keine Schätzung: Für die Weide gibt es noch keine Werte.</p>' : `<p class="message small">Keine Schätzung: Für ${missing} fehlen Nährstoffe. Geschätzt wird, wenn höchstens ${Math.round(MAX_UNKNOWN_SHARE * 100)} % der TM ohne Werte sind.</p>
-      <button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`}`;
+      <p class="message small">Keine Schätzung: Für ${missing} fehlen Nährstoffe. Geschätzt wird, wenn höchstens ${Math.round(MAX_UNKNOWN_SHARE * 100)} % der TM ohne Werte sind.</p>
+      <button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`;
   const diff = r.milked === undefined ? undefined : r.milked - m.kg;
   const notes = [
     missing ? `Ohne Werte: ${missing}.` : '',

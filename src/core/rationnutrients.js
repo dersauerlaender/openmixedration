@@ -3,7 +3,7 @@
 // Formeln: DLG-Merkblätter 503 und 504, DLG-Information 1/2025. Belege im Projektdokument und in docs/konzept.md.
 
 import { degradationOf, mixValues } from './feedmix.js';
-import { gfe2023Values } from './nutrients.js';
+import { gfe2023Values, PASTURE_ID } from './nutrients.js';
 import { groupAnimalsOn, animalTimelines, milkByDay } from './milk.js';
 import { ecmFactor, milkEnergyMj } from './milkcontents.js';
 import { voidedIds } from './stock.js';
@@ -161,7 +161,7 @@ export function rationHints(r) {
 }
 
 /**
- * Futter der Ration mit Nährstoffen. Kategorien und Lager als Mischung werden auf ihre Futtermittel aufgeteilt, die Weide zählt ohne Werte.
+ * Futter der Ration mit Nährstoffen. Kategorien und Lager als Mischung werden auf ihre Futtermittel aufgeteilt; die Weide hat die Kennung `PASTURE_ID`.
  * @param {NonNullable<ReturnType<typeof import('./rationoverview.js').rationOverview>>} overview
  * @param {Record<string, any>} feeds einschließlich der Lager als Mischung @param {(feedId:string) => Effective|undefined} nutrientsOf
  * @param {number} [pastureDmKg] Weideaufnahme je Tier und Tag
@@ -179,7 +179,7 @@ export function nutritionParts(overview, feeds, nutrientsOf, pastureDmKg = 0) {
     if (have) have.dmKg += dmKg; else out.set(feedId, { key: feedId, name: f?.name ?? 'Unbekanntes Futter', dmKg, nutrients: nutrientsOf(feedId) });
   };
   for (const r of [...overview.rows, ...overview.supplements]) for (const id of r.feedIds) add(id, r.dmKg / r.feedIds.length);
-  if (pastureDmKg > 0) out.set('@pasture', { key: '@pasture', name: 'Weide', dmKg: pastureDmKg });
+  if (pastureDmKg > 0) out.set(PASTURE_ID, { key: PASTURE_ID, name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf(PASTURE_ID) });
   return [...out.values()];
 }
 

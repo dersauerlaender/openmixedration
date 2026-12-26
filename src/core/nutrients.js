@@ -12,7 +12,8 @@ import { degradationOf, mixValues } from './feedmix.js';
  * @typedef {Object} FeedAnalysis Inhalt des Ereignisses `feed.analysed`; Werte immer je kg TM
  * @property {string} feedId
  * @property {string} [batchId] nur für diese Charge; ohne Angabe für das Futtermittel allgemein
- * @property {'lab'|'label'} source Laborbericht oder Lieferschein/Sackanhänger
+ * @property {'lab'|'label'|'table'} source Laborbericht, Lieferschein/Sackanhänger oder (nur Weide) Eintrag der Futterwerttabelle
+ * @property {FeedNutrients} [table] bei `table` der zugeordnete Eintrag
  * @property {string} date YYYY-MM-DD
  * @property {number} [dmFraction] TS-Gehalt laut Bericht; bei `label` der, mit dem umgerechnet wurde
  * @property {FeedValues} values
@@ -52,7 +53,8 @@ export function inputFromAnalysis(a) {
   /** @type {Partial<Record<FeedValueKey, number>>} */
   const out = {};
   // Rechenreste wie 17,500000000000004 abschneiden
-  for (const key of analysisKeys(a.source)) { const x = a.values[key]; if (x !== undefined) out[key] = Math.round((x / toDm(a.source, key, a.dmFraction)) * 1e6) / 1e6; }
+  const source = a.source === 'label' ? 'label' : 'lab';
+  for (const key of analysisKeys(source)) { const x = a.values[key]; if (x !== undefined) out[key] = Math.round((x / toDm(source, key, a.dmFraction)) * 1e6) / 1e6; }
   return out;
 }
 
@@ -177,4 +179,25 @@ export function batchLineage(batchId, batches) {
   const out = [];
   for (let id = /** @type {string|undefined} */ (batchId); id && !out.includes(id); id = batches[id]?.movedFrom) out.push(id);
   return out;
+}
+
+// ---------- Weide ----------
+
+/** Kennung der Weide in `feed.analysed`: kein Futtermittel im Lager, aber mit Nährstoffen wie jedes andere */
+export const PASTURE_ID = '@pasture';
+/** Weide als Futtermittel für die Nährstoffseiten; der TS-Gehalt dient nur den Vorschlägen */
+export const PASTURE_FEED = Object.freeze({ id: PASTURE_ID, name: 'Weide', dmFraction: 0.17, feedType: 'grass', homeGrown: true });
+
+/**
+ * Nährstoffe der Weide an einem Tag. Der Aufwuchs ändert sich im Lauf der Saison: Es gilt der letzte Eintrag bis zu dem Tag, davor der erste. Lücken in eigenen
+ * Laborwerten füllt der Tabelleneintrag, der an dem Tag gilt.
+ * @param {{id:string, analysis:FeedAnalysis}[]|undefined} entries Einträge der Weide, neueste zuerst @param {string} date
+ * @returns {{id:string, nutrients:ReturnType<typeof effectiveNutrients>}|undefined}
+ */
+export function pastureNutrientsOn(entries, date) {
+  const at = (/** @type {{id:string, analysis:FeedAnalysis}[]} */ list) => list.find((x) => x.analysis.date <= date) ?? list.at(-1);
+  const now = at(entries ?? []);
+  if (!now) return undefined;
+  const table = at((entries ?? []).filter((x) => x.analysis.source === 'table'))?.analysis.table;
+  return { id: now.id, nutrients: effectiveNutrients(table, now.analysis.source === 'table' ? undefined : [now]) };
 }

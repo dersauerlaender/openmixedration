@@ -208,7 +208,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 **Milch aus dem gefressenen Futter** (Auswertung, Karte „Milch aus dem Futter“, Stand 25.12.2026), je laktierender Gruppe und Tag, berechnet und nie gespeichert:
 
 - Gefressen = tatsächlich geladene Mengen je Charge (dieselben Buchungen wie beim IOFC) nach Anteil der Gruppe, minus erfasste Futterreste (anteilig auf alle Futtermittel der
-  Fütterung), plus Zufütterung (gemessen, sonst nach der Ration), geteilt durch die Tierzahl. Weide zählt zur Menge, hat aber noch keine Werte. Es gelten die Nährstoffe der gefütterten Charge.
+  Fütterung), plus Zufütterung (gemessen, sonst nach der Ration), geteilt durch die Tierzahl. Weide zählt mit ihrer geschätzten Aufnahme und den Nährstoffen, die an dem Tag gelten (unten). Es gelten die Nährstoffe der gefütterten Charge.
 - Verteilung auf Tage nach Fresszeit, beim IOFC genauso (`eatenPeriods`): Kommt neues Futter, bevor das alte aufgebraucht ist (36 h auf Vorrat), wird zuerst das alte gefressen. Kommt es vor der Hälfte der Zeit, liegt
   es zusätzlich vor. Sind bei der nächsten Fütterung Reste angegeben, ist das alte bis dahin gefressen.
 - Es zählen vergangene, durchgehend gefütterte Tage, nach denen die Gruppe wieder gefüttert wurde, weil erst dann die Reste feststehen. Schätzung und gemolkene Milch werden über dieselben
@@ -218,7 +218,11 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   letzten bis zu 7 Tage. Gefressene TM bleibt je Tier der Gruppe. Ohne Kuhzahl gelten alle Tiere als gemolken.
 - Die Karte erscheint nur, wenn für gefressenes Futter Nährstoffe hinterlegt sind. In der Ration steht dazu die zuletzt gefressene TM je Tier (Mittel der letzten bis zu 7 vollständigen Tage).
 
-Noch offen: Werte für die Weide, Mengen vorschlagen.
+**Nährstoffe der Weide** (Stand 26.12.2026): wie bei Futtermitteln aus der Futterwerttabelle oder eigene Laborwerte, aber datiert, weil sich der Aufwuchs in der Saison ändert (Ereignis
+`feed.analysed` mit Kennung `@pasture`, für Tabelleneinträge `source: 'table'`). Es gilt der letzte Eintrag bis zu dem Tag, vor dem ersten der erste. Lücken in Laborwerten füllt der
+Tabelleneintrag, der an dem Tag gilt. Ohne Eintrag zählt die Weide als Futter ohne Werte.
+
+Noch offen: Mengen vorschlagen.
 
 ## Fütterungsablauf
 

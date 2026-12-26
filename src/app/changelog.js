@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.136.0', date: '2026-12-26', items: [
+    'Nährstoffe für die Weide: unter Stammdaten → Nährstoffe → Weide einen Eintrag der DLG-Tabelle wählen (z. B. „Weide, Frühjahr, jung“) oder eigene Werte eintragen. Damit gibt es auch in der Weidezeit eine Milchschätzung.',
+    'Jeder Eintrag gilt ab seinem Datum. So passt du die Weide im Lauf der Saison an, frühere Tage behalten ihre Werte.',
+  ] },
   { version: '0.135.0', date: '2026-12-26', items: [
     'IOFC: umschaltbar zwischen Milch und ECM (energiekorrigierte Milch, 4 % Fett und 3,4 % Eiweiß). So lassen sich Zeiträume und Betriebe besser vergleichen. Die App merkt sich die Wahl.',
     'Freie Analyse: neue Kurven für gemolkene Milch, geschätzte Milch aus dem Futter, ECM sowie Fett und Eiweiß der Milch, gesammelt unter „Milch und Marge“.',

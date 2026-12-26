@@ -233,7 +233,7 @@ function weatherValue(key, day) {
  * Werte für die freie Analyse.
  * @param {import('./events.js').OmrEvent[]} events
  * @param {{from:string, to:string, groupId?:string, granularity:'day'|'feeding', series:SeriesSpec[], feeds:Record<string, any>, storages:Record<string, any>, asOf?:string, groups?:Record<string, any>, today?:string,
- *   intake?:{stock:any, asOf:string, nutrientsOf:Parameters<typeof milkFromIntake>[2]['nutrientsOf']}}} options
+ *   intake?:{stock:any, asOf:string, nutrientsOf:Parameters<typeof milkFromIntake>[2]['nutrientsOf'], pastureOn?:Parameters<typeof milkFromIntake>[2]['pastureOn']}}} options
  *   asOf: „jetzt“ für die Futterkosten (aktueller Chargenpreis); ohne Angabe Ende des Zeitraums;
  *   groups (Stammdaten-Gruppen) und today für Milch und IOFC (nur je Tag); intake: Lagerrechnung und Nährstoffe für gemolkene und geschätzte Milch
  */

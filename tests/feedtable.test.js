@@ -155,9 +155,10 @@ test('Ansichten: Namen maskiert, fehlende Werte als „–“, Anleitung ohne Ta
   assert.ok(!html.includes('<i>') && html.includes('9,9 MJ'));
   assert.match(html, /Selen<\/td><td class="num">–</);
   const master = { feed: { f: { id: 'f', name: 'Gras' }, g: { id: 'g', name: 'Mais', nutrients: nutrientsFromEntry(e) } } };
-  const effectiveOf = (/** @type {string} */ id) => effectiveNutrients(/** @type {any} */ (master.feed)[id].nutrients, []);
+  const effectiveOf = (/** @type {string} */ id) => effectiveNutrients(/** @type {any} */ (master.feed)[id]?.nutrients, []);
   const empty = renderNutrients({ table: null, master, usedIds: new Set(['f']), effectiveOf });
   assert.match(empty, /ZIP auswählen/);
   assert.ok(empty.indexOf('In Rationen') < empty.indexOf('Weitere'));
+  assert.match(empty, /data-id="@pasture"><span>Weide<br><span class="muted small">noch keine Werte/, 'die Weide steht bei den Futtermitteln');
   assert.match(renderNutrients({ table: { readAt: '2026-12-25T10:00:00Z', entries: [e] }, master, usedIds: new Set(), effectiveOf }), /1 Einträge, eingelesen am 25\.12\.26/);
 });

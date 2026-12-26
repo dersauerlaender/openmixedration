@@ -6,7 +6,7 @@ import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { renderAnalysis } from './analysis-view.js';
 import { isWide } from './wide.js';
-import { feedsWithNutrients, nutrientsOf } from './nutrient-actions.js';
+import { feedsWithNutrients, nutrientsOf, pastureOn } from './nutrient-actions.js';
 import { state, stockNow, todayLocal, allFeeds, update, reloadEvents, now, derived } from './runtime.js';
 
 /** Analyse-Tab zeichnen */
@@ -24,7 +24,7 @@ export function renderAnalysisTab() {
   // Antippen eines Punkts zeichnet neu: dann nicht noch einmal rechnen. Neu gerechnet wird höchstens einmal je Minute
   const at = now();
   const result = problems.length ? null : derived('analysis', JSON.stringify([a.from, a.to, a.groupId, a.granularity, a.series, at.slice(0, 16)]),
-    () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal(), intake: { ...stockNow(), nutrientsOf } }));
+    () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal(), intake: { ...stockNow(), nutrientsOf, pastureOn } }));
   lastResult = result;
   // Wetter nur anbieten, wenn Tageswerte da sind
   const hasWeather = derived('weatherDays', '', () => weatherDays(state.events)).size > 0;
