@@ -1575,3 +1575,30 @@ test('Klicktest: Einrichtungs-Assistent – Tiere, Technik, Futter, Rationen; mi
   assert.equal(count('masterdata.changed', 'setting'), 3, 'Einrichtung, Waagenstufe und Futter an der Station');
   assert.deepEqual(stored.filter((/** @type {any} */ e) => e[0] === 'dm.measured').map((/** @type {any} */ e) => e[2]), ['Grundwert', 'Grundwert']);
 }));
+
+test('Klicktest: Nach Eingabe und Tipp auf einen Knopf bleiben angetippte Felder aktiv, auch von Feld zu Feld', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
+  await press('[data-action=setup-start]');
+  await press('[data-key=lactating]');
+  await typeText('60');
+  await press('[data-action=setup-next]');
+  for (const f of ['station', 'pasture']) await press(`[data-field=${f}][data-value=false]`);
+  await press('[data-action=setup-next]');
+  for (const k of ['grassSilage1', 'maizeSilage', 'hay']) await press(`[data-key=${k}]`);
+  const field = (/** @type {number} */ i) => `[data-bind="feeds.${i}.dmFraction"]`;
+  const active = () => page.evaluate('document.activeElement.dataset?.bind');
+  const enter = async (/** @type {number} */ i, /** @type {string} */ value) => {
+    await press(field(i));
+    assert.equal(await active(), `feeds.${i}.dmFraction`, 'Feld bleibt aktiv');
+    await page.evaluate('document.activeElement.select()');
+    await typeText(value);
+  };
+  // Von Feld zu Feld: Die geänderte Zeile wird neu gezeichnet, das angetippte Feld bleibt aktiv
+  await enter(0, '33');
+  await enter(1, '31');
+  // Eingabe, dann gleich ein Knopf: danach verhalten sich die Felder wie vorher
+  await press('[data-key=straw]');
+  await enter(2, '85');
+  await enter(3, '87');
+  await press('[data-key=mineral]');
+  assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-bind$=\".dmFraction\"]')].map((e) => e.value).sort()"), ['31', '33', '85', '87', '95']);
+}));

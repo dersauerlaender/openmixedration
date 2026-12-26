@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.151.2', date: '2026-12-26', items: [
+    'Behoben: Nach einer Eingabe und einem Tipp auf einen Knopf verloren angetippte Felder sofort wieder die Eingabemarke. Auch der Wechsel von Feld zu Feld klappt jetzt mit einem Tipp.',
+  ] },
   { version: '0.151.1', date: '2026-12-26', items: [
     'Vorbereitung für die Mischfutter-Empfehlung: Die App kann im Hintergrund schon ein passendes Rezept berechnen. Zu sehen ist davon noch nichts, die Eingabe folgt.',
   ] },

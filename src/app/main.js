@@ -730,18 +730,25 @@ function setPath(obj, path, value) {
   target[keys.at(-1) ?? ''] = value;
 }
 
-// Tippt man nach einer Eingabe gleich auf einen Knopf, meldet das Feld seine Änderung mitten im Antippen. Würde die Seite
-// dann schon neu gezeichnet, wäre der Knopf ein anderer und der Tipp ginge ins Leere: erst nach dem Tipp zeichnen.
-let pressingButton = false;
+// Tippt man nach einer Eingabe gleich auf einen Knopf oder in ein anderes Feld, meldet das erste Feld seine Änderung mitten im Antippen.
+// Würde die Seite dann schon neu gezeichnet, wäre das Angetippte ein anderes und der Tipp ginge ins Leere: erst nach dem Tipp zeichnen.
+let pressing = false;
 let redrawPending = false;
-document.addEventListener('mousedown', (ev) => { pressingButton = !!(/** @type {HTMLElement} */ (ev.target).closest?.('button')); }, true);
+/** Neu zeichnen und das Feld aktiv lassen, in dem man gerade steht */
+function redrawKeepingFocus() {
+  redrawPending = false;
+  const bind = /** @type {HTMLElement|null} */ (document.activeElement)?.dataset.bind;
+  update(() => {});
+  if (bind) /** @type {HTMLElement|null} */ (document.querySelector(`[data-bind="${CSS.escape(bind)}"]`))?.focus({ preventScroll: true });
+}
+document.addEventListener('mousedown', () => { pressing = true; }, true);
 document.addEventListener('mouseup', () => setTimeout(() => {
-  pressingButton = false;
-  if (redrawPending) update(() => {});
+  pressing = false;
+  if (redrawPending) redrawKeepingFocus();
 }, 0), true);
-/** Nach einer Änderung in einem Feld neu zeichnen, während eines Tipps auf einen Knopf erst danach */
+/** Nach einer Änderung in einem Feld neu zeichnen, während eines Tipps erst danach */
 function redrawAfterInput() {
-  if (pressingButton) redrawPending = true; else update(() => {});
+  if (pressing) redrawPending = true; else update(() => {});
 }
 
 // Eingaben im Rations-Editor direkt in den Entwurf schreiben, ohne neu zu zeichnen (Tastatur bleibt offen)

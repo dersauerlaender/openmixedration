@@ -1,5 +1,5 @@
 {
- "version": "0.151.1",
+ "version": "0.151.2",
  "assets": [
   "./",
   "index.html",
@@ -181,7 +181,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "2408c634853d04bf",
-  "src/app/main.js": "5761849b04def92e",
+  "src/app/main.js": "d1cdb390a96ea7ad",
   "src/app/format.js": "e4e3816a35b20297",
   "src/app/demo-data.js": "0c9be83b132eaf7e",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -199,7 +199,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "31f111cee95baf9e",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "fc5082e4020972ab",
+  "src/app/version.js": "496d07bce7754ea9",
   "src/app/shell.js": "57cd63abca77485b",
   "src/core/stock.js": "2b33a7b3bb3dfead",
   "src/app/stock-view.js": "e26a64c463ab8b42",
@@ -256,7 +256,7 @@
   "src/app/analysis-view.js": "8cb9ba160b3268a6",
   "src/app/analysis-actions.js": "5ee04279a88fa4b0",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "53133ac7c2cdf7d6",
+  "src/app/changelog.js": "67d66c86dc2f2a9d",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "c6ca31e0ba04782a",
   "src/core/thresholds.js": "10dde05e6392c4d3",
