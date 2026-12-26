@@ -89,7 +89,7 @@ Die Bewertung zeigt je Thema eine Zeile mit dem Ergebnis, Antippen öffnet die E
 
 **Kennzahlen beim Gestalten** (nur am PC, Stand 25.12.2026): Neben der Maske stehen je Tier und Tag kg TM und FM, Anteil an der TM, TS der
 Mischung und Futterkosten, Zufütterung der Hauptgruppe getrennt, darunter die Zielgewichte. Sie gelten für die Hauptgruppe, ohne
-Restfutter-Zuschlag und mit der Kürzung durch die Weide. Nach einer Änderung steht der bisherige Wert daneben: bei einer bestehenden
+Restfutter-Zuschlag und mit der Kürzung durch die Weide. Bei der Zufütterung zählt wie im Vergleich die gemessene Menge, solange sie der gültigen Ration entspricht (Stand 26.12.2026). Nach einer Änderung steht der bisherige Wert daneben: bei einer bestehenden
 Ration der gespeicherte, bei einer neuen der heute gültigen Ration der Gruppe. Preis: Charge, von der als Nächstes abgebucht wird, sonst
 die zuletzt eingelagerte mit Preis; „Entnahme zusammen“ nach TM-Anteilen, freie Kategorie im Mittel ihrer Futtermittel. Fehlt ein Preis,
 weist die App darauf hin.

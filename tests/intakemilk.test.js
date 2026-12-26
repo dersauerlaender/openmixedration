@@ -197,6 +197,11 @@ test('Ration: Ist-Verbrauch der Zufütterung geht vor, bis die Menge in der Rati
   const overview = { supplements: [{ feedId: 'robo', dmKg: 3.2 }] };
   const same = withMeasuredSupplements(overview, ration(4, { id: undefined }), ration(4), m, feeds);
   near(same.overview.supplements[0].dmKg, 4.8 * 0.8);
+  // Auch FM und Summen folgen der gemessenen Menge
+  const full = withMeasuredSupplements({ supplements: [{ feedId: 'robo', dmKg: 3.2, fmKg: 4, eur: 1 }, { feedId: 'gras', dmKg: 1, fmKg: 2.5, eur: null }], supplementDmKg: 4.2, supplementEur: 1 }, ration(4, { id: undefined }), ration(4), m, feeds).overview;
+  near(full.supplements[0].fmKg, 4.8);
+  near(full.supplementDmKg, 4.84);
+  near(full.supplementEur, 1.2);
   assert.equal(same.used.length, 1);
   assert.equal(overview.supplements[0].dmKg, 3.2, 'Vorlage bleibt unverändert');
   const edited = withMeasuredSupplements(overview, ration(6), ration(4), m, feeds);

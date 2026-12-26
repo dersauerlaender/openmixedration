@@ -75,7 +75,7 @@ import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
-import { clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, planningPrices, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -1028,10 +1028,10 @@ app.addEventListener('change', (ev) => {
 /** Kennzahlen neben dem Formular: der Entwurf im Vergleich zur gespeicherten Ration, bei einer neuen zur jetzt gültigen der Gruppe @param {any} v */
 function rationOverviewHtml(v) {
   const master = masterForRations();
-  const prices = derived('planningPrices', stockNow().asOf, () => planningPrices(currentStock(), master.feed));
   const saved = v.id ? state.master.ration[v.id] : rationOfGroup(v.draft.groupId);
-  const before = saved && !isBaleRation(saved) ? rationOverview(saved, master.feed, prices) : null;
-  return renderRationOverview(rationOverview(v.draft, master.feed, prices), before, master, saved?.name);
+  // Zufütterung wie bei Vergleich und Nährstoffen: gemessen statt geplant, solange sie nicht geändert ist
+  const now = rationParts(v.draft);
+  return renderRationOverview(now?.overview ?? null, (saved && rationParts(saved)?.overview) ?? null, master, saved?.name, now?.used.map((m) => ({ ...m, name: master.feed[m.feedId]?.name ?? '' })));
 }
 
 /** Milch aus dem gefressenen Futter im Zeitraum der Auswertung, je laktierender Gruppe @param {any} rp */

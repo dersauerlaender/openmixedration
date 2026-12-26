@@ -154,7 +154,7 @@ export function measuredSupplements(events, ration, groupId, { today, asOf, feed
 
 /**
  * Rationsübersicht mit der gemessenen statt der geplanten Zufütterung. Weicht der Entwurf bei einem Futtermittel von der gültigen Ration ab, gilt die Eingabe.
- * @template {{supplements:{feedId?:string, dmKg:number, eur?:number|null}[]}} T
+ * @template {{supplements:{feedId?:string, dmKg:number, fmKg?:number, eur?:number|null}[], supplementDmKg?:number, supplementEur?:number}} T
  * @param {T} overview des Entwurfs @param {any} draft @param {any} active jetzt gültige Ration @param {MeasuredSupplement[]} measured @param {Record<string, any>} feeds
  * @returns {{overview:T, used:MeasuredSupplement[]}}
  */
@@ -163,7 +163,9 @@ export function withMeasuredSupplements(overview, draft, active, measured, feeds
   const used = measured.filter((m) => of(draft, m.feedId) > 0 && Math.abs(of(draft, m.feedId) - of(active, m.feedId)) < 1e-6);
   if (!used.length) return { overview, used };
   const factor = new Map(used.map((m) => [m.feedId, m.fmKg / m.plannedFmKg]));
-  return { overview: { ...overview, supplements: overview.supplements.map((s) => { const f = factor.get(s.feedId ?? '') ?? 1; return { ...s, dmKg: s.dmKg * f, ...(typeof s.eur === 'number' ? { eur: s.eur * f } : {}) }; }) }, used };
+  const supplements = overview.supplements.map((s) => { const f = factor.get(s.feedId ?? '') ?? 1; return { ...s, dmKg: s.dmKg * f, ...(typeof s.fmKg === 'number' ? { fmKg: s.fmKg * f } : {}), ...(typeof s.eur === 'number' ? { eur: s.eur * f } : {}) }; });
+  const sum = (/** @type {'dmKg'|'eur'} */ k) => supplements.reduce((t, s) => t + (s[k] ?? 0), 0);
+  return { overview: { ...overview, supplements, ...('supplementDmKg' in overview ? { supplementDmKg: sum('dmKg'), supplementEur: sum('eur') } : {}) }, used };
 }
 
 /**

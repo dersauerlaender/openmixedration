@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.2', date: '2026-12-26', items: [
+    'Ration am PC: Die Kennzahlen rechts rechnen beim Kraftfutter jetzt mit der zuletzt gefressenen Menge, wie der Vergleich darunter. Vorher standen dort zwei verschiedene Kostenänderungen.',
+  ] },
   { version: '0.149.1', date: '2026-12-26', items: [
     'Ration am Handy: Nach dem Übernehmen eines Vorschlags siehst du gleich die neuen Mengen im Bereich Futter.',
   ] },

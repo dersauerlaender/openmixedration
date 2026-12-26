@@ -20,14 +20,18 @@ const same = (a, b) => [[a.rows, b.rows], [a.supplements, b.supplements]].every(
 /**
  * @param {Overview|null} o @param {Overview|null} saved bisherige Ration, null = keine
  * @param {import('../core/masterdata.js').MasterData} master @param {string} [beforeName]
+ * @param {{name:string, fmKg:number, plannedFmKg:number}[]} [measured] Zufütterung mit der zuletzt gefressenen statt der geplanten Menge
  */
-export function renderRationOverview(o, saved, master, beforeName) {
+export function renderRationOverview(o, saved, master, beforeName, measured = []) {
   if (!o) return '<p class="muted">Sobald ein Futtermittel mit Menge eingetragen ist, stehen hier die Werte je Tier und Tag.</p>';
   const before = saved && !same(o, saved) ? saved : null;
   const name = (/** @type {any} */ x) => (x.feedId ? master.feed[x.feedId]?.name : `${master.feedCategory[x.categoryId]?.name ?? 'Kategorie'} (frei)`) ?? '?';
   /** TM je Futtermittel in der bisherigen Ration @type {Map<string, number>} */
   const old = new Map();
   for (const x of before?.rows ?? []) old.set(x.key, (old.get(x.key) ?? 0) + x.dmKg);
+  /** @type {Map<string, number>} */
+  const oldExtra = new Map();
+  for (const x of before?.supplements ?? []) oldExtra.set(x.key, (oldExtra.get(x.key) ?? 0) + x.dmKg);
   const total = o.dmKg + o.supplementDmKg;
   const eur = o.eur + o.supplementEur;
   // Ein Vergleich in € nur, wenn auf beiden Seiten alle Preise da sind
@@ -43,7 +47,7 @@ export function renderRationOverview(o, saved, master, beforeName) {
   const gone = (before?.rows ?? []).filter((x, i, all) => !seen.has(x.key) && all.findIndex((y) => y.key === x.key) === i)
     .map((x) => `<tr class="muted"><td>${esc(name(x))}<br><span class="small">nicht mehr dabei</span></td><td class="num">0</td><td class="num">${kg(/** @type {number} */ (old.get(x.key)))}</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>`);
   const cols = before ? 6 : 5;
-  const supplements = o.supplements.length ? `<tr class="gap"><td colspan="${cols}" class="muted small">Zufütterung</td></tr>${o.supplements.map((x) => `<tr><td>${esc(name(x))}</td>${cells(x, '')}</tr>`).join('')}` : '';
+  const supplements = o.supplements.length ? `<tr class="gap"><td colspan="${cols}" class="muted small">Zufütterung</td></tr>${o.supplements.map((x) => `<tr><td>${esc(name(x))}</td>${cells(x, oldExtra.has(x.key) ? kg(/** @type {number} */ (oldExtra.get(x.key))) : '–')}</tr>`).join('')}` : '';
   return `<div class="tiles">
       ${tile(o.supplementDmKg > 0 ? 'TM je Tier mit Zufütterung' : 'TM je Tier und Tag', `${n(total, 1)} kg`, change(total, before ? before.dmKg + before.supplementDmKg : undefined, 1, ' kg'))}
       ${tile('Futterkosten je Tier', eur > 0 ? formatEuro(eur) : '–', comparable ? change(eur, before ? before.eur + before.supplementEur : undefined, 2, ' €') : '')}
@@ -57,6 +61,7 @@ export function renderRationOverview(o, saved, master, beforeName) {
     ${o.open ? `<p class="muted small">${o.open === 1 ? 'Eine Position ist' : `${o.open} Positionen sind`} noch unvollständig und nicht mitgerechnet.</p>` : ''}
     ${o.unpriced ? `<p class="message small">Für ${o.unpriced === 1 ? 'ein Futtermittel' : `${o.unpriced} Futtermittel`} fehlt der Preis, die Kosten sind deshalb zu niedrig.</p>` : ''}
     ${o.pasture && !o.pasture.failed ? '<p class="muted small">Mischung schon um die Weide gekürzt.</p>' : ''}
+    ${measured.filter((m) => Math.abs(m.fmKg - m.plannedFmKg) >= 0.05).map((m) => `<p class="muted small">${esc(m.name)}: zuletzt gefressen ${n(m.fmKg, 1)}\u00a0kg FM, in der Ration stehen ${n(m.plannedFmKg, 1)}\u00a0kg.</p>`).join('')}
     ${before && beforeName ? `<p class="muted small">Bisher: gespeicherte Ration „${esc(beforeName)}“.</p>` : ''}
     <p class="muted small help-text">Für die Hauptgruppe, ohne Restfutter-Zuschlag. Preis: von der Charge, die als Nächstes gefüttert wird, sonst von der letzten mit Preis. Weide zählt nicht mit.</p>`;
 }
