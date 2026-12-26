@@ -37,7 +37,7 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.ro
 export const amountText = (x) => num(x);
 
 /** @param {string[]} problems */
-const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
+export const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
 
 // ---------- Liste ----------
 
@@ -81,7 +81,7 @@ export function renderRationList(master, today, dmPerAnimal) {
  * Mitgefütterte Gruppen: Menge der Mischung in kg FM je Tag für die Gruppe; gespeichert wird kg TM je Tier.
  * @param {Ration} draft @param {{id:string, name:string, animalCount:number}[]} groups @param {MasterData} master
  */
-function renderCoGroupFields(draft, groups, master) {
+export function renderCoGroupFields(draft, groups, master) {
   const co = rationCoGroups(draft);
   const rows = groups.filter((g) => g.id !== draft.groupId).map((g) => {
     const c = /** @type {any} */ (co.find((x) => x.groupId === g.id));
@@ -154,17 +154,18 @@ export function rationDurationFields(draft) {
 /**
  * Positionen mit Menge und Bezug, darüber die Tierzahl, auf die sich Mengen „Gruppe“ beziehen.
  * @param {Ration} draft @param {MasterData} master @param {number} [entryAnimals] beim Bearbeiten eingegebene Tierzahl
+ * @param {(item:any, i:number, full:string) => string} [wrap] Kurzform einer Position am Handy
  */
-export function rationItemFields(draft, master, entryAnimals) {
+export function rationItemFields(draft, master, entryAnimals, wrap = (_item, _i, full) => full) {
   const feeds = activeEntities(master.feed, { includeArchived: true }).filter((f) => !f.archived || draft.items.some((i) => i.kind === 'feed' && i.feedId === f.id));
   const animals = entryAnimals ?? entryAnimalCount(draft, master.feedGroup[draft.groupId]?.animalCount);
   const items = draft.items.map((item, i) => {
-    if (item.kind === 'category') return renderCategoryItem(item, i, master, animals);
+    if (item.kind === 'category') return wrap(item, i, renderCategoryItem(item, i, master, animals));
     if (item.kind !== 'feed') {
       return `<div class="item-row static"><span>Ration als Baustein</span><span class="muted small">Bearbeitung folgt</span></div>`;
     }
     const refNote = item.amount.per === 'group' && item.amount.referenceAnimalCount !== animals ? `<span class="muted small ref">bezogen auf ${item.amount.referenceAnimalCount ?? '?'} Tiere</span>` : '';
-    return `<div class="item-row">
+    return wrap(item, i, `<div class="item-row">
         <select data-bind="items.${i}.feedId" data-rerender aria-label="Futtermittel">
           <option value="">Futtermittel wählen …</option>
           <optgroup label="Futtermittel">${feeds.filter((f) => !f.storageId && !f.restGroupId).map((f) => `<option value="${esc(f.id)}" ${f.id === item.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</optgroup>
@@ -177,7 +178,7 @@ export function rationItemFields(draft, master, entryAnimals) {
           ${AMOUNT_UNITS.map((u) => `<option value="${u.key}" ${u.key === unitKey(item.amount) ? 'selected' : ''}>${u.label}</option>`).join('')}
         </select>
         ${refNote}
-      </div>`;
+      </div>`);
   });
   return `      <label class="entry-animals"><span>Tierzahl zum Umrechnen<small>Die Menge je Tier bleibt gleich.</small></span>
         <input data-entry-animals type="text" inputmode="numeric" value="${num(animals)}"></label>
@@ -187,8 +188,8 @@ export function rationItemFields(draft, master, entryAnimals) {
         : '<p class="muted small">Lege zuerst unter Stammdaten Futtermittel an.</p>'}`;
 }
 
-/** Beladereihenfolge mit Anweisungen und Zeiten @param {Ration} draft @param {MasterData} master */
-export function rationSequenceFields(draft, master) {
+/** Beladereihenfolge mit Anweisungen und Zeiten @param {Ration} draft @param {MasterData} master @param {(step:any, i:number, full:string, name:string) => string} [wrap] Kurzform eines Schritts am Handy */
+export function rationSequenceFields(draft, master, wrap = (_step, _i, full) => full) {
   const loadCount = new Map();
   for (const s of draft.sequence.steps) if (s.kind === 'load') loadCount.set(s.itemId, (loadCount.get(s.itemId) ?? 0) + 1);
   const itemLabel = (itemId) => {
@@ -233,7 +234,7 @@ export function rationSequenceFields(draft, master) {
         <input data-bind="sequence.steps.${i}.targetSeconds" data-type="minutes" type="text" inputmode="decimal" value="${num(step.targetSeconds === undefined ? undefined : step.targetSeconds / 60)}" placeholder="Min." aria-label="Dauer in Minuten" class="short"><span>Min.</span></div>`;
     }
     const kind = step.kind === 'load' ? '' : step.kind === 'instruction' ? 'Anweisung' : 'Zeit';
-    return `<li class="seq-step"><div class="seq-head"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${tools}</div>${body}</li>`;
+    return wrap(step, i, `<li class="seq-step"><div class="seq-head"><span class="seq-no">${i + 1}${kind ? ` · ${kind}` : ''}</span>${tools}</div>${body}</li>`, step.kind === 'load' ? itemLabel(step.itemId) : '');
   });
   return `      <ol class="sequence">${steps.join('')}</ol>
       <div class="row">
@@ -250,31 +251,12 @@ export function rationMoreFields(draft, master, batches) {
   return rationMore(draft, `${co}${renderExclusions(draft, batches)}`);
 }
 
-/** Bereiche der Maske am Handy */
-export const RATION_TABS = /** @type {const} */ ({ feed: 'Futter', load: 'Beladen', rating: 'Bewertung', base: 'Angaben' });
-/** @typedef {keyof typeof RATION_TABS} RationTab */
-
-/** In welchem Bereich steht das Feld zu einer Meldung? @param {{section:string, text:string}} problem @returns {RationTab} */
-export const tabOfProblem = ({ section, text }) => (section === 'items' ? 'feed' : section === 'sequence' || section === 'duration' ? 'load'
-  : section === 'extras' && /^(Zufütterung|Weide)/.test(text) ? 'feed' : 'base');
-
-/**
- * Kennzahlen über den Bereichen; bleiben beim Blättern stehen
- * @param {{dmKg:number, milkKg?:number, eur:number|null, iofcEur:number|null, lactating:boolean}|null} f je Tier und Tag, Milch je gemolkener Kuh; null = noch keine Mengen
- */
-export function renderRationFigures(f) {
-  if (!f) return '<p class="muted small">Kennzahlen stehen hier, sobald Mengen eingetragen sind.</p>';
-  const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
-  const cell = (/** @type {string} */ label, /** @type {number|null|undefined} */ x, /** @type {number} */ d, /** @type {string} */ unit) => `<span><strong>${typeof x === 'number' ? `${n(x, d)}\u00a0${unit}` : '–'}</strong><small>${label}</small></span>`;
-  return `${cell('TM je Tier', f.dmKg, 1, 'kg')}${f.lactating ? cell('Milch je Kuh', f.milkKg, 1, 'kg') : ''}${cell('Futterkosten', f.eur, 2, '€')}${f.lactating ? cell('IOFC je Tier', f.iofcEur, 2, '€') : ''}`;
-}
-
 /** Erlaubte Ballen @param {Ration} draft @param {MasterData} master */
 export const rationBaleFields = (draft, master) => renderBaleFeeds(/** @type {any} */ (draft).baleFeeds ?? [], master);
 
 /**
  * @param {Ration} draft
- * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number, overviewHtml?:string, tab?:RationTab, figuresHtml?:string}} info tab: am Handy nur dieser Bereich, sonst alles untereinander; overviewHtml: Kennzahlen für die Spalte daneben (nur am PC), `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
+ * @param {{isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number, overviewHtml?:string}} info overviewHtml: Kennzahlen für die Spalte daneben (nur am PC), `sourceHtml`: beim Anlegen „Beginnen mit“ und der Weg zur Eingabehilfe
  */
 export function renderRationForm(draft, info) {
   const { master } = info;
@@ -324,7 +306,6 @@ ${rationSequenceFields(draft, master)}
       <p class="muted small">mit Restfutter-Zuschlag, für die eingestellten Stunden${/** @type {any} */ (draft).transitionDays > 0 && info.transitionFrom ? ', nach dem Übergang' : ''}</p>
       <div id="ration-preview">${renderRationPreview(draft, master)}</div>
 `;
-  if (info.tab) return renderRationTabs(draft, /** @type {any} */ (info), targets);
   // PC: Eingaben links, Kennzahlen und Zielgewichte daneben; sie bleiben beim Blättern stehen
   const wide = info.overviewHtml !== undefined;
   return `
@@ -354,47 +335,8 @@ ${wide ? '' : targets}${wide || info.nutritionHtml === undefined ? '' : `<div id
     </section>`;
 }
 
-/**
- * Maske am Handy: Kennzahlen und Bereiche oben fest, darunter der gewählte Bereich
- * @param {Ration} draft @param {{tab:RationTab, isNew:boolean, problems:string[], master:MasterData, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number, transitionFrom?:string, nutritionHtml?:string, figuresHtml?:string}} info @param {string} targets
- */
-function renderRationTabs(draft, info, targets) {
-  const { master, tab } = info;
-  const co = renderCoGroupFields(draft, activeEntities(master.feedGroup), master);
-  /** @type {Record<RationTab, () => string>} */
-  const body = {
-    feed: () => `<h2>Futtermittel</h2>
-${rationItemFields(draft, master, info.entryAnimals)}
-      ${renderRationExtras(draft, master)}`,
-    load: () => `<h2>Beladereihenfolge</h2>
-${rationSequenceFields(draft, master)}
-${targets}
-      <h3>Dauer und Futterreste</h3>
-      <div class="form">
-${rationDurationFields(draft)}
-      </div>
-      ${renderExclusions(draft, info.batches ?? [])}`,
-    rating: () => `<div id="ration-nutrition">${info.nutritionHtml || '<p class="muted">Trage zuerst im Bereich „Futter“ Mengen ein.</p>'}</div>`,
-    base: () => `<h2>${info.isNew ? 'Neue Ration' : 'Angaben'}</h2>
-      ${info.status ? `<p class="muted">${esc(info.status)}</p>` : ''}
-      ${rationModeSwitch(draft)}${info.sourceHtml ?? ''}
-      <div class="form">
-${rationBaseFields(draft, master, info.transitionFrom)}
-      ${activeEntities(master.feedGroup).length > 1 ? co : ''}
-      </div>
-      ${info.isNew ? '' : rationPageActions(draft)}`,
-  };
-  return `<div class="ration-head"><div id="ration-figures" class="ration-figures">${info.figuresHtml ?? ''}</div>
-      <div class="tabs" role="tablist">${Object.entries(RATION_TABS).map(([key, name]) => `<button role="tab" data-action="ration-tab" data-value="${key}" class="${key === tab ? 'on' : ''}" aria-selected="${key === tab}">${name}</button>`).join('')}</div></div>
-    <section class="card ration-form">
-      ${problemList(info.problems)}
-      ${body[tab]()}
-      ${actionBar({ ok: 'Speichern', okAction: 'save-ration', cancel: 'Abbrechen' })}
-    </section>`;
-}
-
 /** Kopieren sichtbar, Archivieren (rot, mit Rückfrage) unter „Weitere Aktionen“ @param {any} draft */
-function rationPageActions(draft) {
+export function rationPageActions(draft) {
   return pageActions({
     main: [{ label: 'Als neue Ration kopieren', action: 'copy-ration' }],
     more: [draft.archived ? { label: 'Wiederherstellen', action: 'archive-ration', data: { value: 0 } } : { label: 'Archivieren', action: 'archive-ration', data: { value: 1 }, danger: true }],
@@ -488,7 +430,7 @@ function renderBaleFeeds(list, master) {
  * Chargen ausschließen: werden für diese Ration nicht angeboten und nicht nach FIFO abgebucht
  * @param {any} draft @param {{id:string, name:string, detail:string}[]} batches
  */
-function renderExclusions(draft, batches) {
+export function renderExclusions(draft, batches) {
   if (!batches.length) return '';
   const ex = new Set(draft.excludedBatchIds ?? []);
   return `<h3>Chargen ausschließen</h3>

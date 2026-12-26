@@ -1,7 +1,7 @@
 // Zufütterung (Kraftfutterstation, von Hand) und Weide im Rations-Editor, Ist-Verbrauch eintragen.
 // Nur Darstellung; Mengen rechnet der Kern.
 
-import { actionBar } from './form.js';
+import { actionBar, isMoreOpen } from './form.js';
 import { activeEntities, rationGroupIds, plannedSupplementUse } from '../core/index.js';
 import { esc } from './home.js';
 import { pastureRows, renderPastureEffect } from './pasture-view.js';
@@ -20,9 +20,9 @@ const options = (labels, current) => Object.entries(labels).map(([k, l]) => `<op
 
 /**
  * Abschnitt „Außerhalb des Mischwagens“ im Rations-Editor.
- * @param {any} draft @param {MasterData} master
+ * @param {any} draft @param {MasterData} master @param {(s:any, i:number, full:string) => string} [wrap] Kurzform einer Zufütterung am Handy
  */
-export function renderRationExtras(draft, master) {
+export function renderRationExtras(draft, master, wrap) {
   const groupIds = rationGroupIds(draft).filter((g) => master.feedGroup[g]);
   const groupSelect = (/** @type {string} */ bind, /** @type {string} */ current) => (groupIds.length > 1
     ? `<label class="input"><span class="label">Gruppe</span><select data-bind="${bind}" data-rerender>${groupIds.map((g) => `<option value="${esc(g)}" ${g === current ? 'selected' : ''}>${esc(master.feedGroup[g].name)}</option>`).join('')}</select></label>`
@@ -33,7 +33,7 @@ export function renderRationExtras(draft, master) {
   const supplements = (draft.supplements ?? []).map((/** @type {any} */ s, /** @type {number} */ i) => {
     const g = master.feedGroup[s.groupId];
     const perDay = g ? plannedSupplementUse({ ...draft, supplements: [s] }, master.feed, s.groupId, g.animalCount)[s.feedId] : undefined;
-    return `<div class="extra-row">
+    const full = `<div class="extra-row">
       <div class="item-row">
         <select data-bind="supplements.${i}.feedId" data-rerender aria-label="Futtermittel">
           <option value="">Futtermittel wählen …</option>
@@ -59,6 +59,7 @@ export function renderRationExtras(draft, master) {
       </div>
       ${perDay ? `<p class="muted small">≈ ${formatKg(perDay)} FM am Tag für ${g.animalCount} Tiere${groupIds.length > 1 ? ` (${esc(g.name)})` : ''}</p>` : ''}
     </div>`;
+    return wrap ? wrap(s, i, full) : full;
   }).join('');
 
   const usedPasture = new Set((draft.pasture ?? []).map((/** @type {any} */ p) => p.groupId));
@@ -71,12 +72,12 @@ export function renderRationExtras(draft, master) {
     ${feeds.length ? '<div class="row"><button class="secondary" data-action="ration-add-supplement">+ Zufütterung</button></div>' : ''}
     <p class="muted small help-text">Gerechnet wird mit der mittleren Menge je Tier und Tag und der jeweiligen Tierzahl, ab dem Speichern. Abgebucht wird täglich aus dem Lager. Trägst du im Lager den echten Verbrauch ein (z. B. aus der Robotersoftware), ersetzt er die Schätzung für diesen Zeitraum.</p>
 
-    <h3>Weide</h3>
+    ${wrap ? '' : '<h3>Weide</h3>'}${wrap ? `<details class="extras more-fields" data-more="ration-pasture"${pasture || isMoreOpen('ration-pasture') ? ' open' : ''}><summary>Weide</summary>` : ''}
     <div class="items">${pasture || '<p class="muted small">Keine Weide.</p>'}${renderPastureEffect(draft, master)}</div>
     ${freeGroups.length ? `<div class="row">${freeGroups.map((g) => `<button class="secondary" data-action="ration-add-pasture" data-group="${esc(g)}">+ Weide${groupIds.length > 1 ? ` ${esc(master.feedGroup[g].name)}` : ''}</button>`).join('')}</div>` : ''}
-    <p class="muted small help-text">Die Aufnahme auf der Weide ist eine Schätzung. Vorgeschlagen werden je Stunde 0,5 kg TM bei wenig, 1 kg bei mittlerem und 1,5 kg bei viel Aufwuchs, höchstens 16 kg am Tag. Ob und wie die Mischration kleiner wird, stellst du darunter ein. Wechselt die Weidezeit, geht das auch vor dem Beladen über „Weide ändern“; es gilt ab dem Speichern. Kraftfutter am Roboter ändert die App nicht.</p>`;
+    <p class="muted small help-text">Die Aufnahme auf der Weide ist eine Schätzung. Vorgeschlagen werden je Stunde 0,5 kg TM bei wenig, 1 kg bei mittlerem und 1,5 kg bei viel Aufwuchs, höchstens 16 kg am Tag. Ob und wie die Mischration kleiner wird, stellst du darunter ein. Wechselt die Weidezeit, geht das auch vor dem Beladen über „Weide ändern“; es gilt ab dem Speichern. Kraftfutter am Roboter ändert die App nicht.</p>${wrap ? '</details>' : ''}`;
   // Ohne Zufütterung und Weide eingeklappt, damit das Formular kurz bleibt
-  return supplements || pasture ? html : `<details class="extras"><summary>Zufütterung und Weide</summary>${html}</details>`;
+  return wrap || supplements || pasture ? html : `<details class="extras"><summary>Zufütterung und Weide</summary>${html}</details>`;
 }
 
 /**

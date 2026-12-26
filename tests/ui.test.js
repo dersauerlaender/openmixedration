@@ -796,7 +796,10 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
     assert.equal(await value('[data-bind="items.0.amount.value"]'), '12');
     assert.match(await page.text('#ration-figures'), /TM je Tier/);
     await page.click('[data-action=ration-tab][data-value=load]');
-    assert.match(await page.text('.seq-step'), /Mineral Test/);
+    assert.match(await page.text('.step-line'), /Mineral Test/);
+    // Antippen öffnet die Felder des Schritts
+    await page.click('.step-line');
+    assert.ok(await page.has('.row-open [data-action=ration-move-step]'));
     await page.click('[data-action=ration-tab][data-value=base]');
     assert.ok(await page.evaluate("document.querySelector('[data-ration-group=g-jung]').checked"));
     // Maske mit Eingaben verlassen: nachfragen; „Weiter bearbeiten“ behält alles, „Verwerfen“ schließt

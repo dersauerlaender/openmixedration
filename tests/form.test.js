@@ -127,7 +127,8 @@ test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategor
 });
 
 import { rememberMore, openStorageKeys } from '../src/app/form.js';
-import { renderRationFigures, renderRationList, renderRationForm, tabOfProblem } from '../src/app/ration-view.js';
+import { renderRationList, renderRationForm } from '../src/app/ration-view.js';
+import { rationRowTexts, renderRationFigures, renderRationTabs, tabOfProblem } from '../src/app/ration-tabs.js';
 
 test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offen', () => {
   assert.ok(!moreFields('<p>x</p>', { key: 'k1' }).includes(' open'));
@@ -162,12 +163,26 @@ test('Ration: „＋ Neue Ration“ oben, Aktionszeile, Kopieren sichtbar, Archi
 test('Ration am Handy: nur der gewählte Bereich, Kennzahlen darüber, Meldungen führen zum Bereich', () => {
   const master = { feed: {}, feedGroup: { g1: { id: 'g1', name: 'Kühe', animalCount: 60 } }, feedCategory: {}, storage: {}, ration: {} };
   const draft = { id: 'r1', name: 'Winter', groupId: 'g1', validFrom: '2026-12-01', items: [], sequence: { steps: [] }, refusalAllowance: 0.06 };
-  const html = (tab) => renderRationForm(draft, { isNew: false, problems: [], master, batches: [], tab, figuresHtml: renderRationFigures({ dmKg: 21.72, milkKg: 30.9, eur: null, iofcEur: null, lactating: true }) });
+  const html = (tab) => renderRationTabs(draft, { isNew: false, problems: [], master, batches: [], tab, figuresHtml: renderRationFigures({ dmKg: 21.72, milkKg: 30.9, eur: null, iofcEur: null, lactating: true }) });
   const has = { feed: 'data-entry-animals', load: 'refusalAllowance', rating: 'id="ration-nutrition"', base: 'data-bind="name"' };
   for (const tab of Object.keys(has)) for (const [other, mark] of Object.entries(has)) assert.equal(html(tab).includes(mark), tab === other, `${tab}: ${mark}`);
   assert.match(html('feed'), /21,7\u00a0kg<\/strong><small>TM je Tier[\s\S]*–<\/strong><small>IOFC/);
   assert.ok(html('rating').includes('data-action="save-ration"'));
   assert.deepEqual([{ section: 'items', text: '' }, { section: 'duration', text: '' }, { section: 'extras', text: 'Weide: x' }, { section: 'extras', text: 'Kälber: x' }, { section: 'base', text: '' }].map(tabOfProblem), ['feed', 'load', 'feed', 'base', 'base']);
+});
+
+test('Ration am Handy: kurze Zeilen mit TM je Tier und Zielgewicht, nur die angetippte ist offen', () => {
+  const master = { feed: { g: { id: 'g', name: 'Gras', dmFraction: 0.3 }, k: { id: 'k', name: 'Schrot', dmFraction: 0.88 } }, feedGroup: { g1: { id: 'g1', name: 'Kühe', animalCount: 50 } }, feedCategory: {}, storage: {}, ration: {} };
+  const draft = { id: 'r1', name: 'W', groupId: 'g1', validFrom: '2026-12-01', refusalAllowance: 0.1, items: [{ id: 'i1', kind: 'feed', feedId: 'g', amount: { value: 2000, basis: 'fm', per: 'group', referenceAnimalCount: 50 } }],
+    sequence: { steps: [{ id: 's1', kind: 'load', itemId: 'i1', quantity: { type: 'range', minFmKg: 500, maxFmKg: 700 } }, { id: 's2', kind: 'load', itemId: 'i1', quantity: { type: 'remainder' } }] },
+    supplements: [{ id: 'z1', groupId: 'g1', feedId: 'k', mode: 'station', stationName: 'Roboter', amount: { value: 4, basis: 'fm', per: 'animal' } }] };
+  assert.deepEqual(rationRowTexts(draft, master), { i1: '12,00\u00a0kg TM je Tier', s1: '500 bis 700 kg', s2: 'Rest, 1.600 kg', total: '2.200 kg' });
+  const html = (tab, openRow) => renderRationTabs(draft, { isNew: false, problems: [], master, batches: [], tab, openRow });
+  assert.equal(html('feed').includes('class="row-open"'), false);
+  assert.match(html('feed'), /data-bind="items\.0\.amount\.value"[\s\S]*Roboter[\s\S]*data-bind="supplements\.0\.amount\.value"/);
+  assert.equal(html('feed', 'i1').split('class="row-open"').length, 2);
+  assert.equal(html('feed', 'i1').split('data-bind="items.0.amount.value"').length, 2);
+  assert.match(html('load', 's1'), /class="row-open"[\s\S]*quantity\.minFmKg/);
 });
 
 import { renderQuickStart, renderRangeOverview, renderTroughLevels } from '../src/app/home-view.js';

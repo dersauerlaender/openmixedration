@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.148.0', date: '2026-12-26', items: [
+    'Ration am Handy: Futter und Beladeschritte stehen jetzt in je einer kurzen Zeile, mit kg TM je Tier und Zielgewicht. Tippe auf den Namen oder den Schritt, um Futter, Einheit oder Reihenfolge zu ändern.',
+  ] },
   { version: '0.147.0', date: '2026-12-26', items: [
     'Ration am Handy: Statt einer langen Seite gibt es die vier Bereiche Futter, Beladen, Bewertung und Angaben. TM, Milch, Futterkosten und IOFC bleiben oben stehen und rechnen beim Eintippen mit.',
   ] },

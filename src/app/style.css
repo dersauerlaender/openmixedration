@@ -690,6 +690,22 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 .ration-figures strong { display: block; font-size: 17px; white-space: nowrap; }
 .ration-figures small { display: block; font-size: 13px; color: var(--muted); }
 .ration-figures p { margin: 6px 0; }
+.feed-line { display: grid; grid-template-columns: minmax(0, 1fr) 82px 58px; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.feed-line input { width: 100%; text-align: right; }
+.feed-line .unit { font-size: 13px; line-height: 1.25; color: var(--muted); }
+.row-edit, .step-line { min-height: 48px; padding: 4px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.row-edit { display: block; min-width: 0; }
+.row-edit .row-name { display: block; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; overflow-wrap: anywhere; hyphens: auto; }
+.row-edit .row-sub, .step-line .row-sub { display: block; font-size: 14px; color: var(--muted); }
+.step-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 10px; align-items: center; gap: 8px; width: 100%; border-radius: 0; border-top: 1px solid var(--line); }
+.step-line .row-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.step-line .num { text-align: right; max-width: 130px; }
+.compact-steps .sequence, .compact-rows .items { gap: 0; }
+.row-open { display: grid; gap: 8px; margin: 6px 0; }
+.compact-rows .entry-animals { margin: 0 0 8px; font-size: 15px; }
+.compact-rows .entry-animals small { display: none; }
+.compact-rows .entry-animals input { flex-basis: 82px; width: 82px; }
+.ration-form .row-edit span, .ration-form .step-line .row-main span { white-space: normal; overflow: visible; text-overflow: clip; }
 .plan-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .plan-goals button { min-width: 0; margin: 0; }
 .plan-goals button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

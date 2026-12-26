@@ -7,7 +7,7 @@ import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
 import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth, masterAtOpen } from './runtime.js';
-import { tabOfProblem } from './ration-view.js';
+import { tabOfProblem } from './ration-tabs.js';
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey, RATION_AS_FORM } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';

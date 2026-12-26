@@ -91,7 +91,8 @@ import { applyOpenPlan, openPlan, planInfo, setPlan } from './plan-actions.js';
 import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit } from './limits-actions.js';
 import { PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
-import { renderRationList, renderRationForm, renderRationPreview, renderRationFigures, amountText, AMOUNT_UNITS } from './ration-view.js';
+import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
+import { rationRowTexts, renderRationFigures, renderRationTabs } from './ration-tabs.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
 import { troughLevelText } from './hold-text.js';
@@ -555,7 +556,8 @@ function handle(el) {
     case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? '', el.dataset.mode === 'bales' ? 'bales' : undefined));
     case 'ration-apply-allowance': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: { ...structuredClone(state.master.ration[el.dataset.id ?? '']), refusalAllowance: Number(el.dataset.value) }, problems: [] }));
     case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
-    case 'ration-tab': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'ration') { v.tab = el.dataset.value; window.scrollTo(0, 0); } });
+    case 'ration-tab': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'ration') { v.tab = el.dataset.value; v.openRow = ''; window.scrollTo(0, 0); } });
+    case 'ration-row': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'ration') v.openRow = el.dataset.key; });
     case 'save-ration': return saveRation();
     case 'ration-next': return nextRationStep();
     case 'ration-to-review': return openRationStep('review');
@@ -571,10 +573,12 @@ function handle(el) {
       const prev = /** @type {any} */ (d.items.filter((i) => i.kind === 'feed').at(-1))?.amount;
       const amount = prev ? { basis: prev.basis, per: prev.per } : { basis: 'fm', per: 'group' };
       d.items.push(/** @type {any} */ ({ kind: 'feed', id: uuidv7(), feedId: '', amount: { ...amount, value: NaN, ...(amount.per === 'group' ? { referenceAnimalCount: entryAnimals(d) } : {}) } }));
+      openRationRow(d.items.at(-1)?.id);
       return syncSequence(d, uuidv7);
     });
     case 'ration-add-category': return editDraft((d) => {
       d.items.push(/** @type {any} */ ({ kind: 'category', id: uuidv7(), categoryId: '', target: { value: NaN, basis: 'dm', per: 'group', referenceAnimalCount: entryAnimals(d) }, feeds: [] }));
+      openRationRow(d.items.at(-1)?.id);
       return syncSequence(d, uuidv7);
     });
     case 'ration-remove-item': return editDraft((d) => { d.items.splice(Number(el.dataset.index), 1); return syncSequence(d, uuidv7); });
@@ -582,6 +586,7 @@ function handle(el) {
       const x = /** @type {any} */ (d);
       const prev = rationSupplements(x).at(-1);
       x.supplements = [...rationSupplements(x), { id: uuidv7(), groupId: d.groupId, feedId: '', mode: prev?.mode ?? 'station', stationName: prev?.stationName ?? '', storageId: '', amount: { value: NaN, basis: prev?.amount?.basis ?? 'fm', per: 'animal' } }];
+      openRationRow(x.supplements.at(-1).id);
       return d;
     });
     case 'ration-take-measured': return editDraft((d) => {
@@ -990,6 +995,8 @@ app.addEventListener('change', (ev) => {
 // Sonst ändert sich die Höhe genau in dem Moment, in dem man auf „Speichern“ tippt, und der Tipp geht ins Leere.
 /** @type {ReturnType<typeof setTimeout>|undefined} */
 let liveTimer;
+/** Neue Zeile am Handy gleich öffnen @param {string|undefined} id */
+const openRationRow = (id) => { /** @type {any} */ (state.view).openRow = id; };
 /** Tierzahl, auf die sich Mengen „Gruppe“ in der Ration gerade beziehen @param {any} draft @returns {number|undefined} */
 const entryAnimals = (draft) => /** @type {any} */ (state.view)?.entryAnimals ?? entryAnimalCount(draft, state.master.feedGroup[draft.groupId]?.animalCount);
 
@@ -1043,6 +1050,8 @@ function refreshRationPreview(draft) {
   if (targets) targets.innerHTML = renderRationPreview(draft, masterForRations());
   const overview = document.getElementById('ration-overview');
   if (overview && state.view?.kind === 'ration') overview.innerHTML = rationOverviewHtml(state.view);
+  const lines = document.querySelectorAll('[data-row-text]');
+  if (lines.length) { const texts = rationRowTexts(draft, masterForRations()); lines.forEach((x) => { x.textContent = texts[/** @type {HTMLElement} */ (x).dataset.rowText ?? ''] ?? ''; }); }
   const figures = document.getElementById('ration-figures');
   if (figures) figures.innerHTML = renderRationFigures(rationFigures(draft));
   const nutrition = document.getElementById('ration-nutrition');
@@ -1424,7 +1433,8 @@ function renderView() {
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
     // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe
     const tab = isWide() || v.fullPasture || isBaleRation(v.draft) ? undefined : v.tab ?? (v.id ? 'feed' : 'base');
-    return renderRationForm(v.draft, { tab, figuresHtml: tab && renderRationFigures(rationFigures(v.draft)), fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined, nutritionHtml: v.fullPasture || (tab && tab !== 'rating') ? undefined : rationNutritionHtml(v.draft) });
+    if (tab) return renderRationTabs(v.draft, { tab, openRow: v.openRow, figuresHtml: renderRationFigures(rationFigures(v.draft)), transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, nutritionHtml: tab === 'rating' ? rationNutritionHtml(v.draft) : undefined });
+    return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined, nutritionHtml: v.fullPasture ? undefined : rationNutritionHtml(v.draft) });
   }
   if (v?.kind === 'pasture') return renderPastureForm(v.draft, { rationName: state.master.ration[v.id]?.name ?? '', master: state.master, applied: pasturePreview(v), problems: v.problems });
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
