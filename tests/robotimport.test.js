@@ -124,6 +124,20 @@ test('Plan Kraftfutter: Tage von Hand bleiben, gleiche bleiben, geänderte und n
   assert.equal(planRobotFeed([day('11', 260)], events, { today, feedOfColumn: { F1: '' } }).create.length, 0);
 });
 
+test('Plan Kraftfutter: Handeinträge auf Wunsch ersetzen, aber nur mit allen ihren Tagen in der Tabelle', () => {
+  const day = (d, kg) => ({ date: `2026-12-${d}`, totalKg: 1000, separatedKg: 50, cows: 50, feeds: { F1: kg } });
+  const o = { today, feedOfColumn: { F1: 'mlf' } };
+  const events = [feeding('08'), consumed({ feedId: 'mlf', from: '2026-12-09', to: '2026-12-10', fmKg: 500 }, 'voll'), consumed({ feedId: 'mlf', from: '2026-12-11', to: '2026-12-13', fmKg: 700 }, 'luecke'),
+    consumed({ feedId: 'mais', from: '2026-12-09', to: '2026-12-09', fmKg: 9 }, 'anderes')];
+  const days = [day('08', 240), day('09', 255), day('10', 265), day('11', 260), day('12', 270)];
+  const keep = planRobotFeed(days, events, o);
+  assert.deepEqual([keep.create.map((x) => x.date), keep.replace, keep.covered.length], [['2026-12-08'], [], 4]);
+  assert.deepEqual(keep.manual, { dates: ['2026-12-09', '2026-12-10'], handKg: 500, robotKg: 520 });
+  const swap = planRobotFeed(days, events, { ...o, replaceManual: true });
+  assert.deepEqual(swap.replace.map((x) => [x.date, x.payload.fmKg, x.payload.source, x.eventIds]), [['2026-12-09', 255, 'robot', ['voll']], ['2026-12-10', 265, 'robot', ['voll']]]);
+  assert.deepEqual(swap.covered, ['2026-12-11', '2026-12-12'], 'Der 13. fehlt in der Tabelle, der Eintrag bleibt');
+});
+
 test('Eingelesenes Kraftfutter ersetzt die Schätzung des Tags', () => {
   const master = (entity, entityId, obj) => ev(EVENT_TYPES.masterDataChanged, '2026-12-08T06:00:00.000Z', { entity, entityId, changes: Object.entries(obj).map(([field, to]) => ({ field, to })) });
   const events = [master('feed', 'mlf', { name: 'MLF', dmFraction: 0.88 }), master('feedGroup', 'a', { name: 'Kühe', animalCount: 50 }),

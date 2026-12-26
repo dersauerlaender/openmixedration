@@ -40,7 +40,7 @@ const dateSpan = (dates) => (dates.length > 1 ? `${formatDate(dates[0])}–${for
 
 /**
  * Vorschau vor dem Einlesen der Roboter-Tabelle: Milch, Fett und Eiweiß, Kraftfutter.
- * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>, contents: ReturnType<typeof import('../core/index.js').parseMilkContents>, feedOfColumn: Record<string, string>}} v
+ * @param {{fileName:string, table: ReturnType<typeof import('../core/index.js').parseRobotTable>, contents: ReturnType<typeof import('../core/index.js').parseMilkContents>, feedOfColumn: Record<string, string>, replaceManual?: boolean}} v
  * @param {ReturnType<typeof import('../core/index.js').planRobotImport>} plan
  * @param {ReturnType<typeof import('../core/index.js').planRobotFeed>} feedPlan
  * @param {ReturnType<typeof import('../core/index.js').planMilkContents>} contentPlan
@@ -56,6 +56,11 @@ export function renderRobotImport(v, plan, feedPlan, contentPlan, feeds) {
   const name = (/** @type {string} */ id) => feeds.find((f) => f.id === id)?.name ?? '';
   const several = new Set(feedRows.map((x) => x.payload.feedId)).size > 1;
   const ok = v.table.problems.length === 0;
+  const m = feedPlan.manual;
+  const kept = feedPlan.covered.filter((d) => !m.dates.includes(d));
+  const manualHtml = () => (!m.dates.length ? (kept.length ? '<p class="muted small">Ersetzen lassen sich Handeinträge nur, wenn die Datei alle ihre Tage enthält.</p>' : '')
+    : `<p class="small">${v.replaceManual ? 'Diese Handeinträge werden beim Einlesen storniert und durch Roboterwerte ersetzt' : 'Du kannst Handeinträge durch die Roboterwerte ersetzen'}: ${days(m.dates.length)} (${dateSpan(m.dates)}), von Hand ${esc(formatKg(m.handKg))}, laut Roboter ${esc(formatKg(m.robotKg))}. Der Bestand im Lager ändert sich um den Unterschied.</p>
+      <button class="secondary" data-action="robot-replace-manual">${v.replaceManual ? 'Doch Handeinträge behalten' : 'Durch Roboterwerte ersetzen'}</button>`);
   const kinds = [
     { name: 'Milchmenge', found: ok && v.table.days.length > 0, todo: rows },
     { name: 'Inhaltsstoffe', found: v.contents.days.length > 0, todo: contentRows },
@@ -85,7 +90,8 @@ export function renderRobotImport(v, plan, feedPlan, contentPlan, feeds) {
         <select data-robot-feed="${esc(c)}"><option value="">nicht übernehmen</option>${feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === v.feedOfColumn[c] ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>`).join('')}</div>
       ${v.table.feedColumns.some((c) => c.toLowerCase() === FEED_SUM_COLUMN) ? '<p class="muted small">Diese Spalte ist die Summe aller Futter am Roboter. Nur zuordnen, wenn dort ein einziges Futter läuft.</p>' : ''}
       ${Object.values(v.feedOfColumn).some(Boolean) ? headline(feedRows) : ''}
-      ${hints([same(feedPlan.same), feedPlan.covered.length ? `${days(feedPlan.covered.length)} (${dateSpan(feedPlan.covered)}) schon von Hand eingetragen und ausgelassen. Sollen die Roboterwerte gelten, den Eintrag im Verlauf stornieren und neu einlesen.` : ''])}
+      ${hints([same(feedPlan.same), feedPlan.covered.length ? `${days(feedPlan.covered.length)} (${dateSpan(feedPlan.covered)}) schon von Hand eingetragen und ausgelassen.` : ''])}
+      ${manualHtml()}
       ${feedRows.length ? `<table class="summary compact"><thead><tr><th>Tag</th>${several ? '<th>Futter</th>' : ''}<th class="num">Verbrauch</th></tr></thead><tbody>
         ${feedRows.map((x) => `<tr><td>${esc(formatDate(x.date))}${x.mark}</td>${several ? `<td>${esc(name(x.payload.feedId))}</td>` : ''}<td class="num">${esc(formatKg(x.payload.fmKg))}</td></tr>`).join('')}</tbody></table>` : ''}
     </section>` : ''}

@@ -462,6 +462,7 @@ function handle(el) {
     case 'confirm-cows': return confirmCows();
     case 'robot-load': return document.getElementById('robot-file')?.click();
     case 'robot-template': return downloadRobotTemplate();
+    case 'robot-replace-manual': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'robot-import') v.replaceManual = !v.replaceManual; });
     case 'save-robot-import': return saveRobotImport();
     case 'void-milk': return voidMilk(el.dataset.id ?? '');
     case 'save-price': return savePrice();
@@ -1382,7 +1383,7 @@ function renderView() {
     const today = todayLocal();
     const station = stationFeedIds();
     const feeds = [...station.map((id) => state.master.feed[id]), ...activeEntities(state.master.feed).filter((f) => !station.includes(f.id))];
-    return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today }), planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn }), planMilkContents(v.contents.days, state.events, { today, perCow: v.contents.perCow }), feeds);
+    return renderRobotImport(v, planRobotImport(v.table.days, state.events, { today }), planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn, replaceManual: v.replaceManual }), planMilkContents(v.contents.days, state.events, { today, perCow: v.contents.perCow }), feeds);
   }
   if (v?.kind === 'groups') {
     const names = Object.fromEntries(activeEntities(state.master.feedGroup).map((g) => [g.id, rationOfGroup(g.id)?.name ?? '']));

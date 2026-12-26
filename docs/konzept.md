@@ -119,7 +119,8 @@ nach einer fehlenden Einlagerung.
 Aus der **Roboter-Tabelle** (Stand 21.12.2026, siehe „Milch und IOFC“) kommt der Ist-Verbrauch je Tag als Betriebssumme
 (`source: 'robot'`, `columns`): Spalten „Futteraufnahme 1“ bis „5“ (Lely) oder „Kraftfutter“ (Vorlage), ohne diese „Aufnahme gesamt“ (Lely „Herde gesamt“, Summe aller Futter am Roboter). Jede Spalte mit Mengen wird
 einem Futtermittel zugeordnet; vorgeschlagen wird die Zuordnung vom letzten Einlesen, sonst das einzige Futtermittel an einer
-Station. Tage mit einem Ist-Verbrauch von Hand werden ausgelassen und genannt. Für heute, Tage vor der ersten Fütterung und erneutes
+Station. Tage mit einem Ist-Verbrauch von Hand werden ausgelassen und genannt. Auf Wunsch ersetzen die Roboterwerte sie (Storno, Stand 26.12.2026): nur Einträge, deren Tage alle in der
+Tabelle stehen, mit beiden Summen in der Vorschau. Für heute, Tage vor der ersten Fütterung und erneutes
 Einlesen gilt dasselbe wie bei der Milch.
 
 **Weide:** je Gruppe der Ration Weidezeit (h/Tag), Aufwuchs in drei Stufen (wenig, mittel, viel) und die

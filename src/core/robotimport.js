@@ -261,11 +261,13 @@ export function suggestRobotFeeds(columns, events, stationFeedIds) {
  * Kraftfutter aus der Tabelle als Ist-Verbrauch je Tag. Mehrere Spalten für dasselbe Futtermittel werden addiert.
  * Ausgelassen wie bei der Milch, dazu Tage mit einem Ist-Verbrauch von Hand (`covered`): Zeiträume dürfen sich nicht überschneiden.
  * Wird eine Spalte einem anderen Futtermittel zugeordnet, ersetzt das die früheren Robotereinträge dieser Spalte.
+ * Handeinträge lassen sich auf Wunsch ersetzen (`replaceManual`), aber nur, wenn die Tabelle jeden ihrer Tage enthält: Sonst fehlte der Verbrauch der übrigen Tage.
  * @param {RobotDay[]} days @param {OmrEvent[]} events
- * @param {{today:string, feedOfColumn:Record<string, string>}} context Futtermittel je Spalte, '' = nicht übernehmen
- * @returns {{create: {date:string, payload:any}[], replace: {date:string, payload:any, eventIds:string[]}[], same:number, covered:string[]}}
+ * @param {{today:string, feedOfColumn:Record<string, string>, replaceManual?:boolean}} context Futtermittel je Spalte, '' = nicht übernehmen
+ * @returns {{create: {date:string, payload:any}[], replace: {date:string, payload:any, eventIds:string[]}[], same:number, covered:string[], manual:{dates:string[], handKg:number, robotKg:number}}}
+ *   covered: von Hand eingetragen und ausgelassen; manual: ersetzbare Handeinträge, Summen derselben Tage
  */
-export function planRobotFeed(days, events, { today, feedOfColumn }) {
+export function planRobotFeed(days, events, { today, feedOfColumn, replaceManual = false }) {
   const voided = voidedIds(events);
   const firstFeeding = firstFeedingDate(events, voided);
   const known = robotFeedEvents(events);
@@ -273,7 +275,9 @@ export function planRobotFeed(days, events, { today, feedOfColumn }) {
   /** @type {Set<string>} */
   const covered = new Set();
   /** @type {ReturnType<typeof planRobotFeed>} */
-  const plan = { create: [], replace: [], same: 0, covered: [] };
+  const plan = { create: [], replace: [], same: 0, covered: [], manual: { dates: [], handKg: 0, robotKg: 0 } };
+  /** Je Tag die Mengen je Futtermittel @type {Map<string, Map<string, {fmKg:number, columns:string[]}>>} */
+  const table = new Map();
   for (const d of days) {
     if (d.date >= today || !firstFeeding || d.date < firstFeeding) continue;
     /** @type {Map<string, {fmKg:number, columns:string[]}>} */
@@ -284,13 +288,28 @@ export function planRobotFeed(days, events, { today, feedOfColumn }) {
       const x = byFeed.get(feedId) ?? { fmKg: 0, columns: [] };
       byFeed.set(feedId, { fmKg: x.fmKg + kg, columns: [...x.columns, column] });
     }
+    table.set(d.date, byFeed);
+  }
+  const replaceable = new Set(manual.filter((e) => {
+    for (let date = e.payload.from; date <= e.payload.to; date = dayAfter(date)) if (!table.get(date)?.has(e.payload.feedId)) return false;
+    return true;
+  }));
+  /** @type {Set<string>} */
+  const manualDates = new Set();
+  for (const e of replaceable) {
+    plan.manual.handKg += e.payload.fmKg;
+    for (let date = e.payload.from; date <= e.payload.to; date = dayAfter(date)) { manualDates.add(date); plan.manual.robotKg += table.get(date)?.get(e.payload.feedId)?.fmKg ?? 0; }
+  }
+  plan.manual.dates = [...manualDates].sort();
+  for (const [date, byFeed] of table) {
     for (const [feedId, { fmKg, columns }] of byFeed) {
-      if (manual.some((e) => e.payload.feedId === feedId && e.payload.from <= d.date && e.payload.to >= d.date)) { covered.add(d.date); continue; }
-      const payload = { feedId, from: d.date, to: d.date, fmKg, source: 'robot', columns };
-      const old = known.filter((e) => e.payload.from === d.date && (e.payload.feedId === feedId || e.payload.columns?.some((/** @type {string} */ c) => columns.includes(c))));
-      if (!old.length) plan.create.push({ date: d.date, payload });
-      else if (old.length === 1 && old[0].payload.feedId === feedId && old[0].payload.fmKg === fmKg) plan.same += 1;
-      else plan.replace.push({ date: d.date, payload, eventIds: old.map((e) => e.id) });
+      const hand = manual.filter((e) => e.payload.feedId === feedId && e.payload.from <= date && e.payload.to >= date);
+      if (hand.some((e) => !replaceManual || !replaceable.has(e))) { covered.add(date); continue; }
+      const payload = { feedId, from: date, to: date, fmKg, source: 'robot', columns };
+      const old = known.filter((e) => e.payload.from === date && (e.payload.feedId === feedId || e.payload.columns?.some((/** @type {string} */ c) => columns.includes(c))));
+      if (!old.length && !hand.length) plan.create.push({ date, payload });
+      else if (!hand.length && old.length === 1 && old[0].payload.feedId === feedId && old[0].payload.fmKg === fmKg) plan.same += 1;
+      else plan.replace.push({ date, payload, eventIds: [...old, ...hand].map((e) => e.id) });
     }
   }
   plan.covered = [...covered].sort();

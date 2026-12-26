@@ -103,14 +103,15 @@ export async function saveRobotImport() {
   try {
     const today = todayLocal();
     const plan = planRobotImport(v.table.days, state.events, { today });
-    const feed = planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn });
+    const feed = planRobotFeed(v.table.days, state.events, { today, feedOfColumn: v.feedOfColumn, replaceManual: v.replaceManual });
     const contents = planMilkContents(v.contents.days, state.events, { today, perCow: v.contents.perCow });
     const add = (/** @type {string} */ type, /** @type {any} */ payload, /** @type {string} */ occurredAt) => store.addEvent(makeEvent({ id: uuidv7(), type, deviceId: state.deviceId, occurredAt, recordedAt: now(), payload }));
     // Erst der neue Wert, dann das Storno: bricht es dazwischen ab, gilt schon der neue, erneutes Einlesen räumt auf
     for (const x of [...plan.create, ...plan.replace]) await add(EVENT_TYPES.milkRecorded, x.payload, occurredOn(x.date));
     for (const x of [...feed.create, ...feed.replace]) await add(EVENT_TYPES.supplementConsumed, x.payload, now());
     for (const x of [...contents.create, ...contents.replace]) await add(EVENT_TYPES.milkAnalysed, x.payload, occurredOn(x.date));
-    for (const x of [...plan.replace, ...feed.replace, ...contents.replace]) for (const eventId of x.eventIds) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle neu eingelesen' }, now());
+    // Ein Handeintrag über mehrere Tage steht bei jedem Tag, storniert wird er einmal
+    for (const eventId of new Set([...plan.replace, ...feed.replace, ...contents.replace].flatMap((x) => x.eventIds))) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle eingelesen' }, now());
     await reloadEvents();
     const count = (/** @type {{create:any[], replace:any[]}} */ p) => { const n = new Set([...p.create, ...p.replace].map((x) => x.date)).size; return n ? `${n} ${n === 1 ? 'Tag' : 'Tage'}` : ''; };
     state.message = `Aus der Roboter-Tabelle eingelesen: ${[count(plan) && `Milch für ${count(plan)}`, count(feed) && `Kraftfutter für ${count(feed)}`, count(contents) && `Fett und Eiweiß für ${count(contents)}`].filter(Boolean).join(', ')}.`;

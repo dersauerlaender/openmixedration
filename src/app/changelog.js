@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.138.0', date: '2026-12-26', items: [
+    'Roboter-Tabelle einlesen: Von Hand eingetragenes Kraftfutter lässt sich mit einem Knopf durch die Roboterwerte ersetzen. Vorher siehst du beide Summen.',
+  ] },
   { version: '0.137.0', date: '2026-12-26', items: [
     'Ration prüft harte Grenzen: gesetzliche Höchstgehalte für Kupfer, Zink, Mangan und Selen sowie den Höchstanteil, den der Hersteller für sein Mischfutter nennt (z. B. „nur bis 20 % der Ration“). Überschreitungen stehen direkt bei der Milchschätzung.',
     'Lieferschein: Zusätze und Höchstanteil werden aus PDF und Text mit ausgelesen und lassen sich eintragen. Lies schon gespeicherte Lieferscheine dafür einmal neu ein.',
