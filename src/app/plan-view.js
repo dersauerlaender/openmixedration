@@ -5,11 +5,12 @@ import { actionBar } from './form.js';
 import { esc } from './home.js';
 import { hintText, renderCompareBody } from './ration-compare.js';
 import { HINT_NAMES } from './ration-nutrition.js';
+import { renderSilageRisk } from './silage-risk-view.js';
 
 /** @typedef {import('../core/rationplan.js').PlanGoal} PlanGoal */
 /** @typedef {import('../core/rationplan.js').Binding} Binding */
 /**
- * @typedef {{status:'ok'|'none', goal:PlanGoal, step:number, binding:Binding[], compare?:{now:any, before:any, diff:any}, stationChanged?:boolean, closer?:string[]}
+ * @typedef {{status:'ok'|'none', goal:PlanGoal, step:number, binding:Binding[], compare?:{now:any, before:any, diff:any}, stationChanged?:boolean, closer?:string[], risk?:import('./silage-risk-view.js').Risk|null, riskBefore?:import('./silage-risk-view.js').Risk|null}
  *   |{status:'nutrients'|'price', goal:PlanGoal, step:number, names:string[]}|{status:'milkPrice'|'healthy', goal:PlanGoal, step:number}} PlanView
  */
 
@@ -59,6 +60,7 @@ export function renderPlan(plan, info) {
   if (plan.status === 'none' || !plan.compare) return page(`<p class="message small">Mit diesen Futtermitteln und Grenzen findet die App nichts Besseres.</p>${more}`);
   const closer = plan.closer?.length ? `<p class="small"><strong>Näher am Richtwert, aber noch außerhalb:</strong> ${plan.closer.map(hintText).join(', ')}</p>` : '';
   return page(`<h3>Veränderung</h3>${renderCompareBody(plan.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, words: ['jetzt', 'neu'] })}${closer}${more}
+      ${plan.risk ? `<h3>Wenn die Silage schlechter ist</h3>${renderSilageRisk(plan.risk, info.milkFactor, plan.riskBefore)}` : ''}
       ${plan.stationChanged ? '<p class="muted small">Kraftfutter außerhalb des Trogs: Die Menge ist der Durchschnitt der Gruppe. Am Roboter musst du die Zuteilung selbst anpassen. Gerechnet ist, dass 1 kg TM mehr Kraftfutter etwa 0,5 kg TM am Trog verdrängt.</p>' : ''}
       <p class="muted small help-text">Der Vorschlag ist eine Rechnung, keine Beratung. Er ist so gut wie die Futterwerte: Lass Silagen untersuchen und miss den TS-Gehalt. Stelle langsam um und beobachte Fressen, Kot, Wiederkauen und Milchinhaltsstoffe.</p>`, true);
 }

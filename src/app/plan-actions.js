@@ -1,6 +1,6 @@
 // Rationsvorschläge: rechnen, Ziel und Schrittweite wechseln, in das offene Rationsformular übernehmen.
 
-import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition } from '../core/index.js';
+import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition, silageRisk } from '../core/index.js';
 import { currentNutrientsOf, nutrientsOf } from './nutrient-actions.js';
 import { herdData, milkPriceNow, rationParts, resultOf } from './ration-assess.js';
 import { goBack, openView, openViews, state, update } from './runtime.js';
@@ -52,7 +52,8 @@ function compute(draft, goal, step) {
   const diff = now && before && compareRations(now, before);
   if (!diff || !planHelps(diff, goal, { now: sum(near), before: sum(far) })) return { plan: { ...none.plan, binding: result.binding } };
   return { plan: { status: 'ok', goal, step, binding: result.binding, stationChanged: result.stationChanged,
-    closer: Object.keys(near).filter((k) => far[k] > near[k] + 0.005), compare: { now, before, diff } }, next };
+    closer: Object.keys(near).filter((k) => far[k] > near[k] + 0.005), compare: { now, before, diff },
+    risk: after && silageRisk(after.parts, after.feeds, cow), riskBefore: silageRisk(r.parts, r.feeds, cow) }, next };
 }
 
 /** @param {string} goal */
