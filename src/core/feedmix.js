@@ -36,6 +36,26 @@ const toNumber = (/** @type {string} */ s) => Number(s.replace(',', '.'));
 /** Name muss hier enden: „Natrium“, nicht „Natriumchlorid“ */
 const END = '(?![\\wäöüß])';
 
+/** Zugesetzte Spurenelemente in mg je kg Futter, mehrere Verbindungen eines Elements zusammen („62 mg Kupfer als …, 42 mg Kupfer als …“) @param {string} text */
+function parseAdditives(text) {
+  /** @type {Partial<Record<'cu'|'zn'|'mn'|'se', number>>} */
+  const out = {};
+  const names = /** @type {Record<string, 'cu'|'zn'|'mn'|'se'>} */ ({ kupfer: 'cu', zink: 'zn', mangan: 'mn', selen: 'se' });
+  for (const m of text.matchAll(/([1-9]\d{0,2}(?:[ .]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s*mg\s+[^\d,;]{0,20}?(Kupfer|Zink|Mangan|Selen)/gi)) {
+    const x = /^[1-9]\d{0,2}(?:[ .]\d{3})+/.test(m[1]) ? toNumber(m[1].replace(/[ .]/g, '')) : toNumber(m[1]);
+    const key = names[m[2].toLowerCase()];
+    out[key] = Math.round(((out[key] ?? 0) + x) * 1000) / 1000;
+  }
+  return out;
+}
+
+/** Höchstanteil laut Fütterungshinweis („nur bis 20 % der Ration“) @param {string} text */
+function parseMaxPercent(text) {
+  const m = /(?:bis(?:\s+zu)?|höchstens|maximal|max\.?)\s+(\d{1,3}(?:[.,]\d+)?)\s*%\s+(?:in\s+)?(?:der|zur)\s+(?:gesamten\s+|täglichen\s+)?(?:Gesamt-?|Tages-?|Futter-?)?ration/i.exec(text);
+  const x = m ? toNumber(m[1]) : NaN;
+  return x > 0 && x <= 100 ? x : undefined;
+}
+
 /** Steht die Zahl vor dem Namen („18 % Rohprotein“) oder dahinter („Rohprotein 18 %“)? @param {string} text @param {string} names */
 function numberFirst(text, names) {
   const before = text.search(new RegExp(`${NUMBER}\\s*%\\s*(?:${names})${END}`, 'i'));
@@ -46,7 +66,7 @@ function numberFirst(text, names) {
 /**
  * Text eines Lieferscheins oder Sackanhängers auslesen: Gehalte und Zusammensetzung. Was nicht erkannt wird, fehlt im Ergebnis.
  * @param {string} text
- * @returns {{values: Partial<Record<FeedValueKey, number>>, components: {percent:number, name:string}[], date?:string}} Werte wie gedruckt (% bzw. MJ und g je kg Futter)
+ * @returns {{values: Partial<Record<FeedValueKey, number>>, components: {percent:number, name:string}[], date?:string, additives:Partial<Record<'cu'|'zn'|'mn'|'se', number>>, maxPercent?:number}} Werte wie gedruckt (% bzw. MJ, g und mg je kg Futter)
  */
 export function parseLabelText(text) {
   const all = text.replace(/\u00a0/g, ' ');
@@ -68,7 +88,8 @@ export function parseLabelText(text) {
   // Ohne Überschrift ist der Text die Zusammensetzung selbst, sofern er keine Gehalte nennt
   const list = heading ? all.slice(start) : Object.keys(values).length ? '' : all;
   const date = deliveryDate(all);
-  return { values, components: parseComposition(list.split(/Fütterungshinweis|Zusatzstoffe|Analytische|Hinweis|Nettomasse|Hersteller/i)[0]), ...(date ? { date } : {}) };
+  const maxPercent = parseMaxPercent(all.replace(/\s+/g, ' '));
+  return { values, components: parseComposition(list.split(/Fütterungshinweis|Zusatzstoffe|Analytische|Hinweis|Nettomasse|Hersteller/i)[0]), ...(date ? { date } : {}), additives: parseAdditives(all), ...(maxPercent === undefined ? {} : { maxPercent }) };
 }
 
 /** Lieferdatum: das häufigste Datum, bei Gleichstand das früheste (Haltbarkeit steht nur einmal und liegt später) @param {string} text */
@@ -151,7 +172,7 @@ export function degradationOf(v, fan) {
 }
 
 /** Nach Trockenmasse gemittelt */
-const BY_DM = /** @type {const} */ (['ge', 'me', 'sidP', 'rmd', 'cp', 'fat', 'ash', 'starch', 'resistantStarch', 'sugar', 'andfom', 'adfom', 'ca', 'p', 'mg', 'na', 'k', 'cl', 's', 'dcab', 'sidLys', 'sidMet']);
+const BY_DM = /** @type {const} */ (['ge', 'me', 'sidP', 'rmd', 'cp', 'fat', 'ash', 'starch', 'resistantStarch', 'sugar', 'andfom', 'adfom', 'ca', 'p', 'mg', 'na', 'k', 'cl', 's', 'dcab', 'cu', 'zn', 'mn', 'fe', 'se', 'sidLys', 'sidMet']);
 
 /**
  * Werte eines Mischfutters je kg TM aus seinen Bestandteilen. Verdaulichkeiten zählen nach der Menge, auf die sie sich beziehen (organische Masse,

@@ -126,12 +126,12 @@ async function draftOf(report, feed) {
     return { ...base, source: 'lab', dmPercent, values: { ...values }, components: [], note: [sample, number && `Bericht ${number}`].filter(Boolean).join(', ') };
   }
   const entries = (await feedTableReady())?.entries ?? [];
-  return { ...base, source: 'label', dmPercent: Math.round(feed.dmFraction * 1000) / 10, values: { ...report.label.values }, components: report.label.components.map((c) => ({ ...c, entry: matchComponent(c.name, entries) })) };
+  return { ...base, source: 'label', dmPercent: Math.round(feed.dmFraction * 1000) / 10, values: { ...report.label.values }, additives: { ...report.label.additives }, maxPercent: report.label.maxPercent, components: report.label.components.map((c) => ({ ...c, entry: matchComponent(c.name, entries) })) };
 }
 
 /** @param {Report} report */
 function readMessage(report) {
-  const n = Object.keys(report.kind === 'lab' ? report.lab.values : report.label.values).length;
+  const n = Object.keys(report.kind === 'lab' ? report.lab.values : { ...report.label.values, ...report.label.additives }).length;
   return `Ausgelesen: ${n} Werte${report.kind === 'label' && report.label.components.length ? ` und ${report.label.components.length} Bestandteile` : ''}. Bitte prüfen und speichern.${report.kind === 'lab' && report.lab.oldMe ? ' Die Energie (ME) steht dort nur nach dem alten System und wurde nicht übernommen.' : ''}`;
 }
 
@@ -149,7 +149,7 @@ export async function assignReport(feedId) {
   if (v?.kind !== 'report-feed' || !feed) return;
   const draft = await draftOf(v.report, feed);
   update(() => {
-    replaceView({ kind: 'nutrient-own', id: feedId, draft: { source: 'lab', date: '', batchId: '', values: {}, components: [], text: '', note: '' }, problems: [] });
+    replaceView({ kind: 'nutrient-own', id: feedId, draft: { source: 'lab', date: '', batchId: '', values: {}, components: [], additives: {}, maxPercent: undefined, text: '', note: '' }, problems: [] });
     // Erst nach dem Öffnen füllen: So zählen die ausgelesenen Werte als ungespeicherte Eingabe
     Object.assign(/** @type {any} */ (state.view).draft, draft);
     state.message = readMessage(v.report);

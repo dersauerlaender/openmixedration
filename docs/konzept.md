@@ -200,6 +200,17 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g. RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
+**Harte Grenzen der Ration** (Stand 26.12.2026), im Rationsformular und in der Eingabehilfe bei den Nährstoffen, für jede Gruppe:
+
+- Gesetzliche Höchstgehalte in mg je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen, für wiederkäuende Rinder: Kupfer 30 (VO (EU) 2018/1039), Zink 120 (2016/1095), Mangan 150
+  (2017/1490), Selen 0,5 (2019/49). Jod und Kobalt nicht: Die Futterwerttabelle nennt dafür keine Gehalte.
+- Der Lieferschein nennt nur Zusätze. Sie stehen am Eintrag (`additives`, gespeichert je kg TM) und kommen zum Gehalt aus Zusammensetzung oder Tabelle dazu. Laborwerte gelten als ganzer Gehalt.
+- „Überschritten“ heißt es nur, wenn Zusätze und eigene Laborwerte allein schon darüber liegen. Kommt der Wert erst mit Tabellenwerten zustande, steht dort „möglicherweise überschritten“:
+  Tabellenwerte für Spurenelemente schwanken stark, bei Selen in Raps liegen Quellen um etwa das Fünffache auseinander.
+- Fehlen Angaben, ist der Wert eine Untergrenze („ab“), und das Futtermittel wird genannt.
+- Höchstanteil laut Hersteller (`maxPercent` am Eintrag, Anteil an der TM der Ration mit Zufütterung und Weide).
+- Die App warnt nur, sie sperrt nichts. Empfohlene Mengen und Erfahrungswerte je Futtermittel sind keine harten Grenzen und fehlen noch.
+
 **Berichte und geteilte Dateien** (Stand 26.12.2026):
 
 - Laborbericht und Lieferschein als PDF: Die App liest den Text auf dem Gerät aus (`src/app/pdf.js`), nichts wird gesendet. Im Laborbericht zählt die Spalte je kg TS, der TS-Gehalt kommt aus der

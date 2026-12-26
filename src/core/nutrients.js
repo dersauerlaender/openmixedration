@@ -18,6 +18,8 @@ import { degradationOf, mixValues } from './feedmix.js';
  * @property {number} [dmFraction] TS-Gehalt laut Bericht; bei `label` der, mit dem umgerechnet wurde
  * @property {FeedValues} values
  * @property {import('./feedmix.js').FeedComponent[]} [components] Zusammensetzung eines Mischfutters laut Lieferschein
+ * @property {Partial<Record<'cu'|'zn'|'mn'|'se', number>>} [additives] zugesetzte Spurenelemente laut Lieferschein, mg je kg TM; kommen zum Gehalt des Futters dazu
+ * @property {number} [maxPercent] Höchstanteil an der Ration laut Hersteller, %
  * @property {string} [note]
  */
 
@@ -28,7 +30,7 @@ export const LAB_KEYS = /** @type {const} */ (['ash', 'cp', 'crudeFibre', 'fat',
 const LABEL_PERCENT = /** @type {const} */ (['cp', 'fat', 'crudeFibre', 'ash', 'starch', 'sugar', 'ca', 'p', 'na', 'mg']);
 /** Je kg Futter angegeben */
 const LABEL_PER_KG = /** @type {const} */ (['nel', 'nxp', 'rnb', 'me', 'sidP', 'rmd']);
-/** Werte auf Lieferschein und Sackanhänger. Spurenelemente fehlen bewusst: Dort stehen nur die Zusätze, nicht der ganze Gehalt. */
+/** Werte auf Lieferschein und Sackanhänger. Spurenelemente fehlen bewusst: Dort stehen nur die Zusätze, nicht der ganze Gehalt (`additives`). */
 export const LABEL_KEYS = /** @type {const} */ ([...LABEL_PERCENT, ...LABEL_PER_KG]);
 
 /** @param {'lab'|'label'} source @returns {readonly FeedValueKey[]} */
@@ -58,6 +60,12 @@ export function inputFromAnalysis(a) {
   return out;
 }
 
+/** Zusätze je kg Futter ↔ je kg TM; leere Felder entfallen, ganz leer = nicht angegeben @param {Partial<Record<string, number|undefined>>|undefined} input @param {number} factor @returns {FeedAnalysis['additives']} */
+export function scaleAdditives(input, factor) {
+  const list = ['cu', 'zn', 'mn', 'se'].filter((k) => Number.isFinite(input?.[k])).map((k) => [k, Math.round(Number(input?.[k]) * factor * 1e6) / 1e6]);
+  return list.length ? Object.fromEntries(list) : undefined;
+}
+
 const SIGNED = new Set(['rmd', 'rnb', 'dcab']);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -75,9 +83,11 @@ export function validateFeedAnalysis(a, { today }) {
   if (problems.length && a.source === 'label') return problems;
   const v = a.values;
   const list = Object.entries(v);
-  if (!list.length && !a.components?.length) problems.push('Bitte mindestens einen Wert eintragen.');
+  if (!list.length && !a.components?.length && !a.additives) problems.push('Bitte mindestens einen Wert eintragen.');
   if (a.components?.some((c) => !(c.percent > 0 && c.percent <= 100))) problems.push('Anteile müssen zwischen 0 und 100 % liegen.');
   else if (a.components && mixValues(a.components).sum > 101) problems.push('Die Zusammensetzung ergibt mehr als 100 %.');
+  if (Object.values(a.additives ?? {}).some((x) => !(Number.isFinite(x) && x >= 0))) problems.push('Zusätze dürfen nicht negativ sein.');
+  if (a.maxPercent !== undefined && !(a.maxPercent > 0 && a.maxPercent <= 100)) problems.push('Der Höchstanteil an der Ration muss über 0 und höchstens 100 % sein.');
   if (list.some(([key, x]) => !Number.isFinite(x) || (x < 0 && !SIGNED.has(key)))) problems.push('Negative Werte gibt es nur bei RMD, RNB und DCAB.');
   const parts = (v.ash ?? 0) + (v.cp ?? 0) + (v.fat ?? 0) + (v.starch ?? 0) + (v.sugar ?? 0) + Math.max(v.andfom ?? 0, v.crudeFibre ?? 0);
   // Harnstoff hat rechnerisch mehr als 1000 g Rohprotein; etwas Spielraum wegen der Messunsicherheit

@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.137.0', date: '2026-12-26', items: [
+    'Ration prüft harte Grenzen: gesetzliche Höchstgehalte für Kupfer, Zink, Mangan und Selen sowie den Höchstanteil, den der Hersteller für sein Mischfutter nennt (z. B. „nur bis 20 % der Ration“). Überschreitungen stehen direkt bei der Milchschätzung.',
+    'Lieferschein: Zusätze und Höchstanteil werden aus PDF und Text mit ausgelesen und lassen sich eintragen. Lies schon gespeicherte Lieferscheine dafür einmal neu ein.',
+  ] },
   { version: '0.136.1', date: '2026-12-26', items: [
     'Milchschätzung in der Ration: Gibt es Ist-Werte vom Roboter, rechnet sie mit dem wirklich gefressenen Kraftfutter statt mit der Menge aus der Ration. Weichen beide ab, siehst du es und kannst die gemessene Menge mit einem Tipp übernehmen.',
   ] },

@@ -1,6 +1,6 @@
 // Nährstoffe je Futtermittel und Futterwerttabelle. Nur Darstellung.
 
-import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, PASTURE_FEED, valuesFromInput } from '../core/index.js';
+import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, PASTURE_FEED, TRACE_KEYS, valuesFromInput } from '../core/index.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 import { formatDate, formatPercent } from './format.js';
 import { esc } from './home.js';
@@ -130,6 +130,7 @@ export function renderFeedNutrients(feed, { effective: e, analyses, batches, bat
       ${batches.length ? `<label class="input"><span class="label">Werte für</span><select data-nutrient-batch><option value="">alle Chargen</option>${batches.map((b) => `<option value="${esc(b.id)}" ${b.id === batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
       ${head}
       ${e ? renderFeedValues(e.values, own ? e.origin : undefined) : ''}
+      ${own?.additives ? `<p class="small">Dazu Zusätze laut Lieferschein, je kg TM: ${TRACE_KEYS.filter((k) => own.additives?.[k] !== undefined).map((k) => `${FIELD[k].label} ${num(own.additives?.[k], k === 'se' ? 2 : 0)}\u00a0mg`).join(', ')}.</p>` : ''}${own?.maxPercent === undefined ? '' : `<p class="small">Höchstens ${inputText(own.maxPercent)}\u00a0% der Ration laut Hersteller.</p>`}
       ${own?.components ? moreFields(renderComposition(own.components, own.values), { title: 'Zusammensetzung', key: 'nutrient-composition' }) : ''}
       ${own && !table && !e?.mix?.values ? '<p class="muted small help-text">Bei Mischfutter: Trage beim Lieferschein auch die Zusammensetzung ein. Sonst ordne zusätzlich einen Eintrag aus der Tabelle zu, wenn einer passt. Damit füllt die App Lücken und rechnet dünndarmverdauliches Protein (sidP) und RMD.</p>' : ''}
       ${pageActions({
@@ -212,6 +213,11 @@ export function renderAnalysisForm(d, info) {
     const html = list.map(field).join('');
     return folded && !label ? moreFields(html, { title, key: 'analysis-minerals', open: list.some((k) => Number.isFinite(d.values[k])) }) : `<h3>${title}</h3>${html}`;
   }).join('');
+  const additive = (/** @type {string} */ key) => `<label class="value-row"><span>${FIELD[key].label}</span><span class="with-unit"><input data-bind="additives.${key}" data-type="number" type="text" inputmode="decimal" value="${inputText(d.additives?.[key])}" placeholder="–"> <span class="unit">mg</span></span></label>`;
+  const limits = label ? `<h3>Zusätze je kg Futter</h3>${TRACE_KEYS.map(additive).join('')}
+        <p class="muted small help-text">Stehen auf dem Lieferschein unter „Zusatzstoffe“. Gibt es ein Element zweimal, zum Beispiel als Oxid und als Chelat, zähle beide zusammen. Die App rechnet den Gehalt der Bestandteile dazu und prüft in der Ration den gesetzlichen Höchstgehalt.</p>
+        <label class="value-row"><span>Höchstens in der Ration</span><span class="with-unit"><input data-bind="maxPercent" data-type="number" type="text" inputmode="decimal" value="${inputText(d.maxPercent)}" placeholder="–"> <span class="unit">%</span></span></label>
+        <p class="muted small help-text">Steht im Fütterungshinweis, zum Beispiel „nur bis 20 % der Ration“.</p>` : '';
   return `<section class="card"><h2>${esc(info.feed.name)}</h2>
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
       <div class="form">
@@ -225,8 +231,9 @@ export function renderAnalysisForm(d, info) {
         ${label ? moreFields(`<label class="input"><span class="label">Text vom Lieferschein</span><textarea data-bind="text" rows="5" placeholder="Hier einfügen">${esc(d.text ?? '')}</textarea></label>
         <button class="secondary" data-action="label-read">Auslesen</button>
         <p class="muted small help-text">Vom Papier zum Beispiel mit Google Lens kopieren. Ein PDF liest die App oben direkt ein. Die App sucht Gehalte und Zusammensetzung heraus, der Rest wird nicht gespeichert.</p>`, { title: 'Text einfügen statt tippen', key: 'label-text' }) : ''}
-        <p class="muted small">${label ? 'Werte so eintragen, wie sie auf dem Lieferschein stehen. Die App rechnet mit dem TS-Gehalt auf Trockenmasse um. Spurenelemente fehlen hier, weil dort nur die Zusätze stehen.' : 'Nimm die Spalte „pro kg TS“. Was nicht im Bericht steht, bleibt leer.'}</p>
+        <p class="muted small">${label ? 'Werte so eintragen, wie sie auf dem Lieferschein stehen. Die App rechnet mit dem TS-Gehalt auf Trockenmasse um.' : 'Nimm die Spalte „pro kg TS“. Was nicht im Bericht steht, bleibt leer.'}</p>
         ${groups}
+        ${limits}
         ${label ? renderCompositionFields(d, info.hasTable !== false) : ''}
         ${label ? '' : '<p class="muted small help-text">Manche Berichte nennen zwei ME-Werte: Hier gehört der nach GfE 2023 hin. Fehlen ME, sidP oder RMD, rechnet die App sie, wenn die anderen Werte reichen.</p>'}
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(d.note ?? '')}" placeholder="z. B. Berichtsnummer, Partie"></label>

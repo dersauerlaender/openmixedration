@@ -2,7 +2,7 @@
 // Abgleich); zugeordnete Werte stehen als Stammdatum am Futtermittel (Feld `nutrients`) und gelten damit auf allen Geräten.
 // Eigene Werte (Laborbericht, Lieferschein) sind Ereignisse `feed.analysed`, für ein Futtermittel oder eine Charge.
 
-import { analysesByFeed, batchLineage, cleanComponents, componentEntry, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, matchComponent, MINERAL_ENTRIES, nutrientsFromEntry, openBatches, ownCategoryPath, parseLabelText, parseFeedTable, PASTURE_FEED, PASTURE_ID, pastureNutrientsOn, percentToFraction, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
+import { analysesByFeed, batchLineage, cleanComponents, componentEntry, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, matchComponent, MINERAL_ENTRIES, nutrientsFromEntry, openBatches, ownCategoryPath, parseLabelText, parseFeedTable, PASTURE_FEED, PASTURE_ID, pastureNutrientsOn, percentToFraction, scaleAdditives, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
 import { confirmDialog, voidReasonDialog } from './dialog.js';
 import { rememberMore } from './form.js';
 import { formatDate } from './format.js';
@@ -96,14 +96,14 @@ export function openNewAnalysis() {
   if (v?.kind !== 'nutrient-feed') return;
   const feed = /** @type {any} */ (feedOf(v.id));
   const label = !feed.homeGrown && feed.dmFraction >= 0.8;
-  update(() => openView({ kind: 'nutrient-own', id: v.id, draft: { source: label ? 'label' : 'lab', date: todayLocal(), batchId: v.batchId ?? '', dmPercent: label ? Math.round(feed.dmFraction * 1000) / 10 : undefined, values: {}, components: [], text: '', note: '' }, problems: [] }));
+  update(() => openView({ kind: 'nutrient-own', id: v.id, draft: { source: label ? 'label' : 'lab', date: todayLocal(), batchId: v.batchId ?? '', dmPercent: label ? Math.round(feed.dmFraction * 1000) / 10 : undefined, values: {}, components: [], additives: {}, maxPercent: undefined, text: '', note: '' }, problems: [] }));
 }
 
 /** @param {string} eventId */
 export function openAnalysis(eventId) {
   const v = /** @type {any} */ (state.view);
   const a = v?.kind === 'nutrient-feed' ? analyses().get(v.id)?.find((x) => x.id === eventId)?.analysis : undefined;
-  if (a) update(() => openView({ kind: 'nutrient-own', id: v.id, eventId, draft: { source: a.source, date: a.date, batchId: a.batchId ?? '', dmPercent: a.dmFraction === undefined ? undefined : a.dmFraction * 100, values: inputFromAnalysis(a), components: structuredClone(a.components ?? []), text: '', note: a.note ?? '' }, problems: [] }));
+  if (a) update(() => openView({ kind: 'nutrient-own', id: v.id, eventId, draft: { source: a.source, date: a.date, batchId: a.batchId ?? '', dmPercent: a.dmFraction === undefined ? undefined : a.dmFraction * 100, values: inputFromAnalysis(a), components: structuredClone(a.components ?? []), additives: scaleAdditives(a.additives, a.dmFraction ?? 1) ?? {}, maxPercent: a.maxPercent, text: '', note: a.note ?? '' }, problems: [] }));
 }
 
 /** @param {string|undefined} source */
@@ -118,10 +118,12 @@ export const setAnalysisSource = (source) => update(() => {
 export const readLabelText = () => update(() => {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'nutrient-own') return;
-  const { values, components, date } = parseLabelText(v.draft.text ?? '');
-  const n = Object.keys(values).length;
+  const { values, components, date, additives, maxPercent } = parseLabelText(v.draft.text ?? '');
+  const n = Object.keys(values).length + Object.keys(additives).length;
   if (!n && !components.length) { state.message = 'Im Text wurden keine Werte gefunden.'; window.scrollTo(0, 0); return; }
   Object.assign(v.draft.values, values);
+  v.draft.additives = { ...v.draft.additives, ...additives };
+  if (maxPercent !== undefined) v.draft.maxPercent = maxPercent;
   if (date && date <= todayLocal()) v.draft.date = date;
   v.draft.text = '';
   rememberMore('label-text', false);
@@ -166,7 +168,7 @@ export async function saveAnalysis() {
   const d = v.draft;
   let dmFraction = Number.isFinite(d.dmPercent) ? NaN : undefined;
   try { if (dmFraction !== undefined) dmFraction = percentToFraction(d.dmPercent); } catch { /* ungültig: meldet validateFeedAnalysis */ }
-  const analysis = /** @type {import('../core/nutrients.js').FeedAnalysis} */ ({ feedId: v.id, batchId: d.batchId || undefined, source: d.source, date: d.date, dmFraction, values: valuesFromInput(d.source, d.values, dmFraction), components: d.source === 'label' ? cleanComponents(d.components) : undefined, note: d.note.trim() || undefined });
+  const analysis = /** @type {import('../core/nutrients.js').FeedAnalysis} */ ({ feedId: v.id, batchId: d.batchId || undefined, source: d.source, date: d.date, dmFraction, values: valuesFromInput(d.source, d.values, dmFraction), components: d.source === 'label' ? cleanComponents(d.components) : undefined, ...(d.source === 'label' ? { additives: scaleAdditives(d.additives, 1 / Number(dmFraction)), maxPercent: Number.isFinite(d.maxPercent) ? d.maxPercent : undefined } : {}), note: d.note.trim() || undefined });
   const problems = validateFeedAnalysis(analysis, { today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   saving = true;

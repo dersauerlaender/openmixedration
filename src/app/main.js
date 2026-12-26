@@ -83,7 +83,7 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderRationNutrition } from './ration-nutrition.js';
-import { cowOf, PASTURE_ID, milkContentEntries, measuredSupplements, milkFromIntake, withMeasuredSupplements, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
+import { cowOf, PASTURE_ID, milkContentEntries, measuredSupplements, rationLimits, milkFromIntake, withMeasuredSupplements, planMilkContents, nutritionParts, pastureOf, rationNutrition, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
@@ -1004,7 +1004,9 @@ function rationNutritionHtml(draft) {
   const { overview, used } = withMeasuredSupplements(plan, draft, active, recent, feeds);
   const lactating = !!group.lactating;
   const cow = cowOf(group, lactating ? recentMilkContents(state.events, group.id, { today }) : undefined);
-  return renderRationNutrition(rationNutrition(nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)), { cow, lactating }), {
+  const parts = nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId));
+  return renderRationNutrition(rationNutrition(parts, { cow, lactating }), {
+    limits: rationLimits(parts),
     planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
     cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,

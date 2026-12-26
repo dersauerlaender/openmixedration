@@ -14,7 +14,7 @@ const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxi
 /**
  * @param {Nutrition|null} r
  * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean, herd?:import('../core/rationnutrients.js').Herd}, eaten?:{dmKg:number, days:number},
- *   planDmKg?:number, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt
+ *   planDmKg?:number, limits?:ReturnType<typeof import('../core/feedlimits.js').rationLimits>, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt
  */
 export function renderRationNutrition(r, info) {
   if (!r) return '';
@@ -61,8 +61,27 @@ export function renderRationNutrition(r, info) {
   return `<h3>Nährstoffe und Milch</h3>
     ${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}
     ${hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : ''}
+    ${info.limits ? limitsHtml(info.limits) : ''}
     ${moreFields(`<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`, { title: 'Alle Nährstoffe der Ration', key: 'ration-nutrition' })}
     <p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Gibt es für die Zufütterung Ist-Werte, zum Beispiel vom Roboter, zählen sie, bis du die Menge in der Ration änderst. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Bei der Weide gelten die Nährstoffe, die heute eingetragen sind.</p>`;
+}
+
+const TRACE_NAMES = { cu: 'Kupfer', zn: 'Zink', mn: 'Mangan', se: 'Selen' };
+
+/** Harte Grenzen: Überschreitungen offen, der Rest zum Aufklappen @param {ReturnType<typeof import('../core/feedlimits.js').rationLimits>} l */
+function limitsHtml({ trace, shares }) {
+  if (!trace.length && !shares.length) return '';
+  const mg = (/** @type {{key:string}} */ t, /** @type {number} */ x) => n(x, t.key === 'se' ? 2 : 0);
+  const over = [...trace.filter((t) => t.over).map((t) => `${TRACE_NAMES[t.key]}: ${t.missing.length ? 'mindestens ' : ''}${mg(t, t.mgPerKg)}\u00a0mg je kg Futter, erlaubt sind ${mg(t, t.max)}\u00a0mg.`),
+    ...shares.filter((s) => s.over).map((s) => `${esc(s.name)}: ${n(s.percent, 1)}\u00a0% der Ration, laut Hersteller höchstens ${plain(s.max)}\u00a0%.`)];
+  const maybe = trace.filter((t) => t.maybe).map((t) => `${TRACE_NAMES[t.key]}: rechnerisch ${mg(t, t.mgPerKg)}\u00a0mg je kg Futter, erlaubt sind ${mg(t, t.max)}\u00a0mg. Aus Zusätzen und Laborwerten kommen ${mg(t, t.surePerKg)}\u00a0mg, der Rest sind Tabellenwerte.`);
+  const missing = [...new Set(trace.flatMap((t) => t.missing))];
+  const warn = '<br><strong class="small nutrition-warn">zu hoch</strong>';
+  return `${over.length ? `<p class="message small"><strong>Höchstgrenze überschritten</strong><br>${over.join('<br>')}</p>` : ''}${maybe.length ? `<p class="small"><strong>Höchstgrenze möglicherweise überschritten</strong><br>${maybe.join('<br>')} Tabellenwerte schwanken je nach Herkunft stark. Frag im Zweifel den Hersteller oder die Fütterungsberatung.</p>` : ''}
+    ${moreFields(`${trace.length ? `<table class="summary compact"><thead><tr><th>mg je kg Futter</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${trace.map((t) => `<tr><td>${TRACE_NAMES[t.key]}</td><td class="num">${t.missing.length ? 'ab ' : ''}${mg(t, t.mgPerKg)}${t.over ? warn : t.maybe ? '<br><strong class="small">möglich</strong>' : ''}</td><td class="num">${mg(t, t.max)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${missing.length ? `<p class="muted small">„ab“ heißt: Es kann mehr sein. Es fehlen Angaben für ${missing.map(esc).join(', ')}. Bei Mischfutter gehören die Zusätze und die Zusammensetzung vom Lieferschein dazu.</p>` : ''}
+      ${shares.length ? `<table class="summary compact"><thead><tr><th>Anteil an der TM</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${shares.map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${n(s.percent, 1)} %${s.over ? warn : ''}</td><td class="num">${plain(s.max)} %</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="muted small help-text">Gesetzliche Höchstgehalte für wiederkäuende Rinder, je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen (EU-Verordnungen 2018/1039, 2016/1095, 2017/1490 und 2019/49). Der Höchstanteil kommt vom Lieferschein. Jod, Kobalt, Vitamine und Futter, das nicht in der Ration steht, prüft die App nicht.</p>`, { title: 'Höchstgrenzen', key: 'ration-limits' })}`;
 }
 
 /** @type {Record<string, string>} */

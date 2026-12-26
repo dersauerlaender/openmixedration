@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.136.1';
+const VERSION = 'omr-shell-0.137.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '9df7a762e6d377d0',
-  'src/app/main.js': 'f8a7d05c0ea798de',
+  'src/app/main.js': '9315226a683a7636',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '62752a7509a8c328',
   'src/app/masterdata-view.js': '8a21a004254af1f7',
   'src/app/ration-view.js': 'a3a4b8a811c8a4f8',
-  'src/core/index.js': '1d2da76a2461d6f9',
+  'src/core/index.js': 'a477090ba7fbef1e',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '82ceac4f2f037693',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '1cf00c27a2eb95dc',
+  'src/app/version.js': 'ad80325b8c7c2ae0',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': 'cc4e2990aecb346b',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '44eb8126a21b4401',
+  'src/app/changelog.js': '21673332534aaa6f',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -153,12 +153,12 @@ const HASHES = {
   'src/app/clock-actions.js': '9562e65c8d91d66a',
   'src/core/feedtable.js': 'f87a68ceccf3ab0a',
   'src/app/zip.js': 'f0ebdfa0217e6d10',
-  'src/app/nutrient-actions.js': '8dc5c53d249d50d2',
-  'src/app/nutrient-view.js': 'c0b04c0422005920',
-  'src/core/nutrients.js': '0e5e665070b693d1',
-  'src/core/feedmix.js': 'c68cf6e9ea37c9df',
+  'src/app/nutrient-actions.js': 'bde060afb1064dd7',
+  'src/app/nutrient-view.js': '8a1cce8e2555f20d',
+  'src/core/nutrients.js': 'f2dc4cc115a38685',
+  'src/core/feedmix.js': 'c2ee6550e40b4b42',
   'src/core/rationnutrients.js': 'ce97b1b906b8800d',
-  'src/app/ration-nutrition.js': '8554efaeb113e13d',
+  'src/app/ration-nutrition.js': '5d450cf8922bb425',
   'src/core/feedcategories.js': '90540f6255f0d91a',
   'src/core/intakemilk.js': '449580ec60aba660',
   'src/app/intake-milk-view.js': '8ca233aa4e5e9385',
@@ -166,8 +166,9 @@ const HASHES = {
   'src/core/labreport.js': '32fc5d201998acc7',
   'src/core/filekind.js': 'b656762a1e155eee',
   'src/app/pdf.js': 'bea2b5cd1e735b93',
-  'src/app/shared-actions.js': 'b478f0ee2165e7e3',
+  'src/app/shared-actions.js': 'c5105027c5d3b857',
   'src/app/shared-view.js': '6b3a40de53b6a4b3',
+  'src/core/feedlimits.js': '4006f37ba6e9be9e',
 };
 
 const SHELL = [
@@ -319,6 +320,7 @@ const SHELL = [
   'src/app/pdf.js',
   'src/app/shared-actions.js',
   'src/app/shared-view.js',
+  'src/core/feedlimits.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

@@ -23,8 +23,8 @@ test('Text mit Zahl hinter dem Namen und weiteren Angaben', () => {
 
 test('Nur die Zusammensetzung, nur Gehalte, nichts', () => {
   assert.deepEqual(names(parseLabelText('60 % Gerste, 40 % Hafer').components), ['60 Gerste', '40 Hafer']);
-  assert.deepEqual(parseLabelText('18 % Rohprotein, 0,6 % Natriumchlorid'), { values: { cp: 18 }, components: [] });
-  assert.deepEqual(parseLabelText('Guten Tag'), { values: {}, components: [] });
+  assert.deepEqual(parseLabelText('18 % Rohprotein, 0,6 % Natriumchlorid'), { values: { cp: 18 }, components: [], additives: {} });
+  assert.deepEqual(parseLabelText('Guten Tag'), { values: {}, components: [], additives: {} });
   assert.deepEqual(parseLabelText('0,6 % Natriumchlorid 0,1 % Magnesiumoxid').values, {}, 'Natriumchlorid ist nicht Natrium');
 });
 

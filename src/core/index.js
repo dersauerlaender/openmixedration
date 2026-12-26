@@ -49,6 +49,7 @@ export * from './robotimport.js';
 export * from './feedtable.js';
 export * from './nutrients.js';
 export * from './feedmix.js';
+export * from './feedlimits.js';
 export * from './rationnutrients.js';
 export * from './intakemilk.js';
 export * from './labreport.js';
