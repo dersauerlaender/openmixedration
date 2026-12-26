@@ -2,7 +2,9 @@
 // Gerechnet wird mit demselben Kern wie die Vorschläge für die Mengen (`rationplan.js`), geprüft mit derselben Bewertung wie die Ration.
 
 import { guideDistances, optimizeRation } from './rationplan.js';
-import { rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { limitedFmKg } from './mixrules.js';
+import { shrinkSteps } from './rationmix.js';
+import { MINERAL_NEED, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 
 /** @typedef {import('./rationplan.js').PlanPosition} PlanPosition */
 /** @typedef {import('./rationplan.js').Row} Row */
@@ -14,7 +16,7 @@ export const MIN_COMPONENT_PERCENT = 3;
 
 /**
  * @typedef {Object} MixCandidate Futtermittel, das im Mischfutter vorkommen darf
- * @property {string} id @property {string} name @property {number} dmFraction
+ * @property {string} id @property {string} name wie in der Tabelle @property {number} dmFraction
  * @property {import('./rationnutrients.js').Effective} [nutrients]
  * @property {number|null} eurPerKg je kg FM
  * @property {number} [minPercent] Mindestanteil am Mischfutter, % der FM; damit ist es immer enthalten @property {number} [maxPercent] Höchstanteil
@@ -30,6 +32,9 @@ export const MIN_COMPONENT_PERCENT = 3;
 
 /** Futterkalk, Salz und Ähnliches @param {MixCandidate} c */
 const isMineral = (c) => (c.nutrients?.values.ash ?? 0) >= 800;
+/** Ab diesem Gehalt (g je kg TM) gilt ein Mineral als Quelle für ein Element */
+const MAIN_ELEMENT = 50;
+const MILK_ROOM = 1.1;
 /** Ab diesem zusätzlichen Abstand gilt ein schon verletzter Richtwert als schlechter */
 const WORSE = 0.02;
 const hintKey = (/** @type {Hints[number]} */ h) => `${h.key}:${h.kind}`;
@@ -37,12 +42,13 @@ const hintKey = (/** @type {Hints[number]} */ h) => `${h.key}:${h.kind}`;
 /**
  * Rezept suchen. Mehrere Mischungen teilen sich die Futtermenge, jeder Bestandteil gehört zu einer von ihnen.
  * @param {{positions:PlanPosition[], replaces:string[], dmKg?:number, mixes:MixWish[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null,
- *   goal:import('./rationplan.js').PlanGoal, limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} input
+ *   goal:import('./rationplan.js').PlanGoal, limits?:import('./amountlimits.js').FeedLimits, daily?:readonly import('./mixrules.js').FoodLimit[], feeds:Record<string, any>}} input
+ *   daily: übliche Tagesmengen (`FOOD_LIMITS`), das Futter der übrigen Ration zählt mit
  *   replaces: Futtermittel am Trog, die wegfallen; dmKg: Menge aller Mischungen in kg TM je Tier und Tag, ohne Angabe so viel, wie wegfällt. Mehr oder weniger geht anteilig vom übrigen Trogfutter ab.
  * @returns {MixPlan}
  */
 export function planMix(input) {
-  const { positions, replaces, mixes, pasture, cow, milkCt, goal, limits = {}, feeds } = input;
+  const { positions, replaces, mixes, pasture, cow, milkCt, goal, limits = {}, daily = [], feeds } = input;
   const gone = (/** @type {PlanPosition} */ p) => p.place === 'mix' && replaces.includes(p.id);
   const freed = positions.reduce((s, p) => s + (gone(p) ? p.dmKg : 0), 0);
   const dmKg = input.dmKg ?? freed;
@@ -61,6 +67,16 @@ export function planMix(input) {
   const sumCost = (/** @type {{p:PlanPosition, f:number}[]} */ list) => (list.some(({ p }) => p.eurPerKg === null) ? null : list.reduce((s, { p, f }) => s + p.dmKg * f * Number(p.eurPerKg), 0));
   const keepCost = sumCost(kept);
 
+  // Kalk und Salz dürfen die Mischung nicht füllen: höchstens so viel, wie das übrige Futter offen lässt, mit etwas Luft für mehr Milch
+  const milkNow = rationNutrition(beforeParts, { cow, lactating: true })?.milk?.kg ?? 0;
+  const mineralCap = (/** @type {MixCandidate} */ c, /** @type {number} */ intake) => Math.max(0, ...Object.entries(MINERAL_NEED).map(([key, [perDm, perMilk]]) => {
+    const content = Number(/** @type {any} */ (c.nutrients?.values)?.[key] ?? 0);
+    const have = keep.map((q) => /** @type {any} */ (q.nutrients?.values)?.[key]);
+    // Fehlt ein Gehalt im übrigen Futter, wird der Richtwert nicht geprüft und nichts dafür eingeplant
+    if (content < MAIN_ELEMENT || have.some((x) => x === undefined)) return 0;
+    return (perDm * intake + perMilk * milkNow * MILK_ROOM - keep.reduce((s, q, i) => s + q.dmKg * have[i], 0)) / content;
+  }));
+
   /** @typedef {{c:MixCandidate, min:number}[][]} Choice je Mischung die Bestandteile, die noch im Rennen sind, mit Mindestanteil in % */
   const solve = (/** @type {Choice} */ choice, relax = false) => {
     const list = choice.flatMap((mix, m) => mix.map((x) => ({ ...x, m })));
@@ -73,7 +89,7 @@ export function planMix(input) {
       ...list.flatMap((own, i) => {
         const line = (/** @type {number} */ share, /** @type {1|-1} */ sign) => list.map((o, j) => sign * ((i === j ? 1 : 0) - (o.m === own.m ? share / 100 : 0)) / o.c.dmFraction);
         const max = own.c.maxPercent ?? 100;
-        return [...(max < 100 ? [{ x: line(max, 1), b: 0, about: /** @type {const} */ ({ type: 'share', name: own.c.name, kind: 'high' }) }] : []),
+        return [...(isMineral(own.c) && !(own.min > 0) ? [{ x: list.map((_, j) => (i === j ? 1 : 0)), b: mineralCap(own.c, intake) }] : []), ...(max < 100 ? [{ x: line(max, 1), b: 0, about: /** @type {const} */ ({ type: 'share', name: own.c.name, kind: 'high' }) }] : []),
           ...(own.min > 0 ? [{ x: line(own.min, -1), b: 0, about: /** @type {const} */ ({ type: 'share', name: own.c.name, kind: 'low' }) }] : [])];
       }),
       // Eigene Höchstmengen der Gruppe zählen das Futter in der übrigen Ration mit
@@ -83,6 +99,8 @@ export function planMix(input) {
         const have = keep.reduce((s, q) => s + (q.key === feedId ? q.dmKg : 0), 0);
         return [{ x: list.map(({ c }) => (c.feedId === feedId ? 1 : 0)), b: Math.max(0, max - have), about: /** @type {const} */ ({ type: 'limit', name: feeds[feedId]?.name ?? '', kind: 'high' }) }];
       }),
+      ...daily.flatMap((l) => (l.maxFmKg === undefined || !list.some(({ c }) => l.re.test(c.name)) ? [] : [{ x: list.map(({ c }) => (l.re.test(c.name) ? 1 / c.dmFraction : 0)),
+        b: Math.max(0, l.maxFmKg - limitedFmKg(l, keep, feeds)), about: /** @type {const} */ ({ type: 'daily', name: l.name, kind: 'high' }) }])),
     ];
     const plan = optimizeRation({ positions, pasture, cow, milkCt, goal: !relax ? goal : milkCt !== null && vars.every((v) => v.eurPerKg !== null) ? 'iofc' : 'milk', step: 0, feeds, swap: { vars, keep, keepCostEur: keepCost ?? 0, rows, relax } });
     if (plan.status !== 'ok') return { plan };
@@ -173,4 +191,26 @@ export function roundShares(rows) {
     rest -= step;
   }
   return out.map(tidy);
+}
+
+/**
+ * Neues Mischfutter in die Ration eintragen: Es kommt mit gleicher TM an die Stelle der ersten ersetzten Position, die übrigen entfallen samt ihren Ladeschritten.
+ * @param {any} ration @param {string[]} replaces @param {{id:string, dmFraction:number}} feed @param {Record<string, any>} feeds @param {{id:string, dmKg:number}[]} amounts Menge der ersetzten Futtermittel, kg TM je Tier
+ */
+export function applyMix(ration, replaces, feed, feeds, amounts) {
+  const old = ration.items.filter((/** @type {any} */ i) => i.kind === 'feed' && i.amount.per !== 'mix1000' && replaces.includes(i.feedId));
+  if (!old.length) return ration;
+  const [first, ...rest] = old;
+  const total = amounts.reduce((s, a) => s + (replaces.includes(a.id) ? a.dmKg : 0), 0);
+  const same = old.filter((/** @type {any} */ i) => i.feedId === first.feedId);
+  const own = Number(amounts.find((a) => a.id === first.feedId)?.dmKg);
+  // Steht das erste Futter mehrmals da, zählt für die erste Position nur ihr Teil
+  const firstDm = same.length === 1 ? own : (own * first.amount.value) / same.reduce((/** @type {number} */ s, /** @type {any} */ i) => s + i.amount.value, 0);
+  const factor = (total / firstDm) * (first.amount.basis === 'fm' ? feeds[first.feedId].dmFraction / feed.dmFraction : 1);
+  const value = first.amount.value * factor;
+  const digits = value >= 100 ? 1 : value >= 10 ? 10 : 100;
+  const gone = new Set(rest.map((/** @type {any} */ i) => i.id));
+  const items = ration.items.filter((/** @type {any} */ i) => !gone.has(i.id)).map((/** @type {any} */ i) => (i.id === first.id ? { ...i, feedId: feed.id, amount: { ...i.amount, value: Math.round(value * digits) / digits } } : i));
+  const steps = shrinkSteps(ration.sequence.steps.filter((/** @type {any} */ s) => s.kind !== 'load' || !gone.has(s.itemId)), new Map([[first.id, factor]]), Infinity);
+  return { ...ration, items, sequence: { ...ration.sequence, steps } };
 }

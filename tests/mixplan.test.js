@@ -1,7 +1,7 @@
 // Mischfutter-Empfehlung: Rezept aus erlaubten Bestandteilen, Anteile, Krümel, Rundung, Richtwerte (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveNutrients, MIN_COMPONENT_PERCENT, MINERAL_ENTRIES, planMix, rationHints, rationNutrition, roundShares } from '../src/core/index.js';
+import { applyMix, effectiveNutrients, FOOD_LIMITS, limitedFmKg, MIN_COMPONENT_PERCENT, MINERAL_ENTRIES, planMix, planningPrices, rationHints, rationNutrition, roundShares, usualMaxPercent } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const M = { ca: 7, p: 4.5, mg: 3, na: 2, k: 20, cl: 8, s: 3, cu: 8, zn: 40, mn: 60, se: 0.05 };
@@ -128,4 +128,64 @@ test('Runden: Rest an den größten mit Platz, Mineralisches aufwärts', () => {
   const row = (exact, more = {}) => ({ exact, min: 0, max: 100, digits: 0, up: false, ...more });
   assert.deepEqual(roundShares([row(60.4), row(38.37), row(1.23, { digits: 1, up: true })]), [60.7, 38, 1.3]);
   assert.deepEqual(roundShares([row(40, { max: 40 }), row(58.63), row(1.37, { digits: 1, up: true })]), [40, 58.6, 1.4]);
+});
+
+test('Übliche Mengen: Zuordnung nach dem Namen in der Tabelle, Silage und Nebenprodukte zählen nicht als Getreide', () => {
+  assert.deepEqual(['Körnermais', 'Gerste', 'Weizenkleie, stärkereich', 'Rapsextraktionsschrot unbehandelt', 'Maissilage, Sorte', 'GPS, Weizen'].map(usualMaxPercent), [50, 40, 20, undefined, undefined, undefined]);
+  const ids = (n) => FOOD_LIMITS.filter((l) => l.re.test(n)).map((l) => l.id);
+  assert.deepEqual(ids('Mais'), ['maize', 'grain']);
+  assert.deepEqual(ids('Rapsextraktionsschrotfutter, geschützt'), ['rapeseedMeal']);
+  assert.deepEqual(ids('Maiskleberfutter'), ['glutenFeed']);
+  assert.deepEqual(ids('Weizenkleberfutter'), []);
+});
+
+test('Tagesmenge zählt Bestandteile anderer Mischfutter der Ration mit', () => {
+  // Roboterfutter: 4 kg TM bei 80 % TS = 5 kg FM, davon 60 % Raps = 3 kg
+  const nutrients = effectiveNutrients(undefined, [{ id: 'l', analysis: /** @type {any} */ ({ feedId: 'mlf', source: 'label', date: '2026-12-01', dmFraction: 0.8, values: V.mlf, components: [{ percent: 60, name: 'Rapsschrot' }, { percent: 40, name: 'Mais' }] }) }]);
+  const pos = positions.map((p) => (p.id === 'mlf' ? { ...p, parts: [{ ...p.parts[0], nutrients }] } : p));
+  const feeds = { mlf: { name: 'mlf', dmFraction: 0.8 } };
+  const raps = FOOD_LIMITS.find((l) => l.id === 'rapeseedMeal');
+  near(limitedFmKg(/** @type {any} */ (raps), pos[3].parts, feeds), 3);
+  const mix = [{ ...korn, name: 'Kornersatz' }, { ...schrot, name: 'Rapsextraktionsschrot', minPercent: 0 }, salz];
+  const free = run(mix, { positions: pos, feeds, goal: 'milk' });
+  const daily = run(mix, { positions: pos, feeds, goal: 'milk', daily: [{ ...raps, maxFmKg: 3.2 }] });
+  assert.ok((share(free, 'schrot') / 100) * free.recipes[0].fmKg > 0.3, 'ohne Grenze mehr');
+  assert.ok((share(daily, 'schrot') / 100) * daily.recipes[0].fmKg <= 0.2 + 0.02);
+  assert.ok(daily.binding.some((b) => b.type === 'daily' && /Raps/.test(b.name)));
+});
+
+test('Eintragen: gleiche TM an der Stelle des alten Futters, weitere ersetzte Positionen und ihre Schritte entfallen', () => {
+  const load = (itemId) => ({ kind: 'load', id: `s${itemId}`, itemId, quantity: { type: 'fixed', ...(itemId === 'b' ? { fmKg: 100 } : {}) } });
+  const ration = { items: [{ id: 'a', kind: 'feed', feedId: 'gras', amount: { value: 11, basis: 'dm', per: 'animal' } }, { id: 'b', kind: 'feed', feedId: 'alt', amount: { value: 200, basis: 'fm', per: 'group', referenceAnimalCount: 60 } },
+    { id: 'c', kind: 'feed', feedId: 'korn', amount: { value: 1, basis: 'dm', per: 'animal' } }], sequence: { steps: [load('a'), load('b'), load('c')] } };
+  const feeds = { gras: { dmFraction: 0.35 }, alt: { dmFraction: 0.9 }, korn: { dmFraction: 0.88 } };
+  const next = applyMix(ration, ['alt', 'korn'], { id: 'neu', dmFraction: 0.88 }, feeds, [{ id: 'alt', dmKg: 3 }, { id: 'korn', dmKg: 1 }]);
+  assert.deepEqual(next.items.map((i) => i.feedId), ['gras', 'neu']);
+  // 200 kg × 0,9 = 180 kg TM (3 kg je Tier) → 4 kg je Tier = 240 kg TM = 272,7 kg FM
+  assert.deepEqual(next.items[1].amount, { value: 273, basis: 'fm', per: 'group', referenceAnimalCount: 60 });
+  assert.deepEqual(next.sequence.steps.map((s) => s.itemId), ['a', 'b']);
+  near(next.sequence.steps[1].quantity.fmKg, 100 * (4 / 3) * (0.9 / 0.88));
+  assert.equal(ration.items.length, 3, 'Eingabe bleibt');
+});
+
+test('Geplanter Preis gilt, bis eine Charge einen Preis hat', () => {
+  const feeds = { neu: { id: 'neu', dmFraction: 0.88, planPricePerTDm: 300 } };
+  assert.equal(planningPrices({ batches: {} }, feeds).neu, 300);
+  assert.equal(planningPrices({ batches: { b: { id: 'b', feedId: 'neu', storedAt: '2026-12-01', pricePerTDm: 320 } } }, feeds).neu, 320);
+});
+
+test('Mineralisches ist kein Füllstoff: nur so viel, wie der Bedarf höchstens verlangt', () => {
+  const kalk = { id: '@CaCO3', name: 'Futterkalk', dmFraction: 1, eurPerKg: 0.05, nutrients: eff(MINERAL_ENTRIES[0].values) };
+  // Kalzium reicht aus dem übrigen Futter, Korn und Schrot füllen die Mischung nicht: früher kamen 20 % Kalk hinein
+  const p = run([{ ...korn, maxPercent: 40 }, { ...schrot, maxPercent: 40 }, kalk]);
+  assert.equal(p.status, 'none');
+  // Überschuss im Pansen begrenzt den Schrot, Korn ist gedeckelt: lieber ein gemeldeter Richtwert als Kalk
+  const capped = run([{ ...korn, maxPercent: 50 }, schrot, kalk]);
+  assert.equal(share(capped, '@CaCO3'), 0);
+  // Mit Mindestanteil kommt er trotzdem hinein, und bei Mangel, so viel wie nötig
+  assert.ok(share(run([korn, schrot, { ...kalk, minPercent: 1 }]), '@CaCO3') >= 1);
+  const poor = positions.map((q) => (q.id === 'alt' ? q : { ...q, parts: q.parts.map((x) => ({ ...x, nutrients: eff({ ...V[q.id], ca: 5 }) })) }));
+  const needed = run([korn, schrot, kalk], { positions: poor });
+  assert.equal(needed.status, 'ok');
+  assert.ok(share(needed, '@CaCO3') > 0 && share(needed, '@CaCO3') < 3, `${share(needed, '@CaCO3')}`);
 });

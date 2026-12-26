@@ -54,6 +54,7 @@ export * from './feedmix.js';
 export * from './feedlimits.js';
 export * from './rationplan.js';
 export * from './mixplan.js';
+export * from './mixrules.js';
 export * from './rationrange.js';
 export * from './silagerisk.js';
 export * from './rationcompare.js';

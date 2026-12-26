@@ -88,6 +88,8 @@ import { rationFigures, rationNutritionHtml, rationParts } from './ration-assess
 import { renderPlan } from './plan-view.js';
 import { openStockGoals, rangesWithGoals, saveStockGoals, stockGoalsInfo } from './stock-goals-actions.js';
 import { renderStockGoals } from './stock-goals-view.js';
+import { applyOpenMix, confirmPrices, copyCurrentMix, mixFormInfo, mixResultInfo, openMix, removeMixRow, runMix, setMixGoal, shareMix, toggleReplaced } from './mix-actions.js';
+import { renderMixForm, renderMixResult } from './mix-view.js';
 import { applyOpenPlan, openPlan, planInfo, setPlan } from './plan-actions.js';
 import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit } from './limits-actions.js';
 import { PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents } from '../core/index.js';
@@ -543,6 +545,15 @@ function handle(el) {
     case 'feed-limits': return openFeedLimits(el.dataset.id ?? '', rationParts(state.view?.kind === 'ration' ? /** @type {any} */ (state.view).draft : rationOfGroup(el.dataset.id ?? ''))?.parts ?? []);
     case 'stock-goals': return openStockGoals();
     case 'stock-goals-save': return saveStockGoals();
+    case 'mix-open': return openMix();
+    case 'mix-replace': return toggleReplaced(el.dataset.id ?? '');
+    case 'mix-remove': return removeMixRow(Number(el.dataset.index));
+    case 'mix-copy': return copyCurrentMix();
+    case 'mix-prices-ok': return confirmPrices();
+    case 'mix-run': return runMix();
+    case 'mix-goal': return setMixGoal(el.dataset.value);
+    case 'mix-share': return shareMix();
+    case 'mix-apply': return applyOpenMix();
     case 'plan-open': return openPlan(el.dataset.value ?? '');
     case 'plan-goal': return setPlan({ goal: el.dataset.value });
     case 'plan-apply': return applyOpenPlan();
@@ -1284,7 +1295,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
 const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1375,7 +1386,7 @@ function renderView() {
     const entry = v.kind === 'nutrient-entry' ? table?.entries.find((e) => e.id === v.entryId) : undefined;
     if (entry) return renderEntryPreview(feedOf(v.id), entry, v.draft);
     const component = v.kind === 'nutrient-pick' ? v.component : undefined;
-    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || 'Neuer Bestandteil' : feedOf(v.id).name, v.q, entryListHtml(v), !!component, v.setup) : renderTableHelp();
+    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || (component.mix ? 'Futtermittel wählen' : 'Neuer Bestandteil') : feedOf(v.id).name, v.q, entryListHtml(v), !!component, v.setup, component?.mix) : renderTableHelp();
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {
@@ -1467,6 +1478,8 @@ function renderView() {
     return renderGroupList(state.master, names);
   }
   if (v?.kind === 'stock-goals') return renderStockGoals(v.draft, stockGoalsInfo(v));
+  if (v?.kind === 'ration-mix') return renderMixForm(v.draft, mixFormInfo(v));
+  if (v?.kind === 'ration-mix-result') return renderMixResult(v.result, mixResultInfo(v));
   if (v?.kind === 'ration-plan') return renderPlan(v.plan, planInfo(v));
   if (v?.kind === 'feed-limits') return renderFeedLimits(v.draft, limitsInfo(v));
   if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });

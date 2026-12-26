@@ -33,7 +33,7 @@ const STOCK_MARGIN = 0.01;
  * @property {NutritionPart[]} parts Futter mit Nährstoffen; mehrere bei einem Mischlager
  */
 /**
- * @typedef {{type:'step'|'limit'|'maker'|'stock'|'share', name:string, kind:'low'|'high'}|{type:'guide', key:string, kind:'low'|'high'}} Binding was einen besseren Vorschlag aufhält
+ * @typedef {{type:'step'|'limit'|'maker'|'stock'|'share'|'daily', name:string, kind:'low'|'high'}|{type:'guide', key:string, kind:'low'|'high'}} Binding was einen besseren Vorschlag aufhält
  * @typedef {{status:'ok', amounts:Record<string, number>, binding:Binding[], stationChanged:boolean}
  *   |{status:'nutrients', names:string[]}|{status:'price', names:string[]}|{status:'milkPrice'}|{status:'healthy'}|{status:'none'}} Plan
  */

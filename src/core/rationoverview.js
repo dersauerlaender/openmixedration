@@ -21,6 +21,8 @@ export function planningPrices(stock, feeds) {
     const p = next ? batchPricePerTDm(next, feeds[feedId]) : undefined;
     if (Number.isFinite(p)) out[feedId] = /** @type {number} */ (p);
   }
+  // Geplanter Preis eines neuen Mischfutters, bis die erste Charge einen hat
+  for (const f of Object.values(feeds)) if (out[f.id] === undefined && f.planPricePerTDm > 0) out[f.id] = f.planPricePerTDm;
   for (const f of Object.values(feeds)) {
     if (!f.components?.length) continue;
     const dm = f.components.reduce((/** @type {number} */ s, /** @type {any} */ c) => s + c.share * c.dmFraction, 0);

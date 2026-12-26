@@ -246,9 +246,9 @@ export function renderAnalysisForm(d, info) {
 }
 
 /** Eintrag für ein Futtermittel oder einen Bestandteil suchen @param {string} title @param {string} q @param {string} listHtml @param {boolean} [component] @param {boolean} [setup] aus der Einrichtung: auch ohne Nährstoffe */
-export const renderEntryPicker = (title, q, listHtml, component = false, setup = false) => `<section class="card"><h2>${esc(title)}</h2>
-      <p class="muted small">Welcher Eintrag passt am besten? ${component ? 'Gibt es keinen, bleibt der Bestandteil ohne Werte.' : 'Mischfutter steht nicht in der Tabelle, dafür gibt es „Eigene Werte eintragen“ mit der Zusammensetzung.'}</p>
-      ${component ? '<p><button class="secondary" data-action="component-none">Ohne Werte lassen</button></p>' : ''}${setup ? '<p><button class="secondary" data-action="setup-nutrient-none">Ohne Nährstoffe</button></p>' : ''}
+export const renderEntryPicker = (title, q, listHtml, component = false, setup = false, mix = false) => `<section class="card"><h2>${esc(title)}</h2>
+      <p class="muted small">Welcher Eintrag passt am besten? ${mix ? 'Nur Einträge mit Energie und Eiweiß lassen sich verwenden.' : component ? 'Gibt es keinen, bleibt der Bestandteil ohne Werte.' : 'Mischfutter steht nicht in der Tabelle, dafür gibt es „Eigene Werte eintragen“ mit der Zusammensetzung.'}</p>
+      ${component && !mix ? '<p><button class="secondary" data-action="component-none">Ohne Werte lassen</button></p>' : ''}${setup ? '<p><button class="secondary" data-action="setup-nutrient-none">Ohne Nährstoffe</button></p>' : ''}
       <label class="input"><span class="label">Suchen</span><input type="search" data-nutrient-search value="${esc(q)}" placeholder="z. B. ${component ? 'Weizenkleie' : 'Grassilage 2. Schnitt'}" autocomplete="off"></label>
       <div id="nutrient-list">${listHtml}</div>
     </section>`;

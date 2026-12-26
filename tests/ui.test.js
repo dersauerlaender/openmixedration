@@ -1353,7 +1353,7 @@ async function withApp(options, run) {
     const page = await openPage(cdp);
     await page.goto(`http://localhost:${port}/`);
     if (options) {
-      writeFileSync(file, JSON.stringify(fixtureBackup(options)));
+      writeFileSync(file, JSON.stringify(options.events ? createBackup({ events: options.events, deviceId: 'ui', createdAt: new Date().toISOString() }) : fixtureBackup(options)));
       await page.setFile('#backup-file', file);
       await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
     }
@@ -1723,4 +1723,97 @@ test('Klicktest: Zeichnen im Hintergrund verschluckt keinen Tipp auf einen Knopf
   await new Promise((r) => { setTimeout(r, 1000); });
   await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
   await page.waitFor("document.querySelector('.wizard-step')", 'Einrichtung geöffnet');
+}));
+
+/** Demodaten mit erfundenen Nährstoffen; das Ausgleichsfutter hat eine Zusammensetzung wie auf dem Lieferschein */
+function mixEvents() {
+  let n = 0;
+  const id = () => `0193d000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
+  const today = new Date().toISOString().slice(0, 10);
+  const events = buildDemoEvents({ today, newId: id, deviceId: 'ui' });
+  const at = new Date().toISOString();
+  for (const e of events) if (e.type === 'batch.stored') /** @type {any} */ (e.payload).pricePerT ??= 50;
+  const M = { ca: 7, p: 4.5, mg: 3, na: 2, k: 20, cl: 8, s: 3 };
+  const V = /** @type {Record<string, any>} */ ({
+    gras: { ash: 95, cp: 135, ge: 18.6, omd: 74, me: 10.5, sidP: 80, rmd: 1, fat: 32, starch: 0, sugar: 40, resistantStarch: 0, andfom: 470, passageRate: 2.6, ...M },
+    kraft: { ash: 70, cp: 200, ge: 18.5, omd: 84, me: 12.5, sidP: 125, rmd: 2, fat: 35, starch: 280, sugar: 65, resistantStarch: 50, andfom: 240, passageRate: 3.5, ...M },
+    korn: { ash: 20, cp: 100, ge: 18.6, omd: 88, me: 13.6, sidP: 100, rmd: -8, fat: 40, starch: 680, sugar: 20, resistantStarch: 200, andfom: 120, passageRate: 3.5, ca: 0.4, p: 3.3, mg: 1.4, na: 0.2, k: 5, cl: 0.8, s: 1.4 },
+    schrot: { ash: 70, cp: 360, ge: 19.2, omd: 82, me: 12.1, sidP: 155, rmd: 24, fat: 30, starch: 50, sugar: 70, resistantStarch: 0, andfom: 270, passageRate: 3.5, ca: 6, p: 9, mg: 4.5, na: 0.6, k: 16, cl: 1, s: 5 },
+  });
+  const ev = (/** @type {string} */ type, /** @type {any} */ payload) => events.push(/** @type {any} */ ({ id: id(), type, schemaVersion: 1, deviceId: 'ui', occurredAt: at, recordedAt: at, payload }));
+  const feeds = new Set(events.filter((e) => e.type === 'masterdata.changed' && /** @type {any} */ (e.payload).entity === 'feed').map((e) => /** @type {any} */ (e.payload).entityId));
+  for (const feedId of feeds) if (feedId !== 'af') ev('feed.analysed', { feedId, source: 'lab', date: today, values: ['mlf', 'kkf', 'fhk'].includes(feedId) ? V.kraft : V.gras });
+  const entry = (/** @type {string} */ key, /** @type {string} */ name) => ({ id: key, name, dmFraction: 0.88, values: V[key] });
+  ev('feed.analysed', { feedId: 'af', source: 'label', date: today, dmFraction: 0.88, values: {}, components: [{ percent: 55, name: 'Mais', entry: entry('korn', 'Körnermais') }, { percent: 45, name: 'Raps', entry: entry('schrot', 'Rapsextraktionsschrot') }] });
+  return events;
+}
+
+test('Klicktest: Mischfutter empfehlen – Auswahl aus dem heutigen Futter, Rezept, Ziel wechseln, übernehmen, Preise gemerkt', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  await page.click('[data-tab=master]');
+  // Erfundene Tabelle, keine Werte der DLG
+  await page.click('[data-view=nutrients]');
+  const dir = mkdtempSync(join(tmpdir(), 'omr-table-'));
+  const cells = { TMGEHALT: 880, MEFAN1: 13.1, SIDPFAN1: 104, RMDFAN1: -3, CP: 120, CL: 25, CA: 25, STAERKE: 560, BESTSTAERKE: 60, ZUCKER: 30, ANDFOM: 200, OMDFAN1: 88, GE: 18.5, PASSAGERATE1: 3.5, CAMIN: 0.8, P: 3.8, MG: 1.4, NA: 0.2, K: 5.5, CLMIN: 1.1, S: 1.6 };
+  writeFileSync(join(dir, 'tabelle.json'), JSON.stringify([{ PRIMARYID: '7', KURZBEZEICHNUNG: 'Gerste', KONSERVIERUNG: 'trocken', AUFWUCHS: null, ...Object.fromEntries(Object.entries(cells).map(([k, x]) => [k, { value: String(x), unit: '' }])) }]));
+  await page.setFile('#feed-table-file', join(dir, 'tabelle.json'));
+  await page.waitFor("/Futterwerttabelle gespeichert/.test(document.querySelector('.message')?.innerText ?? '')", 'Tabelle');
+  rmSync(dir, { recursive: true, force: true });
+  await page.evaluate('history.back()');
+  await page.click('[data-view=rations]');
+  const open = async () => {
+    await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
+    await press('[data-action=ration-tab][data-value=rating]');
+    await page.evaluate("document.querySelector('[data-more=rating-mix]').open = true");
+    await press('[data-action=mix-open]');
+  };
+  await open();
+  await page.waitFor("document.querySelector('.mix-form')", 'Auswahl');
+  assert.match(await page.text('.mix-form'), /Körnermais[\s\S]*Rapsextraktionsschrot[\s\S]*Calciumcarbonat/);
+  assert.equal(await page.evaluate("document.querySelector('[data-bind=\"rows.0.maxPercent\"]').value"), '50');
+  assert.match(await page.text('.segmented.feeds .on'), /Ausgleichsfutter/);
+  // Gerste aus der Tabelle dazu: Höchstanteil ist vorgeschlagen
+  await press('[data-action=component-add]');
+  await press('[data-action=nutrient-entry][data-id="7"]');
+  await page.waitFor("document.querySelectorAll('.mix-row').length === 6", 'Gerste dabei');
+  assert.equal(await page.evaluate("document.querySelector('[data-bind=\"rows.5.maxPercent\"]').value"), '40');
+  // Und wieder heraus
+  await press('[data-action=mix-remove][data-index="5"]');
+  await page.waitFor("document.querySelectorAll('.mix-row').length === 5", 'Gerste entfernt');
+  // Ohne Preise zählt die Milch
+  await press('[data-action=mix-run]');
+  await page.waitFor("document.querySelector('.mix-recipe')", 'Rezept');
+  assert.equal(await page.text('.plan-goals .on'), 'Mehr Milch');
+  await press('[data-action=mix-goal][data-value=iofc]');
+  await page.waitFor("/fehlt der Preis bei/.test(document.body.innerText)", 'Preis fehlt');
+  await press('.form-actions [data-action=back]');
+  await page.waitFor("document.querySelector('.mix-form')", 'zurück zur Auswahl');
+  // Mineralisches braucht keinen Preis
+  for (const [i, x] of ['19', '30'].entries()) { await press(`[data-bind="rows.${i}.priceDt"]`); await typeText(x); }
+  await press('[data-action=mix-run]');
+  await page.waitFor("document.querySelector('.mix-recipe')", 'Rezept mit Preisen');
+  const sum = await page.evaluate("[...document.querySelectorAll('.mix-recipe td:nth-child(2)')].reduce((s, e) => s + Number(e.innerText.replace(/[^0-9,]/g, '').replace(',', '.')), 0)");
+  assert.ok(Math.abs(sum - 100) < 1e-6, `${sum} %`);
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  // Vergebener Name wird abgelehnt
+  await press('[data-bind=name]');
+  await page.evaluate('document.activeElement.select()');
+  await typeText('Ausgleichsfutter');
+  await press('[data-action=mix-apply]');
+  await page.waitFor("document.querySelector('.mix-recipe') && [...document.querySelectorAll('.message')].some((m) => /Ausgleichsfutter/.test(m.innerText))", 'Name vergeben');
+  await press('[data-bind=name]');
+  await page.evaluate('document.activeElement.select()');
+  await typeText('Mischung Januar');
+  await press('[data-action=mix-apply]');
+  await page.waitFor("/ist angelegt und in der Ration eingesetzt/.test(document.querySelector('.message')?.innerText ?? '')", 'eingesetzt');
+  assert.match(await page.text('.ration-form'), /Mischung Januar/);
+  assert.doesNotMatch(await page.text('.ration-form'), /Ausgleichsfutter/);
+  assert.match(await page.text('#ration-figures'), /Milch je Kuh/i);
+  assert.doesNotMatch(await page.text('#ration-figures'), /–/, 'Preis des neuen Futters bekannt');
+  // Auswahl und Preise sind beim nächsten Mal da
+  await press('[data-action=ration-tab][data-value=rating]');
+  await page.evaluate("document.querySelector('[data-more=rating-mix]').open = true");
+  await press('[data-action=mix-open]');
+  await page.waitFor("document.querySelector('.mix-form')", 'Auswahl wieder offen');
+  assert.equal(await page.evaluate("document.querySelector('[data-bind=\"rows.0.priceDt\"]').value"), '19');
+  assert.match(await page.text('.segmented.feeds .on'), /Mischung Januar/);
 }));

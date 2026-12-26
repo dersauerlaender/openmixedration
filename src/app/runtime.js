@@ -83,7 +83,7 @@ export function setWorking(r, f) {
  *   | {kind:'nutrients'}
  *   | {kind:'nutrient-feed', id:string, batchId?:string}
  *   | {kind:'nutrient-own', id:string, eventId?:string, draft:any, problems:string[]}
- *   | {kind:'nutrient-pick', id:string, q:string, component?:{index?:number, name:string}, setup?:boolean}
+ *   | {kind:'nutrient-pick', id:string, q:string, component?:{index?:number, name:string, mix?:boolean}, setup?:boolean}
  *   | {kind:'nutrient-entry', id:string, entryId:string}
  *   | {kind:'groups'}
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
@@ -111,6 +111,8 @@ export function setWorking(r, f) {
  *   | {kind:'level', draft:any, problems:string[]}
  *   | {kind:'wagon-start'}
  *   | {kind:'allowance'}
+ *   | {kind:'ration-mix', draft:import('./mix-view.js').MixDraft, stored:import('./mix-view.js').MixRow[], problems:string[]}
+ *   | {kind:'ration-mix-result', draft:{name:string}, result:import('./mix-view.js').MixView, components?:any[], problems:string[]}
  *   | {kind:'trough', groupId:string, draft:any, question:any, problems:string[]}
  *   | {kind:'silo-check', id:string, draft:any, problems:string[]}
  *   | {kind:'relay', mode:'create'|'join', draft:any, secret:string, deviceKey:string, problems:string[], busy:boolean, given?:boolean}

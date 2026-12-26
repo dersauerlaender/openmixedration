@@ -7,6 +7,7 @@ import { confirmDialog, voidReasonDialog } from './dialog.js';
 import { rememberMore } from './form.js';
 import { formatDate } from './format.js';
 import { saveMasterData } from './masterdata-actions.js';
+import { setMixEntry } from './mix-actions.js';
 import { compositionResultHtml, renderEntryList } from './nutrient-view.js';
 import { currentStock, derived, goBack, goBackTimes, hasUnsavedInput, now, occurredOn, openView, openViews, recordEvent, reloadEvents, renderQuietly, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
@@ -138,16 +139,18 @@ export const readLabelText = () => update(() => {
 export const pickComponent = (index) => update(() => {
   const v = /** @type {any} */ (state.view);
   if (v?.kind === 'nutrient-own') openView({ kind: 'nutrient-pick', id: v.id, q: '', component: { index, name: index === undefined ? '' : v.draft.components[index].name } });
+  if (v?.kind === 'ration-mix') openView({ kind: 'nutrient-pick', id: '', q: '', component: { index, name: index === undefined ? '' : v.draft.rows[index].entry.name, mix: true } });
 });
 
 /** Gewählten Eintrag (oder keinen) beim Bestandteil eintragen @param {string|undefined} entryId */
 export function setComponent(entryId) {
   const v = /** @type {any} */ (state.view);
   const form = openViews().at(-2);
-  if (v?.kind !== 'nutrient-pick' || !v.component || form?.kind !== 'nutrient-own') return;
+  if (v?.kind !== 'nutrient-pick' || !v.component || !['nutrient-own', 'ration-mix'].includes(form?.kind)) return;
   const found = [...MINERAL_ENTRIES, ...(feedTable()?.entries ?? [])].find((e) => e.id === entryId);
   const entry = found && componentEntry(found);
   const { index } = v.component;
+  if (form.kind === 'ration-mix') { setMixEntry(form, index, entry); return goBack(); }
   if (index !== undefined) form.draft.components[index].entry = entry;
   else if (entry) form.draft.components.push({ percent: undefined, name: entry.name, entry });
   goBack();

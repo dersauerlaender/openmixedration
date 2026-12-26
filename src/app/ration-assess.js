@@ -7,6 +7,7 @@ import { moreFields, resultRow } from './form.js';
 import { formatDate } from './format.js';
 import { renderAmountChecks } from './limits-view.js';
 import { currentNutrientsOf } from './nutrient-actions.js';
+import { renderMixEntry } from './mix-view.js';
 import { renderPlanEntry } from './plan-view.js';
 import { compareResult, renderRationCompare } from './ration-compare.js';
 import { renderNutritionRows, renderRationNutrition } from './ration-nutrition.js';
@@ -119,6 +120,7 @@ export function rationNutritionHtml(draft, rows = false) {
     const worse = (risk?.cases ?? []).map((c) => c.milkKg * milkFactor);
     return `${s ? s.alerts : renderRationNutrition(values, info)}${s ? s.guide : ''}${s ? s.milk : ''}
       ${lactating && values?.milk ? resultRow('Vorschlag für die Mengen', 'günstiger, mehr Milch, gesünder', renderPlanEntry(), 'rating-plan') : ''}
+      ${lactating && values?.milk ? resultRow('Mischfutter empfehlen', 'Rezept passend zum Rest der Ration', renderMixEntry(), 'rating-mix') : ''}
       ${resultRow('Vergleich', compare.result ?? '', compare.html, 'rating-compare')}
       ${risk ? resultRow('Wenn die Silage schlechter ist', `noch ${one(Math.min(...worse))} bis ${one(Math.max(...worse))}\u00a0kg Milch`, renderSilageRisk(risk, milkFactor), 'silage-risk') : ''}
       ${s ? s.limits : ''}
@@ -126,7 +128,7 @@ export function rationNutritionHtml(draft, rows = false) {
   }
   const nutrition = renderRationNutrition(values, info) + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: 'Wenn die Silage schlechter ist', key: 'silage-risk' }) : '');
   // Ohne Grenzen ist der Abschnitt nur ein Angebot und steht unten
-  const plans = lactating && values?.milk ? renderPlanEntry() : '';
+  const plans = lactating && values?.milk ? renderPlanEntry() + renderMixEntry() : '';
   const rest = plans + (group.feedLimits ? amounts + nutrition : nutrition + amounts);
   // Solange nichts geändert ist, gibt es nichts zu vergleichen: dann steht nur die Auswahl unten
   return compare.changed ? compare.html + rest : rest + compare.html;

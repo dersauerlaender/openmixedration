@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.154.0', date: '2026-12-26', items: [
+    'Neu: Mischfutter empfehlen. In der Ration unter „Bewertung“ wählst du Futtermittel wie Mais, Gerste und Raps aus der DLG-Tabelle. Die App sucht daraus ein Rezept, das den Rest der Ration ausgleicht, und vergleicht Milch, Kosten und IOFC mit heute.',
+    'Das Rezept kannst du als Text teilen, zum Beispiel mit dem Händler, oder als neues Futtermittel in die Ration einsetzen. Preise trägst du selbst ein, die App merkt sie sich.',
+  ] },
   { version: '0.153.1', date: '2026-12-26', items: [
     'Behoben: Tippte man genau dann auf einen Knopf, wenn sich die Seite im Hintergrund auffrischte, ging der Tipp verloren. Das betraf auch das Beladen mit laufender Mischzeit.',
   ] },

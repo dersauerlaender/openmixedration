@@ -9,7 +9,7 @@ import { goBack, openView, openViews, state, update } from './runtime.js';
 /** @typedef {import('../core/rationplan.js').PlanPosition} PlanPosition */
 
 /** Futter der Ration als änderbare Positionen, gleiche Futtermittel zusammen @param {any} draft @param {NonNullable<ReturnType<typeof rationParts>>} r @returns {PlanPosition[]} */
-function positionsOf(draft, r) {
+export function positionsOf(draft, r) {
   // „je 1000 kg Mischung“ folgt der übrigen Mischung und wird nicht eigens geändert
   const relative = new Set(draft.items.filter((/** @type {any} */ i) => i.amount?.per === 'mix1000').map((/** @type {any} */ i) => i.feedId));
   /** @type {Map<string, PlanPosition>} */
