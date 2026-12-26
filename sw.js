@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.149.0';
+const VERSION = 'omr-shell-0.149.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -26,7 +26,7 @@ const HASHES = {
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '2d9c0663c6a8aaf4',
+  'src/app/style.css': '4c217e2e33deab51',
   'src/app/main.js': '111eddee4656341a',
   'src/app/format.js': 'e4e3816a35b20297',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'fc9522c547dd3f87',
+  'src/app/version.js': '63ffe8cb5170bff9',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': 'd524fcd591ef7897',
   'src/app/stock-view.js': '303d8c810ca9dc65',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '4cf0e5427a55b90b',
+  'src/app/changelog.js': '0fae226039ab206d',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -175,7 +175,7 @@ const HASHES = {
   'src/core/dryguide.js': '1ac2c2f02881100c',
   'src/core/rationcompare.js': 'c1f4aa9714caed2a',
   'src/app/ration-compare.js': 'a63124fb6f75e35c',
-  'src/app/plan-actions.js': '7c28da3641995bc2',
+  'src/app/plan-actions.js': '302affb42f914849',
   'src/app/plan-view.js': '8e06ef7205a4393b',
   'src/app/ration-assess.js': '7269a456b69a377f',
   'src/core/linprog.js': '114548c3d65ca735',

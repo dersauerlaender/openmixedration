@@ -91,6 +91,8 @@ export function applyOpenPlan() {
   const form = /** @type {any} */ (openViews().at(-2));
   if (v?.kind !== 'ration-plan' || !v.next || form?.kind !== 'ration') return;
   form.draft = v.next;
+  // Am Handy gleich die Mengen zeigen
+  form.tab = 'feed';
   state.message = 'Vorschlag eingetragen, aber noch nicht gespeichert. Prüfe die Mengen und tippe auf „Speichern“. Soll die alte Ration bleiben, kopiere sie vorher.';
   goBack();
 }
