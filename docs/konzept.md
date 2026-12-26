@@ -272,6 +272,18 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   und nennt die Menge, die noch fehlt. „Höchstens 1 % weniger Milch“ und „ohne sinkenden IOFC“ gelten dann gegenüber dem Besten, was beim Sparen möglich ist. Ein Vorschlag, der spart, wird auch gezeigt, wenn er Milch oder Geld kostet, mit Hinweis.
 - Übernehmen ändert nur das offene Formular; gespeichert wird erst mit „Speichern“. Fehlen Nährstoffe, Preise oder der Milchpreis, nennt die App sie, statt zu schätzen.
 
+**Mischfutter-Empfehlung** (Stand 26.12.2026, Rechenkern `src/core/mixplan.js`, noch ohne Oberfläche), für laktierende Hauptgruppen:
+
+- Gesucht wird ein Rezept aus Futtermitteln, die der Nutzer erlaubt; verwendet werden alle oder ein Teil. Es ersetzt Futter am Trog bei gleicher Menge TM. Eine andere Menge geht anteilig vom übrigen Trogfutter ab.
+- Ziele und Richtwerte wie bei den Vorschlägen für die Mengen, immer für die ganze Ration. Die Schrittweite gilt nicht, die übrige Ration bleibt gleich.
+- Anteile in % der FM des Mischfutters, je Bestandteil mit Höchst- und Mindestanteil. Eigene Höchstmengen der Gruppe zählen dasselbe Futter in der übrigen Ration mit.
+- Unter 3 % fällt ein Bestandteil weg und es wird neu gerechnet; geht es ohne ihn nicht auf, kommt er mit 3 % hinein. Mineralisches (ab 800 g Rohasche je kg TM) darf kleiner sein.
+- Gerundet wird auf 1 %, Mineralisches aufwärts auf 0,1 %; der Rest auf 100 % geht an den größten Bestandteil mit Platz bis zu seiner Grenze. Reißt erst das Runden einen Richtwert, gelten 0,1 % für alle.
+- Geht es mit der Auswahl nicht auf, kommt das Rezept, das den Richtwerten am nächsten liegt, mit Angabe, was neu verletzt ist oder schlechter wird.
+- Preise je kg FM vom Nutzer, dazu ein Aufschlag für Mahlen, Mischen und Fracht. Die App gibt keine Preise vor. Ohne Preise nur „Mehr Milch“ und „Gesünder“.
+- Mehrere Mischungen teilen sich die Menge; jeder Bestandteil gehört zu einer davon.
+- Spurenelemente und Vitamine werden nicht geplant.
+
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
 Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / Vorbereitung / eine Ration:
 

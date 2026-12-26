@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.151.1', date: '2026-12-26', items: [
+    'Vorbereitung für die Mischfutter-Empfehlung: Die App kann im Hintergrund schon ein passendes Rezept berechnen. Zu sehen ist davon noch nichts, die Eingabe folgt.',
+  ] },
   { version: '0.151.0', date: '2026-12-26', items: [
     'Einrichtung: Kraftfutterstation und Weidegang fragst du jetzt je Gruppe ab: bei „Ja“ hakst du die Gruppen an. Danach legst du die Rationen direkt in der Einrichtung an, das Kraftfutter der Station steht gleich bei den Futtermitteln.',
   ] },

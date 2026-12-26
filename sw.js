@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.151.0';
+const VERSION = 'omr-shell-0.151.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '62752a7509a8c328',
   'src/app/masterdata-view.js': 'efba991792ef4459',
   'src/app/ration-view.js': '3c01143a153a6e70',
-  'src/core/index.js': '430b0a0e34c63afa',
+  'src/core/index.js': 'e80604a397e60dd3',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '6d0452c62247e108',
+  'src/app/version.js': 'fc5082e4020972ab',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': '2b33a7b3bb3dfead',
   'src/app/stock-view.js': 'e26a64c463ab8b42',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'c492064912879277',
+  'src/app/changelog.js': '53133ac7c2cdf7d6',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'c6ca31e0ba04782a',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -179,7 +179,7 @@ const HASHES = {
   'src/app/plan-view.js': '8e06ef7205a4393b',
   'src/app/ration-assess.js': '7269a456b69a377f',
   'src/core/linprog.js': '114548c3d65ca735',
-  'src/core/rationplan.js': '5e4ea7a69a908ede',
+  'src/core/rationplan.js': 'f5d1a454fa972614',
   'src/core/silagerisk.js': '3f4e9f2b86161fe5',
   'src/app/silage-risk-view.js': '667b0621d1af1d76',
   'src/core/rationrange.js': '1018e8d00e081bf8',
@@ -190,6 +190,7 @@ const HASHES = {
   'src/core/farmsetup.js': '049adb5383de1998',
   'src/app/farm-setup-view.js': 'f69e758b6af8e90c',
   'src/app/farm-setup-actions.js': 'ed5e56866529715b',
+  'src/core/mixplan.js': 'c5e284c994e509d2',
 };
 
 const SHELL = [
@@ -363,6 +364,7 @@ const SHELL = [
   'src/core/farmsetup.js',
   'src/app/farm-setup-view.js',
   'src/app/farm-setup-actions.js',
+  'src/core/mixplan.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';
