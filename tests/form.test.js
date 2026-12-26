@@ -127,7 +127,7 @@ test('Listenseiten: „＋ Neu …“ oben als secondary big; Gruppe und Kategor
 });
 
 import { rememberMore, openStorageKeys } from '../src/app/form.js';
-import { renderRationList, renderRationForm } from '../src/app/ration-view.js';
+import { renderRationFigures, renderRationList, renderRationForm, tabOfProblem } from '../src/app/ration-view.js';
 
 test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offen', () => {
   assert.ok(!moreFields('<p>x</p>', { key: 'k1' }).includes(' open'));
@@ -157,6 +157,17 @@ test('Ration: „＋ Neue Ration“ oben, Aktionszeile, Kopieren sichtbar, Archi
   const [visible, hidden] = h.split('<details class="extras more-actions"');
   assert.ok(visible.includes('data-action="copy-ration"'));
   assert.match(hidden, /secondary danger" data-action="archive-ration" data-value="1">Archivieren/);
+});
+
+test('Ration am Handy: nur der gewählte Bereich, Kennzahlen darüber, Meldungen führen zum Bereich', () => {
+  const master = { feed: {}, feedGroup: { g1: { id: 'g1', name: 'Kühe', animalCount: 60 } }, feedCategory: {}, storage: {}, ration: {} };
+  const draft = { id: 'r1', name: 'Winter', groupId: 'g1', validFrom: '2026-12-01', items: [], sequence: { steps: [] }, refusalAllowance: 0.06 };
+  const html = (tab) => renderRationForm(draft, { isNew: false, problems: [], master, batches: [], tab, figuresHtml: renderRationFigures({ dmKg: 21.72, milkKg: 30.9, eur: null, iofcEur: null, lactating: true }) });
+  const has = { feed: 'data-entry-animals', load: 'refusalAllowance', rating: 'id="ration-nutrition"', base: 'data-bind="name"' };
+  for (const tab of Object.keys(has)) for (const [other, mark] of Object.entries(has)) assert.equal(html(tab).includes(mark), tab === other, `${tab}: ${mark}`);
+  assert.match(html('feed'), /21,7\u00a0kg<\/strong><small>TM je Tier[\s\S]*–<\/strong><small>IOFC/);
+  assert.ok(html('rating').includes('data-action="save-ration"'));
+  assert.deepEqual([{ section: 'items', text: '' }, { section: 'duration', text: '' }, { section: 'extras', text: 'Weide: x' }, { section: 'extras', text: 'Kälber: x' }, { section: 'base', text: '' }].map(tabOfProblem), ['feed', 'load', 'feed', 'base', 'base']);
 });
 
 import { renderQuickStart, renderRangeOverview, renderTroughLevels } from '../src/app/home-view.js';

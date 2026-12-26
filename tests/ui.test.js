@@ -304,7 +304,9 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-tab=master]');
     await page.click('[data-view=rations]');
     await page.click('[data-action=edit-ration]');
+    await page.click('[data-action=ration-tab][data-value=load]');
     await page.waitFor("document.body.innerText.includes('Beladereihenfolge')", 'Rationsformular');
+    await page.click('[data-action=ration-tab][data-value=base]');
     await fill('[data-bind=name]', 'Testration Winter');
     await page.click('[data-action=save-ration]');
     await page.waitFor("document.body.innerText.includes('„Testration Winter“ gespeichert.')", 'Ration gespeichert');
@@ -790,13 +792,23 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
     assert.ok(await page.has('.list-row', 'Testration'));
     // Gespeichert wie über die Maske: Menge, Reihenfolge und Mitfüttern stimmen
     await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => b.innerText.includes('Winter')).click()");
-    await page.waitFor("document.querySelector('[data-action=copy-ration]')", 'bestehende Ration öffnet in der Maske');
+    await page.waitFor("document.querySelector('[data-action=ration-tab]')", 'bestehende Ration öffnet in der Maske');
     assert.equal(await value('[data-bind="items.0.amount.value"]'), '12');
+    assert.match(await page.text('#ration-figures'), /TM je Tier/);
+    await page.click('[data-action=ration-tab][data-value=load]');
     assert.match(await page.text('.seq-step'), /Mineral Test/);
+    await page.click('[data-action=ration-tab][data-value=base]');
     assert.ok(await page.evaluate("document.querySelector('[data-ration-group=g-jung]').checked"));
     // Maske mit Eingaben verlassen: nachfragen; „Weiter bearbeiten“ behält alles, „Verwerfen“ schließt
     await set('[data-bind=name]', 'Winter neu');
-    await page.click('[data-action=back]');
+    // Bereich wechseln behält Eingaben; ein Fehler führt beim Speichern zu seinem Bereich
+    await page.click('[data-action=ration-tab][data-value=feed]');
+    await set('[data-bind="items.0.amount.value"]', '');
+    await page.click('[data-action=ration-tab][data-value=rating]');
+    await page.click('[data-action=save-ration]');
+    await page.waitFor("/Bitte prüfen/.test(document.querySelector('.ration-form .message')?.innerText ?? '') && document.querySelector('.tabs .on').innerText === 'Futter'", 'Bereich mit dem Fehler');
+    await page.click('[data-action=ration-tab][data-value=base]');
+    await page.click('.topbar [data-action=back]');
     await page.waitFor("document.querySelector('.dialog')?.innerText.includes('Eingaben verwerfen?')", 'Rückfrage');
     await page.click('[data-dialog=cancel]');
     assert.equal(await value('[data-bind=name]'), 'Winter neu');
@@ -806,7 +818,7 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
     assert.ok(!(await page.has('.list-row', 'Winter neu')));
     // Ohne Änderung keine Rückfrage
     await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => b.innerText.includes('Winter')).click()");
-    await page.waitFor("document.querySelector('[data-action=copy-ration]')", 'Maske');
+    await page.waitFor("document.querySelector('[data-action=ration-tab]')", 'Maske');
     await page.click('[data-action=back]');
     await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Liste');
 
@@ -827,6 +839,7 @@ test('Klicktest: neue Ration mit der Eingabehilfe – übernehmen, zurück, prü
     await page.click('[data-action=ration-as-form]');
     await page.waitFor("!document.querySelector('.wizard') && document.querySelector('[data-action=ration-as-wizard]')", 'Maske');
     assert.equal(await value('[data-bind=name]'), 'Probe');
+    await page.click('[data-action=ration-tab][data-value=feed]');
     assert.equal(await value('[data-bind="items.0.amount.value"]'), '100');
     await page.click('[data-action=save-ration]');
     await page.waitFor("document.body.innerText.includes('„Probe“ gespeichert.') && document.querySelector('[data-action=new-ration]')", 'aus der Maske gespeichert');
@@ -987,6 +1000,7 @@ test('Offenes Formular: eine Änderung, die der Abgleich inzwischen bringt, blei
       await page.waitFor("document.querySelector('[data-action=tab][data-tab=master]')", 'App nach dem Laden');
       await list('rations');
       await page.click(`[data-action=edit-ration][data-id="${rationId}"]`);
+      await page.click('[data-action=ration-tab][data-value=base]');
       await setName('[data-bind=name]', String(name));
       await remote('ration', rationId, patch);
       await page.click('[data-action=save-ration]');

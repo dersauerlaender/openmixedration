@@ -41,6 +41,19 @@ export const milkPriceNow = () => milkPriceFor(state.events, todayLocal().slice(
 /** Ergebnis für Vergleich und Vorschlag @param {ReturnType<typeof rationParts>} r @param {any} cow */
 export const resultOf = (r, cow) => (r ? rationResult({ parts: r.parts, costs: r.costs, cow, lactating: !!r.group.lactating, dryPhase: r.group.dryPhase, milkCt: milkPriceNow().ctPerKg }) : null);
 
+/** Kennzahlen über der Maske; Kosten und IOFC nur, wenn für alles außer Kleinmengen ein Preis da ist @param {any} draft */
+export function rationFigures(draft) {
+  const r = rationParts(draft);
+  if (!r) return null;
+  const { cow, milkFactor } = herdData(r.group);
+  const lactating = !!r.group.lactating;
+  const dmKg = r.costs.reduce((s, c) => s + c.dmKg, 0) + pastureOf(draft, draft.groupId);
+  const result = resultOf(r, cow);
+  const priced = r.costs.every((c) => c.eur !== null || c.dmKg < 0.01 * dmKg) && r.costs.some((c) => c.eur !== null);
+  const eur = priced ? r.costs.reduce((s, c) => s + (c.eur ?? 0), 0) : null;
+  return { dmKg, lactating, eur, ...(result?.milkKg !== undefined ? { milkKg: result.milkKg * milkFactor } : {}), iofcEur: priced ? result?.iofcEur ?? null : null };
+}
+
 /** Grundlage für Reichweiten mit anderen Rationen @param {NonNullable<ReturnType<typeof rationParts>>} r */
 function rangeBase({ feeds, group }) {
   const { stock, asOf } = stockNow();

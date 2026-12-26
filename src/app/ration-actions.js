@@ -7,6 +7,7 @@ import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
 import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth, masterAtOpen } from './runtime.js';
+import { tabOfProblem } from './ration-view.js';
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey, RATION_AS_FORM } from './settings.js';
 import { applyGroupDefaults } from './start-setup.js';
@@ -304,9 +305,10 @@ export async function saveRation() {
   // Übernommene Ballen-Ration (aus „Ballen nach Bedarf“): wird jetzt eine eigene Ration
   const fromDerived = !!draft.virtual;
   if (fromDerived) { draft.id = uuidv7(); delete draft.virtual; }
-  const problems = problemsOf(draft).map((p) => p.text);
+  const problems = problemsOf(draft);
   if (problems.length) {
-    update(() => { v.problems = problems; });
+    // Am Handy zum Bereich mit dem ersten Fehler
+    update(() => { v.problems = problems.map((p) => p.text); v.tab = tabOfProblem(problems[0]); });
     window.scrollTo(0, 0);
     return;
   }

@@ -83,7 +83,7 @@ import { renderPastureForm, renderPastureNote } from './pasture-view.js';
 import { transitionText } from './transition-view.js';
 import { renderRationOverview } from './ration-overview.js';
 import { renderFeedLimits } from './limits-view.js';
-import { rationNutritionHtml, rationParts } from './ration-assess.js';
+import { rationFigures, rationNutritionHtml, rationParts } from './ration-assess.js';
 import { renderPlan } from './plan-view.js';
 import { openStockGoals, rangesWithGoals, saveStockGoals, stockGoalsInfo } from './stock-goals-actions.js';
 import { renderStockGoals } from './stock-goals-view.js';
@@ -91,7 +91,7 @@ import { applyOpenPlan, openPlan, planInfo, setPlan } from './plan-actions.js';
 import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit } from './limits-actions.js';
 import { PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
-import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
+import { renderRationList, renderRationForm, renderRationPreview, renderRationFigures, amountText, AMOUNT_UNITS } from './ration-view.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
 import { troughLevelText } from './hold-text.js';
@@ -555,6 +555,7 @@ function handle(el) {
     case 'new-ration': return update(() => newRationDraft(el.dataset.group ?? '', el.dataset.mode === 'bales' ? 'bales' : undefined));
     case 'ration-apply-allowance': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: { ...structuredClone(state.master.ration[el.dataset.id ?? '']), refusalAllowance: Number(el.dataset.value) }, problems: [] }));
     case 'edit-ration': return update(() => openView({ kind: 'ration', id: el.dataset.id, draft: structuredClone(state.master.ration[el.dataset.id ?? '']), problems: [] }));
+    case 'ration-tab': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'ration') { v.tab = el.dataset.value; window.scrollTo(0, 0); } });
     case 'save-ration': return saveRation();
     case 'ration-next': return nextRationStep();
     case 'ration-to-review': return openRationStep('review');
@@ -1042,6 +1043,8 @@ function refreshRationPreview(draft) {
   if (targets) targets.innerHTML = renderRationPreview(draft, masterForRations());
   const overview = document.getElementById('ration-overview');
   if (overview && state.view?.kind === 'ration') overview.innerHTML = rationOverviewHtml(state.view);
+  const figures = document.getElementById('ration-figures');
+  if (figures) figures.innerHTML = renderRationFigures(rationFigures(draft));
   const nutrition = document.getElementById('ration-nutrition');
   if (nutrition) nutrition.innerHTML = rationNutritionHtml(draft);
   const animal = document.getElementById('ration-animal');
@@ -1217,6 +1220,8 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 });
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
+/** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
+const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
 const VIEW_TITLES = { 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
@@ -1417,7 +1422,9 @@ function renderView() {
         batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name, nutritionHtml: ['items', 'review'].includes(v.step) ? rationNutritionHtml(v.draft) : undefined });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
-    return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined, nutritionHtml: v.fullPasture ? undefined : rationNutritionHtml(v.draft) });
+    // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe
+    const tab = isWide() || v.fullPasture || isBaleRation(v.draft) ? undefined : v.tab ?? (v.id ? 'feed' : 'base');
+    return renderRationForm(v.draft, { tab, figuresHtml: tab && renderRationFigures(rationFigures(v.draft)), fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined, nutritionHtml: v.fullPasture || (tab && tab !== 'rating') ? undefined : rationNutritionHtml(v.draft) });
   }
   if (v?.kind === 'pasture') return renderPastureForm(v.draft, { rationName: state.master.ration[v.id]?.name ?? '', master: state.master, applied: pasturePreview(v), problems: v.problems });
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
@@ -1803,7 +1810,7 @@ function render() {
   // Obere Leiste: Zurück auf Unterseiten, Abbrechen während der Beladung, sonst Einstellungen
   const tabInfo = TABS.find((t) => t.key === state.tab);
   titleEl.innerHTML = sub
-    ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '')}</span>`
+    ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(viewTitle())}</span>`
     : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(wide ? wideLabel(wideKey(state)) : tabInfo?.title ?? '')}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? '' : loading

@@ -345,7 +345,7 @@ body.loading .badge { display: none; }
 .item-row > .ref { grid-column: 1 / 4; grid-row: 3; }
 .item-row.static { display: flex; justify-content: space-between; }
 button.icon { min-width: 46px; min-height: 46px; padding: 0; font-size: 18px; }
-.sequence { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.sequence { list-style: none; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .seq-step { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 6px; }
 .seq-head { display: flex; justify-content: space-between; align-items: center; }
 .seq-no { font-weight: 700; color: var(--muted); }
@@ -683,6 +683,13 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 .nutrition-tiles .tile { align-content: start; }
 .tile strong.compare-good { color: var(--accent); }
 .tile strong.compare-bad { color: var(--danger-ink); }
+.ration-head { position: sticky; top: calc(54px + max(10px, env(safe-area-inset-top))); z-index: 20; margin: -12px -16px 12px; padding: 8px 16px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+.ration-head .tabs { margin: 4px 0 0; border-bottom: 0; }
+.ration-figures { display: flex; justify-content: space-between; gap: 8px; }
+.ration-figures span { min-width: 0; }
+.ration-figures strong { display: block; font-size: 17px; white-space: nowrap; }
+.ration-figures small { display: block; font-size: 13px; color: var(--muted); }
+.ration-figures p { margin: 6px 0; }
 .plan-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .plan-goals button { min-width: 0; margin: 0; }
 .plan-goals button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

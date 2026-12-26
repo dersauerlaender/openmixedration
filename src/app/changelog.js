@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.147.0', date: '2026-12-26', items: [
+    'Ration am Handy: Statt einer langen Seite gibt es die vier Bereiche Futter, Beladen, Bewertung und Angaben. TM, Milch, Futterkosten und IOFC bleiben oben stehen und rechnen beim Eintippen mit.',
+  ] },
   { version: '0.146.0', date: '2026-12-26', items: [
     'Vorratsziele: Lege fest, bis wann ein Futter reichen soll, zum Beispiel die Grassilage bis zum neuen Schnitt. Das Lager zeigt, ob es reicht oder wie viel fehlt. Die Vorschläge für die Ration sparen dann entsprechend.',
   ] },
