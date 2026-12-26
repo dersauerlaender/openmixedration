@@ -179,7 +179,8 @@ function shortfallRow(s, isCategory, selectedFeedId) {
   } else {
     const limit = s.target.type === 'range' ? s.target.maxFmKg : s.target.fmKg ?? 0;
     const over = s.actualFmKg - limit;
-    if (over > 0.5) { label = 'Zu viel'; value = `+${fmt(over)}`; warn = true; }
+    // Bis zum halben Waagenschritt gilt das Soll als erreicht (classify im Kern)
+    if (over > (s.fineScale ? 0.5 : Math.max(0.5, scaleStep() / 2))) { label = 'Zu viel'; value = `+${fmt(over)}`; warn = true; }
     else if (s.target.type === 'range' && !(s.remaining.toMinFmKg > 0)) { label = 'Noch möglich'; value = fmt(s.remaining.toMaxFmKg); }
     else value = fmt(s.target.type === 'range' ? s.remaining.toMinFmKg : s.remaining.fmKg);
   }

@@ -673,8 +673,8 @@ kg FM des gewählten Futtermittels (Stand 23.12.2026).
 - Ein sinkender Waagenstand bei der einfachen Waage (beim Entladen: ein steigender) wird vor dem Eintragen
   abgefangen: Rückfrage „Eingabe korrigieren“ oder „Trotzdem eintragen“; nur bewusst eingetragene Werte bleiben als
   Warnung stehen (Stand 10.12.2026).
-- Ein Rest unter dem halben Anzeigeschritt der Waage (bei 5-kg-Schritten unter 2,5 kg) gilt als erreicht, beim
-  Laden wie beim Entladen; die Waage kann ihn nicht anzeigen. Ausgenommen sind Feinwaage-Mengen und
+- Eine Abweichung bis zum halben Anzeigeschritt der Waage (bei 5-kg-Schritten 2,5 kg) gilt als erreicht, unter wie über
+  Soll (darüber seit 26.12.2026), beim Laden wie beim Entladen; die Waage kann sie nicht anzeigen. Dann auch kein Ausgleich. Ausgenommen sind Feinwaage-Mengen und
   Kategorie-Positionen in TM (Stand 29.11.2026).
 
 ## TS-Messung, Lager und Auswertungen

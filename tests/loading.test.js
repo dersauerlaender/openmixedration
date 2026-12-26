@@ -52,6 +52,16 @@ test('Vorschlagsregeln: jede Zeile der Tabelle (Toleranz 5 %, Soll 1000 kg)', ()
   assert.equal(classify(1060, fixed, 0.05), 'overload');         // mehr als 5 % über Soll
 });
 
+test('Vorschlagsregeln mit Waagenschritt: genau bis zur gerundeten Anzeige geladen ist erreicht, auch bei kleinen Mengen (Nutzertest 26.12.2026)', () => {
+  const t = (kg) => ({ min: kg, max: kg });
+  assert.equal(classify(20, t(18.9), 0.05, 5), 'nextOrCorrect');  // „Laden bis 20 kg“, +5,8 %
+  assert.equal(classify(15, t(12.6), 0.05, 5), 'nextOrCorrect');  // „Laden bis 15 kg“, +19 %
+  assert.equal(classify(10, t(12.4), 0.05, 5), 'nextOrCorrect');  // „Laden bis 10 kg“, −19 %
+  assert.equal(classify(20, t(12.6), 0.05, 5), 'overload');       // eine Stufe mehr als angezeigt
+  assert.equal(classify(5, t(12.6), 0.05, 5), 'continue');
+  assert.equal(classify(20, t(18.9), 0.05), 'overload');          // Feinwaage: genau wie bisher
+});
+
 test('Vorschlagsregeln mit Waagenschritt: ein Rest unter dem halben Schritt gilt als erreicht', () => {
   const fixed = { min: 830.68, max: 830.68 };
   assert.equal(classify(830, fixed, 0.05, 5), 'nextOrCorrect');   // 0,68 kg Rest: die Waage zeigt es nicht an

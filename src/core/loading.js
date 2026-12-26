@@ -387,7 +387,8 @@ export function scaleBase(session, stepId) {
  * - 'completeOrTopUp': bis Toleranz unter Soll oder innerhalb des Bereichs → abschließen oder nachladen
  * - 'nextOrCorrect':   Soll erreicht, bis Toleranz darüber → weiter zum nächsten Schritt oder korrigieren
  * - 'overload':        mehr als Toleranz über Soll
- * Mit Waagenschritt gilt ein Rest unter dem halben Schritt als erreicht: Die Waage kann ihn nicht anzeigen.
+ * Mit Waagenschritt gilt eine Abweichung bis zum halben Schritt als erreicht, unter wie über Soll: Die Waage kann sie nicht anzeigen,
+ * und „Laden bis“ ist auf den Schritt gerundet.
  * @param {number} actual
  * @param {{min:number, max:number}} target bei festem Soll min = max
  * @param {number|{below:number, above:number}} tolerance Anteil; getrennt unter und über Soll möglich
@@ -397,9 +398,8 @@ export function scaleBase(session, stepId) {
 export function classify(actual, target, tolerance, scaleStep = 0) {
   const eps = 1e-9;
   if (target.max <= 0) return actual <= eps ? 'nextOrCorrect' : 'overload';
-  if (actual < target.min * (1 - toleranceBelow(tolerance)) - eps) return 'continue';
-  if (actual < target.max - scaleStep / 2 - eps) return 'completeOrTopUp';
-  if (actual <= target.max * (1 + toleranceAbove(tolerance)) + eps) return 'nextOrCorrect';
+  if (actual < target.max - scaleStep / 2 - eps) return actual < target.min * (1 - toleranceBelow(tolerance)) - eps ? 'continue' : 'completeOrTopUp';
+  if (actual <= Math.max(target.max * (1 + toleranceAbove(tolerance)), target.max + scaleStep / 2) + eps) return 'nextOrCorrect';
   return 'overload';
 }
 

@@ -160,3 +160,12 @@ test('Ration: Ausgleich nur an erlaubten Schritten', () => {
   r.sequence.steps[3].compensate = true;
   assert.ok(validateRation(r, feeds, groups).some((p) => p.includes('Ausgleich')));
 });
+
+test('Kein Ausgleich, wenn nur bis zur gerundeten Anzeige der Waage geladen wurde (Nutzertest 26.12.2026)', () => {
+  const r = ration();
+  r.items = r.items.map((i) => (i.id === 'i-gras' ? { ...i, amount: { value: 0.3, basis: 'fm', per: 'animal' } } : i));
+  const base = feedingTargets(r, feeds, { animalCount: 60, refusalAllowance: 0.05, hours: 24 }); // Soll 18,9 kg
+  const load = (/** @type {number} */ kg) => addReading(startLoading({ scaleMode: 'perStep', scaleStep: 5 }), r, { id: id(), kind: 'direct', value: kg, at: at() });
+  assert.equal(compensationOffer(load(20), r, feeds, base, 's1'), null);
+  assert.ok(compensationOffer(load(25), r, feeds, base, 's1'));
+});

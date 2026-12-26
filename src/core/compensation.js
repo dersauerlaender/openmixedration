@@ -95,6 +95,8 @@ export function compensationOffer(session, ration, feeds, base, stepId) {
   // Toleranz getrennt nach unter/über Soll (Zahl gilt für beide Seiten)
   const limit = factor >= 1 ? toleranceAbove(session.tolerance) : toleranceBelow(session.tolerance);
   if (Math.abs(factor - 1) <= limit + 1e-9) return null;
+  // Nur so weit daneben, wie die Waage rundet: Soll erreicht, nichts auszugleichen
+  if (/** @type {any} */ (evaluateLoading(session, ration, feeds, base).steps.find((s) => s.stepId === stepId))?.suggestion === 'nextOrCorrect') return null;
   // Nur solange danach noch nichts geladen ist
   const idx = ration.sequence.steps.findIndex((s) => s.id === stepId);
   const later = new Set(ration.sequence.steps.slice(idx + 1).map((s) => s.id));

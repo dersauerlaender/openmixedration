@@ -45,7 +45,7 @@ export function renderUnload(ev, info) {
       ${simple ? '' : `<div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>`}
       ${simple ? (() => {
         const over = g.unloadedFmKg - g.targetFmKg;
-        return over > 0.5
+        return over > SCALE_STEP / 2 // darunter gilt das Soll als erreicht (classify im Kern)
           ? `<div class="goal shortfall warn" style="--label:7"><span class="label">Zu viel</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
           : `<div class="goal shortfall" style="--label:6"><span class="label">Fehlt:</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
       })() : ''}
