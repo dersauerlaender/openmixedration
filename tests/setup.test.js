@@ -71,3 +71,10 @@ test('animalCountChanges: letzte Änderung der Tierzahl je Gruppe, andere Felder
   ]);
   assert.deepEqual(animalCountChanges(events), { kalb: '2026-12-22T07:00:00.000Z', jung: '2026-12-21T07:00:00.000Z' });
 });
+
+test('startDefaults: ohne Ration kein Zuschlag, damit später der der ersten Ration gilt (Nutzertest 26.12.2026)', () => {
+  const before = startDefaults({ group, coGroupIds: [] });
+  assert.equal(before.refusalAllowance, undefined);
+  const saved = { animalCount: 60, refusalAllowance: before.refusalAllowance, scaleMode: 'cumulative' };
+  assert.equal(startDefaults({ group, ration: { refusalAllowance: 0.05 }, saved, coGroupIds: [] }).refusalAllowance, 0.05);
+});

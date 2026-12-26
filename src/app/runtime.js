@@ -37,7 +37,7 @@ export function setWorking(r, f) {
  * @typedef {Object} Setup
  * @property {number} animalCount
  * @property {string} [animalCountAt] Zeitpunkt, zu dem die Tierzahl auf dem Startbildschirm geändert wurde
- * @property {number} refusalAllowance
+ * @property {any} refusalAllowance Anteil; undefined, solange die Gruppe keine Ration hat
  * @property {number} hours Stunden bis zur nächsten Fütterung; vor dem Start wie gewählt, in einer Beladung mit Zeitumstellung (plannedSetup)
  * @property {boolean} [hoursExact] Stunden frei eingegeben: ohne Anpassung an die Zeitumstellung
  * @property {'cumulative'|'perStep'} scaleMode

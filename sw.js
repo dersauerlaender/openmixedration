@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.149.5';
+const VERSION = 'omr-shell-0.149.6';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '5cbaea9cb6228d5f',
+  'src/app/version.js': '16092aed7abcfd2e',
   'src/app/shell.js': '57cd63abca77485b',
   'src/core/stock.js': '2b33a7b3bb3dfead',
   'src/app/stock-view.js': '303d8c810ca9dc65',
@@ -73,9 +73,9 @@ const HASHES = {
   'src/core/supplements.js': '133d2e0ed546dda7',
   'src/app/supplement-view.js': 'ad8558419aa4ec18',
   'src/core/compensation.js': '950edd2870114b4b',
-  'src/core/setup.js': '9a42cbdadb72afae',
+  'src/core/setup.js': 'f4780eac471a7ba8',
   'src/app/dialog.js': '0667bc1c23fa1113',
-  'src/app/runtime.js': 'b9edea50ca6b0ee7',
+  'src/app/runtime.js': '3dc50cf630461ec8',
   'src/app/masterdata-actions.js': 'fafa0f4c2206a54a',
   'src/app/stock-actions.js': 'cc62fcb91905218c',
   'src/app/dm-actions.js': '3aa757afcc721c43',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '8cb9ba160b3268a6',
   'src/app/analysis-actions.js': '5ee04279a88fa4b0',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '61b8a5bce30b6e46',
+  'src/app/changelog.js': '4dd9cd2cc8c6758a',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': '9bfa4447f835f795',
   'src/core/thresholds.js': '10dde05e6392c4d3',
@@ -145,7 +145,7 @@ const HASHES = {
   'src/app/ration-overview.js': '3e37edc342443402',
   'src/core/rationoverview.js': '3d9cd1442eb09aa0',
   'src/core/weatherdays.js': '167fab250c2097a9',
-  'src/app/feeding-start.js': 'b451e1edeaad635e',
+  'src/app/feeding-start.js': 'ac71eaeb82403a8e',
   'src/app/loading-screen.js': '9532ffd47db4e5ce',
   'src/app/loading-actions.js': '33773f374a441025',
   'src/core/clockchange.js': '2910e26144013d2f',

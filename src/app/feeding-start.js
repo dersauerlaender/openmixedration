@@ -52,6 +52,8 @@ export function syncContext() {
     if (first) applyGroupDefaults(first.id);
     else state.setup.groupId = undefined;
   }
+  // Die gewählte Gruppe hat inzwischen ihre erste Ration: Zuschlag und Stunden daraus übernehmen
+  if (state.setup.groupId && state.setup.refusalAllowance === undefined && rationOfGroup(state.setup.groupId)) applyGroupDefaults(state.setup.groupId);
   // Tierzahl inzwischen in der Gruppe geändert (hier oder auf einem anderen Gerät): die neuere gilt
   if (state.setup.groupId) state.setup.animalCount = animalCountFor(state.setup.groupId, state.setup);
   setWorking(/** @type {any} */ (state.setup.groupId ? feedingRationOf(state.setup.groupId) : undefined), feeds);

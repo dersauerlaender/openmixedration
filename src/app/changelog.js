@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.149.6', date: '2026-12-26', items: [
+    'Korrigiert: Die erste Beladung einer neuen Gruppe startet jetzt mit dem Restfutter-Zuschlag und den Stunden aus der Ration, nicht mit 0 %.',
+  ] },
   { version: '0.149.5', date: '2026-12-26', items: [
     'Korrigiert: Nach dem Eintippen von Preis, TS-Gehalt oder freien Stunden wirkte der erste Tipp auf „Weiter“ oder „Beladung starten“ nicht. Jetzt reicht ein Tipp.',
   ] },

@@ -53,8 +53,9 @@ export function startDefaults({ group, ration, last, saved, coGroupIds, adjusted
   const wanted = saved?.coGroups ?? lastCo;
   return {
     animalCount: currentAnimalCount(group, saved, animalCountChangedAt) ?? last?.animalCount ?? 0,
-    refusalAllowance: ration?.adjustAllowance && adjusted !== undefined ? adjusted
-      : saved?.refusalAllowance ?? last?.refusalAllowance ?? ration?.refusalAllowance ?? 0,
+    // Ohne Ration noch keiner: Sonst bliebe 0 % gemerkt und ginge später dem Zuschlag der ersten Ration vor
+    refusalAllowance: !ration ? undefined : ration.adjustAllowance && adjusted !== undefined ? adjusted
+      : saved?.refusalAllowance ?? last?.refusalAllowance ?? ration.refusalAllowance ?? 0,
     scaleMode: saved?.scaleMode ?? last?.scaleMode,
     hours: ration?.defaultIntervalHours ?? 24,
     coGroups: wanted.filter((id) => coGroupIds.includes(id)),
