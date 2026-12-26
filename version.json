@@ -1,5 +1,5 @@
 {
- "version": "0.133.2",
+ "version": "0.133.3",
  "assets": [
   "./",
   "index.html",
@@ -171,7 +171,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "82ceac4f2f037693",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "6265e13326537be8",
+  "src/app/version.js": "e8a6b67d8625b726",
   "src/app/shell.js": "57cd63abca77485b",
   "src/core/stock.js": "d524fcd591ef7897",
   "src/app/stock-view.js": "cc4e2990aecb346b",
@@ -228,7 +228,7 @@
   "src/app/analysis-view.js": "0faa1d1aadfdbe6c",
   "src/app/analysis-actions.js": "bb95884d4a338e54",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "9a166a7500eca0e8",
+  "src/app/changelog.js": "e9db86d62731523d",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "9bfa4447f835f795",
   "src/core/thresholds.js": "10dde05e6392c4d3",
@@ -241,7 +241,7 @@
   "src/core/consumption.js": "ab109dddb692c85a",
   "src/core/milk.js": "58b071115b8cd87f",
   "src/app/milk-actions.js": "b202bea8c4e98db8",
-  "src/app/milk-view.js": "02bf6c7fa9de016e",
+  "src/app/milk-view.js": "15841725fbaa69f3",
   "src/app/form.js": "3321f72c96894427",
   "src/app/usage-log.js": "b303c6bd372863f3",
   "src/app/alarm.js": "84c51f0beeae2629",

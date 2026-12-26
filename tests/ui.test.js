@@ -673,6 +673,7 @@ test('Klicktest: Roboter-Tabelle einlesen, erneut einlesen ändert nichts', chro
     await page.click('[data-action=back]');
     writeFileSync(csv, 'Gruppenname;Datum;Milchproduktion;Fett;Eiweiß\nJung;03.11.2026;300;4,0;3,4\nAlt;03.11.2026;700;5,0;3,8\n');
     await page.setFile('#robot-file', csv);
+    await page.waitFor("/Einträge für Inhaltsstoffe gefunden[\\s\\S]*Nicht in der Datei gefunden: Milchmenge und Kraftfutter/.test(document.body.innerText)", 'Zusammenfassung');
     await page.waitFor("/03\\.11\\.26\\s+4,70\\s%\\s+3,68\\s%/.test(document.body.innerText)", 'Vorschau Fett und Eiweiß');
     await page.click('[data-action=save-robot-import]');
     await page.waitFor("document.body.innerText.includes('eingelesen: Fett und Eiweiß für 1 Tag.')", 'Meldung Fett und Eiweiß');

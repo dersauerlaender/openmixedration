@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.133.3', date: '2026-12-26', items: [
+    'Beim Einlesen einer Roboter-Tabelle steht jetzt ganz oben, was gefunden wurde (Milchmenge, Inhaltsstoffe, Kraftfutter), was neu ist und was in der Datei fehlt.',
+  ] },
   { version: '0.133.2', date: '2026-12-25', items: [
     'Korrigiert: Laufen in der Gruppe Tiere ohne Milch mit (z. B. Rinder vor dem Kalben), war die geschätzte Milch zu niedrig. Das Futter wurde durch alle Tiere geteilt, die gemolkene Milch nur durch die gemolkenen Kühe. Jetzt gilt beides je gemolkener Kuh, in der Auswertung und in der Ration.',
   ] },

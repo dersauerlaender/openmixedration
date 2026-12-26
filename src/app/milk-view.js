@@ -33,6 +33,8 @@ export function renderCowHint(c) {
 }
 
 const percent2 = (/** @type {number} */ x) => `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x)}\u00a0%`;
+/** „A, B und C“ @param {string[]} list */
+const listText = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} und ${list[list.length - 1]}` : list[0] ?? '');
 /** @param {string[]} dates sortiert; „04.12.26–17.12.26“ */
 const dateSpan = (dates) => (dates.length > 1 ? `${formatDate(dates[0])}–${formatDate(dates[dates.length - 1])}` : formatDate(dates[0]));
 
@@ -54,9 +56,21 @@ export function renderRobotImport(v, plan, feedPlan, contentPlan, feeds) {
   const name = (/** @type {string} */ id) => feeds.find((f) => f.id === id)?.name ?? '';
   const several = new Set(feedRows.map((x) => x.payload.feedId)).size > 1;
   const ok = v.table.problems.length === 0;
+  const kinds = [
+    { name: 'Milchmenge', found: ok && v.table.days.length > 0, todo: rows },
+    { name: 'Inhaltsstoffe', found: v.contents.days.length > 0, todo: contentRows },
+    { name: 'Kraftfutter', found: ok && v.table.feedColumns.length > 0, todo: feedRows },
+  ];
+  const found = kinds.filter((k) => k.found), missing = kinds.filter((k) => !k.found);
+  const news = found.filter((k) => k.todo.length).map((k) => `${k.name} ${days(new Set(k.todo.map((/** @type {any} */ x) => x.date)).size)}`);
+  const summary = found.length ? `<p><strong>Einträge für ${listText(found.map((k) => k.name))} gefunden.</strong></p>
+      <p class="small">${news.length ? `Zum Einlesen: ${news.join(', ')}.` : 'Alles schon eingelesen, nichts Neues.'}</p>
+      ${missing.length ? `<p class="message small">Nicht in der Datei gefunden: ${listText(missing.map((k) => k.name))}.</p>` : ''}
+      ${ok && v.table.feedColumns.length && !Object.values(v.feedOfColumn).some(Boolean) ? '<p class="message small">Kraftfutter wird erst übernommen, wenn du unten das Futtermittel wählst.</p>' : ''}` : '';
   return `
     <section class="card">
       <h2>Roboter-Tabelle einlesen</h2>
+      ${summary}
       <p class="muted small">${esc(v.fileName)}</p>
       ${problemList(v.table.problems)}
       ${hints([
