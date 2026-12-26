@@ -210,7 +210,7 @@ export function feedDmAt(events, feedId, at, fallback) {
 // ---------- Geschätzter TS-Gehalt und Ursprungswert ----------
 
 /** TS-Gehalte gleich (gerechnet wird mit Anteilen aus eingegebenen Prozenten) @param {number} a @param {number} b */
-const sameDm = (a, b) => Math.abs(a - b) < 1e-6;
+export const sameDm = (a, b) => Math.abs(a - b) < 1e-6;
 
 /** Stammdaten-Änderungen des TS-Gehalts, älteste zuerst @param {OmrEvent[]} events @param {string} feedId @param {Set<string>} voided */
 function dmChanges(events, feedId, voided) {

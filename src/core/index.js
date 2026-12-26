@@ -7,6 +7,8 @@ export * from './events.js';
 export * from './backup.js';
 export * from './masterdata.js';
 export * from './feedcategories.js';
+export * from './feedtemplates.js';
+export * from './farmsetup.js';
 export * from './rationedit.js';
 export * from './transition.js';
 export { mixRations } from './rationmix.js';

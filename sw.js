@@ -36,7 +36,7 @@ const HASHES = {
   'src/app/home.js': '62752a7509a8c328',
   'src/app/masterdata-view.js': '43cc5589ec125814',
   'src/app/ration-view.js': '3c01143a153a6e70',
-  'src/core/index.js': '234e84da3b0ff005',
+  'src/core/index.js': '430b0a0e34c63afa',
   'src/core/units.js': 'ebd845e947c3d5a6',
   'src/core/ration.js': '247030fea0abceab',
   'src/core/sequence.js': '03f9bd7724997d71',
@@ -57,7 +57,7 @@ const HASHES = {
   'src/core/sync.js': '1a2e42c9b00177b7',
   'src/app/sync-view.js': 'b2e9df37b2762aea',
   'src/core/ranges.js': 'd71e5a669215fbc3',
-  'src/core/dm.js': '8c76fed430ec4b35',
+  'src/core/dm.js': 'c6ea411f362f7ac6',
   'src/app/dm-view.js': '296274bdbd8c0abb',
   'src/core/journal.js': '78eb94f6274bf4ab',
   'src/app/journal-view.js': '16de0b0e992e5ff7',
@@ -186,6 +186,8 @@ const HASHES = {
   'src/app/stock-goals-view.js': 'a2920b033484ed0a',
   'src/app/stock-goals-actions.js': '798371755ad3325a',
   'src/app/ration-tabs.js': 'd00703719c3f92c2',
+  'src/core/feedtemplates.js': '3b48c569d37f2c98',
+  'src/core/farmsetup.js': '4ca17c0b6f88c95d',
 };
 
 const SHELL = [
@@ -355,6 +357,8 @@ const SHELL = [
   'src/app/stock-goals-view.js',
   'src/app/stock-goals-actions.js',
   'src/app/ration-tabs.js',
+  'src/core/feedtemplates.js',
+  'src/core/farmsetup.js',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';
