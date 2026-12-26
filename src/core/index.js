@@ -50,6 +50,7 @@ export * from './feedtable.js';
 export * from './nutrients.js';
 export * from './feedmix.js';
 export * from './feedlimits.js';
+export * from './rationcompare.js';
 export * from './dryguide.js';
 export * from './amountlimits.js';
 export * from './rationnutrients.js';

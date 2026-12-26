@@ -1,0 +1,56 @@
+// Vergleich mit einer anderen Ration im Rationsformular: was sich bei Milch, Kosten, IOFC, Mengen und Nährstoffen ändert. Nur Darstellung.
+
+import { moreFields } from './form.js';
+import { esc } from './home.js';
+import { HINT_NAMES } from './ration-nutrition.js';
+
+/** @typedef {import('../core/rationcompare.js').RationResult} RationResult */
+/** @typedef {ReturnType<typeof import('../core/rationcompare.js').compareRations>} Comparison */
+
+const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(Math.abs(x) < 0.5 * 10 ** -d ? 0 : x);
+/** Unterschied mit Vorzeichen, „gleich“ unter der Anzeigegenauigkeit @param {number} x @param {number} d @param {string} unit */
+const signed = (x, d, unit) => (Math.abs(x) < 0.5 * 10 ** -d ? 'gleich' : `${x > 0 ? '+' : '−'}${n(Math.abs(x), d)}\u00a0${unit}`);
+
+const VALUES = /** @type {[string, string, string, number][]} */ ([
+  ['me', 'Energie (ME)', 'MJ', 1], ['sidP', 'Dünndarmverdauliches Protein', 'g', 0], ['rmd', 'Stickstoffbilanz im Pansen', 'g N', 1], ['cp', 'Rohprotein', 'g', 0], ['fibreFeedNdf', 'Faser aus Grob- und Saftfutter', 'g', 0],
+  ['rumenStarchSugar', 'Abbaubare Stärke und Zucker', 'g', 0], ['sugar', 'Zucker', 'g', 0], ['fat', 'Rohfett', 'g', 0], ['ca', 'Kalzium', 'g', 1], ['p', 'Phosphor', 'g', 1], ['mg', 'Magnesium', 'g', 1], ['na', 'Natrium', 'g', 1], ['k', 'Kalium', 'g', 1], ['dcab', 'DCAB', 'meq', 0]]);
+
+/**
+ * @param {{now:RationResult, before:RationResult|null, diff:Comparison|null}} c
+ * @param {{options:{id:string, name:string}[], selected:string, lactating:boolean, milkCt:number|null, provisional:boolean, milkFactor:number}} info
+ *   milkFactor: Tiere der Gruppe je gemolkener Kuh, wie bei der Kachel „Milch geschätzt“
+ */
+export function renderRationCompare({ now, before, diff }, info) {
+  if (!info.options.length) return '';
+  const select = `<label class="input"><span class="label">Vergleichen mit</span><select data-compare-ration>${info.options.map((o) => `<option value="${esc(o.id)}" ${o.id === info.selected ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>`;
+  const head = `<h3>Vergleich</h3><div class="form">${select}</div>`;
+  if (!before || !diff) return `${head}<p class="muted small">Diese Ration lässt sich nicht vergleichen, weil Mengen fehlen.</p>`;
+  if (diff.same) return `${head}<p class="muted small">Die Mengen sind gleich. Ändere eine Menge, dann steht hier, was sich bei ${info.lactating ? 'Milch, Kosten und IOFC' : 'Kosten und Nährstoffen'} ändert.</p>`;
+  /** @param {string} label @param {number|undefined} d @param {number|null|undefined} value @param {string} unit @param {number} digits @param {'up'|'down'|''} [good] @param {string} [bound] „ab“ oder „bis“, wenn Preise fehlen */
+  const tile = (label, d, value, unit, digits, good = '', bound = '') => {
+    const tone = d === undefined || !good || Math.abs(d) < 0.5 * 10 ** -digits ? '' : (d > 0) === (good === 'up') ? ' compare-good' : ' compare-bad';
+    return `<div class="tile"><span class="label">${label}</span><strong class="${tone.trim()}">${d === undefined ? '–' : signed(d, digits, unit)}</strong><span class="muted small">${value === null || value === undefined ? 'nicht bekannt' : `jetzt ${bound}${n(value, digits)}\u00a0${unit}`}</span></div>`;
+  };
+  const f = info.milkFactor;
+  const unpriced = [...new Set([...Object.values(now.unpriced), ...Object.values(before.unpriced)].map((x) => x.name))];
+  const times = (/** @type {number|undefined} */ x) => (x === undefined ? undefined : x * f);
+  const open = Object.keys(now.unpriced).length > 0;
+  const tiles = `<div class="tiles nutrition-tiles">
+      ${info.lactating ? tile('Milch je Kuh', times(diff.milkKg), times(now.milkKg), 'kg', 1, 'up') : ''}
+      ${tile('Futterkosten je Tier', diff.eur, now.eur, '€', 2, 'down', open ? 'ab ' : '')}
+      ${info.lactating ? tile('IOFC je Tier', diff.iofcEur, now.iofcEur, '€', 2, 'up', open ? 'bis ' : '') : ''}
+      ${tile('Futter je Tier', diff.dmKg, now.dmKg, 'kg TM', 1)}
+    </div>`;
+  const hint = (/** @type {string} */ h) => { const [key, kind] = h.split(':'); return `${HINT_NAMES[key] ?? key} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`; };
+  const guide = `${diff.worse.length ? `<p class="message small"><strong>Neu außerhalb der Richtwerte:</strong> ${diff.worse.map(hint).join(', ')}</p>` : ''}${diff.better.length ? `<p class="small"><strong>Jetzt im Richtwert:</strong> vorher ${diff.better.map(hint).join(', ')}</p>` : ''}`;
+  const change = (/** @type {number} */ d, /** @type {number} */ digits) => (Math.abs(d) < 0.5 * 10 ** -digits ? '–' : `${d > 0 ? '+' : '−'}${n(Math.abs(d), digits)}`);
+  const feeds = `<table class="summary compact"><thead><tr><th>kg TM je Tier</th><th class="num">vorher</th><th class="num">jetzt</th><th class="num">±</th></tr></thead><tbody>
+      ${diff.feeds.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${n(x.before, 2)}</td><td class="num">${n(x.now, 2)}</td><td class="num">${change(x.now - x.before, 2)}</td></tr>`).join('')}</tbody></table>`;
+  const byKey = new Map(diff.perKg.map((x) => [x.key, x]));
+  const values = VALUES.flatMap(([key, label, unit, digits]) => { const x = byKey.get(key); return x ? [`<tr><td>${label}<br><span class="muted small">${unit} je kg TM</span></td><td class="num">${n(x.before, digits)}</td><td class="num">${n(x.now, digits)}</td><td class="num">${change(x.now - x.before, digits)}</td></tr>`] : []; });
+  return `${head}${tiles}${guide}${feeds}
+    ${values.length ? moreFields(`<table class="summary compact"><thead><tr><th>Nährstoff</th><th class="num">vorher</th><th class="num">jetzt</th><th class="num">±</th></tr></thead><tbody>${values.join('')}</tbody></table>`, { title: 'Nährstoffe im Vergleich', key: 'ration-compare' }) : ''}
+    ${unpriced.length ? `<p class="${diff.eur === undefined ? 'message' : 'muted'} small">Ohne Preis und bei den Kosten nicht mitgezählt: ${unpriced.map(esc).join(', ')}.${diff.eur === undefined ? ' Weil sich die Menge ändert, gibt es keinen Vergleich der Kosten.' : ''}</p>` : ''}
+    ${info.lactating && info.milkCt === null ? '<p class="muted small">Für den IOFC fehlt der Milchpreis (unter „Milch eintragen“).</p>' : ''}
+    <p class="muted small help-text">Geschätzt nach GfE 2023 für die geplanten Mengen${info.lactating ? `${info.milkCt === null ? '' : `, Milchpreis ${n(info.milkCt, 1)} ct${info.provisional ? ' (letzter bekannter)' : ''}`}. Mehr Futter in der Ration bringt nur mehr Milch, wenn die Kühe es auch fressen` : ''}. Der Unterschied ist meist verlässlicher als die einzelnen Zahlen, weil Fehler bei Futterwerten und TS-Gehalt auf beiden Seiten gleich wirken. Nährstoffe und Preise sind auf beiden Seiten die von heute.${f > 1.005 ? ' Milch je gemolkener Kuh, Kosten und IOFC je Tier der Gruppe.' : ''}</p>`;
+}

@@ -105,4 +105,4 @@ function limitsHtml({ trace, shares }, lactating) {
 }
 
 /** @type {Record<string, string>} */
-const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel', dm: 'Futteraufnahme', me: 'Energie', sidP: 'Dünndarmverdauliches Protein', cp: 'Rohprotein', andfom: 'Faser (aNDFom)', dcab: 'DCAB' };
+export const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel', dm: 'Futteraufnahme', me: 'Energie', sidP: 'Dünndarmverdauliches Protein', cp: 'Rohprotein', andfom: 'Faser (aNDFom)', dcab: 'DCAB' };

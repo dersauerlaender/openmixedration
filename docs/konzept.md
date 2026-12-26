@@ -219,6 +219,14 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Spurenelemente, empfohlen in mg je kg TM (Tab. 21): Cu 10, Zn 50, Mn 50, Se 0,2; angezeigt je kg Futter mit 88 % TS neben dem Höchstgehalt.
 - Hat ein Futter keinen Wert, wird es genannt und nichts als zu niedrig gemeldet: Schon wenig Mineralfutter ändert viel.
 
+**Vergleich zweier Rationen** (Stand 26.12.2026), im Rationsformular und in der Eingabehilfe für die Hauptgruppe:
+
+- Verglichen wird der Entwurf mit dem gespeicherten Stand, bei einer neuen Ration mit der gültigen, oder mit einer gewählten Ration derselben Gruppe. Ohne geänderte Menge steht dort nur die Auswahl.
+- Unterschied je Tier und Tag bei Milch, Futterkosten, IOFC und Futter, dazu Mengen und Nährstoffe vorher und jetzt. IOFC = geschätzte Milch × Milchpreis (Monat, sonst letzter bekannter) − Futterkosten. Milch je
+  gemolkener Kuh, Kosten und IOFC je Tier der Gruppe. Futter ohne Preis zählt nicht mit und wird genannt; ändert sich seine Menge, gibt es keinen Kostenvergleich.
+- Beide Seiten rechnen mit den Nährstoffen, Preisen und Milchinhaltsstoffen von heute und mit gemessener Zufütterung, wo deren Menge der gültigen Ration entspricht.
+- Statt einer Gesamtnote für Gesundheit wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
+
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
 Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / Vorbereitung / eine Ration:
 

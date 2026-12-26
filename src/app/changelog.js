@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.142.0', date: '2026-12-26', items: [
+    'Ration vergleichen: Änderst du eine Menge, zeigt die App sofort, was sich bei Milch, Futterkosten, IOFC, Nährstoffen und Richtwerten ändert. Du kannst auch mit einer anderen Ration der Gruppe vergleichen.',
+  ] },
   { version: '0.141.1', date: '2026-12-26', items: [
     'Behoben: Beim Hinweis „TS geschätzt“ fehlte der Grund (z. B. Regen), wenn das Formular länger als eine Minute offen war.',
   ] },
