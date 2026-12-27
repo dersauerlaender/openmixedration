@@ -31,6 +31,7 @@ noch fehlt; der Stand ergibt sich aus den Daten.
   steht in der Eingabehilfe schon bei den Futtermitteln; bleibt sie leer, fragt die App nach, entfernen geht mit ✕.
 - **Weidegang** heißt: Die Gruppe geht in der Weidezeit raus. Eine Weide wird nicht von selbst eingetragen, weil sie im Winter falsch wäre; die Eingabehilfe fragt bei
   angehakten Gruppen, ob sie zurzeit draußen sind.
+- Station und Weidegang lassen sich danach im Formular der Gruppe ändern (Stammdaten → Gruppen). Sie gelten für neue Rationen, vorhandene bleiben.
 - **Rationen:** Eine reicht, um zum Lager und zur Übersicht weiterzugehen.
 - **Lager (überspringbar):** Es zählt, was heute noch da ist, Datum heute. Je Futtermittel eine Zeile mit Ort und Menge in t FM, im Ballenlager Ballen × geschätztes
   Gewicht. Lagerort und Einlagerung entstehen zusammen. Vorgabe: Silagen je ein Fahrsilo, Pressschnitzel Siloschlauch, Heu und Stroh ein gemeinsames Ballenlager, Stationsfutter

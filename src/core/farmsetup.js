@@ -38,6 +38,22 @@ export function farmSetupOf(master) {
   };
 }
 
+/**
+ * Kraftfutterstation und Weidegang einer Gruppe ändern (Formular der Gruppe). Ohne Änderung kommt die bisherige Einstellung zurück, damit ein
+ * Betrieb ohne diese Angaben beim Speichern einer Gruppe keine bekommt.
+ * @param {any} setting bisherige Einstellung „farmSetup“ @param {any} master @param {string} groupId @param {{station:boolean, pasture:boolean}} o
+ */
+export function withGroupTechnique(setting, master, groupId, { station, pasture }) {
+  const now = farmSetupOf({ ...master, setting: { ...master.setting, farmSetup: setting } });
+  const change = (/** @type {'station'|'pasture'} */ key, /** @type {string[]} */ ids, /** @type {boolean} */ on) => {
+    if (ids.includes(groupId) === on) return {};
+    const next = on ? [...ids, groupId] : ids.filter((id) => id !== groupId);
+    return { [key]: next.length > 0, [`${key}GroupIds`]: next };
+  };
+  const changes = { ...change('station', now.stationGroupIds, station), ...change('pasture', now.pastureGroupIds, pasture) };
+  return Object.keys(changes).length ? { ...(setting ?? {}), id: 'farmSetup', name: 'Einrichtung', ...changes } : setting;
+}
+
 /** @param {{refusalAllowance:number, scaleStepKg:number, station?:boolean, stationGroupIds?:string[], pasture?:boolean, pastureGroupIds?:string[]}} t @returns {string[]} */
 export function validateFarmTechnique(t) {
   const problems = [];

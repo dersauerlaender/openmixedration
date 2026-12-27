@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.162.0', date: '2026-12-27', items: [
+    'Gruppen: Ob eine Gruppe Kraftfutter an der Station bekommt oder Weidegang hat, stellst du jetzt auch nach der Einrichtung in der Gruppe ein (Stammdaten → Gruppen). Beim Anlegen einer neuen Ration hilft die App dann entsprechend.',
+  ] },
   { version: '0.161.0', date: '2026-12-27', items: [
     'Einstellungen neu geordnet: Die erste Seite ist jetzt ein Inhaltsverzeichnis mit sechs Bereichen und dem aktuellen Stand. Die Grenzwerte stehen unter „Beladen und Füttern“ und „Betrieb“, je Thema zum Aufklappen.',
   ] },

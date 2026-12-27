@@ -2101,3 +2101,31 @@ test('Klicktest: Einstellungen – Übersicht mit Stand, Schieber je Bereich, Vo
   await press('[data-action=settings-section][data-value=about]');
   assert.ok(await page.has('[data-action=wipe-open]'));
 }));
+
+test('Klicktest: Station und Weidegang an der Gruppe ändern, wirkt beim Anlegen der Ration', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
+  await press('[data-action=setup-start]');
+  await press('[data-key=lactating]');
+  await typeText('60');
+  await press('[data-action=setup-next]');
+  for (const f of ['station', 'pasture']) await press(`[data-field=${f}][data-value=false]`);
+  await press('[data-action=setup-next]');
+  for (const k of ['grassSilage1', 'mineral']) await press(`[data-key=${k}]`);
+  await press('[data-action=setup-next]');
+  await page.waitFor("document.querySelector('[data-action=new-ration]')", 'Rationen');
+  await page.evaluate("import('/src/app/runtime.js').then((m) => m.goBackTimes(m.wizardDepth()))");
+  await press('[data-tab=master]');
+  const open = async () => { await press('[data-view=groups]'); await press('[data-action=edit-group]'); await page.waitFor("document.querySelector('[name=station]')", 'Formular'); };
+  await open();
+  assert.deepEqual(await page.evaluate("[document.querySelector('[name=station]').checked, document.querySelector('[name=pasture]').checked]"), [false, false]);
+  await press('[name=station]');
+  await press('[name=pasture]');
+  // Meldung im Formular: Häkchen bleiben
+  await page.evaluate("document.querySelector('[name=name]').value = ''");
+  await press('[data-action=save-group]');
+  await page.waitFor("document.querySelector('.message')", 'Meldung');
+  assert.deepEqual(await page.evaluate("[document.querySelector('[name=station]').checked, document.querySelector('[name=pasture]').checked]"), [true, true]);
+  await page.evaluate("document.querySelector('[name=name]').value = 'Kühe'");
+  await press('[data-action=save-group]');
+  await page.waitFor("document.querySelector('.message')?.innerText.includes('gespeichert')", 'gespeichert');
+  assert.deepEqual(await page.evaluate("import('/src/app/runtime.js').then(({ state }) => { const s = state.master.setting.farmSetup; const g = Object.values(state.master.feedGroup)[0]; return [s.stationGroupIds.includes(g.id), s.pastureGroupIds.includes(g.id), 'station' in g, g.name]; })"), [true, true, false, 'Kühe']);
+}));

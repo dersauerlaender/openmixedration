@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DM_SOURCE_TEXT, EVENT_TYPES, computeStock, FEED_TEMPLATES, dmBase, dmEstimate, dmStatus, farmSetupOf, makeEvent, masterDataChange, projectMasterData,
-  newSetupStore, refreshDmSuggestions, setupFeeds, setupGroups, setupMixedStores, setupNutrientRows, setupNutrients, setupProgress, setupStock, setupStockLines, suggestDm, templatesByCategory, validateDmMeasurement, validateFarmTechnique,
+  newSetupStore, refreshDmSuggestions, setupFeeds, setupGroups, setupMixedStores, setupNutrientRows, setupNutrients, setupProgress, setupStock, setupStockLines, suggestDm, withGroupTechnique, templatesByCategory, validateDmMeasurement, validateFarmTechnique,
 } from '../src/core/index.js';
 
 const template = (key) => /** @type {any} */ (FEED_TEMPLATES.find((t) => t.key === key));
@@ -216,4 +216,16 @@ test('Nährstoffe zuordnen: Treffer, Wahl, ohne, schon zugeordnet; ohne Treffer 
   // Anderer Eintrag und „Ohne Nährstoffe“, auch wenn schon etwas zugeordnet war
   const changed = setupNutrients(setupNutrientRows({ feeds: saved, entries: TABLE, choices: { g1: 'gs2', k: null, m: null } }), new Set(['g1']));
   assert.deepEqual(changed.map((x) => [x.feed.id, x.feed.dmFraction, x.feed.nutrients?.entryId]), [['g1', 0.37, 'gs2'], ['k', 0.86, undefined]]);
+});
+
+test('Station und Weidegang im Formular der Gruppe: anhaken, wegnehmen, ohne Änderung bleibt alles, wie es ist', () => {
+  const master = { feedGroup: { a: { id: 'a' }, b: { id: 'b' }, alt: { id: 'alt', archived: true } }, feed: {}, setting: {} };
+  const off = { station: false, pasture: false };
+  assert.equal(withGroupTechnique(undefined, master, 'a', off), undefined, 'Betrieb ohne Angaben bekommt keine');
+  const first = withGroupTechnique(undefined, master, 'a', { station: true, pasture: false });
+  assert.deepEqual(first, { id: 'farmSetup', name: 'Einrichtung', station: true, stationGroupIds: ['a'] });
+  const setting = { id: 'farmSetup', name: 'Einrichtung', station: true, stationGroupIds: ['a', 'alt'], stationFeedId: 'f', pasture: false, pastureGroupIds: [], refusalAllowance: 0.05 };
+  assert.equal(withGroupTechnique(setting, master, 'a', { station: true, pasture: false }), setting);
+  assert.deepEqual(withGroupTechnique(setting, master, 'b', { station: true, pasture: true }), { ...setting, stationGroupIds: ['a', 'b'], pasture: true, pastureGroupIds: ['b'] });
+  assert.deepEqual(withGroupTechnique(setting, master, 'a', off), { ...setting, station: false, stationGroupIds: [] }, 'letzte Gruppe weg: keine Station');
 });

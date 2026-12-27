@@ -1142,6 +1142,9 @@ function intakeMilkHtml(rp) {
   return renderIntakeMilk(list, { wide: isWide() });
 }
 
+/** Kraftfutterstation und Weidegang der Gruppe im Formular; nach einer Meldung die eben gemachten Angaben @param {any} v */
+const groupTechnique = (v) => v.technique ?? { station: farmSetupOf(state.master).stationGroupIds.includes(v.id), pasture: farmSetupOf(state.master).pastureGroupIds.includes(v.id) };
+
 /** Geht die Gruppe der Ration laut Einrichtung in der Weidezeit raus? @param {any} draft */
 const hasPasture = (draft) => farmSetupOf(state.master).pastureGroupIds.includes(draft.groupId);
 
@@ -1545,7 +1548,7 @@ function renderView() {
   if (v?.kind === 'ration-mix-result') return renderMixResult(v.result, mixResultInfo(v));
   if (v?.kind === 'ration-plan') return renderPlan(v.plan, planInfo(v));
   if (v?.kind === 'feed-limits') return renderFeedLimits(v.draft, limitsInfo(v));
-  if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems });
+  if (v?.kind === 'group') return renderGroupForm(v.draft, { isNew: !v.id, problems: v.problems, ...groupTechnique(v) });
   if (v?.kind === 'rations') {
     const { feed } = masterForRations();
     // Am PC steht je Ration gleich dabei, was sie bringt
