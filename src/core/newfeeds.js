@@ -2,7 +2,7 @@
 
 import { dailyCaps } from './mixrules.js';
 import { effectiveNutrients } from './nutrients.js';
-import { intakeGaps, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { intakeGaps, isForage, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 import { guideDistances, optimizeRation } from './rationplan.js';
 import { shrinkSteps } from './rationmix.js';
 
@@ -24,7 +24,7 @@ export const tradeFeeds = (entries) => entries.filter((e) => {
 });
 
 /** Grobfutter der Tabelle, das man zukaufen kann: siliert oder trocken, kein Frischfutter @param {FeedTableEntry[]} entries */
-export const roughFeeds = (entries) => entries.filter((e) => e.values.passageRate !== undefined && e.values.passageRate < 2.75 && e.conservation !== 'frisch' && e.values.me !== undefined && e.values.sidP !== undefined && Number(e.dmFraction) > 0);
+export const roughFeeds = (entries) => entries.filter((e) => isForage(e.values) && e.conservation !== 'frisch' && e.values.me !== undefined && e.values.sidP !== undefined && Number(e.dmFraction) > 0);
 
 /** Nährstoffe wie nach dem Zuordnen am Futtermittel @param {FeedTableEntry} e */
 export const entryNutrients = (e) => effectiveNutrients({ source: 'table', table: '', entryId: e.id, name: e.name, values: e.values }, undefined);

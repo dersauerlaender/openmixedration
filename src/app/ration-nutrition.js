@@ -78,6 +78,7 @@ export function nutrientRows(r, info) {
     row('Dünndarmverdauliches Protein (sidP)', v.sidP, 'g', 0, 'sidP'),
     row('Stickstoffbilanz im Pansen (RMD)', v.rmd, 'g N', 1, 'rmd', `${n(r.rmdMin, 1)} bis ${plain(g.rmdMax)} g N`),
     row('Rohprotein', v.cp, 'g', 0, 'cp'),
+    row('Grobfutter, Anteil an der TM', v.forage, '%', 1, 'forage', `ab ${plain(g.forageMin)} %`),
     row('Faser (aNDFom)', v.andfom, 'g', 0, 'andfom'),
     row('davon aus Grob- und Saftfutter', v.fibreFeedNdf, 'g', 0, 'fibre', `ab ${plain((v.rumenStarchSugar ?? Infinity) <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin)} g`),
     row('Stärke', v.starch, 'g', 0),
@@ -165,4 +166,4 @@ function limitsHtml({ trace, shares, amounts }, lactating) {
 }
 
 /** @type {Record<string, string>} */
-export const HINT_NAMES = { rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel', dm: 'Futteraufnahme', me: 'Energie', sidP: 'Dünndarmverdauliches Protein', cp: 'Rohprotein', andfom: 'Faser (aNDFom)', dcab: 'DCAB' };
+export const HINT_NAMES = { forage: 'Grobfutteranteil', rmd: 'Stickstoffbilanz (RMD)', fibre: 'Faser aus Grob- und Saftfutter', sugar: 'Zucker', starch: 'Stärke und Zucker', fat: 'Rohfett', ca: 'Kalzium', p: 'Phosphor', mg: 'Magnesium', na: 'Natrium', k: 'Kalium', cl: 'Chlor', s: 'Schwefel', dm: 'Futteraufnahme', me: 'Energie', sidP: 'Dünndarmverdauliches Protein', cp: 'Rohprotein', andfom: 'Faser (aNDFom)', dcab: 'DCAB' };

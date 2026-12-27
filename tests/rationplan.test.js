@@ -1,7 +1,7 @@
 // Rationsvorschläge: lineare Optimierung, Grenzen und Richtwerte (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPlan, effectiveNutrients, guideDistance, planRation, rationHints, rationNutrition, rationPerAnimal } from '../src/core/index.js';
+import { applyPlan, DEFAULT_GUIDE, effectiveNutrients, guideDistance, planRation, rationHints, rationNutrition, rationPerAnimal } from '../src/core/index.js';
 import { maximize } from '../src/core/linprog.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
@@ -164,12 +164,32 @@ test('Vorschlagsseite: Ergebnis, Gründe und fehlende Angaben, Namen maskiert', 
 test('Vorschlag hält übliche Tagesmengen ein; wer schon darüber liegt, bekommt nichts davon mehr', () => {
   const named = (id, name) => (p) => (p.id === id ? { ...p, parts: [{ ...p.parts[0], nutrients: { ...p.parts[0].nutrients, table: { ...p.parts[0].nutrients.table, name } } }] } : p);
   const pos = positions().map(named('schnitzel', 'Rübenpressschnitzel'));
-  const free = dmOf(plan('milk', { step: 0.5 }, pos));
+  // Hier geht es nur um die Tagesmengen, sonst begrenzt vorher der Grobfutteranteil
+  const open = { ...cow, guide: { ...DEFAULT_GUIDE, ration: { ...DEFAULT_GUIDE.ration, forageMin: 0 } } };
+  const free = dmOf(plan('milk', { step: 0.5, cow: open }, pos));
   assert.ok(free.schnitzel > base.schnitzel * 1.2, 'ohne Grenze deutlich mehr');
   const daily = (maxDmPercent) => [{ id: 'p', name: 'Pressschnitzel', re: /schnitzel/i, maxDmPercent, source: '' }];
-  const capped = plan('milk', { step: 0.5, daily: daily(16) }, pos);
+  const capped = plan('milk', { step: 0.5, daily: daily(16), cow: open }, pos);
   const total = Object.values(dmOf(capped)).reduce((s, x) => s + x, 0);
   assert.ok(dmOf(capped).schnitzel <= 0.16 * total + 1e-6);
   assert.ok(capped.binding.some((b) => b.type === 'daily' && b.name === 'Pressschnitzel'));
-  assert.ok(dmOf(plan('milk', { step: 0.5, daily: daily(5) }, pos)).schnitzel <= base.schnitzel + 1e-6);
+  assert.ok(dmOf(plan('milk', { step: 0.5, daily: daily(5), cow: open }, pos)).schnitzel <= base.schnitzel + 1e-6);
+});
+
+test('Grobfutteranteil: Vorschläge bleiben über der Grenze, auch mit großem Spielraum; 0 schaltet sie aus', () => {
+  const share = (dm) => (dm.gras / sum(dm)) * 100;
+  for (const goal of ['milk', 'iofc']) for (const step of [0.2, 0.5]) {
+    const p = plan(goal, { step });
+    assert.equal(p.status, 'ok');
+    assert.ok(share(dmOf(p)) >= 50 - 1e-6, `${goal} ${step}: ${share(dmOf(p))}`);
+  }
+  assert.ok(plan('milk', { step: 0.5 }).binding.some((b) => b.type === 'guide' && b.key === 'forage'));
+  const off = { ...cow, guide: { ...DEFAULT_GUIDE, ration: { ...DEFAULT_GUIDE.ration, forageMin: 0 } } };
+  assert.ok(share(dmOf(plan('milk', { step: 0.5, cow: off }))) < 45);
+  // Schon darunter: nicht noch weniger
+  const low = { ...base, gras: 9.5, ausgleich: 5.2 };
+  const from = share(low);
+  assert.ok(from < 50);
+  const p = plan('milk', {}, positions(low));
+  if (p.status === 'ok') assert.ok(share(dmOf(p)) >= from - 0.1);
 });

@@ -16,7 +16,7 @@ export const renderGuideCard = () => `<section class="card">
 
 /** Zusätzliche Hinweise je Gruppe @type {Record<string, string>} */
 const NOTES = {
-  structure: 'Liegen abbaubare Stärke und Zucker höchstens bei der Grenze für „wenig“, reicht der kleinere Faserwert.',
+  structure: 'Grobfutter: Gras, Mais und andere Silagen aus ganzen Pflanzen, Heu, Stroh und Weide. Pressschnitzel und anderes Saftfutter zählen nicht. Die DLG empfiehlt 55 bis 65 %; 50 % gelten bei sehr hoher Leistung und viel faserreichem Nebenfutter. 0 schaltet die Prüfung aus. Liegen abbaubare Stärke und Zucker höchstens bei der Grenze für „wenig“, reicht der kleinere Faserwert.',
   proteinFat: 'Mangel: So viel Prozent weniger abgebautes Eiweiß, als die Mikroben im Pansen nutzen könnten, gelten noch als unbedenklich; das gilt auch für Trockensteher. Die Vorgabe für Rohfett gilt ohne geschütztes Fett.',
   mineral: 'Eine Kuh braucht am Tag den ersten Wert mal kg TM plus den zweiten mal kg Milch. Ist beides 0, prüft die App den Mineralstoff nicht.',
   trace: 'Die gesetzlichen Höchstgehalte (Kupfer, Zink, Mangan, Selen) stehen in der Ration nur als Hinweis und lassen sich nicht ändern.',

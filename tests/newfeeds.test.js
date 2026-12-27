@@ -215,3 +215,14 @@ test('Fehlen Angaben zur Höhe der Futteraufnahme, steht es beim Futter und beim
   assert.ok(!body(result({}), words).includes('nicht eingerechnet'));
   assert.ok(!body(result({ omd: undefined }), {}).includes('nicht eingerechnet'), 'im Rationsformular nicht doppelt');
 });
+
+test('Grobfutter ersetzen: Kraftfutter passt nicht, wenn der Grobfutteranteil unter 50 % fällt, anderes Grobfutter schon', () => {
+  const candidates = [entry('korn', 'Korn'), entry('heu', 'Heu', { ...V.gras, me: 9.6, omd: 68 })];
+  const r = run(candidates, { replaces: 'gras', dmKg: 4 });
+  const by = Object.fromEntries(r.feeds.map((f) => [f.name, f]));
+  assert.ok(by.Korn.worse.some((h) => h.key === 'forage' && h.kind === 'low'));
+  assert.ok(!by.Heu.worse.some((h) => h.key === 'forage'));
+  assert.equal(r.feeds[0].name, 'Heu');
+  // Kleine Menge: Der Anteil bleibt über 50 %
+  assert.ok(!run(candidates, { replaces: 'gras', dmKg: 1 }).feeds.some((f) => f.worse.some((h) => h.key === 'forage')));
+});

@@ -142,7 +142,7 @@ const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantSt
 /**
  * Nährstoffe der Ration je kg TM und geschätzte Milch.
  * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
- * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[], uncorrected:Uncorrected[],
+ * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[], uncorrected:Uncorrected[],
  *   guide?:import('./nutrientguide.js').NutrientGuide, missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
  */
 export function rationNutrition(parts, { cow, lactating }) {
@@ -158,7 +158,7 @@ export function rationNutrition(parts, { cow, lactating }) {
     for (const r of rows) { const x = of(r); if (x !== undefined) { known += r.dmKg; sum += r.dmKg * x; } }
     return known >= dmKg * (1 - MAX_UNKNOWN_SHARE) ? sum / known : undefined;
   };
-  /** @type {FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}} */
+  /** @type {FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number}} */
   const perKg = {};
   const put = (/** @type {keyof typeof perKg} */ key, /** @type {number|undefined} */ x) => { if (x !== undefined) perKg[key] = x; };
   put('me', mean((r) => r.at.me));
@@ -166,6 +166,7 @@ export function rationNutrition(parts, { cow, lactating }) {
   put('rmd', mean((r) => r.at.rmd));
   for (const key of SUMMED) put(key, mean((r) => (r.v[key] === undefined && key === 'nel' && (r.v.ash ?? 0) >= 999 ? 0 : r.v[key])));
   put('fibreFeedNdf', mean((r) => (r.v.andfom === undefined ? undefined : isFibreFeed(r.v) ? r.v.andfom : 0)));
+  put('forage', mean((r) => forageShareOf(r.v)));
   if (perKg.starch !== undefined && perKg.sugar !== undefined) perKg.rumenStarchSugar = perKg.starch + perKg.sugar - (perKg.resistantStarch ?? 0);
   const microbial = mean((r) => r.at.microbial);
   const unknown = rows.filter((r) => r.at.me === undefined || r.at.sidP === undefined).map(({ key, name, dmKg: kg }) => ({ key, name, dmKg: kg }));
@@ -191,19 +192,24 @@ export function rationNutrition(parts, { cow, lactating }) {
 
 /** Grobfutter (Passagerate 2,6) und Saftfutter wie Pressschnitzel und Biertreber (2,9); Kraftfutter hat 3,5 @param {FeedValues} v */
 const isFibreFeed = (v) => v.passageRate !== undefined && v.passageRate < 3.2;
+/** Grobfutter allein, ohne Saftfutter @param {FeedValues} v */
+export const isForage = (v) => v.passageRate !== undefined && v.passageRate < 2.75;
+/** Beitrag eines Futters zum Grobfutteranteil in %, ohne Passagerate unbekannt @param {FeedValues|undefined} v */
+export const forageShareOf = (v) => (v?.passageRate === undefined ? undefined : isForage(v) ? 100 : 0);
 
 /**
  * Richtwerte für laktierende Kühe je kg TM (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g abbaubarer Stärke und Zucker,
- * bei höchstens 210 g reichen 200 g Faser. RMD-Obergrenze nach Gruber Tabelle 2026 (Altmelker). Rohfett ohne geschütztes Fett höchstens 45 g (Gruber Tabelle 2026: 4 bis 4,5 %).
+ * bei höchstens 210 g reichen 200 g Faser. Grobfutter ohne Saftfutter mindestens 50 % der TM (Kap. 8.1; die DLG empfiehlt 55 bis 65 %, 50 % nur bei hoher Leistung und viel faserreichen Co-Produkten). RMD-Obergrenze nach Gruber Tabelle 2026 (Altmelker). Rohfett ohne geschütztes Fett höchstens 45 g (Gruber Tabelle 2026: 4 bis 4,5 %).
  */
-export const RATION_GUIDE = Object.freeze({ fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, fatMax: 45, rmdMax: 2, rmdLowPercent: 10 });
+export const RATION_GUIDE = Object.freeze({ forageMin: 50, fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, fatMax: 45, rmdMax: 2, rmdLowPercent: 10 });
 
-/** Was außerhalb der Richtwerte liegt @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {{key:'fibre'|'starch'|'sugar'|'rmd'|'fat'|MineralKey, kind:'low'|'high'}[]} */
+/** Was außerhalb der Richtwerte liegt @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {{key:'forage'|'fibre'|'starch'|'sugar'|'rmd'|'fat'|MineralKey, kind:'low'|'high'}[]} */
 export function rationHints(r) {
   const g = rationGuideOf(r);
   const { fibreFeedNdf: fibre, rumenStarchSugar: starch, sugar, rmd, fat } = r.perKg;
   /** @type {ReturnType<typeof rationHints>} */
   const out = [];
+  if (r.perKg.forage !== undefined && r.perKg.forage < g.forageMin) out.push({ key: 'forage', kind: 'low' });
   if (fibre !== undefined && fibre < (starch !== undefined && starch <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin)) out.push({ key: 'fibre', kind: 'low' });
   if (starch !== undefined && starch > g.starchSugarMax) out.push({ key: 'starch', kind: 'high' });
   if (sugar !== undefined && sugar > g.sugarMax) out.push({ key: 'sugar', kind: 'high' });

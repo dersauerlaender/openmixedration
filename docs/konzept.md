@@ -242,6 +242,8 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   „Übernehmen“ setzt die gemessene Menge in die Ration. Die Auswertung rechnet je Tag ohnehin mit dem Ist-Verbrauch.
 - Zum Vergleich steht die gemolkene Milch je Kuh dabei (Mittel der letzten bis zu 7 Tage mit Eintrag, höchstens 14 Tage alt): aus der Roboter-Tabelle alles Gemolkene samt separierter
   Milch, geteilt durch die gemolkenen Kühe. Ohne Roboterwerte oder bei mehreren laktierenden Gruppen steht dort die Ablieferung, so benannt.
+- **Grobfutteranteil** (Stand 27.12.2026): mindestens 50 % der TM mit Zufütterung und Weide (Vorgabe des Nutzers; DLG-Information 1/2025, Kap. 8.1: 55 bis 65 %, mindestens 50 % bei sehr hoher Leistung und viel faserreichen Co-Produkten).
+  Grobfutter ist Futter mit einer Passagerate unter 2,75, auch Weide. Saftfutter (Pressschnitzel, Biertreber) zählt nicht. Fehlt die Passagerate bei mehr als 5 % der TM, bleibt der Anteil offen. Gilt für Bewertung, Vergleich, PDF und alle Vorschläge.
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g, Rohfett bis 45 g ohne geschütztes Fett (Gruber Tabelle 2026). RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 

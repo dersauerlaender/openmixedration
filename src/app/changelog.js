@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.177.0', date: '2026-12-27', items: [
+    'Neuer Richtwert für Milchkühe: Mindestens 50 % der Trockenmasse sollen aus Grobfutter kommen. Pressschnitzel und anderes Saftfutter zählen nicht dazu. Die Bewertung der Ration zeigt den Anteil und meldet, wenn er zu niedrig ist.',
+    'Alle Vorschläge (Mengen, Mischfutter, Futter ersetzen oder prüfen) halten den Grobfutteranteil ein. Futter, das ihn unter 50 % drückt, steht beim Ersetzen unter „Passt nicht“. Ändern kannst du den Wert unter Einstellungen → Nährstoff-Richtwerte.',
+  ] },
   { version: '0.176.0', date: '2026-12-27', items: [
     'Mischfutter empfehlen und Futter ersetzen oder prüfen: Auch hier kannst du jetzt die Futteraufnahme wählen, zum Beispiel die zuletzt gefressene Menge. Rezept, passende Menge und Höchstpreis gelten dann dafür.',
   ] },

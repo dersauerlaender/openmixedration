@@ -85,3 +85,22 @@ test('Prüfen: leer, außerhalb, widersprüchlich', () => {
   assert.match(validateGuide({ ...v, starchSugarLow: 260 })[0], /Wenig/);
   assert.match(validateGuide({ ...v, closeMeMin: 11 })[0], /Vorbereitung, Energie.*Mindestwert/);
 });
+
+test('Grobfutteranteil: Saftfutter und Kraftfutter zählen nicht, Weide schon; ohne Passagerate offen', () => {
+  const forage = (/** @type {any[]} */ list) => /** @type {any} */ (rationNutrition(list, { cow: cow(), lactating: true }));
+  const pulp = { ...V.gras, passageRate: 2.9 };
+  const part = (/** @type {string} */ key, /** @type {number} */ dmKg, /** @type {any} */ values) => ({ key, name: key, dmKg, nutrients: eff(values) });
+  const r = forage([part('gras', 9, V.gras), part('schnitzel', 4, pulp), part('kraft', 7, V.kraft)]);
+  assert.ok(Math.abs(r.perKg.forage - 45) < 1e-9);
+  assert.ok(keys(r).includes('forage:low'));
+  assert.ok(Math.abs(guideDistances(r)['forage:low'] - 0.1) < 1e-9);
+  const grazing = forage([part('gras', 9, V.gras), part('@pasture', 4, V.gras), part('kraft', 7, V.kraft)]);
+  assert.ok(Math.abs(grazing.perKg.forage - 65) < 1e-9);
+  assert.ok(!keys(grazing).includes('forage:low'));
+  const { passageRate, ...unknown } = V.kraft;
+  assert.ok(passageRate);
+  const open = forage([part('gras', 9, V.gras), part('kraft', 11, unknown)]);
+  assert.equal(open.perKg.forage, undefined);
+  assert.ok(!keys(open).includes('forage:low'));
+  assert.ok(!keys(run({ forageMin: 0 }, 5, 16)).includes('forage:low') && keys(run({}, 5, 16)).includes('forage:low'));
+});

@@ -3,7 +3,7 @@
 
 import { dailyCaps } from './mixrules.js';
 import { maximize } from './linprog.js';
-import { cowRequirement, intakeLevel, mineralBasis, rationGuideOf, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { cowRequirement, forageShareOf, intakeLevel, mineralBasis, rationGuideOf, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 import { shrinkSteps } from './rationmix.js';
 import { rationSupplements } from './supplements.js';
 
@@ -209,6 +209,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     const value = (/** @type {string} */ key) => (/** @type {NutritionPart} */ p) => /** @type {any} */ (p.nutrients?.values)?.[key];
     const starch = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.starch === undefined || n.sugar === undefined ? undefined : n.starch + n.sugar - (n.resistantStarch ?? 0); };
     const fibre = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.andfom === undefined ? undefined : n.passageRate !== undefined && n.passageRate < 3.2 ? n.andfom : 0; };
+    if (v.forage !== undefined) guide('forage', 'low', (p) => forageShareOf(p.nutrients?.values), v.forage, g.forageMin);
     guide('fibre', 'low', fibre, v.fibreFeedNdf, lowFibre ? g.fibreMinLowStarch : g.fibreMin);
     guide('starch', 'high', starch, v.rumenStarchSugar, lowFibre ? g.starchSugarLow : g.starchSugarMax);
     guide('sugar', 'high', value('sugar'), v.sugar, g.sugarMax);
@@ -303,6 +304,7 @@ export function guideDistances(r) {
   return Object.fromEntries(rationHints(r).map(({ key, kind }) => [`${key}:${kind}`, distance(key, kind)]));
   /** @param {string} key @param {string} kind */
   function distance(key, kind) {
+    if (key === 'forage') return 1 - Number(v.forage) / g.forageMin;
     if (key === 'fibre') return 1 - Number(v.fibreFeedNdf) / ((v.rumenStarchSugar ?? Infinity) <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin);
     if (key === 'starch') return Number(v.rumenStarchSugar) / g.starchSugarMax - 1;
     if (key === 'rmd') return (kind === 'high' ? Number(v.rmd) - g.rmdMax : Number(r.rmdMin) - Number(v.rmd)) / Math.max(1, g.rmdMax);

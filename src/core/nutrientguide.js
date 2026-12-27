@@ -35,6 +35,7 @@ const field = (group, key, row, label, unit, path, max = 1000, positive = false)
 
 /** @type {readonly GuideField[]} */
 export const GUIDE_FIELDS = Object.freeze([
+  field('structure', 'forageMin', 'Grobfutter, Anteil an der TM', 'mindestens', '%', ['ration', 'forageMin'], 100),
   field('structure', 'fibreMin', NAMES.fibre[0], 'mindestens', 'g', ['ration', 'fibreMin']),
   field('structure', 'fibreMinLowStarch', NAMES.fibre[0], 'bei wenig Stärke', 'g', ['ration', 'fibreMinLowStarch']),
   field('structure', 'starchSugarMax', NAMES.starch[0], 'höchstens', 'g', ['ration', 'starchSugarMax'], 1000, true),

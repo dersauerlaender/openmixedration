@@ -19,7 +19,7 @@ const signed = (x, d, unit) => (Math.abs(x) < 0.5 * 10 ** -d ? 'gleich' : `${x >
 export const hintText = (h) => { const [key, kind] = h.split(':'); return `${HINT_NAMES[key] ?? key} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`; };
 
 const VALUES = /** @type {[string, string, string, number][]} */ ([
-  ['me', 'Energie (ME)', 'MJ', 1], ['sidP', 'Dünndarmverdauliches Protein', 'g', 0], ['rmd', 'Stickstoffbilanz im Pansen', 'g N', 1], ['cp', 'Rohprotein', 'g', 0], ['fibreFeedNdf', 'Faser aus Grob- und Saftfutter', 'g', 0],
+  ['me', 'Energie (ME)', 'MJ', 1], ['sidP', 'Dünndarmverdauliches Protein', 'g', 0], ['rmd', 'Stickstoffbilanz im Pansen', 'g N', 1], ['cp', 'Rohprotein', 'g', 0], ['forage', 'Grobfutteranteil', '% der TM', 1], ['fibreFeedNdf', 'Faser aus Grob- und Saftfutter', 'g', 0],
   ['rumenStarchSugar', 'Abbaubare Stärke und Zucker', 'g', 0], ['sugar', 'Zucker', 'g', 0], ['fat', 'Rohfett', 'g', 0], ['ca', 'Kalzium', 'g', 1], ['p', 'Phosphor', 'g', 1], ['mg', 'Magnesium', 'g', 1], ['na', 'Natrium', 'g', 1], ['k', 'Kalium', 'g', 1], ['dcab', 'DCAB', 'meq', 0]]);
 
 /**
@@ -79,7 +79,7 @@ export function renderCompareBody({ now, before, diff }, info) {
   const feeds = `<table class="summary compact"><thead><tr><th>kg TM je Tier</th><th class="num">${was}</th><th class="num">${is}</th><th class="num">±</th></tr></thead><tbody>
       ${diff.feeds.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${n(x.before, 2)}</td><td class="num">${n(x.now, 2)}</td><td class="num">${change(x.now - x.before, 2)}</td></tr>`).join('')}</tbody></table>`;
   const byKey = new Map(diff.perKg.map((x) => [x.key, x]));
-  const values = VALUES.flatMap(([key, label, unit, digits]) => { const x = byKey.get(key); return x ? [`<tr><td>${label}<br><span class="muted small">${unit} je kg TM</span></td><td class="num">${n(x.before, digits)}</td><td class="num">${n(x.now, digits)}</td><td class="num">${change(x.now - x.before, digits)}</td></tr>`] : []; });
+  const values = VALUES.flatMap(([key, label, unit, digits]) => { const x = byKey.get(key); return x ? [`<tr><td>${label}<br><span class="muted small">${unit}${key === 'forage' ? '' : ' je kg TM'}</span></td><td class="num">${n(x.before, digits)}</td><td class="num">${n(x.now, digits)}</td><td class="num">${change(x.now - x.before, digits)}</td></tr>`] : []; });
   // Im Rationsformular steht der Hinweis schon bei den Nährstoffen
   return `${tiles}${info.words ? uncorrectedHtml(now) : ''}${guide}${feeds}${rangesHtml(info.ranges ?? [], was, is)}
     ${values.length ? moreFields(`<table class="summary compact"><thead><tr><th>Nährstoff</th><th class="num">${was}</th><th class="num">${is}</th><th class="num">±</th></tr></thead><tbody>${values.join('')}</tbody></table>`, { title: 'Nährstoffe im Vergleich', key: 'ration-compare' }) : ''}
