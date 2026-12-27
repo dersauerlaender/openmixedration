@@ -5,6 +5,7 @@ import { arrangeButton, hiddenTiles, renderTiles, stockTiles } from './tiles.js'
 import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
+import { appointmentText } from './calendar-view.js';
 import { goalText } from './stock-goals-view.js';
 import { actionBar, moreFields, pageActions, isMoreOpen } from './form.js';
 import { archiveButton } from './masterdata-view.js';
@@ -168,7 +169,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set(), elsewhere = f
     const combined = r.members?.length > 1;
     const target = combined ? `data-group="${esc(r.name)}"` : `data-feed="${esc(r.feedId)}"`;
     return `<button class="range-row mini-row${member ? ' member' : ''}${r.daysLeft !== null && r.daysLeft < 7 ? ' short' : ''}" data-action="range-detail" ${target}>
-      <span class="row-main"><span class="row-name">${combined ? `${esc(r.name)} <span class="muted">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${esc(sub)}</span>${r.goal ? `<span class="row-sub${r.goal.ok ? '' : ' nutrition-warn'}">${esc(goalText(r.goal.until, r.goal.ok ? 0 : -r.goal.restFmKg))}</span>` : ''}</span>
+      <span class="row-main"><span class="row-name">${combined ? `${esc(r.name)} <span class="muted">zusammen</span>` : esc(master.feed[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${esc(sub)}</span>${r.goal ? `<span class="row-sub${r.goal.ok ? '' : ' nutrition-warn'}">${esc(goalText(r.goal.until, r.goal.ok ? 0 : -r.goal.restFmKg))}</span>` : ''}${r.appointment?.moved ? `<span class="row-sub nutrition-warn">${esc(appointmentText(r.appointment))}</span>` : ''}</span>
       <span class="num">${esc(days)} ›${r.emptyOn ? `<small>leer ${esc(formatDate(r.emptyOn))}</small>` : ''}</span></button>${supplementFeeds.has(r.feedId) ? `<button class="secondary range-extra" data-action="new-supplement-reading" data-feed="${esc(r.feedId)}">Verbrauch eintragen</button>` : ''}${combined ? `<details class="range-members"><summary class="small">${r.members.map((/** @type {any} */ m) => esc(master.feed[m.feedId]?.name ?? m.feedId)).join(' + ')}</summary>${r.members.map((/** @type {any} */ m) => row(m, true)).join('')}</details>` : ''}`;
   };
   const rows = ranges.map((r) => row(r)).join('');

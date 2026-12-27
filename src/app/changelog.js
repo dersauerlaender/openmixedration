@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.174.0', date: '2026-12-27', items: [
+    'Kalendertermin zum Nachbestellen: Tippe im Lager bei der Reichweite auf ein Futter, dann auf „Termin erstellen“. Die App speichert eine Kalenderdatei für den Tag, an dem das Futter leer ist, mit Erinnerungen 1 Woche, 4 und 3 Tage vorher. Öffne die Datei, um den Termin zu übernehmen.',
+    'Verschiebt sich das Leer-Datum danach deutlich, weist die App auf der Startseite und im Lager darauf hin und bietet den Termin neu an.',
+  ] },
   { version: '0.173.0', date: '2026-12-27', items: [
     'Lager: Tippst du bei der Reichweite auf ein Futter, stehen dort jetzt auch die letzten 5 Füllungen mit Datum, Menge und Lagerort. Ein Tipp darauf öffnet die Charge.',
   ] },

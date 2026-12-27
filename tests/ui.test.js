@@ -1977,6 +1977,29 @@ test('Klicktest: Futter ersetzen – reicht die Silage nicht bis zum Vorratsziel
   });
 });
 
+test('Klicktest: Kalendertermin – Hinweis auf der Startseite, verschieben, vergessen und neu erstellen', chromeSkip, () => {
+  const events = mixEvents();
+  const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  for (const e of /** @type {any[]} */ (events)) if (e.payload.entity === 'feed' && e.payload.entityId === 'af' && e.payload.changes?.some((/** @type {any} */ c) => c.field === 'name')) e.payload.changes.push({ field: 'emptyAppointment', to: { date, uid: 'alt', sequence: 0 } });
+  return withApp({ events }, async ({ page, press }) => {
+    await page.click('[data-tab=feed]');
+    await page.evaluate("(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((t) => { window.savedCalendar = t; }); return make(b); }; })()");
+    await page.waitFor("/später als im Kalendertermin/.test(document.body.innerText)", 'Hinweis auf der Startseite');
+    await press('.message [data-action=range-detail]');
+    await page.waitFor("/Termin auf .* verschieben/.test(document.querySelector('[data-action=appointment-save]')?.innerText ?? '')", 'Karte Kalender');
+    assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+    await press('[data-action=appointment-save]');
+    await page.waitFor("window.savedCalendar && /erneut öffnen/.test(document.querySelector('[data-action=appointment-save]').innerText)", 'verschoben');
+    assert.match(await page.evaluate('window.savedCalendar'), /UID:alt@openmixedration\r\nSEQUENCE:1/);
+    await press('[data-action=appointment-forget]');
+    await page.waitFor("!document.querySelector('[data-action=appointment-forget]') && /erstellen/.test(document.querySelector('[data-action=appointment-save]').innerText)", 'vergessen');
+    await press('[data-action=appointment-save]');
+    await page.waitFor("/SEQUENCE:0/.test(window.savedCalendar)", 'neuer Termin');
+    await page.click('[data-action=back]');
+    assert.equal(await page.evaluate("/im Kalendertermin/.test(document.body.innerText)"), false);
+  });
+});
+
 test('Klicktest: Futter prüfen – suchen, passende Menge und Höchstpreis, andere Menge wählen, einsetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
   await loadMixTable(page);
   await openSwap(page, press);

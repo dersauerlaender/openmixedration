@@ -58,6 +58,7 @@ export * from './mixrules.js';
 export * from './nutrientguide.js';
 export * from './newfeeds.js';
 export * from './rationrange.js';
+export * from './appointment.js';
 export * from './silagerisk.js';
 export * from './rationcompare.js';
 export * from './dryguide.js';

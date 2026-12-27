@@ -82,7 +82,7 @@ import { renderGuideCard, renderNutrientGuide } from './nutrient-guide-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
-import { lastRefills, clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { appointmentState, lastRefills, clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -94,6 +94,8 @@ import { rationFigures, rationNutritionHtml, rationParts } from './ration-assess
 import { renderPlan } from './plan-view.js';
 import { openStockGoals, rangesWithGoals, saveStockGoals, stockGoalsInfo } from './stock-goals-actions.js';
 import { renderStockGoals } from './stock-goals-view.js';
+import { forgetAppointment, saveAppointment } from './calendar-actions.js';
+import { renderAppointmentHints } from './calendar-view.js';
 import { applyOpenMix, confirmPrices, copyCurrentMix, mixFormInfo, mixResultInfo, openMix, removeMixRow, runMix, setMixGoal, shareMix, toggleReplaced } from './mix-actions.js';
 import { applyNew, checkOptions, newFeedsInfo, openFeedCheck, openNewFeed, openNewFeeds, refreshNewFeed, setFeedCheck, setNewFeeds } from './newfeed-actions.js';
 import { renderCheckList, renderFeedCheck, renderNewFeed, renderNewFeeds } from './newfeed-view.js';
@@ -565,6 +567,8 @@ function handle(el) {
     case 'edit-group': return update(() => { const g = state.master.feedGroup[el.dataset.id ?? '']; openView({ kind: 'group', id: g.id, draft: { ...g }, problems: [] }); });
     case 'save-group': return saveGroup();
     case 'feed-limits': return openFeedLimits(el.dataset.id ?? '', rationParts(state.view?.kind === 'ration' ? /** @type {any} */ (state.view).draft : rationOfGroup(el.dataset.id ?? ''))?.parts ?? []);
+    case 'appointment-save': return saveAppointment(rangeForView(/** @type {any} */ (state.view)));
+    case 'appointment-forget': return forgetAppointment(rangeForView(/** @type {any} */ (state.view)));
     case 'stock-goals': return openStockGoals();
     case 'stock-goals-save': return saveStockGoals();
     case 'new-feeds': return openNewFeeds();
@@ -1658,10 +1662,12 @@ function renderView() {
     const r = rangeForView(v);
     if (!r) return '<section class="card"><p class="muted">Für dieses Futtermittel gibt es gerade keine Reichweite.</p></section>';
     const simResult = simResultHtml(v, r);
+    // Einzelne austauschbare Futtermittel: Der Termin gehört zur gemeinsamen Reichweite
+    const calendar = r.alone ? undefined : { emptyOn: r.emptyOn, today: todayLocal(), appointment: appointmentState(r, state.master.feed, todayLocal()) };
     if (r.members) {
-      return renderRangeDetail(r, { name: r.name, usage: null, members: r.members.map((/** @type {any} */ m) => ({ name: allFeeds()[m.feedId]?.name ?? m.feedId, r: m })), sim: v.sim, simResult });
+      return renderRangeDetail(r, { name: r.name, usage: null, members: r.members.map((/** @type {any} */ m) => ({ name: allFeeds()[m.feedId]?.name ?? m.feedId, r: m })), sim: v.sim, simResult, calendar });
     }
-    return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, refills: lastRefills(currentStock(), r.feedId).map((x) => ({ ...x, storage: state.master.storage[x.storageId]?.name ?? '' })), plannedText: r.rationNames.join(', '), sim: v.sim, simResult });
+    return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, refills: lastRefills(currentStock(), r.feedId).map((x) => ({ ...x, storage: state.master.storage[x.storageId]?.name ?? '' })), plannedText: r.rationNames.join(', '), sim: v.sim, simResult, calendar });
   }
   if (v?.kind === 'changelog') return renderChangelog();
   if (v?.kind === 'arrange') return renderArrange(tilesOf(v.area), tileLayouts[v.area] ?? {}, v, activeEntities(state.master.feedGroup));
@@ -1794,8 +1800,9 @@ function homeHints() {
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
+  const moved = (Object.values(state.master.feed).some((f) => /** @type {any} */ (f).emptyAppointment) ? rangesWithGoals() : []).filter((r) => r.appointment?.moved).map((/** @type {any} */ r) => ({ name: r.name ?? state.master.feed[r.feedId]?.name ?? '', feedId: r.feedId, group: r.members ? r.name : undefined, appointment: r.appointment }));
   return folderBar + renderRelayNotice(relayInfo()) + conflictBar
-    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + clockHintHtml() + dmBar + renderWeatherHints(currentWeatherHints(), state.master, weatherSettings().provider) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
+    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + clockHintHtml() + dmBar + renderAppointmentHints(moved) + renderWeatherHints(currentWeatherHints(), state.master, weatherSettings().provider) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */

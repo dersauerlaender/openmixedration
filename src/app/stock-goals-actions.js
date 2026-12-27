@@ -1,17 +1,17 @@
 // Vorratsziele öffnen und speichern. Gespeichert wird am Futtermittel (`lastUntil`), bei austauschbaren an jedem davon.
 
-import { combineRanges, feedRanges, goalState, stockGoal } from '../core/index.js';
+import { appointmentState, combineRanges, feedRanges, goalState, stockGoal } from '../core/index.js';
 import { shiftDate } from '../core/transition.js';
 import { baleStats } from './bale-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { recomputePlan } from './plan-actions.js';
 import { allFeeds, goBack, openView, reloadEvents, state, stockNow, todayLocal, update } from './runtime.js';
 
-/** Reichweiten wie im Lager, dazu das Vorratsziel */
+/** Reichweiten wie im Lager, dazu Vorratsziel und Kalendertermin */
 export function rangesWithGoals() {
   const { stock, asOf } = stockNow();
   const today = todayLocal();
-  return combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today, asOf, bales: baleStats() }), state.master.feed, asOf).map((r) => ({ ...r, goal: goalState(r, state.master.feed, today, asOf) }));
+  return combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today, asOf, bales: baleStats() }), state.master.feed, asOf).map((r) => ({ ...r, goal: goalState(r, state.master.feed, today, asOf), appointment: appointmentState(r, state.master.feed, today) }));
 }
 
 export function openStockGoals() {

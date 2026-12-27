@@ -2,6 +2,7 @@
 
 import { esc } from './home.js';
 import { formatStock, formatDate } from './format.js';
+import { renderCalendarCard } from './calendar-view.js';
 
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const n = (/** @type {number} */ x, d = 1) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: d }).format(x);
@@ -31,7 +32,7 @@ function refillList(refills) {
 
 /**
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>[number]} r
- * @param {{name:string, usage:any, refills?:Parameters<typeof refillList>[0], plannedText?:string, members?:{name:string, r:any}[], sim?:any, simResult?:string}} info
+ * @param {{name:string, usage:any, refills?:Parameters<typeof refillList>[0], plannedText?:string, members?:{name:string, r:any}[], sim?:any, simResult?:string, calendar?:Parameters<typeof renderCalendarCard>[0]}} info
  */
 export function renderRangeDetail(r, info) {
   if (info.members) return renderGroupDetail(r, info);
@@ -75,7 +76,7 @@ export function renderRangeDetail(r, info) {
     ${r.noStock ? `<div class="message reminder"><span>Kein Bestand eingetragen. Mit einer Charge im Lager rechnet die App die Reichweite.</span>
       <button class="secondary" data-action="new-batch" data-feed="${esc(r.feedId)}">Einlagern</button></div>` : ''}
     ${calc}
-  </section>${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
+  </section>${info.calendar ? renderCalendarCard(info.calendar) : ''}${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
 }
 
 /** Zusammengefasste Reichweite (austauschbare Futtermittel) @param {any} r @param {any} info */
@@ -94,7 +95,7 @@ function renderGroupDetail(r, info) {
       <tr class="total"><td>Zusammen<br><span class="muted small">${esc(formatStock(r.perDayFmKg))}/Tag</span></td><td class="num">${esc(formatStock(r.remainingFmKg))}</td></tr>
       <tr><td>Reichweite</td><td class="num">${r.daysLeft === null ? '–' : `${n(r.daysLeft)} Tage`}${r.emptyOn ? `<br><span class="muted small">leer am ${esc(formatDate(r.emptyOn))}</span>` : ''}</td></tr>
     </tbody></table>
-  </section>${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
+  </section>${info.calendar ? renderCalendarCard(info.calendar) : ''}${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
 }
 
 /** Ballengewicht für die Anzeige in Ballen @param {any} r */

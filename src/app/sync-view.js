@@ -2,7 +2,7 @@
 
 import { mainCategoryId } from '../core/index.js';
 import { esc } from './home.js';
-import { formatPercent, formatStock } from './format.js';
+import { formatDate, formatPercent, formatStock } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 /** @typedef {import('../core/sync.js').FieldConflict} FieldConflict */
@@ -96,7 +96,7 @@ function renderFolderCard(f) {
 }
 
 const FIELD_LABELS = {
-  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', lastUntil: 'Soll reichen bis', categoryId: 'Kategorie', feedType: 'Futterart', animalCount: 'Tierzahl',
+  name: 'Name', dmFraction: 'TS-Gehalt', stockTracked: 'Lagerführung', homeGrown: 'Selbst erzeugt', lastUntil: 'Soll reichen bis', emptyAppointment: 'Kalendertermin', categoryId: 'Kategorie', feedType: 'Futterart', animalCount: 'Tierzahl',
   refusalAllowance: 'Restfutter-Zuschlag', defaultIntervalHours: 'Stunden', validFrom: 'Gültig ab', items: 'Positionen',
   sequence: 'Beladereihenfolge', groupId: 'Gruppe', archived: 'Archiviert', kind: 'Art', capacityFmKg: 'Kapazität',
   gentle: 'Sanft', gentleDays: 'Tage', gentleWhen: 'Wann', weatherExposed: 'wetteroffen', parentId: 'übergeordnete Kategorie', nutrients: 'Nährstoffe', lactating: 'Laktierend', dryPhase: 'Trockensteher', bodyMassKg: 'Gewicht je Tier', milkFatPercent: 'Fett in %', milkProteinPercent: 'Eiweiß in %', feedLimits: 'Mindest- und Höchstmengen',
@@ -107,6 +107,7 @@ const ENTITY_LABELS = { feed: 'Futtermittel', feedGroup: 'Gruppe', ration: 'Rati
 function fieldValue(field, value, master) {
   if (value === undefined || value === null) return '–';
   if (field === 'categoryId' || field === 'parentId') return master.feedCategory[value]?.name ?? '?';
+  if (field === 'emptyAppointment') return formatDate(value.date);
   if (field === 'feedType') return master.feedCategory[mainCategoryId(value)]?.name ?? value;
   if (field === 'dmFraction' || field === 'refusalAllowance') return formatPercent(value);
   if (typeof value === 'boolean') return value ? 'ja' : 'nein';

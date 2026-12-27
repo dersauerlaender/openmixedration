@@ -984,6 +984,10 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   ihren Zeitraum gebucht: Einlagerung, Umlagerung, Verwurf und Inventur desselben Futtermittels teilen den Abschnitt,
   jeder Teil geht vom Bestand seines Zeitpunkts ab. So passt eine Inventur mitten am Tag.
   Die Liste der Entnahmen in der Rechnung zur Reichweite zeigt Zufütterung je Tag als eine Zeile (Stand 22.12.2026).
+- **Kalendertermin „Futter leer“** (Stand 27.12.2026): Die Rechnung zur Reichweite speichert auf Wunsch eine Kalenderdatei (`.ics`) mit einem ganztägigen
+  Termin am Leer-Datum und Erinnerungen 1 Woche vorher um 12 Uhr sowie 4 und 3 Tage vorher um 6 Uhr. Die App liest und ändert den Kalender nicht. Sie merkt sich den Termin
+  am Futtermittel (`emptyAppointment`), bei austauschbaren an jedem davon. Weicht das Leer-Datum um mindestens 2 Tage und mindestens 10 % der Restzeit (bis zum früheren
+  der beiden Tage) ab, früher oder später, steht das auf der Startseite und im Lager. Verschieben behält die Kennung des Termins, damit der Kalender ihn wiedererkennen kann. Vergangene Termine zählen nicht.
 - **Letzte Füllungen** (Stand 27.12.2026): Die Rechnung zur Reichweite zeigt die letzten 5 eingelagerten Chargen des Futtermittels mit
   Datum, Menge, Ballenzahl und Lagerort, neueste zuerst, auch leere. Umlagern zählt nicht als Füllung.
 - Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
