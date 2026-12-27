@@ -1,7 +1,8 @@
 // Mischfutter-Empfehlung: erlaubte Futtermittel wählen, Rezept rechnen, als neues Futtermittel in das offene Rationsformular übernehmen.
 // Auswahl und Preise bleiben auf diesem Gerät gemerkt (nicht in Sicherung und Abgleich).
 
-import { applyMix, compareRations, effectiveNutrients, EVENT_TYPES, FOOD_LIMITS, matchComponent, MINERAL_ENTRIES, componentEntry, pastureOf, PLAN_GOALS, planMix, rationGroupIds, rationResult, usualMaxPercent, validateFeed } from '../core/index.js';
+import { applyMix, compareRations, effectiveNutrients, EVENT_TYPES, matchComponent, MINERAL_ENTRIES, componentEntry, pastureOf, PLAN_GOALS, planMix, rationGroupIds, rationResult, usualMaxPercent, validateFeed } from '../core/index.js';
+import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { currentNutrientsOf, feedTable, nutrientsOf } from './nutrient-actions.js';
 import { positionsOf } from './plan-actions.js';
@@ -36,7 +37,7 @@ export function replaceable(draft, any = false) {
 const compositionOf = (ids) => ids.flatMap((id) => currentNutrientsOf(id)?.own?.analysis.components ?? []);
 
 /** @param {NonNullable<import('../core/feedmix.js').FeedComponent['entry']>} entry @returns {MixRow} */
-const newRow = (entry) => ({ entry, name: entry.name, maxPercent: usualMaxPercent(entry.name) });
+const newRow = (entry) => ({ entry, name: entry.name, maxPercent: usualMaxPercent(entry.name, foodLimits()) });
 
 /** Bestandteile des heutigen Mischfutters und Mineralisches dazunehmen, soweit noch nicht da @param {MixDraft} d */
 function addCurrent(d) {
@@ -63,7 +64,7 @@ export function mixFormInfo(v) {
   const d = /** @type {MixDraft} */ (v.draft);
   const limit = new Date(Date.parse(`${todayLocal()}T12:00:00Z`) - PRICE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const old = d.rows.filter((r) => priced(r) && r.priceDate && r.priceDate < limit && unchanged(v, r)).map((r) => /** @type {string} */ (r.priceDate)).sort()[0];
-  return { options: replaceable(rationForm()?.draft), hasTable: !!feedTable(), problems: v.problems ?? [], oldPrices: old, canCopy: compositionOf(d.replaces).length > 0 };
+  return { options: replaceable(rationForm()?.draft), hasTable: !!feedTable(), foodLimits: foodLimits(), problems: v.problems ?? [], oldPrices: old, canCopy: compositionOf(d.replaces).length > 0 };
 }
 const priced = (/** @type {MixRow} */ r) => typeof r.priceDt === 'number' && Number.isFinite(r.priceDt);
 /** Kalk, Salz und Ähnliches aus der festen Liste */
@@ -114,7 +115,7 @@ function compute(d, goal) {
   const positions = positionsOf(draft, r);
   const nutrientsOfEntry = (/** @type {MixRow['entry']} */ e) => effectiveNutrients({ source: 'table', table: '', entryId: e.id, name: e.name, values: e.values }, undefined);
   const plan = planMix({
-    positions, replaces: d.replaces, cow, milkCt, goal, limits: r.group.feedLimits, daily: d.daily ? FOOD_LIMITS : [], feeds: r.feeds,
+    positions, replaces: d.replaces, cow, milkCt, goal, limits: r.group.feedLimits, daily: d.daily ? foodLimits() : [], feeds: r.feeds,
     ...(pastureDmKg > 0 ? { pasture: { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } } : {}),
     mixes: [{ id: 'mix', name: 'Mischfutter', surchargeEurPerKg: (optional(d.surchargeDt) ?? 0) / 100, components: d.rows.map((x) => ({ id: x.entry.id, name: x.entry.name, dmFraction: x.entry.dmFraction ?? 0.88, nutrients: nutrientsOfEntry(x.entry),
       eurPerKg: priced(x) ? Number(x.priceDt) / 100 : isMineral(x) ? 0 : null, minPercent: optional(x.minPercent), maxPercent: optional(x.maxPercent) })) }],

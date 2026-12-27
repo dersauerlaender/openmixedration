@@ -274,6 +274,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Vier Ziele: „Günstiger“ = höchster IOFC (mehr Milch bei etwas höheren Futterkosten zählt also als günstiger), „Mehr Milch“ ohne Rücksicht auf Kosten, „Gesünder“ = näher an die jetzt verletzten Richtwerte bei
   höchstens 1 % weniger Milch, „Günstiger und gesünder“ = näher an die Richtwerte ohne sinkenden IOFC. Sind alle Richtwerte eingehalten, gibt es für „Gesünder“ nichts zu tun.
 - Geändert werden nur Mengen vorhandener Futtermittel, je Futtermittel höchstens um die gewählte Schrittweite (5, 10, 20 oder 50 %, Vorgabe 10 %). Fest bleiben Kategorien, „je 1000 kg Mischung“, Weide und Futter unter 1 % der TM.
+- Übliche Höchstmengen je Futter (Einstellungen) gelten; was heute schon darüber liegt, wird nicht mehr.
 - Eigene Mindest- und Höchstmengen und der Höchstanteil des Herstellers gelten; liegt eine Menge schon außerhalb, geht sie so weit zurück, wie die Schrittweite erlaubt. Eingehaltene Richtwerte bleiben eingehalten, verletzte werden nicht schlechter.
 - Die Futteraufnahme bleibt gleich, außer bei der Zufütterung: 1 kg TM mehr erhöht sie um 0,5 kg TM und verdrängt 0,5 kg TM am Trog (Größenordnung nach Gruber Tabelle 2026).
 - Der gerundete Vorschlag wird mit derselben Rechnung wie die Ration geprüft und nur gezeigt, wenn er dem Ziel wirklich nützt. Genannt wird, welche Grenze einen besseren aufhält.
@@ -292,8 +293,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Gerundet wird auf 1 %, Mineralisches aufwärts auf 0,1 %; der Rest auf 100 % geht an den größten Bestandteil mit Platz bis zu seiner Grenze. Reißt erst das Runden einen Richtwert, gelten 0,1 % für alle.
 - Geht es mit der Auswahl nicht auf, kommt das Rezept, das den Richtwerten am nächsten liegt, mit Angabe, was neu verletzt ist oder schlechter wird.
 - Mineralisches ist kein Füllstoff: höchstens so viel, wie der Bedarf (bei 10 % mehr Milch) über das übrige Futter hinaus verlangt, außer der Nutzer gibt einen Mindestanteil vor.
-- Vorgegebene Höchstanteile und übliche Tagesmengen für Milchkühe stehen mit Quelle in `src/core/mixrules.js` (LKV Sachsen, DLG, LfL Bayern, UFOP), änderbar bzw. abschaltbar. Tagesmengen gelten für alles Futter zusammen; Mischfutter mit
-  bekannter Zusammensetzung zählt mit seinen Bestandteilen. Die Höchstanteile der Gruber Tabelle für Kraftfutter gelten für Kälber und werden nicht verwendet.
+- Vorgegebene Höchstanteile und übliche Tagesmengen: siehe „Höchstmengen je Futter“ bei den Einstellungen; in der Empfehlung abschaltbar.
 - Geschütztes Eiweiß: Abbau im Pansen und Verdauung im Dünndarm werden je Bestandteil gerechnet. „Geschützt“ vom Lieferschein entspricht dem mittleren Tabelleneintrag. Bei „sehr stabil“ weist die App auf den nötigen Nachweis hin.
 - Übernehmen legt ein Futtermittel an, mit der Zusammensetzung als eigene Werte (`feed.analysed`) und dem gerechneten Preis (`planPricePerTDm`, gilt bis zur ersten Charge mit Preis), und setzt es im Entwurf an die Stelle des alten.
 - Auswahl und Preise bleiben auf dem Gerät. Preise über 4 Wochen werden gekennzeichnet.
@@ -310,7 +310,6 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Beste Kombination: aus Futter mit Preis, höchster IOFC innerhalb aller Richtwerte, keine Bestandteile unter 0,2 kg TM. Angezeigt nur, wenn sie besser ist als das beste einzelne Futter.
 - **Prüfen:** Für ein gewähltes Futter steigt die Menge in Schritten von 0,25 oder 0,5 kg TM. Das übrige Trogfutter verteilt der Optimierer jedes Mal neu, je Futter höchstens um 10, 20 oder 50 %; für das Vorratsziel zu knappes Futter wird nicht mehr. Futter ohne Preis bleibt gleich, solange anderes einen hat. Schluss ist bei der ersten Menge, die einen Richtwert oder eine Tagesmenge verletzt.
 - Der Höchstpreis beim Prüfen vergleicht mit der besten Ration ohne das Futter bei gleichem Spielraum. Passende Menge: mit Preis die mit dem höchsten IOFC, ohne Preis die größte, deren Höchstpreis noch mindestens 95 % des besten erreicht (eigene Festlegung), ohne Milchpreis die mit der meisten Milch.
-- Biertreber: übliche Tagesmenge 12 kg FM (LfL Bayern 2011).
 - Übernehmen legt neue Futtermittel mit Tabellenwerten und Preis an, trägt die Mengen in den Entwurf ein und ergänzt Ladeschritte. Was schon am Trog ist, wird größer statt doppelt.
 
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
@@ -327,7 +326,7 @@ Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / V
 - Je Gruppe und Futtermittel frei wählbar (`feedLimits` an der Gruppe), je Tier und Tag in kg FM, kg TM oder % der TM, auch für Zufütterung wie Kraftfutter am Roboter (dort zählt der Ist-Wert, siehe oben).
 - Geprüft wird im Rationsformular und in der Eingabehilfe, Kategorien und Mischlager aufgeteilt auf ihre Futtermittel. Die Mindestmenge gilt nur, wenn das Futter in der Ration steht. Die App warnt, sie sperrt nichts.
 - Einheit wechseln rechnet die Grenze über die Menge in der Ration um; ist das Futter nicht darin, bleibt das Feld leer.
-- Zu einzelnen Futtermitteln steht für Milchkühe ein Anhaltswert mit Quelle daneben, dazu der Höchstanteil laut Hersteller. Beides wird nicht übernommen.
+- Daneben steht für Milchkühe die übliche Höchstmenge aus den Einstellungen und der Höchstanteil laut Hersteller. Beides wird nicht in die eigenen Grenzen übernommen.
 
 **Berichte und geteilte Dateien** (Stand 26.12.2026):
 
@@ -1314,6 +1313,18 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 
 Lizenz und Datenquellen: siehe `CLAUDE.md`. Beiträge anderer später über eine Beitragsvereinbarung, damit
 zusätzliche Lizenzmodelle möglich bleiben.
+
+## Höchstmengen je Futter (Einstellungen)
+
+Stand 27.12.2026, `src/core/mixrules.js`, gespeichert als Stammdaten `setting`/`foodLimits` (gilt für alle Geräte):
+
+- Je Futter bis zu drei Grenzen für Milchkühe: kg FM je Kuh und Tag, % der TM der ganzen Ration, % im Mischfutter. Sie gelten beim Vorschlag für die Mengen, bei der Mischfutter-Empfehlung und beim Ersetzen oder Prüfen von Futter.
+- Vorgaben nur mit Quelle (LfL Bayern, Gruber Tabelle 2026, LKV Sachsen, DLG, UFOP). Nennt die Quelle Empfehlung und erprobte Höchstmenge, gilt die erprobte; bei Biertreber und Kartoffeln (nass, ohne Struktur) die obere
+  Empfehlung. Futter ohne Quelle steht ohne Zahl in der Liste und kann einen eigenen Wert bekommen.
+- Die Höchstanteile der Gruber Tabelle für Kraftfutter gelten für Kälber und werden nicht verwendet.
+- Gespeichert werden nur Abweichungen von der Vorgabe, eine gelöschte Grenze als `null`. Zurücksetzen geht je Futter oder für alle.
+- Alles Futter zählt zusammen; Mischfutter mit bekannter Zusammensetzung zählt mit seinen Bestandteilen. Zugeordnet wird nach dem Tabelleneintrag, sonst nach dem Namen.
+- Liegt die Ration schon über einer Grenze, bleibt sie, wie sie ist, bekommt aber nichts davon dazu. Eigene Grenzen je Gruppe gelten zusätzlich.
 
 ## Grenzwerte (Einstellungen)
 

@@ -1,7 +1,8 @@
 // Futter am Trog ersetzen und einzelne Futtermittel prüfen: eigene Futtermittel und die Futterwerttabelle. Übernommen wird in das offene Rationsformular. Preise bleiben auf diesem Gerät gemerkt.
 
-import { applyTroughAmounts, bestCombination, checkFeed, compareRations, FOOD_LIMITS, nutrientsFromEntry, pastureOf, rankNewFeeds, rationResult, roughFeeds, searchFeedTable, syncSequence, tableCandidate, tradeFeeds, validateFeed } from '../core/index.js';
+import { applyTroughAmounts, bestCombination, checkFeed, compareRations, nutrientsFromEntry, pastureOf, rankNewFeeds, rationResult, roughFeeds, searchFeedTable, syncSequence, tableCandidate, tradeFeeds, validateFeed } from '../core/index.js';
 import { uuidv7 } from './ids.js';
+import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { replaceable, WISH_KEY } from './mix-actions.js';
 import { currentNutrientsOf, feedTable, feedTableReady, nutrientsOf } from './nutrient-actions.js';
@@ -62,7 +63,7 @@ function base(v) {
   const old = positions.find((p) => p.place === 'mix' && p.id === v.replaces);
   const percent = optional(v.draft.percent);
   const dmKg = percent > 0 && old ? (old.dmKg * Math.min(100, Number(percent))) / 100 : v.dmKg;
-  const input = { positions, cow, milkCt: milkPriceNow().ctPerKg, daily: FOOD_LIMITS, limits: r.group.feedLimits, feeds: r.feeds, ...(pasture ? { pasture } : {}) };
+  const input = { positions, cow, milkCt: milkPriceNow().ctPerKg, daily: foodLimits(), limits: r.group.feedLimits, feeds: r.feeds, ...(pasture ? { pasture } : {}) };
   return { draft, r, cow, milkFactor, pasture, positions, old, dmKg, input };
 }
 

@@ -1999,3 +1999,23 @@ test('Klicktest: neue Ration nach den Futtermitteln direkt zum Prüfen, vorher e
   await press('[data-action=save-ration]');
   await at('Was bekommen die Gruppen?');
 }));
+
+test('Klicktest: Höchstmengen je Futter in den Einstellungen – ändern, gespeichert, zurücksetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  const open = async () => { await page.click('[data-action=open-settings]'); await press('[data-action=food-limits-open]'); await page.waitFor("document.querySelector('[data-more=food-limit-brewersGrains]')", 'Seite'); };
+  const row = () => page.text('[data-more=food-limit-brewersGrains] > summary');
+  const field = '[data-bind="rows.brewersGrains.maxFmKg"]';
+  await open();
+  assert.match(await row(), /12.kg FM · 15.% der TM/);
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  await press('[data-more=food-limit-brewersGrains] > summary');
+  await page.evaluate(`document.querySelector('${field}').value = ''`);
+  await press(field);
+  await typeText('9');
+  await press('[data-action=food-limits-save]');
+  await page.waitFor("/Höchstmengen gespeichert/.test(document.querySelector('.message')?.innerText ?? '')", 'gespeichert');
+  await press('[data-action=food-limits-open]');
+  await page.waitFor("/9.kg FM · 15.% der TM · geändert/.test(document.querySelector('[data-more=food-limit-brewersGrains] > summary')?.innerText ?? '')", 'geändert');
+  await press('[data-action=food-limit-reset][data-id=brewersGrains]');
+  await page.waitFor("/12.kg FM/.test(document.querySelector('[data-more=food-limit-brewersGrains] > summary')?.innerText ?? '')", 'Vorgabe');
+  assert.equal(await page.has('[data-action=food-limits-defaults]'), false);
+}));

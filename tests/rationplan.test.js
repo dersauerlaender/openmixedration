@@ -147,3 +147,16 @@ test('Vorschlagsseite: Ergebnis, Gründe und fehlende Angaben, Namen maskiert', 
   assert.match(none, /nichts Besseres[\s\S]*Gras ist schon 10\u00a0% weniger[\s\S]*deine Höchstmenge bei Schrot[\s\S]*Richtwert für/);
   assert.doesNotMatch(none, /plan-apply/);
 });
+
+test('Vorschlag hält übliche Tagesmengen ein; wer schon darüber liegt, bekommt nichts davon mehr', () => {
+  const named = (id, name) => (p) => (p.id === id ? { ...p, parts: [{ ...p.parts[0], nutrients: { ...p.parts[0].nutrients, table: { ...p.parts[0].nutrients.table, name } } }] } : p);
+  const pos = positions().map(named('schnitzel', 'Rübenpressschnitzel'));
+  const free = dmOf(plan('milk', { step: 0.5 }, pos));
+  assert.ok(free.schnitzel > base.schnitzel * 1.2, 'ohne Grenze deutlich mehr');
+  const daily = (maxDmPercent) => [{ id: 'p', name: 'Pressschnitzel', re: /schnitzel/i, maxDmPercent, source: '' }];
+  const capped = plan('milk', { step: 0.5, daily: daily(16) }, pos);
+  const total = Object.values(dmOf(capped)).reduce((s, x) => s + x, 0);
+  assert.ok(dmOf(capped).schnitzel <= 0.16 * total + 1e-6);
+  assert.ok(capped.binding.some((b) => b.type === 'daily' && b.name === 'Pressschnitzel'));
+  assert.ok(dmOf(plan('milk', { step: 0.5, daily: daily(5) }, pos)).schnitzel <= base.schnitzel + 1e-6);
+});

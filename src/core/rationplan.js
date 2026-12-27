@@ -1,6 +1,7 @@
 // Vorschlag für die Mengen einer Ration laktierender Kühe nach einem Ziel. Bei fester Futteraufnahme hat jedes Futter feste Werte je kg TM, alle Bedingungen sind dann linear.
 // Ob der Vorschlag wirklich besser ist, prüft der Aufrufer mit derselben Rechnung wie die Ration (`compareRations`).
 
+import { dailyCaps } from './mixrules.js';
 import { LEGAL_TRACE_MAX, TRACE_KEYS } from './feedlimits.js';
 import { maximize } from './linprog.js';
 import { cowRequirement, intakeLevel, MINERAL_NEED, RATION_GUIDE, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
@@ -42,7 +43,7 @@ const STOCK_MARGIN = 0.01;
 
 /**
  * @param {{positions:PlanPosition[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null, goal:PlanGoal, step:number,
- *   stock?:{name:string, feedIds:string[], maxShare:number}[], limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} input step: größte Änderung je Futtermittel, 0,1 = 10 %; stock: Vorratsziele aus `stockCaps`, sie gehen dem Ziel vor
+ *   stock?:{name:string, feedIds:string[], maxShare:number}[], limits?:import('./amountlimits.js').FeedLimits, daily?:readonly import('./mixrules.js').FoodLimit[], feeds:Record<string, any>}} input daily: übliche Höchstmengen; step: größte Änderung je Futtermittel, 0,1 = 10 %; stock: Vorratsziele aus `stockCaps`, sie gehen dem Ziel vor
  * @returns {Plan}
  */
 export const planRation = (input) => optimizeRation(input);
@@ -54,7 +55,7 @@ export const planRation = (input) => optimizeRation(input);
  * @param {Parameters<typeof planRation>[0] & {swap?:{vars:PlanPosition[], keep:NutritionPart[], keepCostEur:number, rows:(intake:number) => Row[], relax?:boolean}}} input
  * @returns {Plan}
  */
-export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, limits = {}, stock = [], feeds, swap }) {
+export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, limits = {}, daily = [], stock = [], feeds, swap }) {
   const vars = swap?.vars ?? positions;
   const pastureParts = pasture && pasture.dmKg > 0 ? [pasture] : [];
   const all = [...positions.flatMap((p) => p.parts), ...pastureParts];
@@ -246,6 +247,12 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
         rows.push({ x: share.map((v) => (kind === 'high' ? v : -v)), b: kind === 'high' ? b : -b, about });
       };
       for (const c of caps) rows.push({ x: c.share, b: c.target, slack: slack++, max: Math.max(0, c.amount - c.target), scale: c.amount, about: { type: 'stock', name: c.name, kind: 'high' } });
+      // Übliche Höchstmengen: Was heute schon darüber liegt, wird nicht mehr
+      for (const { limit, max, amount } of dailyCaps(daily, feeds, intake)) {
+        const x = positions.map((p) => amount(p.parts) / p.dmKg);
+        const today = positions.reduce((s, p, i) => s + p.dmKg * x[i], 0);
+        if (today > 0) rows.push({ x, b: Math.max(max, today), about: { type: 'daily', name: limit.name, kind: 'high' } });
+      }
       for (const [feedId, l] of Object.entries(limits)) {
         const name = feeds[feedId]?.name ?? '';
         if (l.max !== undefined) bound(feedId, l.unit, l.max, 'high', { type: 'limit', name, kind: 'high' });

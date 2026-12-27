@@ -38,7 +38,9 @@ test('Anhaltswerte: nur passendes Futter', () => {
   assert.match(limitHint('Pressschnitzel 26') ?? '', /25 %/);
   assert.match(limitHint('Rapsextraktionsschrot') ?? '', /4 kg/);
   assert.match(limitHint('Weizen gequetscht') ?? '', /Getreide/);
-  for (const name of ['Weizenstroh', 'Gerste GPS', 'Weizenkleie', 'Grassilage 1. Schnitt', 'Milchleistungsfutter 18/3']) assert.equal(limitHint(name), undefined, name);
+  assert.equal(limitHint('Weizenstroh'), 'bis 5 % der TM', 'Stroh, nicht Getreide');
+  assert.equal(limitHint('Biertreber siliert'), 'bis 12 kg FM oder 15 % der TM');
+  for (const name of ['Gerste GPS', 'Weizenkleie', 'Grassilage 1. Schnitt', 'Milchleistungsfutter 18/3']) assert.equal(limitHint(name), undefined, name);
 });
 
 test('Anzeige: Namen maskiert, Warnung offen, ohne Grenzen nur der Einstieg', () => {

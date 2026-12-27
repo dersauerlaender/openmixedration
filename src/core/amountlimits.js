@@ -67,15 +67,3 @@ export function changeLimitUnit(row, unit, amount) {
   const convert = (/** @type {number|undefined} */ x) => (isSet(x) && from && to ? Math.round(((Number(x) * to) / from) * 10) / 10 : undefined);
   return { ...row, unit, min: convert(row.min), max: convert(row.max) };
 }
-
-/** Übliche Höchstmengen für Milchkühe, einzelne Angaben aus Beratungsunterlagen. Nur ein Anhalt, die Quellen weichen voneinander ab. @type {{re:RegExp, text:string}[]} */
-const HINTS = [
-  { re: /press-?schnitzel/i, text: 'bis 25 % der TM (Gruber Tabelle 2026)' },
-  { re: /biertreber/i, text: 'bis 12 kg FM (LfL Bayern)' },
-  { re: /raps(extraktions)?schrot/i, text: 'bis 4 kg FM (UFOP)' },
-  { re: /ackerbohne|erbse/i, text: 'bis 4 kg FM (Landesanstalt Thüringen)' },
-  { re: /weizen|gerste|roggen|triticale/i, text: 'Getreide zusammen bis etwa 4 kg (Agrarheute 2020)' },
-];
-
-/** Anhaltswert zum Namen des Futters; Silage, Stroh, Schlempe und Kleie aus Getreide sind etwas anderes @param {string} name */
-export const limitHint = (name) => (/silage|gps|ganzpflanze|stroh|schlempe|kleie/i.test(name) && !/schnitzel|treber/i.test(name) ? undefined : HINTS.find((h) => h.re.test(name))?.text);

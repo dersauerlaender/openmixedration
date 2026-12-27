@@ -1,6 +1,7 @@
 // Mischfutter-Empfehlung: Auswahl der erlaubten Futtermittel und Seite mit dem Rezept. Nur Darstellung.
 
-import { FOOD_LIMITS, PLAN_GOALS } from '../core/index.js';
+import { PLAN_GOALS } from '../core/index.js';
+import { limitText } from './food-limits-view.js';
 import { actionBar, moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { esc } from './home.js';
@@ -27,7 +28,7 @@ const field = (label, bind, value, unit, aria) => `<label class="mix-field"><spa
 
 /**
  * @param {MixDraft} d
- * @param {{options:{id:string, name:string, dmKg:number}[], hasTable:boolean, problems:string[], oldPrices:string|undefined, canCopy:boolean}} info oldPrices: ältestes Datum veralteter Preise
+ * @param {{options:{id:string, name:string, dmKg:number}[], hasTable:boolean, problems:string[], oldPrices:string|undefined, canCopy:boolean, foodLimits:readonly import('../core/mixrules.js').FoodLimit[]}} info oldPrices: ältestes Datum veralteter Preise
  */
 export function renderMixForm(d, info) {
   if (!info.options.length) return `<section class="card"><h2>Mischfutter empfehlen</h2><p class="message small">In dieser Ration liegt kein Kraftfutter am Trog, das ein neues Mischfutter ersetzen könnte. Trage zuerst ein Futtermittel mit der gewünschten Menge ein.</p>${actionBar({ ok: 'Zurück', okAction: 'back' })}</section>`;
@@ -35,7 +36,7 @@ export function renderMixForm(d, info) {
   const rows = d.rows.map((r, i) => `<div class="mix-row"><div class="mix-head"><button class="link component" data-action="component-pick" data-index="${i}">${esc(r.entry.name)}</button><button class="icon" data-action="mix-remove" data-index="${i}" aria-label="${esc(r.entry.name)} entfernen">✕</button></div>
         <div class="two">${field('Preis', `rows.${i}.priceDt`, r.priceDt, '€/dt', `Preis ${r.entry.name}`)}${field('Höchstens', `rows.${i}.maxPercent`, r.maxPercent, '%', `Höchstanteil ${r.entry.name}`)}</div></div>`).join('');
   const minimum = d.rows.map((r, i) => `<div class="value-row"><span class="component">${esc(r.entry.name)}</span><span class="with-unit"><input data-bind="rows.${i}.minPercent" data-type="number" type="text" inputmode="decimal" value="${amountText(r.minPercent)}" placeholder="–" aria-label="Mindestanteil ${esc(r.entry.name)}"><span class="unit">%</span></span></div>`).join('');
-  const limits = FOOD_LIMITS.map((l) => `<tr><td>${esc(l.name)}<br><span class="muted small">${esc(l.source)}</span></td><td class="num">${l.maxPercent === undefined ? '–' : `${l.maxPercent}\u00a0%`}</td><td class="num">${l.maxFmKg === undefined ? '–' : `${n(l.maxFmKg, l.maxFmKg % 1 ? 1 : 0)}\u00a0kg`}</td></tr>`).join('');
+  const usual = info.foodLimits.filter((l) => d.rows.some((r) => l.re.test(r.entry.name)) && limitText(l) !== 'keine Grenze');
   return `<section class="card mix-form"><h2>Mischfutter empfehlen</h2>
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
       <h3>Ersetzt am Trog</h3>
@@ -52,7 +53,8 @@ export function renderMixForm(d, info) {
       ${moreFields(`<div class="form">${minimum}</div>`, { title: 'Mindestanteile', key: 'mix-min', open: d.rows.some((r) => Number(r.minPercent) > 0) })}
       ${moreFields(`<label class="check"><input type="checkbox" data-bind="daily" data-type="check" ${d.daily ? 'checked' : ''}> Übliche Tagesmengen einhalten</label>
         <p class="muted small">Je Kuh, alles Futter zusammen. Raps und Getreide im Roboterfutter zählen mit, wenn dessen Zusammensetzung eingetragen ist.</p>
-        <table class="summary compact"><thead><tr><th>Milchkühe</th><th class="num">im Mischfutter</th><th class="num">am Tag</th></tr></thead><tbody>${limits}</tbody></table>`, { title: `Übliche Höchstmengen: ${d.daily ? 'an' : 'aus'}`, key: 'mix-daily' })}
+        ${usual.length ? `<ul class="small">${usual.map((l) => `<li>${esc(l.name)}: ${limitText(l)}</li>`).join('')}</ul>` : ''}
+        <button type="button" class="link" data-action="food-limits-open">Höchstmengen ansehen oder ändern</button>`, { title: `Übliche Höchstmengen: ${d.daily ? 'an' : 'aus'}`, key: 'mix-daily' })}
       ${actionBar({ ok: 'Rezept suchen', okAction: 'mix-run', cancel: 'Abbrechen' })}</section>`;
 }
 

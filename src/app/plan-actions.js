@@ -1,6 +1,7 @@
 // Rationsvorschläge: rechnen, Ziel und Schrittweite wechseln, in das offene Rationsformular übernehmen.
 
 import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition, silageRisk } from '../core/index.js';
+import { foodLimits } from './food-limits-actions.js';
 import { currentNutrientsOf, nutrientsOf } from './nutrient-actions.js';
 import { herdData, milkPriceNow, rangesOf, rationParts, resultOf, stockCapsOf } from './ration-assess.js';
 import { goBack, openView, openViews, state, update } from './runtime.js';
@@ -39,7 +40,7 @@ function compute(draft, goal, step) {
   const positions = positionsOf(draft, r);
   const pastureDmKg = pastureOf(draft, draft.groupId);
   const result = planRation({ positions, ...(pastureDmKg > 0 ? { pasture: { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } } : {}),
-    cow, milkCt: milkPriceNow().ctPerKg, goal, step, limits: r.group.feedLimits, stock: stockCapsOf(r), feeds: r.feeds });
+    cow, milkCt: milkPriceNow().ctPerKg, goal, step, limits: r.group.feedLimits, daily: foodLimits(), stock: stockCapsOf(r), feeds: r.feeds });
   if (result.status === 'none') return none;
   if (result.status !== 'ok') return { plan: { ...result, goal, step } };
   // Eintragen und mit derselben Rechnung wie im Formular prüfen: gezeigt wird, was nach dem Runden herauskommt

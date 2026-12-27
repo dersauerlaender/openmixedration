@@ -1,6 +1,7 @@
 // Mindest- und Höchstmengen je Futtermittel einer Gruppe: öffnen, ändern, speichern. Gespeichert wird an der Gruppe.
 
 import { activeEntities, changeLimitUnit, cleanLimits, feedAmounts, PASTURE_ID, validateLimits } from '../core/index.js';
+import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { nutrientsOf } from './nutrient-actions.js';
 import { goBack, openView, reloadEvents, state, update } from './runtime.js';
@@ -19,7 +20,7 @@ export function openFeedLimits(groupId, parts) {
 export function limitsInfo(v) {
   const group = /** @type {any} */ (state.master.feedGroup[v.groupId]);
   const used = new Set(v.draft.rows.map((/** @type {any} */ r) => r.feedId));
-  return { groupName: group.name, lactating: !!group.lactating, feeds: state.master.feed, amounts: v.amounts, problems: v.problems,
+  return { groupName: group.name, lactating: !!group.lactating, foodLimits: foodLimits(), feeds: state.master.feed, amounts: v.amounts, problems: v.problems,
     makerMax: Object.fromEntries(v.draft.rows.map((/** @type {any} */ r) => [r.feedId, nutrientsOf(r.feedId)?.own?.analysis.maxPercent])),
     addable: activeEntities(state.master.feed).filter((f) => !used.has(f.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')) };
 }

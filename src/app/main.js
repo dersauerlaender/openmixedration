@@ -72,6 +72,8 @@ import { clockHintHtml, dismissClockHint, openClockChange, saveClockChange, setC
 import { renderClockCard, renderClockSettings } from './clock-view.js';
 import { pickComponent, readLabelText, refreshComposition, setComponent, analysisFormInfo, currentNutrientsOf, entryListHtml, feedNutrientsInfo, feedOf, pastureOn, voidPastureEntry, feedsWithNutrients, feedTable, loadFeedTable, nutrientsOf, openAnalysis, openFeedNutrients, openNewAnalysis, removeFeedNutrients, saveAnalysis, saveFeedNutrients, setAnalysisSource, voidAnalysis } from './nutrient-actions.js';
 import { renderAnalysisForm, renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderPastureNutrients, renderNutrientRow, renderNutrients, renderTableHelp } from './nutrient-view.js';
+import { openFoodLimits, resetFoodLimits, saveFoodLimits } from './food-limits-actions.js';
+import { renderFoodLimits } from './food-limits-view.js';
 import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
@@ -305,6 +307,10 @@ function handle(el) {
     case 'threshold-defaults': return confirmDialog('Alle Grenzwerte auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
       .then((ok) => { if (ok) update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); }); });
     case 'threshold-save': return saveThresholds();
+    case 'food-limits-open': return openFoodLimits();
+    case 'food-limit-reset': return resetFoodLimits(el.dataset.id);
+    case 'food-limits-defaults': return resetFoodLimits();
+    case 'food-limits-save': return saveFoodLimits();
     case 'transition-end': return endTransition();
     case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed, group: el.dataset.group, sim: { mode: 'change', percent: 0, kg: '', date: '' } }));
     case 'sim-mode': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'range-detail') v.sim.mode = el.dataset.value; });
@@ -1323,7 +1329,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
 const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1572,6 +1578,7 @@ function renderView() {
   if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupInfo(v));
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
+  if (v?.kind === 'food-limits') return renderFoodLimits(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
     const r = rangeForView(v);
     if (!r) return '<section class="card"><p class="muted">Für dieses Futtermittel gibt es gerade keine Reichweite.</p></section>';

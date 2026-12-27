@@ -1,6 +1,6 @@
 // Futter am Trog ersetzen und einzelne Futtermittel prüfen: Was ändert sich, welche Menge passt, und wie viel darf ein Futter höchstens kosten? Eigene Futtermittel und Einträge der Futterwerttabelle.
 
-import { limitedFmKg } from './mixrules.js';
+import { dailyCaps } from './mixrules.js';
 import { effectiveNutrients } from './nutrients.js';
 import { rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 import { guideDistances, optimizeRation } from './rationplan.js';
@@ -58,7 +58,7 @@ const hintKey = (/** @type {{key:string, kind:string}} */ h) => `${h.key}:${h.ki
 function amountCaps({ positions, daily = [], limits = {}, feeds }, candidates, intake) {
   const all = { ...feeds, ...Object.fromEntries(candidates.map((c) => [c.id, { ...feeds[c.id], dmFraction: c.dmFraction }])) };
   const today = positions.flatMap((p) => p.parts);
-  const caps = [...daily.flatMap((l) => (l.maxFmKg === undefined ? [] : [{ name: l.name, own: false, max: l.maxFmKg, amount: (/** @type {NutritionPart[]} */ parts) => limitedFmKg(l, parts, all) }])),
+  const caps = [...dailyCaps(daily, all, intake).map(({ limit, max, amount }) => ({ name: limit.name, own: false, max, amount })),
     ...Object.entries(limits).flatMap(([id, l]) => (l.max === undefined ? [] : [{ name: feeds[id]?.name ?? '', own: true, max: l.unit === 'percent' ? (l.max / 100) * intake : l.max,
       amount: (/** @type {NutritionPart[]} */ parts) => parts.reduce((s, p) => s + (p.key === id ? p.dmKg / (l.unit === 'fm' ? all[id]?.dmFraction || 0.88 : 1) : 0), 0) }]))];
   return caps.map((c) => ({ ...c, max: Math.max(c.max, c.amount(today)) }));

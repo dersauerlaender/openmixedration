@@ -2,7 +2,7 @@
 // Gerechnet wird mit demselben Kern wie die Vorschläge für die Mengen (`rationplan.js`), geprüft mit derselben Bewertung wie die Ration.
 
 import { guideDistances, optimizeRation } from './rationplan.js';
-import { limitedFmKg } from './mixrules.js';
+import { dailyCaps } from './mixrules.js';
 import { shrinkSteps } from './rationmix.js';
 import { MINERAL_NEED, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 
@@ -99,8 +99,8 @@ export function planMix(input) {
         const have = keep.reduce((s, q) => s + (q.key === feedId ? q.dmKg : 0), 0);
         return [{ x: list.map(({ c }) => (c.feedId === feedId ? 1 : 0)), b: Math.max(0, max - have), about: /** @type {const} */ ({ type: 'limit', name: feeds[feedId]?.name ?? '', kind: 'high' }) }];
       }),
-      ...daily.flatMap((l) => (l.maxFmKg === undefined || !list.some(({ c }) => l.re.test(c.name)) ? [] : [{ x: list.map(({ c }) => (l.re.test(c.name) ? 1 / c.dmFraction : 0)),
-        b: Math.max(0, l.maxFmKg - limitedFmKg(l, keep, feeds)), about: /** @type {const} */ ({ type: 'daily', name: l.name, kind: 'high' }) }])),
+      ...dailyCaps(daily, feeds, intake).flatMap(({ limit, unit, max, amount }) => (!list.some(({ c }) => limit.re.test(c.name)) ? [] : [{ x: list.map(({ c }) => (limit.re.test(c.name) ? (unit === 'fm' ? 1 / c.dmFraction : 1) : 0)),
+        b: Math.max(0, max - amount(keep)), about: /** @type {const} */ ({ type: 'daily', name: limit.name, kind: 'high' }) }])),
     ];
     const plan = optimizeRation({ positions, pasture, cow, milkCt, goal: !relax ? goal : milkCt !== null && vars.every((v) => v.eurPerKg !== null) ? 'iofc' : 'milk', step: 0, feeds, swap: { vars, keep, keepCostEur: keepCost ?? 0, rows, relax } });
     if (plan.status !== 'ok') return { plan };

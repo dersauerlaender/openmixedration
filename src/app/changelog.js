@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.159.0', date: '2026-12-27', items: [
+    'Neu in den Einstellungen: „Höchstmengen je Futter“. Dort stehen alle üblichen Höchstmengen für Milchkühe mit Quelle. Du kannst sie ändern und einzeln oder alle auf die Vorgabe zurücksetzen.',
+    'Neue Höchstmengen, zum Beispiel für Pressschnitzel, Kartoffeln, Kartoffelpülpe, Rüben, Melasse, Stroh und Sojabohnen. Biertreber ist jetzt auch auf 15 % der TM begrenzt.',
+    'Behoben: „Vorschlag für die Mengen“ konnte über die üblichen Höchstmengen hinausgehen. Jetzt hält er sie ein.',
+  ] },
   { version: '0.158.1', date: '2026-12-27', items: [
     'Beladen: „Fast am Ziel“ kommt jetzt erst ab 2 % unter Soll statt ab 5 %. Wer die Grenzwerte schon einmal gespeichert hat, behält seinen Wert und ändert ihn unter Einstellungen → Grenzwerte.',
   ] },

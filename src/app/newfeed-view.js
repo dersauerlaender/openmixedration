@@ -75,7 +75,8 @@ export function renderNewFeeds(info, checkList = '') {
       ${combination}
       ${good.length ? `${part('Deine Futtermittel', good.filter((f) => f.own).sort(byGain))}${part('Kraft- und Saftfutter zum Zukaufen', good.filter((f) => !f.own && !f.rough))}${part('Grobfutter zum Zukaufen', good.filter((f) => !f.own && f.rough))}` : '<p class="message small">Kein Futtermittel hält alle Richtwerte ein. Versuche eine kleinere Menge oder ein anderes Futter, das weicht.</p>'}
       ${rest.length ? moreFields(`<div class="list">${rest.map(row).join('')}</div>`, { title: `Passt nicht (${rest.length})`, key: 'new-feeds-rest' }) : ''}${help}
-      <p class="muted small help-text">Verschoben wird nur zwischen dem Futter, das weicht, und dem Ersatz, alles andere bleibt gleich. Futter zum Zukaufen ist mit mittleren Tabellenwerten gerechnet. Die beste Kombination nutzt nur Futter mit Preis.</p>`);
+      <p class="muted small help-text">Verschoben wird nur zwischen dem Futter, das weicht, und dem Ersatz, alles andere bleibt gleich. Futter zum Zukaufen ist mit mittleren Tabellenwerten gerechnet. Die beste Kombination nutzt nur Futter mit Preis.</p>
+      <button class="link" data-action="food-limits-open">Höchstmengen je Futter ansehen oder ändern</button>`);
 }
 
 /** Auswahl beim Prüfen @param {{own:FeedLabel[], table:FeedLabel[]}} o */

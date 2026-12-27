@@ -131,12 +131,12 @@ test('Runden: Rest an den größten mit Platz, Mineralisches aufwärts', () => {
 });
 
 test('Übliche Mengen: Zuordnung nach dem Namen in der Tabelle, Silage und Nebenprodukte zählen nicht als Getreide', () => {
-  assert.deepEqual(['Körnermais', 'Gerste', 'Weizenkleie, stärkereich', 'Rapsextraktionsschrot unbehandelt', 'Maissilage, Sorte', 'GPS, Weizen'].map(usualMaxPercent), [50, 40, 20, undefined, undefined, undefined]);
+  assert.deepEqual(['Körnermais', 'Gerste', 'Weizenkleie, stärkereich', 'Rapsextraktionsschrot unbehandelt', 'Maissilage, Sorte', 'GPS, Weizen'].map((n) => usualMaxPercent(n)), [50, 40, 20, undefined, undefined, undefined]);
   const ids = (n) => FOOD_LIMITS.filter((l) => l.re.test(n)).map((l) => l.id);
   assert.deepEqual(ids('Mais'), ['maize', 'grain']);
   assert.deepEqual(ids('Rapsextraktionsschrotfutter, geschützt'), ['rapeseedMeal']);
   assert.deepEqual(ids('Maiskleberfutter'), ['glutenFeed']);
-  assert.deepEqual(ids('Weizenkleberfutter'), []);
+  assert.deepEqual(ids('Weizenkleberfutter'), ['wheatGluten']);
 });
 
 test('Tagesmenge zählt Bestandteile anderer Mischfutter der Ration mit', () => {

@@ -37,6 +37,7 @@ function reasons(binding, step) {
   return binding.map((b) => {
     if (b.type === 'step') return `${esc(b.name)} ist schon ${percent} ${b.kind === 'high' ? 'mehr' : 'weniger'}`;
     if (b.type === 'limit') return `deine ${b.kind === 'high' ? 'Höchstmenge' : 'Mindestmenge'} bei ${esc(b.name)}`;
+    if (b.type === 'daily') return `übliche Höchstmenge für ${esc(b.name)} (Einstellungen)`;
     if (b.type === 'stock') return `dein Vorratsziel bei ${esc(b.name)}`;
     if (b.type === 'maker') return `Höchstanteil laut Hersteller bei ${esc(b.name)}`;
     return TRACE[b.key] ? `gesetzlicher Höchstgehalt bei ${TRACE[b.key]}` : `Richtwert für ${HINT_NAMES[b.key] ?? b.key}`;
