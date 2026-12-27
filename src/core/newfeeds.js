@@ -143,8 +143,8 @@ export function rankNewFeeds(input) {
 /** Kleinere Mengen lohnen als eigener Bestandteil nicht, kg TM je Tier und Tag */
 export const MIN_SWAP_DM = 0.2;
 
-/** Optimierer mit festen und freien Futtern am Trog: `free` in kg TM, `keep` bleibt @param {SwapBase} base @param {Candidate[]} free @param {NutritionPart[]} keep @param {import('./rationplan.js').Row[]} rows @param {{relax?:boolean, intake:number, parts?:Map<string, NutritionPart[]>}} o */
-function solve(base, free, keep, rows, { relax = false, intake, parts = new Map() }) {
+/** Optimierer mit festen und freien Futtern am Trog: `free` in kg TM, `keep` bleibt @param {SwapBase} base @param {Candidate[]} free @param {NutritionPart[]} keep @param {import('./rationplan.js').Row[]} rows @param {{relax?:boolean, maxLoss?:number, intake:number, parts?:Map<string, NutritionPart[]>}} o maxLoss: abweichende Grenze beim Gesundheitsindex */
+function solve(base, free, keep, rows, { relax = false, maxLoss, intake, parts = new Map() }) {
   const { positions, pasture, cow, milkCt, feeds } = base;
   const vars = free.map((c) => /** @type {PlanPosition} */ ({ id: c.id, name: c.name, place: 'mix', dmKg: 1, eurPerKg: c.eurPerKg, parts: parts.get(c.id) ?? [partOf(c, 1)] }));
   const priced = milkCt !== null && vars.every((v) => v.eurPerKg !== null);
@@ -153,7 +153,7 @@ function solve(base, free, keep, rows, { relax = false, intake, parts = new Map(
     const x = vars.map((v) => l.amount(v.parts));
     return x.some((v) => v > 0) ? [{ x, b: Math.max(0, l.max - l.amount(keep)), about: /** @type {const} */ ({ type: l.type, name: l.name, kind: 'high' }) }] : [];
   });
-  const plan = optimizeRation({ positions, pasture, cow, milkCt, goal: priced ? 'iofc' : 'milk', step: 0, feeds, swap: { vars, keep: [...keep, ...(pasture && pasture.dmKg > 0 ? [pasture] : [])], keepCostEur: 0, rows: () => [...rows, ...capRows], relax } });
+  const plan = optimizeRation({ positions, pasture, cow, milkCt, goal: priced ? 'iofc' : 'milk', step: 0, feeds, ...(maxLoss === undefined ? {} : { maxLoss }), swap: { vars, keep: [...keep, ...(pasture && pasture.dmKg > 0 ? [pasture] : [])], keepCostEur: 0, rows: () => [...rows, ...capRows], relax } });
   if (plan.status !== 'ok') return null;
   const amounts = free.map((c) => plan.amounts[`mix:${c.id}`]);
   return { amounts, parts: [...keep, ...vars.flatMap((v, i) => v.parts.map((q) => ({ ...q, dmKg: q.dmKg * amounts[i] })))], binding: plan.binding };
@@ -220,11 +220,11 @@ export function checkFeed(input) {
   const keep = positions.filter((p) => !moving.includes(p)).flatMap((p) => p.parts);
   const unit = new Map(moving.map((p) => [p.id, p.parts.map((q) => ({ ...q, dmKg: q.dmKg / p.dmKg }))]));
   const free = moving.map((p) => /** @type {Candidate} */ ({ id: p.id, name: p.name, dmFraction: input.feeds[p.id]?.dmFraction ?? 0.88, eurPerKg: pricing ? p.eurPerKg : null }));
-  const at = (/** @type {number} */ dmKg, relax = false) => {
+  const at = (/** @type {number} */ dmKg, relax = false, /** @type {number|undefined} */ maxLoss = undefined) => {
     const all = dmKg > 0 ? [...free, { ...candidate, eurPerKg: pricing ? 0 : null }] : free;
     const only = (/** @type {number} */ i, /** @type {1|-1} */ sign) => all.map((_, j) => (i === j ? sign : 0));
     const rows = [{ x: all.map(() => 1), b: sum, eq: true }, ...moving.flatMap((p, i) => [{ x: only(i, 1), b: p.dmKg * Math.min(1 + step, most[p.id] ?? Infinity) }, { x: only(i, -1), b: -p.dmKg * (1 - step) }]), ...(dmKg > 0 ? [{ x: only(free.length, 1), b: dmKg, eq: true }] : [])];
-    const found = solve(input, all, keep, rows, { relax, intake: now.dmKg, parts: unit });
+    const found = solve(input, all, keep, rows, { relax, maxLoss, intake: now.dmKg, parts: unit });
     const r = found && evaluate(found.parts);
     if (!found || !r?.milk) return null;
     const cost = pricing ? moving.reduce((s, p, i) => s + found.amounts[i] * Number(p.eurPerKg), 0) : 0;
@@ -245,9 +245,9 @@ export function checkFeed(input) {
     const over = caps.find((l) => { const own = l.amount([partOf(candidate, dmKg)]); return own > 0 && own + l.amount(keep) > l.max + 1e-9; });
     if (over) { stop = { type: 'amount', name: over.name, ...(over.type === 'maker' ? { maker: true } : {}) }; break; }
     const r = at(dmKg);
+    // Ginge es ohne die Grenze beim Gesundheitsindex?
+    if (!r) { const free = at(dmKg, false, 100); if (free && !free.worse.length) { stop = { type: 'health' }; break; } }
     if (!r || r.worse.length) { stop = { type: 'guide', hints: (r ?? at(dmKg, true))?.worse ?? [] }; break; }
-    // Was schon das Verschieben des übrigen Futters kostet, wird dem neuen nicht angelastet
-    if (r.health?.tooMuch && r.health.change < (base.health?.change ?? 0) - 0.5) { stop = { type: 'health' }; break; }
     const perKg = pricing ? (r.net - base.net) / dmKg : null;
     rows.push({ dmKg, milkKg: r.milkKg - milkNow, maxEurPerKg: perKg === null ? null : perKg * candidate.dmFraction, gainEur: perKg === null || candidate.eurPerKg === null ? null : dmKg * (perKg - candidate.eurPerKg), ...(r.health ? { health: r.health.change } : {}), amounts: r.amounts });
   }

@@ -2,6 +2,7 @@
 // Gerechnet wird mit demselben Kern wie die Vorschläge für die Mengen (`rationplan.js`), geprüft mit derselben Bewertung wie die Ration.
 
 import { guideDistances, optimizeRation } from './rationplan.js';
+import { healthEffect, healthIndex } from './healthindex.js';
 import { dailyCaps } from './mixrules.js';
 import { shrinkSteps } from './rationmix.js';
 import { mineralBasis, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
@@ -24,9 +25,10 @@ export const MIN_COMPONENT_PERCENT = 3;
  *
  * @typedef {{id:string, name:string, surchargeEurPerKg?:number, components:MixCandidate[]}} MixWish surchargeEurPerKg: Mahlen, Mischen, Fracht je kg FM
  * @typedef {{id:string, name:string, dmKg:number, fmKg:number, eurPerKg:number|null, components:{id:string, name:string, percent:number}[]}} MixRecipe Menge je Tier und Tag, Preis je kg FM, Anteile in % der FM
- * @typedef {{milkKg:number, costEur:number|null, iofcEur:number|null, hints:Hints, distances:Record<string, number>}} MixResult je Tier und Tag, für die ganze Ration; distances: Abstand zu den verletzten Richtwerten (`guideDistances`)
- * @typedef {{status:'ok'|'short', recipes:MixRecipe[], now:MixResult, before:MixResult, worse:Hints, binding:import('./rationplan.js').Binding[]}
+ * @typedef {{milkKg:number, costEur:number|null, iofcEur:number|null, hints:Hints, distances:Record<string, number>, health:import('./healthindex.js').Health}} MixResult je Tier und Tag, für die ganze Ration; distances: Abstand zu den verletzten Richtwerten (`guideDistances`)
+ * @typedef {{status:'ok'|'short', recipes:MixRecipe[], now:MixResult, before:MixResult, worse:Hints, unhealthy:boolean, binding:import('./rationplan.js').Binding[]}
  *   |{status:'nutrients', names:string[]}|{status:'price', names:string[]}|{status:'milkPrice'}|{status:'healthy'}|{status:'none'}} MixPlan
+ *   unhealthy: Der Gesundheitsindex sinkt weiter als erlaubt, dann ist es auch `short`
  *   short: Mit dieser Auswahl gehen nicht alle Richtwerte auf. Das Rezept kommt ihnen so nahe wie möglich; `worse` nennt, was neu verletzt ist oder schlechter wird
  */
 
@@ -139,7 +141,7 @@ export function planMix(input) {
 
   const evaluate = (/** @type {NutritionPart[]} */ parts, /** @type {number|null} */ costEur) => {
     const r = rationNutrition(parts, { cow, lactating: true });
-    return r?.milk ? { milkKg: r.milk.kg, costEur, iofcEur: costEur === null || milkCt === null ? null : (r.milk.kg * milkCt) / 100 - costEur, hints: rationHints(r), distances: guideDistances(r) } : null;
+    return r?.milk ? { milkKg: r.milk.kg, costEur, iofcEur: costEur === null || milkCt === null ? null : (r.milk.kg * milkCt) / 100 - costEur, hints: rationHints(r), distances: guideDistances(r), health: healthIndex(r) } : null;
   };
   const before = evaluate(beforeParts, sumCost(positions.map((p) => ({ p, f: 1 }))));
   const finish = (/** @type {number} */ digits) => {
@@ -160,13 +162,14 @@ export function planMix(input) {
       return [{ id: mix.id, name: mix.name, dmKg: shares[m].dmKg, fmKg, eurPerKg, components }];
     });
     const now = evaluate([...keep, ...parts], cost);
-    return now && { recipes, now, worse: now.hints.filter((h) => now.distances[hintKey(h)] > (before?.distances[hintKey(h)] ?? -WORSE) + WORSE) };
+    return now && { recipes, now, unhealthy: !!before && !!healthEffect(now.health, before.health, cow.guide?.health.maxLoss)?.tooMuch, worse: now.hints.filter((h) => now.distances[hintKey(h)] > (before?.distances[hintKey(h)] ?? -WORSE) + WORSE) };
   };
-  // Reißt erst das Runden einen Richtwert, genauer runden
+  // Reißt erst das Runden eine Grenze, genauer runden
+  const broken = (/** @type {NonNullable<ReturnType<typeof finish>>} */ x) => x.worse.length + Number(x.unhealthy);
   let result = finish(0);
-  if (result?.worse.length) { const finer = finish(1); if (finer && finer.worse.length < result.worse.length) result = finer; }
+  if (result && broken(result)) { const finer = finish(1); if (finer && broken(finer) < broken(result)) result = finer; }
   if (!before || !result) return { status: 'none' };
-  return { status: result.worse.length ? 'short' : 'ok', ...result, before, binding: plan.binding };
+  return { status: broken(result) ? 'short' : 'ok', ...result, before, binding: plan.binding };
 }
 
 /**

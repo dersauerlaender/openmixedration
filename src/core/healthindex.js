@@ -2,7 +2,7 @@
 // Er beschreibt die Ration, nicht die Kühe: Partikellänge, Selektion, Futterhygiene und die Energiebilanz frischer Kühe kennt er nicht.
 // Gewichte und Abstände sind Annahmen der App (`docs/konzept.md`), belegt sind die Richtwerte selbst.
 
-import { mineralNeed, rationGuideOf } from './rationnutrients.js';
+import { mineralBasis, mineralNeed, rationGuideOf } from './rationnutrients.js';
 
 /** @typedef {'rumen'|'forage'|'nitrogen'|'minerals'|'fat'} HealthKey */
 /** @typedef {{key:string, value:number, min?:number, max?:number}} HealthValue Wert, der den Bereich drückt, mit seinem Richtwert */
@@ -118,6 +118,44 @@ export function healthEffect(now, before, maxLoss = HEALTH_GUIDE.maxLoss) {
   const shared = (/** @type {Health} */ h, /** @type {Health} */ other) => h.areas.filter((x) => { const y = other.areas.find((o) => o.key === x.key); return x.points !== null && y && y.points !== null && `${x.open}` === `${y.open}`; });
   const from = scoreOf(shared(before, now)), to = scoreOf(shared(now, before));
   if (from === null || to === null) return undefined;
-  const allowed = from < POINTS_AT_LIMIT ? 0 : maxLoss;
-  return { change: to - from, tooMuch: maxLoss < 100 && from - to > allowed + VISIBLE };
+  return { change: to - from, tooMuch: maxLoss < 100 && from - to > allowedLoss(from, maxLoss) + VISIBLE };
+}
+
+/** Wie viele Punkte ein Vorschlag kosten darf @param {number} score Index heute @param {number} maxLoss */
+export const allowedLoss = (score, maxLoss) => (score < POINTS_AT_LIMIT ? 0 : maxLoss);
+
+/** Gerade „Punkte = c0 + c1 × Wert + perMilk × kg Milch“; ein Bereich hat höchstens so viele Punkte wie jede seiner Geraden @typedef {{key:string, c0:number, c1:number, perMilk?:number}} HealthLine */
+
+/** Innen und außen je eine Gerade durch den Richtwert, wie bei `points` @param {string} key @param {number} zero @param {number} limit @param {number} full @returns {HealthLine[]} */
+const linesOf = (key, zero, limit, full) => [30 / (full - limit), POINTS_AT_LIMIT / (limit - zero)].map((c1) => ({ key, c0: POINTS_AT_LIMIT - c1 * limit, c1 }));
+
+/**
+ * Der Index als Geraden für den Optimierer, mit denselben Grenzen wie `healthIndex`. Zwei Vereinfachungen, die der Optimierer hinterher mit `healthIndex` prüft: Punkte gehen unter 0 weiter,
+ * und der Bedarf an Mengenelementen teilt durch den bei `milkKg` statt durch den der neuen Ration.
+ * @param {NonNullable<ReturnType<typeof import('./rationnutrients.js').rationNutrition>>} r Ration heute @param {{intake:number, milkKg:number, lowFibre:boolean}} at lowFibre: welcher Fall der Faserregel gilt
+ * @returns {{key:HealthKey, weight:number, lines:HealthLine[]}[]|null} nur heute bewertbare Bereiche, Gewichte zusammen 1; null ohne Pansen. `structure` ist der Strukturindex, sonst Werte je kg TM
+ */
+export function healthLines(r, { intake, milkKg, lowFibre }) {
+  const known = healthIndex(r).areas.filter((x) => x.points !== null);
+  if (!known.some((x) => x.key === 'rumen')) return null;
+  const g = rationGuideOf(r);
+  const min = (/** @type {string} */ key, /** @type {number} */ x) => (x > 0 ? linesOf(key, x * 0.8, x, x * 1.1) : []);
+  const max = (/** @type {string} */ key, /** @type {number} */ x) => linesOf(key, x * 1.2, x, x * 0.9);
+  const rmdMax = Math.max(0.1, g.rmdMax), rmdMin = Math.min(-0.1, r.rmdMin ?? 0);
+  /** @type {Record<HealthKey, (open:string[]) => HealthLine[]>} */
+  const lines = {
+    rumen: () => [...linesOf('structure', STRUCTURE_MIN - 15, STRUCTURE_MIN, STRUCTURE_MIN + 15), ...min('fibre', lowFibre ? g.fibreMinLowStarch : g.fibreMin), ...max('starch', lowFibre ? g.starchSugarLow : g.starchSugarMax), ...max('sugar', g.sugarMax)],
+    forage: () => linesOf('forage', g.forageMin - 20, g.forageMin, g.forageMin + 10),
+    // Ohne bekannte Untergrenze ist ein Wert unter 0 nicht bewertbar, also auch keine Verschlechterung
+    nitrogen: () => [...linesOf('rmd', rmdMax + 1.4 * Math.max(1, rmdMax), rmdMax, 0), ...(r.rmdMin === undefined ? [] : linesOf('rmd', rmdMin * 2.2, rmdMin, rmdMin / 2))],
+    minerals: (open) => Object.entries(mineralBasis(r)).flatMap(([key, [perDm, perMilk]]) => {
+      const need = perDm + (perMilk * milkKg) / intake;
+      if (!(need > 0) || open.includes(key)) return [];
+      // Mehr Milch hebt den Bedarf
+      return min(key, need).map((l) => ({ ...l, c0: l.c0 + l.c1 * (need - perDm), perMilk: (-l.c1 * perMilk) / intake }));
+    }),
+    fat: () => max('fat', g.fatMax),
+  };
+  const total = known.reduce((s, x) => s + HEALTH_WEIGHTS[x.key], 0);
+  return known.map((x) => ({ key: x.key, weight: HEALTH_WEIGHTS[x.key] / total, lines: lines[x.key](x.open) }));
 }

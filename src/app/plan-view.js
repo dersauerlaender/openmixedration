@@ -24,9 +24,9 @@ import { renderSilageRisk } from './silage-risk-view.js';
 /** @type {Record<PlanGoal, {name:string, text:string}>} */
 export const GOALS = {
   iofc: { name: 'Günstiger', text: 'Höchster IOFC: Mehr Milch zählt mehr als niedrige Futterkosten, wenn unter dem Strich mehr übrig bleibt.' },
-  milk: { name: 'Mehr Milch', text: 'Möglichst viel Milch aus dem Futter, ohne Rücksicht auf die Kosten.' },
-  healthy: { name: 'Gesünder', text: 'Bringt Werte näher an die Richtwerte, die jetzt daneben liegen. Die Milch darf dabei höchstens 1 % sinken.' },
-  both: { name: 'Günstiger und gesünder', text: 'Näher an die Richtwerte, ohne dass der IOFC sinkt.' },
+  milk: { name: 'Mehr Milch', text: 'Möglichst viel Milch aus dem Futter, ohne Rücksicht auf die Kosten. Der Gesundheitsindex darf nur wenig sinken.' },
+  healthy: { name: 'Gesünder', text: 'Höchster Gesundheitsindex. Die Milch darf dabei höchstens 1 % sinken.' },
+  both: { name: 'Günstiger und gesünder', text: 'Höherer Gesundheitsindex, ohne dass der IOFC sinkt.' },
 };
 export const PLAN_STEPS = [0.05, 0.1, 0.2, 0.5];
 
@@ -35,10 +35,12 @@ export const renderPlanEntry = () => `<h3>Vorschlag für die Mengen</h3>
     <div class="plan-goals">${PLAN_GOALS.map((g) => `<button class="secondary" data-action="plan-open" data-value="${g}">${GOALS[g].name}</button>`).join('')}</div>
     <p class="muted small help-text">Die App ändert nur die Mengen der Futtermittel, die schon in der Ration sind, in kleinen Schritten und innerhalb deiner Mindest- und Höchstmengen. Hast du Vorratsziele festgelegt, gehen sie vor. Du siehst zuerst, was sich ändert. Gespeichert wird nichts von selbst.</p>`;
 
+export const HEALTH_REASON = 'Der Gesundheitsindex darf nicht weiter sinken (Einstellungen → Nährstoff-Richtwerte)';
 /** Was einen weitergehenden Vorschlag aufhält @param {Binding[]} binding @param {number} step */
 function reasons(binding, step) {
   const percent = `${Math.round(step * 100)}\u00a0%`;
   return binding.map((b) => {
+    if (b.type === 'health') return HEALTH_REASON;
     if (b.type === 'step') return `${esc(b.name)} ist schon ${percent} ${b.kind === 'high' ? 'mehr' : 'weniger'}`;
     if (b.type === 'limit') return `deine ${b.kind === 'high' ? 'Höchstmenge' : 'Mindestmenge'} bei ${esc(b.name)}`;
     if (b.type === 'daily') return `übliche Höchstmenge für ${esc(b.name)} (Einstellungen)`;
@@ -69,7 +71,7 @@ export function renderPlan(plan, info) {
     return page(`<p class="message small">${intro} Übernehmen passt die Mengen am Trog an die gewählte Futteraufnahme an, die Mischung bleibt gleich. Die geschätzte Milch gilt nur, wenn die Kühe wirklich so viel fressen.</p><h3>Veränderung</h3>${renderCompareBody(a.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, ranges: a.ranges, words: ['bisher', 'neu'] })}${rest}`, true);
   };
   if (plan.status === 'healthy' && plan.adapt) return adapt('Alle Richtwerte sind eingehalten.');
-  if (plan.status === 'healthy') return page('<p class="message ok small">Alle Richtwerte sind eingehalten. Hier gibt es nichts zu verbessern.</p>');
+  if (plan.status === 'healthy') return page('<p class="message ok small">Alle Richtwerte sind mit Abstand eingehalten. Hier gibt es nichts zu verbessern.</p>');
   const why = reasons(plan.binding, plan.step);
   const more = why.length ? `<p class="small"><strong>Weiter geht es nicht wegen:</strong></p><ul class="small plan-why">${why.map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
   const goals = '<button class="secondary" data-action="stock-goals">Vorratsziele festlegen</button>';

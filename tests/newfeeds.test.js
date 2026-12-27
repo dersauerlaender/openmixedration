@@ -133,7 +133,16 @@ test('Beste Kombination: so gut wie das feinste Raster aus zwei Futtern, keine K
   assert.deepEqual(c.components.map((x) => x.id).sort(), ['eiweiss', 'energie']);
   assert.ok(c.netEur >= best - 0.01, `${c.netEur} gegen ${best}`);
   assert.equal(bestCombination({ ...input, milkCt: null }), null);
-  assert.equal(bestCombination({ ...input, cow }), null, 'senkt den Gesundheitsindex zu stark');
+  // Mit der Grenze sucht die App die beste Kombination, die sie einhält
+  const today = healthIndex(milk(positions.flatMap((p) => p.parts)));
+  const healthy = /** @type {any} */ (bestCombination({ ...input, cow }));
+  const swapped = (/** @type {any[]} */ added) => milk([...positions.flatMap((p) => p.parts.map((q) => (p.id === 'gras' ? { ...q, dmKg: 12 } : q))), ...added]);
+  const change = (/** @type {any[]} */ added) => Number(healthEffect(healthIndex(swapped(added)), today)?.change);
+  const partsOf = (/** @type {number} */ e) => [{ key: 'e', name: 'e', dmKg: e, nutrients: candidates[0].nutrients }, { key: 'p', name: 'p', dmKg: 2 - e, nutrients: candidates[1].nutrients }];
+  assert.ok(change(healthy.components.map((x) => ({ key: x.id, name: x.id, dmKg: x.dmKg, nutrients: candidates.find((y) => y.id === x.id)?.nutrients }))) >= -3.5);
+  let limited = -Infinity;
+  for (let k = 0; k <= 200; k += 1) { const e = (2 * k) / 200, r = swapped(partsOf(e)); if (!rationHints(r).length && change(partsOf(e)) >= -3) limited = Math.max(limited, (r.milk.kg - before) * 0.45 - e * 0.28 - (2 - e) * 0.34); }
+  assert.ok(limited < best && healthy.netEur >= limited - 0.01, `${healthy.netEur} gegen ${limited}`);
 });
 
 test('Futter prüfen: Mengen steigen, Höchstpreis macht es so gut wie die beste Ration ohne das Futter', () => {

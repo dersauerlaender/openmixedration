@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.181.0', date: '2026-12-27', items: [
+    'Vorschläge für Mengen und Mischfutter achten jetzt auf den Gesundheitsindex: Er darf höchstens 3 Punkte sinken, unter 70 gar nicht. Nur Vorratsziele gehen vor. Einstellen kannst du das unter Einstellungen → Nährstoff-Richtwerte.',
+    '„Gesünder“ und „Günstiger und gesünder“ verbessern jetzt den Gesundheitsindex selbst, auch wenn schon alle Richtwerte eingehalten sind.',
+    'Futter ersetzen oder prüfen: Die beste Kombination und die Verteilung des übrigen Futters halten die Grenze ebenfalls ein.',
+  ] },
   { version: '0.180.0', date: '2026-12-27', items: [
     'Futter ersetzen oder prüfen achtet jetzt auf die Gesundheit: Bei jedem Futter steht, wie sich der Gesundheitsindex der Ration ändert. Sinkt er um mehr als 3 Punkte, steht das Futter unter „Passt nicht“. Liegt er schon unter 70, darf er gar nicht sinken.',
     'Die Liste lässt sich umschalten: zuerst das beste fürs Geld oder zuerst das gesündeste. Der Höchstpreis rechnet weiter nur mit Milch und Futterkosten.',

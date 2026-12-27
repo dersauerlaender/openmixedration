@@ -290,7 +290,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   im Rationsübergang gilt die Menge danach. Sind Mengen unvollständig, steht keine Reichweite dabei.
 - Neben dem Gesundheitsindex (unten) wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
 
-**Gesundheitsindex** (Stand 27.12.2026, `src/core/healthindex.js`, Wunsch des Nutzers), nur für laktierende Hauptgruppen, in Bewertung, Vergleich, bei allen Vorschlägen und im PDF. Er begrenzt „Futter ersetzen oder prüfen“, die Vorschläge für Mengen und Mischfutter noch nicht:
+**Gesundheitsindex** (Stand 27.12.2026, `src/core/healthindex.js`, Wunsch des Nutzers), nur für laktierende Hauptgruppen, in Bewertung, Vergleich, bei allen Vorschlägen und im PDF. Er begrenzt alle Vorschläge:
 
 - 0 bis 100 Punkte. Je Wert 70 Punkte genau am Richtwert, 100 mit Abstand, 0 deutlich daneben, dazwischen geradlinig. Es gelten die Richtwerte aus den Einstellungen.
 - Pansen und Struktur (Gewicht 40 %): Strukturindex der LfL (100 / 70 / 0 Punkte bei 65 / 50 / 35), Faser mit abbaubarer Stärke und Zucker (beide Fälle, der bessere zählt), Zucker. Grobfutter (15 %): 10 Prozentpunkte über, am, 20 unter dem
@@ -300,6 +300,8 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Im Bereich zählt der schlechteste Wert. Index = ½ schlechtester Bereich + ½ gewichtetes Mittel; Mengenelemente zählen nur im Mittel, Spurenelemente gar nicht.
 - Was fehlt, zählt nicht mit, und der Index heißt „unvollständig“. Ohne Pansen und Struktur gibt es keinen. Verglichen wird nur, wenn auf beiden Seiten dasselbe bewertet ist. Ein Richtwert von 0 schaltet den Grobfutter-Bereich bzw. das Mengenelement aus.
 - Neben dem Richtwert steht „zu hoch“ oder „zu niedrig“ und, wo eine Fachquelle es hergibt, die Folge für die Kuh (LfL, DLR Rheinland-Pfalz, LGL Bayern). Grobfutter ab 5 % der TM ohne Laborbericht wird genannt; am Ergebnis ändert das nichts.
+- **Grenze für Vorschläge:** Mengen, Mischfutter, Ersetzen und Prüfen dürfen ihn höchstens 3 Punkte senken (Einstellungen → Nährstoff-Richtwerte, 100 = aus), unter 70 Punkten gar nicht; Unterschiede bis 0,5 Punkte zählen nicht. Vorratsziele und nicht erfüllbare
+  Richtwerte gehen vor, dann bleibt er so hoch, wie es dabei geht. Der Optimierer rechnet mit Geraden (`healthLines`), prüft jedes Ergebnis mit dem echten Index und rechnet bei Abweichung strenger nach.
 - Gewichte und Abstände sind Annahmen der App. Der Index beschreibt die gerechnete Ration, nicht die Kühe; das steht immer dabei.
 
 **Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung
@@ -310,8 +312,8 @@ Füttern geprüft. Vorher lässt sich die App nicht bedienen; während einer lau
 
 **Vorschläge für die Mengen** (Stand 26.12.2026), für laktierende Hauptgruppen aus dem Rationsformular:
 
-- Vier Ziele: „Günstiger“ = höchster IOFC (mehr Milch bei etwas höheren Futterkosten zählt also als günstiger), „Mehr Milch“ ohne Rücksicht auf Kosten, „Gesünder“ = näher an die jetzt verletzten Richtwerte bei
-  höchstens 1 % weniger Milch, „Günstiger und gesünder“ = näher an die Richtwerte ohne sinkenden IOFC. Sind alle Richtwerte eingehalten, gibt es für „Gesünder“ nichts zu tun.
+- Vier Ziele: „Günstiger“ = höchster IOFC (mehr Milch bei etwas höheren Futterkosten zählt also als günstiger), „Mehr Milch“ ohne Rücksicht auf Kosten, „Gesünder“ = höchster Gesundheitsindex bei
+  höchstens 1 % weniger Milch, „Günstiger und gesünder“ = halber Weg zum höchsten Index ohne sinkenden IOFC, dann der beste IOFC. Nichts zu tun gibt es für „Gesünder“ erst ab 99,5 Punkten. Lässt sich der Index nicht rechnen, zählt wie früher der Abstand zu den verletzten Richtwerten.
 - Geändert werden nur Mengen vorhandener Futtermittel, je Futtermittel höchstens um die gewählte Schrittweite (5, 10, 20 oder 50 %, Vorgabe 10 %). Fest bleiben Kategorien, „je 1000 kg Mischung“, Weide und Futter unter 1 % der TM.
 - Übliche Höchstmengen je Futter (Einstellungen) gelten; was heute schon darüber liegt, wird nicht mehr.
 - Eigene Mindest- und Höchstmengen und die Grenzen des Herstellers gelten; liegt eine Menge schon außerhalb, geht sie so weit zurück, wie die Schrittweite erlaubt. Eingehaltene Richtwerte bleiben eingehalten, verletzte werden nicht schlechter.
@@ -353,8 +355,7 @@ Füttern geprüft. Vorher lässt sich die App nicht bedienen; während einer lau
 - Höchstpreis frei Hof je dt FM = Preis des ersetzten Futters plus Wert der Milchänderung, umgelegt auf die neue Menge. Bei diesem Preis bleibt der IOFC gleich. Hat das ersetzte Futter keinen Preis (oft Silage), zählt der Vergleich mit dem besten passenden Ersatz, der einen hat.
 - Zuerst stehen Futtermittel, die keinen Richtwert neu verletzen oder verschlechtern und die Höchstmengen einhalten (übliche, eigene der Gruppe und laut Hersteller); die übrigen stehen mit Grund darunter.
 - **Gesundheit** ist eine Grenze und wird nicht in Euro umgerechnet; der Höchstpreis bleibt rein wirtschaftlich. Der Gesundheitsindex darf höchstens 3 Punkte sinken (Einstellungen → Nährstoff-Richtwerte, 100 = aus), unter 70 Punkten gar nicht; Unterschiede bis 0,5 Punkte
-  zählen nicht. Verglichen werden nur Bereiche, die auf beiden Seiten gleich bewertbar sind; geht das nicht, fehlt die Angabe und die Grenze greift nicht. Die Liste zeigt zuerst das beste fürs Geld oder zuerst das gesündeste. Beim Prüfen wird dem Futter
-  nicht angelastet, was schon das Verschieben des übrigen Futters kostet.
+  zählen nicht. Verglichen werden nur Bereiche, die auf beiden Seiten gleich bewertbar sind; geht das nicht, fehlt die Angabe und die Grenze greift nicht. Die Liste zeigt zuerst das beste fürs Geld oder zuerst das gesündeste.
 - Beste Kombination: aus Futter mit Preis, höchster IOFC innerhalb aller Richtwerte, keine Bestandteile unter 0,2 kg TM. Angezeigt nur, wenn sie besser ist als das beste einzelne Futter.
 - **Prüfen:** Für ein gewähltes Futter steigt die Menge in Schritten von 0,25 oder 0,5 kg TM. Das übrige Trogfutter verteilt der Optimierer jedes Mal neu, je Futter höchstens um 10, 20 oder 50 %; für das Vorratsziel zu knappes Futter wird nicht mehr. Futter ohne Preis bleibt gleich, solange anderes einen hat. Schluss ist bei der ersten Menge, die einen Richtwert oder eine Tagesmenge verletzt.
 - Der Höchstpreis beim Prüfen vergleicht mit der besten Ration ohne das Futter bei gleichem Spielraum. Passende Menge: mit Preis die mit dem höchsten IOFC, ohne Preis die größte, deren Höchstpreis noch mindestens 95 % des besten erreicht (eigene Festlegung), ohne Milchpreis die mit der meisten Milch.

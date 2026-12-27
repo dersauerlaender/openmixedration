@@ -10,7 +10,7 @@ import { amountText } from './ration-view.js';
 import { intakeBasis, intakeMoved, intakeSelect } from './intake-risk-view.js';
 import { hintText, renderCompareBody } from './ration-compare.js';
 import { HINT_NAMES } from './ration-nutrition.js';
-import { GOALS } from './plan-view.js';
+import { GOALS, HEALTH_REASON } from './plan-view.js';
 
 /** @typedef {import('../core/feedmix.js').FeedComponent} FeedComponent */
 /** @typedef {{entry:NonNullable<FeedComponent['entry']>, name:string, priceDt?:number, priceDate?:string, minPercent?:number, maxPercent?:number}} MixRow Preis in € je dt FM */
@@ -62,11 +62,11 @@ export function renderMixForm(d, info) {
 }
 
 /** Was einen besseren Vorschlag aufhält @param {import('../core/rationplan.js').Binding[]} binding */
-const reasons = (binding) => binding.map((b) => (b.type === 'share' ? `${b.kind === 'high' ? 'Höchstanteil' : 'Mindestanteil'} bei ${esc(b.name)}` : b.type === 'daily' ? `übliche Tagesmenge: ${esc(b.name)}` : b.type === 'guide' ? `Richtwert für ${HINT_NAMES[b.key] ?? esc(b.key)}` : `deine Höchstmenge bei ${esc(b.name)}`));
+const reasons = (binding) => binding.map((b) => (b.type === 'health' ? HEALTH_REASON : b.type === 'share' ? `${b.kind === 'high' ? 'Höchstanteil' : 'Mindestanteil'} bei ${esc(b.name)}` : b.type === 'daily' ? `übliche Tagesmenge: ${esc(b.name)}` : b.type === 'guide' ? `Richtwert für ${HINT_NAMES[b.key] ?? esc(b.key)}` : `deine Höchstmenge bei ${esc(b.name)}`));
 
 /**
  * @typedef {{status:'ok'|'short', goal:import('../core/rationplan.js').PlanGoal, intake?:import('./intake-risk-view.js').IntakeChoice, name:string, recipe:import('../core/mixplan.js').MixRecipe, values:import('../core/feedtable.js').FeedValues, dmFraction:number, compare:{now:any, before:any, diff:any},
- *   worse:string[], binding:import('../core/rationplan.js').Binding[], animals:number, replaced:string[], notes:string[]}
+ *   worse:string[], unhealthy?:boolean, binding:import('../core/rationplan.js').Binding[], animals:number, replaced:string[], notes:string[]}
  *   |{status:'nutrients'|'price', goal:import('../core/rationplan.js').PlanGoal, names:string[]}|{status:'milkPrice'|'healthy'|'none', goal:import('../core/rationplan.js').PlanGoal}} MixView
  */
 
@@ -84,7 +84,7 @@ export function renderMixResult(r, info) {
   const v = r.values;
   const perKg = `<p class="small">${[v.cp === undefined ? '' : `${n((v.cp * r.dmFraction) / 10, 1)} % Rohprotein`, v.me === undefined ? '' : `${n(v.me * r.dmFraction, 1)} MJ ME je kg`, v.sidP === undefined ? '' : `${n(v.sidP * r.dmFraction, 0)} g sidP je kg`, recipe.eurPerKg === null ? '' : `${n(recipe.eurPerKg * 100, 2)} €/dt`].filter(Boolean).join(' · ')}</p>
       <p class="muted small">${n(recipe.fmKg, 2)} kg FM je Tier und Tag, für ${r.animals} Tiere ${n(recipe.fmKg * r.animals, 0)} kg.</p>`;
-  const short = r.status === 'short' ? `<p class="message small"><strong>Mit dieser Auswahl geht nicht alles auf:</strong> ${r.worse.map(hintText).join(', ')}. Das ist das Rezept, das am nächsten herankommt. Erlaube weitere Futtermittel oder höhere Anteile.</p>` : '';
+  const short = r.status === 'short' ? `<p class="message small"><strong>Mit dieser Auswahl geht nicht alles auf:</strong> ${[...r.worse.map(hintText), ...(r.unhealthy ? ['Gesundheitsindex sinkt zu stark'] : [])].join(', ')}. Das ist das Rezept, das am nächsten herankommt. Erlaube weitere Futtermittel oder höhere Anteile.</p>` : '';
   const why = reasons(r.binding);
   return `<section class="card"><h2>Rezept</h2>${head}${short}${table}${perKg}
       <div class="row"><button class="secondary" data-action="mix-share">Rezept teilen</button></div>

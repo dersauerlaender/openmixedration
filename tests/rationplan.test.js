@@ -1,7 +1,7 @@
 // Rationsvorschläge: lineare Optimierung, Grenzen und Richtwerte (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPlan, DEFAULT_GUIDE, effectiveNutrients, guideDistance, planRation, rationHints, rationNutrition, rationPerAnimal } from '../src/core/index.js';
+import { applyPlan, DEFAULT_GUIDE, effectiveNutrients, guideDistance, healthEffect, healthIndex, planRation, rationHints, rationNutrition, rationPerAnimal } from '../src/core/index.js';
 import { maximize } from '../src/core/linprog.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
@@ -33,16 +33,19 @@ const dmOf = (p) => Object.fromEntries(Object.entries(p.amounts).map(([k, x]) =>
 const iofc = (dm, values = V) => evaluate(dm, values).milk.kg * 0.45 - Object.entries(dm).reduce((s, [k, x]) => s + x * PRICE[k], 0);
 const sum = (dm) => Object.values(dm).reduce((s, x) => s + x, 0);
 
-/** Alle Mengen im Raster durchprobieren, mit derselben Rechnung wie die Ration */
-function grid(score, values = V) {
+/** Alle Mengen im Raster durchprobieren, mit derselben Rechnung wie die Ration: Richtwerte halten, Gesundheitsindex sinkt höchstens so weit wie erlaubt */
+function grid(score, values = V, step = 0.1) {
   let best = -Infinity;
+  const today = healthIndex(evaluate(base, values));
+  const allowed = Number(today.score) < 70 ? 0 : 3;
   const before = new Set(rationHints(evaluate(base, values)).map((h) => `${h.key}:${h.kind}`));
   for (let s = -10; s <= 10; s += 2.5) for (let a = -10; a <= 10; a += 1) for (let b = -10; b <= 10; b += 1) {
-    const dm = { gras: 0, schnitzel: 3.2 * (1 + a / 100), ausgleich: 3.2 * (1 + b / 100), mlf: 4 * (1 + s / 100) };
+    const dm = { gras: 0, schnitzel: 3.2 * (1 + (a / 10) * step), ausgleich: 3.2 * (1 + (b / 10) * step), mlf: 4 * (1 + (s / 10) * step) };
     dm.gras = sum(base) - 4 - (dm.mlf - 4) * 0.5 - dm.schnitzel - dm.ausgleich;
-    if (Math.abs(dm.gras / 11.5 - 1) > 0.1) continue;
+    if (Math.abs(dm.gras / 11.5 - 1) > step) continue;
     const r = evaluate(dm, values);
     if (rationHints(r).some((h) => !before.has(`${h.key}:${h.kind}`))) continue;
+    if (Number(healthEffect(healthIndex(r), today)?.change) < -allowed) continue;
     best = Math.max(best, score(dm, r));
   }
   return best;
@@ -93,7 +96,14 @@ test('Gesünder: Abstand zu den Richtwerten sinkt, Milch höchstens 1 % weniger;
   assert.ok(iofc(dmOf(both), sweet) >= iofc(base, sweet) - 1e-6);
   const fine = { ...V, gras: { ...V.gras, rmd: 1.5 } };
   assert.deepEqual(rationHints(evaluate(base, fine)), []);
-  assert.deepEqual(plan('healthy', {}, positions(base, fine)), { status: 'healthy' });
+  // Ohne Verstoß geht es noch gesünder, solange der Abstand fehlt
+  const more = plan('healthy', {}, positions(base, fine));
+  assert.ok(Number(healthIndex(evaluate(dmOf(more), fine)).score) > Number(healthIndex(evaluate(base, fine)).score) + 0.5);
+  // Alles mit Abstand eingehalten: nichts zu tun
+  const top = { ...base, gras: 14.5, ausgleich: 1.7, mlf: 2.5 };
+  const calm = { ...V, gras: { ...V.gras, rmd: 0 }, mlf: { ...V.mlf, rmd: 0 }, ausgleich: { ...V.ausgleich, rmd: 0 }, schnitzel: { ...V.schnitzel, rmd: 0 } };
+  assert.ok(Number(healthIndex(evaluate(top, calm)).score) > 99.5, String(healthIndex(evaluate(top, calm)).score));
+  assert.deepEqual(plan('healthy', {}, positions(top, calm)), { status: 'healthy' });
 });
 
 test('Spurenelemente halten keinen Vorschlag auf', () => {
@@ -183,8 +193,9 @@ test('Grobfutteranteil: Vorschläge bleiben über der Grenze, auch mit großem S
     assert.equal(p.status, 'ok');
     assert.ok(share(dmOf(p)) >= 50 - 1e-6, `${goal} ${step}: ${share(dmOf(p))}`);
   }
-  assert.ok(plan('milk', { step: 0.5 }).binding.some((b) => b.type === 'guide' && b.key === 'forage'));
-  const off = { ...cow, guide: { ...DEFAULT_GUIDE, ration: { ...DEFAULT_GUIDE.ration, forageMin: 0 } } };
+  // Ohne die Grenze beim Gesundheitsindex hält der Richtwert selbst auf
+  assert.ok(plan('milk', { step: 0.5, maxLoss: 100 }).binding.some((b) => b.type === 'guide' && b.key === 'forage'));
+  const off = { ...cow, guide: { ...DEFAULT_GUIDE, ration: { ...DEFAULT_GUIDE.ration, forageMin: 0 }, health: { maxLoss: 100 } } };
   assert.ok(share(dmOf(plan('milk', { step: 0.5, cow: off }))) < 45);
   // Schon darunter: nicht noch weniger
   const low = { ...base, gras: 9.5, ausgleich: 5.2 };
@@ -192,4 +203,36 @@ test('Grobfutteranteil: Vorschläge bleiben über der Grenze, auch mit großem S
   assert.ok(from < 50);
   const p = plan('milk', {}, positions(low));
   if (p.status === 'ok') assert.ok(share(dmOf(p)) >= from - 0.1);
+});
+
+test('Gesundheitsindex: Vorschläge halten die Grenze und sind so gut wie das beste Raster, über und unter 70 Punkten', () => {
+  const sweet = { ...V, gras: { ...V.gras, sugar: 95 } }, rich = { ...V, gras: { ...V.gras, rmd: 6 } };
+  for (const values of [V, sweet, rich]) for (const step of [0.1, 0.5]) {
+    const today = healthIndex(evaluate(base, values));
+    const run = (goal) => { const p = plan(goal, { step }, positions(base, values)); assert.equal(p.status, 'ok'); return { p, dm: dmOf(p), r: evaluate(dmOf(p), values) }; };
+    for (const [goal, score] of /** @type {[string, any][]} */ ([['milk', (_, r) => r.milk.kg], ['iofc', (dm) => iofc(dm, values)]])) {
+      const { dm, r } = run(goal);
+      assert.equal(healthEffect(healthIndex(r), today)?.tooMuch, false, `${goal} ${step}`);
+      assert.ok(score(dm, r) >= grid(score, values, step) - 0.02, `${goal} ${step}: ${score(dm, r)} gegen ${grid(score, values, step)}`);
+    }
+    const milkNow = evaluate(base, values).milk.kg;
+    const points = (_, r) => (r.milk.kg >= milkNow * 0.99 ? Number(healthIndex(r).score) : -Infinity);
+    const { dm, r } = run('healthy');
+    assert.ok(r.milk.kg >= milkNow * 0.99 - 1e-6);
+    assert.ok(Number(healthIndex(r).score) >= grid(points, values, step) - 0.3, `gesünder ${step}: ${healthIndex(r).score} gegen ${grid(points, values, step)}`);
+    assert.ok(dm.gras > 0);
+    const both = run('both');
+    assert.ok(iofc(both.dm, values) >= iofc(base, values) - 1e-6);
+    assert.ok(Number(healthIndex(both.r).score) > Number(today.score));
+  }
+  assert.ok(plan('milk', { step: 0.5 }).binding.some((b) => b.type === 'health'));
+  assert.ok(evaluate(dmOf(plan('milk', { step: 0.5, maxLoss: 100 }))).milk.kg > evaluate(dmOf(plan('milk', { step: 0.5 }))).milk.kg);
+});
+
+test('Lässt sich der Index nicht rechnen, geht der Vorschlag wie früher', () => {
+  const { sugar, ...without } = V.gras;
+  assert.ok(sugar);
+  const values = { ...V, gras: without };
+  assert.equal(healthIndex(evaluate(base, values)).score, null);
+  for (const goal of ['milk', 'iofc']) assert.equal(plan(goal, {}, positions(base, values)).status, 'ok');
 });

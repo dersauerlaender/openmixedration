@@ -20,7 +20,7 @@ const NOTES = {
   proteinFat: 'Mangel: So viel Prozent weniger abgebautes Eiweiß, als die Mikroben im Pansen nutzen könnten, gelten noch als unbedenklich; das gilt auch für Trockensteher. Die Vorgabe für Rohfett gilt ohne geschütztes Fett.',
   mineral: 'Eine Kuh braucht am Tag den ersten Wert mal kg TM plus den zweiten mal kg Milch. Ist beides 0, prüft die App den Mineralstoff nicht.',
   trace: 'Die gesetzlichen Höchstgehalte (Kupfer, Zink, Mangan, Selen) stehen in der Ration nur als Hinweis und lassen sich nicht ändern.',
-  health: 'Gilt bei „Futter ersetzen oder prüfen“. Futter, das den Index weiter senkt, passt nicht. Liegt er schon unter 70 Punkten, darf er gar nicht sinken. 0 heißt: nie sinken, 100 schaltet die Grenze aus.',
+  health: 'Gilt für alle Vorschläge: Mengen, Mischfutter und „Futter ersetzen oder prüfen“. Nur Vorratsziele gehen vor. Liegt er schon unter 70 Punkten, darf er gar nicht sinken. 0 heißt: nie sinken, 100 schaltet die Grenze aus.',
   close: 'Wie viel Kalzium höchstens erlaubt ist, rechnet die App aus der DCAB.',
   single: 'Wie viel Kalzium höchstens erlaubt ist, rechnet die App aus der DCAB.',
 };

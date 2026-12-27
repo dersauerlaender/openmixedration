@@ -1,7 +1,7 @@
 // Mischfutter-Empfehlung: Rezept aus erlaubten Bestandteilen, Anteile, Krümel, Rundung, Richtwerte (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMix, effectiveNutrients, FOOD_LIMITS, limitedFmKg, MIN_COMPONENT_PERCENT, MINERAL_ENTRIES, planMix, planningPrices, rationHints, rationNutrition, roundShares, usualMaxPercent } from '../src/core/index.js';
+import { applyMix, DEFAULT_GUIDE, effectiveNutrients, FOOD_LIMITS, healthEffect, healthIndex, limitedFmKg, MIN_COMPONENT_PERCENT, MINERAL_ENTRIES, planMix, planningPrices, rationHints, rationNutrition, roundShares, usualMaxPercent } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const M = { ca: 7, p: 4.5, mg: 3, na: 2, k: 20, cl: 8, s: 3, cu: 8, zn: 40, mn: 60, se: 0.05 };
@@ -46,13 +46,24 @@ test('Rezept: so gut wie das beste Raster, Summe 100, gleiche Futtermenge, Bewer
   for (let k = 0; k <= 100; k += 1) for (let s = 0; s <= 3; s += 0.25) {
     if (k + s > 100) continue;
     const x = ration({ korn: k, schrot: 100 - k - s, '@NaCl': s });
-    if (!rationHints(x.r).some((h) => !before.has(h.key))) best = Math.max(best, x.iofc);
+    // Der Gesundheitsindex darf höchstens 3 Punkte sinken
+    if (!rationHints(x.r).some((h) => !before.has(h.key)) && Number(healthEffect(healthIndex(x.r), p.before.health)?.change) >= -3) best = Math.max(best, x.iofc);
   }
   const own = ration(Object.fromEntries(p.recipes[0].components.map((c) => [c.id, c.percent])));
   near(p.now.milkKg, own.r.milk.kg, 1e-9);
   near(p.now.iofcEur, own.iofc, 1e-9);
   assert.ok(own.iofc >= best - 0.01, `${own.iofc} gegen Raster ${best}`);
-  assert.deepEqual(p.worse, []);
+  assert.deepEqual([p.worse, p.unhealthy], [[], false]);
+  // Strenger eingestellt kostet es Geld, dafür bleibt der Index höher
+  const strict = run([korn, schrot, salz], { cow: { ...cow, guide: { ...DEFAULT_GUIDE, health: { maxLoss: 0 } } } });
+  assert.equal(strict.status, 'ok');
+  assert.ok(Number(healthEffect(strict.now.health, strict.before.health)?.change) >= -0.5);
+  assert.ok(strict.now.iofcEur < p.now.iofcEur && Number(healthEffect(p.now.health, p.before.health)?.change) < -0.5);
+});
+
+test('Hält kein Rezept die Grenze beim Gesundheitsindex, wird das gesagt', () => {
+  const r = run([{ ...korn, minPercent: 90 }, schrot], { cow: { ...cow, guide: { ...DEFAULT_GUIDE, health: { maxLoss: 0 } } } });
+  assert.deepEqual([r.status, r.unhealthy], ['short', true]);
 });
 
 test('Höchst- und Mindestanteil gelten für die FM, Aufschlag nur im Preis', () => {

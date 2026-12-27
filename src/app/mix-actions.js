@@ -140,7 +140,7 @@ function compute(d, goal) {
   const before = resultOf(r, cow);
   if (!result || !before || !nutrients) return { result: { status: 'none', goal } };
   return { components, result: { status: plan.status, goal, ...(intake ? { intake } : {}), name: d.name, recipe, values: nutrients.values, dmFraction: recipe.dmKg / recipe.fmKg, compare: { now: result, before, diff: compareRations(result, before) },
-    worse: plan.worse.map((h) => `${h.key}:${h.kind}`), binding: plan.binding, animals: r.group.animalCount, replaced: d.replaces.map((id) => r.feeds[id]?.name ?? '?'), notes: notesFor(d, components, draft) } };
+    unhealthy: plan.unhealthy, worse: plan.worse.map((h) => `${h.key}:${h.kind}`), binding: plan.binding, animals: r.group.animalCount, replaced: d.replaces.map((id) => r.feeds[id]?.name ?? '?'), notes: notesFor(d, components, draft) } };
 }
 
 /** Nährstoffe wie beim gespeicherten Futtermittel @param {string} feedId @param {any[]} components */
