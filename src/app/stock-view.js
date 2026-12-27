@@ -420,8 +420,8 @@ export function renderBatchDetail(b, master, ui) {
           ${b.movedFmKg > 0.5 ? row('Umgelagert', formatStock(b.movedFmKg)) : ''}${b.movedFrom ? row('Herkunft', 'umgelagert') : ''}
           ${b.inventoryDiffFmKg ? row('Inventurdifferenz', `${b.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(b.inventoryDiffFmKg)}${tmOf(b.inventoryDiffDmKg)}`) : ''}
           <tr class="total"><td>Bestand</td><td class="num">${formatStock(b.remainingFmKg)}</td></tr>
-          ${row('Bestand TM', formatStock(b.remainingDmKg))}
-          ${row('TS-Gehalt', b.dmFraction !== undefined ? formatPercent(b.dmFraction) : `${formatPercent(master.feed[b.feedId]?.dmFraction ?? 0)} (Futtermittel)${b.refDmFraction && Math.abs(b.refDmFraction - (master.feed[b.feedId]?.dmFraction ?? 0)) > 0.0005 ? ` · bei Einlagerung ${formatPercent(b.refDmFraction)}` : ''}`)}
+          ${row('Bestand TM', b.dmUnknown ? 'unbekannt' : formatStock(b.remainingDmKg))}
+          ${row('TS-Gehalt', b.dmUnknown ? 'unbekannt' : b.dmFraction !== undefined ? formatPercent(b.dmFraction) : `${formatPercent(master.feed[b.feedId]?.dmFraction ?? 0)} (Futtermittel)${b.refDmFraction && Math.abs(b.refDmFraction - (master.feed[b.feedId]?.dmFraction ?? 0)) > 0.0005 ? ` · bei Einlagerung ${formatPercent(b.refDmFraction)}` : ''}`)}
           ${row('Preis', bp.basis ? `${formatEuroPerT(bp.basis === 'dm' ? bp.dm : bp.fm)} ${bp.basis === 'dm' ? 'TM' : 'FM'}${bp.basis === 'dm' ? (bp.fm !== undefined ? ` (${formatEuroPerT(bp.fm)} FM)` : '') : (bp.dm !== undefined ? ` (${formatEuroPerT(bp.dm)} TM)` : '')}${b.priceProvisional ? ' · vorläufig' : ''}` : '–')}
         </tbody>
       </table>

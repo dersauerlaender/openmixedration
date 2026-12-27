@@ -43,6 +43,7 @@ const DAY_MS = 86_400_000;
  * @property {number} remainingFmKg FM zur Anzeige: Rest-TM ÷ aktueller TS-Gehalt
  * @property {number} remainingDmKg führend
  * @property {number} refDmFraction Bezugs-TS: TS der Charge, sonst des Futtermittels zum Einlagerungszeitpunkt
+ * @property {true} [dmUnknown] ohne bekannten TS-Gehalt: Es zählt nur die FM, der Bezugs-TS 1 ist dann bloß ein Platzhalter und die TM des Bestands steht auf 0
  * @property {number} storedDmKg
  * @property {number} fedDmKg
  * @property {number} discardedDmKg
@@ -254,8 +255,6 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
 
   /** @type {Record<string, BatchStock>} */
   const batches = {};
-  /** Chargen ohne bekannten TS-Gehalt (TM unbekannt, gerechnet mit TS 1) @type {Set<string>} */
-  const noDm = new Set();
   /**
    * TS-Gehalt, mit dem eine Fütterung ein Futtermittel abbucht: aus den Waageneingaben (TM ÷ FM), sonst der mit der
    * Fütterung gespeicherte; eine rückwirkende TS-Messung gilt wie in den Auswertungen.
@@ -422,8 +421,8 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
     return rest > EPS ? rest : 0;
   };
 
-  /** TS-Gehalt einer Bewegung der Charge zu einem Zeitpunkt: der eigene der Charge, sonst des Futtermittels damals @param {BatchStock} b @param {string} at */
-  const dmAt = (b, at) => b.dmFraction ?? feedDm(b.feedId, at) ?? b.refDmFraction;
+  /** TS-Gehalt einer Bewegung der Charge zu einem Zeitpunkt: der eigene der Charge, sonst des Futtermittels damals; TM unbekannt: 1, gerechnet wird in FM @param {BatchStock} b @param {string} at */
+  const dmAt = (b, at) => (b.dmUnknown ? 1 : b.dmFraction ?? feedDm(b.feedId, at) ?? b.refDmFraction);
   /** TM der Charge setzen; FM hält während der Rechnung den Bestand beim Bezugs-TS (Reihenfolge, Grenzen) @param {BatchStock} b @param {number} dmKg */
   const setDm = (b, dmKg) => {
     b.remainingDmKg = dmKg > EPS * b.refDmFraction ? dmKg : 0;
@@ -438,20 +437,22 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
    * @param {number} [dmFraction] TS der Bewegung (Fütterung), sonst der Charge zu diesem Zeitpunkt; 'ref' = Bezugs-TS
    */
   const deduct = (b, fmKg, field, at, dmFraction) => {
-    const dmf = /** @type {any} */ (dmFraction) === 'ref' ? b.refDmFraction : dmFraction > 0 ? /** @type {number} */ (dmFraction) : dmAt(b, at);
+    const dmf = b.dmUnknown ? 1 : /** @type {any} */ (dmFraction) === 'ref' ? b.refDmFraction : dmFraction > 0 ? /** @type {number} */ (dmFraction) : dmAt(b, at);
     const amount = Math.min(fmKg, b.remainingDmKg / dmf);
     if (!(amount > EPS)) return 0;
     b[field] += amount;
-    b[DM_FIELD[field]] += amount * dmf;
+    // TM unbekannt: Der TS der Fütterung gilt für das Gefressene, nicht für den Bestand
+    const own = !b.dmUnknown ? dmf : typeof dmFraction === 'number' && dmFraction > 0 ? dmFraction : undefined;
+    b[DM_FIELD[field]] += amount * (own ?? 0);
     setDm(b, b.remainingDmKg - amount * dmf);
-    withdraw(b, at, amount, dmf);
+    withdraw(b, at, amount, own);
     return amount;
   };
 
-  /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number} dmFraction */
+  /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number|undefined} dmFraction undefined = unbekannt */
   const withdraw = (b, at, fmKg, dmFraction) => {
-    logCost(b.feedId, b.id, fmKg, at, noDm.has(b.id) ? undefined : fmKg * dmFraction);
-    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: noDm.has(b.id) ? 0 : fmKg * dmFraction, until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
+    logCost(b.feedId, b.id, fmKg, at, dmFraction === undefined ? undefined : fmKg * dmFraction);
+    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: fmKg * (dmFraction ?? 0), until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
   };
 
   /** Stände, Zu- und Abgänge je Futtermittel mit Stand @type {Record<string, {last:{at:string, fmKg:number}|null, points:any[], inflows:{at:string, fmKg:number}[], outflows:{at:string, fmKg:number}[], feedings:{at:string, fmKg:number}[], openBatchId?:string, open?:{batchId:string, kgPerBale:number, fraction:number, at:string}}>} */
@@ -522,18 +523,17 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       // Bezugs-TS: der eigene der Charge, sonst der des Futtermittels zum Einlagerungszeitpunkt (ohne TS: 1, TM unbekannt)
       const known = p.dmFraction > 0 ? p.dmFraction : feedDm(p.feedId, e.occurredAt);
       const ref = known > 0 ? /** @type {number} */ (known) : 1;
-      if (!(known > 0)) noDm.add(e.id);
       addBatch({
         id: e.id, feedId: p.feedId, storageId: p.storageId, storedAt: e.occurredAt, storedFmKg: p.fmKg,
         count: p.count, dmFraction: p.dmFraction, pricePerT: p.pricePerT, pricePerTDm: p.pricePerTDm, priceProvisional: p.priceProvisional, note: p.note,
-        fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: p.fmKg * ref, empty: false,
+        fedFmKg: 0, discardedFmKg: 0, usedFmKg: 0, inventoryDiffFmKg: 0, remainingFmKg: p.fmKg, remainingDmKg: p.fmKg * ref, empty: false, ...(known > 0 ? {} : { dmUnknown: /** @type {const} */ (true) }),
         refDmFraction: ref, storedDmKg: p.fmKg * ref, fedDmKg: 0, discardedDmKg: 0, usedDmKg: 0, inventoryDiffDmKg: 0,
       });
     } else if (e.type === 'batch.moved') {
       // Umlagern: Teil der Charge wird eine eigene Charge im anderen Lager, mit Alter, Preis und TS der alten
       const from = batches[p.batchId];
       // Menge in TM: angegeben, sonst FM mit dem TS der Charge zu diesem Zeitpunkt; höchstens der Bestand
-      const dmKg = from ? Math.min(p.dmKg > 0 ? p.dmKg : p.fmKg * dmAt(from, e.occurredAt), from.remainingDmKg) : 0;
+      const dmKg = from ? Math.min(p.dmKg > 0 && !from.dmUnknown ? p.dmKg : p.fmKg * dmAt(from, e.occurredAt), from.remainingDmKg) : 0;
       if (from && dmKg > EPS) {
         const kg = dmKg / dmAt(from, e.occurredAt);
         from.movedFmKg = (from.movedFmKg ?? 0) + kg;
@@ -546,7 +546,6 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
           fedDmKg: 0, discardedDmKg: 0, usedDmKg: 0, inventoryDiffDmKg: 0, movedDmKg: 0, remainingFmKg: 0, remainingDmKg: 0,
         });
         setDm(batches[e.id], dmKg);
-        if (noDm.has(from.id)) noDm.add(e.id);
       }
     } else if (e.type === 'batch.priceChanged') {
       const b = batches[p.batchId];
@@ -605,9 +604,9 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
         // Verwurf auf eine Charge: ganz gebucht, höchstens bis der Bestand leer ist
         const dmf = dmAt(b, e.occurredAt);
         b.discardedFmKg += p.fmKg;
-        b.discardedDmKg += p.fmKg * dmf;
+        b.discardedDmKg += b.dmUnknown ? 0 : p.fmKg * dmf;
         setDm(b, b.remainingDmKg - p.fmKg * dmf);
-        withdraw(b, e.occurredAt, p.fmKg, dmf);
+        withdraw(b, e.occurredAt, p.fmKg, b.dmUnknown ? undefined : dmf);
       } else {
         const rest = take(p.feedId, p.fmKg, 'discardedFmKg', e.occurredAt, p.storageId);
         if (rest) warnings.push({ code: 'noBatchForDiscard', feedId: p.feedId, fmKg: rest, at: e.occurredAt });
@@ -620,11 +619,11 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       } else if (b) {
         // Gezählte Menge in TM: angegeben, bei Ballen mit dem Bezugs-TS, sonst mit dem TS der Charge zu diesem Zeitpunkt
         const dmf = p.count !== undefined ? b.refDmFraction : dmAt(b, e.occurredAt);
-        const dmKg = p.dmKg >= 0 && p.dmKg !== null && p.dmKg !== undefined ? p.dmKg : p.fmKg * dmf;
+        const dmKg = !b.dmUnknown && p.dmKg >= 0 && p.dmKg !== null && p.dmKg !== undefined ? p.dmKg : p.fmKg * dmf;
         const beforeFmKg = b.remainingDmKg / dmf;
         b.inventoryDiffFmKg += p.fmKg - beforeFmKg;
         b.inventoryDiffDmKg += dmKg - b.remainingDmKg;
-        inventoryLog.push({ at: e.occurredAt, batchId: b.id, feedId: b.feedId, diffFmKg: p.fmKg - beforeFmKg, diffDmKg: dmKg - b.remainingDmKg });
+        inventoryLog.push({ at: e.occurredAt, batchId: b.id, feedId: b.feedId, diffFmKg: p.fmKg - beforeFmKg, diffDmKg: b.dmUnknown ? 0 : dmKg - b.remainingDmKg });
         setDm(b, dmKg);
       }
     }
@@ -692,11 +691,13 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
     const w = window(list);
     return w ? w.totalDmKg / w.days : 0;
   };
+  /** Steckt im Bestand Futter ohne bekannten TS-Gehalt? Dann zählt die FM @param {BatchStock[]} list */
+  const partlyUnknown = (list) => list.some((b) => b.dmUnknown && !b.empty);
   /**
    * Reichweite in TM (Bestand und Verbrauch je Tag in TM); ohne TM (TS unbekannt) in FM.
-   * @param {number} remainingFmKg @param {number} useFmKg @param {number} remainingDmKg @param {number} useDmKg
+   * @param {number} remainingFmKg @param {number} useFmKg @param {number} remainingDmKg @param {number} useDmKg @param {BatchStock[]} list Chargen des Bestands
    */
-  const rangeDm = (remainingFmKg, useFmKg, remainingDmKg, useDmKg) => (useDmKg > EPS ? range(remainingDmKg, useDmKg) : range(remainingFmKg, useFmKg));
+  const rangeDm = (remainingFmKg, useFmKg, remainingDmKg, useDmKg, list) => (useDmKg > EPS && !partlyUnknown(list) ? range(remainingDmKg, useDmKg) : range(remainingFmKg, useFmKg));
   const range = (remaining, use) => {
     if (!(use > EPS)) return { daysLeft: null, emptyOn: null };
     const daysLeft = remaining / use;
@@ -707,9 +708,11 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   // bleibt es bei der FM, die TM ist dann 0.
   for (const b of Object.values(batches)) {
     const current = b.dmFraction ?? feeds[b.feedId]?.dmFraction;
-    if (noDm.has(b.id)) {
+    if (b.dmUnknown) {
       b.remainingDmKg = 0;
       b.storedDmKg = 0;
+      b.inventoryDiffDmKg = 0;
+      if (b.movedDmKg) b.movedDmKg = 0;
     } else if (current > 0) b.remainingFmKg = b.remainingDmKg / /** @type {number} */ (current);
     b.empty = b.remainingFmKg <= EPS;
   }
@@ -732,11 +735,11 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
     const remainingDmKg = list.reduce((s, b) => s + b.remainingDmKg, 0);
     const useDm = perDayDm(withdrawals[storageId] ?? []);
     // FM je Tag zur Anzeige mit dem TS des Bestands (passt zur FM des Bestands), sonst die entnommene FM
-    const use = useDm > EPS && remainingDmKg > EPS ? (useDm * remainingFmKg) / remainingDmKg : perDay(withdrawals[storageId] ?? []);
+    const use = useDm > EPS && remainingDmKg > EPS && !partlyUnknown(list) ? (useDm * remainingFmKg) / remainingDmKg : perDay(withdrawals[storageId] ?? []);
     byStorage[storageId] = {
       remainingFmKg, remainingDmKg,
       batchIds: list.sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1)).map((b) => b.id),
-      usePerDayFmKg: use, usePerDayDmKg: useDm, ...rangeDm(remainingFmKg, use, remainingDmKg, useDm),
+      usePerDayFmKg: use, usePerDayDmKg: useDm, ...rangeDm(remainingFmKg, use, remainingDmKg, useDm, list),
     };
   }
 
@@ -758,7 +761,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       recentUnbookedFmKg: (feedInfo[feedId]?.unbooked ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
       preStockFmKg: feedInfo[feedId]?.preStockFmKg ?? 0,
       recentPreStockFmKg: (feedInfo[feedId]?.preStock ?? []).filter((w) => Date.parse(w.at) > from).reduce((s, w) => s + w.fmKg, 0),
-      usePerDayFmKg: use, useDays: useDays(feedInfo[feedId]?.consumedFmKg ?? []), usage: cons ? null : usageOf(feedInfo[feedId]?.consumedFmKg ?? []), ...rangeDm(remainingFmKg, use, remainingDmKg, useDm),
+      usePerDayFmKg: use, useDays: useDays(feedInfo[feedId]?.consumedFmKg ?? []), usage: cons ? null : usageOf(feedInfo[feedId]?.consumedFmKg ?? []), ...rangeDm(remainingFmKg, use, remainingDmKg, useDm, list),
     };
   }
 
@@ -794,13 +797,13 @@ export function useWindow(list, asOfMs, rangeDays) {
 /**
  * Preise einer Charge: eingegeben je t FM oder je t TM, das andere mit dem TS-Gehalt der Charge berechnet (eigener,
  * sonst bei der Einlagerung, sonst des Futtermittels). Ohne TS-Gehalt ist der nicht eingegebene Preis `undefined`.
- * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number}} batch
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number, dmUnknown?:boolean}} batch
  * @param {{dmFraction?:number}|undefined} feed
  * @returns {{fm?:number, dm?:number, basis?:'fm'|'dm'}}
  */
 export function batchPrices(batch, feed) {
   // Charge aus der Bestandsrechnung: TS bei der Einlagerung (wie die Kosten), sonst der eigene bzw. des Futtermittels
-  const dmf = batch.dmFraction ?? batch.refDmFraction ?? feed?.dmFraction;
+  const dmf = batch.dmUnknown ? undefined : batch.dmFraction ?? batch.refDmFraction ?? feed?.dmFraction;
   const dmOk = Number.isFinite(dmf) && /** @type {number} */ (dmf) > 0;
   if (Number.isFinite(batch.pricePerTDm)) {
     const dm = /** @type {number} */ (batch.pricePerTDm);
@@ -815,7 +818,7 @@ export function batchPrices(batch, feed) {
 
 /**
  * € je t FM einer Charge für die Kostenrechnung ohne TM-Menge (TM-Preis × TS-Gehalt wie batchPrices).
- * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number}} batch
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number, dmUnknown?:boolean}} batch
  * @param {{dmFraction?:number}|undefined} feed
  * @returns {number|undefined}
  */
@@ -827,13 +830,13 @@ export function batchPricePerTFm(batch, feed) {
  * € je t TM einer Charge für die Kostenrechnung: eingegebener TM-Preis, sonst FM-Preis ÷ Bezugs-TS der Charge (TS bei
  * der Einlagerung, nicht der aktuelle). So verteuert ein nasserer Anschnitt das Futter nicht und eine TS-Änderung
  * verschiebt keine früheren Kosten. Ohne TS `undefined`.
- * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number}} batch
+ * @param {{pricePerT?:number, pricePerTDm?:number, dmFraction?:number, refDmFraction?:number, dmUnknown?:boolean}} batch
  * @param {{dmFraction?:number}|undefined} feed
  * @returns {number|undefined}
  */
 export function batchPricePerTDm(batch, feed) {
   if (Number.isFinite(batch.pricePerTDm)) return batch.pricePerTDm;
-  const dmf = batch.refDmFraction ?? batch.dmFraction ?? feed?.dmFraction;
+  const dmf = batch.dmUnknown ? undefined : batch.refDmFraction ?? batch.dmFraction ?? feed?.dmFraction;
   return Number.isFinite(batch.pricePerT) && Number.isFinite(dmf) && /** @type {number} */ (dmf) > 0 ? /** @type {number} */ (batch.pricePerT) / /** @type {number} */ (dmf) : undefined;
 }
 

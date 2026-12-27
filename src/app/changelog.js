@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.172.1', date: '2026-12-27', items: [
+    'Lager: Fehlt zu einer Charge der TS-Gehalt, stimmt ihr Bestand nach dem Füttern, Umlagern und Verwerfen jetzt in kg FM. TM und TS-Gehalt stehen dort als „unbekannt“, und Preise werden nicht mehr falsch umgerechnet.',
+  ] },
   { version: '0.172.0', date: '2026-12-27', items: [
     'Vorschläge für Mengen, Mischfutter und Ersatzfutter: Fehlen einem Futtermittel Angaben, um die Höhe der Futteraufnahme einzurechnen, steht das jetzt auch dort, bevor du etwas übernimmst.',
   ] },

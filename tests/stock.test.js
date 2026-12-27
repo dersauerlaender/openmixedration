@@ -1,7 +1,7 @@
 // Lager: Bestände aus Ereignissen (Einlagerung, Fütterung nach FIFO, Verwurf, Inventur, Storno)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, stockHistory, feedCosts, feedingConsumption, suggestBatchPrice, batchPrices, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, stockHistory, feedCosts, feedingConsumption, suggestBatchPrice, batchPrices, batchPricePerTDm, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -557,4 +557,60 @@ test('Lager „nacheinander“: Wird die erste Charge in einer Fütterung leer, 
   const other = computeStock([stored('a', 1, 'gras', 'fs1', 1000), stored('p', 2, 'ps', 'fs1', 800), stored('b', 3, 'gras', 'fs1', 5000), feeding(4, { gras: 1500 })], { feeds, storages: lager, asOf: day(5) });
   close(other.batches.b.remainingFmKg, 5000);
   assert.equal(other.warnings[0].code, 'blockedBySequence');
+});
+
+// Charge ohne bekannten TS-Gehalt: Futtermittel ohne TS, etwa weil seine Stammdaten auf diesem Gerät fehlen
+const noDmFeeds = /** @type {any} */ ({ alt: { id: 'alt', name: 'Alt' } });
+/** Fütterung mit bekanntem TS der Beladung */
+const fedWithDm = (d, fmKg, dm) => { const e = feeding(d, { alt: fmKg }); e.payload.steps[0].readings[0].dmKg = fmKg * dm; e.payload.feeds = { alt: { dmFraction: dm } }; return e; };
+const unknownStock = (/** @type {any[]} */ events, d = 9) => computeStock([stored('u', 1, 'alt', 'fs1', 1000, { pricePerT: 50 }), ...events], { feeds: noDmFeeds, storages, asOf: day(d) });
+
+test('Charge ohne TS: Fütterung mit bekanntem TS bucht die FM ab, die gefressene TM bleibt erhalten', () => {
+  const s = unknownStock([fedWithDm(2, 100, 0.3)]);
+  close(s.batches.u.remainingFmKg, 900);
+  close(s.batches.u.fedFmKg, 100);
+  close(s.batches.u.fedDmKg, 30);
+  assert.equal(s.batches.u.remainingDmKg, 0);
+  assert.equal(s.batches.u.dmUnknown, true);
+  assert.deepEqual(s.costLog.map((c) => [c.fmKg, c.dmKg]), [[100, 30]]);
+  // Reichweite in FM: 100 kg am Tag, nicht „0 Tage“ wegen unbekannter TM
+  assert.ok(Number(unknownStock([fedWithDm(2, 100, 0.3)], 3).feeds.alt.daysLeft) > 5);
+  assert.ok(Number(unknownStock([fedWithDm(2, 100, 0.3)], 3).storages.fs1.daysLeft) > 5);
+  // Ganz leer gefüttert: Der Überschuss fehlt als Bestand
+  const over = unknownStock([fedWithDm(2, 1200, 0.3)]);
+  close(over.batches.u.remainingFmKg, 0);
+  close(over.feeds.alt.unbookedFmKg, 200);
+});
+
+test('Charge ohne TS: Umlagerung, Verwurf und Inventur zählen in FM, TM bleibt unbekannt', () => {
+  const fed = fedWithDm(5, 100, 0.3);
+  fed.payload.batches = { alt: 'u' };
+  const s = unknownStock([
+    ev(EVENT_TYPES.batchMoved, day(2), { batchId: 'u', toStorageId: 'fs2', fmKg: 400, dmKg: 120 }, 'm'),
+    ev(EVENT_TYPES.discardRecorded, day(3), { feedId: 'alt', batchId: 'u', fmKg: 50 }),
+    ev(EVENT_TYPES.inventoryCounted, day(4), { batchId: 'm', fmKg: 380, dmKg: 114 }),
+    fed,
+  ]);
+  close(s.batches.u.remainingFmKg, 450);
+  close(s.batches.u.movedFmKg, 400);
+  close(s.batches.u.discardedFmKg, 50);
+  close(s.batches.m.storedFmKg, 400);
+  close(s.batches.m.remainingFmKg, 380);
+  close(s.batches.m.inventoryDiffFmKg, -20);
+  for (const b of [s.batches.u, s.batches.m]) assert.deepEqual([b.remainingDmKg, b.storedDmKg, b.discardedDmKg, b.movedDmKg ?? 0, b.inventoryDiffDmKg, b.dmUnknown], [0, 0, 0, 0, 0, true]);
+  assert.deepEqual(s.inventoryLog.map((x) => x.diffDmKg), [0]);
+});
+
+test('Charge ohne TS: Preis wird nicht zwischen FM und TM umgerechnet, Kosten nur mit passender Menge', () => {
+  const b = unknownStock([]).batches.u;
+  assert.deepEqual(batchPrices(b, undefined), { fm: 50, basis: 'fm' });
+  assert.equal(batchPricePerTDm(b, undefined), undefined);
+  assert.deepEqual(batchPrices({ dmUnknown: true, refDmFraction: 1, pricePerTDm: 200 }, undefined), { dm: 200, basis: 'dm' });
+  const cost = (/** @type {any} */ price, /** @type {any} */ feed) => feedCosts([stored('u', 1, 'alt', 'fs1', 1000, price), feed], { from: '2026-11-01', to: '2026-11-09', feeds: noDmFeeds, storages, asOf: day(9) });
+  close(cost({ pricePerT: 50 }, fedWithDm(2, 100, 0.3)).totalEur, 5);
+  close(cost({ pricePerTDm: 200 }, fedWithDm(2, 100, 0.3)).totalEur, 6);
+  // TM der Fütterung auch unbekannt: ohne Preis statt mit 100 % TS gerechnet
+  const open = cost({ pricePerTDm: 200 }, feeding(2, { alt: 100 }));
+  assert.equal(open.totalEur, 0);
+  assert.ok(open.unpriced.alt);
 });

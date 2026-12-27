@@ -85,7 +85,9 @@ export function feedCosts(events, { from, to, groupId, feeds, storages, asOf, sp
     const spreadThis = !!periods && c.kind !== 'supplement' && c.kind !== 'discard' && c.kind !== 'consumption';
     if (d > to || (d < from && !spreadThis)) continue;
     const b = c.batchId ? stock.batches[c.batchId] : undefined;
-    const priced = b && Number.isFinite(batchPricePerTFm(b, feeds[b.feedId])) ? b : latest[c.feedId];
+    // Ohne TS der Charge reicht ein Preis je t TM, wenn die TM der Fütterung bekannt ist
+    const own = b && (Number.isFinite(batchPricePerTFm(b, feeds[b.feedId])) || (c.dmKg !== undefined && Number.isFinite(batchPricePerTDm(b, feeds[b.feedId]))));
+    const priced = own ? b : latest[c.feedId];
     const estimated = !!priced && priced !== b;
     const perTDm = priced && c.dmKg !== undefined ? batchPricePerTDm(priced, feeds[priced.feedId]) : undefined;
     const eur = !priced ? 0 : perTDm !== undefined ? (/** @type {number} */ (c.dmKg) * perTDm) / 1000

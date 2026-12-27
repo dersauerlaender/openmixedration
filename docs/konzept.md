@@ -775,6 +775,7 @@ der zu ihrem Zeitpunkt galt: Einlagerung mit dem TS der Charge, sonst des Futter
 Umlagerung und Inventur mit dem TS zu ihrem Zeitpunkt (Inventur und Umlagerung auch direkt in TM, Ballen-Inventur mit
 dem Bezugs-TS). Eine TS-Messung oder -Schätzung ändert nie die TM im Bestand, sie gilt nur für Entnahmen ab ihrem
 „gültig ab“; den Bestand korrigieren Inventur bzw. Silomessung. FM des Bestands ist Anzeige: TM ÷ aktueller TS.
+Ist kein TS-Gehalt bekannt (z. B. fehlen die Stammdaten auf dem Gerät), zählt für die Charge nur die FM; TM und TS sind unbekannt, die Reichweite rechnet in FM. Die TM der Fütterung bleibt erhalten (Stand 27.12.2026).
 
 **TS-Messung:** per Heißluftfritteuse oder Mikrowelle aus Nass- und Trockengewicht, mit Erinnerung je Futtermittel.
 Jede Fütterung speichert den damals gültigen TS-Wert; eine neue Messung kann nachvollziehbar rückwirkend gelten.
