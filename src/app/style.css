@@ -51,7 +51,7 @@ body {
   color: var(--accent-ink);
 }
 .topbar h1 { font-size: 19px; margin: 0; }
-.topbar-actions { margin-left: auto; }
+.topbar-actions { display: flex; align-items: center; margin-left: auto; }
 .topbar-btn + .topbar-btn { margin-left: 6px; }
 .topbar-btn { min-height: 36px; padding: 4px 8px; background: transparent; color: var(--accent-ink); border: 1px solid currentColor; font-size: 15px; }
 .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; opacity: 0.85; }
@@ -387,6 +387,7 @@ button.link.small { font-size: 14px; }
 .topbar h1 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-icon { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; color: var(--accent-ink); font-size: 24px; line-height: 1; }
 .topbar-icon:active { background: rgba(255, 255, 255, 0.18); }
+.topbar-icon svg { display: block; margin: auto; }
 h1 .topbar-icon { font-size: 32px; margin-left: -8px; }
 .navbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--line); }
 .navbar[hidden] { display: none; }

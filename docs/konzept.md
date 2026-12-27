@@ -245,7 +245,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g, Rohfett bis 45 g ohne geschütztes Fett (Gruber Tabelle 2026). RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
-**Ration als PDF** (Stand 27.12.2026), z. B. für die Fütterungsberatung, aus der geöffneten Ration (nicht bei „Ballen frei“). Entsteht auf dem Gerät und geht ans Teilen-Menü, am PC als Download:
+**Ration als PDF** (Stand 27.12.2026), z. B. für die Fütterungsberatung, aus der geöffneten Ration über das Teilen-Symbol oben rechts (nicht bei „Ballen frei“). Entsteht auf dem Gerät und geht ans Teilen-Menü, am PC als Download:
 
 - Inhalt: Gruppe, Tierzahl, „Gültig ab“, Mengen je Tier und Tag in FM und TM ohne Restfutter-Zuschlag, Zufütterung, Weide, Nährstoffe mit Richtwerten, Spurenelemente, geschätzte und zuletzt gemolkene
   Milch, Annahmen. Dieselben Zahlen wie in der Bewertung, also auch mit den Ist-Werten der Zufütterung.

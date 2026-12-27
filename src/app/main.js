@@ -104,7 +104,7 @@ import { applyOpenPlan, openPlan, planInfo, setPlan } from './plan-actions.js';
 import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit } from './limits-actions.js';
 import { PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
-import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS } from './ration-view.js';
+import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS, rationTopbarActions } from './ration-view.js';
 import { rationRowTexts, renderRationFigures, renderRationTabs } from './ration-tabs.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
@@ -2008,13 +2008,13 @@ function render() {
   syncContext();
   syncUseNotice(loading);
 
-  // Obere Leiste: Zurück auf Unterseiten, Abbrechen während der Beladung, sonst Einstellungen
+  // Obere Leiste: Zurück auf Unterseiten (in der Ration auch Teilen), Abbrechen während der Beladung, sonst Einstellungen
   const tabInfo = TABS.find((t) => t.key === state.tab);
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(viewTitle())}</span>`
     : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(wide ? wideLabel(wideKey(state)) : tabInfo?.title ?? '')}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
- topbarActions.innerHTML = sub ? '' : loading
+ topbarActions.innerHTML = sub ? rationTopbarActions(state.view) : loading
     ? `${activeEntities(state.master.storage).length ? '<button class="topbar-btn" data-action="new-discard" aria-label="Verwurf erfassen">Verwurf</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
     : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
 

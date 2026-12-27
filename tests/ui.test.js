@@ -318,8 +318,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=ration-tab][data-value=base]');
     // PDF: geht als Datei ans Teilen-Menü, ohne Kosten außer auf Wunsch
     await page.evaluate("navigator.canShare = () => true; navigator.share = async ({ files }) => { window.sharedPdf = { name: files[0].name, type: files[0].type, text: await files[0].text() }; }");
-    const pdf = "document.querySelector('[data-action=ration-pdf]')";
-    await page.click('[data-action=ration-pdf]');
+    const pdf = "document.querySelector('.topbar [data-action=ration-pdf]')";
+    await page.click('.topbar [data-action=ration-pdf]');
     await page.waitFor("/Futterkosten/.test(document.querySelector('.dialog')?.innerText ?? '')", 'Frage nach den Kosten');
     // Daneben tippen bricht ab, ohne etwas zu teilen
     await page.evaluate("document.querySelector('.dialog-scrim').click()");

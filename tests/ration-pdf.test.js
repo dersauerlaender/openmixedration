@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createPdf, encodeText, textWidth, wrapText } from '../src/app/pdf-write.js';
 import { pdfText, readPdfItems } from '../src/app/pdf.js';
 import { rationPdf, sourceText } from '../src/app/ration-pdf.js';
-import { rationPageActions } from '../src/app/ration-view.js';
+import { rationTopbarActions } from '../src/app/ration-view.js';
 import { effectiveNutrients, rationNutrition, rationOverview } from '../src/core/index.js';
 import { feeds } from './fixtures.js';
 
@@ -83,9 +83,13 @@ test('Entwurf und Demo stehen im PDF, ohne Nährstoffe gibt es keine Schätzung,
   assert.match(dry, /Richtwert/);
 });
 
-test('Knöpfe: nicht bei „Ballen frei“', () => {
-  assert.match(rationPageActions({}), /data-action="ration-pdf"/);
-  assert.doesNotMatch(rationPageActions({ mode: 'bales' }), /ration-pdf/);
+test('Teilen in der Kopfzeile: nur in einer gespeicherten Ration, nicht bei „Ballen frei“ und voller Weide', () => {
+  const view = { kind: 'ration', id: 'r', draft: {} };
+  assert.match(rationTopbarActions(view), /data-action="ration-pdf" aria-label="Als PDF teilen"/);
+  assert.equal(rationTopbarActions({ ...view, draft: { mode: 'bales' } }), '');
+  assert.equal(rationTopbarActions({ ...view, fullPasture: true }), '');
+  assert.equal(rationTopbarActions({ ...view, id: undefined }), '');
+  assert.equal(rationTopbarActions({ kind: 'feed', id: 'f', draft: {} }), '');
 });
 
 test('Inhaltsstoffe je Futtermittel mit Quelle: Bericht, Lücken aus Tabelle oder Zusammensetzung, ohne Werte', async () => {

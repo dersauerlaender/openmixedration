@@ -338,12 +338,21 @@ ${wide ? '' : targets}${wide || info.nutritionHtml === undefined ? '' : `<div id
     </section>`;
 }
 
-/** Kopieren und PDF sichtbar, Archivieren (rot, mit Rückfrage) unter „Weitere Aktionen“ @param {any} draft */
+/** Kopieren sichtbar, Archivieren (rot, mit Rückfrage) unter „Weitere Aktionen“ @param {any} draft */
 export function rationPageActions(draft) {
   return pageActions({
-    main: [{ label: 'Als neue Ration kopieren', action: 'copy-ration' }, ...(draft.mode === 'bales' ? [] : [{ label: 'Als PDF teilen', action: 'ration-pdf' }])],
+    main: [{ label: 'Als neue Ration kopieren', action: 'copy-ration' }],
     more: [draft.archived ? { label: 'Wiederherstellen', action: 'archive-ration', data: { value: 0 } } : { label: 'Archivieren', action: 'archive-ration', data: { value: 1 }, danger: true }],
   });
+}
+
+/** Teilen-Symbol: drei verbundene Punkte */
+const SHARE_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8.2 10.7l7.6-4.4M8.2 13.3l7.6 4.4"/><g fill="currentColor" stroke="none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/></g></svg>';
+
+/** Kopfzeile der geöffneten Ration: als PDF teilen; nicht bei neuer Ration, „Ballen frei“ und voller Weide @param {any} view */
+export function rationTopbarActions(view) {
+  if (view?.kind !== 'ration' || !view.id || view.fullPasture || view.draft.virtual || view.draft.mode === 'bales') return '';
+  return `<button class="topbar-icon" data-action="ration-pdf" aria-label="Als PDF teilen" title="Als PDF teilen">${SHARE_ICON}</button>`;
 }
 
 /** Seltenes der Ration: Mitfüttern und Chargen ausschließen; offen, wenn dort schon etwas steht @param {any} draft @param {string} inner */
