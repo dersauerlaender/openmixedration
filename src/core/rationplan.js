@@ -209,7 +209,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     const value = (/** @type {string} */ key) => (/** @type {NutritionPart} */ p) => /** @type {any} */ (p.nutrients?.values)?.[key];
     const starch = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.starch === undefined || n.sugar === undefined ? undefined : n.starch + n.sugar - (n.resistantStarch ?? 0); };
     const fibre = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.andfom === undefined ? undefined : n.passageRate !== undefined && n.passageRate < 3.2 ? n.andfom : 0; };
-    if (v.forage !== undefined) guide('forage', 'low', (p) => forageShareOf(p.nutrients?.values), v.forage, g.forageMin);
+    if (v.forage !== undefined) guide('forage', 'low', (p) => forageShareOf(p.nutrients), v.forage, g.forageMin);
     guide('fibre', 'low', fibre, v.fibreFeedNdf, lowFibre ? g.fibreMinLowStarch : g.fibreMin);
     guide('starch', 'high', starch, v.rumenStarchSugar, lowFibre ? g.starchSugarLow : g.starchSugarMax);
     guide('sugar', 'high', value('sugar'), v.sugar, g.sugarMax);

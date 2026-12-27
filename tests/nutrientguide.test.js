@@ -104,3 +104,12 @@ test('Grobfutteranteil: Saftfutter und Kraftfutter zählen nicht, Weide schon; o
   assert.ok(!keys(open).includes('forage:low'));
   assert.ok(!keys(run({ forageMin: 0 }, 5, 16)).includes('forage:low') && keys(run({}, 5, 16)).includes('forage:low'));
 });
+
+test('Grobfutteranteil: Mischfutter aus der Zusammensetzung hat keine Passagerate und zählt als Kraftfutter', () => {
+  const entry = { id: 'k', name: 'Kraft', dmFraction: 0.88, values: V.kraft };
+  const mixed = effectiveNutrients(undefined, [{ id: 'x', analysis: /** @type {any} */ ({ feedId: 'af', source: 'label', date: '2026-12-01', values: {}, components: [{ percent: 100, name: 'Kraft', entry }] }) }]);
+  assert.equal(mixed?.values.passageRate, undefined);
+  const r = /** @type {any} */ (rationNutrition([{ key: 'gras', name: 'gras', dmKg: 9, nutrients: eff(V.gras) }, { key: 'af', name: 'af', dmKg: 11, nutrients: mixed }], { cow: cow(), lactating: true }));
+  assert.ok(Math.abs(r.perKg.forage - 45) < 1e-9);
+  assert.ok(keys(r).includes('forage:low'));
+});

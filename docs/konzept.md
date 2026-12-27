@@ -243,7 +243,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Zum Vergleich steht die gemolkene Milch je Kuh dabei (Mittel der letzten bis zu 7 Tage mit Eintrag, höchstens 14 Tage alt): aus der Roboter-Tabelle alles Gemolkene samt separierter
   Milch, geteilt durch die gemolkenen Kühe. Ohne Roboterwerte oder bei mehreren laktierenden Gruppen steht dort die Ablieferung, so benannt.
 - **Grobfutteranteil** (Stand 27.12.2026): mindestens 50 % der TM mit Zufütterung und Weide (Vorgabe des Nutzers; DLG-Information 1/2025, Kap. 8.1: 55 bis 65 %, mindestens 50 % bei sehr hoher Leistung und viel faserreichen Co-Produkten).
-  Grobfutter ist Futter mit einer Passagerate unter 2,75, auch Weide. Saftfutter (Pressschnitzel, Biertreber) zählt nicht. Fehlt die Passagerate bei mehr als 5 % der TM, bleibt der Anteil offen. Gilt für Bewertung, Vergleich, PDF und alle Vorschläge.
+  Grobfutter ist Futter mit einer Passagerate unter 2,75, auch Weide. Saftfutter (Pressschnitzel, Biertreber) zählt nicht. Mischfutter aus der Zusammensetzung zählt als Kraftfutter. Fehlt die Passagerate sonst bei mehr als 5 % der TM, bleibt der Anteil offen. Gilt für Bewertung, Vergleich, PDF und alle Vorschläge.
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g, Rohfett bis 45 g ohne geschütztes Fett (Gruber Tabelle 2026). RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
@@ -288,7 +288,18 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - **Reichweite** (auch beim Vorschlag): „reicht bis“ mit beiden Rationen für jedes Futtermittel mit Lagerführung, dessen Verbrauch sich um mehr als 0,5 % unterscheidet, als würden die Mengen ab sofort gelten. Ausgangspunkt ist der
   Verbrauch der Reichweitenübersicht. Geändert wird nur der Teil der Gruppen dieser Ration: Weicht der ganze Verbrauch höchstens 20 % vom Plan ab, anteilig, sonst höchstens die geplante Menge. Austauschbare Futtermittel zählen zusammen,
   im Rationsübergang gilt die Menge danach. Sind Mengen unvollständig, steht keine Reichweite dabei.
-- Statt einer Gesamtnote für Gesundheit wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
+- Neben dem Gesundheitsindex (unten) wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
+
+**Gesundheitsindex** (Stand 27.12.2026, `src/core/healthindex.js`, Wunsch des Nutzers), nur für laktierende Hauptgruppen, in Bewertung, Vergleich, bei allen Vorschlägen und im PDF. Er wirkt noch nicht auf die Vorschläge:
+
+- 0 bis 100 Punkte. Je Wert 70 Punkte genau am Richtwert, 100 mit Abstand, 0 deutlich daneben, dazwischen geradlinig. Es gelten die Richtwerte aus den Einstellungen.
+- Pansen und Struktur (Gewicht 40 %): Strukturindex der LfL (100 / 70 / 0 Punkte bei 65 / 50 / 35), Faser mit abbaubarer Stärke und Zucker (beide Fälle, der bessere zählt), Zucker. Grobfutter (15 %): 10 Prozentpunkte über, am, 20 unter dem
+  Richtwert. Stickstoff (20 %): RMD von der halben Untergrenze bis 0 / an den Grenzen / 1,4-mal so viel über der Obergrenze oder 2,2-fache Untergrenze. Mengenelemente (15 %) und Rohfett (10 %). Faser, Stärke, Zucker, Fett, Mengenelemente: 10 % besser / am Richtwert / 20 % daneben.
+- Strukturindex = Faser ÷ (Faser + umgeformte Kohlenhydrate) × 100, Faser = aNDFom nur aus Grobfutter, umgeformt = (abbaubare Stärke und Zucker − 2,8) ÷ 0,36, mindestens 0, alles in kg je Tier und Tag. Unter 50 wird ein Pansen-pH unter 6,15 erwartet
+  (LfL, Gruber Tabelle). Er ist ein Risikohinweis, keine Vorhersage.
+- Im Bereich zählt der schlechteste Wert. Index = ½ schlechtester Bereich + ½ gewichtetes Mittel; Mengenelemente zählen nur im Mittel, Spurenelemente gar nicht.
+- Was fehlt, zählt nicht mit, und der Index heißt „unvollständig“. Ohne Pansen und Struktur gibt es keinen. Verglichen wird nur, wenn auf beiden Seiten dasselbe bewertet ist. Ein Richtwert von 0 schaltet den Grobfutter-Bereich bzw. das Mengenelement aus.
+- Gewichte und Abstände sind Annahmen der App. Der Index beschreibt die gerechnete Ration, nicht die Kühe; das steht immer dabei.
 
 **Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung
 bzw. Auswertung ohne Gewähr und raten zur Prüfung durch eine Fachperson. Er steht immer sichtbar über dem Knopf zum Übernehmen, im PDF oben auf der ersten Seite. Neue Empfehlungen bekommen ihn auch.

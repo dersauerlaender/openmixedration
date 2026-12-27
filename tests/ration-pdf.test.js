@@ -111,3 +111,8 @@ test('Viele Futtermittel: mehrere Tabellen, keines fehlt', async () => {
   for (let i = 0; i < 7; i++) assert.equal(text.match(new RegExp(`Futter${i}`, 'g'))?.length, 2);
   assert.doesNotMatch(text, /Ohne Zeichen/);
 });
+
+test('Gesundheitsindex steht im PDF der Laktierenden mit Bereichen und Hinweis', async () => {
+  const text = await read(rationPdf(data()));
+  assert.match(text, /Gesundheitsindex der Ration[\s\S]*Pansen und Struktur[\s\S]*Grobfutter[\s\S]*nicht den Zustand der Kühe/);
+});

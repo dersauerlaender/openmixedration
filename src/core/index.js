@@ -61,6 +61,7 @@ export * from './rationrange.js';
 export * from './appointment.js';
 export * from './silagerisk.js';
 export * from './intakerisk.js';
+export * from './healthindex.js';
 export * from './rationcompare.js';
 export * from './dryguide.js';
 export * from './amountlimits.js';

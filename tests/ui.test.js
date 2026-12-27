@@ -1865,6 +1865,8 @@ test('Klicktest: Vorschlag für die Mengen mit anderer Futteraufnahme, Ausblick 
   await page.click('[data-view=rations]');
   await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
   await press('[data-action=ration-tab][data-value=rating]');
+  await page.evaluate("document.querySelector('[data-more=rating-health]').open = true");
+  assert.match(await page.text('[data-more=rating-health]'), /\d+ von 100[\s\S]*Pansen und Struktur[\s\S]*Richtwert/);
   await page.evaluate("document.querySelector('[data-more=intake-risk]').open = true");
   assert.match(await page.text('[data-more=intake-risk]'), /2 kg TM weniger[\s\S]*wie geplant[\s\S]*2 kg TM mehr/);
   await page.evaluate("document.querySelector('[data-more=rating-plan]').open = true");
@@ -1877,6 +1879,7 @@ test('Klicktest: Vorschlag für die Mengen mit anderer Futteraufnahme, Ausblick 
   await page.waitFor("/Gerechnet mit|die Mischung bleibt gleich/.test(document.body.innerText)", 'mit mehr Futteraufnahme');
   assert.equal(await page.evaluate("document.querySelector('[data-plan-intake]').value"), '1');
   assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  assert.match(await page.text('.nutrition-tiles'), /Gesundheitsindex/i);
   // Ein anderes Ziel behält die Futteraufnahme
   await press('[data-action=plan-goal][data-value=healthy]');
   await page.waitFor("/Gesünder/.test(document.querySelector('.plan-goals .on')?.innerText ?? '')", 'anderes Ziel');

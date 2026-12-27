@@ -142,7 +142,7 @@ const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantSt
 /**
  * Nährstoffe der Ration je kg TM und geschätzte Milch.
  * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
- * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[], uncorrected:Uncorrected[],
+ * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number, forageNdf?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[], uncorrected:Uncorrected[],
  *   guide?:import('./nutrientguide.js').NutrientGuide, missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
  */
 export function rationNutrition(parts, { cow, lactating }) {
@@ -158,7 +158,7 @@ export function rationNutrition(parts, { cow, lactating }) {
     for (const r of rows) { const x = of(r); if (x !== undefined) { known += r.dmKg; sum += r.dmKg * x; } }
     return known >= dmKg * (1 - MAX_UNKNOWN_SHARE) ? sum / known : undefined;
   };
-  /** @type {FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number}} */
+  /** @type {FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number, forageNdf?:number}} */
   const perKg = {};
   const put = (/** @type {keyof typeof perKg} */ key, /** @type {number|undefined} */ x) => { if (x !== undefined) perKg[key] = x; };
   put('me', mean((r) => r.at.me));
@@ -166,7 +166,8 @@ export function rationNutrition(parts, { cow, lactating }) {
   put('rmd', mean((r) => r.at.rmd));
   for (const key of SUMMED) put(key, mean((r) => (r.v[key] === undefined && key === 'nel' && (r.v.ash ?? 0) >= 999 ? 0 : r.v[key])));
   put('fibreFeedNdf', mean((r) => (r.v.andfom === undefined ? undefined : isFibreFeed(r.v) ? r.v.andfom : 0)));
-  put('forage', mean((r) => forageShareOf(r.v)));
+  put('forage', mean((r) => forageShareOf(r.nutrients)));
+  put('forageNdf', mean((r) => { const share = forageShareOf(r.nutrients); return r.v.andfom === undefined || share === undefined ? undefined : (r.v.andfom * share) / 100; }));
   if (perKg.starch !== undefined && perKg.sugar !== undefined) perKg.rumenStarchSugar = perKg.starch + perKg.sugar - (perKg.resistantStarch ?? 0);
   const microbial = mean((r) => r.at.microbial);
   const unknown = rows.filter((r) => r.at.me === undefined || r.at.sidP === undefined).map(({ key, name, dmKg: kg }) => ({ key, name, dmKg: kg }));
@@ -194,8 +195,8 @@ export function rationNutrition(parts, { cow, lactating }) {
 const isFibreFeed = (v) => v.passageRate !== undefined && v.passageRate < 3.2;
 /** Grobfutter allein, ohne Saftfutter @param {FeedValues} v */
 export const isForage = (v) => v.passageRate !== undefined && v.passageRate < 2.75;
-/** Beitrag eines Futters zum Grobfutteranteil in %, ohne Passagerate unbekannt @param {FeedValues|undefined} v */
-export const forageShareOf = (v) => (v?.passageRate === undefined ? undefined : isForage(v) ? 100 : 0);
+/** Beitrag eines Futters zum Grobfutteranteil in %, ohne Passagerate unbekannt. Mischfutter aus der Zusammensetzung hat keine eigene und zählt als Kraftfutter, wie bei der Faserregel. @param {Effective|undefined} n */
+export const forageShareOf = (n) => (n?.values.passageRate === undefined ? (n?.mix?.values ? 0 : undefined) : isForage(n.values) ? 100 : 0);
 
 /**
  * Richtwerte für laktierende Kühe je kg TM (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g abbaubarer Stärke und Zucker,

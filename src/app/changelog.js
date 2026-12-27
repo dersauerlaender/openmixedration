@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.178.0', date: '2026-12-27', items: [
+    'Neu für Milchkühe: der Gesundheitsindex der Ration, 0 bis 100 Punkte, unter Ration → Bewertung. Er fasst Pansen und Struktur, Grobfutter, Stickstoff im Pansen, Mengenelemente und Fett zusammen und nennt in jedem Bereich den Wert, der ihn drückt. 70 Punkte heißt: genau am Richtwert.',
+    'Der Index steht auch beim Vergleich zweier Rationen, bei allen Vorschlägen neben Milch, Kosten und IOFC und im Rations-PDF. Auf die Vorschläge selbst wirkt er noch nicht.',
+    'Behoben: Lag in der Ration ein Mischfutter mit eingetragener Zusammensetzung, konnte die App den Grobfutteranteil oft nicht berechnen und hat ihn deshalb auch nicht geprüft. Jetzt zählt es als Kraftfutter.',
+  ] },
   { version: '0.177.0', date: '2026-12-27', items: [
     'Neuer Richtwert für Milchkühe: Mindestens 50 % der Trockenmasse sollen aus Grobfutter kommen. Pressschnitzel und anderes Saftfutter zählen nicht dazu. Die Bewertung der Ration zeigt den Anteil und meldet, wenn er zu niedrig ist.',
     'Alle Vorschläge (Mengen, Mischfutter, Futter ersetzen oder prüfen) halten den Grobfutteranteil ein. Futter, das ihn unter 50 % drückt, steht beim Ersetzen unter „Passt nicht“. Ändern kannst du den Wert unter Einstellungen → Nährstoff-Richtwerte.',

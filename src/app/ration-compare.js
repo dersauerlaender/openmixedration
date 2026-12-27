@@ -3,6 +3,7 @@
 import { uncorrectedHtml } from './intake-milk-view.js';
 import { moreFields } from './form.js';
 import { formatDate } from './format.js';
+import { renderHealthChange, shownPoints } from './health-view.js';
 import { esc } from './home.js';
 import { goalText } from './stock-goals-view.js';
 import { HINT_NAMES } from './ration-nutrition.js';
@@ -64,6 +65,12 @@ export function renderCompareBody({ now, before, diff }, info) {
     const tone = d === undefined || !good || Math.abs(d) < 0.5 * 10 ** -digits ? '' : (d > 0) === (good === 'up') ? ' compare-good' : ' compare-bad';
     return `<div class="tile"><span class="label">${label}</span><strong class="${tone.trim()}">${d === undefined ? '–' : signed(d, digits, unit)}</strong><span class="muted small">${value === null || value === undefined ? 'nicht bekannt' : `${is} ${bound}${n(value, digits)}\u00a0${unit}`}</span></div>`;
   };
+  // Angezeigt werden ganze Punkte; der Unterschied passt zu den Zahlen beider Seiten
+  const healthTile = () => {
+    const x = now.health?.score, y = before.health?.score;
+    const d = diff.health === undefined || typeof x !== 'number' || typeof y !== 'number' ? undefined : shownPoints(x) - shownPoints(y);
+    return tile('Gesundheitsindex', d, typeof x === 'number' ? shownPoints(x) : undefined, 'Punkte', 0, 'up');
+  };
   const f = info.milkFactor;
   const unpriced = [...new Set([...Object.values(now.unpriced), ...Object.values(before.unpriced)].map((x) => x.name))];
   const times = (/** @type {number|undefined} */ x) => (x === undefined ? undefined : x * f);
@@ -73,7 +80,8 @@ export function renderCompareBody({ now, before, diff }, info) {
       ${tile('Futterkosten je Tier', diff.eur, now.eur, '€', 2, 'down', open ? 'ab ' : '')}
       ${info.lactating ? tile('IOFC je Tier', diff.iofcEur, now.iofcEur, '€', 2, 'up', open ? 'bis ' : '') : ''}
       ${tile('Futter je Tier', diff.dmKg, now.dmKg, 'kg TM', 1)}
-    </div>`;
+      ${info.lactating && now.health ? healthTile() : ''}
+    </div>${info.lactating && now.health && before.health ? renderHealthChange(now.health, before.health) : ''}`;
   const guide = `${diff.worse.length ? `<p class="message small"><strong>Neu außerhalb der Richtwerte:</strong> ${diff.worse.map(hintText).join(', ')}</p>` : ''}${diff.better.length ? `<p class="small"><strong>${info.words ? 'Dann' : 'Jetzt'} im Richtwert:</strong> ${was} ${diff.better.map(hintText).join(', ')}</p>` : ''}`;
   const change = (/** @type {number} */ d, /** @type {number} */ digits) => (Math.abs(d) < 0.5 * 10 ** -digits ? '–' : `${d > 0 ? '+' : '−'}${n(Math.abs(d), digits)}`);
   const feeds = `<table class="summary compact"><thead><tr><th>kg TM je Tier</th><th class="num">${was}</th><th class="num">${is}</th><th class="num">±</th></tr></thead><tbody>

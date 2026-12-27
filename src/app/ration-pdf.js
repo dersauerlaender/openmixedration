@@ -1,8 +1,9 @@
 // Ration als PDF, zum Beispiel für die Fütterungsberatung. Nur Darstellung: Alle Werte kommen fertig gerechnet herein.
 
 import { PDF_DISCLAIMER } from './disclaimer.js';
-import { perMilkedCow } from '../core/index.js';
+import { healthIndex, perMilkedCow, POINTS_AT_LIMIT } from '../core/index.js';
 import { formatDate, formatEuro, formatPercent } from './format.js';
+import { AREA_NAMES, areaReason, HEALTH_NOTE, shownPoints } from './health-view.js';
 import { herdNote, uncorrectedNote } from './intake-milk-view.js';
 import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
@@ -137,6 +138,16 @@ export function rationPdf(d) {
   }
 
   if (r && info.equalShares?.length) doc.text(equalShareNote(info.equalShares), { size: 9, gap: 1 });
+
+  // ---------- Gesundheitsindex ----------
+  const health = info.lactating && r ? healthIndex(r) : null;
+  if (health && health.areas.some((x) => x.points !== null)) {
+    doc.heading('Gesundheitsindex der Ration');
+    doc.table([{ width: 34 }, { width: 14, right: true }, { width: 52 }], ['Bereich', 'Punkte', 'Entscheidender Wert'], [
+      ...health.areas.map((x) => ({ cells: [AREA_NAMES[x.key], x.points === null ? '–' : { text: String(shownPoints(x.points)), warn: x.points < POINTS_AT_LIMIT }, areaReason(x)] })),
+      { cells: ['Gesundheitsindex', health.score === null ? '–' : String(shownPoints(health.score)), health.complete ? 'von 100' : 'von 100, unvollständig, weil Werte fehlen'], total: true }]);
+    doc.text(`70 Punkte heißt: genau am Richtwert. ${HEALTH_NOTE}`, { size: 9, gap: 1 });
+  }
 
   // ---------- Nährstoffe ----------
   doc.heading('Nährstoffe je kg TM');
