@@ -1225,7 +1225,8 @@ wird, später unter eigener Domain.
 - **Darstellung:** hell, dunkel oder wie das System, je Gerät. Die App ist nicht zoombar (Bedienung mit
   Handschuhen und groben Fingern im Stall); Eingabefelder haben mindestens 16 px, damit iOS nicht hineinzoomt.
 - **Datensicherung:** vollständige Sicherung als Datei ist Pflicht; die App zeigt das Alter der letzten Sicherung
-  und erinnert daran. Die Sicherung ist auch der Weg für den Umzug auf
+  und erinnert daran. Einlesen geht ganz oder gar nicht: Lassen sich Stammdaten oder Lager mit den neuen Einträgen nicht
+  berechnen, wird nichts übernommen (Stand 27.12.2026). Die Sicherung ist auch der Weg für den Umzug auf
   eine neue Adresse, weil die Daten an der Adresse der App hängen.
 
 **Abgleich per Datei** (Stand 28.11.2026): Die Sync-Datei ist die vollständige Sicherung (alle Ereignisse,

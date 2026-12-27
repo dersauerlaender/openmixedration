@@ -12,6 +12,7 @@ import {
   feedingHistory,
   EVENT_TYPES,
   createBackup,
+  assertUsable,
   parseBackup,
   mergeEvents,
   backupStatus,
@@ -140,4 +141,18 @@ test('Erinnerung an die Sicherung nach 7 Tagen oder wenn noch nie gesichert', ()
   assert.deepEqual(backupStatus({ now: '2026-11-28T10:00:00Z', eventCount: 3 }), { days: null, remind: true });
   assert.deepEqual(backupStatus({ lastBackupAt: '2026-11-25T10:00:00Z', now: '2026-11-28T10:00:00Z', eventCount: 3 }), { days: 3, remind: false });
   assert.deepEqual(backupStatus({ lastBackupAt: '2026-11-21T09:00:00Z', now: '2026-11-28T10:00:00Z', eventCount: 3 }), { days: 7, remind: true });
+});
+
+test('Sicherung: Einträge mit beschädigtem Inhalt werden vor dem Speichern abgelehnt', () => {
+  const at = '2026-10-09T06:00:00Z';
+  const ev = (/** @type {string} */ id, /** @type {any} */ type, /** @type {any} */ payload) => makeEvent({ id, type, deviceId: 'dev-1', occurredAt: at, recordedAt: at, payload });
+  const feed = ev('f', EVENT_TYPES.masterDataChanged, { entity: 'feed', entityId: 'gras', changes: [{ field: 'name', to: 'Gras' }, { field: 'dmFraction', to: 0.3 }] });
+  const good = ev('b', EVENT_TYPES.batchStored, { feedId: 'gras', storageId: 's', fmKg: 1000 });
+  const check = (/** @type {any[]} */ added) => assertUsable([feed, ...added], added, '2026-10-10T06:00:00Z');
+  check([]);
+  check([good, feedingEvent('id-a', at)]);
+  // Unbekannte Ereignisart aus einer neueren Version stört nicht
+  check([{ ...good, id: 'n', type: 'future.thing', payload: { x: 1 } }]);
+  for (const bad of [ev('x', EVENT_TYPES.masterDataChanged, {  entity: 'feed', entityId: 'gras' }), ev('x', EVENT_TYPES.batchStored, { feedId: 'gras', storageId: 's' }), ev('x', EVENT_TYPES.batchStored, { feedId: 'gras', storageId: 's', fmKg: 'viel' }),
+    ev('x', EVENT_TYPES.feedingCompleted, { steps: 5 })]) assert.throws(() => check([good, bad]), /beschädigt.*nichts übernommen/);
 });

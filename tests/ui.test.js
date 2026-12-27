@@ -91,9 +91,17 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     /** Großes Ziel des aktuellen Schritts als Zahl („2.575 kg“ → 2575) */
     const goal = async () => Number((await page.text('.goal:not(.shortfall) .goal-value')).replace(/[^\d,]/g, '').replace(',', '.'));
 
+    // Beschädigte Sicherung: gemeldet, und nichts davon bleibt gespeichert
+    const backup = fixtureBackup(), damaged = `${file}.kaputt.json`;
+    const stock = backup.events.find((/** @type {any} */ e) => e.type === 'batch.stored');
+    writeFileSync(damaged, JSON.stringify({ ...backup, events: [...backup.events, { ...stock, id: 'kaputt', payload: { ...stock?.payload, fmKg: undefined } }] }));
+    await page.setFile('#backup-file', damaged);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('nichts übernommen')", 'Meldung zur beschädigten Sicherung');
+
     // Sicherung einlesen
     await page.setFile('#backup-file', file);
     await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    assert.match(await page.text('.message'), new RegExp(`${backup.events.length} neu.* 0 schon vorhanden`));
     // Startseite: Schnellzugriff je Gruppe, die Einstellungen der Beladung liegen eine Seite weiter
     assert.ok(await page.has('h2', 'Füttern'));
     await page.click('[data-action=open-setup][data-id=g-kuehe]');

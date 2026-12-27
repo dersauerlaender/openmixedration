@@ -1,7 +1,7 @@
 // Abgleich und Sicherung: Stand senden (Sicherung als Datei teilen), Stand empfangen und zusammenführen,
 // Gerätename und Stammdaten-Konflikte. Zusammengeführt wird im Kern.
 
-import { createBackup, EVENT_TYPES, masterDataConflicts, mergeEvents, parseBackup, summarizeImport } from '../core/index.js';
+import { assertUsable, createBackup, EVENT_TYPES, masterDataConflicts, mergeEvents, parseBackup, summarizeImport } from '../core/index.js';
 import { deviceName } from './sync-view.js';
 import { DATA_MODE } from './settings.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -99,7 +99,9 @@ export async function loadBackup(file) {
     const { events } = parseBackup(await file.text());
     const conflictsBefore = new Set(masterDataConflicts(state.events).map((c) => c.key));
     const result = mergeEvents(state.events, events);
-    for (const e of result.added) await store.addEvent(e);
+    assertUsable(result.events, result.added, now());
+    // Alles oder nichts: Bricht das Speichern ab, bleibt der bisherige Stand
+    if (result.added.length) await store.addEvents(result.added);
     await reloadEvents();
     const s = summarizeImport(result.added);
     const kinds = [
