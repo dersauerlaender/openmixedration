@@ -1,7 +1,7 @@
 // Nährstoffe der Ration und geschätzte Milch, im Rationsformular und in der Eingabehilfe. Nur Darstellung.
 
 import { dryGuide, dryHints, MAX_UNKNOWN_SHARE, mineralNeed, perMilkedCow, rationGuideOf, rationHints } from '../core/index.js';
-import { herdNote } from './intake-milk-view.js';
+import { herdNote, uncorrectedHtml, uncorrectedNote } from './intake-milk-view.js';
 import { moreFields, resultRow } from './form.js';
 import { esc } from './home.js';
 
@@ -35,7 +35,7 @@ export function renderNutritionRows(r, info) {
   const s = nutritionSections(r, info);
   if (!r || !s?.table) return null;
   const m = r.milk && perMilkedCow(r.milk, info.recent?.herd);
-  const milk = m ? `reicht für ${n(m.kg, 1)}\u00a0kg, knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}` : info.lactating ? 'nicht berechenbar, Werte fehlen' : `${n(r.dmKg, 1)}\u00a0kg TM je Tier`;
+  const milk = m ? `reicht für ${n(m.kg, 1)}\u00a0kg, knapp: ${m.limitedBy === 'energy' ? 'Energie' : 'Eiweiß'}${uncorrectedNote(r)?.major ? ', unvollständig gerechnet' : ''}` : info.lactating ? 'nicht berechenbar, Werte fehlen' : `${n(r.dmKg, 1)}\u00a0kg TM je Tier`;
   const hints = [...s.hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`);
   const judged = info.lactating || info.dryPhase;
   const trace = info.limits?.trace ?? [];
@@ -126,7 +126,7 @@ function nutritionSections(r, info) {
   const l = info.limits ? limitsHtml(info.limits, info.lactating) : { over: '', notes: '', table: '' };
   return {
     title, hints, over: l.over, notes: l.notes, alerts: `${l.over}${l.notes}\n    `, limits: l.table,
-    intro: `${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}${drySummary}`,
+    intro: `${tiles}${missing}${uncorrectedHtml(r)}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}${drySummary}`,
     hintLine: hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : '',
     table: `<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}<p class="muted small">${LAB_ADVICE}</p>${info.lactating || dry ? '<button class="secondary" data-action="nutrient-guide-open">Richtwerte ansehen oder ändern</button>' : ''}`,
     help: `<p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Gibt es für die Zufütterung Ist-Werte, zum Beispiel vom Roboter, zählen sie, bis du die Menge in der Ration änderst. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Bei der Weide gelten die Nährstoffe, die heute eingetragen sind.</p>`,

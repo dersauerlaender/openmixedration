@@ -62,6 +62,8 @@ test('Inhalt: Mengen, Milch und Nährstoffe; Kosten nur auf Wunsch', async () =>
 });
 
 test('Entwurf und Demo stehen im PDF, ohne Nährstoffe gibt es keine Schätzung, Trockensteher ohne Milch', async () => {
+  const partial = await read(rationPdf(data({ nutrition: rationNutrition([{ key: 'g', name: 'Gras', dmKg: 20, nutrients: /** @type {any} */ ({ values: { ...values, omd: undefined } }) }], { cow, lactating: true }) })));
+  assert.match(partial.replace(/\s+/g, ' '), /nicht eingerechnet.*Gras \(20,0 kg TM\).*Verdaulichkeit \(OMD\)/);
   const text = await read(rationPdf(data({ changed: true, demo: true, nutrition: rationNutrition([{ key: 'g', name: 'Gras', dmKg: 20 }], { cow, lactating: true }) })));
   for (const x of [/Entwurf mit Änderungen/, /Demo-Daten/, /Nicht berechenbar/, /Ohne Werte für Energie oder Eiweiß: Gras/]) assert.match(text, x);
   const dry = await read(rationPdf(data({ nutrition: rationNutrition([{ key: 'g', name: 'Gras', dmKg: 12, nutrients: /** @type {any} */ ({ values }) }], { cow, lactating: false }), info: { cow, lactating: false, dryPhase: 'single', groupId: 'g', groupName: 'T', bodyMassKnown: true } })));

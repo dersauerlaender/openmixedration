@@ -115,6 +115,16 @@ test('Ohne Nährstoffe für einen großen Teil gibt es keine Schätzung, das Fut
   assert.equal(run(base).milk.nutrition, null);
 });
 
+test('Futter ohne eingerechnete Futteraufnahme wird in der Karte einmal genannt', () => {
+  const list = [3, 4, 5, 6, 7, 8].map((d) => feeding(d, 0));
+  const more = { degA: 40, degB: 45, degC: 10, passageRate: 2.6, siDUdp: 85 };
+  const full = (/** @type {string} */ f) => (values[f] ? eff({ ...values[f], ...more }) : undefined);
+  const { milk } = run([...base, ...list], { nutrientsOf: (f) => (f === 'gras' ? eff({ ...values.gras, ...more, omd: undefined }) : full(f)) });
+  assert.deepEqual(milk.nutrition.uncorrected.map((u) => [u.key, Math.round(u.dmKg), u.missing]), [['gras', 14, ['omd']]]);
+  assert.match(renderIntakeMilk([{ groupId: 'a', name: 'Kühe', result: milk }]), /nicht eingerechnet[^]*Gras/);
+  assert.deepEqual(run([...base, ...list], { nutrientsOf: full }).milk.nutrition.uncorrected, []);
+});
+
 test('Karte: Unterschied, Namen maskiert, ohne Nährstoffe gar nicht', () => {
   const list = [3, 4, 5, 6, 7, 8].map((d) => feeding(d, 0));
   const card = (/** @type {any} */ result) => renderIntakeMilk([{ groupId: 'a', name: 'Kühe', result }]);

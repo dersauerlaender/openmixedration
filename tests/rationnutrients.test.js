@@ -1,8 +1,8 @@
 // Nährstoffe der Ration und Milchschätzung. Rechenbeispiele der DLG als Prüfung der Formeln; Futterwerte erfunden.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cowOf, cowRequirement, degradationOf, effectiveNutrients, EVENT_TYPES, gfe2023Values, intakeLevel, makeEvent, methaneAt, microbialYield, mineralNeed, mixValues, nutritionParts, omdAt, passageRateAt, rationHints, rationNutrition, rationOverview, recentMilkPerCow, validateCow, valuesAtIntake } from '../src/core/index.js';
-import { renderRationNutrition } from '../src/app/ration-nutrition.js';
+import { cowOf, cowRequirement, degradationOf, effectiveNutrients, EVENT_TYPES, gfe2023Values, intakeGaps, intakeLevel, makeEvent, methaneAt, microbialYield, mineralNeed, mixValues, nutritionParts, omdAt, passageRateAt, rationHints, rationNutrition, rationOverview, recentMilkPerCow, validateCow, valuesAtIntake } from '../src/core/index.js';
+import { renderNutritionRows, renderRationNutrition } from '../src/app/ration-nutrition.js';
 import { renderGroupForm } from '../src/app/masterdata-view.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
@@ -95,6 +95,54 @@ test('Futter ohne Werte: kleine Mengen zählen wie das Mittel, größere verhind
   assert.equal(many.milk, undefined);
   assert.equal(many.perKg.me, undefined);
   near(many.perKg.cp, (15 * 150 + 5 * 200) / 20, 1e-9);
+});
+
+test('Futteraufnahme nicht eingerechnet: je Wert erkannt, welche Angabe fehlt', () => {
+  const without = (/** @type {any} */ v, /** @type {string[]} */ ...keys) => Object.fromEntries(Object.entries(v).filter(([k]) => !keys.includes(k)));
+  const gaps = (/** @type {any} */ v, fan = 3.5) => intakeGaps(eff(v), fan);
+  assert.deepEqual(gaps(gras), {});
+  assert.deepEqual(gaps(kraft), {});
+  // GE rechnet die App aus den Rohnährstoffen nach, erst ohne diese bleibt ME unverändert
+  assert.deepEqual(gaps(without(kraft, 'ge')), {});
+  const noGe = without(kraft, 'ge', 'fat');
+  assert.deepEqual(gaps(noGe), { me: ['fat'] });
+  assert.equal(valuesAtIntake(eff(noGe), 3.5).me, /** @type {any} */ (kraft).me);
+  assert.deepEqual(gaps(without(kraft, 'degA')), { sidP: ['degradation'], rmd: ['degradation'] });
+  assert.deepEqual(gaps(without(kraft, 'siDUdp')), { sidP: ['siDUdp'] });
+  assert.deepEqual(gaps(without(kraft, 'omd')), { me: ['omd'], sidP: ['omd'], rmd: ['omd'] });
+  assert.deepEqual(gaps(without(kraft, 'ash')), { me: ['ash'], sidP: ['ash'], rmd: ['ash'] });
+  // Nur der fertige Abbau bei FAN 1: Er sinkt bei hoher Futteraufnahme nicht mit
+  assert.deepEqual(gaps({ ...without(kraft, 'degA', 'degB', 'degC'), edg: 70 }), { sidP: ['degradation'], rmd: ['degradation'] });
+  assert.deepEqual(gaps({ ...without(kraft, 'degA', 'degB', 'degC'), edg: 100 }), {}, 'voll abbaubar, z. B. Futterharnstoff');
+  // Beim Erhaltungsniveau ist nichts umzurechnen; ohne Energie und Eiweiß (Mineralfutter) auch nicht
+  assert.deepEqual(gaps(without(kraft, 'omd'), 1), {});
+  assert.deepEqual(gaps({ ash: 900, me: 0, sidP: 0, rmd: 0 }), {});
+  assert.deepEqual(gaps({ ash: 1000, me: 0 }), {});
+  assert.deepEqual(gaps({ cp: 200 }), {}, 'unbekannte Werte nennt die Ration schon als „ohne Werte“');
+});
+
+test('Futteraufnahme nicht eingerechnet: Mischfutter zählt nach seinen Bestandteilen', () => {
+  const fixed = { ...kraft, degA: undefined, edg: 70 };
+  const mix = (/** @type {number} */ percent) => /** @type {any} */ (effectiveNutrients(undefined, [{ id: '1', analysis: { feedId: 'f', source: 'label', date: '2026-12-01', dmFraction: 0.88, values: { cp: 200 },
+    components: [{ percent: 100 - percent, name: 'k', entry: { id: 'k', name: 'k', values: kraft } }, { percent, name: 'x', entry: { id: 'x', name: 'x', values: fixed } }] } }]));
+  assert.deepEqual(intakeGaps(mix(5), 3.5), {});
+  assert.deepEqual(intakeGaps(mix(40), 3.5), { sidP: ['degradation'], rmd: ['degradation'] });
+});
+
+test('Ration nennt Futter, bei dem die Futteraufnahme nicht eingerechnet ist; vollständige Daten bleiben ohne Hinweis', () => {
+  const info = { cow, lactating: true, groupId: 'g', groupName: 'Kühe', bodyMassKnown: true };
+  const full = /** @type {any} */ (rationNutrition([part('g', 14, gras), part('k', 7, kraft)], { cow, lactating: true }));
+  assert.deepEqual(full.uncorrected, []);
+  assert.ok(!renderRationNutrition(full, info).includes('nicht eingerechnet'));
+  const r = /** @type {any} */ (rationNutrition([part('g', 14, gras), part('<i>', 7, { ...kraft, omd: undefined, siDUdp: undefined })], { cow, lactating: true }));
+  assert.ok(r.milk, 'die Schätzung bleibt stehen');
+  assert.deepEqual(r.uncorrected, [{ key: '<i>', name: '<i>', dmKg: 7, values: ['me', 'sidP', 'rmd'], missing: ['omd', 'siDUdp'] }]);
+  const html = renderRationNutrition(r, info);
+  assert.match(html, /class="message small"[^]*nicht eingerechnet[^]*&lt;i&gt; \(7,0 kg\u00a0TM\): Energie, Eiweiß und RMD; fehlende Angaben: Verdaulichkeit \(OMD\), Verdaulichkeit des UDP/);
+  assert.match(renderNutritionRows(r, info)?.milk ?? '', /unvollständig gerechnet/);
+  // Kleinmenge: genannt, aber ohne Warnfarbe
+  const few = renderRationNutrition(rationNutrition([part('g', 20, gras), part('k', 0.5, { ...kraft, omd: undefined })], { cow, lactating: true }), info);
+  assert.match(few, /class="muted small"[^>]*>[^<]*<strong>Höhe der Futteraufnahme/);
 });
 
 test('Nicht laktierend ohne Milch, leere Ration null, zu wenig Futter nicht negativ', () => {

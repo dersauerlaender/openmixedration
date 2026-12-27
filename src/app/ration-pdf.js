@@ -3,7 +3,7 @@
 import { PDF_DISCLAIMER } from './disclaimer.js';
 import { perMilkedCow } from '../core/index.js';
 import { formatDate, formatEuro, formatPercent } from './format.js';
-import { herdNote } from './intake-milk-view.js';
+import { herdNote, uncorrectedNote } from './intake-milk-view.js';
 import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
 import { LAB_ADVICE, nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
@@ -128,6 +128,13 @@ export function rationPdf(d) {
   }
   if (info.eaten) doc.text(`Zuletzt gefressen: ${n(info.eaten.dmKg, 1)} kg TM je Tier und Tag (${meanOf(info.eaten.days)}, ohne Futterreste). Geplant sind in dieser Ration ${n(info.planDmKg ?? total, 1)} kg.`, { size: 9, gap: 1 });
   if (m && herdNote(info.recent?.herd)) doc.text(herdNote(info.recent?.herd), { size: 9, gap: 1 });
+
+  const partial = r && uncorrectedNote(r);
+  if (partial) {
+    doc.text(`${partial.title}:`, { size: 9, bold: true, warn: partial.major, gap: 1 });
+    for (const x of partial.lines) doc.text(`${x}.`, { size: 9, gap: 1 });
+    doc.text(partial.note, { size: 9, gap: 1 });
+  }
 
   // ---------- Nährstoffe ----------
   doc.heading('Nährstoffe je kg TM');

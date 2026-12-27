@@ -33,6 +33,32 @@ export function herdNote(herd) {
   return herd.animals > herd.cows ? `${n(herd.animals)} Tiere fressen in der Gruppe, ${n(herd.cows)} davon werden gemolken. Die geschätzte Milch ist auf die gemolkenen Kühe umgerechnet.` : `Laut Roboter werden ${n(herd.cows)} Kühe gemolken, in der Gruppe stehen ${n(herd.animals)}. Die geschätzte Milch ist auf die gemolkenen Kühe umgerechnet.`;
 }
 
+const INTAKE_VALUES = { me: 'Energie', sidP: 'Eiweiß', rmd: 'RMD' };
+const INTAKE_INPUTS = { omd: 'Verdaulichkeit (OMD)', ash: 'Rohasche', cp: 'Rohprotein', fat: 'Rohfett', starch: 'Stärke', sugar: 'Zucker', ge: 'Bruttoenergie', degradation: 'Abbauwerte des Proteins', siDUdp: 'Verdaulichkeit des UDP' };
+const listed = (/** @type {string[]} */ x) => (x.length > 1 ? `${x.slice(0, -1).join(', ')} und ${x[x.length - 1]}` : x.join(''));
+
+/**
+ * Hinweis auf Futter, bei dem die hohe Futteraufnahme nicht eingerechnet ist, für Anzeige und PDF; Namen unmaskiert.
+ * @param {Pick<NonNullable<IntakeMilk['nutrition']>, 'uncorrected'|'dmKg'>} r
+ * @returns {{title:string, lines:string[], note:string, major:boolean}|null} major: mehr als eine Kleinmenge
+ */
+export function uncorrectedNote({ uncorrected, dmKg }) {
+  if (!uncorrected.length) return null;
+  const table = uncorrected.some((u) => u.missing.includes('degradation') || u.missing.includes('siDUdp'));
+  return {
+    title: 'Höhe der Futteraufnahme nicht eingerechnet',
+    lines: uncorrected.map((u) => `${u.name} (${kg(u.dmKg)}\u00a0TM): ${listed(u.values.map((k) => INTAKE_VALUES[k]))}; fehlende Angaben: ${u.missing.map((k) => INTAKE_INPUTS[k]).join(', ')}`),
+    note: `${uncorrected.some((u) => u.values.includes('me')) ? 'Die Energie ist dort meist etwas zu hoch. ' : ''}Die Werte der Ration sind deshalb ungenauer.${table ? ' Abbauwerte und Verdaulichkeit des UDP kommen aus einem zugeordneten Eintrag der Futterwerttabelle.' : ''}`,
+    major: uncorrected.reduce((s, u) => s + u.dmKg, 0) > dmKg * MAX_UNKNOWN_SHARE,
+  };
+}
+
+/** @param {Parameters<typeof uncorrectedNote>[0]} r */
+export function uncorrectedHtml(r) {
+  const x = uncorrectedNote(r);
+  return x ? `<p class="${x.major ? 'message small' : 'muted small'}"><strong>${x.title}</strong><br>${x.lines.map(esc).join('<br>')}<br>${x.note}</p>` : '';
+}
+
 /** @param {{groupId:string, result:IntakeMilk}} g @param {boolean} wide */
 function groupHtml({ groupId, result: r }, wide) {
   const { cow } = r;
@@ -61,6 +87,7 @@ function groupHtml({ groupId, result: r }, wide) {
         ${tile('Energie · Eiweiß', `${N1.format(m.fromEnergy)} · ${N1.format(m.fromProtein)}`, 'reicht für kg Milch')}
       </div>
       ${diff === undefined ? '' : `<p class="small">${Math.abs(diff) < 0.05 ? `${milkName} wurde so viel wie geschätzt.` : `${milkName} wurden <strong>${kg(Math.abs(diff))} ${diff > 0 ? 'mehr' : 'weniger'}</strong> als geschätzt (${Math.round((Math.abs(diff) / m.kg) * 100)} %).`}</p>`}
+      ${uncorrectedHtml(n)}
       ${chart(r, milkName, wide)}
       ${notes.map((t) => `<p class="muted small">${t}</p>`).join('')}
       <p class="small">Gerechnet für ${new Intl.NumberFormat('de-DE').format(cow.bodyMassKg)} kg je Kuh, Milch mit ${N2.format(cow.fatPercent)}\u00a0% Fett und ${N2.format(cow.proteinPercent)}\u00a0% Eiweiß${cow.recorded ? ' (aus den Milch-Einträgen)' : ''}${cow.assumed ? ' <strong>(mit Annahmen)</strong>' : ''}. <button class="link" data-action="edit-group" data-id="${esc(groupId)}">Gruppe ändern</button> · <button class="link" data-action="open-milk">Fett und Eiweiß eintragen</button></p>`;

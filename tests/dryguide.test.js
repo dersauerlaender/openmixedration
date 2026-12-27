@@ -6,7 +6,7 @@ import { renderGroupForm } from '../src/app/masterdata-view.js';
 import { renderRationNutrition } from '../src/app/ration-nutrition.js';
 
 const good = { me: 10, sidP: 98, rmd: 0.5, cp: 135, andfom: 450, fibreFeedNdf: 400, rumenStarchSugar: 130, sugar: 50, fat: 30, ca: 5, p: 3.5, mg: 3, na: 1.5, k: 13, dcab: 120 };
-const ration = (more = {}, dmKg = 13, missing = {}) => /** @type {any} */ ({ dmKg, fan: 2, perKg: { ...good, ...more }, rmdMin: -1.5, missing, unknown: [], meMj: 130, sidPG: 1200 });
+const ration = (more = {}, dmKg = 13, missing = {}) => /** @type {any} */ ({ dmKg, fan: 2, perKg: { ...good, ...more }, rmdMin: -1.5, missing, unknown: [], uncorrected: [], meMj: 130, sidPG: 1200 });
 const keys = (r, phase = 'single', kg = 650) => dryHints(r, /** @type {any} */ (phase), kg).map((h) => `${h.key}:${h.kind}`);
 
 test('Passende Ration ohne Hinweis, laktierende Ration ist zu energiereich', () => {

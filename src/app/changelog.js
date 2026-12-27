@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.171.0', date: '2026-12-27', items: [
+    'Milchschätzung: Kühe mit hoher Futteraufnahme verwerten das Futter schlechter. Fehlen einem Futtermittel die Angaben, um das einzurechnen, steht jetzt ein Hinweis dabei, welches Futter und welche Angaben es sind: in der Ration, im PDF und in der Auswertung. Die Schätzung selbst rechnet wie bisher.',
+  ] },
   { version: '0.170.0', date: '2026-12-27', items: [
     'Die App fragt einmal je Gerät nach einer Bestätigung: Sie ist eine Rechenhilfe für Fachkundige, geprüft und entschieden wird von dir. Während einer Beladung erscheint die Frage nicht. Nachlesen kannst du sie unter Einstellungen → Über und Datenschutz.',
   ] },

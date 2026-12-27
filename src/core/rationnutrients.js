@@ -2,7 +2,7 @@
 // Pansen; deshalb zählt nicht der Tabellenwert (Erhaltungsniveau), sondern der Wert beim Futteraufnahmeniveau (FAN) der Ration.
 // Formeln: DLG-Merkblätter 503 und 504, DLG-Information 1/2025. Belege im Projektdokument und in docs/konzept.md.
 
-import { degradationOf, mixValues } from './feedmix.js';
+import { degradationOf, degradationScales, mixDegradationScales, mixValues } from './feedmix.js';
 import { gfe2023Values, PASTURE_ID } from './nutrients.js';
 import { groupAnimalsOn, animalTimelines, milkByDay } from './milk.js';
 import { ecmFactor, milkEnergyMj } from './milkcontents.js';
@@ -82,6 +82,35 @@ export function valuesAtIntake(n, fan) {
   return out;
 }
 
+/** @typedef {'me'|'sidP'|'rmd'} IntakeValue */
+/** @typedef {'omd'|'ash'|'cp'|'fat'|'starch'|'sugar'|'ge'|'degradation'|'siDUdp'} IntakeInput degradation: Abbauwerte (a, b, c, Passagerate) */
+
+/**
+ * Bekannte Werte, die `valuesAtIntake` nicht oder nur zum Teil aufs Futteraufnahmeniveau umrechnen kann, mit den fehlenden Angaben. Sie gelten dann noch für das
+ * Erhaltungsniveau. Leer = alles umgerechnet.
+ * @param {Effective} n @param {number} fan @returns {Partial<Record<IntakeValue, IntakeInput[]>>}
+ */
+export function intakeGaps(n, fan) {
+  const v = n.values;
+  if (fan <= 1 || (v.ash ?? 0) >= 999 || (!v.me && !v.sidP)) return {};
+  const lacking = (/** @type {('omd'|'ash'|'cp'|'fat'|'starch'|'sugar')[]} */ keys) => keys.filter((k) => v[k] === undefined);
+  const base = lacking(['omd', 'ash']);
+  /** @type {IntakeInput[]} */
+  const energy = [...base];
+  if (v.ge === undefined && gfe2023Values(v).ge === undefined) {
+    const inputs = lacking(['cp', 'fat', 'starch', 'sugar']);
+    energy.push(...(inputs.length || base.includes('ash') ? inputs : /** @type {IntakeInput[]} */ (['ge'])));
+  }
+  const components = n.mix?.values && n.own?.analysis.components;
+  const scales = components ? mixDegradationScales(components) : degradationScales(v);
+  /** @type {IntakeInput[]} */
+  const degraded = [...base, ...lacking(['cp']), ...(scales ? [] : /** @type {IntakeInput[]} */ (['degradation']))];
+  const protein = [...degraded, ...((components ? n.mix?.values?.siDUdp : v.siDUdp) === undefined ? /** @type {IntakeInput[]} */ (['siDUdp']) : [])];
+  return { ...(v.me && energy.length ? { me: energy } : {}), ...(v.sidP && protein.length ? { sidP: protein } : {}), ...(v.rmd !== undefined && degraded.length ? { rmd: degraded } : {}) };
+}
+
+/** Futter, dessen Werte zum Teil noch für das Erhaltungsniveau gelten @typedef {{key:string, name:string, dmKg:number, values:IntakeValue[], missing:IntakeInput[]}} Uncorrected */
+
 /** Bedarf einer Kuh je Tag ohne Milch und Bedarf je kg Milch; ohne Trächtigkeit und Zunahme @param {Cow} cow @param {number} dmKg */
 export function cowRequirement(cow, dmKg) {
   const metabolic = cow.bodyMassKg ** 0.75;
@@ -113,7 +142,7 @@ const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantSt
 /**
  * Nährstoffe der Ration je kg TM und geschätzte Milch.
  * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
- * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[],
+ * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[], uncorrected:Uncorrected[],
  *   guide?:import('./nutrientguide.js').NutrientGuide, missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
  */
 export function rationNutrition(parts, { cow, lactating }) {
@@ -140,11 +169,16 @@ export function rationNutrition(parts, { cow, lactating }) {
   if (perKg.starch !== undefined && perKg.sugar !== undefined) perKg.rumenStarchSugar = perKg.starch + perKg.sugar - (perKg.resistantStarch ?? 0);
   const microbial = mean((r) => r.at.microbial);
   const unknown = rows.filter((r) => r.at.me === undefined || r.at.sidP === undefined).map(({ key, name, dmKg: kg }) => ({ key, name, dmKg: kg }));
+  const uncorrected = rows.flatMap((r) => {
+    const gaps = r.nutrients ? intakeGaps(r.nutrients, fan) : {};
+    const keys = /** @type {IntakeValue[]} */ (Object.keys(gaps)).filter((k) => perKg[k] !== undefined);
+    return keys.length ? [{ key: r.key, name: r.name, dmKg: r.dmKg, values: keys, missing: [...new Set(keys.flatMap((k) => gaps[k] ?? []))] }] : [];
+  });
   // Ein paar Gramm Mineralfutter ohne Werte ändern viel: Futter ohne Angabe wird genannt, auch bei kleiner Menge
   /** @type {Partial<Record<MineralKey, string[]>>} */
   const missing = {};
   for (const key of MINERAL_KEYS) { const names = rows.filter((r) => r.v[key] === undefined).map((r) => r.name); if (names.length) missing[key] = names; }
-  const out = { dmKg, fan, perKg, unknown, missing, ...(cow.guide ? { guide: cow.guide } : {}), ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
+  const out = { dmKg, fan, perKg, unknown, uncorrected, missing, ...(cow.guide ? { guide: cow.guide } : {}), ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
     // Bis 10 % (Vorgabe) weniger abgebautes Protein, als die Mikroben nutzen könnten, gilt als unbedenklich
     ...(microbial !== undefined ? { rmdMin: ((-rationGuideOf(cow).rmdLowPercent / 100) * microbial) / 6.25 } : {}) };
   if (!lactating || out.meMj === undefined || out.sidPG === undefined) return out;

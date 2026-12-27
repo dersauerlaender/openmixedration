@@ -239,6 +239,13 @@ export function milkFromIntake(events, groupId, options) {
     const unknown = new Map();
     for (const u of nutrition.unknown) { const key = u.key.split('|')[0]; const have = unknown.get(key); if (have) have.dmKg += u.dmKg; else unknown.set(key, { ...u, key }); }
     nutrition.unknown = [...unknown.values()];
+    /** @type {Map<string, import('./rationnutrients.js').Uncorrected>} */
+    const uncorrected = new Map();
+    for (const u of nutrition.uncorrected) {
+      const key = u.key.split('|')[0], have = uncorrected.get(key);
+      uncorrected.set(key, have ? { ...have, dmKg: have.dmKg + u.dmKg, values: [...new Set([...have.values, ...u.values])], missing: [...new Set([...have.missing, ...u.missing])] } : { ...u, key });
+    }
+    nutrition.uncorrected = [...uncorrected.values()];
   }
   // Mittel der Tageswerte: An Tagen mit viel Milch zählt deren Fettgehalt mehr
   const milkedEcm = both.length && both.every((d) => ecmOn(d) !== undefined) ? both.reduce((s, d) => s + milkedOn[d] * /** @type {number} */ (ecmOn(d)), 0) / both.length : undefined;

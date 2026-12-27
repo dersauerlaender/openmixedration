@@ -183,6 +183,16 @@ export function degradationOf(v, fan) {
   return a + ((b * c) / (c + k)) * Math.exp((-k * (v.degLag ?? 0)) / 100);
 }
 
+/** Ob sich der Abbau aufs Futteraufnahmeniveau umrechnen lässt; mit der fertigen Angabe allein geht es nur bei vollem Abbau @param {FeedValues} v */
+export const degradationScales = (v) => [v.degA, v.degB, v.degC, v.passageRate].every((x) => x !== undefined) || (v.edg ?? 0) >= 100;
+
+/** Dasselbe für ein Mischfutter: Bis zu einem Zehntel des Rohproteins darf ohne Abbauwerte sein, wie bei den übrigen Werten @param {FeedComponent[]} components */
+export function mixDegradationScales(components) {
+  const parts = components.flatMap((c) => (c.entry ? [{ protein: c.percent * (c.entry.dmFraction ?? 0.88) * (c.entry.values.cp ?? 0), v: c.entry.values }] : []));
+  const sum = (/** @type {typeof parts} */ list) => list.reduce((s, p) => s + p.protein, 0);
+  return sum(parts.filter((p) => !degradationScales(p.v))) <= sum(parts) * 0.1;
+}
+
 /** Nach Trockenmasse gemittelt */
 const BY_DM = /** @type {const} */ (['ge', 'me', 'sidP', 'rmd', 'cp', 'fat', 'ash', 'starch', 'resistantStarch', 'sugar', 'andfom', 'adfom', 'ca', 'p', 'mg', 'na', 'k', 'cl', 's', 'dcab', 'cu', 'zn', 'mn', 'fe', 'se', 'sidLys', 'sidMet']);
 
