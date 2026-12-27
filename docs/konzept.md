@@ -236,6 +236,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - **Futteraufnahme nicht eingerechnet** (Stand 27.12.2026): Fehlen Angaben für die Umrechnung aufs FAN, bleibt der bekannte Wert stehen und die Schätzung auch. Ration, PDF und Auswertung nennen dann
   das Futter, die betroffenen Werte (ME, sidP, RMD) und die fehlenden Angaben, über 5 % der TM als Warnung. ME braucht OMD, Rohasche und GE (oder die Rohnährstoffe dafür), RMD OMD, Rohasche,
   Rohprotein und Abbauwerte, sidP dazu die Verdaulichkeit des UDP. Ein fertiger EDG-Wert allein gilt als nicht umgerechnet.
+  Vorschläge (Mengen, Mischfutter, Ersatz, Prüfen) nennen dasselbe für die neue Ration; in der Liste der Ersatzfutter steht es beim einzelnen Futter.
 - **Zufütterung mit Ist-Werten** (Stand 26.12.2026): Der Roboter teilt nach Milch zu, die Menge in der Ration bleibt stehen. Gibt es Ist-Verbrauch, rechnet die Ration mit dem Mittel der letzten bis zu
   7 Tage (höchstens 14 Tage alt, je Tier der Gruppe) statt mit der geplanten Menge und nennt beide. Es zählen nur Tage nach der letzten Änderung dieser Menge; ändert man sie im Formular, gilt die Eingabe.
   „Übernehmen“ setzt die gemessene Menge in die Ration. Die Auswertung rechnet je Tag ohnehin mit dem Ist-Verbrauch.

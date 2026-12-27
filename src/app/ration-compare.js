@@ -1,5 +1,6 @@
 // Vergleich mit einer anderen Ration im Rationsformular: was sich bei Milch, Kosten, IOFC, Mengen und Nährstoffen ändert. Nur Darstellung.
 
+import { uncorrectedHtml } from './intake-milk-view.js';
 import { moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { esc } from './home.js';
@@ -79,7 +80,8 @@ export function renderCompareBody({ now, before, diff }, info) {
       ${diff.feeds.map((x) => `<tr><td>${esc(x.name)}</td><td class="num">${n(x.before, 2)}</td><td class="num">${n(x.now, 2)}</td><td class="num">${change(x.now - x.before, 2)}</td></tr>`).join('')}</tbody></table>`;
   const byKey = new Map(diff.perKg.map((x) => [x.key, x]));
   const values = VALUES.flatMap(([key, label, unit, digits]) => { const x = byKey.get(key); return x ? [`<tr><td>${label}<br><span class="muted small">${unit} je kg TM</span></td><td class="num">${n(x.before, digits)}</td><td class="num">${n(x.now, digits)}</td><td class="num">${change(x.now - x.before, digits)}</td></tr>`] : []; });
-  return `${tiles}${guide}${feeds}${rangesHtml(info.ranges ?? [], was, is)}
+  // Im Rationsformular steht der Hinweis schon bei den Nährstoffen
+  return `${tiles}${info.words ? uncorrectedHtml(now) : ''}${guide}${feeds}${rangesHtml(info.ranges ?? [], was, is)}
     ${values.length ? moreFields(`<table class="summary compact"><thead><tr><th>Nährstoff</th><th class="num">${was}</th><th class="num">${is}</th><th class="num">±</th></tr></thead><tbody>${values.join('')}</tbody></table>`, { title: 'Nährstoffe im Vergleich', key: 'ration-compare' }) : ''}
     ${unpriced.length ? `<p class="${diff.eur === undefined ? 'message' : 'muted'} small">Ohne Preis und bei den Kosten nicht mitgezählt: ${unpriced.map(esc).join(', ')}.${diff.eur === undefined ? ' Weil sich die Menge ändert, gibt es keinen Vergleich der Kosten.' : ''}</p>` : ''}
     ${info.lactating && info.milkCt === null ? '<p class="muted small">Für den IOFC fehlt der Milchpreis (unter „Milch eintragen“).</p>' : ''}

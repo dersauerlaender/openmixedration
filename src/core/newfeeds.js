@@ -2,7 +2,7 @@
 
 import { dailyCaps } from './mixrules.js';
 import { effectiveNutrients } from './nutrients.js';
-import { rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { intakeGaps, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 import { guideDistances, optimizeRation } from './rationplan.js';
 import { shrinkSteps } from './rationmix.js';
 
@@ -38,9 +38,9 @@ export function partsWithNewFeed(positions, replaces, dmKg, added) {
  * @typedef {{id:string, name:string, dmFraction:number, nutrients?:import('./rationnutrients.js').Effective, eurPerKg:number|null}} Candidate Futter, das hinein könnte; eurPerKg je kg TM
  * @typedef {{positions:PlanPosition[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null, daily?:readonly import('./mixrules.js').FoodLimit[], limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} SwapBase
  *   daily: übliche Tagesmengen; limits: eigene Höchstmengen der Gruppe
- * @typedef {{id:string, name:string, dmFraction:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, worse:{key:string, kind:string}[], better:{key:string, kind:string}[], over?:string, overMaker?:boolean}} NewFeedResult
+ * @typedef {{id:string, name:string, dmFraction:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, worse:{key:string, kind:string}[], better:{key:string, kind:string}[], over?:string, overMaker?:boolean, uncorrected?:true}} NewFeedResult
  *   milkKg: Änderung je Tier und Tag; maxEurPerKg: Preis je kg FM, bei dem es so gut ist wie `reference`, kann negativ sein, null = nicht zu rechnen; gainEur: Vorteil je Tier und Tag gegenüber `reference`, nur mit Preis;
- *   over: Tagesmenge, die damit überschritten wäre; overMaker: es ist die Grenze laut Hersteller
+ *   over: Tagesmenge, die damit überschritten wäre; overMaker: es ist die Grenze laut Hersteller; uncorrected: Energie oder Eiweiß ohne Rücksicht auf die Höhe der Futteraufnahme gerechnet, weil Angaben fehlen
  */
 
 /** Eintrag der Tabelle als Futter @param {FeedTableEntry} e @param {number|null} [eurPerKgFm] @returns {Candidate} */
@@ -113,7 +113,8 @@ export function rankNewFeeds(input) {
     const milkKg = r.milk.kg - milkNow;
     const over = caps.find((l) => l.amount([partOf(c, 1)]) > 0 && l.amount(parts) > l.max + 1e-9);
     const near = guideDistances(r);
-    return [{ c, milkKg, worse: worse(r), better: rationHints(now).filter((h) => near[hintKey(h)] === undefined), ...(over ? { over: over.name, ...(over.type === 'maker' ? { overMaker: true } : {}) } : {}) }];
+    const gaps = c.nutrients ? intakeGaps(c.nutrients, r.fan) : {};
+    return [{ c, milkKg, ...(gaps.me || gaps.sidP ? { uncorrected: /** @type {const} */ (true) } : {}), worse: worse(r), better: rationHints(now).filter((h) => near[hintKey(h)] === undefined), ...(over ? { over: over.name, ...(over.type === 'maker' ? { overMaker: true } : {}) } : {}) }];
   });
   const value = milkCt === null ? null : milkCt / 100;
   /** Ertrag ohne das eingesparte Futter @param {typeof list[number]} x */

@@ -14,6 +14,7 @@ import { rationHints, rationNutrition } from './rationnutrients.js';
  * @property {number|null} iofcEur geschätzte Milch × Milchpreis − Futterkosten
  * @property {Record<string, {name:string, dmKg:number}>} feeds
  * @property {Record<string, number>} perKg Nährstoffe je kg TM
+ * @property {import('./rationnutrients.js').Uncorrected[]} uncorrected Futter, bei dem die Höhe der Futteraufnahme nicht eingerechnet ist
  * @property {string[]} hints außerhalb der Richtwerte, `Stoff:low` oder `Stoff:high`
  */
 
@@ -36,7 +37,7 @@ export function rationResult({ parts, costs, cow, lactating, dryPhase, milkCt })
     dmKg: r.dmKg, eur, unpriced, ...(r.milk ? { milkKg: r.milk.kg, ecmKg: r.milk.ecmKg } : {}),
     iofcEur: r.milk && eur !== null && milkCt !== null ? (r.milk.kg * milkCt) / 100 - eur : null,
     feeds: Object.fromEntries(parts.filter((p) => p.dmKg > 0).map((p) => [p.key, { name: p.name, dmKg: p.dmKg }])),
-    perKg: /** @type {Record<string, number>} */ (r.perKg), hints: hints.map((h) => `${h.key}:${h.kind}`),
+    perKg: /** @type {Record<string, number>} */ (r.perKg), uncorrected: r.uncorrected, hints: hints.map((h) => `${h.key}:${h.kind}`),
   };
 }
 

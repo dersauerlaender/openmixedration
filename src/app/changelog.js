@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.172.0', date: '2026-12-27', items: [
+    'Vorschläge für Mengen, Mischfutter und Ersatzfutter: Fehlen einem Futtermittel Angaben, um die Höhe der Futteraufnahme einzurechnen, steht das jetzt auch dort, bevor du etwas übernimmst.',
+  ] },
   { version: '0.171.2', date: '2026-12-27', items: [
     'Ration mit freier Kategorie (z. B. Grassilage und Heu, Verhältnis frei): Bei den Nährstoffen und im PDF steht jetzt, dass mit gleichen Anteilen an der Trockenmasse gerechnet wird.',
   ] },

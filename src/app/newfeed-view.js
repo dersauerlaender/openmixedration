@@ -58,7 +58,7 @@ export function renderNewFeeds(info, checkList = '') {
   const row = (/** @type {NewFeedRow} */ f) => {
     const why = [...f.worse.map((h) => hintText(`${h.key}:${h.kind}`)), ...(f.over ? [`${f.overMaker ? 'Grenze laut Hersteller' : 'Tagesmenge'} überschritten: ${f.over}`] : [])];
     const gain = f.gainEur === null || f.title === info.reference ? '' : f.gainEur > 0.005 ? `, lohnt sich` : f.gainEur < -0.005 ? `, zu teuer` : '';
-    return `<button class="list-row" data-action="table-feed" data-id="${esc(f.id)}"><span>${esc(f.title)}<br><span class="muted small">Milch ${signed(f.milkKg * info.milkFactor, 1, 'kg')}${why.length ? ` · <span class="nutrition-warn">${why.map(esc).join(', ')}</span>` : ''}${f.priceDt === undefined ? '' : `<br>dein Preis ${n(f.priceDt, 1)} €/dt${gain}`}</span></span>
+    return `<button class="list-row" data-action="table-feed" data-id="${esc(f.id)}"><span>${esc(f.title)}<br><span class="muted small">Milch ${signed(f.milkKg * info.milkFactor, 1, 'kg')}${why.length ? ` · <span class="nutrition-warn">${why.map(esc).join(', ')}</span>` : ''}${f.uncorrected ? '<br>ungenauer gerechnet, Angaben fehlen' : ''}${f.priceDt === undefined ? '' : `<br>dein Preis ${n(f.priceDt, 1)} €/dt${gain}`}</span></span>
         <span class="num"><strong>${maxPrice(f.maxEurPerKg)}</strong> ›${f.gainEur === null ? '' : `<br><span class="muted small">${signed(f.gainEur, 2, '€')}</span>`}</span></button>`;
   };
   const fits = (/** @type {NewFeedRow} */ f) => !f.worse.length && !f.over;
@@ -76,7 +76,7 @@ export function renderNewFeeds(info, checkList = '') {
       ${combination}
       ${good.length ? `${part('Deine Futtermittel', good.filter((f) => f.own).sort(byGain))}${part('Kraft- und Saftfutter zum Zukaufen', good.filter((f) => !f.own && !f.rough))}${part('Grobfutter zum Zukaufen', good.filter((f) => !f.own && f.rough))}` : '<p class="message small">Kein Futtermittel hält alle Richtwerte ein. Versuche eine kleinere Menge oder ein anderes Futter, das weicht.</p>'}
       ${rest.length ? moreFields(`<div class="list">${rest.map(row).join('')}</div>`, { title: `Passt nicht (${rest.length})`, key: 'new-feeds-rest' }) : ''}${help}
-      <p class="muted small help-text">Verschoben wird nur zwischen dem Futter, das weicht, und dem Ersatz, alles andere bleibt gleich. Futter zum Zukaufen ist mit mittleren Tabellenwerten gerechnet. Die beste Kombination nutzt nur Futter mit Preis.</p>
+      <p class="muted small help-text">Verschoben wird nur zwischen dem Futter, das weicht, und dem Ersatz, alles andere bleibt gleich. Futter zum Zukaufen ist mit mittleren Tabellenwerten gerechnet. Die beste Kombination nutzt nur Futter mit Preis. „Ungenauer gerechnet“ heißt: Es fehlen Angaben, um die Höhe der Futteraufnahme einzurechnen. Tippe das Futter an, dann siehst du, welche.</p>
       <button class="link" data-action="food-limits-open">Höchstmengen je Futter ansehen oder ändern</button>`);
 }
 

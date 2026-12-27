@@ -1,7 +1,9 @@
 // Neue Futtermittel aus der Tabelle: Höchstpreis, Richtwerte, Tagesmengen, Eintragen (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyNewFeed, applyTroughAmounts, bestCombination, checkFeed, effectiveNutrients, FOOD_LIMITS, rankNewFeeds, rationHints, rationNutrition, roughFeeds, syncSequence, tradeFeeds } from '../src/core/index.js';
+import { renderNewFeeds } from '../src/app/newfeed-view.js';
+import { renderCompareBody } from '../src/app/ration-compare.js';
+import { applyNewFeed, applyTroughAmounts, bestCombination, checkFeed, compareRations, effectiveNutrients, FOOD_LIMITS, rankNewFeeds, rationHints, rationNutrition, rationResult, roughFeeds, syncSequence, tradeFeeds } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const M = { ca: 7, p: 4.5, mg: 3, na: 3, k: 20, cl: 8, s: 3 };
@@ -195,4 +197,21 @@ test('Mengen eintragen: mehrere Futter auf einmal, vorhandenes wird größer sta
 test('Grobfutter der Tabelle: siliert oder trocken, kein Frischfutter', () => {
   const e = (id, conservation, passageRate) => ({ ...entry(id, id, { passageRate }), conservation });
   assert.deepEqual(roughFeeds([e('silage', 'siliert', 2.6), e('gras', 'frisch', 2.6), e('stroh', 'trocken', 2.6), e('korn', 'trocken', 3.5)]).map((x) => x.id), ['silage', 'stroh']);
+});
+
+test('Fehlen Angaben zur Höhe der Futteraufnahme, steht es beim Futter und beim Vorschlag', () => {
+  const more = { degA: 40, degB: 45, degC: 8, siDUdp: 85 };
+  const r = run([entry('voll', 'Vollständig', more), entry('ohne', 'Ohne OMD', { ...more, omd: undefined })]);
+  const flag = Object.fromEntries(r.feeds.map((/** @type {any} */ f) => [f.name, f.uncorrected]));
+  assert.deepEqual(flag, { Vollständig: undefined, 'Ohne OMD': true });
+  const html = renderNewFeeds({ mode: 'replace', q: '', need: null, table: true, options: [{ id: 'alt', name: 'alt', dmKg: 3 }], replaces: 'alt', dmKg: 1, milkFactor: 1, reference: null, combination: null, missing: null,
+    result: { ...r, feeds: r.feeds.map((/** @type {any} */ f) => ({ ...f, title: f.name, own: true, rough: false })) } });
+  assert.equal(html.match(/<br>ungenauer gerechnet/g)?.length, 1);
+
+  const result = (/** @type {any} */ values) => /** @type {any} */ (rationResult({ parts: [{ key: 'g', name: '<i>', dmKg: 20, nutrients: eff({ ...V.gras, ...more, ...values }) }], costs: [], cow, lactating: true, milkCt: null }));
+  const body = (/** @type {any} */ now, /** @type {any} */ extra) => renderCompareBody({ now, before: now, diff: compareRations(now, now) }, { lactating: true, milkCt: null, provisional: false, milkFactor: 1, ...extra });
+  const words = { words: ['jetzt', 'neu'] };
+  assert.match(body(result({ omd: undefined }), words), /class="message small"[^]*nicht eingerechnet[^]*&lt;i&gt;[^]*Verdaulichkeit \(OMD\)/);
+  assert.ok(!body(result({}), words).includes('nicht eingerechnet'));
+  assert.ok(!body(result({ omd: undefined }), {}).includes('nicht eingerechnet'), 'im Rationsformular nicht doppelt');
 });
