@@ -6,6 +6,23 @@ import { hintText } from './ration-compare.js';
 
 const n = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
 
+/** @typedef {{choice:string, planDmKg:number, dmKg:number, eatenDmKg?:number, outside?:string[]}} IntakeChoice Futteraufnahme in kg TM je Tier und Tag: laut Ration, gewählt, zuletzt gefressen; outside: dadurch zusätzlich außerhalb der Richtwerte */
+/** Wählbare Futteraufnahme: Abweichung von der Ration in kg TM je Tier und Tag */
+const CHOICES = [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2];
+
+/** Auswahl der Futteraufnahme @param {IntakeChoice} i */
+export function intakeSelect(i) {
+  const option = (/** @type {string} */ value, /** @type {string} */ text) => `<option value="${value}" ${value === i.choice ? 'selected' : ''}>${text}</option>`;
+  return `<label class="input"><span class="label">Futteraufnahme je Tier und Tag</span><select data-plan-intake>${i.eatenDmKg === undefined ? '' : option('eaten', `zuletzt gefressen: ${n(i.eatenDmKg)} kg TM`)}${CHOICES.map((d) => option(String(d), d === 0 ? `wie in der Ration: ${n(i.planDmKg)} kg TM` : `${n(i.planDmKg + d)} kg TM (${d > 0 ? '+' : '−'}${n(Math.abs(d))})`)).join('')}</select></label>`;
+}
+
+/** Andere Futteraufnahme als in der Ration gewählt? @param {IntakeChoice|null|undefined} i */
+export const intakeMoved = (i) => !!i && Math.abs(i.dmKg - i.planDmKg) > 1e-6;
+
+/** Worauf sich „bisher“ bezieht, nur bei anderer Futteraufnahme @param {IntakeChoice|null|undefined} i */
+export const intakeBasis = (i) => (!i || !intakeMoved(i) ? '' : `<p class="small">Gerechnet mit <strong>${n(i.dmKg)} kg TM</strong> je Tier statt ${n(i.planDmKg)}. „Bisher“ ist deine jetzige Mischung, am Trog auf diese Menge umgerechnet. Übernehmen ändert deshalb alle Mengen am Trog.</p>
+    ${i.outside?.length ? `<p class="message small"><strong>Durch die andere Futteraufnahme außerhalb der Richtwerte:</strong> ${i.outside.map(hintText).join(', ')}</p>` : ''}`);
+
 /** @param {IntakeRisk} risk Ration, beim Vorschlag die neue @param {number} f Tiere der Gruppe je gemolkener Kuh @param {IntakeRisk|null} [before] Ration vor dem Vorschlag @param {string} [was] Spaltenname dafür */
 export function renderIntakeRisk(risk, f, before, was = 'jetzt') {
   const old = (/** @type {number} */ d) => { const x = d === 0 ? before?.milkKg : before?.cases.find((c) => c.deltaKg === d)?.milkKg; return x === undefined ? '–' : n(x * f); };

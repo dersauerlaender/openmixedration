@@ -2025,6 +2025,46 @@ test('Klicktest: Kalendertermin – Hinweis auf der Startseite, verschieben, ver
   });
 });
 
+test('Klicktest: Andere Futteraufnahme beim Ersetzen, Prüfen und beim Mischfutter; Einsetzen trägt alle umgerechneten Trogmengen ein', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press }) => {
+  await loadMixTable(page);
+  const choose = async (/** @type {string} */ v) => {
+    await page.evaluate(`(() => { const s = document.querySelector('[data-plan-intake]'); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.waitFor(`document.querySelector('[data-plan-intake]')?.value === '${v}'`, 'Futteraufnahme');
+  };
+  const dm = async () => Number((/([\d,]+)\s*kg/.exec(await page.text('#ration-figures')) ?? [])[1].replace(',', '.'));
+  await openSwap(page, press);
+  const amountNow = await page.text('.new-feeds .segmented.feeds .on');
+  await choose('2');
+  await page.waitFor(`document.querySelector('.new-feeds .segmented.feeds .on').innerText !== ${JSON.stringify(amountNow)}`, 'umgerechnet');
+  // Die Auswahl gilt auch beim Prüfen
+  await press('[data-action=new-feeds-mode][data-value=check]');
+  assert.equal(await page.evaluate("document.querySelector('[data-plan-intake]').value"), '2');
+  await page.evaluate("[...document.querySelectorAll('#check-list [data-action=feed-check]')].find((b) => /Gerste/.test(b.innerText)).click()");
+  await page.waitFor("/Gerechnet mit[\\s\\S]*bisher/i.test(document.querySelector('.feed-check')?.innerText ?? '')", 'Prüfen mit anderer Futteraufnahme');
+  await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('[data-action=new-feeds-mode]')", 'Liste');
+  await press('[data-action=new-feeds-mode][data-value=replace]');
+  await press('[data-action=table-feed][data-id="@new:7"]');
+  await page.waitFor("/Gerechnet mit/.test(document.body.innerText)", 'Einzelseite');
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  await press('[data-action=new-feed-apply]');
+  await page.waitFor("/ist angelegt und in der Ration eingesetzt/.test(document.querySelector('.message')?.innerText ?? '')", 'eingesetzt');
+  const swapped = await dm();
+  assert.ok(Math.abs(swapped - 22.7) <= 0.11, `${swapped} kg TM`);
+  // Mischfutter: von dort wieder 1 kg weniger
+  await press('[data-action=ration-tab][data-value=rating]');
+  await page.evaluate("document.querySelector('[data-more=rating-mix]').open = true");
+  await press('[data-action=mix-open]');
+  await page.waitFor("document.querySelector('.mix-form [data-plan-intake]')", 'Auswahl');
+  await choose('-1');
+  await press('[data-action=mix-run]');
+  await page.waitFor("document.querySelector('.mix-recipe') && /Gerechnet mit/.test(document.body.innerText)", 'Rezept');
+  await press('[data-action=mix-apply]');
+  await page.waitFor("/ist angelegt und in der Ration eingesetzt/.test(document.querySelector('.message')?.innerText ?? '')", 'Rezept eingesetzt');
+  const mixed = await dm();
+  assert.ok(Math.abs(mixed - (swapped - 1)) <= 0.11, `${mixed} statt ${swapped - 1} kg TM`);
+}));
+
 test('Klicktest: Futter prüfen – suchen, passende Menge und Höchstpreis, andere Menge wählen, einsetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
   await loadMixTable(page);
   await openSwap(page, press);

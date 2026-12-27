@@ -304,6 +304,7 @@ Füttern geprüft. Vorher lässt sich die App nicht bedienen; während einer lau
 - **Futteraufnahme wählbar** (Stand 27.12.2026): wie in der Ration (Vorgabe), bis 2 kg TM je Tier mehr oder weniger, oder zuletzt gefressen. Zuerst wird die jetzige Mischung am Trog darauf umgerechnet, auch Kategorien und Kleinmengen;
   Zufütterung und Weide bleiben. Schrittweite, Grenzen und der Vergleich „bisher“ beziehen sich auf diese umgerechnete Mischung, damit mehr Futter nicht als besserer Vorschlag erscheint. Was allein durch die andere Aufnahme aus den
   Richtwerten fällt, wird genannt. Gibt es keine bessere Mischung, lässt sich die jetzige an die Aufnahme angepasst übernehmen.
+  Dieselbe Auswahl gibt es bei der Mischfutter-Empfehlung und bei „Futter ersetzen oder prüfen“, dort gilt sie auch für die Menge des Mischfutters, die Höchstpreise und die Vorratsziele. Übernehmen trägt alle umgerechneten Trogmengen ein.
 - Sonst bleibt die Futteraufnahme gleich, außer bei der Zufütterung: 1 kg TM mehr erhöht sie um 0,5 kg TM und verdrängt 0,5 kg TM am Trog (Größenordnung nach Gruber Tabelle 2026).
 - Der gerundete Vorschlag wird mit derselben Rechnung wie die Ration geprüft und nur gezeigt, wenn er dem Ziel wirklich nützt. Genannt wird, welche Grenze einen besseren aufhält.
 - **Schlechtere Silage:** Vorschlag und Ration zeigen, für wie viel Milch das Futter reicht, wenn alle Futtermittel unter 60 % TS bei gleicher Menge FM 2 Prozentpunkte weniger TS haben, 3 Prozentpunkte schlechter

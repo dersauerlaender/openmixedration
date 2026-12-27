@@ -5,6 +5,7 @@ import { actionBar, moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { esc } from './home.js';
 import { renderTableHelp } from './nutrient-view.js';
+import { intakeBasis, intakeMoved, intakeSelect } from './intake-risk-view.js';
 import { hintText, renderCompareBody } from './ration-compare.js';
 import { amountText } from './ration-view.js';
 
@@ -29,7 +30,7 @@ const page = (/** @type {string} */ body) => `<section class="card new-feeds"><h
 const nutrientsMissing = (/** @type {string[]} */ names) => `<p class="message small">Für ${names.map(esc).join(', ')} fehlen Nährstoffe. Trage sie unter Stammdaten → Nährstoffe ein.</p>`;
 
 /**
- * @param {{mode:string, q:string, percent?:number, need:number|null, table:boolean|undefined, options:{id:string, name:string, dmKg:number}[], replaces:string, dmKg:number, milkFactor:number, reference:string|null, combination:{components:{id:string, name:string, dmKg:number}[], milkKg:number, moreEur:number|null}|null,
+ * @param {{intake?:import('./intake-risk-view.js').IntakeChoice|null, mode:string, q:string, percent?:number, need:number|null, table:boolean|undefined, options:{id:string, name:string, dmKg:number}[], replaces:string, dmKg:number, milkFactor:number, reference:string|null, combination:{components:{id:string, name:string, dmKg:number}[], milkKg:number, moreEur:number|null}|null,
  *   result:{status:'ok', dmKg:number, feeds:NewFeedRow[]}|{status:'nutrients', names:string[]}|{status:'none'}, missing:'price'|'milk'|null}} info
  * @param {string} [checkList] Auswahl beim Prüfen
  */
@@ -38,14 +39,15 @@ export function renderNewFeeds(info, checkList = '') {
   const tab = (/** @type {string} */ mode, /** @type {string} */ text) => `<button class="secondary${info.mode === mode ? ' on' : ''}" data-action="new-feeds-mode" data-value="${mode}" aria-pressed="${info.mode === mode}">${text}</button>`;
   const tabs = `<div class="segmented">${tab('replace', 'Futter ersetzen')}${tab('check', 'Futter prüfen')}</div>`;
   const help = info.table ? '' : moreFields(renderTableHelp(), { title: 'Mehr Futtermittel aus der DLG-Tabelle', key: 'new-feeds-table' });
-  if (info.mode === 'check') return page(`${tabs}<p class="muted small">Wähle ein Futter. Die App sucht die passende Menge und den Höchstpreis.</p>
+  const intake = info.intake ? `<div class="form">${intakeSelect(info.intake)}</div>` : '';
+  if (info.mode === 'check') return page(`${tabs}${intake}<p class="muted small">Wähle ein Futter. Die App sucht die passende Menge und den Höchstpreis.</p>
       <label class="input"><span class="label">Suchen</span><input type="search" data-check-search value="${esc(info.q)}" placeholder="z. B. Biertreber" autocomplete="off"></label>
       <div id="check-list">${checkList}</div>${help}`);
   const old = info.options.find((o) => o.id === info.replaces);
   if (!old) return page(`${tabs}<p class="message small">In dieser Ration steht kein Futtermittel am Trog, das sich ersetzen lässt.</p>`);
   const own = info.percent !== undefined && info.percent > 0;
   const button = (/** @type {'dm'|'percent'} */ kind, /** @type {number} */ x) => { const on = kind === 'dm' ? !own && x === info.dmKg : own && x === info.percent; return `<button class="secondary${on ? ' on' : ''}" data-action="new-feeds-amount" data-kind="${kind}" data-value="${x}" aria-pressed="${on}">${kind === 'dm' ? `${n(x, x % 1 ? 1 : 0)} kg TM` : `${x} %`}</button>`; };
-  const head = `${tabs}<h3>Was soll weniger werden?</h3>
+  const head = `${tabs}${intake}<h3>Was soll weniger werden?</h3>
       <div class="segmented feeds stacked">${info.options.map((o) => `<button class="secondary${o.id === info.replaces ? ' on' : ''}" data-action="new-feeds-replace" data-id="${esc(o.id)}" aria-pressed="${o.id === info.replaces}">${esc(o.name)}<small>${n(o.dmKg, 1)} kg TM je Tier</small></button>`).join('')}</div>
       <h3>Wie viel je Tier und Tag?</h3>
       ${info.need === null ? '' : `<p class="message small">Für dein Vorratsziel muss ${esc(old.name)} um ${info.need} % weniger werden.${info.percent === info.need ? '' : ` <button class="secondary" data-action="new-feeds-amount" data-kind="percent" data-value="${info.need}">${info.need} % nehmen</button>`}</p>`}
@@ -72,7 +74,7 @@ export function renderNewFeeds(info, checkList = '') {
   const combination = c ? `<h3>Beste Kombination</h3><div class="list"><button class="list-row" data-action="table-feed" data-id="@combination"><span>${c.components.map((x) => `${n(x.dmKg, 2)} kg TM ${esc(x.name)}`).join('<br>')}<br><span class="muted small">Milch ${signed(c.milkKg * info.milkFactor, 1, 'kg')}</span></span><span class="num">${c.moreEur === null ? '' : `<strong>${signed(c.moreEur, 2, '€')}</strong> `}›</span></button></div>
       <p class="muted small">${c.moreEur === null ? 'Allein passt keines der Futter mit Preis.' : 'Mehr als das beste einzelne Futter mit Preis, je Tier und Tag.'}</p>` : '';
   return page(`${head}${missing}
-      <p class="muted small">${!own && dmKg < info.dmKg - 1e-6 ? `Mehr als ${n(dmKg, 1)} kg TM ${esc(old.name)} sind nicht in der Ration. ` : own ? `Das sind ${n(dmKg, 2)} kg TM je Tier. ` : ''}Rechts steht der Höchstpreis frei Hof${info.missing === 'price' && info.reference ? '' : ': Bis dahin ist der IOFC mindestens so gut wie heute'}. Darunter steht bei Futter mit Preis der Vorteil je Tier und Tag${info.missing === 'price' && info.reference ? ` gegenüber ${esc(info.reference)}` : ''}. Oben steht das beste.</p>
+      <p class="muted small">${!own && dmKg < info.dmKg - 1e-6 ? `Mehr als ${n(dmKg, 1)} kg TM ${esc(old.name)} sind nicht in der Ration. ` : own ? `Das sind ${n(dmKg, 2)} kg TM je Tier. ` : ''}Rechts steht der Höchstpreis frei Hof${info.missing === 'price' && info.reference ? '' : `: Bis dahin ist der IOFC mindestens so gut wie ${intakeMoved(info.intake) ? 'mit der jetzigen Mischung bei dieser Futteraufnahme' : 'heute'}`}. Darunter steht bei Futter mit Preis der Vorteil je Tier und Tag${info.missing === 'price' && info.reference ? ` gegenüber ${esc(info.reference)}` : ''}. Oben steht das beste.</p>
       ${combination}
       ${good.length ? `${part('Deine Futtermittel', good.filter((f) => f.own).sort(byGain))}${part('Kraft- und Saftfutter zum Zukaufen', good.filter((f) => !f.own && !f.rough))}${part('Grobfutter zum Zukaufen', good.filter((f) => !f.own && f.rough))}` : '<p class="message small">Kein Futtermittel hält alle Richtwerte ein. Versuche eine kleinere Menge oder ein anderes Futter, das weicht.</p>'}
       ${rest.length ? moreFields(`<div class="list">${rest.map(row).join('')}</div>`, { title: `Passt nicht (${rest.length})`, key: 'new-feeds-rest' }) : ''}${help}
@@ -86,7 +88,7 @@ export function renderCheckList({ own, table }) {
   return list('Deine Futtermittel', own) + list('Aus der DLG-Tabelle', table) || '<p class="muted">Nichts gefunden. Versuche ein kürzeres Wort.</p>';
 }
 
-const compareHtml = (/** @type {any} */ view) => renderCompareBody(view.compare, { lactating: true, milkCt: view.milkCt, provisional: view.provisional, milkFactor: view.milkFactor, ranges: view.ranges, words: ['jetzt', 'neu'] });
+const compareHtml = (/** @type {any} */ view) => intakeBasis(view.intake) + renderCompareBody(view.compare, { lactating: true, milkCt: view.milkCt, provisional: view.provisional, milkFactor: view.milkFactor, ranges: view.ranges, words: [intakeMoved(view.intake) ? 'bisher' : 'jetzt', 'neu'] });
 
 /** Preis und bei neuem Futter der Name @param {any} v @param {boolean} [name] */
 const newFeedFields = ({ view, draft }, name = true) => `<div class="form">${name ? `<label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name)}" autocomplete="off"></label>` : ''}

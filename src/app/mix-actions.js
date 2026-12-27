@@ -7,7 +7,7 @@ import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { currentNutrientsOf, feedTable, nutrientsOf } from './nutrient-actions.js';
 import { positionsOf } from './plan-actions.js';
-import { herdData, milkPriceNow, rationParts, resultOf } from './ration-assess.js';
+import { atIntake, herdData, milkPriceNow, rationParts, resultOf } from './ration-assess.js';
 import { uuidv7 } from './ids.js';
 import { goBackTimes, now, openView, openViews, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
@@ -21,6 +21,8 @@ const PRICE_DAYS = 28;
 
 /** Offenes Rationsformular unter den Seiten der Empfehlung */
 const rationForm = () => /** @type {any} */ (openViews().findLast((v) => v.kind === 'ration'));
+/** Entwurf der Ration, auf die gewählte Futteraufnahme umgerechnet @param {MixDraft|undefined} d */
+const workingRation = (d) => atIntake(rationForm()?.draft, d?.intake);
 const mixForm = () => /** @type {any} */ (openViews().findLast((v) => v.kind === 'ration-mix'));
 
 /** Kraftfutter am Trog, das sich ersetzen lässt; `any`: auch Silage und Saftfutter @param {any} draft @param {boolean} [any] */
@@ -65,7 +67,8 @@ export function mixFormInfo(v) {
   const d = /** @type {MixDraft} */ (v.draft);
   const limit = new Date(Date.parse(`${todayLocal()}T12:00:00Z`) - PRICE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const old = d.rows.filter((r) => priced(r) && r.priceDate && r.priceDate < limit && unchanged(v, r)).map((r) => /** @type {string} */ (r.priceDate)).sort()[0];
-  return { options: replaceable(rationForm()?.draft), hasTable: !!feedTable(), foodLimits: foodLimits(), problems: v.problems ?? [], oldPrices: old, canCopy: compositionOf(d.replaces).length > 0 };
+  const { draft, intake } = workingRation(d);
+  return { intake, options: replaceable(draft), hasTable: !!feedTable(), foodLimits: foodLimits(), problems: v.problems ?? [], oldPrices: old, canCopy: compositionOf(d.replaces).length > 0 };
 }
 const priced = (/** @type {MixRow} */ r) => typeof r.priceDt === 'number' && Number.isFinite(r.priceDt);
 /** Kalk, Salz und Ähnliches aus der festen Liste */
@@ -76,6 +79,7 @@ const unchanged = (v, r) => v.stored.some((/** @type {MixRow} */ s) => s.entry.i
 /** @param {(d:MixDraft, v:any) => void} change */
 const edit = (change) => update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'ration-mix') change(v.draft, v); });
 export const toggleReplaced = (/** @type {string} */ id) => edit((d) => { d.replaces = d.replaces.includes(id) ? d.replaces.filter((x) => x !== id) : [...d.replaces, id]; });
+export const setMixIntake = (/** @type {string} */ choice) => edit((d) => { d.intake = choice; });
 export const removeMixRow = (/** @type {number} */ index) => edit((d) => { d.rows.splice(index, 1); });
 export const copyCurrentMix = () => edit((d) => addCurrent(d));
 /** Alte Preise bestätigen */
@@ -107,7 +111,7 @@ const optional = (/** @type {number|undefined} */ x) => (typeof x === 'number' &
 
 /** @param {MixDraft} d @param {import('../core/rationplan.js').PlanGoal} goal @returns {{result:import('./mix-view.js').MixView, components?:any[]}} */
 function compute(d, goal) {
-  const draft = rationForm()?.draft;
+  const { draft, intake } = workingRation(d);
   const r = rationParts(draft);
   if (!r) return { result: { status: 'none', goal } };
   const { cow } = herdData(r.group);
@@ -135,7 +139,7 @@ function compute(d, goal) {
   const result = rationResult({ parts, costs: [...costs, { key: '@mix', name: label, dmKg: recipe.dmKg, eur: recipe.eurPerKg === null ? null : recipe.eurPerKg * recipe.fmKg }], cow, lactating: true, milkCt });
   const before = resultOf(r, cow);
   if (!result || !before || !nutrients) return { result: { status: 'none', goal } };
-  return { components, result: { status: plan.status, goal, name: d.name, recipe, values: nutrients.values, dmFraction: recipe.dmKg / recipe.fmKg, compare: { now: result, before, diff: compareRations(result, before) },
+  return { components, result: { status: plan.status, goal, ...(intake ? { intake } : {}), name: d.name, recipe, values: nutrients.values, dmFraction: recipe.dmKg / recipe.fmKg, compare: { now: result, before, diff: compareRations(result, before) },
     worse: plan.worse.map((h) => `${h.key}:${h.kind}`), binding: plan.binding, animals: r.group.animalCount, replaced: d.replaces.map((id) => r.feeds[id]?.name ?? '?'), notes: notesFor(d, components, draft) } };
 }
 
@@ -224,12 +228,13 @@ export async function applyOpenMix() {
     ...(recipe.eurPerKg === null ? {} : { planPricePerTDm: Math.round((recipe.eurPerKg / dmFraction) * 100000) / 100 }) });
   const problems = validateFeed(feed, state.master.feed);
   if (problems.length) return update(() => { v.problems = problems; });
-  const r = rationParts(form.draft);
+  const { draft } = workingRation(wish.draft);
+  const r = rationParts(draft);
   if (!r) return;
   saving = true;
   try {
-    const amounts = positionsOf(form.draft, r).filter((p) => p.place === 'mix').map((p) => ({ id: p.id, dmKg: p.dmKg }));
-    const next = applyMix(form.draft, replaces, feed, r.feeds, amounts);
+    const amounts = positionsOf(draft, r).filter((p) => p.place === 'mix').map((p) => ({ id: p.id, dmKg: p.dmKg }));
+    const next = applyMix(draft, replaces, feed, r.feeds, amounts);
     await saveMasterData('feed', undefined, feed);
     await recordEvent(EVENT_TYPES.feedAnalysed, { feedId: feed.id, source: 'label', date: todayLocal(), dmFraction, values: {}, components: v.components, note: 'Rezept aus der Mischfutter-Empfehlung' });
     await reloadEvents();

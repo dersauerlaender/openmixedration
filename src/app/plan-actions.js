@@ -1,9 +1,9 @@
 // Rationsvorschläge: rechnen, Ziel und Schrittweite wechseln, in das offene Rationsformular übernehmen.
 
-import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationHints, rationNutrition, silageRisk, withIntake } from '../core/index.js';
+import { applyPlan, compareRations, guideDistances, nutritionParts, pastureOf, planHelps, PLAN_GOALS, planRation, rationNutrition, silageRisk } from '../core/index.js';
 import { foodLimits } from './food-limits-actions.js';
 import { currentNutrientsOf, nutrientsOf } from './nutrient-actions.js';
-import { herdData, intakeRiskOf, milkPriceNow, rangesOf, rationParts, recentIntakeOf, resultOf, stockCapsOf } from './ration-assess.js';
+import { atIntake, herdData, intakeRiskOf, milkPriceNow, newHints, rangesOf, rationParts, resultOf, stockCapsOf } from './ration-assess.js';
 import { goBack, openView, openViews, state, update } from './runtime.js';
 
 /** @typedef {import('../core/rationplan.js').PlanGoal} PlanGoal */
@@ -34,27 +34,20 @@ export function positionsOf(draft, r) {
 /**
  * Vorschlag für die gewählte Futteraufnahme: Zuerst wird die jetzige Mischung am Trog darauf umgerechnet, dann wie sonst nach besseren Mengen gesucht.
  * @param {any} draft @param {PlanGoal} goal @param {number} step @param {string} choice Abweichung in kg TM je Tier oder „eaten“ für die zuletzt gefressene Menge
- * @returns {{plan:import('./plan-view.js').PlanView & {intake?:import('./plan-view.js').PlanIntake}, next?:any}}
+ * @returns {{plan:import('./plan-view.js').PlanView & {intake?:import('./intake-risk-view.js').IntakeChoice}, next?:any}}
  */
 function compute(draft, goal, step, choice) {
   const r = rationParts(draft);
   if (!r) return computeFor(draft, goal, step);
-  const { cow } = herdData(r.group);
-  const mixDmKg = r.overview.rows.reduce((s, x) => s + x.dmKg, 0);
-  const planDmKg = r.parts.reduce((s, p) => s + p.dmKg, 0);
-  const eatenDmKg = recentIntakeOf(r.group.id)?.dmKg;
-  const delta = choice === 'eaten' ? (eatenDmKg ?? planDmKg) - planDmKg : Number(choice);
-  const scaled = withIntake(draft, mixDmKg, delta);
-  const intake = { choice, planDmKg, dmKg: scaled === draft ? planDmKg : planDmKg + delta, ...(eatenDmKg !== undefined ? { eatenDmKg } : {}) };
+  const { draft: scaled, intake } = atIntake(draft, choice);
   const result = computeFor(scaled, goal, step);
-  if (scaled === draft) return { ...result, plan: { ...result.plan, intake } };
+  if (scaled === draft || !intake) return { ...result, plan: { ...result.plan, ...(intake ? { intake } : {}) } };
   // Was allein durch die andere Futteraufnahme aus den Richtwerten fällt, zeigt der Vergleich bei gleicher Aufnahme nicht
-  const hints = (/** @type {ReturnType<typeof rationParts>} */ x) => { const n = x && rationNutrition(x.parts, { cow, lactating: true }); return n ? rationHints(n).map((h) => `${h.key}:${h.kind}`) : []; };
-  const known = new Set(hints(r));
-  const outside = hints(rationParts(result.next ?? scaled)).filter((h) => !known.has(h));
+  const outside = newHints(rationParts(result.next ?? scaled), r);
   if (result.plan.status !== 'none' && result.plan.status !== 'healthy') return { ...result, plan: { ...result.plan, intake: { ...intake, outside } } };
   // Keine bessere Mischung: Die jetzige lässt sich trotzdem an die Futteraufnahme anpassen
   const after = rationParts(scaled);
+  const { cow } = herdData(r.group);
   const now = resultOf(after, cow), before = resultOf(r, cow);
   if (!now || !before) return { ...result, plan: { ...result.plan, intake } };
   return { plan: { ...result.plan, intake: { ...intake, outside }, adapt: { compare: { now, before, diff: compareRations(now, before) }, ranges: rangesOf(after, r) } }, next: scaled };

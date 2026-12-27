@@ -8,7 +8,7 @@ import { replaceable, WISH_KEY } from './mix-actions.js';
 import { currentNutrientsOf, feedTable, feedTableReady, nutrientsOf } from './nutrient-actions.js';
 import { entryTitle } from './nutrient-view.js';
 import { positionsOf } from './plan-actions.js';
-import { feedPrices, herdData, milkPriceNow, rangesOf, rationParts, resultOf, stockCapsOf } from './ration-assess.js';
+import { atIntake, feedPrices, herdData, milkPriceNow, rangesOf, rationParts, resultOf, stockCapsOf } from './ration-assess.js';
 import { goBackTimes, openView, openViews, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 
@@ -43,7 +43,7 @@ function shortages(draft) {
   return (r ? stockCapsOf(r) : []).filter((c) => c.maxShare < 0.995).flatMap((c) => c.feedIds.map((feedId) => ({ feedId, percent: Math.ceil((1 - c.maxShare) * 100 - 1e-9) }))).sort((a, b) => b.percent - a.percent);
 }
 
-/** @param {{replaces?:string, dmKg?:number, percent?:number, mode?:string}} change */
+/** @param {{intake?:string, replaces?:string, dmKg?:number, percent?:number, mode?:string}} change */
 export const setNewFeeds = ({ percent, ...change }) => update(() => {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'new-feeds') return;
@@ -53,7 +53,7 @@ export const setNewFeeds = ({ percent, ...change }) => update(() => {
 
 /** Grundlage für alle Seiten @param {any} v Liste */
 function base(v) {
-  const draft = rationForm()?.draft;
+  const { draft, intake } = atIntake(rationForm()?.draft, v.intake);
   const r = rationParts(draft);
   if (!r) return null;
   const { cow, milkFactor } = herdData(r.group);
@@ -64,7 +64,7 @@ function base(v) {
   const percent = optional(v.draft.percent);
   const dmKg = percent > 0 && old ? (old.dmKg * Math.min(100, Number(percent))) / 100 : v.dmKg;
   const input = { positions, cow, milkCt: milkPriceNow().ctPerKg, daily: foodLimits(), limits: r.group.feedLimits, feeds: r.feeds, ...(pasture ? { pasture } : {}) };
-  return { draft, r, cow, milkFactor, pasture, positions, old, dmKg, input };
+  return { draft, intake, r, cow, milkFactor, pasture, positions, old, dmKg, input };
 }
 
 /** Eigene Futtermittel mit Nährstoffen; Mineralfutter, Lager mit mehreren Futtermitteln und Archiviertes nicht @param {NonNullable<ReturnType<typeof base>>} b @returns {Candidate[]} */
@@ -106,8 +106,8 @@ function combinationOf(b, v, candidates, dmKg, feeds) {
 export function newFeedsInfo(v) {
   const table = feedTable();
   const b = base(v);
-  const need = shortages(rationForm()?.draft).find((s) => s.feedId === v.replaces);
-  const info = { mode: v.mode, q: v.q, percent: optional(v.draft.percent), need: need?.percent ?? null, table: table === undefined ? undefined : !!table, options: replaceable(rationForm()?.draft, true), replaces: v.replaces, dmKg: v.dmKg, milkFactor: b?.milkFactor ?? 1, missing: null, reference: null, combination: null };
+  const need = shortages(b?.draft).find((s) => s.feedId === v.replaces);
+  const info = { intake: b?.intake ?? null, mode: v.mode, q: v.q, percent: optional(v.draft.percent), need: need?.percent ?? null, table: table === undefined ? undefined : !!table, options: replaceable(b?.draft, true), replaces: v.replaces, dmKg: v.dmKg, milkFactor: b?.milkFactor ?? 1, missing: null, reference: null, combination: null };
   if (!b || table === undefined || v.mode === 'check') return { ...info, result: /** @type {const} */ ({ status: 'none' }) };
   const own = ownFeeds(b);
   // Steht das Futter schon in den Stammdaten, zählen dessen Werte
@@ -147,7 +147,7 @@ function comparison(b, next, added) {
   // Reichweite des Futters auf dem Betrieb; ein neues hat noch keinen Bestand
   const known = Object.fromEntries(Object.entries(next).filter(([id]) => r.feeds[id]));
   const ranges = rangesOf(rationParts(applyTroughAmounts(b.draft, troughNow(b), known, r.feeds, uuidv7)), r);
-  return { compare: { now, before, diff: compareRations(now, before) }, ranges, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor: b.milkFactor };
+  return { compare: { now, before, diff: compareRations(now, before) }, ranges, intake: b.intake, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor: b.milkFactor };
 }
 /** Heute am Trog, kg TM je Tier @param {NonNullable<ReturnType<typeof base>>} b */
 const troughNow = (b) => Object.fromEntries(b.positions.filter((p) => p.place === 'mix' && !p.fixed).map((p) => [p.id, p.dmKg]));
@@ -283,7 +283,7 @@ export async function applyNew() {
   }
   saving = true;
   try {
-    const draft = syncSequence(applyTroughAmounts(form.draft, troughNow(b), next, { ...b.r.feeds, ...Object.fromEntries(created.map((f) => [f.id, f])) }, uuidv7, v.kind === 'new-feed' ? list.replaces : undefined), uuidv7);
+    const draft = syncSequence(applyTroughAmounts(b.draft, troughNow(b), next, { ...b.r.feeds, ...Object.fromEntries(created.map((f) => [f.id, f])) }, uuidv7, v.kind === 'new-feed' ? list.replaces : undefined), uuidv7);
     for (const feed of created) await saveMasterData('feed', undefined, feed);
     if (created.length) await reloadEvents();
     form.draft = draft;

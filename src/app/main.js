@@ -96,7 +96,7 @@ import { openStockGoals, rangesWithGoals, saveStockGoals, stockGoalsInfo } from 
 import { renderStockGoals } from './stock-goals-view.js';
 import { forgetAppointment, saveAppointment } from './calendar-actions.js';
 import { renderAppointmentHints } from './calendar-view.js';
-import { applyOpenMix, confirmPrices, copyCurrentMix, mixFormInfo, mixResultInfo, openMix, removeMixRow, runMix, setMixGoal, shareMix, toggleReplaced } from './mix-actions.js';
+import { applyOpenMix, confirmPrices, copyCurrentMix, mixFormInfo, mixResultInfo, openMix, removeMixRow, runMix, setMixGoal, setMixIntake, shareMix, toggleReplaced } from './mix-actions.js';
 import { applyNew, checkOptions, newFeedsInfo, openFeedCheck, openNewFeed, openNewFeeds, refreshNewFeed, setFeedCheck, setNewFeeds } from './newfeed-actions.js';
 import { renderCheckList, renderFeedCheck, renderNewFeed, renderNewFeeds } from './newfeed-view.js';
 import { renderMixForm, renderMixResult } from './mix-view.js';
@@ -1069,11 +1069,13 @@ app.addEventListener('change', (ev) => {
   if (v?.kind === 'ration' && el.dataset.compareRation !== undefined) update(() => { v.compareId = el.value; });
 });
 
-// Vorschlag: größte Änderung je Futtermittel, Futteraufnahme
+// Vorschlag: größte Änderung je Futtermittel; Futteraufnahme auch bei Mischfutter und Ersatz
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLSelectElement} */ (ev.target);
   if (state.view?.kind === 'ration-plan' && el.dataset.planStep !== undefined) setPlan({ step: Number(el.value) });
   if (state.view?.kind === 'ration-plan' && el.dataset.planIntake !== undefined) setPlan({ intake: el.value });
+  if (state.view?.kind === 'ration-mix' && el.dataset.planIntake !== undefined) setMixIntake(el.value);
+  if (state.view?.kind === 'new-feeds' && el.dataset.planIntake !== undefined) setNewFeeds({ intake: el.value });
 });
 
 // Mindest- und Höchstmengen: Einheit wechseln, Futtermittel ergänzen

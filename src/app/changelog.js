@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.176.0', date: '2026-12-27', items: [
+    'Mischfutter empfehlen und Futter ersetzen oder prüfen: Auch hier kannst du jetzt die Futteraufnahme wählen, zum Beispiel die zuletzt gefressene Menge. Rezept, passende Menge und Höchstpreis gelten dann dafür.',
+  ] },
   { version: '0.175.0', date: '2026-12-27', items: [
     'Ration → Bewertung: „Wenn die Kühe mehr oder weniger fressen“ zeigt, für wie viel Milch das Futter bei 1 oder 2 kg TM mehr oder weniger je Tier reicht. Das steht auch beim Vorschlag für die Mengen.',
     'Vorschlag für die Mengen: Du kannst jetzt die Futteraufnahme wählen, zum Beispiel die zuletzt gefressene Menge. Die App passt die Mengen am Trog daran an und sucht dafür die beste Mischung.',

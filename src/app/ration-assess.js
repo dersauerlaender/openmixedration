@@ -1,7 +1,7 @@
 // Bewertung einer Ration im Formular: Futter je Tier und Tag, Nährstoffe und Milch, eigene Grenzen, Vergleich. Gerechnet wird im Kern.
 
-import { checkAmounts, combineRanges, compareRations, feedRanges, intakeRisk, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, equalShareCategories, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
-  rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, stockCaps, withMeasuredSupplements } from '../core/index.js';
+import { checkAmounts, combineRanges, compareRations, feedRanges, intakeRisk, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, equalShareCategories, nutritionParts, pastureOf, planningPrices, rationHints, rationLimits, rationNutrition, rationOverview, rationResult,
+  rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, stockCaps, withIntake, withMeasuredSupplements } from '../core/index.js';
 import { baleStats } from './bale-actions.js';
 import { moreFields, resultRow } from './form.js';
 import { formatDate } from './format.js';
@@ -41,6 +41,30 @@ export const intakeRiskOf = ({ overview, feeds, draft }, cow) => intakeRisk(nutr
 export function recentIntakeOf(groupId) {
   const today = todayLocal();
   return derived('recentIntake', `${groupId}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, groupId, { today, feeds: state.master.feed, ...stockNow() }));
+}
+
+/**
+ * Jetzige Mischung am Trog auf die gewählte Futteraufnahme umrechnen, Grundlage für alle Empfehlungen
+ * @param {any} draft @param {string} [choice] Abweichung in kg TM je Tier oder „eaten“ für die zuletzt gefressene Menge
+ * @returns {{draft:any, intake:import('./intake-risk-view.js').IntakeChoice|null}} outside: Richtwerte, die nur durch die andere Aufnahme verletzt sind
+ */
+export function atIntake(draft, choice = '0') {
+  const r = rationParts(draft);
+  if (!r) return { draft, intake: null };
+  const planDmKg = r.parts.reduce((s, p) => s + p.dmKg, 0);
+  const eatenDmKg = recentIntakeOf(r.group.id)?.dmKg;
+  const delta = choice === 'eaten' ? (eatenDmKg ?? planDmKg) - planDmKg : Number(choice);
+  const scaled = withIntake(draft, r.overview.rows.reduce((s, x) => s + x.dmKg, 0), delta);
+  const same = scaled === draft;
+  return { draft: scaled, intake: { choice, planDmKg, dmKg: same ? planDmKg : planDmKg + delta, ...(eatenDmKg !== undefined ? { eatenDmKg } : {}), outside: same ? [] : newHints(rationParts(scaled), r) } };
+}
+
+/** Richtwerte, die erst mit der anderen Ration verletzt sind, „Stoff:low“ oder „Stoff:high“ @param {ReturnType<typeof rationParts>} now @param {NonNullable<ReturnType<typeof rationParts>>} before */
+export function newHints(now, before) {
+  const { cow } = herdData(before.group);
+  const hints = (/** @type {ReturnType<typeof rationParts>} */ x) => { const n = x && rationNutrition(x.parts, { cow, lactating: true }); return n ? rationHints(n).map((h) => `${h.key}:${h.kind}`) : []; };
+  const known = new Set(hints(before));
+  return hints(now).filter((h) => !known.has(h));
 }
 
 /** Kuhdaten und zuletzt gemolkene Milch einer Gruppe; milkFactor: Tiere der Gruppe je gemolkener Kuh @param {any} group */

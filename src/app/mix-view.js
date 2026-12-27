@@ -7,13 +7,14 @@ import { actionBar, moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { esc } from './home.js';
 import { amountText } from './ration-view.js';
+import { intakeBasis, intakeMoved, intakeSelect } from './intake-risk-view.js';
 import { hintText, renderCompareBody } from './ration-compare.js';
 import { HINT_NAMES } from './ration-nutrition.js';
 import { GOALS } from './plan-view.js';
 
 /** @typedef {import('../core/feedmix.js').FeedComponent} FeedComponent */
 /** @typedef {{entry:NonNullable<FeedComponent['entry']>, name:string, priceDt?:number, priceDate?:string, minPercent?:number, maxPercent?:number}} MixRow Preis in € je dt FM */
-/** @typedef {{replaces:string[], surchargeDt?:number, daily:boolean, name:string, rows:MixRow[]}} MixDraft */
+/** @typedef {{replaces:string[], surchargeDt?:number, daily:boolean, name:string, rows:MixRow[], intake?:string}} MixDraft intake: gewählte Futteraufnahme, siehe `atIntake` */
 
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 /** Anteil: ganze Prozent ohne Nachkommastelle */
@@ -29,7 +30,7 @@ const field = (label, bind, value, unit, aria) => `<label class="mix-field"><spa
 
 /**
  * @param {MixDraft} d
- * @param {{options:{id:string, name:string, dmKg:number}[], hasTable:boolean, problems:string[], oldPrices:string|undefined, canCopy:boolean, foodLimits:readonly import('../core/mixrules.js').FoodLimit[]}} info oldPrices: ältestes Datum veralteter Preise
+ * @param {{intake?:import('./intake-risk-view.js').IntakeChoice|null, options:{id:string, name:string, dmKg:number}[], hasTable:boolean, problems:string[], oldPrices:string|undefined, canCopy:boolean, foodLimits:readonly import('../core/mixrules.js').FoodLimit[]}} info oldPrices: ältestes Datum veralteter Preise
  */
 export function renderMixForm(d, info) {
   if (!info.options.length) return `<section class="card"><h2>Mischfutter empfehlen</h2><p class="message small">In dieser Ration liegt kein Kraftfutter am Trog, das ein neues Mischfutter ersetzen könnte. Trage zuerst ein Futtermittel mit der gewünschten Menge ein.</p>${actionBar({ ok: 'Zurück', okAction: 'back' })}</section>`;
@@ -42,7 +43,8 @@ export function renderMixForm(d, info) {
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
       <h3>Ersetzt am Trog</h3>
       <div class="segmented feeds stacked">${info.options.map((o) => `<button class="secondary${d.replaces.includes(o.id) ? ' on' : ''}" data-action="mix-replace" data-id="${esc(o.id)}" aria-pressed="${d.replaces.includes(o.id)}">${esc(o.name)}<small>${n(o.dmKg, 2)} kg TM je Tier</small></button>`).join('')}</div>
-      <p class="muted small">Die Menge bleibt gleich${chosen.length ? `: ${n(chosen.reduce((s, o) => s + o.dmKg, 0), 2)} kg TM je Tier und Tag` : ''}. Gesucht wird nur das Rezept.</p>
+      ${info.intake ? `<div class="form">${intakeSelect(info.intake)}</div>` : ''}
+      <p class="muted small">${intakeMoved(info.intake) ? 'Alle Mengen am Trog sind auf diese Futteraufnahme umgerechnet, die Menge des Mischfutters auch' : 'Die Menge bleibt gleich'}${chosen.length ? `: ${n(chosen.reduce((s, o) => s + o.dmKg, 0), 2)} kg TM je Tier und Tag` : ''}. Gesucht wird nur das Rezept.</p>
       <h3>Das darf hinein</h3>
       ${d.rows.length ? '' : '<p class="muted small">Noch nichts ausgewählt.</p>'}
       <div class="form">${rows}</div>
@@ -63,7 +65,7 @@ export function renderMixForm(d, info) {
 const reasons = (binding) => binding.map((b) => (b.type === 'share' ? `${b.kind === 'high' ? 'Höchstanteil' : 'Mindestanteil'} bei ${esc(b.name)}` : b.type === 'daily' ? `übliche Tagesmenge: ${esc(b.name)}` : b.type === 'guide' ? `Richtwert für ${HINT_NAMES[b.key] ?? esc(b.key)}` : `deine Höchstmenge bei ${esc(b.name)}`));
 
 /**
- * @typedef {{status:'ok'|'short', goal:import('../core/rationplan.js').PlanGoal, name:string, recipe:import('../core/mixplan.js').MixRecipe, values:import('../core/feedtable.js').FeedValues, dmFraction:number, compare:{now:any, before:any, diff:any},
+ * @typedef {{status:'ok'|'short', goal:import('../core/rationplan.js').PlanGoal, intake?:import('./intake-risk-view.js').IntakeChoice, name:string, recipe:import('../core/mixplan.js').MixRecipe, values:import('../core/feedtable.js').FeedValues, dmFraction:number, compare:{now:any, before:any, diff:any},
  *   worse:string[], binding:import('../core/rationplan.js').Binding[], animals:number, replaced:string[], notes:string[]}
  *   |{status:'nutrients'|'price', goal:import('../core/rationplan.js').PlanGoal, names:string[]}|{status:'milkPrice'|'healthy'|'none', goal:import('../core/rationplan.js').PlanGoal}} MixView
  */
@@ -87,7 +89,7 @@ export function renderMixResult(r, info) {
   return `<section class="card"><h2>Rezept</h2>${head}${short}${table}${perKg}
       <div class="row"><button class="secondary" data-action="mix-share">Rezept teilen</button></div>
       ${r.notes.length ? `<ul class="small plan-why">${r.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      <h3>Veränderung der Ration</h3>${renderCompareBody(r.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, words: ['jetzt', 'neu'] })}
+      <h3>Veränderung der Ration</h3>${intakeBasis(r.intake)}${renderCompareBody(r.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, words: [intakeMoved(r.intake) ? 'bisher' : 'jetzt', 'neu'] })}
       ${why.length ? `<p class="small"><strong>Weiter geht es nicht wegen:</strong></p><ul class="small plan-why">${why.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
       <p class="muted small help-text">Gerechnet wird mit mittleren Tabellenwerten. Sprich das Rezept mit deinem Händler oder Berater durch und stelle langsam um.</p>
       <h3>In die Ration übernehmen</h3>
