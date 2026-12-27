@@ -1412,13 +1412,21 @@ function openSettingsHit(id) {
   if (to.view) return update(() => openView({ kind: /** @type {'groups'} */ (to.view) }));
   if (to.more) rememberMore(to.more, true);
   if (to.part) openThresholds(to.part); else update(() => openView({ kind: 'settings', section: to.section }));
-  setTimeout(() => {
+  const opened = state.view;
+  const until = Date.now() + 2000;
+  let scrolled = false;
+  // Angaben, die nachgeladen werden (Speicher, Protokoll), zeichnen die Seite neu; die Markierung kommt dann wieder dazu
+  const mark = () => {
+    if (state.view !== opened) return;
+    if (Date.now() < until) setTimeout(mark, 100);
     const place = to.path ? document.querySelector(`[data-threshold="${to.path}"]`)?.closest('label') : to.more ? document.querySelector(`[data-more="${to.more}"]`)
       : [...document.querySelectorAll('.card h2')].find((h) => h.firstChild?.textContent?.trim() === to.h2)?.closest('.card');
-    if (!place) return;
+    if (!place || place.classList.contains('found')) return;
     place.classList.add('found');
-    place.scrollIntoView({ block: 'center' });
-  }, 50);
+    if (!scrolled) place.scrollIntoView({ block: 'center' });
+    scrolled = true;
+  };
+  setTimeout(mark, 50);
 }
 
 /** Seite mit den Schiebern; die Anzeige der Waage gehört zum Gerät, der Zuschlag zu den Angaben des Betriebs @param {import('./thresholds-view.js').ThresholdPart} part */

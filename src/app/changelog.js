@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.167.1', date: '2026-12-27', items: [
+    'Behoben: Bei der Suche in den Einstellungen fehlte manchmal die Markierung der gefundenen Stelle.',
+  ] },
   { version: '0.167.0', date: '2026-12-27', items: [
     'Lieferschein: Die App liest jetzt auch Höchstmengen wie „max. 5 kg je Tier und Tag“ oder „nicht mehr als 200 g je Kuh und Tag“. Sie stehen bei den eigenen Werten des Futtermittels und lassen sich dort ändern.',
     'Die Ration warnt, wenn die Menge darüber liegt, und die Vorschläge für die Mengen halten sie ein.',
