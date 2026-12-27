@@ -703,12 +703,12 @@ Beispielablauf Laktierende: Grassilage 500–700 kg (geladen 640 kg), Frischhalt
 Futtermittel ist in einer Leiste vorausgewählt. Die Differenz zur letzten Eingabe gehört zu diesem
 Futtermittel. Jede Eingabe hat einen Zeitstempel und lässt sich korrigieren oder rückgängig machen.
 
-**Vorschläge nach jeder Eingabe** (Toleranz je 5 % unter und über Soll, getrennt einstellbar; bei einem Bereich gilt der Bereich als Soll):
+**Vorschläge nach jeder Eingabe** (Toleranz 2 % unter und 5 % über Soll, getrennt einstellbar; bei einem Bereich gilt der Bereich als Soll):
 
 | Stand des Schritts | Vorschlag |
 | --- | --- |
-| mehr als 5 % unter Soll | weiterladen |
-| bis 5 % unter Soll | Schritt abschließen oder nachladen |
+| mehr als 2 % unter Soll | weiterladen |
+| bis 2 % unter Soll | Schritt abschließen oder nachladen |
 | bis 5 % über Soll | sofort weiter zum nächsten Schritt oder Eingabe korrigieren |
 | mehr als 5 % über Soll | Schaufel dem nächsten Schritt zuordnen, Eingabe korrigieren oder Überladung übernehmen |
 
@@ -1319,7 +1319,7 @@ zusätzliche Lizenzmodelle möglich bleiben.
 
 Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt für alle Geräte):
 
-- Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, 0–30 %).
+- Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, beim Beladen unter Soll 2 %; 0–30 %).
 - Bewertung der Abweichung: Grenzen für sehr gut / gut / mittel / schlecht (Vorgabe 1 / 3 / 5 / 7 %), aufsteigend.
 - Waagenschritt (Vorgabe 5 kg) und Feinwaage-Grenze (Vorgabe 10 kg, 0 = nie).
 - Restfutter-Regelung: Anzahl Fütterungen für das Mittel N (Vorgabe 3), größte Änderung des Zuschlags je

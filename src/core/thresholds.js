@@ -11,7 +11,7 @@
 /** @type {Readonly<Thresholds>} */
 export const DEFAULT_THRESHOLDS = Object.freeze({
   // Beladen: ab so viel unter Soll „Fast am Ziel“, bis so viel über Soll „Ziel erreicht“, darüber Warnung
-  load: Object.freeze({ below: 0.05, above: 0.05 }),
+  load: Object.freeze({ below: 0.02, above: 0.05 }),
   // Entladen: dasselbe je Gruppe
   unload: Object.freeze({ below: 0.05, above: 0.05 }),
   // Bewertung der Abweichung (Ampel): sehr gut unter, gut bis, mittel bis, schlecht bis, darüber sehr schlecht
