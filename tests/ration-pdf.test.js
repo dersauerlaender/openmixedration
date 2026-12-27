@@ -16,6 +16,16 @@ test('Zeichen: Umlaute, €, Anführungszeichen; Minus wird Strich, Fremdes wird
   assert.deepEqual(encodeText('a\nb'), [97, 32, 98]);
 });
 
+test('Lesen: Zeichen 128 bis 159 hängen nicht an der Laufzeit', async () => {
+  const text = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ äß';
+  const doc = createPdf({ title: 'T', footer: 'F' });
+  doc.text(text);
+  // Wie Node 22.16: „windows-1252“ liefert dort Steuerzeichen statt € und Anführungszeichen
+  const Native = globalThis.TextDecoder;
+  globalThis.TextDecoder = /** @type {any} */ (class extends Native { decode(/** @type {any} */ x) { return this.encoding === 'windows-1252' ? String.fromCharCode(...x) : super.decode(x); } });
+  try { assert.ok((await read(doc.bytes())).includes(text)); } finally { globalThis.TextDecoder = Native; }
+});
+
 test('Umbruch: jede Zeile passt, nichts geht verloren, geschützte Leerzeichen halten zusammen', () => {
   const text = 'Rapsextraktionsschrotmischungsfuttermittelbezeichnung mit 4\u00a0kg am Tag';
   const lines = wrapText(text, 80, 10);

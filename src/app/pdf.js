@@ -1,8 +1,13 @@
 // Text aus einem PDF lesen, ohne Zusatzbibliothek und nur auf diesem Gerät: Seiten, Schriften und Textbefehle, entpackt vom Browser. Bilder (gescannte
 // Seiten) enthalten keinen Text. Ergebnis sind Textstücke mit Lage, daraus Zeilen in der Reihenfolge des PDF und Tabellenzeilen nach Höhe.
 
+import { WINDOWS_1252_HIGH } from './pdf-write.js';
+
 /** @typedef {{page:number, x:number, x2:number, y:number, size:number, text:string}} PdfItem y von unten */
 /** @typedef {{x:number, x2:number, text:string}} PdfCell */
+
+/** Zeichen aus Windows-1252, mit fester Tabelle: Manche Laufzeiten (Node 22.16) lesen 128 bis 159 über TextDecoder als Steuerzeichen @param {number} c */
+const windows1252 = (c) => { const x = WINDOWS_1252_HIGH[c - 128]; return x === undefined || x === '?' ? String.fromCharCode(c) : x; };
 
 const MAX_BYTES = 40e6;
 const MAX_PAGES = 30;
@@ -261,8 +266,7 @@ async function loadFont(doc, f) {
   (doc.get(f.Widths) ?? []).forEach((/** @type {any} */ x, /** @type {number} */ i) => widths.set(first + i, doc.get(x)));
   missing = doc.get(doc.get(f.FontDescriptor)?.MissingWidth) || missing;
   const enc = doc.get(f.Encoding);
-  const base = (enc instanceof Name ? enc.s : doc.get(enc?.BaseEncoding)?.s) === 'MacRomanEncoding' ? 'macintosh' : 'windows-1252';
-  const decoder = new TextDecoder(base);
+  const mac = (enc instanceof Name ? enc.s : doc.get(enc?.BaseEncoding)?.s) === 'MacRomanEncoding' ? new TextDecoder('macintosh') : null;
   /** @type {Map<number, string>} */
   const differences = new Map();
   let code = 0;
@@ -271,7 +275,7 @@ async function loadFont(doc, f) {
     if (x instanceof Name) { const g = GLYPHS[x.s] ?? (x.s.length === 1 ? x.s : /^uni[0-9A-F]{4}$/.test(x.s) ? String.fromCharCode(parseInt(x.s.slice(3), 16)) : undefined); if (g !== undefined) differences.set(code, g); }
     code++;
   }
-  return { wide, text: (c) => unicode.get(c) ?? differences.get(c) ?? decoder.decode(new Uint8Array([c])), width: (c) => widths.get(c) ?? missing };
+  return { wide, text: (c) => unicode.get(c) ?? differences.get(c) ?? (mac ? mac.decode(new Uint8Array([c])) : windows1252(c)), width: (c) => widths.get(c) ?? missing };
 }
 
 /** Lage: [a b c d e f]; `m` wird vor `n` angewendet @param {number[]} m @param {number[]} n */

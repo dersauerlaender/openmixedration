@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.171.0';
+const VERSION = 'omr-shell-0.171.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '5e94eda1ef10b9c1',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'f7a801e6742eb1a6',
+  'src/app/version.js': 'd45d50a7a7ec4ca6',
   'src/app/shell.js': '4e56f7502c8632d3',
   'src/core/stock.js': '2b33a7b3bb3dfead',
   'src/app/stock-view.js': 'e26a64c463ab8b42',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '3cb8ada1ff6cc264',
+  'src/app/changelog.js': 'b0a6333138d2818b',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'c6ca31e0ba04782a',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -165,7 +165,7 @@ const HASHES = {
   'src/core/milkcontents.js': '0645e15357664b4a',
   'src/core/labreport.js': '32fc5d201998acc7',
   'src/core/filekind.js': 'b656762a1e155eee',
-  'src/app/pdf.js': 'bea2b5cd1e735b93',
+  'src/app/pdf.js': '834b980602f5907c',
   'src/app/shared-actions.js': '9e113f89c3f88f77',
   'src/app/shared-view.js': '6b3a40de53b6a4b3',
   'src/core/feedlimits.js': '7d45b95c69bbe3e0',
@@ -205,7 +205,7 @@ const HASHES = {
   'src/app/nutrient-guide-actions.js': 'e6ee01096393dcd8',
   'src/app/settings-view.js': '6309480befd06961',
   'src/app/settings-search.js': 'faf108e9ce5bb8cf',
-  'src/app/pdf-write.js': '498c35142e06f9b2',
+  'src/app/pdf-write.js': 'fbfea668db305591',
   'src/app/ration-pdf.js': 'a33c08eaf716452c',
   'src/app/ration-pdf-actions.js': '462b06c532388c46',
   'src/app/disclaimer.js': 'cb7cae6caaacd2c9',

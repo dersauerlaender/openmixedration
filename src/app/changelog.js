@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.171.1', date: '2026-12-27', items: [
+    'PDFs einlesen: Zeichen wie € und Anführungszeichen werden jetzt überall gleich gelesen, unabhängig vom Browser.',
+  ] },
   { version: '0.171.0', date: '2026-12-27', items: [
     'Milchschätzung: Kühe mit hoher Futteraufnahme verwerten das Futter schlechter. Fehlen einem Futtermittel die Angaben, um das einzurechnen, steht jetzt ein Hinweis dabei, welches Futter und welche Angaben es sind: in der Ration, im PDF und in der Auswertung. Die Schätzung selbst rechnet wie bisher.',
   ] },
