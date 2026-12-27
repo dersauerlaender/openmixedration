@@ -38,9 +38,9 @@ export function partsWithNewFeed(positions, replaces, dmKg, added) {
  * @typedef {{id:string, name:string, dmFraction:number, nutrients?:import('./rationnutrients.js').Effective, eurPerKg:number|null}} Candidate Futter, das hinein könnte; eurPerKg je kg TM
  * @typedef {{positions:PlanPosition[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null, daily?:readonly import('./mixrules.js').FoodLimit[], limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} SwapBase
  *   daily: übliche Tagesmengen; limits: eigene Höchstmengen der Gruppe
- * @typedef {{id:string, name:string, dmFraction:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, worse:{key:string, kind:string}[], better:{key:string, kind:string}[], over?:string}} NewFeedResult
+ * @typedef {{id:string, name:string, dmFraction:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, worse:{key:string, kind:string}[], better:{key:string, kind:string}[], over?:string, overMaker?:boolean}} NewFeedResult
  *   milkKg: Änderung je Tier und Tag; maxEurPerKg: Preis je kg FM, bei dem es so gut ist wie `reference`, kann negativ sein, null = nicht zu rechnen; gainEur: Vorteil je Tier und Tag gegenüber `reference`, nur mit Preis;
- *   over: Tagesmenge, die damit überschritten wäre
+ *   over: Tagesmenge, die damit überschritten wäre; overMaker: es ist die Grenze laut Hersteller
  */
 
 /** Eintrag der Tabelle als Futter @param {FeedTableEntry} e @param {number|null} [eurPerKgFm] @returns {Candidate} */
@@ -51,17 +51,30 @@ const usable = (/** @type {Candidate} */ c) => { const v = c.nutrients && values
 const hintKey = (/** @type {{key:string, kind:string}} */ h) => `${h.key}:${h.kind}`;
 
 /**
- * Tagesmengen und eigene Höchstmengen als lineare Grenzen. Was die Ration heute schon überschreitet, darf so bleiben, aber nicht mehr werden.
+ * Tagesmengen, eigene Höchstmengen und Grenzen laut Hersteller als lineare Grenzen. Was die Ration heute schon überschreitet, darf so bleiben, aber nicht mehr werden.
  * @param {SwapBase} base @param {Candidate[]} candidates @param {number} intake
- * @returns {{name:string, own:boolean, max:number, amount:(parts:NutritionPart[]) => number}[]}
+ * @returns {{name:string, type:'daily'|'limit'|'maker', max:number, amount:(parts:NutritionPart[]) => number}[]}
  */
 function amountCaps({ positions, daily = [], limits = {}, feeds }, candidates, intake) {
   const all = { ...feeds, ...Object.fromEntries(candidates.map((c) => [c.id, { ...feeds[c.id], dmFraction: c.dmFraction }])) };
   const today = positions.flatMap((p) => p.parts);
-  const caps = [...dailyCaps(daily, all, intake).map(({ limit, max, amount }) => ({ name: limit.name, own: false, max, amount })),
-    ...Object.entries(limits).flatMap(([id, l]) => (l.max === undefined ? [] : [{ name: feeds[id]?.name ?? '', own: true, max: l.unit === 'percent' ? (l.max / 100) * intake : l.max,
-      amount: (/** @type {NutritionPart[]} */ parts) => parts.reduce((s, p) => s + (p.key === id ? p.dmKg / (l.unit === 'fm' ? all[id]?.dmFraction || 0.88 : 1) : 0), 0) }]))];
+  const caps = [...dailyCaps(daily, all, intake).map(({ limit, max, amount }) => ({ name: limit.name, type: /** @type {const} */ ('daily'), max, amount })),
+    ...Object.entries(limits).flatMap(([id, l]) => (l.max === undefined ? [] : [{ name: feeds[id]?.name ?? '', type: /** @type {const} */ ('limit'), max: l.unit === 'percent' ? (l.max / 100) * intake : l.max,
+      amount: (/** @type {NutritionPart[]} */ parts) => parts.reduce((s, p) => s + (p.key === id ? p.dmKg / (l.unit === 'fm' ? all[id]?.dmFraction || 0.88 : 1) : 0), 0) }])),
+    ...makerCaps([...today, ...candidates.map((c) => partOf(c, 0))], intake)];
   return caps.map((c) => ({ ...c, max: Math.max(c.max, c.amount(today)) }));
+}
+
+/** Grenzen laut Hersteller in kg TM, je Futter die strengste @param {NutritionPart[]} parts @param {number} intake */
+function makerCaps(parts, intake) {
+  /** @type {Map<string, {name:string, max:number}>} */
+  const caps = new Map();
+  for (const { key, name, nutrients } of parts) {
+    const { maxPercent, maxDmKg } = nutrients?.maker ?? {};
+    const max = Math.min(maxPercent === undefined ? Infinity : (maxPercent / 100) * intake, maxDmKg ?? Infinity, caps.get(key)?.max ?? Infinity);
+    if (max < Infinity) caps.set(key, { name, max });
+  }
+  return [...caps].map(([key, { name, max }]) => ({ name, type: /** @type {const} */ ('maker'), max, amount: (/** @type {NutritionPart[]} */ list) => list.reduce((s, p) => s + (p.key === key ? p.dmKg : 0), 0) }));
 }
 
 /** Ration jetzt und Bewertung einer geänderten @param {SwapBase} base */
@@ -100,7 +113,7 @@ export function rankNewFeeds(input) {
     const milkKg = r.milk.kg - milkNow;
     const over = caps.find((l) => l.amount([partOf(c, 1)]) > 0 && l.amount(parts) > l.max + 1e-9);
     const near = guideDistances(r);
-    return [{ c, milkKg, worse: worse(r), better: rationHints(now).filter((h) => near[hintKey(h)] === undefined), ...(over ? { over: over.name } : {}) }];
+    return [{ c, milkKg, worse: worse(r), better: rationHints(now).filter((h) => near[hintKey(h)] === undefined), ...(over ? { over: over.name, ...(over.type === 'maker' ? { overMaker: true } : {}) } : {}) }];
   });
   const value = milkCt === null ? null : milkCt / 100;
   /** Ertrag ohne das eingesparte Futter @param {typeof list[number]} x */
@@ -128,7 +141,7 @@ function solve(base, free, keep, rows, { relax = false, intake, parts = new Map(
   const caps = amountCaps(base, free, intake);
   const capRows = caps.flatMap((l) => {
     const x = vars.map((v) => l.amount(v.parts));
-    return x.some((v) => v > 0) ? [{ x, b: Math.max(0, l.max - l.amount(keep)), about: /** @type {const} */ ({ type: l.own ? 'limit' : 'daily', name: l.name, kind: 'high' }) }] : [];
+    return x.some((v) => v > 0) ? [{ x, b: Math.max(0, l.max - l.amount(keep)), about: /** @type {const} */ ({ type: l.type, name: l.name, kind: 'high' }) }] : [];
   });
   const plan = optimizeRation({ positions, pasture, cow, milkCt, goal: priced ? 'iofc' : 'milk', step: 0, feeds, swap: { vars, keep: [...keep, ...(pasture && pasture.dmKg > 0 ? [pasture] : [])], keepCostEur: 0, rows: () => [...rows, ...capRows], relax } });
   if (plan.status !== 'ok') return null;
@@ -170,7 +183,7 @@ const PRICE_NEAR = 0.95;
 /**
  * @typedef {{dmKg:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, amounts:Record<string, number>}} CheckRow
  *   dmKg: Menge des neuen Futters; milkKg: gegenüber heute; maxEurPerKg: je kg FM; gainEur: mit Preis, gegenüber der besten Ration ohne das Futter; amounts: kg TM aller beweglichen Trogfutter und des neuen
- * @typedef {{status:'ok', rows:CheckRow[], best:number, baseGainEur:number|null, fixed:string[], stop:{type:'step'}|{type:'amount', name:string}|{type:'guide', hints:{key:string, kind:string}[]}|null}
+ * @typedef {{status:'ok', rows:CheckRow[], best:number, baseGainEur:number|null, fixed:string[], stop:{type:'step'}|{type:'amount', name:string, maker?:boolean}|{type:'guide', hints:{key:string, kind:string}[]}|null}
  *   |{status:'nutrients', names:string[]}|{status:'unfit', stop:NonNullable<Extract<CheckResult, {status:'ok'}>['stop']>}|{status:'none'}} CheckResult
  *   best: Zeile mit der passenden Menge, −1 = lohnt sich zum Preis nicht; baseGainEur: was schon das Verschieben ohne neues Futter bringt; fixed: Futter ohne Preis, die deshalb gleich bleiben; stop: warum mehr nicht geht
  */
@@ -220,7 +233,7 @@ export function checkFeed(input) {
     const dmKg = k * pace;
     if (dmKg > room + 1e-9) { stop = { type: 'step' }; break; }
     const over = caps.find((l) => { const own = l.amount([partOf(candidate, dmKg)]); return own > 0 && own + l.amount(keep) > l.max + 1e-9; });
-    if (over) { stop = { type: 'amount', name: over.name }; break; }
+    if (over) { stop = { type: 'amount', name: over.name, ...(over.type === 'maker' ? { maker: true } : {}) }; break; }
     const r = at(dmKg);
     if (!r || r.worse.length) { stop = { type: 'guide', hints: (r ?? at(dmKg, true))?.worse ?? [] }; break; }
     const perKg = pricing ? (r.net - base.net) / dmKg : null;

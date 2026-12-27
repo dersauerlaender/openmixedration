@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.168.0', date: '2026-12-27', items: [
+    'Futter ersetzen oder prüfen: Die Grenze laut Hersteller vom Lieferschein zählt jetzt mit. Passt ein Futter deshalb nicht, steht der Grund dabei.',
+  ] },
   { version: '0.167.1', date: '2026-12-27', items: [
     'Behoben: Bei der Suche in den Einstellungen fehlte manchmal die Markierung der gefundenen Stelle.',
   ] },

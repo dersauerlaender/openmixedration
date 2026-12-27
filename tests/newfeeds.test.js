@@ -95,6 +95,23 @@ test('Futter, das schon in der Ration ist, kann auch der Ersatz sein; das weiche
   assert.equal(limited.feeds.find((f) => f.id === 'mlf').over, 'mlf');
 });
 
+test('Grenze laut Hersteller: beim Ersetzen, Prüfen und in der Kombination', () => {
+  const labelled = (values, more) => effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'X', values: { ...V.alt, ...values } }), [{ id: 'l', analysis: /** @type {any} */ ({ feedId: 'neu', source: 'label', date: '2026-12-01', dmFraction: 0.88, values: {}, ...more }) }]);
+  const neu = (more, eurPerKg = 0.2) => ({ ...cand('neu', {}, eurPerKg), nutrients: labelled({}, more) });
+  const rank = (more, dmKg) => /** @type {any} */ (rankNewFeeds({ ...base, positions, replaces: 'gras', dmKg, candidates: [neu(more)] })).feeds[0];
+  // 21 kg TM: 5 % sind 1,05 kg TM; 1 kg FM sind 0,88 kg TM
+  assert.equal(rank({ maxPercent: 5 }, 1).over, undefined);
+  assert.deepEqual([rank({ maxPercent: 5 }, 1.2).over, rank({ maxPercent: 5 }, 1.2).overMaker], ['neu', true]);
+  assert.equal(rank({ maxFmKg: 1 }, 1).overMaker, true);
+  assert.equal(rank({}, 3).over, undefined);
+  const r = /** @type {any} */ (checkFeed({ ...base, positions: make({ gras: 12, alt: 3, mlf: 4 }, { gras: 0.18, alt: 0.35, mlf: 0.38 }), candidate: neu({ maxFmKg: 1 }), step: 0.2 }));
+  assert.deepEqual(r.stop, { type: 'amount', name: 'neu', maker: true });
+  assert.ok(r.rows.at(-1).dmKg <= 0.88);
+  const candidates = [neu({ maxFmKg: 0.5 }, 0.01), cand('anderes', { me: 12.2 }, 0.3)];
+  const c = /** @type {any} */ (bestCombination({ ...base, positions, replaces: 'alt', dmKg: 1, candidates }));
+  near(c.components.find((x) => x.id === 'neu').dmKg, 0.44);
+});
+
 test('Beste Kombination: so gut wie das feinste Raster aus zwei Futtern, keine Kleinstmengen', () => {
   // Das bessere allein verletzt die RMD, deshalb braucht es das andere dazu
   const candidates = [cand('eiweiss', { me: 13.8, omd: 91, sidP: 190, rmd: 60, cp: 400 }, 0.28), cand('energie', { me: 12.4, sidP: 95, rmd: -10, cp: 95 }, 0.34), cand('teuer', {}, 0.9)];

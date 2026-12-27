@@ -178,7 +178,7 @@ function detail(list, id) {
   const ranked = single && rankNewFeeds({ ...b.input, replaces: list.replaces, dmKg: amount, candidates: all });
   const f = ranked?.status === 'ok' ? ranked.feeds.find((x) => x.id === id) : undefined;
   return { ...view, next, dmKg: amount, title: single ? labelOf(list, single).title : 'Beste Kombination', own: !!single && !single.id.startsWith(NEW), single: !!single, replacedName: b.old.name, reference: ranked?.status === 'ok' ? ranked.reference?.name ?? null : null,
-    items: items.map(({ c, dmKg }) => ({ id: c.id, name: labelOf(list, c).title, dmKg, fmKg: dmKg / c.dmFraction })), maxEurPerKg: f?.maxEurPerKg ?? null, over: f?.over };
+    items: items.map(({ c, dmKg }) => ({ id: c.id, name: labelOf(list, c).title, dmKg, fmKg: dmKg / c.dmFraction })), maxEurPerKg: f?.maxEurPerKg ?? null, over: f?.over, overMaker: f?.overMaker };
 }
 
 /** @param {string} id Futter, @new: + Tabelleneintrag oder @combination */

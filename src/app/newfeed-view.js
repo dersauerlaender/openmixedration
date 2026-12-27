@@ -55,7 +55,7 @@ export function renderNewFeeds(info, checkList = '') {
   if (info.result.status !== 'ok') return page(`${head}<p class="message small">Damit lässt sich nichts rechnen.</p>`);
   const { feeds, dmKg } = info.result;
   const row = (/** @type {NewFeedRow} */ f) => {
-    const why = [...f.worse.map((h) => hintText(`${h.key}:${h.kind}`)), ...(f.over ? [`Tagesmenge überschritten: ${f.over}`] : [])];
+    const why = [...f.worse.map((h) => hintText(`${h.key}:${h.kind}`)), ...(f.over ? [`${f.overMaker ? 'Grenze laut Hersteller' : 'Tagesmenge'} überschritten: ${f.over}`] : [])];
     const gain = f.gainEur === null || f.title === info.reference ? '' : f.gainEur > 0.005 ? `, lohnt sich` : f.gainEur < -0.005 ? `, zu teuer` : '';
     return `<button class="list-row" data-action="table-feed" data-id="${esc(f.id)}"><span>${esc(f.title)}<br><span class="muted small">Milch ${signed(f.milkKg * info.milkFactor, 1, 'kg')}${why.length ? ` · <span class="nutrition-warn">${why.map(esc).join(', ')}</span>` : ''}${f.priceDt === undefined ? '' : `<br>dein Preis ${n(f.priceDt, 1)} €/dt${gain}`}</span></span>
         <span class="num"><strong>${maxPrice(f.maxEurPerKg)}</strong> ›${f.gainEur === null ? '' : `<br><span class="muted small">${signed(f.gainEur, 2, '€')}</span>`}</span></button>`;
@@ -99,7 +99,7 @@ export function renderNewFeed(v) {
   return `<section class="card"><h2>${esc(view.title)}</h2>
       ${view.single ? `<p>${amount(view.items[0].dmKg, view.items[0].fmKg)} statt ${esc(view.replacedName)}, je Tier und Tag.</p>` : `<p>Statt ${n(view.dmKg, 2)} kg TM ${esc(view.replacedName)}, je Tier und Tag:</p><ul>${view.items.map((/** @type {any} */ i) => `<li>${amount(i.dmKg, i.fmKg)} ${esc(i.name)}</li>`).join('')}</ul>`}
       ${view.maxEurPerKg === null ? '' : view.maxEurPerKg <= 0 ? '<p class="message small">Lohnt sich auch geschenkt nicht.</p>' : `<p>Höchstens <strong>${n(view.maxEurPerKg * 100, 2)} €/dt</strong> frei Hof${view.reference && view.reference !== view.items[0].name ? `, verglichen mit ${esc(view.reference)}` : ''}.</p>`}
-      ${view.over ? `<p class="message small">Damit wäre die Tagesmenge überschritten: ${esc(view.over)}.</p>` : ''}
+      ${view.over ? `<p class="message small">Damit wäre die ${view.overMaker ? 'Grenze laut Hersteller' : 'Tagesmenge'} überschritten: ${esc(view.over)}.</p>` : ''}
       ${view.single ? `<button class="secondary" data-action="feed-check" data-id="${esc(v.id)}">Passende Menge suchen</button>` : ''}
       <h3>Veränderung</h3>${compareHtml(view)}
       <h3>In die Ration übernehmen</h3>
@@ -109,7 +109,7 @@ export function renderNewFeed(v) {
 }
 
 /** Warum mehr nicht geht @param {any} stop @param {number} step */
-const stopText = (stop, step) => (stop.type === 'step' ? `weil das übrige Futter sonst um mehr als ${Math.round(step * 100)} % sinkt` : stop.type === 'amount' ? `wegen der Tagesmenge für ${esc(stop.name)}` : `wegen der Richtwerte${stop.hints.length ? ` (${stop.hints.map((/** @type {any} */ h) => hintText(`${h.key}:${h.kind}`)).join(', ')})` : ''}`);
+const stopText = (stop, step) => (stop.type === 'step' ? `weil das übrige Futter sonst um mehr als ${Math.round(step * 100)} % sinkt` : stop.type === 'amount' ? `wegen der ${stop.maker ? 'Grenze laut Hersteller' : 'Tagesmenge'} für ${esc(stop.name)}` : `wegen der Richtwerte${stop.hints.length ? ` (${stop.hints.map((/** @type {any} */ h) => hintText(`${h.key}:${h.kind}`)).join(', ')})` : ''}`);
 
 /** Passende Menge und Höchstpreis eines Futters @param {any} v */
 export function renderFeedCheck(v) {
