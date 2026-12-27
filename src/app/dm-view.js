@@ -117,7 +117,7 @@ function renderMixDmForm(draft, info) {
         <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}" placeholder="z. B. Probe von 5 Stellen am Futtertisch"></label>
       </div>
       ${actionBar({ ok: 'Speichern', okAction: 'save-dm', cancel: 'Abbrechen', disabled: !options.length })}
-      <p class="muted small help-text">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Grenzwerte), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
+      <p class="muted small help-text">Nur zum Vergleich: Die Fütterung wird weiter mit den TS-Gehalten der Futtermittel gerechnet. Weicht die Messung stark ab (Einstellungen → Betrieb), erinnert die App, die Futtermittel mit veränderlichem TS-Gehalt zu messen.</p>
     </section>`;
 }
 

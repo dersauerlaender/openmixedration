@@ -25,7 +25,7 @@ function noticeText(info) {
 export function renderRelayNotice(info) {
   if (!info.connected || !info.notice) return '';
   const button = info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>'
-    : ['farmRenewed', 'unknownFarm', 'stale'].includes(info.notice) ? '<button class="secondary" data-action="open-settings">Ansehen</button>' : '';
+    : ['farmRenewed', 'unknownFarm', 'stale'].includes(info.notice) ? '<button class="secondary" data-action="open-settings" data-section="sync">Ansehen</button>' : '';
   return `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${button}</div>`;
 }
 
@@ -99,7 +99,7 @@ export function renderRelaySetup(v, info) {
       ${join
         ? `<label class="input"><span class="label">Betriebscode (28 Zeichen)</span>
         <input data-bind="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…" value="${esc(d.code ?? '')}"></label>
-        <p class="muted small">Steht am anderen Gerät unter Einstellungen → Automatischer Abgleich → Betriebscode.</p>`
+        <p class="muted small">Steht am anderen Gerät unter Einstellungen → Abgleich und Sicherung → Betriebscode.</p>`
         : `<label class="input"><span class="label">Einladungscode</span>
         <input data-bind="invite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(d.invite ?? '')}"></label>
         <p class="muted small">Steht im Fenster des Servers. Er wird nur dieses eine Mal gebraucht.</p>`}
@@ -116,7 +116,7 @@ export function renderFarmCode(code, o) {
     <h2>Betriebscode</h2>
     ${o.fresh ? `<p>${o.renewed ? 'Das ist dein neuer Betriebscode, der alte gilt nicht mehr.' : 'Der Abgleich ist eingerichtet.'} <strong>Bitte den Code jetzt aufschreiben</strong> und sicher aufbewahren.</p>${o.renewed ? '<p>Danach die übrigen Geräte neu verbinden: dort Einstellungen → Automatischer Abgleich.</p>' : ''}` : ''}
     <p class="farm-code">${code.split('-').map((g) => `<span>${esc(g)}</span>`).join('')}</p>
-    ${o.qr ? `<div class="join-qr">${o.qr}</div><p class="muted small">Am neuen Gerät: Einstellungen → Automatischer Abgleich → „QR-Code scannen“. Verschwindet nach einer Minute. Bitte nicht fotografieren oder verschicken.</p>`
+    ${o.qr ? `<div class="join-qr">${o.qr}</div><p class="muted small">Am neuen Gerät: Einstellungen → Abgleich und Sicherung → „QR-Code scannen“. Verschwindet nach einer Minute. Bitte nicht fotografieren oder verschicken.</p>`
       : '<button class="secondary big" data-action="relay-qr">QR-Code zeigen</button>'}
     <button class="secondary big" data-action="relay-copy">Kopieren</button>
     <ul class="small">

@@ -468,7 +468,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-tab=feed]');
 
     await page.click('[data-action=open-settings]');
-    await page.waitFor("document.body.innerText.includes('Abgleich und Sicherung')", 'Einstellungen');
+    await page.click('[data-action=settings-section][data-value=sync]');
+    await page.waitFor("document.querySelector('[data-action=backup-save]')", 'Einstellungen');
     await page.click('[data-action=backup-save]');
     await page.waitFor("document.body.innerText.includes('Sicherung mit')", 'Sicherung gespeichert');
     assert.match(await page.evaluate('document.body.innerText'), /gesichert: heute/);
@@ -1163,7 +1164,10 @@ test('Klicktest: Wetter – abgeschlossene Tage werden geholt und gespeichert, o
     await sleep(500);
     assert.equal((await page.evaluate(stored)).length, days.length, 'nicht doppelt');
     await page.click('[data-action=open-settings]');
+    await page.click('[data-action=settings-section][data-value=weather]');
     await page.waitFor(`document.body.innerText.includes('${days.length} Tage gespeichert')`, 'Stand in den Einstellungen');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('.settings-index')", 'Übersicht');
     await page.click('[data-action=back]');
 
     // Auswertung: Karte „Wetter“ mit dem Vergleich zur TS-Messung, von dort in die Analyse
@@ -1215,6 +1219,7 @@ test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“
 
     // Sanft, 6 Tage, ab der Umstellung: morgen 7:50
     await page.click('[data-action=open-settings]');
+    await page.click('[data-action=settings-section][data-value=farm]');
     await page.click('[data-action=clock-open]');
     assert.match(await page.text('.clock-plan'), /So\., 28\.03\.[\s\S]*7:00 Uhr/);
     await page.click('[data-action=clock-set][data-field=gentle][data-value="1"]');
@@ -1225,6 +1230,8 @@ test('Klicktest: Zeitumstellung – am Samstag davor 23 Stunden, „Doch 24 h“
     await page.click('[data-action=clock-days][data-value="-1"]');
     await page.click('[data-action=clock-save]');
     await page.waitFor("/Sanft über 6 Tage, danach/.test(document.body.innerText)", 'Einstellung gespeichert');
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('.settings-index')", 'Übersicht der Einstellungen');
     await page.click('[data-action=back]');
     await page.click('[data-action=open-setup][data-id=g-kuehe]');
     assert.match(await page.text('.clock-note'), /23 h 50 min statt 24 h \(10 von 60 min geschafft\)/);
@@ -1262,6 +1269,7 @@ test('Klicktest: Nutzungsprotokoll mit App-Version, ein Eintrag je Kästchen, ke
     await page.evaluate("localStorage.setItem('omr-usage-log', '1')");
     await page.reload();
     await page.click('[data-action=open-settings]');
+    await page.click('[data-action=settings-section][data-value=weather]');
     await page.click('[data-action=weather-open]');
     await page.waitFor("document.querySelector('[data-bind=enabled]')", 'Wettermaske');
     await page.evaluate("document.querySelector('[data-bind=enabled]').closest('label').click()");
@@ -1306,6 +1314,7 @@ test('Klicktest: Zurück fragt nur nach, wenn wirklich etwas eingegeben wurde (W
     // Eigene Station ohne MAC-Adresse: Der Test meldet das, ohne etwas abzurufen
     await page.click('[data-action=open-settings]');
     await page.evaluate("localStorage.setItem('omr-weather', JSON.stringify({ enabled: true, provider: 'ecowitt', applicationKey: 'a', apiKey: 'b' }))");
+    await page.click('[data-action=settings-section][data-value=weather]');
     await page.click('[data-action=weather-open]');
     await page.click('[data-action=weather-show-keys]');
     await page.click('[data-action=weather-test]');
@@ -1322,6 +1331,8 @@ test('Klicktest: Zurück fragt nur nach, wenn wirklich etwas eingegeben wurde (W
     await page.click('[data-dialog=ok]');
     await page.waitFor("document.querySelector('[data-action=weather-open]')", 'verworfen');
     await page.evaluate("localStorage.removeItem('omr-weather')");
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('.settings-index')", 'Übersicht der Einstellungen');
     await page.click('[data-action=back]');
 
     // Futter vorlegen: „Ändern“ klappt nur auf
@@ -2001,7 +2012,7 @@ test('Klicktest: neue Ration nach den Futtermitteln direkt zum Prüfen, vorher e
 }));
 
 test('Klicktest: Höchstmengen je Futter in den Einstellungen – ändern, gespeichert, zurücksetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
-  const open = async () => { await page.click('[data-action=open-settings]'); await press('[data-action=food-limits-open]'); await page.waitFor("document.querySelector('[data-more=food-limit-brewersGrains]')", 'Seite'); };
+  const open = async () => { await page.click('[data-action=open-settings]'); await page.click('[data-action=settings-section][data-value=farm]'); await press('[data-action=food-limits-open]'); await page.waitFor("document.querySelector('[data-more=food-limit-brewersGrains]')", 'Seite'); };
   const row = () => page.text('[data-more=food-limit-brewersGrains] > summary');
   const field = '[data-bind="rows.brewersGrains.maxFmKg"]';
   await open();
@@ -2023,6 +2034,7 @@ test('Klicktest: Höchstmengen je Futter in den Einstellungen – ändern, gespe
 test('Klicktest: Nährstoff-Richtwerte in den Einstellungen – ändern, wirkt in der Ration, Gruppe zurücksetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
   const summary = () => page.text('[data-more=guide-proteinFat] > summary');
   await page.click('[data-action=open-settings]');
+  await press('[data-action=settings-section][data-value=farm]');
   await press('[data-action=nutrient-guide-open]');
   await page.waitFor("document.querySelector('[data-more=guide-single]')", 'Seite');
   assert.match(await summary(), /Vorgabe/);
@@ -2038,6 +2050,8 @@ test('Klicktest: Nährstoff-Richtwerte in den Einstellungen – ändern, wirkt i
   await page.evaluate('history.back()');
   await page.waitFor("document.querySelector('[data-action=food-limits-open]')", 'Einstellungen');
   await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('.settings-index')", 'Übersicht');
+  await page.evaluate('history.back()');
   await page.waitFor("document.querySelector('[data-tab=master]')", 'Start');
   await page.click('[data-tab=master]');
   await page.click('[data-view=rations]');
@@ -2052,4 +2066,38 @@ test('Klicktest: Nährstoff-Richtwerte in den Einstellungen – ändern, wirkt i
   await page.waitFor("/Vorgabe/.test(document.querySelector('[data-more=guide-proteinFat] > summary')?.innerText ?? '')", 'Vorgabe');
   await press('[data-action=nutrient-guide-save]');
   await page.waitFor("!/Rohfett zu hoch/.test(document.querySelector('[data-more=ration-nutrition] > summary')?.innerText ?? 'Rohfett zu hoch')", 'wieder im Richtwert');
+}));
+
+test('Klicktest: Einstellungen – Übersicht mit Stand, Schieber je Bereich, Vorgaben nur für die gezeigte Seite', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press }) => {
+  const status = (/** @type {string} */ key) => page.text(`[data-action=settings-section][data-value=${key}]`);
+  const slide = (/** @type {string} */ path, /** @type {string} */ value) => page.evaluate(`(() => { const e = document.querySelector('[data-threshold="${path}"]'); e.value = '${value}'; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const saved = () => page.waitFor("document.querySelector('.message')?.innerText.includes('Gespeichert')", 'gespeichert');
+  await press('[data-action=open-settings]');
+  assert.equal(await page.evaluate("document.querySelectorAll('.settings-index .list-row').length"), 6);
+  assert.match(await status('feeding'), /ab 2.% unter Soll, Waage in 5-kg/);
+  await press('[data-action=settings-section][data-value=feeding]');
+  await slide('load.below', '3');
+  await press('[data-more=threshold-scale] > summary');
+  await press('[data-action=threshold-step][data-value="10"]');
+  await press('[data-action=threshold-scale][data-value=perStep]');
+  await press('[data-action=threshold-save]');
+  await saved();
+  assert.match(await status('feeding'), /ab 3.% unter Soll, Waage in 10-kg/);
+  assert.equal(await page.evaluate("import('/src/app/runtime.js').then(({ state }) => state.setup.scaleMode)"), 'perStep');
+
+  // Zweite Seite: eigene Werte; „Vorgaben“ lässt die der ersten Seite stehen
+  await press('[data-action=settings-section][data-value=farm]');
+  await press('[data-action=thresholds-open]');
+  assert.equal(await page.has('[data-threshold="load.below"]'), false);
+  await slide('mixDm.diff', '4');
+  await press('[data-action=threshold-defaults]');
+  await press('[data-dialog=ok]');
+  await slide('refusalAllowance', '5');
+  await press('[data-action=threshold-save]');
+  await saved();
+  assert.deepEqual(await page.evaluate("import('/src/app/runtime.js').then(({ state, limits }) => [limits().load.below, limits().scaleStepKg, limits().mixDm.diff, state.master.setting.farmSetup.refusalAllowance])"), [0.03, 10, 0.02, 0.05]);
+  // Löschen steht nur im letzten Bereich
+  await press('[data-action=back]');
+  await press('[data-action=settings-section][data-value=about]');
+  assert.ok(await page.has('[data-action=wipe-open]'));
 }));

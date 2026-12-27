@@ -755,6 +755,10 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 .quick-row[data-action="start-bales"] .row-name { white-space: normal; }
 .row-sub { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--muted); }
 .row-sub.wrap { white-space: normal; margin: 4px 0; }
+.settings-index { padding: 4px 16px; }
+.settings-index .list-row { width: 100%; min-height: 64px; }
+.settings-index .list-row:last-child { border-bottom: 0; }
+.settings-index .row-main { gap: 2px; }
 .mini-row .num { flex: none; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .mini-row.short .num { color: var(--warn, #9a5b00); }
 .more-link { display: block; margin-top: 6px; }

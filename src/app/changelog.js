@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.161.0', date: '2026-12-27', items: [
+    'Einstellungen neu geordnet: Die erste Seite ist jetzt ein Inhaltsverzeichnis mit sechs Bereichen und dem aktuellen Stand. Die Grenzwerte stehen unter „Beladen und Füttern“ und „Betrieb“, je Thema zum Aufklappen.',
+  ] },
   { version: '0.160.0', date: '2026-12-27', items: [
     'Neu in den Einstellungen: „Nährstoff-Richtwerte“. Faser, Stärke, Zucker, Fett, Mineralstoffe und die Werte für Trockensteher lassen sich nach Gruppen ändern und auf die Vorgabe zurücksetzen. Bewertung und Vorschläge rechnen dann damit.',
   ] },

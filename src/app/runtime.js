@@ -89,11 +89,11 @@ export function setWorking(r, f) {
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[], flow?:RationFlow, step?:import('./ration-wizard.js').WizardStep, fromReview?:boolean, entryAnimals?:number}
- *   | {kind:'settings'}
+ *   | {kind:'settings', section?:string}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
  *   | {kind:'arrange', area:'feed'|'stock', selected?:string}
- *   | {kind:'thresholds', draft:any, problems:string[]}
+ *   | {kind:'thresholds', part:'feeding'|'farm', draft:any, problems:string[]}
  *   | {kind:'nutrient-guide', draft:{values:Record<string, number>}, problems:string[]}
  *   | {kind:'food-limits', draft:{rows:Record<string, any>}, problems:string[]}
  *   | {kind:'clock-change', draft:import('../core/clockchange.js').ClockChangeSettings, problems:string[]}

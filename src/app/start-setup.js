@@ -81,3 +81,9 @@ export function rememberGroupSetup() {
 export function lastFeedingOf(groupId) {
   return feedingHistory(state.events).find((h) => !h.voided && h.payload.groupId === groupId)?.payload;
 }
+
+/** Anzeige der Waage für alle Gruppen dieses Geräts @param {'cumulative'|'perStep'} mode */
+export function setScaleMode(mode) {
+  state.setup.scaleMode = mode;
+  for (const s of Object.values(state.setupByGroup)) s.scaleMode = mode;
+}

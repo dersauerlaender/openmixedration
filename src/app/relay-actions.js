@@ -76,7 +76,7 @@ export async function runRelay(manual) {
       if (await adoptRenewed()) {
         again = true;
         changed = true;
-        state.message = 'Der neue Betriebscode gilt jetzt. Er steht unter Einstellungen → Automatischer Abgleich → Betriebscode.';
+        state.message = 'Der neue Betriebscode gilt jetzt. Er steht unter Einstellungen → Abgleich und Sicherung → Betriebscode.';
         return;
       }
       await call({ action: 'join', joinKey: keys.joinKey });

@@ -769,7 +769,7 @@ die eingestellte Schwelle ab (Vorgabe 2 Prozentpunkte), erinnert die App, die Fu
 TS-Gehalt unter der eingestellten Grenze (Vorgabe 60 %; Kraftfutter, Heu, Stroh ändern sich kaum) zu messen. Je
 Futtermittel zählt die neueste Mischungsmessung einer Fütterung mit ihm; die Erinnerung endet mit einer Messung des
 Futtermittels (keine Schätzung) oder einer späteren Mischungsmessung im Rahmen. Schwelle und Grenze stehen unter
-Einstellungen → Grenzwerte.
+Einstellungen → Betrieb.
 
 **TS schätzen und im Lager anzeigen** (Stand 29.11.2026): Ohne Messung lässt sich der TS-Gehalt schätzen
 (Verfahren „Schätzung“): neuer Wert direkt in Prozent, Schnellknöpfe ±1 und ±2 Prozentpunkte, Grund ist Pflicht
@@ -1314,6 +1314,12 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 Lizenz und Datenquellen: siehe `CLAUDE.md`. Beiträge anderer später über eine Beitragsvereinbarung, damit
 zusätzliche Lizenzmodelle möglich bleiben.
 
+## Aufbau der Einstellungen
+
+Die erste Seite ist das Inhaltsverzeichnis: sechs Bereiche mit ihrem aktuellen Stand in einer Zeile, orange, wenn dort etwas zu tun ist (Konflikte, Sicherung fällig, neue Version).
+Beladen und Füttern, Betrieb, Abgleich und Sicherung, Wetter, App und Anzeige, Über und Datenschutz. „Alle Daten löschen“ steht ganz unten im letzten Bereich.
+Eigenschaften einer Tiergruppe gehören nicht hierher, sondern zur Gruppe in den Stammdaten.
+
 ## Höchstmengen je Futter (Einstellungen)
 
 Stand 27.12.2026, `src/core/mixrules.js`, gespeichert als Stammdaten `setting`/`foodLimits` (gilt für alle Geräte):
@@ -1338,7 +1344,7 @@ Stand 27.12.2026, `src/core/nutrientguide.js`, gespeichert als Stammdaten `setti
 
 ## Grenzwerte (Einstellungen)
 
-Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt für alle Geräte):
+Unter Einstellungen → Beladen und Füttern (Toleranzen, Waage, Restfutter-Regelung, Bewertung) und → Betrieb (TS der Mischung, Lagerdichte), als Stammdaten `setting`/`thresholds` (gilt für alle Geräte):
 
 - Toleranz beim Beladen und beim Entladen, je getrennt unter und über Soll (Vorgabe je 5 %, beim Beladen unter Soll 2 %; 0–30 %).
 - Bewertung der Abweichung: Grenzen für sehr gut / gut / mittel / schlecht (Vorgabe 1 / 3 / 5 / 7 %), aufsteigend.

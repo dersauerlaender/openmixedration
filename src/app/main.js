@@ -73,10 +73,11 @@ import { renderClockCard, renderClockSettings } from './clock-view.js';
 import { pickComponent, readLabelText, refreshComposition, setComponent, analysisFormInfo, currentNutrientsOf, entryListHtml, feedNutrientsInfo, feedOf, pastureOn, voidPastureEntry, feedsWithNutrients, feedTable, loadFeedTable, nutrientsOf, openAnalysis, openFeedNutrients, openNewAnalysis, removeFeedNutrients, saveAnalysis, saveFeedNutrients, setAnalysisSource, voidAnalysis } from './nutrient-actions.js';
 import { renderAnalysisForm, renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderPastureNutrients, renderNutrientRow, renderNutrients, renderTableHelp } from './nutrient-view.js';
 import { openFoodLimits, resetFoodLimits, saveFoodLimits } from './food-limits-actions.js';
-import { renderFoodLimits } from './food-limits-view.js';
+import { renderFoodLimitsCard, renderFoodLimits } from './food-limits-view.js';
+import { renderSettings, settingsTitle } from './settings-view.js';
+import { renderThresholds, sliderText, RAW_UNITS, THRESHOLD_PARTS } from './thresholds-view.js';
 import { openNutrientGuide, resetNutrientGuide, saveNutrientGuide } from './nutrient-guide-actions.js';
-import { renderNutrientGuide } from './nutrient-guide-view.js';
-import { renderThresholds, sliderText, RAW_UNITS } from './thresholds-view.js';
+import { renderGuideCard, renderNutrientGuide } from './nutrient-guide-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
@@ -106,7 +107,7 @@ import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
 import { troughLevelText } from './hold-text.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
-import { TABS, renderNav, renderFab, renderSettings, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
+import { TABS, renderNav, renderFab, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { rememberMore, openStorageKeys } from './form.js';
 import { HOME_TILES, arrangeButton, intakeGroup, moveTile, renderArrange, renderTiles, stockTiles, toggleTile } from './tiles.js';
 import { initUsageLog, usageView, usageEnabled, setUsageEnabled, usageCount, usageEntries, clearUsage, usageExport, flushUsage, viewKeyOf } from './usage-log.js';
@@ -174,7 +175,7 @@ import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } 
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { stationInItems, newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard, rationWizardTouched } from './ration-actions.js';
 import { renderRationWizard, renderPerAnimal, renderUpcoming, rationSourceField } from './ration-wizard.js';
-import { applyGroupDefaults, rememberGroupSetup, coGroupAllowanceFor } from './start-setup.js';
+import { applyGroupDefaults, rememberGroupSetup, coGroupAllowanceFor, setScaleMode } from './start-setup.js';
 import { applyCategorySuggestions, archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
 import { draftDm, estimatedFeeds, feedsInActiveRations, resetDm, stationFeedIds, lastSupplementReading, newDmDraft, mixFeedingOptions, computedMixDm, newSupplementReadingDraft, saveDm, saveSupplementReading, supplementEstimate, supplementFeedIds, supplementFromStock } from './dm-actions.js';
@@ -298,16 +299,18 @@ function handle(el) {
       .then(async (ok) => { if (!ok) return; await clearUsage(); usageCountShown = 0; update(() => { state.message = 'Nutzungsprotokoll gelöscht.'; }); });
     case 'toggle-help': return update(() => { const k = `${helpKey()}#${el.dataset.help}`; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
-    case 'open-settings': return update(() => openView({ kind: 'settings' }));
+    case 'open-settings': return update(() => openView({ kind: 'settings', ...(el.dataset.section ? { section: el.dataset.section } : {}) }));
+    case 'settings-section': return el.dataset.value === 'feeding' ? openThresholds('feeding') : update(() => openView({ kind: 'settings', section: el.dataset.value }));
     case 'clock-hint-seen': return dismissClockHint(el.dataset.value);
     case 'clock-open': return openClockChange();
     case 'clock-set': return setClockChange(el.dataset.field, el.dataset.value);
     case 'clock-days': return stepClockDays(Number(el.dataset.value));
     case 'clock-save': return saveClockChange();
-    case 'thresholds-open': return update(() => openView({ kind: 'thresholds', draft: structuredClone(limits()), problems: [] }));
+    case 'thresholds-open': return openThresholds(el.dataset.value === 'farm' ? 'farm' : 'feeding');
+    case 'threshold-scale': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleMode = el.dataset.value; });
     case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
-    case 'threshold-defaults': return confirmDialog('Alle Grenzwerte auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
-      .then((ok) => { if (ok) update(() => { if (state.view?.kind === 'thresholds') state.view.draft = normalizeThresholds(undefined); }); });
+    case 'threshold-defaults': return confirmDialog('Die Werte dieser Seite auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
+      .then((ok) => { if (ok) update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'thresholds') Object.assign(v.draft, thresholdDefaults(v.part)); }); });
     case 'threshold-save': return saveThresholds();
     case 'nutrient-guide-open': return openNutrientGuide();
     case 'nutrient-guide-reset': return resetNutrientGuide(el.dataset.id);
@@ -1334,7 +1337,9 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
-const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
+const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
+/** Titel des Bereichs in den Einstellungen */
+const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
 const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
@@ -1369,6 +1374,16 @@ function restDraft(el) {
   return null;
 }
 
+/** Seite mit den Schiebern; die Anzeige der Waage gehört zum Gerät, der Zuschlag zu den Angaben des Betriebs @param {import('./thresholds-view.js').ThresholdPart} part */
+const openThresholds = (part) => update(() => openView({ kind: 'thresholds', part, problems: [],
+  draft: { ...structuredClone(limits()), ...(part === 'farm' ? { refusalAllowance: farmSetupOf(state.master).refusalAllowance ?? 0 } : { scaleMode: state.setup.scaleMode }) } }));
+
+/** Vorgaben der Werte einer Seite @param {import('./thresholds-view.js').ThresholdPart} part */
+function thresholdDefaults(part) {
+  const d = /** @type {any} */ (normalizeThresholds(undefined));
+  return { ...Object.fromEntries(THRESHOLD_PARTS[part].map((k) => [k, d[k]])), ...(part === 'farm' ? { refusalAllowance: 0 } : {}) };
+}
+
 /** Grenzwerte speichern (Stammdaten, Einstellung „thresholds“) */
 async function saveThresholds() {
   const v = /** @type {any} */ (state.view);
@@ -1378,8 +1393,13 @@ async function saveThresholds() {
   if (v.problems.length) return update(() => window.scrollTo(0, 0));
   const before = masterAtOpen(v, 'setting', 'thresholds');
   await saveMasterData('setting', before, { ...(before ?? {}), id: 'thresholds', ...t });
+  if (v.part === 'farm' && v.draft.refusalAllowance !== (farmSetupOf(state.master).refusalAllowance ?? 0)) {
+    const setup = masterAtOpen(v, 'setting', 'farmSetup');
+    await saveMasterData('setting', setup, { ...(setup ?? {}), id: 'farmSetup', name: 'Einrichtung', refusalAllowance: v.draft.refusalAllowance });
+  }
+  if (v.part === 'feeding') setScaleMode(v.draft.scaleMode);
   await reloadEvents();
-  update(() => { state.message = 'Grenzwerte gespeichert.'; goBack(); });
+  update(() => { state.message = 'Gespeichert.'; goBack(); });
 }
 
 /** Fütterungen für Verlauf und Startseite, neueste zuerst */
@@ -1572,18 +1592,20 @@ function renderView() {
     return renderLevelForm(v.draft, { master: state.master, problems: v.problems, batches, hasRange: !!rangeForView({ feedId: v.draft.feedId }) });
   }
   if (v?.kind === 'settings') {
-    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts: masterDataConflicts(state.events).length, storageText, folder: folderInfo(), relayCard: renderRelayCard(relayInfo()) });
-    refreshSizes();
-    refreshUsageCount();
+    const conflicts = masterDataConflicts(state.events).length;
+    const weather = weatherStatus();
+    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts, storageText, folder: folderInfo(), relayCard: renderRelayCard(relayInfo()) });
+    if (/** @type {any} */ (v).section === 'app') { refreshSizes(); refreshUsageCount(); }
     const sizeText = sizeInfo
       ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
       : 'Wird berechnet …';
-    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, storageText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weatherStatus()), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } });
+    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weather), weatherOn: !!weather.settings.enabled,
+      foodCard: renderFoodLimitsCard(), guideCard: renderGuideCard(), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), limits: limits(), conflicts, relay: relayInfo(), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } }, /** @type {any} */ (v).section);
   }
   if (v?.kind === 'setup') return renderSetup();
   if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupInfo(v));
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
-  if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems);
+  if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems, v.part);
   if (v?.kind === 'nutrient-guide') return renderNutrientGuide(v.draft, v.problems);
   if (v?.kind === 'food-limits') return renderFoodLimits(v.draft, v.problems);
   if (v?.kind === 'range-detail') {

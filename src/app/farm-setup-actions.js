@@ -15,7 +15,7 @@ import { feedTable, feedTableReady } from './nutrient-actions.js';
 import {
   afterPop, currentStock, goBack, goBackTimes, limits, now, openView, openViews, rationOfGroup, reloadEvents, setupState, state, todayLocal, trackDraft, update, wizardDepth,
 } from './runtime.js';
-import { applyGroupDefaults } from './start-setup.js';
+import { applyGroupDefaults, setScaleMode } from './start-setup.js';
 import * as store from './store.js';
 
 /** TS-Vorschlag, der noch gilt: weder gemessen noch von Hand geändert @param {any} feed @returns {{dmFraction:number, source:'template'|'table'}|undefined} */
@@ -331,8 +331,7 @@ export async function nextSetupStep() {
   }
   if (v.step === 'technique') {
     // Die Art der Waage gehört wie bisher zum Gerät, für alle Gruppen
-    state.setup.scaleMode = v.draft.technique.scaleMode;
-    for (const s of Object.values(state.setupByGroup)) s.scaleMode = v.draft.technique.scaleMode;
+    setScaleMode(v.draft.technique.scaleMode);
   }
   // Der TS-Gehalt kann dem gewählten Eintrag gefolgt sein: Der Futter-Schritt darf ihn nicht zurückstellen
   if (v.step === 'nutrients') v.draft.feeds = v.draft.feeds.map((/** @type {any} */ x) => { const f = state.master.feed[x.id]; return f && x.saved ? { ...x, dmFraction: f.dmFraction, suggested: currentSuggestion(f) } : x; });

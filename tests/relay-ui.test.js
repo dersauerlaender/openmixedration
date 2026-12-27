@@ -41,6 +41,7 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     const openSetup = async (/** @type {any} */ p, /** @type {string} */ mode) => {
       await p.waitFor("document.querySelector('[data-action=open-settings]')", 'App geladen');
       await p.click('[data-action=open-settings]');
+      await p.click('[data-action=settings-section][data-value=sync]');
       await p.click(`[data-action=relay-setup][data-mode=${mode}]`);
       await type(p, 'url', `127.0.0.1:${relayPort}`);
     };
@@ -89,6 +90,7 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     await a.waitFor("document.querySelector('[data-action=open-settings]')", 'App ohne Server');
     assert.equal(await a.evaluate("document.querySelectorAll('.relay-notice').length"), 0);
     await a.click('[data-action=open-settings]');
+    await a.click('[data-action=settings-section][data-value=sync]');
     await a.click('[data-action=relay-sync]');
     await a.waitFor("document.querySelector('.message')?.innerText.includes('nicht erreichbar')", 'Meldung ohne Server');
     assert.equal(await pending(a), 1);
@@ -135,6 +137,7 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
 
     // Gerät verloren: Am ersten Gerät entsteht ein neuer Code, das zweite verliert den Zugang und kommt mit dem neuen Code wieder dazu
     await b.click('[data-action=open-settings]');
+    await b.click('[data-action=settings-section][data-value=sync]');
     await setAnimals(b, 44);
     for (let i = 0; i < 60 && await pending(b); i++) await sleep(200);
     await a.click('.card details summary', 'Gerät verloren');
@@ -189,6 +192,7 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
 
     // Daten auf dem Server löschen: Abgleich endet, die Daten bleiben auf beiden Geräten
     await a.click('[data-action=open-settings]');
+    await a.click('[data-action=settings-section][data-value=sync]');
     await a.click('.card details summary', 'Gerät verloren');
     await a.click('[data-action=relay-delete]');
     await a.click('[data-dialog=ok]');
@@ -258,6 +262,7 @@ test('Klicktest: erstes Gerät über den Link der Startseite, zweites per QR-Cod
       await (await import('/src/app/qr-scan.js')).detectQrSupport();
       return true; })()`);
     await b.click('[data-action=open-settings]');
+    await b.click('[data-action=settings-section][data-value=sync]');
     await b.click('[data-action=relay-scan]');
     await b.waitFor("document.querySelector('[data-scan-hint]')?.innerText.includes('kein QR-Code für den Abgleich')", 'fremder Code');
     await b.waitFor("document.querySelector('[data-bind=code]')?.value.length === 34", 'Formular aus dem QR-Code');
