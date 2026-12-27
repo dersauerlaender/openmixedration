@@ -220,7 +220,7 @@ export function renderAnalysisForm(d, info) {
   }).join('');
   const additive = (/** @type {string} */ key) => `<label class="value-row"><span>${FIELD[key].label}</span><span class="with-unit"><input data-bind="additives.${key}" data-type="number" type="text" inputmode="decimal" value="${inputText(d.additives?.[key])}" placeholder="–"> <span class="unit">mg</span></span></label>`;
   const limits = label ? `<h3>Zusätze je kg Futter</h3>${TRACE_KEYS.map(additive).join('')}
-        <p class="muted small help-text">Stehen auf dem Lieferschein unter „Zusatzstoffe“. Gibt es ein Element zweimal, zum Beispiel als Oxid und als Chelat, zähle beide zusammen. Die App rechnet den Gehalt der Bestandteile dazu und prüft in der Ration den gesetzlichen Höchstgehalt.</p>
+        <p class="muted small help-text">Stehen auf dem Lieferschein unter „Zusatzstoffe“. Gibt es ein Element zweimal, zum Beispiel als Oxid und als Chelat, zähle beide zusammen. Die App rechnet den Gehalt der Bestandteile dazu und vergleicht die ganze Ration mit dem gesetzlichen Höchstgehalt, als Hinweis.</p>
         <label class="value-row"><span>Höchstens in der Ration</span><span class="with-unit"><input data-bind="maxPercent" data-type="number" type="text" inputmode="decimal" value="${inputText(d.maxPercent)}" placeholder="–"> <span class="unit">%</span></span></label>
         <p class="muted small help-text">Steht im Fütterungshinweis, zum Beispiel „nur bis 20 % der Ration“.</p>` : '';
   return `<section class="card"><h2>${esc(info.feed.name)}</h2>

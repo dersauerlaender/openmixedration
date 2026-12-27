@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.166.0', date: '2026-12-27', items: [
+    'Spurenelemente (Kupfer, Zink, Mangan, Selen) sind in der Ration nur noch Hinweise, keine Grenzen mehr. Auch die Vorschläge für die Mengen werden davon nicht mehr aufgehalten.',
+    'Kommt ein hoher Gehalt aus dem Futter selbst und nicht aus Zusätzen, steht das jetzt dabei, zum Beispiel bei Mangan in Grassilage.',
+    'Bei Mineralstoffen empfiehlt die App immer eine Laborprüfung, weil Tabellenwerte nur eine Orientierung sind.',
+  ] },
   { version: '0.165.0', date: '2026-12-27', items: [
     'Rations-PDF: Die Inhaltsstoffe der einzelnen Futtermittel sind jetzt dabei, mit Quelle: Laborbericht, Lieferschein oder Futterwerttabelle. Ergänzte und gerechnete Werte sind gekennzeichnet.',
     'Nach „Als PDF teilen“ fragt die App, ob die Kosten mit hineinsollen. Der eigene Knopf „PDF mit Kosten teilen“ entfällt.',

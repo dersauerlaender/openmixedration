@@ -189,7 +189,7 @@ test('Ration am Handy: kurze Zeilen mit TM je Tier und Zielgewicht, nur die ange
   assert.match(html('load', 's1'), /class="row-open"[\s\S]*quantity\.minFmKg/);
 });
 
-test('Bewertung am Handy: Ergebnis je Zeile, Überschreitungen offen darüber', () => {
+test('Bewertung am Handy: Ergebnis je Zeile, Spurenelemente nur als Hinweis', () => {
   const values = { ash: 95, cp: 150, ge: 18.6, omd: 74, me: 10.5, sidP: 82, rmd: 1, fat: 32, starch: 0, sugar: 90, resistantStarch: 0, andfom: 470, passageRate: 2.6 };
   const of = (additives) => [{ key: 'a', name: 'A', dmKg: 20, nutrients: effectiveNutrients({ source: 'table', table: 'T', entryId: '1', name: 'X', values }, [{ id: 'l', analysis: { feedId: 'a', source: 'label', date: '2026-12-01', values: {}, additives } }]) }];
   const rows = (parts) => { const cow = { bodyMassKg: 650, fatPercent: 4.4, proteinPercent: 3.6, assumed: false }; return renderNutritionRows(rationNutrition(parts, { cow, lactating: true }), { cow, lactating: true, groupId: 'g', groupName: 'G', bodyMassKnown: true, limits: rationLimits(parts) }); };
@@ -197,8 +197,9 @@ test('Bewertung am Handy: Ergebnis je Zeile, Überschreitungen offen darüber', 
   assert.match(fine.guide, /row-sub nutrition-warn">[^<]*Zucker zu hoch/);
   assert.match(fine.milk, /reicht für [\d,]+\u00a0kg, knapp: /);
   assert.equal(fine.alerts, '');
-  assert.match(over.alerts, /Höchstgrenze überschritten/);
-  assert.match(over.limits, /nutrition-warn">[^<]*Kupfer zu hoch/);
+  assert.equal(over.alerts, '');
+  assert.match(over.limits, /Hinweis: Kupfer rechnerisch hoch/);
+  assert.ok(!over.limits.includes('nutrition-warn'));
   assert.equal(rows([{ ...of({})[0], nutrients: undefined }]), null);
 });
 

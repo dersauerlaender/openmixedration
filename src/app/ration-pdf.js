@@ -5,7 +5,7 @@ import { formatDate, formatEuro, formatPercent } from './format.js';
 import { herdNote } from './intake-milk-view.js';
 import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
-import { nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
+import { LAB_ADVICE, nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
 
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
@@ -143,14 +143,16 @@ export function rationPdf(d) {
   const { trace = [], shares = [] } = info.limits ?? {};
   if (trace.length) {
     doc.heading('Spurenelemente je kg Futter (88 % TS)');
-    doc.table([{ width: 28 }, { width: 18, right: true }, { width: 18, right: true }, { width: 18, right: true }, { width: 24, right: true }], ['', 'Ration', info.lactating ? 'empfohlen ab' : '', 'erlaubt bis', 'Bewertung'], trace.map((t) => {
+    doc.table([{ width: 28 }, { width: 18, right: true }, { width: 18, right: true }, { width: 18, right: true }, { width: 24, right: true }], ['', 'Ration', info.lactating ? 'empfohlen ab' : '', 'Höchstgehalt', 'Hinweis'], trace.map((t) => {
       const mg = (/** @type {number} */ x) => `${n(x, t.key === 'se' ? 2 : 0)} mg`;
-      return { cells: [TRACE_NAMES[t.key], `${t.missing.length ? 'ab ' : ''}${mg(t.mgPerKg)}`, info.lactating ? mg(t.min) : '', mg(t.max), t.over ? { text: 'zu hoch', warn: true } : t.maybe ? { text: 'möglicherweise zu hoch', bold: true } : t.low && info.lactating ? { text: 'zu niedrig', warn: true } : ''] };
+      return { cells: [TRACE_NAMES[t.key], `${t.missing.length ? 'ab ' : ''}${mg(t.mgPerKg)}`, info.lactating ? mg(t.min) : '', mg(t.max), t.high ? (t.high === 'added' ? 'eher hoch' : 'von Natur aus hoch') : t.low && info.lactating ? 'eher niedrig' : ''] };
     }));
     const gaps = [...new Set(trace.flatMap((t) => t.missing))];
     if (gaps.length) doc.text(`„ab“ heißt: Es kann mehr sein, es fehlen Angaben für ${gaps.join(', ')}.`, { size: 9, gap: 1 });
   }
   for (const s of shares.filter((x) => x.over)) doc.text(`${s.name}: ${n(s.percent, 1)} % der Ration, laut Hersteller höchstens ${plain(s.max)} %.`, { warn: true, bold: true, size: 9 });
+
+  if (trace.length || (r && Object.keys(r.perKg).length)) doc.text(LAB_ADVICE, { size: 9, gap: 1 });
 
   // ---------- Grundlage ----------
   doc.heading('So wurde gerechnet');

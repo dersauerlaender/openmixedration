@@ -19,7 +19,7 @@ const NOTES = {
   structure: 'Liegen abbaubare Stärke und Zucker höchstens bei der Grenze für „wenig“, reicht der kleinere Faserwert.',
   proteinFat: 'Mangel: So viel Prozent weniger abgebautes Eiweiß, als die Mikroben im Pansen nutzen könnten, gelten noch als unbedenklich; das gilt auch für Trockensteher. Die Vorgabe für Rohfett gilt ohne geschütztes Fett.',
   mineral: 'Eine Kuh braucht am Tag den ersten Wert mal kg TM plus den zweiten mal kg Milch. Ist beides 0, prüft die App den Mineralstoff nicht.',
-  trace: 'Die gesetzlichen Höchstgehalte (Kupfer, Zink, Mangan, Selen) lassen sich nicht ändern.',
+  trace: 'Die gesetzlichen Höchstgehalte (Kupfer, Zink, Mangan, Selen) stehen in der Ration nur als Hinweis und lassen sich nicht ändern.',
   close: 'Wie viel Kalzium höchstens erlaubt ist, rechnet die App aus der DCAB.',
   single: 'Wie viel Kalzium höchstens erlaubt ist, rechnet die App aus der DCAB.',
 };

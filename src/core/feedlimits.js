@@ -1,10 +1,10 @@
-// Harte Grenzen der Ration: gesetzliche Höchstgehalte an Spurenelementen und der Höchstanteil, den ein Hersteller für sein Mischfutter nennt.
+// Grenzen der Ration: gesetzliche Höchstgehalte an Spurenelementen (nur als Hinweis) und der Höchstanteil, den ein Hersteller für sein Mischfutter nennt.
 
 /** @typedef {import('./rationnutrients.js').NutritionPart} NutritionPart */
 /** @typedef {'cu'|'zn'|'mn'|'se'} TraceKey */
 
 /**
- * Gesetzlicher Höchstgehalt in mg je kg Alleinfutter mit 88 % TS, Gehalt des Futters und Zusätze zusammen, für wiederkäuende Rinder:
+ * Gesetzlicher Höchstgehalt in mg je kg Alleinfutter mit 88 % TS, also für die ganze Tagesration, Gehalt des Futters und Zusätze zusammen, für wiederkäuende Rinder:
  * Kupfer VO (EU) 2018/1039, Zink VO (EU) 2016/1095, Mangan VO (EU) 2017/1490, Selen VO (EU) 2019/49.
  * @type {Readonly<Record<TraceKey, number>>}
  */
@@ -21,16 +21,15 @@ function traceOf(part, key) {
   const own = part.nutrients?.own?.analysis;
   // Ein Lieferschein ohne eingetragene Zusätze sagt nichts über den ganzen Gehalt
   const additive = own?.source === 'label' ? own.additives?.[key] ?? (own.additives ? 0 : undefined) : 0;
-  // Tabellenwerte sind Mittel und schwanken je nach Herkunft stark (Selen in Raps etwa um das Fünffache); sicher sind nur Zusätze und eigene Laborwerte
-  const sure = (additive ?? 0) + (own?.source === 'lab' && own.values[key] !== undefined ? own.values[key] : 0);
-  return { mg: (native ?? 0) + (additive ?? 0), sure, known: native !== undefined && additive !== undefined };
+  return { mg: (native ?? 0) + (additive ?? 0), added: additive ?? 0, known: native !== undefined && additive !== undefined };
 }
 
 /**
- * Ration gegen die harten Grenzen prüfen. Überschritten (`over`) ist ein Höchstgehalt nur, wenn Zusätze und Laborwerte allein schon darüber liegen. Kommt er erst mit
- * Tabellenwerten zustande, ist er möglich (`maybe`). Fehlen Angaben, ist der Gehalt eine Untergrenze. Unter der Empfehlung (`low`) nur, wenn alle Angaben da sind.
+ * Ration prüfen: Spurenelemente nur als Hinweis, denn Tabellen- und Laborwerte treffen das gefütterte Futter nur ungefähr. Der Höchstgehalt gilt für die ganze Tagesration und
+ * hängt an der Zulassung der Zusätze: `high` ist `added`, wenn das Element zugesetzt ist, sonst `natural`. Fehlen Angaben, ist der Gehalt eine Untergrenze. Unter der Empfehlung
+ * (`low`) nur, wenn alle Angaben da sind. Der Höchstanteil laut Hersteller (`shares`) bleibt eine Grenze.
  * @param {NutritionPart[]} parts Futter je Tier und Tag, mit Zufütterung und Weide @param {Readonly<Record<TraceKey, number>>} [need] Empfehlung, mg je kg TM
- * @returns {{trace:{key:TraceKey, mgPerKg:number, surePerKg:number, min:number, max:number, low:boolean, over:boolean, maybe:boolean, missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[]}}
+ * @returns {{trace:{key:TraceKey, mgPerKg:number, addedPerKg:number, min:number, max:number, low:boolean, high?:'added'|'natural', missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[]}}
  */
 export function rationLimits(parts, need = TRACE_NEED) {
   const list = parts.filter((p) => p.dmKg > 0);
@@ -38,15 +37,14 @@ export function rationLimits(parts, need = TRACE_NEED) {
   if (!(dmKg > 0)) return { trace: [], shares: [] };
   const trace = TRACE_KEYS.map((key) => {
     let mg = 0;
-    let sure = 0;
+    let added = 0;
     /** @type {string[]} */
     const missing = [];
-    for (const p of list) { const x = traceOf(p, key); mg += x.mg * p.dmKg; sure += x.sure * p.dmKg; if (!x.known) missing.push(p.name); }
+    for (const p of list) { const x = traceOf(p, key); mg += x.mg * p.dmKg; added += x.added * p.dmKg; if (!x.known) missing.push(p.name); }
     const mgPerKg = (mg / dmKg) * REFERENCE_DM;
-    const surePerKg = (sure / dmKg) * REFERENCE_DM;
     const max = LEGAL_TRACE_MAX[key];
-    const over = surePerKg > max + 1e-9;
-    return { key, mgPerKg, surePerKg, min: need[key] * REFERENCE_DM, max, low: !missing.length && mgPerKg < need[key] * REFERENCE_DM * 0.98, over, maybe: !over && mgPerKg > max + 1e-9, missing };
+    const high = mgPerKg > max + 1e-9 ? /** @type {'added'|'natural'} */ (added > 0 ? 'added' : 'natural') : undefined;
+    return { key, mgPerKg, addedPerKg: (added / dmKg) * REFERENCE_DM, min: need[key] * REFERENCE_DM, max, low: !missing.length && mgPerKg < need[key] * REFERENCE_DM * 0.98, high, missing };
   }).filter((x) => x.mgPerKg > 0);
   const shares = list.flatMap((p) => {
     const max = p.nutrients?.own?.analysis.maxPercent;

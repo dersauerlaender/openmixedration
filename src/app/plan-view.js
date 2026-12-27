@@ -24,7 +24,6 @@ export const GOALS = {
   both: { name: 'Günstiger und gesünder', text: 'Näher an die Richtwerte, ohne dass der IOFC sinkt.' },
 };
 export const PLAN_STEPS = [0.05, 0.1, 0.2, 0.5];
-const TRACE = /** @type {Record<string, string>} */ ({ cu: 'Kupfer', zn: 'Zink', mn: 'Mangan', se: 'Selen' });
 
 /** Abschnitt in der Ration */
 export const renderPlanEntry = () => `<h3>Vorschlag für die Mengen</h3>
@@ -40,7 +39,7 @@ function reasons(binding, step) {
     if (b.type === 'daily') return `übliche Höchstmenge für ${esc(b.name)} (Einstellungen)`;
     if (b.type === 'stock') return `dein Vorratsziel bei ${esc(b.name)}`;
     if (b.type === 'maker') return `Höchstanteil laut Hersteller bei ${esc(b.name)}`;
-    return TRACE[b.key] ? `gesetzlicher Höchstgehalt bei ${TRACE[b.key]}` : `Richtwert für ${HINT_NAMES[b.key] ?? b.key}`;
+    return `Richtwert für ${HINT_NAMES[b.key] ?? b.key}`;
   });
 }
 

@@ -2,7 +2,6 @@
 // Ob der Vorschlag wirklich besser ist, prüft der Aufrufer mit derselben Rechnung wie die Ration (`compareRations`).
 
 import { dailyCaps } from './mixrules.js';
-import { LEGAL_TRACE_MAX, TRACE_KEYS } from './feedlimits.js';
 import { maximize } from './linprog.js';
 import { cowRequirement, intakeLevel, mineralBasis, rationGuideOf, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 import { shrinkSteps } from './rationmix.js';
@@ -198,7 +197,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
       const wanted = limit - sign * MARGIN * scale;
       const beyond = (/** @type {number} */ x) => Math.max(0, sign * (typical - x) + (perMilk * milkNow) / total);
       // Spielraum nur, wo die Ration jetzt schon daneben liegt; die strengere Hälfte der Faserregel gilt dagegen ganz
-      const allowed = beyond(limit) <= 1e-9 || violated.has(`${key}:${kind}`) || TRACE_KEYS.includes(/** @type {any} */ (key));
+      const allowed = beyond(limit) <= 1e-9 || violated.has(`${key}:${kind}`);
       // Neues Futter ohne Angabe deckt keinen Bedarf
       rows.push({ x: perPosition(of, swap && kind === 'low' && key !== 'rmd' ? 0 : typical).map((v) => sign * v), m: perMilk, b: sign * wanted * intake - sign * fromConstant(of, typical), slack: slack++, max: allowed ? beyond(wanted) * Math.max(intake, total) : 0, scale, about: { type: 'guide', key, kind } });
     };
@@ -219,11 +218,6 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     if (current.rmdMin !== undefined) guide('rmd', 'low', rmd, v.rmd, current.rmdMin, rmdScale);
     for (const key of /** @type {import('./rationnutrients.js').MineralKey[]} */ (Object.keys(minerals))) {
       if (swap ? constant.every((p) => value(key)(p) !== undefined) : !current.missing[key]) guide(key, 'low', value(key), v[key], minerals[key][0] * 0.98, Math.max(0.1, minerals[key][0]), minerals[key][1] * 0.98);
-    }
-    // Gesetzliche Höchstgehalte: nur Zusätze und Laborwerte, wie bei der Prüfung der Ration
-    for (const key of TRACE_KEYS) {
-      const of = (/** @type {NutritionPart} */ p) => { const own = p.nutrients?.own?.analysis; return (own?.source === 'label' ? own.additives?.[key] : own?.source === 'lab' ? own.values[key] : 0) ?? 0; };
-      guide(key, 'high', of, all.reduce((s, p) => s + of(p) * p.dmKg, 0) / total, LEGAL_TRACE_MAX[key] / 0.88);
     }
     return rows;
 

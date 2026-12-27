@@ -91,6 +91,14 @@ test('Gesünder: Abstand zu den Richtwerten sinkt, Milch höchstens 1 % weniger;
   assert.deepEqual(plan('healthy', {}, positions(base, fine)), { status: 'healthy' });
 });
 
+test('Spurenelemente halten keinen Vorschlag auf', () => {
+  const pos = positions();
+  const added = positions();
+  for (const p of added) p.parts[0].nutrients = effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'X', values: V[p.id] }),
+    p.id === 'schnitzel' ? /** @type {any} */ ([{ id: 'l', analysis: { feedId: p.id, source: 'label', date: '2026-12-01', values: {}, additives: { cu: 300 } } }]) : []);
+  assert.deepEqual(plan('iofc', {}, added).amounts, plan('iofc', {}, pos).amounts);
+});
+
 test('Vorratsziel geht vor: Menge hält die Grenze, sonst wird so viel gespart wie möglich', () => {
   const cap = (maxShare) => ({ stock: [{ name: 'gras', feedIds: ['gras'], maxShare }] });
   for (const goal of ['iofc', 'milk', 'healthy', 'both']) {

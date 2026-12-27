@@ -118,7 +118,7 @@ zurück, „Direkt zum Prüfen“ überspringt den Rest.
 **Bereiche der Maske am Handy** (Stand 26.12.2026): Futter (Futtermittel, Zufütterung, Weide), Beladen (Reihenfolge, Zielgewichte, Dauer und Futterreste, Chargen ausschließen), Bewertung (Vorschlag, Nährstoffe, Grenzen, Vergleich) und
 Angaben (Name, Gruppe, Start, Übergang, mitgefütterte Gruppen, Kopieren, Archivieren). Darüber stehen fest TM je Tier (mit Zufütterung und Weide), geschätzte Milch je gemolkener Kuh, Futterkosten und IOFC je Tier; Kosten und IOFC nur, wenn für jedes Futter ab 1 % der TM
 ein Preis da ist. Jede Position, Zufütterung und jeder Beladeschritt ist eine kurze Zeile (mit kg TM je Tier bzw. Zielgewicht samt Zuschlag); Antippen öffnet die Felder, immer nur eine Zeile. Neue und unvollständige Zeilen sind gleich offen. Die offene Zeile nennt auch die kg FM am Tag für die Gruppe, bei Futter im Mischwagen ohne Restfutter-Zuschlag und nur für die Hauptgruppe.
-Die Bewertung zeigt je Thema eine Zeile mit dem Ergebnis, Antippen öffnet die Einzelheiten; überschrittene gesetzliche Höchstgrenzen und Herstelleranteile stehen immer offen darüber.
+Die Bewertung zeigt je Thema eine Zeile mit dem Ergebnis, Antippen öffnet die Einzelheiten; überschrittene Herstelleranteile stehen immer offen darüber. Spurenelemente sind nur Hinweise und stehen in ihrer Zeile.
 „Speichern“ gilt für alle Bereiche und führt bei Fehlern zum ersten betroffenen. „Ballen frei“, volle Weide und die PC-Ansicht haben keine Bereiche.
 
 **Kennzahlen beim Gestalten** (nur am PC, Stand 25.12.2026): Neben der Maske stehen je Tier und Tag kg TM und FM, Anteil an der TM, TS der
@@ -250,15 +250,17 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Futterkosten, IOFC und Milchpreis nur auf ausdrücklichen Wunsch: Die App fragt vor jedem PDF, hervorgehoben ist „Ohne Kosten“. Ohne einen einzigen Preis entfällt die Frage.
 - Nicht gespeicherte Änderungen und Demo-Daten sind im PDF gekennzeichnet.
 
-**Harte Grenzen der Ration** (Stand 26.12.2026), im Rationsformular und in der Eingabehilfe bei den Nährstoffen, für jede Gruppe:
+**Spurenelemente und Höchstanteile der Ration** (Stand 27.12.2026), im Rationsformular und in der Eingabehilfe bei den Nährstoffen, für jede Gruppe:
 
-- Gesetzliche Höchstgehalte in mg je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen, für wiederkäuende Rinder: Kupfer 30 (VO (EU) 2018/1039), Zink 120 (2016/1095), Mangan 150
+- Spurenelemente sind nur Hinweise, keine Grenzen: Tabellenwerte sind ungenau, und auch Laborwerte schwanken innerhalb eines Silos. Der Rationsplaner rechnet nicht mit ihnen.
+- Bei Mineralstoffen (Mengen- und Spurenelemente) empfiehlt die App immer eine Laborprüfung, in der Bewertung und im PDF.
+- Gesetzliche Höchstgehalte gelten für die ganze Tagesration, nicht für ein einzelnes Kraftfutter; in mg je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen, für wiederkäuende Rinder: Kupfer 30 (VO (EU) 2018/1039), Zink 120 (2016/1095), Mangan 150
   (2017/1490), Selen 0,5 (2019/49). Jod und Kobalt nicht: Die Futterwerttabelle nennt dafür keine Gehalte.
 - Der Lieferschein nennt nur Zusätze. Sie stehen am Eintrag (`additives`, gespeichert je kg TM) und kommen zum Gehalt aus Zusammensetzung oder Tabelle dazu. Laborwerte gelten als ganzer Gehalt.
-- „Überschritten“ heißt es nur, wenn Zusätze und eigene Laborwerte allein schon darüber liegen. Kommt der Wert erst mit Tabellenwerten zustande, steht dort „möglicherweise überschritten“:
-  Tabellenwerte für Spurenelemente schwanken stark, bei Selen in Raps liegen Quellen um etwa das Fünffache auseinander.
+- Der Höchstgehalt hängt an der Zulassung der Zusätze. Liegt der Gehalt darüber, heißt es „eher hoch“, wenn das Element zugesetzt ist, sonst „von Natur aus hoch“ mit dem Hinweis, dass kein weiterer Zusatz nötig ist.
+  Tabellenwerte schwanken stark, bei Selen in Raps liegen Quellen um etwa das Fünffache auseinander.
 - Fehlen Angaben, ist der Wert eine Untergrenze („ab“), und das Futtermittel wird genannt.
-- Höchstanteil laut Hersteller (`maxPercent` am Eintrag, Anteil an der TM der Ration mit Zufütterung und Weide).
+- Höchstanteil laut Hersteller (`maxPercent` am Eintrag, Anteil an der TM der Ration mit Zufütterung und Weide). Er bleibt eine Grenze, auch im Rationsplaner.
 - Die App warnt nur, sie sperrt nichts. Empfohlene Mengen und Erfahrungswerte je Futtermittel sind keine harten Grenzen und fehlen noch.
 
 **Mineralstoffe, Richtwerte für laktierende Kühe** (Stand 26.12.2026):
