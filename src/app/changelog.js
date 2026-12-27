@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.175.0', date: '2026-12-27', items: [
+    'Ration → Bewertung: „Wenn die Kühe mehr oder weniger fressen“ zeigt, für wie viel Milch das Futter bei 1 oder 2 kg TM mehr oder weniger je Tier reicht. Das steht auch beim Vorschlag für die Mengen.',
+    'Vorschlag für die Mengen: Du kannst jetzt die Futteraufnahme wählen, zum Beispiel die zuletzt gefressene Menge. Die App passt die Mengen am Trog daran an und sucht dafür die beste Mischung.',
+  ] },
   { version: '0.174.1', date: '2026-12-27', items: [
     'Ration als PDF teilen: Der Knopf ist jetzt als Teilen-Symbol oben rechts in der Kopfzeile, in jedem Bereich der Ration. Der Knopf „Als PDF teilen“ unter „Angaben“ entfällt.',
   ] },

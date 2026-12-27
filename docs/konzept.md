@@ -301,10 +301,15 @@ Füttern geprüft. Vorher lässt sich die App nicht bedienen; während einer lau
 - Geändert werden nur Mengen vorhandener Futtermittel, je Futtermittel höchstens um die gewählte Schrittweite (5, 10, 20 oder 50 %, Vorgabe 10 %). Fest bleiben Kategorien, „je 1000 kg Mischung“, Weide und Futter unter 1 % der TM.
 - Übliche Höchstmengen je Futter (Einstellungen) gelten; was heute schon darüber liegt, wird nicht mehr.
 - Eigene Mindest- und Höchstmengen und die Grenzen des Herstellers gelten; liegt eine Menge schon außerhalb, geht sie so weit zurück, wie die Schrittweite erlaubt. Eingehaltene Richtwerte bleiben eingehalten, verletzte werden nicht schlechter.
-- Die Futteraufnahme bleibt gleich, außer bei der Zufütterung: 1 kg TM mehr erhöht sie um 0,5 kg TM und verdrängt 0,5 kg TM am Trog (Größenordnung nach Gruber Tabelle 2026).
+- **Futteraufnahme wählbar** (Stand 27.12.2026): wie in der Ration (Vorgabe), bis 2 kg TM je Tier mehr oder weniger, oder zuletzt gefressen. Zuerst wird die jetzige Mischung am Trog darauf umgerechnet, auch Kategorien und Kleinmengen;
+  Zufütterung und Weide bleiben. Schrittweite, Grenzen und der Vergleich „bisher“ beziehen sich auf diese umgerechnete Mischung, damit mehr Futter nicht als besserer Vorschlag erscheint. Was allein durch die andere Aufnahme aus den
+  Richtwerten fällt, wird genannt. Gibt es keine bessere Mischung, lässt sich die jetzige an die Aufnahme angepasst übernehmen.
+- Sonst bleibt die Futteraufnahme gleich, außer bei der Zufütterung: 1 kg TM mehr erhöht sie um 0,5 kg TM und verdrängt 0,5 kg TM am Trog (Größenordnung nach Gruber Tabelle 2026).
 - Der gerundete Vorschlag wird mit derselben Rechnung wie die Ration geprüft und nur gezeigt, wenn er dem Ziel wirklich nützt. Genannt wird, welche Grenze einen besseren aufhält.
 - **Schlechtere Silage:** Vorschlag und Ration zeigen, für wie viel Milch das Futter reicht, wenn alle Futtermittel unter 60 % TS bei gleicher Menge FM 2 Prozentpunkte weniger TS haben, 3 Prozentpunkte schlechter
   verdaulich sind oder beides, und welche Richtwerte dann verletzt sind. Energie und Eiweiß folgen der Verdaulichkeit nach den Formeln der GfE 2023. Die Abweichungen sind Annahmen der App. Der Vorschlag selbst rechnet mit den eingetragenen Werten.
+- **Mehr oder weniger Futteraufnahme** (Stand 27.12.2026, `src/core/intakerisk.js`): Vorschlag und Ration zeigen, für wie viel Milch das Futter reicht, wenn je Tier 1 oder 2 kg TM mehr oder weniger von derselben Mischung gefressen werden, und
+  welche Richtwerte dann zusätzlich verletzt sind. Zufütterung und Weide bleiben gleich, das FAN ändert sich mit. Die Stufen sind Annahmen der App.
 - **Vorratsziele** gehen dem gewählten Ziel vor: Der Vorschlag nimmt höchstens so viel von dem Futter, dass der Bestand reicht. Geht das mit Schrittweite, eigenen Grenzen und Richtwerten nicht auf, spart er so viel wie möglich
   und nennt die Menge, die noch fehlt. „Höchstens 1 % weniger Milch“ und „ohne sinkenden IOFC“ gelten dann gegenüber dem Besten, was beim Sparen möglich ist. Ein Vorschlag, der spart, wird auch gezeigt, wenn er Milch oder Geld kostet, mit Hinweis.
 - Übernehmen ändert nur das offene Formular; gespeichert wird erst mit „Speichern“. Fehlen Nährstoffe, Preise oder der Milchpreis, nennt die App sie, statt zu schätzen.

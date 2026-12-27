@@ -1,10 +1,11 @@
 // Bewertung einer Ration im Formular: Futter je Tier und Tag, Nährstoffe und Milch, eigene Grenzen, Vergleich. Gerechnet wird im Kern.
 
-import { checkAmounts, combineRanges, compareRations, feedRanges, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, equalShareCategories, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
+import { checkAmounts, combineRanges, compareRations, feedRanges, intakeRisk, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, equalShareCategories, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
   rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, stockCaps, withMeasuredSupplements } from '../core/index.js';
 import { baleStats } from './bale-actions.js';
 import { moreFields, resultRow } from './form.js';
 import { formatDate } from './format.js';
+import { renderIntakeRisk } from './intake-risk-view.js';
 import { renderAmountChecks } from './limits-view.js';
 import { currentNutrientsOf } from './nutrient-actions.js';
 import { nutrientGuide } from './nutrient-guide-actions.js';
@@ -31,6 +32,15 @@ export function rationParts(draft) {
   const recent = active ? derived('measuredSupplements', `${group.id}|${today}|${stockNow().asOf}`, () => measuredSupplements(state.events, active, group.id, { today, asOf: stockNow().asOf, feeds: state.master.feed })) : [];
   const { overview, used } = withMeasuredSupplements(plan, draft, active, recent, feeds);
   return { group, feeds, draft, plan, used, overview, costs: [...overview.rows, ...overview.supplements].map((x) => ({ key: x.key, name: (x.feedId ? feeds[x.feedId]?.name : state.master.feedCategory[x.categoryId ?? '']?.name) ?? '?', dmKg: x.dmKg, eur: x.eur })), parts: nutritionParts(overview, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)) };
+}
+
+/** Milch bei mehr oder weniger Futteraufnahme @param {NonNullable<ReturnType<typeof rationParts>>} r @param {any} cow */
+export const intakeRiskOf = ({ overview, feeds, draft }, cow) => intakeRisk(nutritionParts({ ...overview, supplements: [] }, feeds, currentNutrientsOf), nutritionParts({ ...overview, rows: [] }, feeds, currentNutrientsOf, pastureOf(draft, draft.groupId)), cow);
+
+/** Zuletzt gefressene TM je Tier und Tag, mit Zufütterung und Weide @param {string} groupId */
+export function recentIntakeOf(groupId) {
+  const today = todayLocal();
+  return derived('recentIntake', `${groupId}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, groupId, { today, feeds: state.master.feed, ...stockNow() }));
 }
 
 /** Kuhdaten und zuletzt gemolkene Milch einer Gruppe; milkFactor: Tiere der Gruppe je gemolkener Kuh @param {any} group */
@@ -99,7 +109,6 @@ function rationCompareHtml(draft, r, cow, milkFactor) {
 
 /** Angaben zur Bewertung neben den Nährstoffen, für Anzeige und PDF @param {NonNullable<ReturnType<typeof rationParts>>} r @param {Pick<ReturnType<typeof herdData>, 'cow'|'recentMilk'>} herd */
 export function nutritionInfo({ group, feeds, draft, plan, used, overview, parts }, { cow, recentMilk }) {
-  const today = todayLocal();
   const lactating = !!group.lactating;
   return {
     limits: rationLimits(parts, cow.guide.trace),
@@ -108,7 +117,7 @@ export function nutritionInfo({ group, feeds, draft, plan, used, overview, parts
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
     dryPhase: group.dryPhase, cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,
     recent: recentMilk,
-    eaten: derived('recentIntake', `${group.id}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, group.id, { today, feeds: state.master.feed, ...stockNow() })),
+    eaten: recentIntakeOf(group.id),
   };
 }
 
@@ -122,6 +131,7 @@ export function rationNutritionHtml(draft, rows = false) {
   const compare = rationCompareHtml(draft, r, cow, milkFactor);
   const values = rationNutrition(parts, { cow, lactating });
   const risk = lactating ? silageRisk(parts, feeds, cow) : null;
+  const intake = lactating ? intakeRiskOf(r, cow) : null;
   const checks = checkAmounts(feedAmounts(parts, state.master.feed), group.feedLimits);
   const amounts = renderAmountChecks(checks, { groupId: group.id, groupName: group.name, any: !!group.feedLimits, lactating });
   const info = nutritionInfo(r, { cow, recentMilk });
@@ -136,10 +146,12 @@ export function rationNutritionHtml(draft, rows = false) {
       ${lactating && values?.milk ? resultRow('Futter ersetzen oder prüfen', 'passende Menge und Höchstpreis', renderNewFeedEntry(), 'rating-new') : ''}
       ${resultRow('Vergleich', compare.result ?? '', compare.html, 'rating-compare')}
       ${risk ? resultRow('Wenn die Silage schlechter ist', `noch ${one(Math.min(...worse))} bis ${one(Math.max(...worse))}\u00a0kg Milch`, renderSilageRisk(risk, milkFactor), 'silage-risk') : ''}
+      ${intake?.cases.length ? resultRow('Wenn die Kühe mehr oder weniger fressen', `${one(Math.min(...intake.cases.map((c) => c.milkKg)) * milkFactor)} bis ${one(Math.max(...intake.cases.map((c) => c.milkKg)) * milkFactor)}\u00a0kg Milch`, renderIntakeRisk(intake, milkFactor), 'intake-risk') : ''}
       ${s ? s.limits : ''}
       ${resultRow('Grenzen und Vorratsziele', !group.feedLimits ? 'keine Grenzen festgelegt' : outside ? `${outside === 1 ? 'eine Menge' : `${outside} Mengen`} außerhalb deiner Grenzen` : 'Mengen in deinen Grenzen', `${amounts}<button class="secondary" data-action="stock-goals">Vorratsziele festlegen</button>`, 'rating-limits', outside > 0)}`;
   }
-  const nutrition = renderRationNutrition(values, info) + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: 'Wenn die Silage schlechter ist', key: 'silage-risk' }) : '');
+  const nutrition = renderRationNutrition(values, info) + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: 'Wenn die Silage schlechter ist', key: 'silage-risk' }) : '')
+    + (intake?.cases.length ? moreFields(renderIntakeRisk(intake, milkFactor), { title: 'Wenn die Kühe mehr oder weniger fressen', key: 'intake-risk' }) : '');
   // Ohne Grenzen ist der Abschnitt nur ein Angebot und steht unten
   const plans = lactating && values?.milk ? renderPlanEntry() + renderMixEntry() + renderNewFeedEntry() : '';
   const rest = plans + (group.feedLimits ? amounts + nutrition : nutrition + amounts);

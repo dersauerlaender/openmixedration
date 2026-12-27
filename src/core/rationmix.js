@@ -32,6 +32,19 @@ export function shrinkSteps(steps, ratio, cap = 1) {
   });
 }
 
+/** Praktisch runden: große Mengen auf ganze kg, kleine auf 10 g, unter 1 auf 1 g @param {number} x */
+const practical = (x) => { const f = x >= 100 ? 1 : x >= 10 ? 10 : x >= 1 ? 100 : 1000; return Math.round(x * f) / f; };
+
+/**
+ * Alle Mengen am Trog im gleichen Verhältnis ändern, gerundet: Die Mischung bleibt gleich. „Je 1000 kg Mischung“ folgt von selbst, Zufütterung und Weide bleiben.
+ * @param {any} ration @param {number} k
+ */
+export function scaleItems(ration, k) {
+  const spec = (/** @type {any} */ s) => (Number.isFinite(s?.value) ? { ...s, value: practical(s.value * k) } : s);
+  const items = ration.items.map((/** @type {any} */ i) => (i.kind === 'category' ? { ...i, target: spec(i.target), feeds: i.feeds.map((/** @type {any} */ f) => ({ ...f, ...(f.min ? { min: spec(f.min) } : {}), ...(f.max ? { max: spec(f.max) } : {}) })) } : i.kind === 'feed' && i.amount.per !== 'mix1000' ? { ...i, amount: spec(i.amount) } : i));
+  return { ...ration, items, sequence: { ...ration.sequence, steps: shrinkSteps(ration.sequence.steps, new Map(items.map((/** @type {any} */ i) => [i.id, k])), Infinity) } };
+}
+
 /** Kennung, an der gleiche Positionen in A und B erkannt werden @param {any} item @param {Record<string, Feed>} feeds @param {number} factor */
 function itemKey(item, feeds, factor) {
   if (item.kind !== 'category') return `feed:${item.feedId}`;

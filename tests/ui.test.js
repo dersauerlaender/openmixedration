@@ -1860,6 +1860,31 @@ test('Klicktest: Mischfutter empfehlen – Auswahl aus dem heutigen Futter, Reze
   assert.match(await page.text('.segmented.feeds .on'), /Mischung Januar/);
 }));
 
+test('Klicktest: Vorschlag für die Mengen mit anderer Futteraufnahme, Ausblick bei mehr oder weniger Futter', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press }) => {
+  await page.click('[data-tab=master]');
+  await page.click('[data-view=rations]');
+  await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
+  await press('[data-action=ration-tab][data-value=rating]');
+  await page.evaluate("document.querySelector('[data-more=intake-risk]').open = true");
+  assert.match(await page.text('[data-more=intake-risk]'), /2 kg TM weniger[\s\S]*wie geplant[\s\S]*2 kg TM mehr/);
+  await page.evaluate("document.querySelector('[data-more=rating-plan]').open = true");
+  await press('[data-action=plan-open][data-value=milk]');
+  await page.waitFor("document.querySelector('[data-plan-intake]')", 'Vorschlag');
+  const planned = await page.evaluate("document.querySelector('[data-plan-intake]').value");
+  assert.equal(planned, '0');
+  const choose = (/** @type {string} */ v) => page.evaluate(`(() => { const s = document.querySelector('[data-plan-intake]'); s.value = '${v}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await choose('1');
+  await page.waitFor("/Gerechnet mit|die Mischung bleibt gleich/.test(document.body.innerText)", 'mit mehr Futteraufnahme');
+  assert.equal(await page.evaluate("document.querySelector('[data-plan-intake]').value"), '1');
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  // Ein anderes Ziel behält die Futteraufnahme
+  await press('[data-action=plan-goal][data-value=healthy]');
+  await page.waitFor("/Gesünder/.test(document.querySelector('.plan-goals .on')?.innerText ?? '')", 'anderes Ziel');
+  assert.equal(await page.evaluate("document.querySelector('[data-plan-intake]').value"), '1');
+  await press('[data-action=plan-apply]');
+  await page.waitFor("/Vorschlag eingetragen/.test(document.querySelector('.message')?.innerText ?? '')", 'übernommen');
+}));
+
 test('Klicktest: Beladereihenfolge per Ziehen ändern, in der Eingabehilfe und in der Maske', chromeSkip, () => withApp(null, async ({ page, press, cdp, typeText }) => {
   await press('[data-action=setup-start]');
   await press('[data-key=lactating]');

@@ -1069,10 +1069,11 @@ app.addEventListener('change', (ev) => {
   if (v?.kind === 'ration' && el.dataset.compareRation !== undefined) update(() => { v.compareId = el.value; });
 });
 
-// Vorschlag: größte Änderung je Futtermittel
+// Vorschlag: größte Änderung je Futtermittel, Futteraufnahme
 app.addEventListener('change', (ev) => {
   const el = /** @type {HTMLSelectElement} */ (ev.target);
   if (state.view?.kind === 'ration-plan' && el.dataset.planStep !== undefined) setPlan({ step: Number(el.value) });
+  if (state.view?.kind === 'ration-plan' && el.dataset.planIntake !== undefined) setPlan({ intake: el.value });
 });
 
 // Mindest- und Höchstmengen: Einheit wechseln, Futtermittel ergänzen
