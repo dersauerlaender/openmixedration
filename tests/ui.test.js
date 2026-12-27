@@ -2129,3 +2129,24 @@ test('Klicktest: Station und Weidegang an der Gruppe ändern, wirkt beim Anlegen
   await page.waitFor("document.querySelector('.message')?.innerText.includes('gespeichert')", 'gespeichert');
   assert.deepEqual(await page.evaluate("import('/src/app/runtime.js').then(({ state }) => { const s = state.master.setting.farmSetup; const g = Object.values(state.master.feedGroup)[0]; return [s.stationGroupIds.includes(g.id), s.pastureGroupIds.includes(g.id), 'station' in g, g.name]; })"), [true, true, false, 'Kühe']);
 }));
+
+test('Klicktest: Suche in den Einstellungen – jeder Treffer führt an eine sichtbare Stelle, zurück bleibt die Eingabe', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  await press('[data-action=open-settings]');
+  await press('[data-settings-search]');
+  await typeText('toleranz');
+  await page.waitFor("document.querySelectorAll('[data-action=settings-hit]').length >= 4", 'Treffer');
+  assert.equal(await page.evaluate("document.activeElement.dataset.settingsSearch !== undefined"), true, 'Tastatur bleibt offen');
+  await press('[data-action=settings-hit][data-id=load-below]');
+  await page.waitFor("document.querySelector('.found [data-threshold=\"load.below\"]')", 'Stelle hervorgehoben');
+  await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('[data-settings-search]')?.value === 'toleranz' && document.querySelector('[data-action=settings-hit]')", 'Eingabe bleibt');
+
+  const entries = await page.evaluate("import('/src/app/settings-search.js').then((m) => m.SETTINGS_SEARCH.map((e) => ({ id: e.id, title: e.title, to: e.to })))");
+  for (const e of entries) {
+    await page.evaluate(`(() => { const i = document.querySelector('[data-settings-search]'); i.value = ${JSON.stringify(e.title)}; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('[data-action=settings-hit][data-id="${e.id}"]').click(); })()`);
+    if (e.to.action || e.to.view) await page.waitFor("!document.querySelector('[data-settings-search]') && document.querySelector('.card')", e.id);
+    else await page.waitFor("(() => { const r = document.querySelector('.found')?.getBoundingClientRect(); return r && r.height > 0 && r.top < innerHeight && r.bottom > 0; })()", `${e.id} sichtbar`);
+    await page.evaluate('history.back()');
+    await page.waitFor("document.querySelector('[data-settings-search]')", `zurück von ${e.id}`);
+  }
+}));

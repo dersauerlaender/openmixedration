@@ -74,7 +74,8 @@ import { pickComponent, readLabelText, refreshComposition, setComponent, analysi
 import { renderAnalysisForm, renderEntryPicker, renderEntryPreview, renderFeedNutrients, renderPastureNutrients, renderNutrientRow, renderNutrients, renderTableHelp } from './nutrient-view.js';
 import { openFoodLimits, resetFoodLimits, saveFoodLimits } from './food-limits-actions.js';
 import { renderFoodLimitsCard, renderFoodLimits } from './food-limits-view.js';
-import { renderSettings, settingsTitle } from './settings-view.js';
+import { SETTINGS_SEARCH } from './settings-search.js';
+import { renderSettings, renderSettingsList, settingsTitle } from './settings-view.js';
 import { renderThresholds, sliderText, RAW_UNITS, THRESHOLD_PARTS } from './thresholds-view.js';
 import { openNutrientGuide, resetNutrientGuide, saveNutrientGuide } from './nutrient-guide-actions.js';
 import { renderGuideCard, renderNutrientGuide } from './nutrient-guide-view.js';
@@ -306,6 +307,7 @@ function handle(el) {
     case 'clock-set': return setClockChange(el.dataset.field, el.dataset.value);
     case 'clock-days': return stepClockDays(Number(el.dataset.value));
     case 'clock-save': return saveClockChange();
+    case 'settings-hit': return openSettingsHit(el.dataset.id);
     case 'thresholds-open': return openThresholds(el.dataset.value === 'farm' ? 'farm' : 'feeding');
     case 'threshold-scale': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleMode = el.dataset.value; });
     case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
@@ -1377,6 +1379,46 @@ function restDraft(el) {
   return null;
 }
 
+/** Stand für die Einstellungen @param {any} v @returns {import('./settings-view.js').SettingsInfo} */
+function settingsInfo(v) {
+  const conflicts = masterDataConflicts(state.events).length;
+  const weather = weatherStatus();
+  const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts, storageText, folder: folderInfo(), relayCard: renderRelayCard(relayInfo()) });
+  if (v.section === 'app') { refreshSizes(); refreshUsageCount(); }
+  const sizeText = sizeInfo
+    ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
+    : 'Wird berechnet …';
+  return { sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weather), weatherOn: !!weather.settings.enabled,
+    foodCard: renderFoodLimitsCard(), guideCard: renderGuideCard(), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), limits: limits(), conflicts, relay: relayInfo(), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } };
+}
+
+// Suche in den Einstellungen: nur die Liste neu zeichnen, die Tastatur bleibt offen
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  const list = document.getElementById('settings-list');
+  if (el.dataset.settingsSearch === undefined || v?.kind !== 'settings' || !list) return;
+  v.q = el.value;
+  list.innerHTML = renderSettingsList(settingsInfo(v), v.q);
+});
+
+/** Treffer der Suche öffnen, zur Stelle scrollen und sie kurz hervorheben @param {string|undefined} id */
+function openSettingsHit(id) {
+  const to = SETTINGS_SEARCH.find((e) => e.id === id)?.to;
+  if (!to) return;
+  if (to.action) return /** @type {any} */ ({ 'food-limits-open': openFoodLimits, 'nutrient-guide-open': openNutrientGuide, 'clock-open': openClockChange })[to.action]();
+  if (to.view) return update(() => openView({ kind: /** @type {'groups'} */ (to.view) }));
+  if (to.more) rememberMore(to.more, true);
+  if (to.part) openThresholds(to.part); else update(() => openView({ kind: 'settings', section: to.section }));
+  setTimeout(() => {
+    const place = to.path ? document.querySelector(`[data-threshold="${to.path}"]`)?.closest('label') : to.more ? document.querySelector(`[data-more="${to.more}"]`)
+      : [...document.querySelectorAll('.card h2')].find((h) => h.firstChild?.textContent?.trim() === to.h2)?.closest('.card');
+    if (!place) return;
+    place.classList.add('found');
+    place.scrollIntoView({ block: 'center' });
+  }, 50);
+}
+
 /** Seite mit den Schiebern; die Anzeige der Waage gehört zum Gerät, der Zuschlag zu den Angaben des Betriebs @param {import('./thresholds-view.js').ThresholdPart} part */
 const openThresholds = (part) => update(() => openView({ kind: 'thresholds', part, problems: [],
   draft: { ...structuredClone(limits()), ...(part === 'farm' ? { refusalAllowance: farmSetupOf(state.master).refusalAllowance ?? 0 } : { scaleMode: state.setup.scaleMode }) } }));
@@ -1594,17 +1636,7 @@ function renderView() {
     const batches = Object.values(baleStats()).filter((b) => b.feedId === v.draft.feedId && b.remainingCount > 0).map((b) => ({ batchId: b.batchId, name: batchName(stock.batches[b.batchId], state.master), remainingCount: b.remainingCount, kgPerBale: b.kgPerBale }));
     return renderLevelForm(v.draft, { master: state.master, problems: v.problems, batches, hasRange: !!rangeForView({ feedId: v.draft.feedId }) });
   }
-  if (v?.kind === 'settings') {
-    const conflicts = masterDataConflicts(state.events).length;
-    const weather = weatherStatus();
-    const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts, storageText, folder: folderInfo(), relayCard: renderRelayCard(relayInfo()) });
-    if (/** @type {any} */ (v).section === 'app') { refreshSizes(); refreshUsageCount(); }
-    const sizeText = sizeInfo
-      ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
-      : 'Wird berechnet …';
-    return renderSettings({ sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weather), weatherOn: !!weather.settings.enabled,
-      foodCard: renderFoodLimitsCard(), guideCard: renderGuideCard(), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), limits: limits(), conflicts, relay: relayInfo(), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } }, /** @type {any} */ (v).section);
-  }
+  if (v?.kind === 'settings') return renderSettings(settingsInfo(v), v.section, v.q);
   if (v?.kind === 'setup') return renderSetup();
   if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupInfo(v));
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));

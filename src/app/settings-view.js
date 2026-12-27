@@ -2,6 +2,7 @@
 
 import { formatPercent } from './format.js';
 import { esc } from './home.js';
+import { searchSettings } from './settings-search.js';
 import { installState, renderUpdateBar } from './shell.js';
 import { APP_VERSION } from './version.js';
 
@@ -38,7 +39,7 @@ export function sectionStatus(key, info) {
     case 'weather': return { text: info.weatherOn ? 'Ein' : 'Aus' };
     case 'app':
       if (info.update?.newer) return { text: `Neue Version ${info.update.version} verfügbar`, warn: true };
-      return { text: `${info.dataMode === 'demo' ? 'Demo ein, ' : ''}${{ system: 'hell oder dunkel wie das System', light: 'hell', dark: 'dunkel' }[info.theme]}, Installation, Updates, Demo` };
+      return { text: `${info.dataMode === 'demo' ? 'Demo ein, ' : ''}${{ system: 'Hell oder dunkel wie das System', light: 'Hell', dark: 'Dunkel' }[info.theme]}, Installation, Updates, Demo` };
     default: return { text: `Version ${APP_VERSION}, Lizenz${info.dataMode === 'demo' ? '' : ', Daten löschen'}` };
   }
 }
@@ -54,6 +55,14 @@ export function renderUsageCard(u) {
       <p class="muted small help-text">Hilft, die App einfacher zu machen: Die App merkt sich, welche Knöpfe in welcher Ansicht getippt werden, wie weit gescrollt wird und wie lange eine Ansicht offen ist. Keine eingegebenen Werte, keine Namen. Das Protokoll bleibt auf diesem Gerät, wird nie gesendet und ist nicht Teil der Sicherung. Zum Auswerten als Datei speichern und selbst weitergeben.</p>
       ${u.count ? `<div class="page-actions"><button class="secondary danger" data-action="usage-clear">Löschen</button><button class="secondary" data-action="usage-export">Exportieren</button></div>` : ''}
     </section>`;
+}
+
+/** Bereiche oder, sobald etwas eingegeben ist, die Treffer @param {SettingsInfo} info @param {string} [q] */
+export function renderSettingsList(info, q = '') {
+  if (!q.trim()) return renderIndex(info);
+  const hits = searchSettings(q, info.dataMode === 'demo');
+  return hits.length ? `<section class="card settings-index">${hits.map((e) => `<button class="list-row" data-action="settings-hit" data-id="${e.id}"><span class="row-main"><strong>${esc(e.title)}</strong><span class="muted small">${esc(e.where)}</span></span><span class="muted" aria-hidden="true">›</span></button>`).join('')}</section>`
+    : '<p class="muted">Nichts gefunden. Versuch ein anderes Wort, zum Beispiel „Toleranz“, „Waage“ oder „Sicherung“.</p>';
 }
 
 /** @param {SettingsInfo} info */
@@ -129,12 +138,13 @@ const about = (info) => `<section class="card">
       <button class="secondary big danger" data-action="wipe-open">Alle Daten löschen …</button>
     </section>`}`;
 
-/** @param {SettingsInfo} info @param {string} [section] ohne: Inhaltsverzeichnis */
-export function renderSettings(info, section) {
+/** @param {SettingsInfo} info @param {string} [section] ohne: Suche und Inhaltsverzeichnis @param {string} [q] */
+export function renderSettings(info, section, q = '') {
   if (section === 'farm') return farm(info);
   if (section === 'sync') return info.syncCard ?? '';
   if (section === 'weather') return info.weatherCard ?? '';
   if (section === 'app') return app(info);
   if (section === 'about') return about(info);
-  return renderIndex(info);
+  return `<div class="settings-search"><label class="input"><span class="label">Einstellung suchen</span><input type="search" data-settings-search value="${esc(q)}" placeholder="z. B. Toleranz" autocomplete="off" enterkeyhint="search"></label></div>
+    <div id="settings-list">${renderSettingsList(info, q)}</div>`;
 }

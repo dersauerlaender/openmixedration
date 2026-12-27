@@ -89,7 +89,7 @@ export function setWorking(r, f) {
  *   | {kind:'group', id?:string, draft:any, problems:string[]}
  *   | {kind:'rations'}
  *   | {kind:'ration', id?:string, draft:import('../core/types.js').Ration, problems:string[], flow?:RationFlow, step?:import('./ration-wizard.js').WizardStep, fromReview?:boolean, entryAnimals?:number}
- *   | {kind:'settings', section?:string}
+ *   | {kind:'settings', section?:string, q?:string}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
  *   | {kind:'arrange', area:'feed'|'stock', selected?:string}

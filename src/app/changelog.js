@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.163.0', date: '2026-12-27', items: [
+    'Einstellungen: Oben gibt es jetzt eine Suche. Sie versteht Alltagswörter wie „Toleranz“, „Biertreber“ oder „dunkel“ und springt direkt zur richtigen Stelle.',
+  ] },
   { version: '0.162.0', date: '2026-12-27', items: [
     'Gruppen: Ob eine Gruppe Kraftfutter an der Station bekommt oder Weidegang hat, stellst du jetzt auch nach der Einrichtung in der Gruppe ein (Stammdaten → Gruppen). Beim Anlegen einer neuen Ration hilft die App dann entsprechend.',
   ] },

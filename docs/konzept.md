@@ -1319,6 +1319,7 @@ zusätzliche Lizenzmodelle möglich bleiben.
 
 Die erste Seite ist das Inhaltsverzeichnis: sechs Bereiche mit ihrem aktuellen Stand in einer Zeile, orange, wenn dort etwas zu tun ist (Konflikte, Sicherung fällig, neue Version).
 Beladen und Füttern, Betrieb, Abgleich und Sicherung, Wetter, App und Anzeige, Über und Datenschutz. „Alle Daten löschen“ steht ganz unten im letzten Bereich.
+Die Suche oben findet einzelne Einstellungen auch über Alltagswörter (feste Liste, `settings-search.js`) und springt zur Stelle. Jeder neue Schieber braucht dort einen Eintrag.
 Eigenschaften einer Tiergruppe gehören nicht hierher, sondern zur Gruppe in den Stammdaten.
 
 ## Höchstmengen je Futter (Einstellungen)
