@@ -1,6 +1,6 @@
 // Futter am Trog ersetzen und einzelne Futtermittel prüfen: eigene Futtermittel und die Futterwerttabelle. Übernommen wird in das offene Rationsformular. Preise bleiben auf diesem Gerät gemerkt.
 
-import { applyTroughAmounts, bestCombination, checkFeed, compareRations, nutrientsFromEntry, pastureOf, rankNewFeeds, rationResult, roughFeeds, searchFeedTable, syncSequence, tableCandidate, tradeFeeds, validateFeed } from '../core/index.js';
+import { applyTroughAmounts, bestCombination, feedFits, checkFeed, compareRations, nutrientsFromEntry, pastureOf, rankNewFeeds, rationResult, roughFeeds, searchFeedTable, syncSequence, tableCandidate, tradeFeeds, validateFeed } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -43,7 +43,7 @@ function shortages(draft) {
   return (r ? stockCapsOf(r) : []).filter((c) => c.maxShare < 0.995).flatMap((c) => c.feedIds.map((feedId) => ({ feedId, percent: Math.ceil((1 - c.maxShare) * 100 - 1e-9) }))).sort((a, b) => b.percent - a.percent);
 }
 
-/** @param {{intake?:string, replaces?:string, dmKg?:number, percent?:number, mode?:string}} change */
+/** @param {{intake?:string, replaces?:string, dmKg?:number, percent?:number, mode?:string, sort?:string}} change */
 export const setNewFeeds = ({ percent, ...change }) => update(() => {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'new-feeds') return;
@@ -96,7 +96,7 @@ function combinationOf(b, v, candidates, dmKg, feeds) {
   const priced = candidates.filter((c) => c.eurPerKg !== null);
   const found = bestCombination({ ...b.input, replaces: v.replaces, dmKg, candidates: priced });
   if (!found) return null;
-  const single = Math.max(...feeds.flatMap((f) => { const c = priced.find((x) => x.id === f.id); return c && !f.worse.length && !f.over ? [(f.milkKg * Number(b.input.milkCt)) / 100 - dmKg * Number(c.eurPerKg)] : []; }));
+  const single = Math.max(...feeds.flatMap((f) => { const c = priced.find((x) => x.id === f.id); return c && feedFits(f) ? [(f.milkKg * Number(b.input.milkCt)) / 100 - dmKg * Number(c.eurPerKg)] : []; }));
   // Kein einzelnes passt: Die Kombination ist auf jeden Fall wertvoll
   const more = Number.isFinite(single) ? found.netEur - single : null;
   return more !== null && more < 0.01 ? null : { components: found.components, milkKg: found.milkKg, moreEur: more };
@@ -107,7 +107,7 @@ export function newFeedsInfo(v) {
   const table = feedTable();
   const b = base(v);
   const need = shortages(b?.draft).find((s) => s.feedId === v.replaces);
-  const info = { intake: b?.intake ?? null, mode: v.mode, q: v.q, percent: optional(v.draft.percent), need: need?.percent ?? null, table: table === undefined ? undefined : !!table, options: replaceable(b?.draft, true), replaces: v.replaces, dmKg: v.dmKg, milkFactor: b?.milkFactor ?? 1, missing: null, reference: null, combination: null };
+  const info = { intake: b?.intake ?? null, sort: v.sort, maxLoss: b?.cow.guide?.health.maxLoss, mode: v.mode, q: v.q, percent: optional(v.draft.percent), need: need?.percent ?? null, table: table === undefined ? undefined : !!table, options: replaceable(b?.draft, true), replaces: v.replaces, dmKg: v.dmKg, milkFactor: b?.milkFactor ?? 1, missing: null, reference: null, combination: null };
   if (!b || table === undefined || v.mode === 'check') return { ...info, result: /** @type {const} */ ({ status: 'none' }) };
   const own = ownFeeds(b);
   // Steht das Futter schon in den Stammdaten, zählen dessen Werte
@@ -178,7 +178,7 @@ function detail(list, id) {
   const ranked = single && rankNewFeeds({ ...b.input, replaces: list.replaces, dmKg: amount, candidates: all });
   const f = ranked?.status === 'ok' ? ranked.feeds.find((x) => x.id === id) : undefined;
   return { ...view, next, dmKg: amount, title: single ? labelOf(list, single).title : 'Beste Kombination', own: !!single && !single.id.startsWith(NEW), single: !!single, replacedName: b.old.name, reference: ranked?.status === 'ok' ? ranked.reference?.name ?? null : null,
-    items: items.map(({ c, dmKg }) => ({ id: c.id, name: labelOf(list, c).title, dmKg, fmKg: dmKg / c.dmFraction })), maxEurPerKg: f?.maxEurPerKg ?? null, over: f?.over, overMaker: f?.overMaker };
+    items: items.map(({ c, dmKg }) => ({ id: c.id, name: labelOf(list, c).title, dmKg, fmKg: dmKg / c.dmFraction })), maxEurPerKg: f?.maxEurPerKg ?? null, over: f?.over, overMaker: f?.overMaker, unhealthy: f?.unhealthy };
 }
 
 /** @param {string} id Futter, @new: + Tabelleneintrag oder @combination */

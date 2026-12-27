@@ -574,6 +574,7 @@ function handle(el) {
     case 'new-feeds': return openNewFeeds();
     case 'new-feeds-replace': return setNewFeeds({ replaces: el.dataset.id });
     case 'new-feeds-amount': return setNewFeeds(el.dataset.kind === 'percent' ? { percent: Number(el.dataset.value) } : { dmKg: Number(el.dataset.value) });
+    case 'new-feeds-sort': return setNewFeeds({ sort: el.dataset.value });
     case 'new-feeds-mode': return setNewFeeds({ mode: el.dataset.value });
     case 'feed-check': return openFeedCheck(el.dataset.id ?? '');
     case 'feed-check-step': return setFeedCheck({ step: Number(el.dataset.value) });

@@ -38,6 +38,17 @@ const below = (/** @type {number} */ x, /** @type {number} */ max) => points(x, 
 /** @typedef {{points:number, worst:HealthValue}} Rated */
 const lowest = (/** @type {Rated[]} */ list) => list.reduce((a, b) => (b.points < a.points ? b : a));
 
+/** @param {HealthArea[]} areas @returns {number|null} */
+function scoreOf(areas) {
+  const known = /** @type {(HealthArea & {points:number})[]} */ (areas.filter((a) => a.points !== null));
+  if (!known.some((a) => a.key === 'rumen')) return null;
+  const weight = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key], 0);
+  const mean = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key] * a.points, 0) / weight;
+  // Der schlechteste Bereich zählt zur Hälfte, damit gute ihn nicht verdecken. Mengenelemente nicht: Ihre Werte sind unsicher und mit Mineralfutter leicht zu beheben
+  const worst = Math.min(...known.filter((a) => a.key !== 'minerals').map((a) => a.points));
+  return (worst + mean) / 2;
+}
+
 /** @param {NonNullable<ReturnType<typeof import('./rationnutrients.js').rationNutrition>>} r @returns {Health} */
 export function healthIndex(r) {
   const g = rationGuideOf(r);
@@ -54,14 +65,7 @@ export function healthIndex(r) {
   minerals();
   put('fat', v.fat === undefined ? null : { points: below(v.fat, g.fatMax), worst: { key: 'fat', value: v.fat, max: g.fatMax } });
 
-  const known = /** @type {(HealthArea & {points:number})[]} */ (areas.filter((a) => a.points !== null));
-  const complete = areas.every((a) => a.points !== null && !a.open.length);
-  if (areas[0].points === null) return { score: null, complete, areas, untested };
-  const weight = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key], 0);
-  const mean = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key] * a.points, 0) / weight;
-  // Der schlechteste Bereich zählt zur Hälfte, damit gute ihn nicht verdecken. Mengenelemente nicht: Ihre Werte sind unsicher und mit Mineralfutter leicht zu beheben
-  const worst = Math.min(...known.filter((a) => a.key !== 'minerals').map((a) => a.points));
-  return { score: (worst + mean) / 2, complete, areas, untested };
+  return { score: scoreOf(areas), complete: areas.every((a) => a.points !== null && !a.open.length), areas, untested };
 
   /** Strukturindex, Faserregel und Zucker @returns {Rated|null} */
   function rumen() {
@@ -98,4 +102,22 @@ export function healthChange(now, before) {
   if (!now || !before || now.score === null || before.score === null) return undefined;
   const basis = (/** @type {Health} */ h) => h.areas.map((a) => `${a.key}:${a.points === null}:${a.open}`).join('|');
   return basis(now) === basis(before) ? now.score - before.score : undefined;
+}
+
+/** So viele Punkte darf ein Vorschlag den Index senken; 100 schaltet die Grenze aus. In den Einstellungen änderbar */
+export const HEALTH_GUIDE = Object.freeze({ maxLoss: 3 });
+/** Erst ein sichtbarer Unterschied zählt, angezeigt werden ganze Punkte */
+const VISIBLE = 0.5;
+
+/**
+ * Wirkung eines Vorschlags auf den Index. Verglichen werden nur Bereiche, die auf beiden Seiten gleich bewertbar sind: Neuem Futter fehlen oft einzelne Mineralstoffwerte.
+ * @param {Health} now @param {Health} before @param {number} [maxLoss]
+ * @returns {{change:number, tooMuch:boolean}|undefined} undefined = nicht vergleichbar; tooMuch: sinkt weiter als erlaubt, unter 70 Punkten darf er gar nicht sinken
+ */
+export function healthEffect(now, before, maxLoss = HEALTH_GUIDE.maxLoss) {
+  const shared = (/** @type {Health} */ h, /** @type {Health} */ other) => h.areas.filter((x) => { const y = other.areas.find((o) => o.key === x.key); return x.points !== null && y && y.points !== null && `${x.open}` === `${y.open}`; });
+  const from = scoreOf(shared(before, now)), to = scoreOf(shared(now, before));
+  if (from === null || to === null) return undefined;
+  const allowed = from < POINTS_AT_LIMIT ? 0 : maxLoss;
+  return { change: to - from, tooMuch: maxLoss < 100 && from - to > allowed + VISIBLE };
 }

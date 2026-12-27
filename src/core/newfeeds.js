@@ -1,5 +1,6 @@
 // Futter am Trog ersetzen und einzelne Futtermittel prüfen: Was ändert sich, welche Menge passt, und wie viel darf ein Futter höchstens kosten? Eigene Futtermittel und Einträge der Futterwerttabelle.
 
+import { healthEffect, healthIndex } from './healthindex.js';
 import { dailyCaps } from './mixrules.js';
 import { effectiveNutrients } from './nutrients.js';
 import { intakeGaps, isForage, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
@@ -38,10 +39,14 @@ export function partsWithNewFeed(positions, replaces, dmKg, added) {
  * @typedef {{id:string, name:string, dmFraction:number, nutrients?:import('./rationnutrients.js').Effective, eurPerKg:number|null}} Candidate Futter, das hinein könnte; eurPerKg je kg TM
  * @typedef {{positions:PlanPosition[], pasture?:NutritionPart, cow:import('./rationnutrients.js').Cow, milkCt:number|null, daily?:readonly import('./mixrules.js').FoodLimit[], limits?:import('./amountlimits.js').FeedLimits, feeds:Record<string, any>}} SwapBase
  *   daily: übliche Tagesmengen; limits: eigene Höchstmengen der Gruppe
- * @typedef {{id:string, name:string, dmFraction:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, worse:{key:string, kind:string}[], better:{key:string, kind:string}[], over?:string, overMaker?:boolean, uncorrected?:true}} NewFeedResult
+ * @typedef {{id:string, name:string, dmFraction:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, worse:{key:string, kind:string}[], better:{key:string, kind:string}[], health?:number, unhealthy?:true, over?:string, overMaker?:boolean, uncorrected?:true}} NewFeedResult
  *   milkKg: Änderung je Tier und Tag; maxEurPerKg: Preis je kg FM, bei dem es so gut ist wie `reference`, kann negativ sein, null = nicht zu rechnen; gainEur: Vorteil je Tier und Tag gegenüber `reference`, nur mit Preis;
+ *   health: Änderung des Gesundheitsindex in Punkten, ohne Angabe nicht vergleichbar; unhealthy: er sinkt weiter als erlaubt;
  *   over: Tagesmenge, die damit überschritten wäre; overMaker: es ist die Grenze laut Hersteller; uncorrected: Energie oder Eiweiß ohne Rücksicht auf die Höhe der Futteraufnahme gerechnet, weil Angaben fehlen
  */
+
+/** Hält Richtwerte, Höchstmengen und die Grenze beim Gesundheitsindex ein? @param {{worse:any[], over?:string, unhealthy?:boolean}} x */
+export const feedFits = (x) => !x.worse.length && !x.over && !x.unhealthy;
 
 /** Eintrag der Tabelle als Futter @param {FeedTableEntry} e @param {number|null} [eurPerKgFm] @returns {Candidate} */
 export const tableCandidate = (e, eurPerKgFm = null) => ({ id: `@new:${e.id}`, name: e.name, dmFraction: Number(e.dmFraction), nutrients: entryNutrients(e), eurPerKg: eurPerKgFm === null ? null : eurPerKgFm / Number(e.dmFraction) });
@@ -85,7 +90,10 @@ function assess({ positions, pasture, cow }) {
   const far = now?.milk ? guideDistances(now) : {};
   /** Richtwerte, die neu verletzt oder weiter verfehlt werden @param {NonNullable<typeof now>} r */
   const worse = (r) => { const near = guideDistances(r); return rationHints(r).filter((h) => near[hintKey(h)] > (far[hintKey(h)] ?? -WORSE) + WORSE); };
-  return { grazing, evaluate, now, worse };
+  const index = now && healthIndex(now);
+  /** Wirkung auf den Gesundheitsindex @param {NonNullable<typeof now>} r */
+  const health = (r) => (index ? healthEffect(healthIndex(r), index, cow.guide?.health.maxLoss) : undefined);
+  return { grazing, evaluate, now, worse, health };
 }
 
 /**
@@ -100,7 +108,7 @@ export function rankNewFeeds(input) {
   const old = positions.find((p) => p.place === 'mix' && p.id === replaces);
   if (!old || !(dmKg > 0)) return { status: 'none' };
   const amount = Math.min(dmKg, old.dmKg);
-  const { evaluate, now, worse } = assess(input);
+  const { evaluate, now, worse, health } = assess(input);
   if (!now) return { status: 'none' };
   if (!now.milk) return { status: 'nutrients', names: [...new Set(now.unknown.map((u) => u.name))] };
   const milkNow = now.milk.kg;
@@ -114,12 +122,13 @@ export function rankNewFeeds(input) {
     const over = caps.find((l) => l.amount([partOf(c, 1)]) > 0 && l.amount(parts) > l.max + 1e-9);
     const near = guideDistances(r);
     const gaps = c.nutrients ? intakeGaps(c.nutrients, r.fan) : {};
-    return [{ c, milkKg, ...(gaps.me || gaps.sidP ? { uncorrected: /** @type {const} */ (true) } : {}), worse: worse(r), better: rationHints(now).filter((h) => near[hintKey(h)] === undefined), ...(over ? { over: over.name, ...(over.type === 'maker' ? { overMaker: true } : {}) } : {}) }];
+    const effect = health(r);
+    return [{ c, milkKg, ...(effect ? { health: effect.change } : {}), ...(effect?.tooMuch ? { unhealthy: /** @type {const} */ (true) } : {}), ...(gaps.me || gaps.sidP ? { uncorrected: /** @type {const} */ (true) } : {}), worse: worse(r), better: rationHints(now).filter((h) => near[hintKey(h)] === undefined), ...(over ? { over: over.name, ...(over.type === 'maker' ? { overMaker: true } : {}) } : {}) }];
   });
   const value = milkCt === null ? null : milkCt / 100;
   /** Ertrag ohne das eingesparte Futter @param {typeof list[number]} x */
   const net = (x) => x.milkKg * Number(value) - amount * Number(x.c.eurPerKg);
-  const fits = (/** @type {{worse:any[], over?:string}} */ x) => !x.worse.length && !x.over;
+  const fits = feedFits;
   // Ohne Preis für das weichende Futter zählt der Abstand zum besten Ersatz mit Preis
   const best = old.eurPerKg === null && value !== null ? list.filter((x) => fits(x) && x.c.eurPerKg !== null).sort((a, b) => net(b) - net(a))[0] : undefined;
   const zero = value === null ? null : old.eurPerKg !== null ? -amount * old.eurPerKg : best ? net(best) : null;
@@ -158,7 +167,7 @@ function solve(base, free, keep, rows, { relax = false, intake, parts = new Map(
 export function bestCombination(input) {
   const { positions, replaces, milkCt } = input;
   const old = positions.find((p) => p.place === 'mix' && p.id === replaces);
-  const { evaluate, now, worse } = assess(input);
+  const { evaluate, now, worse, health } = assess(input);
   if (!old || !now?.milk || milkCt === null || !(input.dmKg > 0)) return null;
   const dmKg = Math.min(input.dmKg, old.dmKg);
   const keep = positions.flatMap((p) => (p === old ? p.parts.map((q) => ({ ...q, dmKg: q.dmKg * (1 - dmKg / old.dmKg) })) : p.parts));
@@ -171,7 +180,7 @@ export function bestCombination(input) {
     if (small < Math.min(MIN_SWAP_DM, dmKg / 3)) { free = free.filter((_, i) => found.amounts[i] > small + 1e-9); continue; }
     const used = free.flatMap((c, i) => (found.amounts[i] > 1e-6 ? [{ c, dmKg: found.amounts[i] }] : []));
     const r = evaluate(found.parts);
-    if (used.length < 2 || !r?.milk || worse(r).length) return null;
+    if (used.length < 2 || !r?.milk || worse(r).length || health(r)?.tooMuch) return null;
     const milkKg = r.milk.kg - now.milk.kg;
     return { components: used.map((u) => ({ id: u.c.id, name: u.c.name, dmKg: u.dmKg })).sort((a, b) => b.dmKg - a.dmKg), milkKg, netEur: (milkKg * milkCt) / 100 - used.reduce((s, u) => s + u.dmKg * Number(u.c.eurPerKg), 0) };
   }
@@ -182,9 +191,9 @@ export function bestCombination(input) {
 const PRICE_NEAR = 0.95;
 
 /**
- * @typedef {{dmKg:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, amounts:Record<string, number>}} CheckRow
+ * @typedef {{dmKg:number, milkKg:number, maxEurPerKg:number|null, gainEur:number|null, health?:number, amounts:Record<string, number>}} CheckRow
  *   dmKg: Menge des neuen Futters; milkKg: gegenüber heute; maxEurPerKg: je kg FM; gainEur: mit Preis, gegenüber der besten Ration ohne das Futter; amounts: kg TM aller beweglichen Trogfutter und des neuen
- * @typedef {{status:'ok', rows:CheckRow[], best:number, baseGainEur:number|null, fixed:string[], stop:{type:'step'}|{type:'amount', name:string, maker?:boolean}|{type:'guide', hints:{key:string, kind:string}[]}|null}
+ * @typedef {{status:'ok', rows:CheckRow[], best:number, baseGainEur:number|null, fixed:string[], stop:{type:'step'}|{type:'health'}|{type:'amount', name:string, maker?:boolean}|{type:'guide', hints:{key:string, kind:string}[]}|null}
  *   |{status:'nutrients', names:string[]}|{status:'unfit', stop:NonNullable<Extract<CheckResult, {status:'ok'}>['stop']>}|{status:'none'}} CheckResult
  *   best: Zeile mit der passenden Menge, −1 = lohnt sich zum Preis nicht; baseGainEur: was schon das Verschieben ohne neues Futter bringt; fixed: Futter ohne Preis, die deshalb gleich bleiben; stop: warum mehr nicht geht
  */
@@ -196,7 +205,7 @@ const PRICE_NEAR = 0.95;
  */
 export function checkFeed(input) {
   const { positions, candidate, step, milkCt, most = {} } = input;
-  const { evaluate, now, worse } = assess(input);
+  const { evaluate, now, worse, health } = assess(input);
   if (!now) return { status: 'none' };
   if (!now.milk) return { status: 'nutrients', names: [...new Set(now.unknown.map((u) => u.name))] };
   if (!usable(candidate)) return { status: 'nutrients', names: [candidate.name] };
@@ -219,7 +228,7 @@ export function checkFeed(input) {
     const r = found && evaluate(found.parts);
     if (!found || !r?.milk) return null;
     const cost = pricing ? moving.reduce((s, p, i) => s + found.amounts[i] * Number(p.eurPerKg), 0) : 0;
-    return { milkKg: r.milk.kg, net: (r.milk.kg * (milkCt ?? 0)) / 100 - cost, worse: worse(r), amounts: Object.fromEntries(all.map((c, i) => [c.id, found.amounts[i]])) };
+    return { milkKg: r.milk.kg, net: (r.milk.kg * (milkCt ?? 0)) / 100 - cost, worse: worse(r), health: health(r), amounts: Object.fromEntries(all.map((c, i) => [c.id, found.amounts[i]])) };
   };
   const base = at(0);
   if (!base) return { status: 'none' };
@@ -237,8 +246,10 @@ export function checkFeed(input) {
     if (over) { stop = { type: 'amount', name: over.name, ...(over.type === 'maker' ? { maker: true } : {}) }; break; }
     const r = at(dmKg);
     if (!r || r.worse.length) { stop = { type: 'guide', hints: (r ?? at(dmKg, true))?.worse ?? [] }; break; }
+    // Was schon das Verschieben des übrigen Futters kostet, wird dem neuen nicht angelastet
+    if (r.health?.tooMuch && r.health.change < (base.health?.change ?? 0) - 0.5) { stop = { type: 'health' }; break; }
     const perKg = pricing ? (r.net - base.net) / dmKg : null;
-    rows.push({ dmKg, milkKg: r.milkKg - milkNow, maxEurPerKg: perKg === null ? null : perKg * candidate.dmFraction, gainEur: perKg === null || candidate.eurPerKg === null ? null : dmKg * (perKg - candidate.eurPerKg), amounts: r.amounts });
+    rows.push({ dmKg, milkKg: r.milkKg - milkNow, maxEurPerKg: perKg === null ? null : perKg * candidate.dmFraction, gainEur: perKg === null || candidate.eurPerKg === null ? null : dmKg * (perKg - candidate.eurPerKg), ...(r.health ? { health: r.health.change } : {}), amounts: r.amounts });
   }
   if (!rows.length) return { status: 'unfit', stop: /** @type {NonNullable<typeof stop>} */ (stop) };
   const top = (/** @type {(r:CheckRow) => number} */ of) => rows.reduce((b, r, i) => (of(r) > of(rows[b]) + 1e-9 ? i : b), 0);

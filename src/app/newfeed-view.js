@@ -3,6 +3,7 @@
 import { renderDisclaimer } from './disclaimer.js';
 import { actionBar, moreFields } from './form.js';
 import { formatDate } from './format.js';
+import { feedFits } from '../core/index.js';
 import { esc } from './home.js';
 import { renderTableHelp } from './nutrient-view.js';
 import { intakeBasis, intakeMoved, intakeSelect } from './intake-risk-view.js';
@@ -30,7 +31,7 @@ const page = (/** @type {string} */ body) => `<section class="card new-feeds"><h
 const nutrientsMissing = (/** @type {string[]} */ names) => `<p class="message small">Für ${names.map(esc).join(', ')} fehlen Nährstoffe. Trage sie unter Stammdaten → Nährstoffe ein.</p>`;
 
 /**
- * @param {{intake?:import('./intake-risk-view.js').IntakeChoice|null, mode:string, q:string, percent?:number, need:number|null, table:boolean|undefined, options:{id:string, name:string, dmKg:number}[], replaces:string, dmKg:number, milkFactor:number, reference:string|null, combination:{components:{id:string, name:string, dmKg:number}[], milkKg:number, moreEur:number|null}|null,
+ * @param {{intake?:import('./intake-risk-view.js').IntakeChoice|null, sort?:string, maxLoss?:number, mode:string, q:string, percent?:number, need:number|null, table:boolean|undefined, options:{id:string, name:string, dmKg:number}[], replaces:string, dmKg:number, milkFactor:number, reference:string|null, combination:{components:{id:string, name:string, dmKg:number}[], milkKg:number, moreEur:number|null}|null,
  *   result:{status:'ok', dmKg:number, feeds:NewFeedRow[]}|{status:'nutrients', names:string[]}|{status:'none'}, missing:'price'|'milk'|null}} info
  * @param {string} [checkList] Auswahl beim Prüfen
  */
@@ -58,15 +59,21 @@ export function renderNewFeeds(info, checkList = '') {
   if (info.result.status !== 'ok') return page(`${head}<p class="message small">Damit lässt sich nichts rechnen.</p>`);
   const { feeds, dmKg } = info.result;
   const row = (/** @type {NewFeedRow} */ f) => {
-    const why = [...f.worse.map((h) => hintText(`${h.key}:${h.kind}`)), ...(f.over ? [`${f.overMaker ? 'Grenze laut Hersteller' : 'Tagesmenge'} überschritten: ${f.over}`] : [])];
+    const why = [...f.worse.map((h) => hintText(`${h.key}:${h.kind}`)), ...(f.unhealthy ? ['Gesundheitsindex sinkt zu stark'] : []), ...(f.over ? [`${f.overMaker ? 'Grenze laut Hersteller' : 'Tagesmenge'} überschritten: ${f.over}`] : [])];
     const gain = f.gainEur === null || f.title === info.reference ? '' : f.gainEur > 0.005 ? `, lohnt sich` : f.gainEur < -0.005 ? `, zu teuer` : '';
-    return `<button class="list-row" data-action="table-feed" data-id="${esc(f.id)}"><span>${esc(f.title)}<br><span class="muted small">Milch ${signed(f.milkKg * info.milkFactor, 1, 'kg')}${why.length ? ` · <span class="nutrition-warn">${why.map(esc).join(', ')}</span>` : ''}${f.uncorrected ? '<br>ungenauer gerechnet, Angaben fehlen' : ''}${f.priceDt === undefined ? '' : `<br>dein Preis ${n(f.priceDt, 1)} €/dt${gain}`}</span></span>
+    return `<button class="list-row" data-action="table-feed" data-id="${esc(f.id)}"><span>${esc(f.title)}<br><span class="muted small">Milch ${signed(f.milkKg * info.milkFactor, 1, 'kg')}${f.health === undefined ? '' : ` · Gesundheit ${signed(f.health, 0, 'Punkte')}`}${why.length ? ` · <span class="nutrition-warn">${why.map(esc).join(', ')}</span>` : ''}${f.uncorrected ? '<br>ungenauer gerechnet, Angaben fehlen' : ''}${f.priceDt === undefined ? '' : `<br>dein Preis ${n(f.priceDt, 1)} €/dt${gain}`}</span></span>
         <span class="num"><strong>${maxPrice(f.maxEurPerKg)}</strong> ›${f.gainEur === null ? '' : `<br><span class="muted small">${signed(f.gainEur, 2, '€')}</span>`}</span></button>`;
   };
-  const fits = (/** @type {NewFeedRow} */ f) => !f.worse.length && !f.over;
   // Mit Preis zählt der Vorteil, nicht der Höchstpreis
   const byGain = (/** @type {NewFeedRow} */ a, /** @type {NewFeedRow} */ b) => (b.gainEur ?? -Infinity) - (a.gainEur ?? -Infinity) || 0;
-  const good = feeds.filter(fits), rest = feeds.filter((f) => !fits(f));
+  const health = info.sort === 'health';
+  // Bei gleichen Punkten bleibt die Reihenfolge nach Geld
+  const points = (/** @type {NewFeedRow} */ f) => (f.health === undefined ? -Infinity : Math.round(f.health));
+  const byHealth = (/** @type {NewFeedRow} */ a, /** @type {NewFeedRow} */ b) => points(b) - points(a) || 0;
+  const ordered = (/** @type {NewFeedRow[]} */ list, own = false) => { const x = own ? [...list].sort(byGain) : [...list]; return health ? x.sort(byHealth) : x; };
+  const good = feeds.filter(feedFits), rest = ordered(feeds.filter((f) => !feedFits(f)));
+  const sortButton = (/** @type {string} */ value, /** @type {string} */ text, /** @type {boolean} */ on) => `<button class="secondary${on ? ' on' : ''}" data-action="new-feeds-sort" data-value="${value}" aria-pressed="${on}">${text}</button>`;
+  const sorting = feeds.some((f) => f.health !== undefined) ? `<h3>Zuerst zeigen</h3><div class="segmented">${sortButton('money', 'Bestes fürs Geld', !health)}${sortButton('health', 'Gesündestes', health)}</div>` : '';
   const part = (/** @type {string} */ title, /** @type {NewFeedRow[]} */ list) => (list.length ? `<h3>${title}</h3><div class="list">${list.map(row).join('')}</div>` : '');
   const missing = info.missing === 'milk' ? '<p class="message small">Es fehlt der Milchpreis (unter „Milch eintragen“), deshalb gibt es keinen Höchstpreis. Oben steht, was am meisten Milch bringt.</p>'
     : info.missing === 'price' ? `<p class="message small">Für ${esc(old.name)} fehlt der Preis. ${info.reference ? `Verglichen wird deshalb mit ${esc(info.reference)}, dem besten Ersatz mit bekanntem Preis.` : 'Ohne ihn und ohne Ersatz mit Preis gibt es keinen Höchstpreis. Tippe ein Futter an und trage einen Preis ein.'}</p>` : '';
@@ -74,9 +81,10 @@ export function renderNewFeeds(info, checkList = '') {
   const combination = c ? `<h3>Beste Kombination</h3><div class="list"><button class="list-row" data-action="table-feed" data-id="@combination"><span>${c.components.map((x) => `${n(x.dmKg, 2)} kg TM ${esc(x.name)}`).join('<br>')}<br><span class="muted small">Milch ${signed(c.milkKg * info.milkFactor, 1, 'kg')}</span></span><span class="num">${c.moreEur === null ? '' : `<strong>${signed(c.moreEur, 2, '€')}</strong> `}›</span></button></div>
       <p class="muted small">${c.moreEur === null ? 'Allein passt keines der Futter mit Preis.' : 'Mehr als das beste einzelne Futter mit Preis, je Tier und Tag.'}</p>` : '';
   return page(`${head}${missing}
-      <p class="muted small">${!own && dmKg < info.dmKg - 1e-6 ? `Mehr als ${n(dmKg, 1)} kg TM ${esc(old.name)} sind nicht in der Ration. ` : own ? `Das sind ${n(dmKg, 2)} kg TM je Tier. ` : ''}Rechts steht der Höchstpreis frei Hof${info.missing === 'price' && info.reference ? '' : `: Bis dahin ist der IOFC mindestens so gut wie ${intakeMoved(info.intake) ? 'mit der jetzigen Mischung bei dieser Futteraufnahme' : 'heute'}`}. Darunter steht bei Futter mit Preis der Vorteil je Tier und Tag${info.missing === 'price' && info.reference ? ` gegenüber ${esc(info.reference)}` : ''}. Oben steht das beste.</p>
+      <p class="muted small">${!own && dmKg < info.dmKg - 1e-6 ? `Mehr als ${n(dmKg, 1)} kg TM ${esc(old.name)} sind nicht in der Ration. ` : own ? `Das sind ${n(dmKg, 2)} kg TM je Tier. ` : ''}Rechts steht der Höchstpreis frei Hof${info.missing === 'price' && info.reference ? '' : `: Bis dahin ist der IOFC mindestens so gut wie ${intakeMoved(info.intake) ? 'mit der jetzigen Mischung bei dieser Futteraufnahme' : 'heute'}`}. Darunter steht bei Futter mit Preis der Vorteil je Tier und Tag${info.missing === 'price' && info.reference ? ` gegenüber ${esc(info.reference)}` : ''}. Gesundheit ist die Änderung des Gesundheitsindex der Ration. ${(info.maxLoss ?? 3) >= 100 ? '' : `Futter, das ihn um mehr als ${n(info.maxLoss ?? 3, 0)} Punkte senkt, passt nicht; liegt er schon unter 70, darf er gar nicht sinken.`}</p>
+      ${sorting}
       ${combination}
-      ${good.length ? `${part('Deine Futtermittel', good.filter((f) => f.own).sort(byGain))}${part('Kraft- und Saftfutter zum Zukaufen', good.filter((f) => !f.own && !f.rough))}${part('Grobfutter zum Zukaufen', good.filter((f) => !f.own && f.rough))}` : '<p class="message small">Kein Futtermittel hält alle Richtwerte ein. Versuche eine kleinere Menge oder ein anderes Futter, das weicht.</p>'}
+      ${good.length ? `${part('Deine Futtermittel', ordered(good.filter((f) => f.own), true))}${part('Kraft- und Saftfutter zum Zukaufen', ordered(good.filter((f) => !f.own && !f.rough)))}${part('Grobfutter zum Zukaufen', ordered(good.filter((f) => !f.own && f.rough)))}` : '<p class="message small">Kein Futtermittel hält alle Richtwerte und die Grenze beim Gesundheitsindex ein. Versuche eine kleinere Menge oder ein anderes Futter, das weicht.</p>'}
       ${rest.length ? moreFields(`<div class="list">${rest.map(row).join('')}</div>`, { title: `Passt nicht (${rest.length})`, key: 'new-feeds-rest' }) : ''}${help}
       <p class="muted small help-text">Verschoben wird nur zwischen dem Futter, das weicht, und dem Ersatz, alles andere bleibt gleich. Futter zum Zukaufen ist mit mittleren Tabellenwerten gerechnet. Die beste Kombination nutzt nur Futter mit Preis. „Ungenauer gerechnet“ heißt: Es fehlen Angaben, um die Höhe der Futteraufnahme einzurechnen. Tippe das Futter an, dann siehst du, welche.</p>
       <button class="link" data-action="food-limits-open">Höchstmengen je Futter ansehen oder ändern</button>`);
@@ -103,6 +111,7 @@ export function renderNewFeed(v) {
       ${view.single ? `<p>${amount(view.items[0].dmKg, view.items[0].fmKg)} statt ${esc(view.replacedName)}, je Tier und Tag.</p>` : `<p>Statt ${n(view.dmKg, 2)} kg TM ${esc(view.replacedName)}, je Tier und Tag:</p><ul>${view.items.map((/** @type {any} */ i) => `<li>${amount(i.dmKg, i.fmKg)} ${esc(i.name)}</li>`).join('')}</ul>`}
       ${view.maxEurPerKg === null ? '' : view.maxEurPerKg <= 0 ? '<p class="message small">Lohnt sich auch geschenkt nicht.</p>' : `<p>Höchstens <strong>${n(view.maxEurPerKg * 100, 2)} €/dt</strong> frei Hof${view.reference && view.reference !== view.items[0].name ? `, verglichen mit ${esc(view.reference)}` : ''}.</p>`}
       ${view.over ? `<p class="message small">Damit wäre die ${view.overMaker ? 'Grenze laut Hersteller' : 'Tagesmenge'} überschritten: ${esc(view.over)}.</p>` : ''}
+      ${view.unhealthy ? '<p class="message small">Damit sinkt der Gesundheitsindex der Ration weiter als erlaubt. Den Grund siehst du unter „Veränderung“.</p>' : ''}
       ${view.single ? `<button class="secondary" data-action="feed-check" data-id="${esc(v.id)}">Passende Menge suchen</button>` : ''}
       <h3>Veränderung</h3>${compareHtml(view)}
       <h3>In die Ration übernehmen</h3>
@@ -113,7 +122,7 @@ export function renderNewFeed(v) {
 }
 
 /** Warum mehr nicht geht @param {any} stop @param {number} step */
-const stopText = (stop, step) => (stop.type === 'step' ? `weil das übrige Futter sonst um mehr als ${Math.round(step * 100)} % sinkt` : stop.type === 'amount' ? `wegen der ${stop.maker ? 'Grenze laut Hersteller' : 'Tagesmenge'} für ${esc(stop.name)}` : `wegen der Richtwerte${stop.hints.length ? ` (${stop.hints.map((/** @type {any} */ h) => hintText(`${h.key}:${h.kind}`)).join(', ')})` : ''}`);
+const stopText = (stop, step) => (stop.type === 'step' ? `weil das übrige Futter sonst um mehr als ${Math.round(step * 100)} % sinkt` : stop.type === 'health' ? 'weil der Gesundheitsindex sonst zu stark sinkt' : stop.type === 'amount' ? `wegen der ${stop.maker ? 'Grenze laut Hersteller' : 'Tagesmenge'} für ${esc(stop.name)}` : `wegen der Richtwerte${stop.hints.length ? ` (${stop.hints.map((/** @type {any} */ h) => hintText(`${h.key}:${h.kind}`)).join(', ')})` : ''}`);
 
 /** Passende Menge und Höchstpreis eines Futters @param {any} v */
 export function renderFeedCheck(v) {
@@ -132,7 +141,7 @@ export function renderFeedCheck(v) {
   const head = !row ? '<p class="message small">Zu diesem Preis lohnt sich keine Menge.</p>' : never ? '<p class="message small">Lohnt sich auch geschenkt nicht.</p>' : `<p>${view.selected === r.best ? 'Passende Menge' : 'Gewählte Menge'}: <strong>${amount(row.dmKg, fm)}</strong> je Tier und Tag.</p>
       ${priced ? `<p>Höchstens <strong>${n(row.maxEurPerKg * 100, 1)} €/dt</strong> frei Hof.${gain ? ` Zu deinem Preis ${signed(row.gainEur, 2, '€')} IOFC je Tier und Tag.` : ''}</p>` : ''}
       <p class="muted small">Für ${view.animals} Tiere ${n(fm * view.animals, 0)} kg FM am Tag, ${n((fm * view.animals * 30) / 1000, 1)} t in 30 Tagen. Achte bei feuchtem Futter auf Liefermenge und Haltbarkeit.</p>`;
-  const rows = r.rows.map((/** @type {any} */ x, /** @type {number} */ i) => `<button class="list-row${i === view.selected ? ' on' : ''}" data-action="feed-check-row" data-value="${i}" aria-pressed="${i === view.selected}"><span>${i === view.selected ? '<strong>' : ''}${n(x.dmKg, 2)} kg TM${i === view.selected ? '</strong>' : ''}${i === r.best ? ' ✓' : ''}<br><span class="muted small">${n(x.dmKg / view.dmFraction, 1)} kg FM · Milch ${signed(x.milkKg * view.milkFactor, 1, 'kg')}</span></span>
+  const rows = r.rows.map((/** @type {any} */ x, /** @type {number} */ i) => `<button class="list-row${i === view.selected ? ' on' : ''}" data-action="feed-check-row" data-value="${i}" aria-pressed="${i === view.selected}"><span>${i === view.selected ? '<strong>' : ''}${n(x.dmKg, 2)} kg TM${i === view.selected ? '</strong>' : ''}${i === r.best ? ' ✓' : ''}<br><span class="muted small">${n(x.dmKg / view.dmFraction, 1)} kg FM · Milch ${signed(x.milkKg * view.milkFactor, 1, 'kg')}${x.health === undefined ? '' : ` · Gesundheit ${signed(x.health, 0, 'Punkte')}`}</span></span>
         <span class="num">${priced ? maxPrice(x.maxEurPerKg) : ''}${gain ? `<br><span class="muted small">${signed(x.gainEur, 2, '€')}</span>` : ''}</span></button>`).join('');
   return card(`${head}${fields}
       <h3>Mengen im Vergleich</h3><div class="list">${rows}</div>

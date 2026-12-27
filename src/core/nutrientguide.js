@@ -2,13 +2,14 @@
 // Die Werte reisen mit den Kuhdaten (`cow.guide`) durch Bewertung und Vorschläge. Gesetzliche Höchstgehalte gehören nicht dazu.
 
 import { DRY_GUIDE } from './dryguide.js';
+import { HEALTH_GUIDE } from './healthindex.js';
 import { TRACE_NEED } from './feedlimits.js';
 import { MINERAL_NEED, RATION_GUIDE } from './rationnutrients.js';
 
-/** @typedef {{ration:Record<keyof typeof RATION_GUIDE, number>, mineral:typeof MINERAL_NEED, trace:typeof TRACE_NEED, dry:import('./dryguide.js').DryGuide}} NutrientGuide */
+/** @typedef {{ration:Record<keyof typeof RATION_GUIDE, number>, mineral:typeof MINERAL_NEED, trace:typeof TRACE_NEED, dry:import('./dryguide.js').DryGuide, health:{maxLoss:number}}} NutrientGuide */
 
 /** @type {Readonly<NutrientGuide>} */
-export const DEFAULT_GUIDE = Object.freeze({ ration: RATION_GUIDE, mineral: MINERAL_NEED, trace: TRACE_NEED, dry: DRY_GUIDE });
+export const DEFAULT_GUIDE = Object.freeze({ ration: RATION_GUIDE, mineral: MINERAL_NEED, trace: TRACE_NEED, dry: DRY_GUIDE, health: HEALTH_GUIDE });
 
 const DLG = 'DLG-Information 1/2025';
 const GRUB = 'Gruber Tabelle 2026';
@@ -18,6 +19,7 @@ export const GUIDE_GROUPS = /** @type {const} */ ([
   { id: 'proteinFat', herd: 'lactating', name: 'Eiweiß im Pansen und Fett', unit: 'Angaben je kg TM', source: `${DLG}, ${GRUB}` },
   { id: 'mineral', herd: 'lactating', name: 'Mengenelemente', unit: 'Bedarf je Kuh und Tag', source: `GfE 2023, ${GRUB}` },
   { id: 'trace', herd: 'lactating', name: 'Spurenelemente, Empfehlung', unit: 'Angaben je kg TM', source: GRUB },
+  { id: 'health', herd: 'lactating', name: 'Gesundheitsindex bei Vorschlägen', unit: 'Angaben in Punkten von 100', source: 'eigene Festlegung der App' },
   { id: 'all', herd: 'dry', name: 'Alle Trockensteher', unit: 'Angaben je kg TM', source: DLG },
   { id: 'early', herd: 'dry', name: 'Frühe Zeit', unit: 'Angaben je kg TM', source: DLG },
   { id: 'close', herd: 'dry', name: 'Vorbereitung', unit: 'Angaben je kg TM', source: `${DLG}, ${GRUB}` },
@@ -46,6 +48,7 @@ export const GUIDE_FIELDS = Object.freeze([
   field('proteinFat', 'fatMax', NAMES.fat[0], 'höchstens', 'g', ['ration', 'fatMax'], 1000, true),
   ...Object.keys(MINERAL_NEED).flatMap((k) => [field('mineral', `${k}Base`, NAMES[k][0], 'je kg TM', 'g', ['mineral', k, '0'], 100), field('mineral', `${k}Milk`, NAMES[k][0], 'dazu je kg Milch', 'g', ['mineral', k, '1'], 20)]),
   ...Object.keys(TRACE_NEED).map((k) => field('trace', `${k}Min`, NAMES[k][0], 'mindestens', 'mg', ['trace', k], 500)),
+  field('health', 'healthMaxLoss', 'Gesundheitsindex', 'darf sinken um höchstens', 'Punkte', ['health', 'maxLoss'], 100),
   field('all', 'dryIntakePercent', 'Futteraufnahme', 'mindestens, vom Gewicht', '%', ['dry', 'intakePercent'], 5),
   ...['all', 'early', 'close', 'single'].flatMap((phase) => Object.entries(/** @type {any} */ (DRY_GUIDE)[phase]).flatMap(([k, range]) => Object.keys(/** @type {any} */ (range))
     .map((side) => field(phase, `${phase === 'all' ? 'dry' : phase}${upper(k)}${upper(side)}`, NAMES[k][0], side === 'min' ? 'mindestens' : 'höchstens', NAMES[k][1], ['dry', phase, k, side])))),

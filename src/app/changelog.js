@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.180.0', date: '2026-12-27', items: [
+    'Futter ersetzen oder prüfen achtet jetzt auf die Gesundheit: Bei jedem Futter steht, wie sich der Gesundheitsindex der Ration ändert. Sinkt er um mehr als 3 Punkte, steht das Futter unter „Passt nicht“. Liegt er schon unter 70, darf er gar nicht sinken.',
+    'Die Liste lässt sich umschalten: zuerst das beste fürs Geld oder zuerst das gesündeste. Der Höchstpreis rechnet weiter nur mit Milch und Futterkosten.',
+    'Wie weit der Index sinken darf, stellst du unter Einstellungen → Nährstoff-Richtwerte ein.',
+  ] },
   { version: '0.179.0', date: '2026-12-27', items: [
     'Gesundheitsindex: Liegt ein Bereich neben dem Richtwert, steht jetzt dabei, ob der Wert zu hoch oder zu niedrig ist und was das für die Kuh bedeutet.',
     'Fehlen für Grobfutter Laborwerte, nennt der Index das Futter. Mit einer Untersuchung kann er sich dann deutlich ändern.',

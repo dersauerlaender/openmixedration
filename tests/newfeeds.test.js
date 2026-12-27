@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderNewFeeds } from '../src/app/newfeed-view.js';
 import { renderCompareBody } from '../src/app/ration-compare.js';
-import { applyNewFeed, applyTroughAmounts, bestCombination, checkFeed, compareRations, effectiveNutrients, FOOD_LIMITS, rankNewFeeds, rationHints, rationNutrition, rationResult, roughFeeds, syncSequence, tradeFeeds } from '../src/core/index.js';
+import { DEFAULT_GUIDE, healthEffect, healthIndex, applyNewFeed, applyTroughAmounts, bestCombination, checkFeed, compareRations, effectiveNutrients, FOOD_LIMITS, rankNewFeeds, rationHints, rationNutrition, rationResult, roughFeeds, syncSequence, tradeFeeds } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const M = { ca: 7, p: 4.5, mg: 3, na: 3, k: 20, cl: 8, s: 3 };
@@ -117,7 +117,8 @@ test('Grenze laut Hersteller: beim Ersetzen, Prüfen und in der Kombination', ()
 test('Beste Kombination: so gut wie das feinste Raster aus zwei Futtern, keine Kleinstmengen', () => {
   // Das bessere allein verletzt die RMD, deshalb braucht es das andere dazu
   const candidates = [cand('eiweiss', { me: 13.8, omd: 91, sidP: 190, rmd: 60, cp: 400 }, 0.28), cand('energie', { me: 12.4, sidP: 95, rmd: -10, cp: 95 }, 0.34), cand('teuer', {}, 0.9)];
-  const input = { ...base, positions, replaces: 'gras', dmKg: 2, candidates };
+  // Hier zählt nur das Geld, ohne Grenze beim Gesundheitsindex
+  const input = { ...base, cow: { ...cow, guide: { ...DEFAULT_GUIDE, health: { maxLoss: 100 } } }, positions, replaces: 'gras', dmKg: 2, candidates };
   const c = /** @type {any} */ (bestCombination(input));
   near(c.components.reduce((s, x) => s + x.dmKg, 0), 2);
   assert.ok(c.components.every((x) => x.dmKg >= 0.2));
@@ -132,6 +133,7 @@ test('Beste Kombination: so gut wie das feinste Raster aus zwei Futtern, keine K
   assert.deepEqual(c.components.map((x) => x.id).sort(), ['eiweiss', 'energie']);
   assert.ok(c.netEur >= best - 0.01, `${c.netEur} gegen ${best}`);
   assert.equal(bestCombination({ ...input, milkCt: null }), null);
+  assert.equal(bestCombination({ ...input, cow }), null, 'senkt den Gesundheitsindex zu stark');
 });
 
 test('Futter prüfen: Mengen steigen, Höchstpreis macht es so gut wie die beste Ration ohne das Futter', () => {
@@ -225,4 +227,53 @@ test('Grobfutter ersetzen: Kraftfutter passt nicht, wenn der Grobfutteranteil un
   assert.equal(r.feeds[0].name, 'Heu');
   // Kleine Menge: Der Anteil bleibt über 50 %
   assert.ok(!run(candidates, { replaces: 'gras', dmKg: 1 }).feeds.some((f) => f.worse.some((h) => h.key === 'forage')));
+});
+
+const grain = { ash: 20, cp: 100, me: 13.6, omd: 89, sidP: 104, rmd: 1, fat: 35, starch: 680, sugar: 25, resistantStarch: 60, andfom: 120 };
+const lossGuide = (maxLoss) => ({ ...cow, guide: { ...DEFAULT_GUIDE, health: { maxLoss } } });
+
+test('Gesundheit beim Ersetzen: Getreide statt Gras senkt den Index zu stark und passt nicht, Heu schon; Höchstpreis bleibt gleich', () => {
+  const candidates = [entry('mais', 'Körnermais', grain), entry('heu', 'Heu', { ...V.gras, me: 9.6, omd: 68 })];
+  // 14 statt 11,7 kg Gras: Der Grobfutteranteil bleibt über 50 %
+  const more = { replaces: 'gras', dmKg: 2.5 };
+  const r = run(candidates, more);
+  const by = Object.fromEntries(r.feeds.map((f) => [f.name, f]));
+  assert.deepEqual(by.Körnermais.worse, []);
+  assert.ok(by.Körnermais.unhealthy && by.Körnermais.health < -3, String(by.Körnermais.health));
+  assert.ok(!by.Heu.unhealthy && by.Heu.health > -3);
+  assert.equal(r.feeds[0].name, 'Heu');
+  // Ausgeschaltet zählt nur die Milch, am Ergebnis selbst ändert sich nichts
+  const off = run(candidates, { ...more, cow: lossGuide(100) });
+  assert.equal(off.feeds[0].name, 'Körnermais');
+  assert.ok(!off.feeds[0].unhealthy);
+  near(off.feeds[0].health, by.Körnermais.health);
+  const priced = (c) => run(candidates, { ...more, cow: c, positions: make({ gras: 14, alt: 3, mlf: 4 }, { gras: 0.16, alt: 0.35, mlf: 0.38 }) }).feeds.find((f) => f.name === 'Körnermais').maxEurPerKg;
+  near(priced(lossGuide(3)), priced(lossGuide(100)));
+});
+
+test('Wirkung auf den Index: höchstens 3 Punkte, unter 70 gar nicht; verglichen wird nur, was beide Seiten haben', () => {
+  const of = (forage, more = {}) => healthIndex(/** @type {any} */ ({ dmKg: 20, rmdMin: -4, missing: {}, untested: [], milk: { kg: 30 }, perKg: { forageNdf: 300, fibreFeedNdf: 308, rumenStarchSugar: 150, sugar: 50, forage, rmd: 0, fat: 40, ca: 9, p: 6, mg: 4, na: 4, k: 30, cl: 9, s: 5 }, ...more }));
+  assert.equal(healthEffect(of(59), of(60))?.tooMuch, false);
+  assert.equal(healthEffect(of(57), of(60))?.tooMuch, true);
+  assert.equal(healthEffect(of(57), of(60), 10)?.tooMuch, false);
+  assert.ok(Number(of(40).score) < 70);
+  assert.equal(healthEffect(of(39), of(40), 10)?.tooMuch, true);
+  assert.equal(healthEffect(of(41), of(40), 0)?.tooMuch, false);
+  assert.equal(healthEffect(of(20), of(60), 100)?.tooMuch, false);
+  const open = healthEffect(of(60, { missing: { ca: ['X'] } }), of(60));
+  near(/** @type {any} */ (open).change, 0);
+});
+
+test('Prüfen: Schluss, sobald der Index zu stark sinkt; Anzeige und Reihenfolge nach Gesundheit', () => {
+  const c = { id: 'mais', name: 'Körnermais', dmFraction: 0.88, nutrients: eff({ ...V.alt, ...grain }), eurPerKg: null };
+  const check = (cow2) => /** @type {any} */ (checkFeed({ positions: make({ gras: 14, alt: 3, mlf: 4 }, { gras: 0.16, alt: 0.35, mlf: 0.38 }), candidate: c, step: 0.5, cow: cow2, milkCt: 45, feeds: {} }));
+  const free = check(lossGuide(100)), strict = check(lossGuide(3));
+  assert.equal(strict.stop.type, 'health');
+  assert.ok((strict.rows ?? []).length < free.rows.length);
+  const r = run([entry('mais', 'Körnermais', grain), entry('heu', 'Heu', { ...V.gras, me: 9.6, omd: 68 })], { replaces: 'gras', dmKg: 2.5, cow: lossGuide(100) });
+  const html = (sort) => renderNewFeeds({ mode: 'replace', sort, maxLoss: 3, q: '', need: null, table: true, options: [{ id: 'gras', name: 'gras', dmKg: 14 }], replaces: 'gras', dmKg: 2.5, milkFactor: 1, reference: null, combination: null, missing: null,
+    result: { ...r, feeds: r.feeds.map((f) => ({ ...f, title: f.name, own: false, rough: false })) } });
+  const first = (h) => h.match(/data-action="table-feed"[^]*?<span>([^<]+)/)?.[1];
+  assert.deepEqual([first(html('money')), first(html('health'))], ['Körnermais', 'Heu']);
+  assert.match(html('health'), /Gesundheit −\d+\u00a0Punkte/);
 });
