@@ -299,6 +299,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   (LfL, Gruber Tabelle). Er ist ein Risikohinweis, keine Vorhersage.
 - Im Bereich zählt der schlechteste Wert. Index = ½ schlechtester Bereich + ½ gewichtetes Mittel; Mengenelemente zählen nur im Mittel, Spurenelemente gar nicht.
 - Was fehlt, zählt nicht mit, und der Index heißt „unvollständig“. Ohne Pansen und Struktur gibt es keinen. Verglichen wird nur, wenn auf beiden Seiten dasselbe bewertet ist. Ein Richtwert von 0 schaltet den Grobfutter-Bereich bzw. das Mengenelement aus.
+- Neben dem Richtwert steht „zu hoch“ oder „zu niedrig“ und, wo eine Fachquelle es hergibt, die Folge für die Kuh (LfL, DLR Rheinland-Pfalz, LGL Bayern). Grobfutter ab 5 % der TM ohne Laborbericht wird genannt; am Ergebnis ändert das nichts.
 - Gewichte und Abstände sind Annahmen der App. Der Index beschreibt die gerechnete Ration, nicht die Kühe; das steht immer dabei.
 
 **Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung

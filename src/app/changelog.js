@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.179.0', date: '2026-12-27', items: [
+    'Gesundheitsindex: Liegt ein Bereich neben dem Richtwert, steht jetzt dabei, ob der Wert zu hoch oder zu niedrig ist und was das für die Kuh bedeutet.',
+    'Fehlen für Grobfutter Laborwerte, nennt der Index das Futter. Mit einer Untersuchung kann er sich dann deutlich ändern.',
+  ] },
   { version: '0.178.0', date: '2026-12-27', items: [
     'Neu für Milchkühe: der Gesundheitsindex der Ration, 0 bis 100 Punkte, unter Ration → Bewertung. Er fasst Pansen und Struktur, Grobfutter, Stickstoff im Pansen, Mengenelemente und Fett zusammen und nennt in jedem Bereich den Wert, der ihn drückt. 70 Punkte heißt: genau am Richtwert.',
     'Der Index steht auch beim Vergleich zweier Rationen, bei allen Vorschlägen neben Milch, Kosten und IOFC und im Rations-PDF. Auf die Vorschläge selbst wirkt er noch nicht.',

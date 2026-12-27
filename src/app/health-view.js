@@ -1,6 +1,7 @@
 // Gesundheitsindex der Ration: Bereiche mit Punkten und Grund, in der Bewertung, beim Vergleich und im PDF. Nur Darstellung.
 
 import { POINTS_AT_LIMIT } from '../core/index.js';
+import { esc } from './home.js';
 
 /** @typedef {import('../core/healthindex.js').Health} Health */
 /** @typedef {import('../core/healthindex.js').HealthArea} HealthArea */
@@ -22,6 +23,21 @@ export function areaReason(a) {
   const guide = min !== undefined && max !== undefined ? `${plain(min, d)} bis ${plain(max, d)}` : min !== undefined ? `ab ${plain(min, d)}` : `bis ${plain(Number(max), d)}`;
   return `${name} ${n(value, d)}${u}, Richtwert ${guide}${u}${a.open.length ? `; ohne vollständige Werte: ${a.open.map((k) => VALUES[k][0]).join(', ')}` : ''}`;
 }
+/** Zu hoch oder zu niedrig, nur neben dem Richtwert @param {HealthArea} a @returns {'low'|'high'|undefined} */
+function sideOf(a) {
+  if (!a.worst || a.points === null || a.points >= POINTS_AT_LIMIT - 1e-9) return undefined;
+  return a.worst.min !== undefined && a.worst.value < a.worst.min ? 'low' : 'high';
+}
+/** Was das für die Kuh heißt. Quellen: Gruber Tabelle und LfL-Futtermittelblatt Futterfett; DLR Rheinland-Pfalz „Weniger N im Futter“ (2020); LGL Bayern, Harnstoff. Ohne Quelle steht nichts. @type {Record<string, string>} */
+const MEANING = { rumen: 'Der Pansen kann übersäuern.', 'nitrogen:high': 'Die Leber muss überschüssigen Stickstoff abbauen, das kostet Energie und belastet das Tier.', 'nitrogen:low': 'Den Pansenmikroben fehlt Stickstoff.', 'fat:high': 'Zu viel Fett stört die Pansenmikroben, die Futteraufnahme kann sinken.' };
+/** Bewertung in Worten, leer solange der Richtwert eingehalten ist @param {HealthArea} a */
+export function areaJudgement(a) {
+  const side = sideOf(a);
+  return side ? `${side === 'low' ? 'Zu niedrig' : 'Zu hoch'}.${[MEANING[a.key], MEANING[`${a.key}:${side}`]].filter(Boolean).map((t) => ` ${t}`).join('')}` : '';
+}
+/** Grobfutter ohne Laborwerte, unmaskiert @param {Health} h */
+export const untestedNote = (h) => (h.untested.length ? `Ohne Laborwerte gerechnet: ${h.untested.join(', ')}. Der Index kann sich mit einer Untersuchung deutlich ändern.` : '');
+
 /** Bereiche unter dem Richtwert @param {Health} h */
 export const weakAreas = (h) => h.areas.filter((a) => a.points !== null && a.points < POINTS_AT_LIMIT - 1e-9);
 
@@ -41,9 +57,10 @@ export const HEALTH_NOTE = 'Der Index bewertet die gerechnete Ration, nicht den 
 
 /** Bereiche als Tabelle @param {Health} h */
 export function renderHealth(h) {
-  const rows = h.areas.map((a) => `<tr><td>${AREA_NAMES[a.key]}<br><span class="muted small">${areaReason(a)}</span></td><td class="num">${a.points === null ? '–' : a.points < POINTS_AT_LIMIT - 1e-9 ? `<strong class="nutrition-warn">${shownPoints(a.points)}</strong>` : shownPoints(a.points)}</td></tr>`).join('');
+  const rows = h.areas.map((a) => `<tr><td>${AREA_NAMES[a.key]}<br><span class="muted small">${areaReason(a)}</span>${areaJudgement(a) ? `<br><span class="small nutrition-warn">${areaJudgement(a)}</span>` : ''}</td><td class="num">${a.points === null ? '–' : a.points < POINTS_AT_LIMIT - 1e-9 ? `<strong class="nutrition-warn">${shownPoints(a.points)}</strong>` : shownPoints(a.points)}</td></tr>`).join('');
   return `<table class="summary compact"><thead><tr><th>Bereich</th><th class="num">Punkte</th></tr></thead><tbody>${rows}
       <tr class="total"><td><strong>Gesundheitsindex</strong></td><td class="num"><strong>${h.score === null ? '–' : shownPoints(h.score)}</strong></td></tr></tbody></table>
+    ${h.untested.length ? `<p class="message small">${esc(untestedNote(h))}</p>` : ''}
     ${h.score === null ? '<p class="message small">Für den Index fehlen Angaben zu Faser, Stärke, Zucker oder Passagerate. Sie kommen aus dem Eintrag der Futterwerttabelle.</p>' : h.complete ? '' : '<p class="muted small">Unvollständig: Was sich nicht bewerten lässt, zählt nicht mit.</p>'}
     <p class="muted small help-text">70 Punkte heißt: genau am Richtwert. Mit Abstand sind es bis zu 100, darunter schnell weniger. In jedem Bereich zählt der schlechteste Wert. Der Index ist zur Hälfte der schlechteste Bereich und zur Hälfte das Mittel aller, damit gute Bereiche einen schlechten nicht verdecken; Mengenelemente zählen nur im Mittel. Der Strukturindex der LfL Bayern setzt die Faser aus Grobfutter ins Verhältnis zu Stärke und Zucker, unter 50 droht Pansenübersäuerung.</p>
     <p class="muted small">${HEALTH_NOTE}</p>`;

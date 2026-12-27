@@ -142,8 +142,9 @@ const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantSt
 /**
  * Nährstoffe der Ration je kg TM und geschätzte Milch.
  * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
+ *   untested: Grobfutter ab 5 % der TM ohne Laborbericht
  * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number, forage?:number, forageNdf?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[], uncorrected:Uncorrected[],
- *   guide?:import('./nutrientguide.js').NutrientGuide, missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
+ *   guide?:import('./nutrientguide.js').NutrientGuide, missing:Partial<Record<MineralKey, string[]>>, untested:string[], milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
  */
 export function rationNutrition(parts, { cow, lactating }) {
   const list = parts.filter((p) => p.dmKg > 0);
@@ -180,7 +181,9 @@ export function rationNutrition(parts, { cow, lactating }) {
   /** @type {Partial<Record<MineralKey, string[]>>} */
   const missing = {};
   for (const key of MINERAL_KEYS) { const names = rows.filter((r) => r.v[key] === undefined).map((r) => r.name); if (names.length) missing[key] = names; }
-  const out = { dmKg, fan, perKg, unknown, uncorrected, missing, ...(cow.guide ? { guide: cow.guide } : {}), ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
+  // Grobfutter schwankt am meisten: ohne Laborbericht hängt die Bewertung an Mittelwerten der Tabelle
+  const untested = rows.filter((r) => forageShareOf(r.nutrients) === 100 && r.dmKg >= dmKg * MAX_UNKNOWN_SHARE && r.nutrients?.own?.analysis.source !== 'lab').map((r) => r.name);
+  const out = { dmKg, fan, perKg, unknown, uncorrected, missing, untested, ...(cow.guide ? { guide: cow.guide } : {}), ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
     // Bis 10 % (Vorgabe) weniger abgebautes Protein, als die Mikroben nutzen könnten, gilt als unbedenklich
     ...(microbial !== undefined ? { rmdMin: ((-rationGuideOf(cow).rmdLowPercent / 100) * microbial) / 6.25 } : {}) };
   if (!lactating || out.meMj === undefined || out.sidPG === undefined) return out;

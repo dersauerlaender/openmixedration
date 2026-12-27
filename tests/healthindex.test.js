@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareRations, DEFAULT_GUIDE, effectiveNutrients, healthChange, healthIndex, rationNutrition, rationResult, structureIndex } from '../src/core/index.js';
-import { healthResult, renderHealth, shownPoints } from '../src/app/health-view.js';
+import { areaJudgement, healthResult, renderHealth, shownPoints } from '../src/app/health-view.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const M = { ca: 8, p: 4.5, mg: 3, na: 3, k: 20, cl: 8, s: 3 };
@@ -80,4 +80,24 @@ test('Vergleich nennt den Unterschied, bei Trockenstehern gibt es keinen Index; 
   assert.ok(now.health.score < before.health.score);
   assert.equal(result({ gras: 13 }, false).health, undefined);
   assert.deepEqual([shownPoints(69.9), shownPoints(70), shownPoints(12.4)], [69, 70, 12]);
+});
+
+test('Neben dem Richtwert steht zu hoch oder zu niedrig mit Folge, sonst nichts', () => {
+  const says = (perKg, key) => areaJudgement(area(healthIndex(nutrition(perKg)), key));
+  assert.match(says({ rmd: 3.7 }, 'nitrogen'), /^Zu hoch\. Die Leber/);
+  assert.match(says({ rmd: -5 }, 'nitrogen'), /^Zu niedrig\. Den Pansenmikroben/);
+  assert.match(says({ sugar: 90 }, 'rumen'), /^Zu hoch\..*übersäuern/);
+  assert.equal(says({ forage: 45 }, 'forage'), 'Zu niedrig.');
+  assert.equal(says({ rmd: 2 }, 'nitrogen'), '');
+});
+
+test('Grobfutter ohne Laborbericht wird genannt, Kraftfutter und kleine Mengen nicht', () => {
+  const own = (source) => effectiveNutrients(undefined, [{ id: 'x', analysis: /** @type {any} */ ({ feedId: 'g', source, date: '2026-12-01', values: V.gras }) }]);
+  const list = (source, small = 0.5) => /** @type {any[]} */ ([{ key: 'g', name: '<Silage>', dmKg: 12, nutrients: source ? own(source) : eff(V.gras) }, { key: 'h', name: 'Heu', dmKg: small, nutrients: eff(V.gras) }, { key: 'w', name: 'Weizen', dmKg: 7, nutrients: eff(V.weizen) }]);
+  const of = (parts2) => healthIndex(/** @type {any} */ (rationNutrition(parts2, { cow, lactating: true })));
+  assert.deepEqual(of(list('')).untested, ['<Silage>']);
+  assert.deepEqual(of(list('lab')).untested, []);
+  assert.deepEqual(of(list('lab', 2)).untested, ['Heu']);
+  assert.match(renderHealth(of(list(''))), /Ohne Laborwerte gerechnet: &lt;Silage&gt;/);
+  near(/** @type {number} */ (of(list('')).score), /** @type {number} */ (of(list('lab')).score));
 });

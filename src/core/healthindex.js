@@ -7,7 +7,7 @@ import { mineralNeed, rationGuideOf } from './rationnutrients.js';
 /** @typedef {'rumen'|'forage'|'nitrogen'|'minerals'|'fat'} HealthKey */
 /** @typedef {{key:string, value:number, min?:number, max?:number}} HealthValue Wert, der den Bereich drückt, mit seinem Richtwert */
 /** @typedef {{key:HealthKey, points:number|null, worst?:HealthValue, open:string[]}} HealthArea points: null = nicht bewertbar; open: Mengenelemente ohne vollständige Werte */
-/** @typedef {{score:number|null, complete:boolean, areas:HealthArea[]}} Health score: null, wenn Pansen und Struktur nicht bewertbar sind */
+/** @typedef {{score:number|null, complete:boolean, areas:HealthArea[], untested:string[]}} Health score: null, wenn Pansen und Struktur nicht bewertbar sind; untested: Grobfutter ohne Laborwerte */
 
 /** Gewicht im Mittel @type {Readonly<Record<HealthKey, number>>} */
 export const HEALTH_WEIGHTS = Object.freeze({ rumen: 0.4, forage: 0.15, nitrogen: 0.2, minerals: 0.15, fat: 0.1 });
@@ -42,6 +42,7 @@ const lowest = (/** @type {Rated[]} */ list) => list.reduce((a, b) => (b.points 
 export function healthIndex(r) {
   const g = rationGuideOf(r);
   const v = r.perKg;
+  const untested = r.untested ?? [];
   /** @type {HealthArea[]} */
   const areas = [];
   const put = (/** @type {HealthKey} */ key, /** @type {Rated|null} */ x, /** @type {string[]} */ open = []) => areas.push({ key, points: x ? x.points : null, ...(x ? { worst: x.worst } : {}), open });
@@ -55,12 +56,12 @@ export function healthIndex(r) {
 
   const known = /** @type {(HealthArea & {points:number})[]} */ (areas.filter((a) => a.points !== null));
   const complete = areas.every((a) => a.points !== null && !a.open.length);
-  if (areas[0].points === null) return { score: null, complete, areas };
+  if (areas[0].points === null) return { score: null, complete, areas, untested };
   const weight = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key], 0);
   const mean = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key] * a.points, 0) / weight;
   // Der schlechteste Bereich zählt zur Hälfte, damit gute ihn nicht verdecken. Mengenelemente nicht: Ihre Werte sind unsicher und mit Mineralfutter leicht zu beheben
   const worst = Math.min(...known.filter((a) => a.key !== 'minerals').map((a) => a.points));
-  return { score: (worst + mean) / 2, complete, areas };
+  return { score: (worst + mean) / 2, complete, areas, untested };
 
   /** Strukturindex, Faserregel und Zucker @returns {Rated|null} */
   function rumen() {

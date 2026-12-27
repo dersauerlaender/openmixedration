@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.178.0';
+const VERSION = 'omr-shell-0.179.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '394a715181547c8e',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '7b8e23248d996029',
+  'src/app/version.js': 'f71c9e2dbd3913b0',
   'src/app/shell.js': '4e56f7502c8632d3',
   'src/core/stock.js': 'a53ccea1bfdc84ce',
   'src/app/stock-view.js': 'f521220a807ad25e',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'fd887ff4c6b87521',
+  'src/app/changelog.js': '858c2924085858f4',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'cdfbecb92c778338',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -157,7 +157,7 @@ const HASHES = {
   'src/app/nutrient-view.js': '3d39e58be6704ca6',
   'src/core/nutrients.js': 'efa186c46cb5a02c',
   'src/core/feedmix.js': '54ad1c42ab9aa9ab',
-  'src/core/rationnutrients.js': '521332d418349a21',
+  'src/core/rationnutrients.js': '548e4e4d6c9d75bf',
   'src/app/ration-nutrition.js': 'fa17d4f48decab80',
   'src/core/feedcategories.js': '90540f6255f0d91a',
   'src/core/intakemilk.js': '15e2e97a2f18ea2f',
@@ -206,7 +206,7 @@ const HASHES = {
   'src/app/settings-view.js': '6309480befd06961',
   'src/app/settings-search.js': 'faf108e9ce5bb8cf',
   'src/app/pdf-write.js': 'fbfea668db305591',
-  'src/app/ration-pdf.js': '07b69410fe28bf9b',
+  'src/app/ration-pdf.js': '9becde67adc383ce',
   'src/app/ration-pdf-actions.js': '462b06c532388c46',
   'src/app/disclaimer.js': 'cb7cae6caaacd2c9',
   'src/app/use-notice.js': '52c9201df7627fca',
@@ -215,8 +215,8 @@ const HASHES = {
   'src/app/calendar-actions.js': 'e82b90e176a70395',
   'src/core/intakerisk.js': '7f6e4a953ed837da',
   'src/app/intake-risk-view.js': 'a5a291abef9d284d',
-  'src/core/healthindex.js': 'cab47a7fee6e4570',
-  'src/app/health-view.js': 'ca28987a7490a0ba',
+  'src/core/healthindex.js': '9b969b358b4a23c1',
+  'src/app/health-view.js': '812de51d482e3992',
 };
 
 const SHELL = [

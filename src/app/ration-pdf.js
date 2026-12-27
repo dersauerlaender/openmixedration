@@ -3,7 +3,7 @@
 import { PDF_DISCLAIMER } from './disclaimer.js';
 import { healthIndex, perMilkedCow, POINTS_AT_LIMIT } from '../core/index.js';
 import { formatDate, formatEuro, formatPercent } from './format.js';
-import { AREA_NAMES, areaReason, HEALTH_NOTE, shownPoints } from './health-view.js';
+import { AREA_NAMES, areaJudgement, areaReason, HEALTH_NOTE, shownPoints, untestedNote } from './health-view.js';
 import { herdNote, uncorrectedNote } from './intake-milk-view.js';
 import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
@@ -144,8 +144,9 @@ export function rationPdf(d) {
   if (health && health.areas.some((x) => x.points !== null)) {
     doc.heading('Gesundheitsindex der Ration');
     doc.table([{ width: 34 }, { width: 14, right: true }, { width: 52 }], ['Bereich', 'Punkte', 'Entscheidender Wert'], [
-      ...health.areas.map((x) => ({ cells: [AREA_NAMES[x.key], x.points === null ? '–' : { text: String(shownPoints(x.points)), warn: x.points < POINTS_AT_LIMIT }, areaReason(x)] })),
+      ...health.areas.map((x) => ({ cells: [AREA_NAMES[x.key], x.points === null ? '–' : { text: String(shownPoints(x.points)), warn: x.points < POINTS_AT_LIMIT }, areaJudgement(x) ? { text: areaReason(x), sub: areaJudgement(x) } : areaReason(x)] })),
       { cells: ['Gesundheitsindex', health.score === null ? '–' : String(shownPoints(health.score)), health.complete ? 'von 100' : 'von 100, unvollständig, weil Werte fehlen'], total: true }]);
+    if (health.untested.length) doc.text(untestedNote(health), { size: 9, bold: true, gap: 1 });
     doc.text(`70 Punkte heißt: genau am Richtwert. ${HEALTH_NOTE}`, { size: 9, gap: 1 });
   }
 
