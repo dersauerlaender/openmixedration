@@ -838,7 +838,8 @@ Hinweis (mit ET0 zählt seit 24.12.2026 der Saldo Regen − ET0): ab 2 mm Nieder
 6 h Sonne) „Hohe Verdunstung“, jeweils mit Sprung zur TS-Messung/Schätzung. Die Maske
 ist dabei auf „Schätzung“ mit Grund „Regen“ bzw. „Sonne“ und den bisherigen Wert vorbelegt, Messen bleibt wählbar (Stand
 25.12.2026). Keine automatische Änderung des TS-Gehalts. Die Einstellungsseite erklärt je Dienst Herkunft und Genauigkeit: Open-Meteo rechnet mit Modellen,
-Bright Sky nutzt die nächste DWD-Station, die neueste Stunde oft als Vorhersage.
+Bright Sky nutzt die nächste DWD-Station, die neueste Stunde oft als Vorhersage. Unter angezeigten Wetterwerten (Hinweis, Einstellungen, Auswertung, Analyse) steht
+die Quelle mit Link und Lizenz (CC BY 4.0), bei der eigenen Station nicht (Stand 27.12.2026).
 Dritte Quelle (Stand 24.12.2026): eigene Ecowitt-Station über die Ecowitt-Cloud, Abruf höchstens alle
 15 Minuten. Gerechnet wird mit dem Zuwachs des Jahreszählers; der klassische Regenmesser geht vor, zählt er nichts, gilt
 der Piezo-Sensor. Schlüssel und MAC-Adresse bleiben auf dem Gerät. ET0 berechnet die App nach

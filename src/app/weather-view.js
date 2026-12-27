@@ -12,6 +12,20 @@ const fmt1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxim
 const fmt2 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
 const fmtCoord = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(x);
 
+const ext = (/** @type {string} */ url, /** @type {string} */ text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+const CC_BY = ext('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0');
+/** Vorgeschriebene Quellenangabe je Dienst; die eigene Station braucht keine */
+const CREDITS = /** @type {Record<string, string>} */ ({
+  'open-meteo': `Wetterdaten: ${ext('https://open-meteo.com/', 'Open-Meteo.com')}`,
+  'bright-sky': `Quelle: ${ext('https://www.dwd.de/', 'Deutscher Wetterdienst')}, abgerufen über ${ext('https://brightsky.dev/', 'Bright Sky')}`,
+});
+
+/** Quellenangabe, gehört überall unter angezeigte Wetterwerte @param {readonly string[]} sources */
+export function renderWeatherCredit(sources) {
+  const list = Object.keys(CREDITS).filter((s) => sources.includes(s)).map((s) => CREDITS[s]);
+  return list.length ? `<p class="muted small weather-credit">${list.join(' · ')} (${CC_BY}), Werte zusammengefasst.</p>` : '';
+}
+
 /** Karte in den Einstellungen @param {{settings:any, fetchedAt?:string, error?:string, days?:number, lastDay?:string}} st days: gespeicherte Tageswerte */
 export function renderWeatherCard(st) {
   const s = st.settings;
@@ -91,6 +105,7 @@ export function renderWeatherSettings(draft, problems) {
     <button class="secondary" data-action="weather-locate">📍 Standort dieses Geräts verwenden</button>
     <button class="secondary" data-action="weather-test" ${draft.test?.loading ? 'disabled' : ''}>${draft.test?.loading ? 'Frage ab …' : '🔎 Abfrage testen'}</button>
     ${renderTestResult(draft.test)}
+    ${renderWeatherCredit([draft.provider])}
     <p class="muted small help-text">${station ? 'An Ecowitt gehen nur Schlüssel, MAC-Adresse und Zeitraum, nicht der Standort. Die Schlüssel bleiben auf diesem Gerät und sind nicht Teil von Sicherung oder Abgleich. Für ein weiteres Gerät kannst du sie anzeigen, kopieren und dort eintragen.' : 'An den Dienst gehen nur diese Koordinaten und der Zeitraum, sonst nichts. Abgerufen wird höchstens einmal pro Stunde, wenn die App offen ist.'}</p>` : ''}
     ${draft.enabled ? '<p class="muted small">Jeder abgeschlossene Tag wird mit Regen, Verdunstung und Temperatur gespeichert, soweit der Dienst sie liefert. Ältere Tage holt die App nach. Die Tageswerte sind Teil von Sicherung und Abgleich, der Standort nicht.</p>' : ''}
     ${problems.length ? `<div class="message error">${problems.map(esc).join('<br>')}</div>` : ''}
@@ -127,6 +142,7 @@ export function renderWeatherReport(w, dm, info) {
           <td class="num">${fmt1(x.dmFraction * 100)}&nbsp;%<br><span class="muted small">${Math.abs(x.change) < 0.0005 ? 'gleich' : signed(x.change * 100, fmt1)}</span></td><td class="num">${mm(x.rainMm)}</td><td class="num">${mm(x.et0Mm)}</td></tr>`).join('')}</tbody>
       </table>
       <p class="muted small help-text">Regen und Verdunstung seit der vorigen Messung desselben Futters im selben Lager, darunter die Änderung des TS in Prozentpunkten. Schätzungen zählen nicht. Ein Strich heißt: Für mindestens einen Tag fehlt der Wert. Auch Anschnitt, Abdeckung und Futterpartie ändern den TS.</p>` : ''}
+      ${renderWeatherCredit(w.sources)}
       <button class="link" data-action="open-weather-analysis">Verlauf in der Analyse ›</button>
     </section>`;
 }
@@ -135,8 +151,9 @@ export function renderWeatherReport(w, dm, info) {
  * Hinweis auf dem Startbildschirm, je Art zusammengefasst
  * @param {{kind:'rain'|'dry', feedId:string, storageId:string, precipitationMm:number, et0Mm:number|null, sunshineH:number|null}[]} hints
  * @param {{feed:Record<string,{name:string}>, storage:Record<string,{name:string}>}} master
+ * @param {string} [source] Wetterdienst der Werte
  */
-export function renderWeatherHints(hints, master) {
+export function renderWeatherHints(hints, master, source = '') {
   if (!hints.length) return '';
   const names = (/** @type {typeof hints} */ list) => list.map((h) => `${esc(master.feed[h.feedId]?.name ?? '')} (${esc(master.storage[h.storageId]?.name ?? '')})`).join(', ');
   const bar = (/** @type {string} */ text, /** @type {typeof hints} */ list) => `<div class="message reminder"><span>${text}: ${names(list)}. TS prüfen oder schätzen?</span>
@@ -144,5 +161,6 @@ export function renderWeatherHints(hints, master) {
   const rain = hints.filter((h) => h.kind === 'rain');
   const dry = hints.filter((h) => h.kind === 'dry');
   return (rain.length ? bar(`🌧 ${fmt1(rain[0].precipitationMm)} mm Niederschlag seit der letzten Fütterung${(rain[0].et0Mm ?? 0) >= 0.5 ? ` (${fmt1(rain[0].et0Mm ?? 0)} mm verdunstet)` : ''}`, rain) : '')
-    + (dry.length ? bar(dry[0].et0Mm !== null ? `☀️ Hohe Verdunstung seit der letzten Fütterung (${fmt1(dry[0].et0Mm)} mm${dry[0].precipitationMm >= 0.1 ? `, ${fmt1(dry[0].precipitationMm)} mm Regen` : ''})` : `☀️ ${fmt1(dry[0].sunshineH ?? 0)} Stunden Sonne seit der letzten Fütterung`, dry) : '');
+    + (dry.length ? bar(dry[0].et0Mm !== null ? `☀️ Hohe Verdunstung seit der letzten Fütterung (${fmt1(dry[0].et0Mm)} mm${dry[0].precipitationMm >= 0.1 ? `, ${fmt1(dry[0].precipitationMm)} mm Regen` : ''})` : `☀️ ${fmt1(dry[0].sunshineH ?? 0)} Stunden Sonne seit der letzten Fütterung`, dry) : '')
+    + renderWeatherCredit([source]);
 }

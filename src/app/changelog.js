@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.166.2', date: '2026-12-27', items: [
+    'Wetter: Unter den Werten steht jetzt die Quelle mit Link (Open-Meteo oder Deutscher Wetterdienst). Bei der eigenen Station ändert sich nichts.',
+  ] },
   { version: '0.166.1', date: '2026-12-27', items: [
     'Über OpenMixedRation: Urheber, Lizenztext und die Herkunft des QR-Codes stehen jetzt dabei. Der Server zum Herunterladen enthält den Lizenztext.',
   ] },

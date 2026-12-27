@@ -1,5 +1,6 @@
 // Freie Analyse: Auswahl, Diagramm (eigenes SVG), Tabelle, Beladestatistik
 
+import { renderWeatherCredit } from './weather-view.js';
 import { esc } from './home.js';
 import { PRESETS } from './report-view.js';
 import { formatPercent } from './format.js';
@@ -118,7 +119,7 @@ function renderChart(r, kind, selected, dual, wide = false) {
 /**
  * @param {any} a Zustand der Analyse
  * @param {{result: ReturnType<typeof import('../core/analysis.js').analysisSeries>|null, problems:string[], metrics: readonly any[], groups:{id:string, name:string}[],
- *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, scoops?: ReturnType<typeof import('../core/analysis.js').scoopStats>, views:{id:string, name:string}[], wide?:boolean}} info wide: Anordnung für den PC
+ *   feeds:{id:string, name:string}[], stats: ReturnType<typeof import('../core/analysis.js').loadingStats>, scoops?: ReturnType<typeof import('../core/analysis.js').scoopStats>, views:{id:string, name:string}[], wide?:boolean, weatherSources?:string[]}} info weatherSources: Dienste der gezeigten Wetterwerte; wide: Anordnung für den PC
  */
 export function renderAnalysis(a, info) {
   const chip = (/** @type {string} */ action, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
@@ -170,6 +171,7 @@ export function renderAnalysis(a, info) {
       ${twoUnits ? `<label class="check small"><input type="checkbox" data-analysis="dualAxis" ${dual ? 'checked' : ''}> In einem Feld mit zwei Achsen (links und rechts)</label>` : ''}
       ${renderChart(r, a.chart, sel, dual, info.wide)}
       <p class="muted small">${sel !== undefined ? `Gewählt: ${esc(pointLabel(r.x[sel], r.granularity))}. ` : (info.wide ? 'Mit der Maus über das Diagramm fahren oder klicken für die Werte eines Zeitpunkts. ' : 'Tippe ins Diagramm für die Werte eines Zeitpunkts. ')}${twoUnits && !dual ? 'Je Einheit ein eigenes Feld, gemeinsame Zeitachse.' : ''}</p>
+      ${renderWeatherCredit(info.weatherSources ?? [])}
       ${table}
       <button class="secondary big" data-action="analysis-csv">CSV exportieren</button>
     </section>` : '';

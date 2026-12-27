@@ -1786,7 +1786,7 @@ function homeHints() {
         <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
     : '';
   return folderBar + renderRelayNotice(relayInfo()) + conflictBar
-    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + clockHintHtml() + dmBar + renderWeatherHints(currentWeatherHints(), state.master) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
+    + renderDuplicateHint(duplicateFeedings(state.events, now()), state.master, state.deviceId) + reminder + clockHintHtml() + dmBar + renderWeatherHints(currentWeatherHints(), state.master, weatherSettings().provider) + renderCowHint(cowChange()) + renderEstimateCard(estimatedFeeds()) + renderWagonCard(wagonContents(state.events));
 }
 
 /** Aktionen des ＋-Knopfs je Bereich; der letzte Eintrag steht direkt über dem Knopf, also das Häufigste zuletzt @returns {import('./shell.js').FabAction[]} */

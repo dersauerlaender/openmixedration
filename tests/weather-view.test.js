@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderWeatherCard, renderWeatherHints, renderWeatherSettings } from '../src/app/weather-view.js';
+import { renderWeatherCard, renderWeatherCredit, renderWeatherHints, renderWeatherSettings } from '../src/app/weather-view.js';
 
 test('Wetter-Einstellungen erklären Herkunft und Genauigkeit des gewählten Dienstes', () => {
   const om = renderWeatherSettings({ enabled: true, provider: 'open-meteo' }, []);
@@ -39,4 +39,16 @@ test('Wetterhinweis: der Knopf gibt Futtermittel, Lager und den Grund der Schät
   const hint = (kind) => ({ kind, feedId: 'f1', storageId: 's1', precipitationMm: 5, et0Mm: 4, sunshineH: null });
   assert.match(renderWeatherHints([hint('rain')], master), /data-action="new-dm" data-feed="f1" data-storage="s1" data-reason="rain"/);
   assert.match(renderWeatherHints([hint('dry')], master), /data-reason="sun"/);
+});
+
+test('Quellenangabe: Link und Lizenz je Dienst, auch gemischt, bei der eigenen Station keine', () => {
+  assert.match(renderWeatherCredit(['open-meteo']), /href="https:\/\/open-meteo\.com\/"[\s\S]*CC BY 4\.0/);
+  assert.match(renderWeatherCredit(['ecowitt', 'bright-sky']), /Quelle: <a[^>]*>Deutscher Wetterdienst<\/a>[\s\S]*Bright Sky/);
+  assert.match(renderWeatherCredit(['bright-sky', 'open-meteo']), /Open-Meteo\.com[\s\S]*Deutscher Wetterdienst/);
+  assert.equal(renderWeatherCredit(['ecowitt']), '');
+  assert.match(renderWeatherSettings({ enabled: true, provider: 'open-meteo' }, []), /weather-credit/);
+  const master = { feed: { f1: { name: 'Gras' } }, storage: { s1: { name: 'Silo 1' } } };
+  const hint = { kind: 'rain', feedId: 'f1', storageId: 's1', precipitationMm: 5, et0Mm: 4, sunshineH: null };
+  assert.match(renderWeatherHints([hint], master, 'open-meteo'), /weather-credit/);
+  assert.equal(renderWeatherHints([], master, 'open-meteo'), '');
 });

@@ -1,6 +1,6 @@
 // Freie Analyse: Zustand, Rechnung über den Kern, CSV-Download
 
-import { weatherDays, ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, scoopStats, activeEntities, periodPreset, effectiveFeedings, thresholdsOf, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
+import { weatherDays, weatherSummary, ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, scoopStats, activeEntities, periodPreset, effectiveFeedings, thresholdsOf, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -27,12 +27,15 @@ export function renderAnalysisTab() {
     () => analysisSeries(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, granularity: a.granularity, series: a.series, feeds, storages: state.master.storage, asOf: at, groups: state.master.feedGroup, today: todayLocal(), intake: { ...stockNow(), nutrientsOf, pastureOn } }));
   lastResult = result;
   // Wetter nur anbieten, wenn Tageswerte da sind
-  const hasWeather = derived('weatherDays', '', () => weatherDays(state.events)).size > 0;
+  const weather = derived('weatherDays', '', () => weatherDays(state.events));
+  const hasWeather = weather.size > 0;
+  const showsWeather = a.series.some((s) => ANALYSIS_METRICS.find((m) => m.key === s.metric)?.weather);
   return renderAnalysis(a, {
     result, problems, metrics: ANALYSIS_METRICS.filter((m) => (!m.weather || hasWeather) && (!m.needsNutrients || feedsWithNutrients() > 0) || a.series.some((s) => s.metric === m.key)), groups, wide: isWide(),
     feeds: activeEntities(state.master.feed).sort((x, y) => x.name.localeCompare(y.name, 'de')),
     scoops: scoopStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined }),
     stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, grades: thresholdsOf(state.master).grades }),
+    weatherSources: showsWeather ? weatherSummary(weather, a.from, a.to)?.sources ?? [] : [],
     views: activeEntities(/** @type {any} */ (state.master).analysisView ?? {}),
   });
 }
