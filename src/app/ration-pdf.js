@@ -3,6 +3,7 @@
 import { perMilkedCow } from '../core/index.js';
 import { formatDate, formatEuro, formatPercent } from './format.js';
 import { herdNote } from './intake-milk-view.js';
+import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
 import { nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
 
@@ -23,8 +24,57 @@ const KIND = { low: 'zu niedrig', high: 'zu hoch' };
  * @property {number} pastureDmKg
  * @property {import('./ration-nutrition.js').Nutrition|null} nutrition
  * @property {Parameters<typeof import('./ration-nutrition.js').renderRationNutrition>[1]} info
+ * @property {import('../core/rationnutrients.js').NutritionPart[]} feedParts Futtermittel mit ihren Nährstoffen
  * @property {{eur:number|null, iofcEur:number|null, milkCt:number|null, provisional:boolean}} [costs] nur, wenn sie mit ins PDF sollen
  */
+
+/** Herkunft eines Werts, wenn er nicht direkt aus der genannten Quelle stammt */
+const MARK = { table: '¹', mix: '²', calculated: '³' };
+const MARK_TEXT = { table: '¹ aus der Futterwerttabelle ergänzt', mix: '² aus der Zusammensetzung gerechnet', calculated: '³ aus den Angaben der Quelle gerechnet (GfE 2023)' };
+/** So viele Futtermittel passen lesbar nebeneinander */
+const FEEDS_PER_TABLE = 5;
+
+/** @param {NonNullable<import('../core/rationnutrients.js').NutritionPart['nutrients']>} e */
+const markOf = (e, /** @type {keyof import('../core/feedtable.js').FeedValues} */ key) => { const from = e.own ? e.origin[key] : undefined; return from && from !== 'own' ? from : undefined; };
+
+/** Quelle der Werte eines Futtermittels in Worten @param {import('../core/rationnutrients.js').NutritionPart['nutrients']} e */
+export function sourceText(e) {
+  if (!e) return 'keine Werte hinterlegt';
+  const table = e.table ? `${e.table.table}, Eintrag „${entryTitle(e.table)}“` : '';
+  if (!e.own) return table;
+  const a = e.own.analysis;
+  const used = new Set(FEED_VALUE_ROWS.map(([, key]) => markOf(e, key)));
+  const parts = [`${analysisTitle(a)}${a.batchId ? ' für die Charge, die als Nächstes gefüttert wird' : ''}`];
+  if (used.has('mix') && a.components?.length) parts.push(`Zusammensetzung laut Lieferschein: ${a.components.map((c) => `${plain(c.percent)} % ${c.name}${c.entry ? '' : ' (ohne Werte)'}`).join(', ')}; Werte der Bestandteile aus der Futterwerttabelle`);
+  if (used.has('table') && table) parts.push(`Ergänzt aus ${table}`);
+  const added = /** @type {(keyof typeof TRACE_NAMES)[]} */ (Object.keys(TRACE_NAMES)).filter((k) => a.additives?.[k] !== undefined).map((k) => `${TRACE_NAMES[k]} ${n(Number(a.additives?.[k]), k === 'se' ? 2 : 0)} mg`);
+  if (added.length) parts.push(`Dazu Zusätze laut Lieferschein je kg TM (nicht in der Tabelle): ${added.join(', ')}`);
+  return parts.join('. ');
+}
+
+/** Inhaltsstoffe je Futtermittel mit Quelle, auf eigenen Blättern @param {ReturnType<typeof createPdf>} doc @param {import('../core/rationnutrients.js').NutritionPart[]} list */
+function feedPages(doc, list) {
+  if (!list.length) return;
+  doc.pageBreak();
+  doc.heading('Inhaltsstoffe der Futtermittel je kg TM');
+  const known = list.filter((p) => p.nutrients);
+  const marks = new Set();
+  for (let i = 0; i < known.length; i += FEEDS_PER_TABLE) {
+    const some = known.slice(i, i + FEEDS_PER_TABLE);
+    const rows = FEED_VALUE_ROWS.filter(([, key]) => some.some((p) => p.nutrients?.values[key] !== undefined));
+    doc.table([{ width: 28 }, ...some.map(() => ({ width: 72 / Math.max(3, some.length), right: true }))], ['', ...some.map((p) => p.name)], rows.map(([label, key, unit, digits]) => ({ cells: [`${label}, ${unit.replace(' ', '\u00a0')}`, ...some.map((p) => {
+      const e = /** @type {NonNullable<typeof p.nutrients>} */ (p.nutrients);
+      const x = e.values[key];
+      if (x === undefined) return '–';
+      const mark = markOf(e, key);
+      if (mark) marks.add(mark);
+      return `${n(x, digits)}${mark ? MARK[mark] : ''}`;
+    })] })), true);
+  }
+  if (known.length) doc.text(`${marks.size ? `Ohne Zeichen: direkt aus der genannten Quelle. ${/** @type {(keyof typeof MARK)[]} */ (Object.keys(MARK)).filter((k) => marks.has(k)).map((k) => MARK_TEXT[k]).join(', ')}. ` : ''}„–“ heißt: kein Wert bekannt. Energie, sidP und RMD gelten hier für das einzelne Futter bei niedriger Futteraufnahme (FAN 1), in der Ration bei der tatsächlichen.`, { size: 9, grey: true });
+  doc.heading('Quellen der Inhaltsstoffe');
+  for (const p of list) { doc.keep(p.nutrients?.own ? 60 : 30); doc.text(p.name, { size: 9.5, bold: true, gap: 0 }); doc.text(`${sourceText(p.nutrients)}.`, { size: 9, gap: 5 }); }
+}
 
 /** @param {RationPdfData} d @returns {Uint8Array} */
 export function rationPdf(d) {
@@ -107,5 +157,6 @@ export function rationPdf(d) {
   const { cow } = info;
   if (info.lactating || info.bodyMassKnown) doc.text(`${info.lactating ? `${plain(cow.bodyMassKg)} kg je Kuh, Milch mit ${plain(cow.fatPercent)} % Fett und ${plain(cow.proteinPercent)} % Eiweiß` : `${plain(cow.bodyMassKg)} kg je Tier`}${info.lactating && cow.assumed ? ' (mit Annahmen, weil Angaben fehlen)' : ''}.`, { size: 9, gap: 2 });
   doc.text(`Nährstoffe nach GfE 2023 beim Futteraufnahmeniveau der Ration.${info.lactating ? ' Die Milch ist eine Schätzung mit gleichbleibendem Gewicht, ohne Trächtigkeit und Wachstum. Es zählt der kleinere Wert aus Energie und Eiweiß.' : ''}`, { size: 9 });
+  feedPages(doc, d.feedParts);
   return doc.bytes();
 }

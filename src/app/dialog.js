@@ -5,7 +5,8 @@ import { esc } from './home.js';
 
 /**
  * Rückfrage anzeigen. Ohne Eingabefeld: true/false. Mit Eingabefeld: der Text oder null bei Abbrechen.
- * @param {{text:string, ok:string, cancel?:string, danger?:boolean, input?:{label:string, placeholder?:string}}} o
+ * Mit `choice` sind beide Knöpfe eine Antwort; daneben tippen oder Escape ergibt null.
+ * @param {{text:string, ok:string, cancel?:string, danger?:boolean, choice?:boolean, input?:{label:string, placeholder?:string}}} o
  * @returns {Promise<any>}
  */
 function ask(o) {
@@ -21,19 +22,19 @@ function ask(o) {
         <button class="primary big ${o.danger ? 'danger' : ''}" data-dialog="ok">${esc(o.ok)}</button>
       </div></div>`;
     const input = /** @type {HTMLInputElement|null} */ (wrap.querySelector('[data-dialog-input]'));
-    const close = (/** @type {boolean} */ ok) => {
+    const close = (/** @type {boolean|null} */ ok) => {
       wrap.remove();
       document.removeEventListener('keydown', onKey, true);
       before?.focus?.();
       resolve(o.input ? (ok ? (input?.value ?? '').trim() : null) : ok);
     };
     const onKey = (/** @type {KeyboardEvent} */ ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(false); }
+      if (ev.key === 'Escape') { ev.preventDefault(); close(o.choice ? null : false); }
       if (ev.key === 'Enter' && input && document.activeElement === input) { ev.preventDefault(); close(true); }
     };
     wrap.addEventListener('click', (ev) => {
       const t = /** @type {HTMLElement} */ (ev.target);
-      if (t === wrap) return close(false); // daneben getippt
+      if (t === wrap) return close(o.choice ? null : false); // daneben getippt
       const which = t.closest('[data-dialog]')?.getAttribute('data-dialog');
       if (which) close(which === 'ok');
     });
@@ -46,6 +47,9 @@ function ask(o) {
 
 /** Ja/Nein-Rückfrage @param {string} text @param {{ok?:string, cancel?:string, danger?:boolean}} [o] @returns {Promise<boolean>} */
 export const confirmDialog = (text, o = {}) => ask({ text, ok: o.ok ?? 'OK', cancel: o.cancel, danger: o.danger });
+
+/** Auswahl aus zwei Antworten: true = `first` (hervorgehoben), false = `second`, null = abgebrochen @param {string} text @param {string} first @param {string} second @returns {Promise<boolean|null>} */
+export const choiceDialog = (text, first, second) => ask({ text, ok: first, cancel: second, choice: true });
 
 /** Storno mit optionalem Grund; null = abgebrochen @param {string} text @returns {Promise<string|null>} */
 /** Text abfragen (z. B. Name); null bei Abbrechen @param {string} text @param {{label:string, placeholder?:string, ok?:string}} o */

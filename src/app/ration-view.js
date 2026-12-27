@@ -338,12 +338,11 @@ ${wide ? '' : targets}${wide || info.nutritionHtml === undefined ? '' : `<div id
     </section>`;
 }
 
-/** Kopieren und PDF sichtbar, PDF mit Kosten und Archivieren (rot, mit Rückfrage) unter „Weitere Aktionen“ @param {any} draft */
+/** Kopieren und PDF sichtbar, Archivieren (rot, mit Rückfrage) unter „Weitere Aktionen“ @param {any} draft */
 export function rationPageActions(draft) {
-  const pdf = draft.mode !== 'bales';
   return pageActions({
-    main: [{ label: 'Als neue Ration kopieren', action: 'copy-ration' }, ...(pdf ? [{ label: 'Als PDF teilen', action: 'ration-pdf' }] : [])],
-    more: [...(pdf ? [{ label: 'PDF mit Kosten teilen', action: 'ration-pdf', data: { value: 'costs' } }] : []), draft.archived ? { label: 'Wiederherstellen', action: 'archive-ration', data: { value: 0 } } : { label: 'Archivieren', action: 'archive-ration', data: { value: 1 }, danger: true }],
+    main: [{ label: 'Als neue Ration kopieren', action: 'copy-ration' }, ...(draft.mode === 'bales' ? [] : [{ label: 'Als PDF teilen', action: 'ration-pdf' }])],
+    more: [draft.archived ? { label: 'Wiederherstellen', action: 'archive-ration', data: { value: 0 } } : { label: 'Archivieren', action: 'archive-ration', data: { value: 1 }, danger: true }],
   });
 }
 

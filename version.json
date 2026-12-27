@@ -1,5 +1,5 @@
 {
- "version": "0.164.0",
+ "version": "0.165.0",
  "assets": [
   "./",
   "index.html",
@@ -198,7 +198,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "379ed1d3c7c1b554",
-  "src/app/main.js": "a545e192a4fc81d2",
+  "src/app/main.js": "baa1a90a37ce08a2",
   "src/app/format.js": "e4e3816a35b20297",
   "src/app/demo-data.js": "0c9be83b132eaf7e",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -206,7 +206,7 @@
   "src/app/wakelock.js": "f5b97166a8137fb3",
   "src/app/home.js": "62752a7509a8c328",
   "src/app/masterdata-view.js": "ce8fe15543559d32",
-  "src/app/ration-view.js": "c52f32bbfa44e19f",
+  "src/app/ration-view.js": "5fa11dadd4aab95b",
   "src/core/index.js": "532f50d63612b722",
   "src/core/units.js": "ebd845e947c3d5a6",
   "src/core/ration.js": "0a28b8a464c9106a",
@@ -216,7 +216,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "31f111cee95baf9e",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "38de1f0c10770917",
+  "src/app/version.js": "995a495e2724b364",
   "src/app/shell.js": "4e56f7502c8632d3",
   "src/core/stock.js": "2b33a7b3bb3dfead",
   "src/app/stock-view.js": "e26a64c463ab8b42",
@@ -245,7 +245,7 @@
   "src/app/supplement-view.js": "4481e2d7c3c4e33c",
   "src/core/compensation.js": "0e5759753d80df4e",
   "src/core/setup.js": "f4780eac471a7ba8",
-  "src/app/dialog.js": "0667bc1c23fa1113",
+  "src/app/dialog.js": "19397878f75acf7a",
   "src/app/runtime.js": "bbc1ae69324945d3",
   "src/app/masterdata-actions.js": "ff9e90ae41f4897c",
   "src/app/stock-actions.js": "cc62fcb91905218c",
@@ -273,7 +273,7 @@
   "src/app/analysis-view.js": "8cb9ba160b3268a6",
   "src/app/analysis-actions.js": "5ee04279a88fa4b0",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "d067e8f82a694973",
+  "src/app/changelog.js": "04a13dcab53e6d8d",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "c6ca31e0ba04782a",
   "src/core/thresholds.js": "b825473806c7036c",
@@ -325,7 +325,7 @@
   "src/core/feedtable.js": "f87a68ceccf3ab0a",
   "src/app/zip.js": "f0ebdfa0217e6d10",
   "src/app/nutrient-actions.js": "c79630475d824668",
-  "src/app/nutrient-view.js": "2820c996e0c17573",
+  "src/app/nutrient-view.js": "17945b497e316cad",
   "src/core/nutrients.js": "f2dc4cc115a38685",
   "src/core/feedmix.js": "c2ee6550e40b4b42",
   "src/core/rationnutrients.js": "2df7421f459034c2",
@@ -376,8 +376,8 @@
   "src/app/nutrient-guide-actions.js": "e6ee01096393dcd8",
   "src/app/settings-view.js": "21e8b918d9cbf53e",
   "src/app/settings-search.js": "faf108e9ce5bb8cf",
-  "src/app/pdf-write.js": "913cd38e34927f60",
-  "src/app/ration-pdf.js": "c0b423c2c286d9f6",
-  "src/app/ration-pdf-actions.js": "4d6f1ac5928154cb"
+  "src/app/pdf-write.js": "498c35142e06f9b2",
+  "src/app/ration-pdf.js": "f4d8b49eee7f1b45",
+  "src/app/ration-pdf-actions.js": "462b06c532388c46"
  }
 }

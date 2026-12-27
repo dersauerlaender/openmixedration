@@ -309,8 +309,21 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=ration-tab][data-value=base]');
     // PDF: geht als Datei ans Teilen-Menü, ohne Kosten außer auf Wunsch
     await page.evaluate("navigator.canShare = () => true; navigator.share = async ({ files }) => { window.sharedPdf = { name: files[0].name, type: files[0].type, text: await files[0].text() }; }");
-    await page.click('[data-action=ration-pdf]:not([data-value])');
+    const pdf = "document.querySelector('[data-action=ration-pdf]')";
+    await page.click('[data-action=ration-pdf]');
+    await page.waitFor("/Futterkosten/.test(document.querySelector('.dialog')?.innerText ?? '')", 'Frage nach den Kosten');
+    // Daneben tippen bricht ab, ohne etwas zu teilen
+    await page.evaluate("document.querySelector('.dialog-scrim').click()");
+    await page.waitFor("!document.querySelector('.dialog')", 'Frage geschlossen');
+    assert.equal(await page.evaluate('window.sharedPdf === undefined'), true);
+    await page.evaluate(`${pdf}.click()`);
+    await page.click('[data-dialog=cancel]'); // Mit Kosten
+    await page.waitFor("window.sharedPdf", 'PDF mit Kosten');
+    const costs = await page.evaluate('window.sharedPdf.text.length');
+    await page.evaluate(`window.sharedPdf = undefined; ${pdf}.click()`);
+    await page.click('[data-dialog=ok]'); // Ohne Kosten
     await page.waitFor("window.sharedPdf?.type === 'application/pdf' && window.sharedPdf.name.startsWith('ration-kuehe-') && window.sharedPdf.text.startsWith('%PDF-')", 'Ration als PDF geteilt');
+    assert.ok(await page.evaluate('window.sharedPdf.text.length') < costs, 'ohne Kosten ist das PDF kürzer');
     await page.evaluate('delete navigator.canShare; delete navigator.share');
     await fill('[data-bind=name]', 'Testration Winter');
     await page.click('[data-action=save-ration]');

@@ -22,7 +22,7 @@ export function encodeText(text) {
 /** Breite in Punkt @param {string} text @param {number} size @param {boolean} [bold] */
 export const textWidth = (text, size, bold = false) => (encodeText(text).reduce((s, c) => s + (bold ? BOLD : REGULAR)[c - 32], 0) * size) / 1000;
 
-/** Umbrechen an Leerzeichen, zu lange Wörter mittendrin; geschützte Leerzeichen halten zusammen @param {string} text @param {number} width @param {number} size @param {boolean} [bold] @returns {string[]} */
+/** Umbrechen an Leerzeichen, zu lange Wörter mittendrin mit Trennstrich; geschützte Leerzeichen halten zusammen @param {string} text @param {number} width @param {number} size @param {boolean} [bold] @returns {string[]} */
 export function wrapText(text, width, size, bold = false) {
   /** @type {string[]} */
   const lines = [];
@@ -32,8 +32,8 @@ export function wrapText(text, width, size, bold = false) {
     if (line) lines.push(line);
     while (textWidth(word, size, bold) > width && word.length > 1) {
       let n = word.length - 1;
-      while (n > 1 && textWidth(word.slice(0, n), size, bold) > width) n--;
-      lines.push(word.slice(0, n));
+      while (n > 1 && textWidth(`${word.slice(0, n)}-`, size, bold) > width) n--;
+      lines.push(`${word.slice(0, n)}-`);
       word = word.slice(n);
     }
     line = word;
@@ -69,6 +69,10 @@ export function createPdf({ title, footer }) {
   const rule = (/** @type {number} */ at, /** @type {number} */ grey, /** @type {number} */ width) => ops.push(`${grey} G ${width} w ${PAGE.margin} ${num(at)} m ${PAGE.width - PAGE.margin} ${num(at)} l S`);
   newPage();
   const doc = {
+    /** Auf einem neuen Blatt weiter */
+    pageBreak() { if (ops.length) newPage(); },
+    /** Was jetzt kommt, bleibt bis zu dieser Höhe zusammen @param {number} height */
+    keep(height) { room(height); },
     /** Absatz @param {string} s @param {{size?:number, bold?:boolean, grey?:boolean, warn?:boolean, gap?:number}} [o] gap: Abstand danach */
     text(s, { size = 10, bold = false, grey = false, warn = false, gap = 4 } = {}) {
       for (const line of wrapText(s, full, size, bold)) { room(size * 1.35); y -= size * 1.35; put(ops, line, PAGE.margin, y + size * 0.3, size, { bold, grey, warn }); }
@@ -79,9 +83,9 @@ export function createPdf({ title, footer }) {
       if (!room(90)) y -= 10;
       doc.text(s, { size: 13, bold: true, gap: 3 });
     },
-    /** @param {Column[]} columns @param {string[]} head @param {{cells:(string|Cell)[], total?:boolean}[]} rows */
-    table(columns, head, rows) {
-      const size = 9.5, sub = 8, pad = 3.5;
+    /** @param {Column[]} columns @param {string[]} head @param {{cells:(string|Cell)[], total?:boolean}[]} rows @param {boolean} [compact] kleinere Schrift, engere Zeilen */
+    table(columns, head, rows, compact = false) {
+      const size = compact ? 8.5 : 9.5, sub = 8, pad = compact ? 2.2 : 3.5;
       const sum = columns.reduce((s, c) => s + c.width, 0);
       let left = PAGE.margin;
       const cols = columns.map((c) => { const width = (c.width / sum) * full; const at = { x: left, width: width - 8, right: !!c.right }; left += width; return at; });

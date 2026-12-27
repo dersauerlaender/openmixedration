@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPdf, encodeText, textWidth, wrapText } from '../src/app/pdf-write.js';
 import { pdfText, readPdfItems } from '../src/app/pdf.js';
-import { rationPdf } from '../src/app/ration-pdf.js';
+import { rationPdf, sourceText } from '../src/app/ration-pdf.js';
 import { rationPageActions } from '../src/app/ration-view.js';
-import { rationNutrition, rationOverview } from '../src/core/index.js';
+import { effectiveNutrients, rationNutrition, rationOverview } from '../src/core/index.js';
 import { feeds } from './fixtures.js';
 
 const read = async (/** @type {Uint8Array} */ bytes) => pdfText(await readPdfItems(/** @type {any} */ (bytes.buffer))).replace(/\u00a0/g, ' ');
@@ -20,7 +20,7 @@ test('Umbruch: jede Zeile passt, nichts geht verloren, geschützte Leerzeichen h
   const text = 'Rapsextraktionsschrotmischungsfuttermittelbezeichnung mit 4\u00a0kg am Tag';
   const lines = wrapText(text, 80, 10);
   assert.ok(lines.length > 2 && lines.every((l) => textWidth(l, 10) <= 80));
-  assert.equal(lines.join('').replace(/ /g, ''), text.replace(/ /g, ''));
+  assert.equal(lines.join('').replace(/[ -]/g, ''), text.replace(/ /g, ''));
   assert.ok(lines.some((l) => l.includes('4\u00a0kg')));
 });
 
@@ -49,7 +49,7 @@ const data = (/** @type {any} */ extra = {}) => {
   return { rationName: ration.name, groupName: 'Kühe', animalCount: 60, validFrom: ration.validFrom, statusText: 'gilt heute', changed: false, demo: false, createdOn: '2026-12-27', appVersion: '1.2.3', refusalAllowance: 0.06,
     overview, nameOf: (/** @type {any} */ x) => feeds[x.feedId].name, pastureDmKg: 0,
     nutrition: rationNutrition([{ key: 'g', name: 'Gras', dmKg: 20, nutrients: /** @type {any} */ ({ values }) }], { cow, lactating: true }),
-    info: { cow, lactating: true, groupId: 'g', groupName: 'Kühe', bodyMassKnown: true, recent: { kg: 31.4, days: 7 } }, ...extra };
+    info: { cow, lactating: true, groupId: 'g', groupName: 'Kühe', bodyMassKnown: true, recent: { kg: 31.4, days: 7 } }, feedParts: [], ...extra };
 };
 
 test('Inhalt: Mengen, Milch und Nährstoffe; Kosten nur auf Wunsch', async () => {
@@ -69,6 +69,26 @@ test('Entwurf und Demo stehen im PDF, ohne Nährstoffe gibt es keine Schätzung,
 });
 
 test('Knöpfe: nicht bei „Ballen frei“', () => {
-  assert.match(rationPageActions({}), /data-action="ration-pdf"[\s\S]*data-value="costs"/);
+  assert.match(rationPageActions({}), /data-action="ration-pdf"/);
   assert.doesNotMatch(rationPageActions({ mode: 'bales' }), /ration-pdf/);
+});
+
+test('Inhaltsstoffe je Futtermittel mit Quelle: Bericht, Lücken aus Tabelle oder Zusammensetzung, ohne Werte', async () => {
+  const table = /** @type {any} */ ({ source: 'table', table: 'Testtabelle', entryId: '1', name: 'Gras jung', conservation: 'Silage', values: { ...values, k: 28.4 } });
+  const own = (/** @type {any} */ a) => [{ id: 'e', analysis: { feedId: 'x', date: '2026-08-10', ...a } }];
+  const lab = effectiveNutrients(table, /** @type {any} */ (own({ source: 'lab', values: { cp: 145, me: 10.7, sidP: 83, rmd: 4 } })));
+  const label = effectiveNutrients(undefined, /** @type {any} */ (own({ source: 'label', values: { cp: 215 }, additives: { cu: 104 }, components: [{ percent: 60, name: 'Mais', entry: { id: '2', name: 'Mais', dmFraction: 0.88, values } }, { percent: 40, name: 'Raps', entry: { id: '3', name: 'Raps', dmFraction: 0.88, values } }] })));
+  assert.equal(sourceText(effectiveNutrients(table, undefined)), 'Testtabelle, Eintrag „Gras jung (Silage)“');
+  assert.match(sourceText(lab), /^Laborbericht vom 10\.08\.26\. Ergänzt aus Testtabelle/);
+  assert.match(sourceText(label), /^Lieferschein vom 10\.08\.26\. Zusammensetzung laut Lieferschein: 60 % Mais, 40 % Raps; .*Kupfer 104 mg/);
+  const text = await read(rationPdf(data({ feedParts: [{ key: 'a', name: 'Grassilage', dmKg: 12, nutrients: lab }, { key: 'b', name: 'Ausgleich', dmKg: 3, nutrients: label }, { key: 'c', name: 'Unbekannt', dmKg: 1 }] })));
+  for (const x of [/Inhaltsstoffe der Futtermittel/, /Rohprotein, g\s+145\s+215/, /28,4¹/, /¹ aus der Futterwerttabelle/, /² aus der Zusammensetzung/, /Unbekannt\s+keine Werte hinterlegt\./]) assert.match(text, x);
+  assert.doesNotMatch(text, /NaN|undefined/);
+});
+
+test('Viele Futtermittel: mehrere Tabellen, keines fehlt', async () => {
+  const nutrients = effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'E', values }), undefined);
+  const text = await read(rationPdf(data({ feedParts: Array.from({ length: 7 }, (_, i) => ({ key: `${i}`, name: `Futter${i}`, dmKg: 1, nutrients })) })));
+  for (let i = 0; i < 7; i++) assert.equal(text.match(new RegExp(`Futter${i}`, 'g'))?.length, 2);
+  assert.doesNotMatch(text, /Ohne Zeichen/);
 });

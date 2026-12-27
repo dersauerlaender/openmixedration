@@ -1,6 +1,7 @@
 // Ration als PDF teilen oder herunterladen. Daten sammeln, Aufbau in `ration-pdf.js`.
 
 import { pastureOf, rationNutrition, rationStatus } from '../core/index.js';
+import { choiceDialog } from './dialog.js';
 import { formatDate } from './format.js';
 import { herdData, milkPriceNow, nutritionInfo, rationFigures, rationParts } from './ration-assess.js';
 import { rationPdf } from './ration-pdf.js';
@@ -11,14 +12,20 @@ import { APP_VERSION } from './version.js';
 /** Reihenfolge der Felder egal @param {any} x @returns {string} */
 const stable = (x) => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
-/** Offene Ration als PDF @param {boolean} withCosts mit Futterkosten, IOFC und Milchpreis */
-export async function shareRationPdf(withCosts) {
+/** Offene Ration als PDF. Gibt es Preise, fragt die App vorher, ob Futterkosten, IOFC und Milchpreis mit hineinsollen. */
+export async function shareRationPdf() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'ration') return;
   const { draft } = v;
   const parts = rationParts(draft);
   if (!parts) return update(() => { state.message = 'Für das PDF fehlt noch mindestens ein Futtermittel mit Menge.'; });
   const { group, feeds, overview } = parts;
+  let withCosts = false;
+  if (parts.costs.some((c) => c.eur !== null)) {
+    const without = await choiceDialog(group.lactating ? 'Sollen Futterkosten, IOFC und Milchpreis mit ins PDF?' : 'Sollen die Futterkosten mit ins PDF?', 'Ohne Kosten', 'Mit Kosten');
+    if (without === null) return;
+    withCosts = !without;
+  }
   const herd = herdData(group);
   const today = todayLocal();
   const saved = state.master.ration[draft.id];
@@ -30,7 +37,7 @@ export async function shareRationPdf(withCosts) {
     statusText: { active: 'gilt heute', future: 'gilt noch nicht', past: 'abgelöst', archived: 'archiviert' }[status] ?? '',
     changed: !saved || stable(saved) !== stable(draft), demo: DATA_MODE === 'demo', createdOn: today, appVersion: APP_VERSION, refusalAllowance: draft.refusalAllowance ?? 0,
     overview, nameOf: (x) => (x.feedId ? feeds[x.feedId]?.name : `${state.master.feedCategory[x.categoryId ?? '']?.name ?? 'Kategorie'} (frei)`) ?? '?',
-    pastureDmKg: pastureOf(draft, draft.groupId), nutrition: rationNutrition(parts.parts, { cow: herd.cow, lactating: !!group.lactating }), info: nutritionInfo(parts, herd),
+    pastureDmKg: pastureOf(draft, draft.groupId), nutrition: rationNutrition(parts.parts, { cow: herd.cow, lactating: !!group.lactating }), info: nutritionInfo(parts, herd), feedParts: parts.parts,
     ...(withCosts ? { costs: { eur: figures?.eur ?? null, iofcEur: figures?.iofcEur ?? null, milkCt: price.ctPerKg, provisional: !!price.provisional } } : {}),
   });
   const slug = group.name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

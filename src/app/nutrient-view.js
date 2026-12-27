@@ -31,6 +31,9 @@ const PROTEIN = /** @type {Row[]} */ ([
   ['Verdaulichkeit des UDP', 'siDUdp', '%', 0], ['Verdaulichkeit der aNDFom', 'ndfd', '%', 0],
 ]);
 
+/** Zeilen für die Übersicht je Futtermittel im PDF */
+export const FEED_VALUE_ROWS = Object.freeze([...MAIN, ...OLD, ...MINERALS]);
+
 /** @typedef {ReturnType<typeof import('../core/nutrients.js').effectiveNutrients>} Effective */
 /** @typedef {import('../core/nutrients.js').FeedAnalysis} FeedAnalysis */
 

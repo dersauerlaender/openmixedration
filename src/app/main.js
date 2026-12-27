@@ -633,7 +633,7 @@ function handle(el) {
     case 'ration-mode': return editDraft((d) => ({ ...d, ...(el.dataset.value === 'bales' ? { supplements: rationSupplements(d).filter((s) => s.amount?.value > 0) } : {}), mode: el.dataset.value === 'bales' ? 'bales' : undefined, baleFeeds: /** @type {any} */ (d).baleFeeds ?? [] }));
     case 'ration-add-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: [.../** @type {any} */ (d).baleFeeds ?? [], {}] }));
     case 'ration-remove-bale-feed': return editDraft((d) => ({ ...d, baleFeeds: /** @type {any} */ (d).baleFeeds.filter((/** @type {any} */ _, /** @type {number} */ i) => i !== Number(el.dataset.index)) }));
-    case 'ration-pdf': return shareRationPdf(el.dataset.value === 'costs');
+    case 'ration-pdf': return shareRationPdf();
     case 'copy-ration': return update(() => copyRationDraft());
     case 'archive-ration': return archiveRation(Number(el.dataset.value) === 1);
     case 'ration-add-item': return editDraft((d) => {

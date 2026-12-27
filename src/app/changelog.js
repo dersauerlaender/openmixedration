@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.165.0', date: '2026-12-27', items: [
+    'Rations-PDF: Die Inhaltsstoffe der einzelnen Futtermittel sind jetzt dabei, mit Quelle: Laborbericht, Lieferschein oder Futterwerttabelle. Ergänzte und gerechnete Werte sind gekennzeichnet.',
+    'Nach „Als PDF teilen“ fragt die App, ob die Kosten mit hineinsollen. Der eigene Knopf „PDF mit Kosten teilen“ entfällt.',
+  ] },
   { version: '0.164.0', date: '2026-12-27', items: [
     'Neu: Ration als PDF, zum Beispiel für die Fütterungsberatung. In der Ration unter „Angaben“ auf „Als PDF teilen“ tippen. Darin stehen Mengen je Tier, Nährstoffe mit Richtwerten, geschätzte und gemolkene Milch und die Annahmen dazu.',
     'Kosten, IOFC und Milchpreis stehen nur im PDF, wenn du unter „Weitere Aktionen“ auf „PDF mit Kosten teilen“ tippst.',

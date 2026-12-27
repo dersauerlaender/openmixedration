@@ -245,7 +245,9 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 
 - Inhalt: Gruppe, Tierzahl, „Gültig ab“, Mengen je Tier und Tag in FM und TM ohne Restfutter-Zuschlag, Zufütterung, Weide, Nährstoffe mit Richtwerten, Spurenelemente, geschätzte und zuletzt gemolkene
   Milch, Annahmen. Dieselben Zahlen wie in der Bewertung, also auch mit den Ist-Werten der Zufütterung.
-- Futterkosten, IOFC und Milchpreis nur auf ausdrücklichen Wunsch (eigener Knopf).
+- Inhaltsstoffe je Futtermittel (auch Bestandteile von Kategorien und Mischlagern) auf eigenen Seiten, je kg TM, mit Quelle: Laborbericht oder Lieferschein mit Datum, Eintrag der Futterwerttabelle,
+  Zusammensetzung. Werte, die nicht direkt aus der Quelle stammen, sind gekennzeichnet (aus der Tabelle ergänzt, aus der Zusammensetzung oder nach GfE 2023 gerechnet).
+- Futterkosten, IOFC und Milchpreis nur auf ausdrücklichen Wunsch: Die App fragt vor jedem PDF, hervorgehoben ist „Ohne Kosten“. Ohne einen einzigen Preis entfällt die Frage.
 - Nicht gespeicherte Änderungen und Demo-Daten sind im PDF gekennzeichnet.
 
 **Harte Grenzen der Ration** (Stand 26.12.2026), im Rationsformular und in der Eingabehilfe bei den Nährstoffen, für jede Gruppe:
