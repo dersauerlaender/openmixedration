@@ -771,7 +771,7 @@ Lagerbestände werden nie gespeichert, sondern aus Einlagerungen, Fütterungen, 
 
 **Bestand in TM** (Stand 17.12.2026): Führend ist die TM je Charge. Jede Bewegung wird mit dem TS-Gehalt umgerechnet,
 der zu ihrem Zeitpunkt galt: Einlagerung mit dem TS der Charge, sonst des Futtermittels zum Einlagerungszeitpunkt
-(Bezugs-TS der Charge); Fütterung mit ihrem gespeicherten TS (rückwirkende Messung wie in den Auswertungen); Verwurf,
+(Bezugs-TS der Charge; liegt sie vor dem Anlegen des Futtermittels, gilt dessen erster TS-Gehalt, Stand 27.12.2026); Fütterung mit ihrem gespeicherten TS (rückwirkende Messung wie in den Auswertungen); Verwurf,
 Umlagerung und Inventur mit dem TS zu ihrem Zeitpunkt (Inventur und Umlagerung auch direkt in TM, Ballen-Inventur mit
 dem Bezugs-TS). Eine TS-Messung oder -Schätzung ändert nie die TM im Bestand, sie gilt nur für Entnahmen ab ihrem
 „gültig ab“; den Bestand korrigieren Inventur bzw. Silomessung. FM des Bestands ist Anzeige: TM ÷ aktueller TS.

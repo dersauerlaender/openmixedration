@@ -173,7 +173,8 @@ export function weatherExposedFeeds(stock, master) {
 /**
  * Verlauf der TS-Gehalte je Futtermittel aus den Stammdaten-Änderungen (nicht storniert), für TS zu einem Zeitpunkt.
  * Gibt eine Funktion (feedId, at, fallback) zurück: TS-Gehalt, der zu `at` galt (letzte Änderung bis `at`; vor der
- * ersten Änderung deren alter Wert, sonst `fallback`).
+ * ersten Änderung deren alter Wert, sonst ihr neuer: Beim Anlegen gibt es keinen alten, und der aktuelle Wert würde bei jeder TS-Änderung
+ * zurückdatierte Einlagerungen umrechnen). `fallback` gilt nur ohne jede Änderung.
  * @param {OmrEvent[]} events
  * @returns {(feedId:string, at:string, fallback?:number) => number|undefined}
  */
@@ -195,7 +196,7 @@ export function feedDmTimeline(events) {
     let value;
     for (const x of list) { if (x.at <= at) value = x.to; else break; }
     if (value !== undefined) return value;
-    return list[0].from > 0 ? list[0].from : fallback;
+    return list[0].from > 0 ? list[0].from : list[0].to;
   };
 }
 

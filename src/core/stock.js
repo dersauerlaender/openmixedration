@@ -288,17 +288,16 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   /**
    * Menge ohne Bestand vermerken. Vor der ersten Charge des Futtermittels ist es Altbestand (Futter, das schon vor
    * Beginn der Lagerführung da war): zählt für den Verbrauch, ohne Warnung. Danach fehlt eine Einlagerung.
-   * @param {string} feedId @param {number} fmKg @param {string} at @param {boolean} warn
+   * @param {string} feedId @param {number} fmKg @param {string} at @param {boolean} warn @param {number} [dmFraction] TS der Fütterung
    */
-  const noStock = (feedId, fmKg, at, warn) => {
+  const noStock = (feedId, fmKg, at, warn, dmFraction) => {
     const info = infoOf(feedId);
+    logCost(feedId, null, fmKg, at, dmFraction > 0 ? fmKg * /** @type {number} */ (dmFraction) : undefined);
     if (!storedFeeds.has(feedId)) {
-      logCost(feedId, null, fmKg, at);
       info.preStockFmKg += fmKg;
       info.preStock.push({ at, fmKg });
       return;
     }
-    logCost(feedId, null, fmKg, at);
     info.unbookedFmKg += fmKg;
     info.unbooked.push({ at, fmKg });
     if (warn) warnings.push({ code: blocked(feedId) ? 'blockedBySequence' : 'noStock', feedId, fmKg, at });
@@ -558,7 +557,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
         if (feedId.startsWith('@rest:') || fmKg <= EPS) continue;
         if (skipped(feedId) && !p.feeds?.[feedId]?.components?.length) continue;
         // Ohne Lagerführung: kein Bestand, aber für die Kosten sichtbar („ohne Preis“)
-        if (!tracked(feedId)) { logCost(feedId, null, fmKg, e.occurredAt); continue; }
+        if (!tracked(feedId)) { const ts = feedingDm(e, feedId); logCost(feedId, null, fmKg, e.occurredAt, ts > 0 ? fmKg * ts : undefined); continue; }
         // Mischsilo: nach den mit der Fütterung gespeicherten Anteilen auf die Futtermittel des Silos verteilen,
         // zuerst aus diesem Silo, ein Rest nach FIFO aus anderen Lagerorten
         const mix = p.feeds?.[feedId]?.components;
@@ -567,11 +566,11 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
           for (const c of mix) {
             const kg = fmKg * c.share;
             if (kg <= EPS || skipped(c.feedId)) continue;
-            if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt); continue; }
+            if (!tracked(c.feedId)) { logCost(c.feedId, null, kg, e.occurredAt, c.dmFraction > 0 ? kg * c.dmFraction : undefined); continue; }
             noteFlow(c.feedId, kg, e.occurredAt);
             infoOf(c.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: kg, dmKg: kg * (c.dmFraction ?? 0), until: coverUntil, ...(coverUntil === null ? { running: true } : {}), kind: 'feeding', eventId: e.id, label: p.groupName, parts });
             const rest = take(c.feedId, take(c.feedId, kg, 'fedFmKg', e.occurredAt, storageId, c.dmFraction, excluded), 'fedFmKg', e.occurredAt, undefined, c.dmFraction, excluded);
-            if (rest) noStock(c.feedId, rest, e.occurredAt, true);
+            if (rest) noStock(c.feedId, rest, e.occurredAt, true, c.dmFraction);
           }
           continue;
         }
@@ -584,7 +583,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
         const chosen = batches[p.batches?.[feedId] ?? (levelState[feedId]?.last ? levelState[feedId].openBatchId : undefined)];
         if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) open -= deduct(chosen, open, 'fedFmKg', e.occurredAt, dmf);
         const rest = open > EPS ? take(feedId, open, 'fedFmKg', e.occurredAt, undefined, dmf, excluded) : 0;
-        if (rest) noStock(feedId, rest, e.occurredAt, true);
+        if (rest) noStock(feedId, rest, e.occurredAt, true, dmf);
       }
     } else if (e.type === 'supplement.use') {
       if (!tracked(p.feedId) || !(p.fmKg > EPS)) continue;
@@ -594,7 +593,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       const sdm = p.dmKg > 0 ? p.dmKg / p.fmKg : undefined;
       const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId, sdm) : p.fmKg;
       const rest = first > EPS ? take(p.feedId, first, 'fedFmKg', e.occurredAt, undefined, sdm) : 0;
-      if (rest) noStock(p.feedId, rest, e.occurredAt, false);
+      if (rest) noStock(p.feedId, rest, e.occurredAt, false, sdm);
     } else if (e.type === 'level.point') {
       standAt(p.feedId, e.occurredAt, p.fmKg, p);
     } else if (e.type === 'discard.recorded') {

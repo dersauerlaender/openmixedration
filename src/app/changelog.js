@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.172.3', date: '2026-12-27', items: [
+    'Lager: Wurde eine Charge auf einen Tag vor dem Anlegen des Futtermittels eingelagert, hat jede spätere TS-Änderung ihren Bestand in TM mit verändert. Jetzt bleibt er gleich. Der angezeigte Bestand solcher Chargen kann sich dadurch einmalig ändern.',
+    'Futteraufnahme und Milchschätzung: Auch bei Futter ohne Lagerbestand zählt der TS-Gehalt vom Tag der Fütterung, nicht der heutige.',
+  ] },
   { version: '0.172.2', date: '2026-12-27', items: [
     'Sicherung einlesen: Eine beschädigte Datei wird jetzt vor dem Speichern erkannt. Es wird entweder alles übernommen oder nichts.',
   ] },

@@ -614,3 +614,21 @@ test('Charge ohne TS: Preis wird nicht zwischen FM und TM umgerechnet, Kosten nu
   assert.equal(open.totalEur, 0);
   assert.ok(open.unpriced.alt);
 });
+
+test('Einlagerung vor das Anlegen des Futtermittels zurückdatiert: Spätere TS-Änderungen ändern die TM im Lager nicht', () => {
+  const dm = (/** @type {number} */ d, /** @type {number|undefined} */ from, /** @type {number} */ to) => ev(EVENT_TYPES.masterDataChanged, day(d), { entity: 'feed', entityId: 'gras', changes: [{ field: 'dmFraction', ...(from ? { from } : {}), to }] });
+  const events = [stored('alt', 1, 'gras', 'fs1', 100000), dm(5, undefined, 0.3)];
+  const at = (/** @type {any[]} */ list, /** @type {number} */ now) => computeStock(list, { feeds: { gras: { ...feeds.gras, dmFraction: now } }, storages, asOf: day(20) }).batches.alt;
+  close(at(events, 0.3).remainingDmKg, 30000);
+  const later = at([...events, dm(10, 0.3, 0.27)], 0.27);
+  close(later.remainingDmKg, 30000);
+  close(later.refDmFraction, 0.3);
+});
+
+test('Gefüttert ohne Bestand oder ohne Lagerführung: Die TM der Fütterung steht auch in den Buchungen', () => {
+  const feed = (/** @type {string} */ feedId) => { const e = feeding(3, { [feedId]: 100 }); e.payload.steps[0].readings[0].dmKg = 35; return e; };
+  const log = (/** @type {any[]} */ events) => computeStock(events, { feeds, storages, asOf: day(5) }).costLog.map((c) => [c.batchId, c.fmKg, Math.round(Number(c.dmKg) * 1e6) / 1e6]);
+  assert.deepEqual(log([feed('gras')]), [[null, 100, 35]], 'Altbestand');
+  assert.deepEqual(log([stored('b', 1, 'gras', 'fs1', 40, { dmFraction: 0.35 }), feed('gras')]), [['b', 40, 14], [null, 60, 21]], 'mehr gefüttert als da war');
+  assert.deepEqual(log([feed('min')]), [[null, 100, 35]], 'ohne Lagerführung');
+});
