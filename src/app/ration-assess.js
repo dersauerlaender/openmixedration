@@ -15,12 +15,15 @@ import { renderNutritionRows, renderRationNutrition } from './ration-nutrition.j
 import { renderSilageRisk } from './silage-risk-view.js';
 import { currentStock, derived, masterForRations, rationOfGroup, state, stockNow, todayLocal } from './runtime.js';
 
+/** Preise zum Planen, € je t TM */
+export const feedPrices = () => { const feeds = masterForRations().feed; return derived('planningPrices', stockNow().asOf, () => planningPrices(currentStock(), feeds)); };
+
 /** Futter der Hauptgruppe je Tier und Tag, mit gemessener Zufütterung @param {any} draft */
 export function rationParts(draft) {
   const group = /** @type {any} */ (state.master.feedGroup[draft?.groupId]);
   if (!group || isBaleRation(draft)) return null;
   const feeds = masterForRations().feed;
-  const plan = rationOverview(draft, feeds, derived('planningPrices', stockNow().asOf, () => planningPrices(currentStock(), feeds)));
+  const plan = rationOverview(draft, feeds, feedPrices());
   if (!plan) return null;
   const today = todayLocal();
   const active = rationOfGroup(group.id);
@@ -122,7 +125,7 @@ export function rationNutritionHtml(draft, rows = false) {
     return `${s ? s.alerts : renderRationNutrition(values, info)}${s ? s.guide : ''}${s ? s.milk : ''}
       ${lactating && values?.milk ? resultRow('Vorschlag für die Mengen', 'günstiger, mehr Milch, gesünder', renderPlanEntry(), 'rating-plan') : ''}
       ${lactating && values?.milk ? resultRow('Mischfutter empfehlen', 'Rezept passend zum Rest der Ration', renderMixEntry(), 'rating-mix') : ''}
-      ${lactating && values?.milk ? resultRow('Neue Futtermittel', 'was sie höchstens kosten dürfen', renderNewFeedEntry(), 'rating-new') : ''}
+      ${lactating && values?.milk ? resultRow('Futter ersetzen oder prüfen', 'passende Menge und Höchstpreis', renderNewFeedEntry(), 'rating-new') : ''}
       ${resultRow('Vergleich', compare.result ?? '', compare.html, 'rating-compare')}
       ${risk ? resultRow('Wenn die Silage schlechter ist', `noch ${one(Math.min(...worse))} bis ${one(Math.max(...worse))}\u00a0kg Milch`, renderSilageRisk(risk, milkFactor), 'silage-risk') : ''}
       ${s ? s.limits : ''}

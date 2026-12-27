@@ -1,19 +1,26 @@
-// Neue Futtermittel aus der Futterwerttabelle vergleichen und in das offene Rationsformular einsetzen. Preise bleiben auf diesem Gerät gemerkt.
+// Futter am Trog ersetzen und einzelne Futtermittel prüfen: eigene Futtermittel und die Futterwerttabelle. Übernommen wird in das offene Rationsformular. Preise bleiben auf diesem Gerät gemerkt.
 
-import { applyNewFeed, compareRations, entryNutrients, FOOD_LIMITS, nutrientsFromEntry, partsWithNewFeed, pastureOf, rankNewFeeds, rationResult, syncSequence, tradeFeeds, validateFeed } from '../core/index.js';
+import { applyTroughAmounts, bestCombination, checkFeed, compareRations, FOOD_LIMITS, nutrientsFromEntry, pastureOf, rankNewFeeds, rationResult, roughFeeds, searchFeedTable, syncSequence, tableCandidate, tradeFeeds, validateFeed } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { replaceable, WISH_KEY } from './mix-actions.js';
-import { feedTable, feedTableReady, nutrientsOf } from './nutrient-actions.js';
+import { currentNutrientsOf, feedTable, feedTableReady, nutrientsOf } from './nutrient-actions.js';
 import { entryTitle } from './nutrient-view.js';
 import { positionsOf } from './plan-actions.js';
-import { herdData, milkPriceNow, rationParts, resultOf } from './ration-assess.js';
+import { feedPrices, herdData, milkPriceNow, rangesOf, rationParts, resultOf, stockCapsOf } from './ration-assess.js';
 import { goBackTimes, openView, openViews, reloadEvents, state, todayLocal, update } from './runtime.js';
 import * as store from './store.js';
 
+/** @typedef {import('../core/newfeeds.js').Candidate} Candidate */
 const PRICES_KEY = 'newFeedPrices';
+/** Kennzeichen der Futter aus der Tabelle, sonst ist es ein eigenes Futtermittel */
+const NEW = '@new:';
+/** Kennung der Seite für mehrere Futter zusammen */
+const COMBINATION = '@combination';
 const rationForm = () => /** @type {any} */ (openViews().findLast((v) => v.kind === 'ration'));
 const listView = () => /** @type {any} */ (openViews().findLast((v) => v.kind === 'new-feeds'));
+const optional = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
+const entryOf = (/** @type {string} */ id) => (id.startsWith(NEW) ? feedTable()?.entries.find((e) => e.id === id.slice(NEW.length)) : undefined);
 
 export async function openNewFeeds() {
   const form = /** @type {any} */ (state.view);
@@ -22,119 +29,266 @@ export async function openNewFeeds() {
   if (state.view !== form) return;
   // Preise aus der Mischfutter-Empfehlung gelten auch hier
   const prices = { ...Object.fromEntries((wish?.format === 1 ? wish.rows : []).filter((/** @type {any} */ r) => Number.isFinite(r.priceDt)).map((/** @type {any} */ r) => [r.entry.id, { priceDt: r.priceDt, date: r.priceDate }])), ...(own?.format === 1 ? own.prices : {}) };
-  const first = replaceable(form.draft)[0] ?? replaceable(form.draft, true)[0];
-  update(() => openView({ kind: 'new-feeds', replaces: first?.id ?? '', dmKg: 1, prices }));
+  // Reicht ein Futter nicht bis zum Vorratsziel, geht es wahrscheinlich darum
+  const options = replaceable(form.draft, true);
+  const short = shortages(form.draft).find((s) => options.some((o) => o.id === s.feedId));
+  const first = short?.feedId ?? (replaceable(form.draft)[0] ?? options[0])?.id ?? '';
+  update(() => openView({ kind: 'new-feeds', mode: 'replace', replaces: first, dmKg: 1, prices, q: '', draft: { percent: short?.percent } }));
 }
 
-/** @param {{replaces?:string, dmKg?:number}} change */
-export const setNewFeeds = (change) => update(() => { if (state.view?.kind === 'new-feeds') Object.assign(state.view, change); });
+/** Futter, die für ihr Vorratsziel weniger werden müssen, größte Kürzung zuerst @param {any} draft @returns {{feedId:string, percent:number}[]} */
+function shortages(draft) {
+  const r = rationParts(draft);
+  return (r ? stockCapsOf(r) : []).filter((c) => c.maxShare < 0.995).flatMap((c) => c.feedIds.map((feedId) => ({ feedId, percent: Math.ceil((1 - c.maxShare) * 100 - 1e-9) }))).sort((a, b) => b.percent - a.percent);
+}
 
-/** Grundlage für Liste und Einzelseite @param {any} v */
+/** @param {{replaces?:string, dmKg?:number, percent?:number, mode?:string}} change */
+export const setNewFeeds = ({ percent, ...change }) => update(() => {
+  const v = /** @type {any} */ (state.view);
+  if (v?.kind !== 'new-feeds') return;
+  Object.assign(v, change);
+  if (percent !== undefined || change.dmKg !== undefined) v.draft.percent = percent;
+});
+
+/** Grundlage für alle Seiten @param {any} v Liste */
 function base(v) {
   const draft = rationForm()?.draft;
   const r = rationParts(draft);
   if (!r) return null;
   const { cow, milkFactor } = herdData(r.group);
-  const dmKg = pastureOf(draft, draft.groupId);
-  const pasture = dmKg > 0 ? { key: '@pasture', name: 'Weide', dmKg, nutrients: nutrientsOf('@pasture') } : undefined;
+  const pastureDmKg = pastureOf(draft, draft.groupId);
+  const pasture = pastureDmKg > 0 ? { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } : undefined;
   const positions = positionsOf(draft, r);
-  const input = { positions, replaces: v.replaces, dmKg: v.dmKg, cow, milkCt: milkPriceNow().ctPerKg, daily: FOOD_LIMITS, feeds: r.feeds, ...(pasture ? { pasture } : {}) };
-  return { draft, r, cow, milkFactor, pasture, positions, input };
+  const old = positions.find((p) => p.place === 'mix' && p.id === v.replaces);
+  const percent = optional(v.draft.percent);
+  const dmKg = percent > 0 && old ? (old.dmKg * Math.min(100, Number(percent))) / 100 : v.dmKg;
+  const input = { positions, cow, milkCt: milkPriceNow().ctPerKg, daily: FOOD_LIMITS, limits: r.group.feedLimits, feeds: r.feeds, ...(pasture ? { pasture } : {}) };
+  return { draft, r, cow, milkFactor, pasture, positions, old, dmKg, input };
+}
+
+/** Eigene Futtermittel mit Nährstoffen; Mineralfutter, Lager mit mehreren Futtermitteln und Archiviertes nicht @param {NonNullable<ReturnType<typeof base>>} b @returns {Candidate[]} */
+function ownFeeds(b) {
+  const prices = feedPrices();
+  return Object.values(/** @type {Record<string, any>} */ (state.master.feed)).filter((f) => !f.archived && f.feedType !== 'mineral' && f.dmFraction > 0 && b.r.feeds[f.id] && !b.r.feeds[f.id].components?.length)
+    .map((f) => ({ id: f.id, name: f.name, dmFraction: f.dmFraction, nutrients: currentNutrientsOf(f.id), eurPerKg: Number.isFinite(prices[f.id]) ? prices[f.id] / 1000 : null }))
+    .filter((c) => c.nutrients?.values.me !== undefined && c.nutrients.values.sidP !== undefined);
+}
+
+/** Futter der Tabelle mit den gemerkten Preisen @param {any} v @returns {Candidate[]} */
+function tableFeeds(v) {
+  const entries = feedTable()?.entries ?? [];
+  return [...tradeFeeds(entries), ...roughFeeds(entries)].map((e) => tableCandidate(e, v.prices[e.id] ? v.prices[e.id].priceDt / 100 : null));
+}
+
+/** @param {any} v @param {NonNullable<ReturnType<typeof base>>} b @param {string} id @returns {Candidate|undefined} */
+const candidateOf = (v, b, id) => (id.startsWith(NEW) ? tableFeeds(v) : ownFeeds(b)).find((c) => c.id === id);
+
+/** Titel und Preis für die Anzeige @param {any} v @param {Candidate} c */
+function labelOf(v, c) {
+  const e = entryOf(c.id);
+  return { id: c.id, title: e ? entryTitle(e) : c.name, own: !e, rough: (c.nutrients?.values.passageRate ?? 3.5) < 2.75, priceDt: e ? v.prices[e.id]?.priceDt : c.eurPerKg === null ? undefined : c.eurPerKg * c.dmFraction * 100 };
+}
+
+/** Beste Kombination, wenn sie mehr bringt als das beste einzelne Futter mit Preis @param {NonNullable<ReturnType<typeof base>>} b @param {any} v @param {Candidate[]} candidates @param {number} dmKg @param {import('../core/newfeeds.js').NewFeedResult[]} feeds */
+function combinationOf(b, v, candidates, dmKg, feeds) {
+  if (b.input.milkCt === null) return null;
+  const priced = candidates.filter((c) => c.eurPerKg !== null);
+  const found = bestCombination({ ...b.input, replaces: v.replaces, dmKg, candidates: priced });
+  if (!found) return null;
+  const single = Math.max(...feeds.flatMap((f) => { const c = priced.find((x) => x.id === f.id); return c && !f.worse.length && !f.over ? [(f.milkKg * Number(b.input.milkCt)) / 100 - dmKg * Number(c.eurPerKg)] : []; }));
+  // Kein einzelnes passt: Die Kombination ist auf jeden Fall wertvoll
+  const more = Number.isFinite(single) ? found.netEur - single : null;
+  return more !== null && more < 0.01 ? null : { components: found.components, milkKg: found.milkKg, moreEur: more };
 }
 
 /** Angaben für die Liste @param {any} v */
 export function newFeedsInfo(v) {
   const table = feedTable();
   const b = base(v);
-  const info = { table: table === undefined ? undefined : !!table, options: replaceable(rationForm()?.draft, true), replaces: v.replaces, dmKg: v.dmKg, milkFactor: b?.milkFactor ?? 1, missing: null };
-  if (!b || !table) return { ...info, result: /** @type {const} */ ({ status: 'none' }) };
-  // Was schon in der Ration ist, ist nicht neu
-  const used = new Set(b.positions.flatMap((p) => p.parts.map((q) => q.nutrients?.table?.entryId)));
-  const entries = tradeFeeds(table.entries).filter((e) => !used.has(e.id));
-  const ranked = rankNewFeeds({ ...b.input, entries });
-  const byId = new Map(entries.map((e) => [e.id, e]));
-  const missing = /** @type {'price'|'milk'|null} */ (b.input.milkCt === null ? 'milk' : b.positions.find((p) => p.place === 'mix' && p.id === v.replaces)?.eurPerKg === null ? 'price' : null);
-  return { ...info, missing, result: ranked.status === 'ok' ? { ...ranked, feeds: ranked.feeds.map((f) => ({ ...f, title: entryTitle(/** @type {any} */ (byId.get(f.id))), price: v.prices[f.id] })) } : ranked };
+  const need = shortages(rationForm()?.draft).find((s) => s.feedId === v.replaces);
+  const info = { mode: v.mode, q: v.q, percent: optional(v.draft.percent), need: need?.percent ?? null, table: table === undefined ? undefined : !!table, options: replaceable(rationForm()?.draft, true), replaces: v.replaces, dmKg: v.dmKg, milkFactor: b?.milkFactor ?? 1, missing: null, reference: null, combination: null };
+  if (!b || table === undefined || v.mode === 'check') return { ...info, result: /** @type {const} */ ({ status: 'none' }) };
+  const own = ownFeeds(b);
+  // Steht das Futter schon in den Stammdaten, zählen dessen Werte
+  const used = new Set(own.map((c) => c.nutrients?.table?.entryId));
+  const candidates = [...own, ...tableFeeds(v).filter((c) => !used.has(c.id.slice(NEW.length)))];
+  const ranked = rankNewFeeds({ ...b.input, replaces: v.replaces, dmKg: b.dmKg, candidates });
+  const missing = /** @type {'price'|'milk'|null} */ (b.input.milkCt === null ? 'milk' : b.old?.eurPerKg === null ? 'price' : null);
+  if (ranked.status !== 'ok') return { ...info, missing, result: ranked };
+  const byId = new Map(candidates.map((c) => [c.id, labelOf(v, c)]));
+  return { ...info, missing, reference: ranked.reference?.name ?? null, combination: combinationOf(b, v, candidates, ranked.dmKg, ranked.feeds), result: { ...ranked, feeds: ranked.feeds.map((f) => ({ ...f, ...(/** @type {ReturnType<typeof labelOf>} */ (byId.get(f.id))) })) } };
 }
 
-/** Vergleich der Ration mit dem neuen Futter @param {any} list @param {any} entry @param {number|undefined} priceDt */
-function detail(list, entry, priceDt) {
-  const b = base(list);
-  const ranked = b && rankNewFeeds({ ...b.input, entries: [entry] });
-  if (!b || ranked?.status !== 'ok' || !ranked.feeds.length) return null;
-  const [f] = ranked.feeds;
+/** Futter zur Auswahl beim Prüfen @param {any} v */
+export function checkOptions(v) {
+  const b = base(v);
+  if (!b) return { own: [], table: [] };
+  const q = v.q.trim().toLowerCase();
+  const table = tableFeeds(v);
+  const found = q ? new Set(searchFeedTable(feedTable()?.entries ?? [], v.q).map((e) => NEW + e.id)) : null;
+  return { own: ownFeeds(b).filter((c) => c.name.toLowerCase().includes(q)).map((c) => labelOf(v, c)).sort((x, y) => x.title.localeCompare(y.title, 'de')), table: table.filter((c) => !found || found.has(c.id)).map((c) => labelOf(v, c)) };
+}
+
+/**
+ * Ration mit neuen Mengen am Trog gegen die jetzige @param {NonNullable<ReturnType<typeof base>>} b @param {Record<string, number>} next kg TM je Tier @param {Candidate[]} added Futter, die noch nicht am Trog sind
+ */
+function comparison(b, next, added) {
   const { r, cow, pasture, positions } = b;
-  const dmFraction = Number(entry.dmFraction);
-  const key = `@new:${entry.id}`;
-  const old = /** @type {any} */ (positions.find((p) => p.place === 'mix' && p.id === list.replaces));
-  const left = 1 - ranked.dmKg / old.dmKg;
-  const rows = r.overview.rows;
-  const costs = r.costs.flatMap((c, i) => (i < rows.length && rows[i].feedId === list.replaces ? (left > 1e-6 ? [{ ...c, dmKg: c.dmKg * left, eur: c.eur === null ? null : c.eur * left }] : []) : [c]));
-  const parts = [...partsWithNewFeed(positions, list.replaces, ranked.dmKg, { key, name: entry.name, dmKg: ranked.dmKg, nutrients: entryNutrients(entry) }), ...(pasture ? [pasture] : [])];
+  const share = Object.fromEntries(positions.filter((p) => p.place === 'mix' && next[p.id] !== undefined).map((p) => [p.id, next[p.id] / p.dmKg]));
+  const fresh = added.filter((c) => share[c.id] === undefined && next[c.id] > 1e-6);
+  const mixRows = r.overview.rows;
+  const parts = [...positions.flatMap((p) => { const f = p.place === 'mix' ? share[p.id] ?? 1 : 1; return f > 1e-6 ? p.parts.map((q) => ({ ...q, dmKg: q.dmKg * f })) : []; }), ...fresh.map((c) => ({ key: c.id, name: c.name, dmKg: next[c.id], nutrients: c.nutrients })), ...(pasture ? [pasture] : [])];
+  const costs = [...r.costs.flatMap((c, i) => { const f = i < mixRows.length ? share[mixRows[i].feedId ?? ''] ?? 1 : 1; return f > 1e-6 ? [{ ...c, dmKg: c.dmKg * f, eur: c.eur === null ? null : c.eur * f }] : []; }), ...fresh.map((c) => ({ key: c.id, name: c.name, dmKg: next[c.id], eur: c.eurPerKg === null ? null : c.eurPerKg * next[c.id] }))];
   const price = milkPriceNow();
-  const now = rationResult({ parts, costs: [...costs, { key, name: entry.name, dmKg: ranked.dmKg, eur: priceDt === undefined ? null : (priceDt / 100 / dmFraction) * ranked.dmKg }], cow, lactating: true, milkCt: price.ctPerKg });
+  const now = rationResult({ parts, costs, cow, lactating: true, milkCt: price.ctPerKg });
   const before = resultOf(r, cow);
   if (!now || !before) return null;
-  return { title: entryTitle(entry), dmKg: ranked.dmKg, dmFraction, oldDmKg: old.dmKg, replacedName: r.feeds[list.replaces]?.name ?? '?', maxEurPerKg: f.maxEurPerKg, over: f.over, compare: { now, before, diff: compareRations(now, before) },
-    milkCt: price.ctPerKg, provisional: price.provisional, milkFactor: b.milkFactor };
+  // Reichweite des Futters auf dem Betrieb; ein neues hat noch keinen Bestand
+  const known = Object.fromEntries(Object.entries(next).filter(([id]) => r.feeds[id]));
+  const ranges = rangesOf(rationParts(applyTroughAmounts(b.draft, troughNow(b), known, r.feeds, uuidv7)), r);
+  return { compare: { now, before, diff: compareRations(now, before) }, ranges, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor: b.milkFactor };
 }
-const optional = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined);
-const entryOf = (/** @type {string} */ id) => feedTable()?.entries.find((e) => e.id === id);
+/** Heute am Trog, kg TM je Tier @param {NonNullable<ReturnType<typeof base>>} b */
+const troughNow = (b) => Object.fromEntries(b.positions.filter((p) => p.place === 'mix' && !p.fixed).map((p) => [p.id, p.dmKg]));
 
-/** @param {string} id Tabelleneintrag */
+/** Name für ein neues Futtermittel, der noch frei ist @param {string} wanted */
+function freeName(wanted) {
+  const used = new Set(Object.values(state.master.feed).map((f) => f.name.trim().toLowerCase()));
+  let name = wanted;
+  for (let i = 2; used.has(name.toLowerCase()); i += 1) name = `${wanted} ${i}`;
+  return name;
+}
+
+/** Seite für den Tausch: ein Futter oder die beste Kombination @param {any} list @param {string} id */
+function detail(list, id) {
+  const b = base(list);
+  if (!b?.old) return null;
+  const amount = Math.min(b.dmKg, b.old.dmKg);
+  const all = [...ownFeeds(b), ...tableFeeds(list)];
+  const found = id === COMBINATION ? newFeedsInfo(list).combination?.components : [{ id, dmKg: amount }];
+  const items = (found ?? []).flatMap((x) => { const c = all.find((y) => y.id === x.id); return c ? [{ c, dmKg: x.dmKg }] : []; });
+  if (!items.length) return null;
+  const now = troughNow(b);
+  const next = { [b.old.id]: Math.max(0, b.old.dmKg - amount), ...Object.fromEntries(items.map(({ c, dmKg }) => [c.id, (now[c.id] ?? 0) + dmKg])) };
+  const view = comparison(b, next, items.map((x) => x.c));
+  if (!view) return null;
+  const single = items.length === 1 && id !== COMBINATION ? items[0].c : undefined;
+  // Vergleich wie in der Liste, mit denselben Futtern
+  const ranked = single && rankNewFeeds({ ...b.input, replaces: list.replaces, dmKg: amount, candidates: all });
+  const f = ranked?.status === 'ok' ? ranked.feeds.find((x) => x.id === id) : undefined;
+  return { ...view, next, dmKg: amount, title: single ? labelOf(list, single).title : 'Beste Kombination', own: !!single && !single.id.startsWith(NEW), single: !!single, replacedName: b.old.name, reference: ranked?.status === 'ok' ? ranked.reference?.name ?? null : null,
+    items: items.map(({ c, dmKg }) => ({ id: c.id, name: labelOf(list, c).title, dmKg, fmKg: dmKg / c.dmFraction })), maxEurPerKg: f?.maxEurPerKg ?? null, over: f?.over };
+}
+
+/** @param {string} id Futter, @new: + Tabelleneintrag oder @combination */
 export function openNewFeed(id) {
   const list = /** @type {any} */ (state.view);
+  if (list?.kind !== 'new-feeds') return;
+  const view = detail(list, id);
   const entry = entryOf(id);
-  if (list?.kind !== 'new-feeds' || !entry) return;
-  const known = list.prices[id];
-  const view = detail(list, entry, known?.priceDt);
-  if (!view) return;
-  const used = new Set(Object.values(state.master.feed).map((f) => f.name.trim().toLowerCase()));
-  let name = entry.name;
-  for (let i = 2; used.has(name.toLowerCase()); i += 1) name = `${entry.name} ${i}`;
-  update(() => openView({ kind: 'new-feed', id, draft: { name, priceDt: known?.priceDt }, view: { ...view, priceDate: known?.date }, problems: [] }));
+  const known = entry && list.prices[entry.id];
+  if (view) update(() => openView({ kind: 'new-feed', id, draft: { name: entry ? freeName(entry.name) : '', priceDt: known?.priceDt }, view: { ...view, priceDate: known?.date }, problems: [] }));
 }
 
-/** Preis geändert: merken und Kosten neu rechnen */
+/** Futter prüfen @param {any} list @param {string} id @param {number} step */
+function check(list, id, step) {
+  const b = base(list);
+  const candidate = b && candidateOf(list, b, id);
+  if (!b || !candidate) return null;
+  // Futter, das sonst nicht bis zum Vorratsziel reicht, wird nicht mehr
+  const most = Object.fromEntries((b.r.plan.open ? [] : stockCapsOf(b.r)).flatMap((c) => c.feedIds.map((f) => [f, Math.max(1, c.maxShare)])));
+  return { b, candidate, result: checkFeed({ ...b.input, candidate, step, most }) };
+}
+
+/** Seite nach Futter, Spielraum, Preis und gewählter Menge aufbauen @param {any} list @param {any} v */
+function checkView(list, v) {
+  const x = check(list, v.id, v.step);
+  if (!x) return null;
+  const { b, candidate, result } = x;
+  const label = labelOf(list, candidate);
+  const common = { title: label.title, own: label.own, dmFraction: candidate.dmFraction, priceDt: label.priceDt, animals: b.r.group.animalCount, milkFactor: b.milkFactor, milkCt: b.input.milkCt, result, selected: -1, shown: null, next: null };
+  if (result.status !== 'ok') return common;
+  const selected = v.row !== undefined && v.row < result.rows.length ? v.row : result.best;
+  if (selected < 0) return common;
+  const row = result.rows[selected];
+  const next = { ...row.amounts, [candidate.id]: (troughNow(b)[candidate.id] ?? 0) + row.dmKg };
+  return { ...common, selected, next, shown: comparison(b, next, [candidate]) };
+}
+
+/** @param {string} id */
+export function openFeedCheck(id) {
+  const list = listView();
+  if (!list) return;
+  const entry = entryOf(id);
+  const known = entry && list.prices[entry.id];
+  const v = { kind: /** @type {const} */ ('feed-check'), id, step: 0.2, draft: { name: entry ? freeName(entry.name) : '', priceDt: known?.priceDt }, problems: [] };
+  const view = checkView(list, v);
+  if (view) update(() => openView({ ...v, view: { ...view, priceDate: known?.date } }));
+}
+
+/** @param {{step?:number, row?:number}} change */
+export const setFeedCheck = (change) => update(() => {
+  const v = /** @type {any} */ (state.view), list = listView();
+  if (v?.kind !== 'feed-check' || !list) return;
+  Object.assign(v, { row: undefined }, change);
+  const view = checkView(list, v);
+  if (view) v.view = { ...view, priceDate: v.view.priceDate };
+});
+
+/** Preis geändert: merken und neu rechnen */
 export function refreshNewFeed() {
   const v = /** @type {any} */ (state.view);
   const list = listView();
-  const entry = v?.kind === 'new-feed' ? entryOf(v.id) : undefined;
+  const entry = v && ['new-feed', 'feed-check'].includes(v.kind) ? entryOf(v.id) : undefined;
   if (!entry || !list) return;
   const priceDt = optional(v.draft.priceDt);
-  const date = priceDt === undefined ? undefined : priceDt === list.prices[v.id]?.priceDt ? list.prices[v.id].date : todayLocal();
-  if (priceDt === undefined) delete list.prices[v.id]; else list.prices[v.id] = { priceDt, date };
+  const same = priceDt === list.prices[entry.id]?.priceDt;
+  const date = priceDt === undefined ? undefined : same ? list.prices[entry.id].date : todayLocal();
+  if (priceDt === undefined) delete list.prices[entry.id]; else list.prices[entry.id] = { priceDt, date };
   store.set(PRICES_KEY, { format: 1, prices: { ...list.prices } }).catch(() => { /* nur Bequemlichkeit */ });
-  const view = detail(list, entry, priceDt);
+  // Mit Preis kann eine andere Menge die beste sein
+  if (v.kind === 'feed-check' && !same) v.row = undefined;
+  const view = v.kind === 'new-feed' ? detail(list, v.id) : checkView(list, v);
   if (view) v.view = { ...view, priceDate: date };
 }
 
 let saving = false;
 
-/** Futtermittel anlegen und in den Entwurf der Ration setzen */
+/** Neue Futtermittel anlegen und die Mengen in den Entwurf der Ration setzen */
 export async function applyNew() {
   const v = /** @type {any} */ (state.view);
-  const form = rationForm();
-  const list = listView();
-  const entry = v?.kind === 'new-feed' ? entryOf(v.id) : undefined;
-  if (!entry || !form || !list || saving) return;
+  const form = rationForm(), list = listView();
+  if (!form || !list || saving || !['new-feed', 'feed-check'].includes(v?.kind)) return;
   refreshNewFeed();
-  const dmFraction = Number(entry.dmFraction);
-  const priceDt = optional(v.draft.priceDt);
-  // Futterart für Kategorie und Weide; am Futtermittel änderbar
-  const feedType = /schnitzel|rübe|möhre|kartoffel/i.test(entry.name) && !/protein/i.test(entry.name) ? 'maize' : (entry.values.cp ?? 0) >= 180 ? 'protein' : 'energy';
-  const feed = /** @type {any} */ ({ id: uuidv7(), name: String(v.draft.name ?? '').trim(), dmFraction, stockTracked: true, feedType,
-    nutrients: nutrientsFromEntry(entry), ...(priceDt === undefined ? {} : { planPricePerTDm: Math.round((priceDt * 1000) / dmFraction) / 100 }) });
-  const problems = validateFeed(feed, state.master.feed);
-  if (problems.length) return update(() => { v.problems = problems; });
+  const b = base(list);
+  if (!b || !v.view.next) return;
+  /** @type {Record<string, number>} */
+  const next = {};
+  const created = [];
+  for (const [id, dmKg] of Object.entries(/** @type {Record<string, number>} */ (v.view.next))) {
+    const entry = entryOf(id);
+    if (!entry) { next[id] = dmKg; continue; }
+    const dmFraction = Number(entry.dmFraction);
+    const priceDt = list.prices[entry.id]?.priceDt;
+    const rough = Number(entry.values.passageRate) < 2.75;
+    // Futterart für Kategorie und Weide; am Futtermittel änderbar
+    const feedType = rough ? (/mais/i.test(entry.name) ? 'maize' : undefined) : /schnitzel|rübe|möhre|kartoffel/i.test(entry.name) && !/protein/i.test(entry.name) ? 'maize' : (entry.values.cp ?? 0) >= 180 ? 'protein' : 'energy';
+    const feed = /** @type {any} */ ({ id: uuidv7(), name: v.id === id ? String(v.draft.name ?? '').trim() : freeName(entry.name), dmFraction, stockTracked: true, ...(feedType ? { feedType } : {}),
+      nutrients: nutrientsFromEntry(entry), ...(priceDt === undefined ? {} : { planPricePerTDm: Math.round((priceDt * 1000) / dmFraction) / 100 }) });
+    const problems = validateFeed(feed, state.master.feed);
+    if (problems.length) return update(() => { v.problems = problems; });
+    created.push(feed);
+    next[feed.id] = dmKg;
+  }
   saving = true;
   try {
-    const next = syncSequence(applyNewFeed(form.draft, list.replaces, v.view.dmKg, v.view.oldDmKg, feed, uuidv7()), uuidv7);
-    await saveMasterData('feed', undefined, feed);
-    await reloadEvents();
-    form.draft = next;
+    const draft = syncSequence(applyTroughAmounts(form.draft, troughNow(b), next, { ...b.r.feeds, ...Object.fromEntries(created.map((f) => [f.id, f])) }, uuidv7, v.kind === 'new-feed' ? list.replaces : undefined), uuidv7);
+    for (const feed of created) await saveMasterData('feed', undefined, feed);
+    if (created.length) await reloadEvents();
+    form.draft = draft;
     form.tab = 'feed';
-    state.message = `„${feed.name}“ ist angelegt und in der Ration eingesetzt. Die Ration ist noch nicht gespeichert: Prüfe Mengen und Beladereihenfolge und tippe auf „Speichern“.`;
+    const names = created.map((f) => `„${f.name}“`).join(' und ');
+    state.message = `${names ? `${names} ${created.length > 1 ? 'sind' : 'ist'} angelegt und in der Ration eingesetzt.` : 'Die neuen Mengen sind eingetragen.'} Die Ration ist noch nicht gespeichert: Prüfe Mengen und Beladereihenfolge und tippe auf „Speichern“.`;
     goBackTimes(openViews().length - 1 - openViews().indexOf(form));
   } catch (err) {
     update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });

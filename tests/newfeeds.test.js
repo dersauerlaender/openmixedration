@@ -1,7 +1,7 @@
 // Neue Futtermittel aus der Tabelle: Höchstpreis, Richtwerte, Tagesmengen, Eintragen (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyNewFeed, effectiveNutrients, FOOD_LIMITS, rankNewFeeds, rationNutrition, syncSequence, tradeFeeds } from '../src/core/index.js';
+import { applyNewFeed, applyTroughAmounts, bestCombination, checkFeed, effectiveNutrients, FOOD_LIMITS, rankNewFeeds, rationHints, rationNutrition, roughFeeds, syncSequence, tradeFeeds } from '../src/core/index.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
 const M = { ca: 7, p: 4.5, mg: 3, na: 3, k: 20, cl: 8, s: 3 };
@@ -68,4 +68,114 @@ test('Eintragen: altes Futter kleiner, neues dahinter mit Ladeschritt; ganz erse
   const all = syncSequence(applyNewFeed(ration, 'alt', 3, 3, { id: 'neu', dmFraction: 0.88 }, 'x'), () => `n${++n}`);
   assert.deepEqual(all.items.map((i) => i.feedId), ['neu', 'gras']);
   assert.deepEqual(all.sequence.steps.map((s) => s.itemId), ['g', 'x']);
+});
+
+const cand = (id, values, eurPerKg = null, dmFraction = 0.88) => ({ id, name: id, dmFraction, nutrients: eff({ ...V.alt, ...values }), eurPerKg });
+const base = { cow, milkCt: 45, feeds: { gras: { name: 'gras', dmFraction: 0.35 }, alt: { name: 'alt', dmFraction: 0.88 }, mlf: { name: 'mlf', dmFraction: 0.88 } } };
+
+test('Ersatz für Futter ohne Preis: Vergleich mit dem besten Ersatz, der einen Preis hat', () => {
+  // 10 % der Silage ersetzen, die Silage hat keinen Preis
+  const candidates = [cand('teuer', {}, 0.4), cand('billig', {}, 0.3), cand('offen', { me: 12.6 })];
+  const r = /** @type {any} */ (rankNewFeeds({ ...base, positions, replaces: 'gras', dmKg: 1.4, candidates }));
+  assert.deepEqual(r.reference, { id: 'billig', name: 'billig' });
+  const by = Object.fromEntries(r.feeds.map((f) => [f.id, f]));
+  near(by.billig.gainEur, 0); near(by.teuer.gainEur, -1.4 * 0.1);
+  near(by.billig.maxEurPerKg, 0.3 * 0.88); near(by.teuer.maxEurPerKg, 0.3 * 0.88);
+  // Zum Höchstpreis gleich gut wie das beste mit Preis
+  near(by.offen.milkKg * 0.45 - (1.4 * by.offen.maxEurPerKg) / 0.88, by.billig.milkKg * 0.45 - 1.4 * 0.3);
+  assert.equal(by.offen.gainEur, null);
+});
+
+test('Futter, das schon in der Ration ist, kann auch der Ersatz sein; das weichende selbst nicht', () => {
+  const own = positions.map((p) => ({ id: p.id, name: p.name, dmFraction: 0.88, nutrients: p.parts[0].nutrients, eurPerKg: p.eurPerKg }));
+  const r = /** @type {any} */ (rankNewFeeds({ ...base, positions, replaces: 'gras', dmKg: 1, candidates: own }));
+  assert.deepEqual(r.feeds.map((f) => f.id).sort(), ['alt', 'mlf']);
+  // Eigene Höchstmenge zählt das Futter an der Station mit
+  const limited = /** @type {any} */ (rankNewFeeds({ ...base, positions, replaces: 'gras', dmKg: 1, candidates: own, limits: { mlf: { unit: 'dm', max: 4.5 } } }));
+  assert.equal(limited.feeds.find((f) => f.id === 'mlf').over, 'mlf');
+});
+
+test('Beste Kombination: so gut wie das feinste Raster aus zwei Futtern, keine Kleinstmengen', () => {
+  // Das bessere allein verletzt die RMD, deshalb braucht es das andere dazu
+  const candidates = [cand('eiweiss', { me: 13.8, omd: 91, sidP: 190, rmd: 60, cp: 400 }, 0.28), cand('energie', { me: 12.4, sidP: 95, rmd: -10, cp: 95 }, 0.34), cand('teuer', {}, 0.9)];
+  const input = { ...base, positions, replaces: 'gras', dmKg: 2, candidates };
+  const c = /** @type {any} */ (bestCombination(input));
+  near(c.components.reduce((s, x) => s + x.dmKg, 0), 2);
+  assert.ok(c.components.every((x) => x.dmKg >= 0.2));
+  const before = milk(positions.flatMap((p) => p.parts)).milk.kg;
+  let best = -Infinity;
+  for (let k = 0; k <= 200; k += 1) {
+    const e = (2 * k) / 200;
+    const r = milk([...positions.flatMap((p) => p.parts.map((q) => (p.id === 'gras' ? { ...q, dmKg: 12 } : q))), { key: 'e', name: 'e', dmKg: e, nutrients: candidates[0].nutrients }, { key: 'p', name: 'p', dmKg: 2 - e, nutrients: candidates[1].nutrients }]);
+    if (!rationHints(r).length) best = Math.max(best, (r.milk.kg - before) * 0.45 - e * 0.28 - (2 - e) * 0.34);
+  }
+  assert.ok(best > -Infinity);
+  assert.deepEqual(c.components.map((x) => x.id).sort(), ['eiweiss', 'energie']);
+  assert.ok(c.netEur >= best - 0.01, `${c.netEur} gegen ${best}`);
+  assert.equal(bestCombination({ ...input, milkCt: null }), null);
+});
+
+test('Futter prüfen: Mengen steigen, Höchstpreis macht es so gut wie die beste Ration ohne das Futter', () => {
+  const pos = make({ gras: 12, alt: 3, mlf: 4 }, { gras: 0.18, alt: 0.35, mlf: 0.38 });
+  const treber = cand('treber', { me: 11.4, omd: 76, sidP: 160, rmd: 6, cp: 260, starch: 30, resistantStarch: 0, sugar: 10, passageRate: 2.9 }, null, 0.25);
+  const r = /** @type {any} */ (checkFeed({ ...base, positions: pos, candidate: treber, step: 0.2 }));
+  assert.equal(r.status, 'ok');
+  assert.deepEqual(r.rows.map((x) => x.dmKg), r.rows.map((_, i) => (i + 1) * 0.5));
+  assert.ok(r.rows.at(-1).dmKg <= 3 + 1e-9 && r.stop);
+  const net = (amounts, extra) => { const parts = [...pos.flatMap((p) => p.parts.map((q) => ({ ...q, dmKg: amounts[p.id] ?? q.dmKg }))), ...extra]; const m = milk(parts); assert.deepEqual(rationHints(m), []); return m.milk.kg * 0.45 - (amounts.gras ?? 12) * 0.18 - (amounts.alt ?? 3) * 0.35; };
+  for (const x of r.rows) {
+    near(x.amounts.gras + x.amounts.alt + x.amounts.treber, 15);
+    assert.ok(x.amounts.gras >= 12 * 0.8 - 1e-6 && x.amounts.alt <= 3 * 1.2 + 1e-6);
+    // Beste Ration ohne das Futter: Raster über den Spielraum
+    let plain = -Infinity;
+    for (let k = -60; k <= 60; k += 1) { const d = k / 100; try { plain = Math.max(plain, net({ gras: 12 - d, alt: 3 + d }, [])); } catch { /* Richtwert verletzt */ } }
+    const own = net(x.amounts, [{ key: 'treber', name: 'treber', dmKg: x.dmKg, nutrients: treber.nutrients }]);
+    near(own - (x.dmKg * x.maxEurPerKg) / 0.25, plain, 0.01);
+  }
+  // Mit Preis: der größte Vorteil; zu teuer: keine Empfehlung
+  const top = Math.max(...r.rows.map((x) => x.maxEurPerKg / 0.25));
+  const cheap = /** @type {any} */ (checkFeed({ ...base, positions: pos, candidate: { ...treber, eurPerKg: top - 0.05 }, step: 0.2 }));
+  assert.equal(cheap.best, cheap.rows.reduce((b, x, i) => (x.gainEur > cheap.rows[b].gainEur + 1e-9 ? i : b), 0));
+  assert.equal(/** @type {any} */ (checkFeed({ ...base, positions: pos, candidate: { ...treber, eurPerKg: top + 0.05 }, step: 0.2 })).best, -1);
+});
+
+test('Futter prüfen: ohne Silagepreis bleibt die Silage, ohne Milchpreis zählt die Milch, Tagesmenge begrenzt', () => {
+  const korn = cand('korn', { me: 13.2, omd: 89 });
+  const r = /** @type {any} */ (checkFeed({ ...base, positions, candidate: korn, step: 0.5 }));
+  assert.deepEqual(r.fixed, ['gras']);
+  assert.ok(r.rows.every((x) => x.amounts.gras === undefined && x.dmKg <= 1.5));
+  assert.deepEqual(r.stop, { type: 'step' });
+  const blind = /** @type {any} */ (checkFeed({ ...base, positions, candidate: korn, step: 0.1, milkCt: null }));
+  assert.equal(blind.rows[0].maxEurPerKg, null);
+  assert.ok(blind.rows[0].amounts.gras < 14.001);
+  const daily = [/** @type {any} */ ({ id: 'k', name: 'Korn', re: /^Korn$/, maxFmKg: 0.7, source: '' })];
+  const named = { ...korn, nutrients: { ...korn.nutrients, table: { .../** @type {any} */ (korn.nutrients).table, name: 'Korn' } } };
+  const capped = /** @type {any} */ (checkFeed({ ...base, positions, candidate: named, step: 0.5, daily }));
+  assert.deepEqual([capped.rows.map((x) => x.dmKg), capped.stop], [[0.25, 0.5], { type: 'amount', name: 'Korn' }]);
+  // Heute schon über der Tagesmenge: rechnet weiter, aber nichts davon kommt dazu
+  const above = [/** @type {any} */ ({ id: 'x', name: 'Alles', re: /^X$/, maxFmKg: 0.7, source: '' })];
+  assert.equal(/** @type {any} */ (checkFeed({ ...base, positions, candidate: named, step: 0.5, daily: above })).status, 'ok');
+  assert.deepEqual(checkFeed({ ...base, positions, candidate: { ...korn, nutrients: undefined }, step: 0.5 }), { status: 'nutrients', names: ['korn'] });
+});
+
+test('Futter prüfen: passt schon wenig nicht, sagt die App warum', () => {
+  const pos = make({ gras: 14, alt: 3, mlf: 4 }, { gras: 0.18, alt: 0.35, mlf: 0.38 });
+  const r = /** @type {any} */ (checkFeed({ ...base, positions: pos, candidate: cand('fett', { fat: 800, me: 20 }), step: 0.5 }));
+  assert.equal(r.status, 'unfit');
+  assert.ok(r.stop.hints.some((h) => h.key === 'fat'));
+});
+
+test('Mengen eintragen: mehrere Futter auf einmal, vorhandenes wird größer statt doppelt', () => {
+  const item = (id, feedId, value) => ({ id, kind: 'feed', feedId, amount: { value, basis: 'dm', per: 'animal' } });
+  const ration = { items: [item('g', 'gras', 14), item('a', 'alt', 3)], sequence: { steps: [{ kind: 'load', id: 's1', itemId: 'g', quantity: { type: 'fixed' } }, { kind: 'load', id: 's2', itemId: 'a', quantity: { type: 'fixed', fmKg: 100 } }] } };
+  let n = 0;
+  const next = applyTroughAmounts(ration, { gras: 14, alt: 3 }, { gras: 12, alt: 4, neu: 1 }, { neu: { dmFraction: 0.5 } }, () => `n${++n}`, 'gras');
+  assert.deepEqual(next.items.map((i) => [i.feedId, i.amount.value]), [['gras', 12], ['neu', 2], ['alt', 4]]);
+  near(next.sequence.steps[1].quantity.fmKg, 400 / 3);
+  assert.equal(ration.items[0].amount.value, 14);
+});
+
+test('Grobfutter der Tabelle: siliert oder trocken, kein Frischfutter', () => {
+  const e = (id, conservation, passageRate) => ({ ...entry(id, id, { passageRate }), conservation });
+  assert.deepEqual(roughFeeds([e('silage', 'siliert', 2.6), e('gras', 'frisch', 2.6), e('stroh', 'trocken', 2.6), e('korn', 'trocken', 3.5)]).map((x) => x.id), ['silage', 'stroh']);
 });

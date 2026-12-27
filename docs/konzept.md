@@ -301,13 +301,17 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Mehrere Mischungen teilen sich die Menge; jeder Bestandteil gehört zu einer davon.
 - Spurenelemente und Vitamine werden nicht geplant.
 
-**Neue Futtermittel aus der Futterwerttabelle** (Stand 26.12.2026, `src/core/newfeeds.js`), für laktierende Hauptgruppen, im Rationsformular unter Bewertung:
+**Futter ersetzen oder prüfen** (Stand 27.12.2026, `src/core/newfeeds.js`), für laktierende Hauptgruppen, im Rationsformular unter Bewertung:
 
-- Der Nutzer wählt ein Futter am Trog, das weicht, und die Menge (0,5, 1 oder 2 kg TM je Tier und Tag). Verschoben wird nur zwischen diesen beiden, alles andere bleibt gleich.
-- Höchstpreis frei Hof je dt FM = Preis des ersetzten Futters plus Wert der Milchänderung, umgelegt auf die neue Menge. Bei diesem Preis bleibt der IOFC gleich. Er braucht nur den Preis des ersetzten Futters und den Milchpreis.
-- Zuerst stehen die Futtermittel, die keinen Richtwert neu verletzen oder verschlechtern und die übliche Tagesmenge einhalten, nach Wert je kg TM; die übrigen stehen mit Grund darunter.
-- In Frage kommen Kraft- und Saftfutter mit Energie und Eiweiß. Nicht dabei: Grobfutter, Harnstoff, reine Fette, Glycerin, Spielarten nach Pansenstabilität und Einträge, die schon in der Ration sind.
-- Übernehmen legt ein Futtermittel mit Tabellenwerten und Preis an, verkleinert das alte im Entwurf und ergänzt den Ladeschritt.
+- In Frage kommen alle eigenen Futtermittel mit Energie und Eiweiß (außer Mineralfutter) und die Futterwerttabelle: Kraft- und Saftfutter sowie siliertes und trockenes Grobfutter. Nicht dabei: Frischfutter, Harnstoff, reine Fette, Glycerin, Spielarten nach Pansenstabilität. Eigene Futtermittel zählen mit ihren eigenen Werten.
+- **Ersetzen:** Der Nutzer wählt ein Futter am Trog, das weniger wird, und die Menge in kg TM oder in %. Reicht ein Futter nicht bis zum Vorratsziel, ist es mit der nötigen Kürzung vorgewählt. Verschoben wird nur zwischen dem Futter und seinem Ersatz.
+- Höchstpreis frei Hof je dt FM = Preis des ersetzten Futters plus Wert der Milchänderung, umgelegt auf die neue Menge. Bei diesem Preis bleibt der IOFC gleich. Hat das ersetzte Futter keinen Preis (oft Silage), zählt der Vergleich mit dem besten passenden Ersatz, der einen hat.
+- Zuerst stehen Futtermittel, die keinen Richtwert neu verletzen oder verschlechtern und die Tagesmengen einhalten (übliche und eigene Höchstmenge der Gruppe); die übrigen stehen mit Grund darunter.
+- Beste Kombination: aus Futter mit Preis, höchster IOFC innerhalb aller Richtwerte, keine Bestandteile unter 0,2 kg TM. Angezeigt nur, wenn sie besser ist als das beste einzelne Futter.
+- **Prüfen:** Für ein gewähltes Futter steigt die Menge in Schritten von 0,25 oder 0,5 kg TM. Das übrige Trogfutter verteilt der Optimierer jedes Mal neu, je Futter höchstens um 10, 20 oder 50 %; für das Vorratsziel zu knappes Futter wird nicht mehr. Futter ohne Preis bleibt gleich, solange anderes einen hat. Schluss ist bei der ersten Menge, die einen Richtwert oder eine Tagesmenge verletzt.
+- Der Höchstpreis beim Prüfen vergleicht mit der besten Ration ohne das Futter bei gleichem Spielraum. Passende Menge: mit Preis die mit dem höchsten IOFC, ohne Preis die größte, deren Höchstpreis noch mindestens 95 % des besten erreicht (eigene Festlegung), ohne Milchpreis die mit der meisten Milch.
+- Biertreber: übliche Tagesmenge 12 kg FM (LfL Bayern 2011).
+- Übernehmen legt neue Futtermittel mit Tabellenwerten und Preis an, trägt die Mengen in den Entwurf ein und ergänzt Ladeschritte. Was schon am Trog ist, wird größer statt doppelt.
 
 **Richtwerte für Trockensteher** (Stand 26.12.2026): Die Gruppe trägt `dryPhase` (eine Ration für die ganze Zeit, früh, Vorbereitung ab 3 Wochen vor der Kalbung), nicht zusammen mit „Laktierend“.
 Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / Vorbereitung / eine Ration:

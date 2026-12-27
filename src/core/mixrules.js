@@ -1,4 +1,4 @@
-// Übliche Höchstmengen für Milchkühe, als Vorgabe für die Mischfutter-Empfehlung. Die Tagesmengen gelten für alles Futter zusammen, auch für Bestandteile anderer Mischfutter.
+// Übliche Höchstmengen für Milchkühe, als Vorgabe für die Mischfutter-Empfehlung und beim Prüfen einzelner Futtermittel. Die Tagesmengen gelten für alles Futter zusammen, auch für Bestandteile anderer Mischfutter.
 
 /** @typedef {import('./rationnutrients.js').NutritionPart} NutritionPart */
 /**
@@ -27,6 +27,7 @@ export const FOOD_LIMITS = Object.freeze([
   { id: 'glutenFeed', name: 'Maiskleberfutter', re: /^maiskleberfutter/i, maxFmKg: 4, source: LFL },
   { id: 'sunflowerMeal', name: 'Sonnenblumenextraktionsschrot', re: /^sonnenblumenextraktionsschrot/i, maxFmKg: 3, source: LFL },
   { id: 'soyCake', name: 'Sojakuchen', re: /^soja(bohnen)?(press)?kuchen/i, maxFmKg: 3, source: LFL },
+  { id: 'brewersGrains', name: 'Biertreber', re: /^biertreber/i, maxFmKg: 12, source: 'LfL Bayern 2011' },
   { id: 'maltSprouts', name: 'Malzkeime', re: /^malzkeime/i, maxPercent: 15, maxFmKg: 1, source: LFL },
 ]);
 

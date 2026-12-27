@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.158.0', date: '2026-12-27', items: [
+    'Futter ersetzen: Muss zum Beispiel die Grassilage um 10 % weniger werden, zeigt die App unter „Bewertung“ den besten Ersatz, aus deinen Futtermitteln und der DLG-Tabelle, jetzt auch mit Grobfutter. Reicht ein Futter nicht bis zum Vorratsziel, ist die nötige Kürzung schon gewählt.',
+    'Futter prüfen: Wähle ein Futter wie Biertreber. Die App sucht die passende Menge, stimmt das übrige Futter darauf ab und nennt den Höchstpreis.',
+  ] },
   { version: '0.157.0', date: '2026-12-27', items: [
     'Neue Ration: Nach den Futtermitteln zeigt „Das kommt noch“ die übrigen Schritte und was gilt, wenn du nichts änderst. Antippen öffnet einen Schritt, „Direkt zum Prüfen“ überspringt den Rest.',
   ] },

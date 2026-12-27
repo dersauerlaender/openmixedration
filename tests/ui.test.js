@@ -1881,11 +1881,11 @@ test('Klicktest: Neue Futtermittel – Höchstpreis, Preis eintragen, einsetzen;
   await press('[data-action=new-feeds]');
   await page.waitFor("document.querySelector('.new-feeds [data-action=table-feed]')", 'Liste');
   assert.match(await page.text('.new-feeds .segmented.feeds .on'), /Ausgleichsfutter/);
-  assert.match(await page.text('[data-action=table-feed]'), /Gerste[\s\S]*Milch[\s\S]*€\/dt/);
+  assert.match(await page.text('[data-action=table-feed][data-id="@new:7"]'), /Gerste[\s\S]*Milch[\s\S]*€\/dt/);
   assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
   await press('[data-action=new-feeds-amount][data-value="0.5"]');
   await page.waitFor("document.querySelector('[data-action=new-feeds-amount].on')?.dataset.value === '0.5'", 'Menge');
-  await press('[data-action=table-feed]');
+  await press('[data-action=table-feed][data-id="@new:7"]');
   await page.waitFor("/0,50 kg TM \\(0,57 kg FM\\) statt Ausgleichsfutter/.test(document.body.innerText)", 'Einzelseite');
   await press('[data-bind=priceDt]');
   await typeText('18');
@@ -1895,6 +1895,69 @@ test('Klicktest: Neue Futtermittel – Höchstpreis, Preis eintragen, einsetzen;
   assert.doesNotMatch(await page.text('#ration-figures'), /–/, 'Preis bekannt');
   await press('[data-action=ration-tab][data-value=load]');
   assert.match(await page.text('.ration-form'), /Gerste/, 'Ladeschritt ergänzt');
+}));
+
+/** Bewertung der Ration der Laktierenden öffnen, dort „Futter ersetzen oder prüfen“ @param {any} page @param {any} press */
+async function openSwap(page, press) {
+  await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
+  await press('[data-action=ration-tab][data-value=rating]');
+  await page.evaluate("document.querySelector('[data-more=rating-new]').open = true");
+  await press('[data-action=new-feeds]');
+  await page.waitFor("document.querySelector('.new-feeds [data-action=new-feeds-mode]')", 'Seite');
+}
+
+test('Klicktest: Futter ersetzen – ohne Tabelle, 10 % Silage durch vorhandenes Futter', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press }) => {
+  await page.click('[data-tab=master]');
+  await page.click('[data-view=rations]');
+  await openSwap(page, press);
+  const grass = await page.evaluate("[...document.querySelectorAll('[data-action=new-feeds-replace]')].find((b) => /Gras/.test(b.innerText)).dataset.id");
+  await press(`[data-action=new-feeds-replace][data-id="${grass}"]`);
+  await press('[data-action=new-feeds-amount][data-kind=percent][data-value="10"]');
+  await page.waitFor("document.querySelector('[data-action=new-feeds-amount].on')?.innerText === '10 %'", 'Prozent');
+  assert.match(await page.text('.new-feeds'), /Deine Futtermittel[\s\S]*Mehr Futtermittel aus der DLG-Tabelle/);
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  await press('[data-action=table-feed]');
+  await page.waitFor("/Passende Menge suchen/.test(document.body.innerText)", 'Einzelseite');
+  assert.equal(await page.has('[data-bind=name]'), false, 'kein neues Futtermittel');
+  await press('[data-action=new-feed-apply]');
+  await page.waitFor("/Die neuen Mengen sind eingetragen/.test(document.querySelector('.message')?.innerText ?? '')", 'eingetragen');
+}));
+
+test('Klicktest: Futter ersetzen – reicht die Silage nicht bis zum Vorratsziel, ist die nötige Kürzung schon gewählt', chromeSkip, () => {
+  const events = mixEvents();
+  const until = new Date(Date.now() + 130 * 86_400_000).toISOString().slice(0, 10);
+  for (const e of /** @type {any[]} */ (events)) if (e.payload.entity === 'feed' && e.payload.changes?.some((/** @type {any} */ c) => c.field === 'name' && c.to === 'Gras 2. Schnitt')) e.payload.changes.push({ field: 'lastUntil', to: until });
+  return withApp({ events }, async ({ page, press }) => {
+    await page.click('[data-tab=master]');
+    await page.click('[data-view=rations]');
+    await openSwap(page, press);
+    assert.match(await page.text('.new-feeds .segmented.feeds .on'), /Gras 2\. Schnitt/);
+    const need = /um (\d+) % weniger/.exec(await page.text('.new-feeds'))?.[1];
+    assert.ok(need && await page.evaluate("document.querySelector('[data-bind=percent]').value") === need);
+    await press('[data-action=table-feed]');
+    await page.waitFor("/Bestand reicht bis/.test(document.body.innerText)", 'Reichweite');
+  });
+});
+
+test('Klicktest: Futter prüfen – suchen, passende Menge und Höchstpreis, andere Menge wählen, einsetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  await loadMixTable(page);
+  await openSwap(page, press);
+  await press('[data-action=new-feeds-mode][data-value=check]');
+  await press('[data-check-search]');
+  await typeText('gers');
+  await page.waitFor("document.querySelectorAll('#check-list [data-action=feed-check]').length === 1", 'Suche');
+  await press('[data-action=feed-check]');
+  await page.waitFor("/Passende Menge: [\\d,]+ kg TM[\\s\\S]*Höchstens [\\d,]+ €\\/dt[\\s\\S]*in 30 Tagen/.test(document.querySelector('.feed-check')?.innerText ?? '')", 'Ergebnis');
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  await press('[data-bind=priceDt]');
+  await typeText('1');
+  await press('[data-action=feed-check-step][data-value="0.1"]');
+  await page.waitFor("/Zu deinem Preis/.test(document.querySelector('.feed-check').innerText)", 'Preis');
+  await press('[data-action=feed-check-row][data-value="0"]');
+  await page.waitFor("document.querySelector('[data-action=feed-check-row][data-value=\"0\"]').getAttribute('aria-pressed') === 'true'", 'Menge');
+  await press('[data-action=new-feed-apply]');
+  await page.waitFor("/ist angelegt und in der Ration eingesetzt/.test(document.querySelector('.message')?.innerText ?? '')", 'eingesetzt');
+  assert.match(await page.text('.ration-form'), /Gerste/);
 }));
 
 test('Klicktest: neue Ration nach den Futtermitteln direkt zum Prüfen, vorher einen Schritt aus „Das kommt noch“ ändern', chromeSkip, () => withApp(null, async ({ page, press, typeText }) => {
