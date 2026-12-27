@@ -47,7 +47,7 @@ export function rationLimits(parts, need = TRACE_NEED) {
     return { key, mgPerKg, addedPerKg: (added / dmKg) * REFERENCE_DM, min: need[key] * REFERENCE_DM, max, low: !missing.length && mgPerKg < need[key] * REFERENCE_DM * 0.98, high, missing };
   }).filter((x) => x.mgPerKg > 0);
   const shares = list.flatMap((p) => {
-    const max = p.nutrients?.own?.analysis.maxPercent;
+    const max = p.nutrients?.maker?.maxPercent;
     if (max === undefined) return [];
     const percent = (p.dmKg / dmKg) * 100;
     return [{ name: p.name, percent, max, over: percent > max + 1e-9 }];

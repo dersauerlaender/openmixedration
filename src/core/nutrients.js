@@ -151,6 +151,20 @@ export function gfe2023Values(v) {
 
 /** Woher ein Wert kommt: eigene Angabe, Tabelle, aus den Bestandteilen, nach GfE 2023 gerechnet @typedef {'own'|'table'|'mix'|'calculated'} Origin */
 
+/** Grenze laut Hersteller mit dem Eintrag, aus dem sie stammt @typedef {{id:string, date:string, maxPercent?:number}} MakerLimit */
+
+/**
+ * Grenze laut Hersteller: Einträge der Charge vor allgemeinen, der neueste, der eine nennt. Ein neuerer Eintrag ohne Grenze (Laborbericht, unvollständiger Lieferschein) hebt sie nicht auf.
+ * @param {{id:string, analysis:FeedAnalysis}[]|undefined} analyses neueste zuerst @param {string[]} batchIds @returns {MakerLimit|undefined}
+ */
+function makerLimitOf(analyses, batchIds) {
+  for (const batchId of [...batchIds, undefined]) {
+    const x = analyses?.find((y) => (y.analysis.batchId || undefined) === batchId && y.analysis.maxPercent !== undefined);
+    if (x) return { id: x.id, date: x.analysis.date, maxPercent: x.analysis.maxPercent };
+  }
+  return undefined;
+}
+
 /** Eigene Angaben, nach denen sich Energie und Eiweiß ändern */
 const NUTRIENT_INPUTS = /** @type {const} */ (['ash', 'cp', 'fat', 'starch', 'sugar', 'omd']);
 
@@ -161,7 +175,7 @@ const NUTRIENT_INPUTS = /** @type {const} */ (['ash', 'cp', 'fat', 'starch', 'su
  * @param {FeedNutrients|undefined} table Richtwert am Futtermittel
  * @param {{id:string, analysis:FeedAnalysis}[]|undefined} analyses eigene Werte des Futtermittels, neueste zuerst
  * @param {string[]} [batchIds] Charge und die Chargen, aus denen sie umgelagert wurde
- * @returns {{values:FeedValues, origin:Partial<Record<FeedValueKey, Origin>>, own?:{id:string, analysis:FeedAnalysis}, table?:FeedNutrients, mix?:ReturnType<typeof mixValues>}|undefined}
+ * @returns {{values:FeedValues, origin:Partial<Record<FeedValueKey, Origin>>, own?:{id:string, analysis:FeedAnalysis}, table?:FeedNutrients, mix?:ReturnType<typeof mixValues>, maker?:MakerLimit}|undefined}
  */
 export function effectiveNutrients(table, analyses, batchIds = []) {
   let own;
@@ -181,7 +195,8 @@ export function effectiveNutrients(table, analyses, batchIds = []) {
     if (NUTRIENT_INPUTS.some((k) => mine[k] !== undefined)) for (const [key, x] of Object.entries(gfe2023Values(values))) put(/** @type {FeedValueKey} */ (key), x);
     if ([mine.na, mine.k, mine.cl, mine.s].some((x) => x !== undefined)) put('dcab', dcabOf(values));
   }
-  return { values, origin, own, table, mix };
+  const maker = makerLimitOf(analyses, batchIds);
+  return { values, origin, own, table, mix, ...(maker ? { maker } : {}) };
 }
 
 /** Charge und ihre Herkunft bei Umlagerung @param {string} batchId @param {Record<string, {movedFrom?:string}>} batches */

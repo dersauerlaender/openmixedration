@@ -256,7 +256,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
         if (l.min !== undefined) bound(feedId, l.unit, l.min, 'low', { type: 'limit', name, kind: 'low' });
       }
       for (const q of all) {
-        const max = q.nutrients?.own?.analysis.maxPercent;
+        const max = q.nutrients?.maker?.maxPercent;
         if (max !== undefined) bound(q.key, 'percent', max, 'high', { type: 'maker', name: q.name, kind: 'high' });
       }
     }

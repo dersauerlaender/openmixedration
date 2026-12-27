@@ -21,7 +21,7 @@ export function limitsInfo(v) {
   const group = /** @type {any} */ (state.master.feedGroup[v.groupId]);
   const used = new Set(v.draft.rows.map((/** @type {any} */ r) => r.feedId));
   return { groupName: group.name, lactating: !!group.lactating, foodLimits: foodLimits(), feeds: state.master.feed, amounts: v.amounts, problems: v.problems,
-    makerMax: Object.fromEntries(v.draft.rows.map((/** @type {any} */ r) => [r.feedId, nutrientsOf(r.feedId)?.own?.analysis.maxPercent])),
+    makerMax: Object.fromEntries(v.draft.rows.map((/** @type {any} */ r) => [r.feedId, nutrientsOf(r.feedId)?.maker?.maxPercent])),
     addable: activeEntities(state.master.feed).filter((f) => !used.has(f.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')) };
 }
 

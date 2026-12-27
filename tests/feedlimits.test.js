@@ -55,6 +55,21 @@ test('Fehlende Angaben: Untergrenze mit Namen, Hinweis schon, wenn sie zu hoch i
   assert.deepEqual(LEGAL_TRACE_MAX, { cu: 30, zn: 120, mn: 150, se: 0.5 });
 });
 
+test('Herstellergrenze bleibt, wenn ein neuerer Eintrag keine nennt', () => {
+  const entry = (id, more) => ({ id, analysis: /** @type {any} */ ({ feedId: 'k', source: 'label', date: '2026-08-20', dmFraction: 0.88, values: { cp: 200 }, ...more }) });
+  const old = entry('alt', { maxPercent: 20 });
+  const lab = entry('labor', { source: 'lab', date: '2026-12-01', dmFraction: undefined });
+  const kept = effectiveNutrients(undefined, [lab, old]);
+  assert.equal(kept?.own?.id, 'labor');
+  assert.deepEqual(kept?.maker, { id: 'alt', date: '2026-08-20', maxPercent: 20 });
+  assert.deepEqual(rationLimits([part('Gras', 7, gras), part('K', 3, kept)]).shares, [{ name: 'K', percent: 30, max: 20, over: true }]);
+  // Eine neuere Grenze ersetzt die alte, die der eigenen Charge geht vor, die einer fremden zählt nicht
+  assert.equal(effectiveNutrients(undefined, [entry('neu', { date: '2026-12-02', maxPercent: 25 }), old])?.maker?.maxPercent, 25);
+  const batch = entry('charge', { batchId: 'b1', maxPercent: 15 });
+  assert.equal(effectiveNutrients(undefined, [lab, old, batch], ['b1'])?.maker?.maxPercent, 15);
+  assert.equal(effectiveNutrients(undefined, [batch, lab], ['b2'])?.maker, undefined);
+});
+
 test('Empfehlung: zu niedrig nur, wenn alle Angaben da sind', () => {
   const poor = effectiveNutrients(table({ me: 10, cu: 6, zn: 30, mn: 80, se: 0.05 }), []);
   const r = rationLimits([part('Gras', 20, poor)]);

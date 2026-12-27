@@ -261,6 +261,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   Tabellenwerte schwanken stark, bei Selen in Raps liegen Quellen um etwa das Fünffache auseinander.
 - Fehlen Angaben, ist der Wert eine Untergrenze („ab“), und das Futtermittel wird genannt.
 - Höchstanteil laut Hersteller (`maxPercent` am Eintrag, Anteil an der TM der Ration mit Zufütterung und Weide). Er bleibt eine Grenze, auch im Rationsplaner.
+  Es gilt der neueste passende Eintrag, der eine Grenze nennt (Einträge der Charge vor allgemeinen). Ein neuerer Eintrag ohne Grenze hebt sie nicht auf; die App nennt dann das Datum des Eintrags, aus dem sie stammt.
 - Die App warnt nur, sie sperrt nichts. Empfohlene Mengen und Erfahrungswerte je Futtermittel sind keine harten Grenzen und fehlen noch.
 
 **Mineralstoffe, Richtwerte für laktierende Kühe** (Stand 26.12.2026):

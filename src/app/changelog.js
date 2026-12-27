@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.166.3', date: '2026-12-27', items: [
+    'Behoben: Der Höchstanteil laut Hersteller fiel weg, wenn später ein Laborbericht oder ein Lieferschein ohne diese Angabe dazukam. Er gilt jetzt weiter, bis ein neuerer Eintrag eine andere Grenze nennt.',
+  ] },
   { version: '0.166.2', date: '2026-12-27', items: [
     'Wetter: Unter den Werten steht jetzt die Quelle mit Link (Open-Meteo oder Deutscher Wetterdienst). Bei der eigenen Station ändert sich nichts.',
   ] },
