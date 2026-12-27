@@ -121,7 +121,8 @@ const about = (info) => `<section class="card">
       <h2>Über OpenMixedRation</h2>
       <p>Version <strong>${APP_VERSION}</strong> · offene Fütterungsdokumentation für Milchviehbetriebe.</p>
       <button class="secondary" data-action="open-view" data-view="changelog">Versionshinweise</button>
-      <p class="small">Open Source unter der Lizenz AGPL-3.0: <a href="https://github.com/dersauerlaender/openmixedration" target="_blank" rel="noopener">github.com/dersauerlaender/openmixedration</a>. Entwickelt von dersauerlaender zusammen mit Claude (KI von Anthropic).</p>
+      <p class="small">© 2026 Christian Osebold (dersauerlaender), entwickelt zusammen mit Claude (KI von Anthropic).</p>
+      <p class="small">Open Source unter der <a href="https://github.com/dersauerlaender/openmixedration/blob/main/LICENSE" target="_blank" rel="noopener">GNU AGPL-3.0</a> oder später. Quellcode: <a href="https://github.com/dersauerlaender/openmixedration" target="_blank" rel="noopener">github.com/dersauerlaender/openmixedration</a>. Der QR-Code beruht auf dem <a href="https://www.nayuki.io/page/qr-code-generator-library" target="_blank" rel="noopener">QR Code generator</a> von Project Nayuki (MIT-Lizenz).</p>
       <h3>Datenschutz</h3>
       <ul class="small">
         <li>Ab Werk bleiben alle Daten auf diesem Gerät. Es gibt kein Konto und kein Tracking.</li>
@@ -130,7 +131,7 @@ const about = (info) => `<section class="card">
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
         <li>Das Wetter ist freiwillig. Nur wenn du es einschaltest, gehen die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky), bei der eigenen Station deren Schlüssel an Ecowitt. Die gespeicherten Tageswerte enthalten keinen Standort.</li>
       </ul>
-      <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen und keine fremden Bibliotheken.</p>
+      <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen.</p>
     </section>
     ${info.dataMode === 'demo' ? '' : `<section class="card">
       <h2>Alle Daten löschen</h2>

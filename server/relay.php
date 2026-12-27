@@ -1,4 +1,6 @@
 <?php
+// Copyright (C) 2026 Christian Osebold (dersauerlaender), AGPL-3.0-or-later. Quellcode: https://github.com/dersauerlaender/openmixedration
+//
 // Vermittlungsserver für den Abgleich zwischen Geräten eines Betriebs. Nimmt verschlüsselte Pakete an, nummeriert sie je
 // Betrieb fortlaufend und gibt sie weiter. Er kennt weder Betriebscode noch Datenschlüssel und kann nichts lesen.
 // Eine Datei, keine Abhängigkeiten; Datenbank MySQL/MariaDB oder SQLite. Einrichten: server/README.md.

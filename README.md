@@ -50,4 +50,9 @@ Das fachliche Konzept steht in [`docs/konzept.md`](docs/konzept.md), die technis
 
 ## Lizenz
 
-GNU Affero General Public License v3.0 oder später.
+Copyright (C) 2026 Christian Osebold (dersauerlaender)
+
+GNU Affero General Public License v3.0 oder später, siehe [`LICENSE`](LICENSE). Ohne Gewähr.
+
+`src/core/qr.js` beruht in Teilen auf dem [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki
+(MIT-Lizenz, Text in der Datei).

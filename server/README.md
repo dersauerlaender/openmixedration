@@ -49,3 +49,8 @@ Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.
 
 Zugang = `farmId`, `deviceId`, `deviceKey`. Den Geräteschlüssel (32 Bytes, hex) erzeugt das Gerät selbst; gespeichert wird nur sein Hash.
 Tests: `tests/relay-server.test.js` (mit SQLite; andere Datenbank über `OMR_TEST_DSN`).
+
+## Lizenz
+
+Copyright (C) 2026 Christian Osebold (dersauerlaender). GNU Affero General Public License v3.0 oder später, Text in `LICENSE`. Quellcode:
+https://github.com/dersauerlaender/openmixedration. Der QR-Code (`qr.js`) beruht in Teilen auf dem QR Code generator von Project Nayuki (MIT-Lizenz).

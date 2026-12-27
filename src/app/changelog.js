@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.166.1', date: '2026-12-27', items: [
+    'Über OpenMixedRation: Urheber, Lizenztext und die Herkunft des QR-Codes stehen jetzt dabei. Der Server zum Herunterladen enthält den Lizenztext.',
+  ] },
   { version: '0.166.0', date: '2026-12-27', items: [
     'Spurenelemente (Kupfer, Zink, Mangan, Selen) sind in der Ration nur noch Hinweise, keine Grenzen mehr. Auch die Vorschläge für die Mengen werden davon nicht mehr aufgehalten.',
     'Kommt ein hoher Gehalt aus dem Futter selbst und nicht aus Zusätzen, steht das jetzt dabei, zum Beispiel bei Mangan in Grassilage.',

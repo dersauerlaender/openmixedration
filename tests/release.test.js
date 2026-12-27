@@ -66,3 +66,10 @@ test('Server zum Herunterladen: wird bei der Auslieferung gepackt, in der App ve
   for (const f of ['relay.php', 'setup-local.php', 'start-windows.bat', 'README.md']) assert.ok(existsSync(new URL(`../server/${f}`, import.meta.url)), f);
   assert.ok(!/[^\r]\n/.test(read('server/start-windows.bat')), 'start-windows.bat braucht Windows-Zeilenenden');
 });
+
+test('Lizenz: Text liegt der Seite und dem Server bei, fremder Code behält seinen Hinweis', () => {
+  const pages = read('.github/workflows/pages.yml');
+  assert.match(pages, /cp LICENSE _site\/LICENSE\.txt/);
+  assert.match(pages, /cp src\/core\/qr\.js LICENSE pack\/openmixedration-server\//);
+  assert.match(read('src/core/qr.js'), /Copyright \(c\) Project Nayuki\. \(MIT License\)[\s\S]*Permission is hereby granted/);
+});
