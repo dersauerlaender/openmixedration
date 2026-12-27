@@ -1,7 +1,7 @@
 // Lager: Bestände aus Ereignissen (Einlagerung, Fütterung nach FIFO, Verwurf, Inventur, Storno)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, computeStock, stockHistory, feedCosts, feedingConsumption, suggestBatchPrice, batchPrices, batchPricePerTDm, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, computeStock, lastRefills, stockHistory, feedCosts, feedingConsumption, suggestBatchPrice, batchPrices, batchPricePerTDm, validateStorage, validateBatch, buildBaleFeedingPayload, onDemandHours } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
@@ -631,4 +631,18 @@ test('Gefüttert ohne Bestand oder ohne Lagerführung: Die TM der Fütterung ste
   assert.deepEqual(log([feed('gras')]), [[null, 100, 35]], 'Altbestand');
   assert.deepEqual(log([stored('b', 1, 'gras', 'fs1', 40, { dmFraction: 0.35 }), feed('gras')]), [['b', 40, 14], [null, 60, 21]], 'mehr gefüttert als da war');
   assert.deepEqual(log([feed('min')]), [[null, 100, 35]], 'ohne Lagerführung');
+});
+
+test('Letzte Füllungen: neueste zuerst, auch leere, ohne Umgelagertes und Stornos, höchstens so viele wie gewünscht', () => {
+  const events = [
+    stored('b1', 1, 'gras', 'fs1', 1000), stored('b2', 5, 'gras', 'fs2', 3000, { count: 10 }), stored('b3', 6, 'gras', 'fs1', 9000), stored('p1', 7, 'ps', 'fs1', 500),
+    feeding(2, { gras: 1000 }), ev(EVENT_TYPES.batchMoved, day(8), { batchId: 'b2', toStorageId: 'fs1', fmKg: 1500 }, 'm1'), ev(EVENT_TYPES.entryVoided, day(9), { eventId: 'b3' }),
+  ];
+  const s = computeStock(events, { feeds, storages, asOf: day(10) });
+  assert.deepEqual(lastRefills(s, 'gras'), [
+    { batchId: 'b2', at: day(5), fmKg: 3000, count: 10, storageId: 'fs2' },
+    { batchId: 'b1', at: day(1), fmKg: 1000, storageId: 'fs1' },
+  ]);
+  assert.equal(lastRefills(s, 'gras', 1).length, 1);
+  assert.deepEqual(lastRefills(s, 'min'), []);
 });

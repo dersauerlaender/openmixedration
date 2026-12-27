@@ -772,6 +772,17 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
 }
 
 /**
+ * Letzte Füllungen eines Futtermittels: eingelagerte Chargen, neueste zuerst. Umgelagertes zählt nicht, es war schon da.
+ * @param {Pick<ReturnType<typeof computeStock>, 'batches'>} stock @param {string} feedId @param {number} [limit]
+ * @returns {{batchId:string, at:string, fmKg:number, count?:number, storageId:string}[]}
+ */
+export function lastRefills(stock, feedId, limit = 5) {
+  return Object.values(stock.batches).filter((b) => b.feedId === feedId && !b.movedFrom)
+    .sort((a, b) => (a.storedAt < b.storedAt ? 1 : a.storedAt > b.storedAt ? -1 : a.id < b.id ? 1 : -1)).slice(0, limit)
+    .map((b) => ({ batchId: b.id, at: b.storedAt, fmKg: b.storedFmKg, ...(b.count ? { count: b.count } : {}), storageId: b.storageId }));
+}
+
+/**
  * Zeitraum, für den Entnahmen reichen (Verbrauch je Tag).
  * Geteilt wird durch die Zeit, für die die Entnahmen reichen: von der ersten im Zeitraum bis zum Ende der
  * letzten (eine Fütterung reicht für ihre Stunden), mindestens bis zum Stichtag, höchstens rangeDays. So zählt die

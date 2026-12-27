@@ -82,7 +82,7 @@ import { renderGuideCard, renderNutrientGuide } from './nutrient-guide-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
 import { renderSyncCard, renderConflicts, renderDuplicateHint, deviceName } from './sync-view.js';
-import { clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
+import { lastRefills, clockChangeOf, nextClockChange, dmWithWeather, weatherDays, weatherSummary, duplicateFeedings, rationOverview, changeItemUnit, entryAnimalCount, withEntryAnimals, replacedRation, suggestedPastureIntake, previousRation, transitionState, milkEntries, milkPrices, iofc, planRobotFeed, planRobotImport, robotTankerDeviation } from '../core/index.js';
 import { renderCowHint, renderMilk, renderRobotImport } from './milk-view.js';
 import { confirmCows, cowChange, downloadRobotTemplate, loadRobotFile, openMilk, saveMilk, saveMilkPrice, saveRobotImport, voidMilk } from './milk-actions.js';
 import { renderLevelForm, renderWithdrawalQuestion, batchName, renderStockBlock, renderStockTab, renderBatchForm, renderBatchDetail, renderDiscardForm, renderStorageList, renderStorageForm } from './stock-view.js';
@@ -1661,7 +1661,7 @@ function renderView() {
     if (r.members) {
       return renderRangeDetail(r, { name: r.name, usage: null, members: r.members.map((/** @type {any} */ m) => ({ name: allFeeds()[m.feedId]?.name ?? m.feedId, r: m })), sim: v.sim, simResult });
     }
-    return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, plannedText: r.rationNames.join(', '), sim: v.sim, simResult });
+    return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, refills: lastRefills(currentStock(), r.feedId).map((x) => ({ ...x, storage: state.master.storage[x.storageId]?.name ?? '' })), plannedText: r.rationNames.join(', '), sim: v.sim, simResult });
   }
   if (v?.kind === 'changelog') return renderChangelog();
   if (v?.kind === 'arrange') return renderArrange(tilesOf(v.area), tileLayouts[v.area] ?? {}, v, activeEntities(state.master.feedGroup));

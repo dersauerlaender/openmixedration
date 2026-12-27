@@ -234,6 +234,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=range-detail]');
     await page.waitFor("document.body.innerText.includes('Verbrauch je Tag') && document.body.innerText.includes('Entnahmen der letzten Tage')", 'Rechnung zur Reichweite');
     assert.match(await page.evaluate('document.body.innerText'), /Zeitraum[^]*?\b1 Tag\b/);
+    assert.match(await page.evaluate('document.body.innerText'), /Letzte Füllungen\s+\d\d\.\d\d\.\d\d/);
     await page.click('[data-action=back]');
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'zurück im Lager');
     assert.ok(!(await page.has('.card', 'Mineral Test')), 'ohne Lagerführung keine Reichweite');

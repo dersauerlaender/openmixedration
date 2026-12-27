@@ -984,6 +984,8 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   ihren Zeitraum gebucht: Einlagerung, Umlagerung, Verwurf und Inventur desselben Futtermittels teilen den Abschnitt,
   jeder Teil geht vom Bestand seines Zeitpunkts ab. So passt eine Inventur mitten am Tag.
   Die Liste der Entnahmen in der Rechnung zur Reichweite zeigt Zufütterung je Tag als eine Zeile (Stand 22.12.2026).
+- **Letzte Füllungen** (Stand 27.12.2026): Die Rechnung zur Reichweite zeigt die letzten 5 eingelagerten Chargen des Futtermittels mit
+  Datum, Menge, Ballenzahl und Lagerort, neueste zuerst, auch leere. Umlagern zählt nicht als Füllung.
 - Verwurf wird auf eine Charge gebucht und darf nicht größer als ihr Bestand sein.
 - Inventur gilt je Charge: Der gezählte Bestand ersetzt den berechneten, die Differenz wird als
   Inventurdifferenz geführt. „Als leer melden“ ist eine Inventur mit 0.

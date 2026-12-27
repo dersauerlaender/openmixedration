@@ -20,9 +20,18 @@ function supplementRow(w) {
       <span class="num">${esc(formatStock(w.fmKg))}</span></div>`;
 }
 
+/** Letzte Füllungen, neueste zuerst; ein Tipp öffnet die Charge @param {{batchId:string, at:string, fmKg:number, count?:number, storage:string}[]} refills */
+function refillList(refills) {
+  if (!refills.length) return '';
+  return `<h3>Letzte Füllungen</h3><div class="usage-list">${refills.map((x) => `<button class="mini-row usage-row" data-action="open-batch" data-id="${esc(x.batchId)}">
+      <span class="row-main"><span class="row-name">${esc(formatDate(x.at))}${x.count ? ` · ${x.count} Ballen` : ''}</span>
+        ${x.storage ? `<span class="row-sub">${esc(x.storage)}</span>` : ''}</span>
+      <span class="num">${esc(formatStock(x.fmKg))} ›</span></button>`).join('')}</div>`;
+}
+
 /**
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>[number]} r
- * @param {{name:string, usage:any, plannedText?:string, members?:{name:string, r:any}[], sim?:any, simResult?:string}} info
+ * @param {{name:string, usage:any, refills?:Parameters<typeof refillList>[0], plannedText?:string, members?:{name:string, r:any}[], sim?:any, simResult?:string}} info
  */
 export function renderRangeDetail(r, info) {
   if (info.members) return renderGroupDetail(r, info);
@@ -62,6 +71,7 @@ export function renderRangeDetail(r, info) {
   return `<section class="card">
     <h2>${esc(info.name)}</h2>
     ${rows ? `<h3>Entnahmen der letzten Tage</h3><div class="usage-list">${rows}</div>` : ''}
+    ${refillList(info.refills ?? [])}
     ${r.noStock ? `<div class="message reminder"><span>Kein Bestand eingetragen. Mit einer Charge im Lager rechnet die App die Reichweite.</span>
       <button class="secondary" data-action="new-batch" data-feed="${esc(r.feedId)}">Einlagern</button></div>` : ''}
     ${calc}
