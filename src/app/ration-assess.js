@@ -97,20 +97,11 @@ function rationCompareHtml(draft, r, cow, milkFactor) {
   return { html: renderRationCompare({ now, before, diff }, { options, selected, lactating, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor, ranges: diff && !diff.same ? rangesOf(r, other) : [] }), changed: !!diff && !diff.same, result: diff ? compareResult(diff, milkFactor) : 'nicht möglich, Mengen fehlen' };
 }
 
-/** Nährstoffe, geschätzte Milch und eigene Grenzen der Hauptgruppe @param {any} draft @param {boolean} [rows] als Zeilen mit Ergebnis (Bereich „Bewertung“ am Handy) */
-export function rationNutritionHtml(draft, rows = false) {
-  const r = rationParts(draft);
-  if (!r) return '';
-  const { group, feeds, plan, used, parts } = r;
+/** Angaben zur Bewertung neben den Nährstoffen, für Anzeige und PDF @param {NonNullable<ReturnType<typeof rationParts>>} r @param {Pick<ReturnType<typeof herdData>, 'cow'|'recentMilk'>} herd */
+export function nutritionInfo({ group, feeds, draft, plan, used, parts }, { cow, recentMilk }) {
   const today = todayLocal();
   const lactating = !!group.lactating;
-  const { cow, recentMilk, milkFactor } = herdData(group);
-  const compare = rationCompareHtml(draft, r, cow, milkFactor);
-  const values = rationNutrition(parts, { cow, lactating });
-  const risk = lactating ? silageRisk(parts, feeds, cow) : null;
-  const checks = checkAmounts(feedAmounts(parts, state.master.feed), group.feedLimits);
-  const amounts = renderAmountChecks(checks, { groupId: group.id, groupName: group.name, any: !!group.feedLimits, lactating });
-  const info = {
+  return {
     limits: rationLimits(parts, cow.guide.trace),
     planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
@@ -118,6 +109,21 @@ export function rationNutritionHtml(draft, rows = false) {
     recent: recentMilk,
     eaten: derived('recentIntake', `${group.id}|${today}|${stockNow().asOf}`, () => recentIntakePerAnimal(state.events, group.id, { today, feeds: state.master.feed, ...stockNow() })),
   };
+}
+
+/** Nährstoffe, geschätzte Milch und eigene Grenzen der Hauptgruppe @param {any} draft @param {boolean} [rows] als Zeilen mit Ergebnis (Bereich „Bewertung“ am Handy) */
+export function rationNutritionHtml(draft, rows = false) {
+  const r = rationParts(draft);
+  if (!r) return '';
+  const { group, feeds, parts } = r;
+  const lactating = !!group.lactating;
+  const { cow, recentMilk, milkFactor } = herdData(group);
+  const compare = rationCompareHtml(draft, r, cow, milkFactor);
+  const values = rationNutrition(parts, { cow, lactating });
+  const risk = lactating ? silageRisk(parts, feeds, cow) : null;
+  const checks = checkAmounts(feedAmounts(parts, state.master.feed), group.feedLimits);
+  const amounts = renderAmountChecks(checks, { groupId: group.id, groupName: group.name, any: !!group.feedLimits, lactating });
+  const info = nutritionInfo(r, { cow, recentMilk });
   if (rows) {
     const s = renderNutritionRows(values, info);
     const outside = checks.filter((c) => c.kind).length;

@@ -241,6 +241,13 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Richtwerte (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g im Pansen abbaubarer Stärke und Zucker, bei höchstens 210 g reichen 200 g;
   Zucker bis 75 g, Rohfett bis 45 g ohne geschütztes Fett (Gruber Tabelle 2026). RMD ab −10 % des mikrobiellen Proteins (Merkblatt 504) bis +2 g N (Gruber Tabelle 2026, Altmelker).
 
+**Ration als PDF** (Stand 27.12.2026), z. B. für die Fütterungsberatung, aus der geöffneten Ration (nicht bei „Ballen frei“). Entsteht auf dem Gerät und geht ans Teilen-Menü, am PC als Download:
+
+- Inhalt: Gruppe, Tierzahl, „Gültig ab“, Mengen je Tier und Tag in FM und TM ohne Restfutter-Zuschlag, Zufütterung, Weide, Nährstoffe mit Richtwerten, Spurenelemente, geschätzte und zuletzt gemolkene
+  Milch, Annahmen. Dieselben Zahlen wie in der Bewertung, also auch mit den Ist-Werten der Zufütterung.
+- Futterkosten, IOFC und Milchpreis nur auf ausdrücklichen Wunsch (eigener Knopf).
+- Nicht gespeicherte Änderungen und Demo-Daten sind im PDF gekennzeichnet.
+
 **Harte Grenzen der Ration** (Stand 26.12.2026), im Rationsformular und in der Eingabehilfe bei den Nährstoffen, für jede Gruppe:
 
 - Gesetzliche Höchstgehalte in mg je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen, für wiederkäuende Rinder: Kupfer 30 (VO (EU) 2018/1039), Zink 120 (2016/1095), Mangan 150

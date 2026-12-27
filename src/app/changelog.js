@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.164.0', date: '2026-12-27', items: [
+    'Neu: Ration als PDF, zum Beispiel für die Fütterungsberatung. In der Ration unter „Angaben“ auf „Als PDF teilen“ tippen. Darin stehen Mengen je Tier, Nährstoffe mit Richtwerten, geschätzte und gemolkene Milch und die Annahmen dazu.',
+    'Kosten, IOFC und Milchpreis stehen nur im PDF, wenn du unter „Weitere Aktionen“ auf „PDF mit Kosten teilen“ tippst.',
+  ] },
   { version: '0.163.0', date: '2026-12-27', items: [
     'Einstellungen: Oben gibt es jetzt eine Suche. Sie versteht Alltagswörter wie „Toleranz“, „Biertreber“ oder „dunkel“ und springt direkt zur richtigen Stelle.',
   ] },

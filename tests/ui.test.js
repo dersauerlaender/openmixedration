@@ -307,6 +307,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=ration-tab][data-value=load]');
     await page.waitFor("document.body.innerText.includes('Beladereihenfolge')", 'Rationsformular');
     await page.click('[data-action=ration-tab][data-value=base]');
+    // PDF: geht als Datei ans Teilen-Menü, ohne Kosten außer auf Wunsch
+    await page.evaluate("navigator.canShare = () => true; navigator.share = async ({ files }) => { window.sharedPdf = { name: files[0].name, type: files[0].type, text: await files[0].text() }; }");
+    await page.click('[data-action=ration-pdf]:not([data-value])');
+    await page.waitFor("window.sharedPdf?.type === 'application/pdf' && window.sharedPdf.name.startsWith('ration-kuehe-') && window.sharedPdf.text.startsWith('%PDF-')", 'Ration als PDF geteilt');
+    await page.evaluate('delete navigator.canShare; delete navigator.share');
     await fill('[data-bind=name]', 'Testration Winter');
     await page.click('[data-action=save-ration]');
     await page.waitFor("document.body.innerText.includes('„Testration Winter“ gespeichert.')", 'Ration gespeichert');
