@@ -94,6 +94,7 @@ export function setWorking(r, f) {
  *   | {kind:'changelog'}
  *   | {kind:'arrange', area:'feed'|'stock', selected?:string}
  *   | {kind:'thresholds', draft:any, problems:string[]}
+ *   | {kind:'nutrient-guide', draft:{values:Record<string, number>}, problems:string[]}
  *   | {kind:'food-limits', draft:{rows:Record<string, any>}, problems:string[]}
  *   | {kind:'clock-change', draft:import('../core/clockchange.js').ClockChangeSettings, problems:string[]}
  *   | {kind:'range-detail', feedId?:string, group?:string, sim:{mode:'change'|'date', percent:number, kg:string, date:string}}
@@ -296,7 +297,7 @@ const viewStack = [];
 // ---------- Ungespeicherte Eingaben ----------
 
 /** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
-const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'food-limits', 'clock-change', 'weather', 'pasture', 'nutrient-own', 'farm-setup']);
+const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'food-limits', 'nutrient-guide', 'clock-change', 'weather', 'pasture', 'nutrient-own', 'farm-setup']);
 /** Angaben im Entwurf, die nur die Anzeige betreffen (aufgeklappt, Testergebnis, Schlüssel sichtbar): keine Eingabe */
 const DISPLAY_KEYS = new Set(['open', 'showAll', 'test', 'showKeys']);
 /** Eingaben eines Entwurfs als Text zum Vergleichen @param {any} draft */

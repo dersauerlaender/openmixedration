@@ -4,7 +4,7 @@
 import { guideDistances, optimizeRation } from './rationplan.js';
 import { dailyCaps } from './mixrules.js';
 import { shrinkSteps } from './rationmix.js';
-import { MINERAL_NEED, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { mineralBasis, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 
 /** @typedef {import('./rationplan.js').PlanPosition} PlanPosition */
 /** @typedef {import('./rationplan.js').Row} Row */
@@ -69,7 +69,7 @@ export function planMix(input) {
 
   // Kalk und Salz dürfen die Mischung nicht füllen: höchstens so viel, wie das übrige Futter offen lässt, mit etwas Luft für mehr Milch
   const milkNow = rationNutrition(beforeParts, { cow, lactating: true })?.milk?.kg ?? 0;
-  const mineralCap = (/** @type {MixCandidate} */ c, /** @type {number} */ intake) => Math.max(0, ...Object.entries(MINERAL_NEED).map(([key, [perDm, perMilk]]) => {
+  const mineralCap = (/** @type {MixCandidate} */ c, /** @type {number} */ intake) => Math.max(0, ...Object.entries(mineralBasis(cow)).map(([key, [perDm, perMilk]]) => {
     const content = Number(/** @type {any} */ (c.nutrients?.values)?.[key] ?? 0);
     const have = keep.map((q) => /** @type {any} */ (q.nutrients?.values)?.[key]);
     // Fehlt ein Gehalt im übrigen Futter, wird der Richtwert nicht geprüft und nichts dafür eingeplant

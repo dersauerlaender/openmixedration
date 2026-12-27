@@ -334,6 +334,7 @@ body.loading .badge { display: none; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .two > * { min-width: 0; }
 .limit-row { display: grid; grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; align-items: end; }
+.limit-row.pair { grid-template-columns: 1fr 1fr; align-items: start; }
 .limit-row.even { grid-template-columns: 1fr 1fr 1fr; }
 .limit-row > * { min-width: 0; }
 .limit-row input, .limit-row select { width: 100%; min-width: 0; box-sizing: border-box; padding-inline: 8px; }

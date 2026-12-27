@@ -29,10 +29,10 @@ function traceOf(part, key) {
 /**
  * Ration gegen die harten Grenzen prüfen. Überschritten (`over`) ist ein Höchstgehalt nur, wenn Zusätze und Laborwerte allein schon darüber liegen. Kommt er erst mit
  * Tabellenwerten zustande, ist er möglich (`maybe`). Fehlen Angaben, ist der Gehalt eine Untergrenze. Unter der Empfehlung (`low`) nur, wenn alle Angaben da sind.
- * @param {NutritionPart[]} parts Futter je Tier und Tag, mit Zufütterung und Weide
+ * @param {NutritionPart[]} parts Futter je Tier und Tag, mit Zufütterung und Weide @param {Readonly<Record<TraceKey, number>>} [need] Empfehlung, mg je kg TM
  * @returns {{trace:{key:TraceKey, mgPerKg:number, surePerKg:number, min:number, max:number, low:boolean, over:boolean, maybe:boolean, missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[]}}
  */
-export function rationLimits(parts) {
+export function rationLimits(parts, need = TRACE_NEED) {
   const list = parts.filter((p) => p.dmKg > 0);
   const dmKg = list.reduce((s, p) => s + p.dmKg, 0);
   if (!(dmKg > 0)) return { trace: [], shares: [] };
@@ -46,7 +46,7 @@ export function rationLimits(parts) {
     const surePerKg = (sure / dmKg) * REFERENCE_DM;
     const max = LEGAL_TRACE_MAX[key];
     const over = surePerKg > max + 1e-9;
-    return { key, mgPerKg, surePerKg, min: TRACE_NEED[key] * REFERENCE_DM, max, low: !missing.length && mgPerKg < TRACE_NEED[key] * REFERENCE_DM * 0.98, over, maybe: !over && mgPerKg > max + 1e-9, missing };
+    return { key, mgPerKg, surePerKg, min: need[key] * REFERENCE_DM, max, low: !missing.length && mgPerKg < need[key] * REFERENCE_DM * 0.98, over, maybe: !over && mgPerKg > max + 1e-9, missing };
   }).filter((x) => x.mgPerKg > 0);
   const shares = list.flatMap((p) => {
     const max = p.nutrients?.own?.analysis.maxPercent;

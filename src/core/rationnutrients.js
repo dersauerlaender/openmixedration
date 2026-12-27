@@ -13,8 +13,8 @@ import { shiftDate } from './weatherdays.js';
 /** @typedef {NonNullable<ReturnType<typeof import('./nutrients.js').effectiveNutrients>>} Effective */
 
 /**
- * @typedef {{bodyMassKg:number, fatPercent:number, proteinPercent:number, assumed:boolean, recorded?:boolean}} Cow assumed: mindestens ein Wert ist die Vorgabe;
- *   recorded: Fett und Eiweiß stammen aus den Milch-Einträgen
+ * @typedef {{bodyMassKg:number, fatPercent:number, proteinPercent:number, assumed:boolean, recorded?:boolean, guide?:import('./nutrientguide.js').NutrientGuide}} Cow assumed: mindestens ein Wert ist die Vorgabe;
+ *   recorded: Fett und Eiweiß stammen aus den Milch-Einträgen; guide: Nährstoff-Richtwerte des Betriebs, ohne Angabe die Vorgaben
  * @typedef {{key:string, name:string, dmKg:number, nutrients?:Effective}} NutritionPart Futter mit seiner Menge je Tier und Tag
  */
 
@@ -99,8 +99,14 @@ export function cowRequirement(cow, dmKg) {
 export const MINERAL_NEED = Object.freeze({ ca: [2, 2.5], p: [1.25, 1.24], mg: [1, 0.55], na: [1.1, 0.4], k: [10.5, 1.7], cl: [2.1, 1.4], s: [1.5, 0.5] });
 const MINERAL_KEYS = /** @type {MineralKey[]} */ (Object.keys(MINERAL_NEED));
 
-/** Nötiger Gehalt je kg TM für die Milch, die die Ration hergibt; ohne Milchschätzung unbekannt @param {{dmKg:number, milk?:{kg:number}}} r @returns {Record<MineralKey, number>|undefined} */
-export const mineralNeed = (r) => (r.milk ? /** @type {Record<MineralKey, number>} */ (Object.fromEntries(MINERAL_KEYS.map((k) => [k, MINERAL_NEED[k][0] + (MINERAL_NEED[k][1] * /** @type {{kg:number}} */ (r.milk).kg) / r.dmKg]))) : undefined);
+/** @typedef {{guide?:import('./nutrientguide.js').NutrientGuide}} WithGuide Ration oder Kuh mit den Richtwerten des Betriebs */
+/** Bedarf an Mengenelementen, der gilt @param {WithGuide} x */
+export const mineralBasis = (x) => x.guide?.mineral ?? MINERAL_NEED;
+/** Richtwerte für laktierende Kühe, die gelten @param {WithGuide} x */
+export const rationGuideOf = (x) => x.guide?.ration ?? RATION_GUIDE;
+
+/** Nötiger Gehalt je kg TM für die Milch, die die Ration hergibt; ohne Milchschätzung unbekannt @param {{dmKg:number, milk?:{kg:number}} & WithGuide} r @returns {Record<MineralKey, number>|undefined} */
+export const mineralNeed = (r) => (r.milk ? /** @type {Record<MineralKey, number>} */ (Object.fromEntries(MINERAL_KEYS.map((k) => [k, mineralBasis(r)[k][0] + (mineralBasis(r)[k][1] * /** @type {{kg:number}} */ (r.milk).kg) / r.dmKg]))) : undefined);
 
 const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantStarch', 'sugar', 'andfom', 'adfom', 'ca', 'p', 'mg', 'na', 'k', 'cl', 's', 'dcab', 'nel']);
 
@@ -108,7 +114,7 @@ const SUMMED = /** @type {const} */ (['cp', 'fat', 'ash', 'starch', 'resistantSt
  * Nährstoffe der Ration je kg TM und geschätzte Milch.
  * @param {NutritionPart[]} parts @param {{cow:Cow, lactating:boolean}} info
  * @returns {{dmKg:number, fan:number, perKg:FeedValues & {fibreFeedNdf?:number, rumenStarchSugar?:number}, meMj?:number, sidPG?:number, rmdMin?:number, unknown:{key:string, name:string, dmKg:number}[],
- *   missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
+ *   guide?:import('./nutrientguide.js').NutrientGuide, missing:Partial<Record<MineralKey, string[]>>, milk?:{fromEnergy:number, fromProtein:number, kg:number, ecmKg:number, limitedBy:'energy'|'protein'}}|null} null = kein Futter mit Menge
  */
 export function rationNutrition(parts, { cow, lactating }) {
   const list = parts.filter((p) => p.dmKg > 0);
@@ -138,9 +144,9 @@ export function rationNutrition(parts, { cow, lactating }) {
   /** @type {Partial<Record<MineralKey, string[]>>} */
   const missing = {};
   for (const key of MINERAL_KEYS) { const names = rows.filter((r) => r.v[key] === undefined).map((r) => r.name); if (names.length) missing[key] = names; }
-  const out = { dmKg, fan, perKg, unknown, missing, ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
-    // Bis 10 % weniger abgebautes Protein, als die Mikroben nutzen könnten, gilt als unbedenklich
-    ...(microbial !== undefined ? { rmdMin: (-0.1 * microbial) / 6.25 } : {}) };
+  const out = { dmKg, fan, perKg, unknown, missing, ...(cow.guide ? { guide: cow.guide } : {}), ...(perKg.me !== undefined ? { meMj: perKg.me * dmKg } : {}), ...(perKg.sidP !== undefined ? { sidPG: perKg.sidP * dmKg } : {}),
+    // Bis 10 % (Vorgabe) weniger abgebautes Protein, als die Mikroben nutzen könnten, gilt als unbedenklich
+    ...(microbial !== undefined ? { rmdMin: ((-rationGuideOf(cow).rmdLowPercent / 100) * microbial) / 6.25 } : {}) };
   if (!lactating || out.meMj === undefined || out.sidPG === undefined) return out;
   const need = cowRequirement(cow, dmKg);
   const fromEnergy = Math.max(0, (out.meMj - need.me) / need.mePerKgMilk);
@@ -156,11 +162,11 @@ const isFibreFeed = (v) => v.passageRate !== undefined && v.passageRate < 3.2;
  * Richtwerte für laktierende Kühe je kg TM (DLG-Information 1/2025): Faser aus Grob- und Saftfutter ab 280 g bei höchstens 250 g abbaubarer Stärke und Zucker,
  * bei höchstens 210 g reichen 200 g Faser. RMD-Obergrenze nach Gruber Tabelle 2026 (Altmelker). Rohfett ohne geschütztes Fett höchstens 45 g (Gruber Tabelle 2026: 4 bis 4,5 %).
  */
-export const RATION_GUIDE = Object.freeze({ fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, fatMax: 45, rmdMax: 2 });
+export const RATION_GUIDE = Object.freeze({ fibreMin: 280, starchSugarMax: 250, fibreMinLowStarch: 200, starchSugarLow: 210, sugarMax: 75, fatMax: 45, rmdMax: 2, rmdLowPercent: 10 });
 
 /** Was außerhalb der Richtwerte liegt @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {{key:'fibre'|'starch'|'sugar'|'rmd'|'fat'|MineralKey, kind:'low'|'high'}[]} */
 export function rationHints(r) {
-  const g = RATION_GUIDE;
+  const g = rationGuideOf(r);
   const { fibreFeedNdf: fibre, rumenStarchSugar: starch, sugar, rmd, fat } = r.perKg;
   /** @type {ReturnType<typeof rationHints>} */
   const out = [];

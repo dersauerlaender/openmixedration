@@ -1,6 +1,7 @@
 // App-Rahmen nach Material Design 3: untere Navigationsleiste, Aktionsknopf (FAB) mit Menü, Einstellungsseite,
 // Installation und Updatesuche. Vorbild ist die Mulchkarten-App unter derselben Adresse.
 
+import { renderGuideCard } from './nutrient-guide-view.js';
 import { renderFoodLimitsCard } from './food-limits-view.js';
 import { esc } from './home.js';
 import { APP_VERSION } from './version.js';
@@ -229,6 +230,7 @@ export function renderSettings(info) {
       <button class="secondary big" data-action="thresholds-open">Einstellen</button>
     </section>
     ${renderFoodLimitsCard()}
+    ${renderGuideCard()}
     ${renderUsageCard(info.usage)}
     <section class="card">
       <h2>App</h2>

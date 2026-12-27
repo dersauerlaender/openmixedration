@@ -4,7 +4,7 @@
 import { dailyCaps } from './mixrules.js';
 import { LEGAL_TRACE_MAX, TRACE_KEYS } from './feedlimits.js';
 import { maximize } from './linprog.js';
-import { cowRequirement, intakeLevel, MINERAL_NEED, RATION_GUIDE, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
+import { cowRequirement, intakeLevel, mineralBasis, rationGuideOf, rationHints, rationNutrition, valuesAtIntake } from './rationnutrients.js';
 import { shrinkSteps } from './rationmix.js';
 import { rationSupplements } from './supplements.js';
 
@@ -202,7 +202,10 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
       // Neues Futter ohne Angabe deckt keinen Bedarf
       rows.push({ x: perPosition(of, swap && kind === 'low' && key !== 'rmd' ? 0 : typical).map((v) => sign * v), m: perMilk, b: sign * wanted * intake - sign * fromConstant(of, typical), slack: slack++, max: allowed ? beyond(wanted) * Math.max(intake, total) : 0, scale, about: { type: 'guide', key, kind } });
     };
-    const g = RATION_GUIDE;
+    const g = rationGuideOf(cow);
+    const minerals = mineralBasis(cow);
+    // Ein Richtwert um 0 taugt nicht als Maßstab
+    const rmdScale = Math.max(1, g.rmdMax);
     const v = current.perKg;
     const value = (/** @type {string} */ key) => (/** @type {NutritionPart} */ p) => /** @type {any} */ (p.nutrients?.values)?.[key];
     const starch = (/** @type {NutritionPart} */ p) => { const n = p.nutrients?.values; return n?.starch === undefined || n.sugar === undefined ? undefined : n.starch + n.sugar - (n.resistantStarch ?? 0); };
@@ -212,10 +215,10 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     guide('sugar', 'high', value('sugar'), v.sugar, g.sugarMax);
     guide('fat', 'high', value('fat'), v.fat, g.fatMax);
     const rmd = (/** @type {NutritionPart} */ p) => /** @type {any} */ (at.get(p)).rmd;
-    guide('rmd', 'high', rmd, v.rmd, g.rmdMax);
-    if (current.rmdMin !== undefined) guide('rmd', 'low', rmd, v.rmd, current.rmdMin, g.rmdMax);
-    for (const key of /** @type {import('./rationnutrients.js').MineralKey[]} */ (Object.keys(MINERAL_NEED))) {
-      if (swap ? constant.every((p) => value(key)(p) !== undefined) : !current.missing[key]) guide(key, 'low', value(key), v[key], MINERAL_NEED[key][0] * 0.98, MINERAL_NEED[key][0], MINERAL_NEED[key][1] * 0.98);
+    guide('rmd', 'high', rmd, v.rmd, g.rmdMax, rmdScale);
+    if (current.rmdMin !== undefined) guide('rmd', 'low', rmd, v.rmd, current.rmdMin, rmdScale);
+    for (const key of /** @type {import('./rationnutrients.js').MineralKey[]} */ (Object.keys(minerals))) {
+      if (swap ? constant.every((p) => value(key)(p) !== undefined) : !current.missing[key]) guide(key, 'low', value(key), v[key], minerals[key][0] * 0.98, Math.max(0.1, minerals[key][0]), minerals[key][1] * 0.98);
     }
     // Gesetzliche Höchstgehalte: nur Zusätze und Laborwerte, wie bei der Prüfung der Ration
     for (const key of TRACE_KEYS) {
@@ -298,15 +301,16 @@ export function applyPlan(ration, positions, amounts, feeds) {
 
 /** Wie weit die Ration neben jedem verletzten Richtwert liegt, bezogen auf den Richtwert @param {NonNullable<ReturnType<typeof rationNutrition>>} r @returns {Record<string, number>} „key:kind“ → Abstand */
 export function guideDistances(r) {
-  const g = RATION_GUIDE;
+  const g = rationGuideOf(r);
+  const minerals = mineralBasis(r);
   const v = r.perKg;
-  const need = (/** @type {import('./rationnutrients.js').MineralKey} */ key) => MINERAL_NEED[key][0] + (MINERAL_NEED[key][1] * (r.milk?.kg ?? 0)) / r.dmKg;
+  const need = (/** @type {import('./rationnutrients.js').MineralKey} */ key) => minerals[key][0] + (minerals[key][1] * (r.milk?.kg ?? 0)) / r.dmKg;
   return Object.fromEntries(rationHints(r).map(({ key, kind }) => [`${key}:${kind}`, distance(key, kind)]));
   /** @param {string} key @param {string} kind */
   function distance(key, kind) {
     if (key === 'fibre') return 1 - Number(v.fibreFeedNdf) / ((v.rumenStarchSugar ?? Infinity) <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin);
     if (key === 'starch') return Number(v.rumenStarchSugar) / g.starchSugarMax - 1;
-    if (key === 'rmd') return (kind === 'high' ? Number(v.rmd) - g.rmdMax : Number(r.rmdMin) - Number(v.rmd)) / g.rmdMax;
+    if (key === 'rmd') return (kind === 'high' ? Number(v.rmd) - g.rmdMax : Number(r.rmdMin) - Number(v.rmd)) / Math.max(1, g.rmdMax);
     if (key === 'sugar' || key === 'fat') return Number(v[key]) / (key === 'sugar' ? g.sugarMax : g.fatMax) - 1;
     return 1 - Number(v[key]) / need(/** @type {any} */ (key));
   }

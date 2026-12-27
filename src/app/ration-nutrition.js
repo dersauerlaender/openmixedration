@@ -1,6 +1,6 @@
 // Nährstoffe der Ration und geschätzte Milch, im Rationsformular und in der Eingabehilfe. Nur Darstellung.
 
-import { dryGuide, dryHints, MAX_UNKNOWN_SHARE, mineralNeed, perMilkedCow, RATION_GUIDE, rationHints } from '../core/index.js';
+import { dryGuide, dryHints, MAX_UNKNOWN_SHARE, mineralNeed, perMilkedCow, rationGuideOf, rationHints } from '../core/index.js';
 import { herdNote } from './intake-milk-view.js';
 import { moreFields, resultRow } from './form.js';
 import { esc } from './home.js';
@@ -89,28 +89,28 @@ function nutritionSections(r, info) {
     return `<tr><td>${label}${shown ? `<br><span class="muted small">Richtwert ${shown}</span>` : ''}</td><td class="num">${x === undefined ? '–' : `${n(x, d)} ${unit}`}${kind ? `<br><strong class="small nutrition-warn">${kind === 'low' ? 'zu niedrig' : 'zu hoch'}</strong>` : ''}</td></tr>`;
   };
   const v = r.perKg;
-  const g = RATION_GUIDE;
+  const g = rationGuideOf(r);
   const need = info.lactating ? mineralNeed(r) : undefined;
   const mineral = (/** @type {string} */ label, /** @type {import('../core/rationnutrients.js').MineralKey} */ key) => row(label, v[key], 'g', 1, key, need ? `ab ${n(need[key], 1)} g` : '');
   const noMinerals = need || dry ? [...new Set(Object.values(r.missing).flat())] : [];
   const main = `<table class="summary compact"><tbody>
       ${row('Energie (ME)', v.me, 'MJ', 1, 'me')}
       ${row('Dünndarmverdauliches Protein (sidP)', v.sidP, 'g', 0, 'sidP')}
-      ${row('Stickstoffbilanz im Pansen (RMD)', v.rmd, 'g N', 1, 'rmd', `${n(r.rmdMin, 1)} bis ${n(g.rmdMax, 0)} g N`)}
+      ${row('Stickstoffbilanz im Pansen (RMD)', v.rmd, 'g N', 1, 'rmd', `${n(r.rmdMin, 1)} bis ${plain(g.rmdMax)} g N`)}
       ${row('Rohprotein', v.cp, 'g', 0, 'cp')}
       ${row('Faser (aNDFom)', v.andfom, 'g', 0, 'andfom')}
-      ${row('davon aus Grob- und Saftfutter', v.fibreFeedNdf, 'g', 0, 'fibre', `ab ${g.fibreMin} g`)}
+      ${row('davon aus Grob- und Saftfutter', v.fibreFeedNdf, 'g', 0, 'fibre', `ab ${plain((v.rumenStarchSugar ?? Infinity) <= g.starchSugarLow ? g.fibreMinLowStarch : g.fibreMin)} g`)}
       ${row('Stärke', v.starch, 'g', 0)}
-      ${row('Zucker', v.sugar, 'g', 0, 'sugar', `bis ${g.sugarMax} g`)}
-      ${row('Stärke und Zucker, im Pansen abbaubar', v.rumenStarchSugar, 'g', 0, 'starch', `bis ${g.starchSugarMax} g`)}
-      ${row('Rohfett', v.fat, 'g', 0, 'fat', `bis ${g.fatMax} g`)}
+      ${row('Zucker', v.sugar, 'g', 0, 'sugar', `bis ${plain(g.sugarMax)} g`)}
+      ${row('Stärke und Zucker, im Pansen abbaubar', v.rumenStarchSugar, 'g', 0, 'starch', `bis ${plain(g.starchSugarMax)} g`)}
+      ${row('Rohfett', v.fat, 'g', 0, 'fat', `bis ${plain(g.fatMax)} g`)}
       ${v.nel === undefined ? '' : row('NEL (älteres System)', v.nel, 'MJ', 2)}
       ${mineral('Kalzium', 'ca')}${mineral('Phosphor', 'p')}${mineral('Magnesium', 'mg')}${mineral('Natrium', 'na')}${mineral('Kalium', 'k')}${mineral('Chlor', 'cl')}${mineral('Schwefel', 's')}
       ${v.k === undefined || !v.na ? '' : `<tr><td>Kalium zu Natrium${info.lactating ? '<br><span class="muted small">günstig etwa 12 : 1</span>' : ''}</td><td class="num">${n(v.k / v.na, 0)} : 1</td></tr>`}
       ${row('DCAB', v.dcab, 'meq', 0, 'dcab')}
     </tbody></table>
     ${noMinerals.length ? `<p class="muted small">Für ${noMinerals.map(esc).join(', ')} fehlen Mineralstoffwerte. Bis sie da sind, meldet die App bei diesen Stoffen kein „zu niedrig“.</p>` : ''}
-    ${need ? '<p class="muted small help-text">Der Bedarf an Mineralstoffen richtet sich nach der geschätzten Milch: Je mehr Milch die Ration hergibt, desto höher muss der Gehalt sein. Rohfett bis 45 g gilt ohne geschütztes Fett. Quellen: GfE 2023, DLG und Gruber Tabelle 2026.</p>' : ''}
+    ${need ? '<p class="muted small help-text">Der Bedarf an Mineralstoffen richtet sich nach der geschätzten Milch: Je mehr Milch die Ration hergibt, desto höher muss der Gehalt sein. Die Vorgabe von 45 g Rohfett gilt ohne geschütztes Fett. Quellen der Vorgaben: GfE 2023, DLG und Gruber Tabelle 2026.</p>' : ''}
     ${dry ? '<p class="muted small help-text">Magnesium: zur Vorbeuge gegen Milchfieber besser 3 bis 4,5 g. Kalium möglichst unter 12 g. Wie viel Kalzium erlaubt ist, hängt an der DCAB: Je niedriger sie ist, desto mehr. Ob die Energie passt, zeigt am besten die Körperkondition der Kühe. Quellen: DLG-Information 1/2025 und Gruber Tabelle 2026. Bei saurer Fütterung (Anionen) gelten andere Werte, dann bitte mit der Beratung planen.</p>' : ''}`;
   const drySummary = dry ? `<p class="small">Richtwerte für Trockensteher${info.dryPhase === 'early' ? ', frühe Zeit' : info.dryPhase === 'close' ? ', Vorbereitung' : ''}.${hints.size ? '' : ' Alle bekannten Werte liegen darin.'}</p>` : '';
   const l = info.limits ? limitsHtml(info.limits, info.lactating) : { over: '', maybe: '', low: '', table: '' };
@@ -118,7 +118,7 @@ function nutritionSections(r, info) {
     title, hints, over: l.over, maybe: `${l.maybe}${l.low}`, alerts: `${l.over}${l.maybe}\n    ${l.low}\n    `, limits: l.table,
     intro: `${tiles}${missing}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}${drySummary}`,
     hintLine: hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : '',
-    table: `<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}`,
+    table: `<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}${info.lactating || dry ? '<button class="secondary" data-action="nutrient-guide-open">Richtwerte ansehen oder ändern</button>' : ''}`,
     help: `<p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Gibt es für die Zufütterung Ist-Werte, zum Beispiel vom Roboter, zählen sie, bis du die Menge in der Ration änderst. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Bei der Weide gelten die Nährstoffe, die heute eingetragen sind.</p>`,
   };
 }

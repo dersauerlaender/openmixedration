@@ -6,6 +6,8 @@
 
 export const DRY_PHASES = /** @type {const} */ (['single', 'early', 'close']);
 
+/** @typedef {{intakePercent:number, all:Partial<Record<DryKey, Range>>} & Record<DryPhase, Partial<Record<DryKey, Range>>>} DryGuide intakePercent: Futteraufnahme mindestens, % des Gewichts; all: gilt in jeder Phase */
+
 const ALL = { rmd: { max: 1 }, sugar: { max: 75 }, fat: { max: 40 }, p: { max: 4 }, na: { min: 1.2 }, mg: { min: 2 }, k: { max: 15 } };
 /** @type {Record<DryPhase, Partial<Record<DryKey, Range>>>} */
 const BY_PHASE = {
@@ -13,27 +15,28 @@ const BY_PHASE = {
   close: { me: { min: 9.7, max: 10.4 }, sidP: { min: 95 }, cp: { min: 130 }, andfom: { min: 360 }, fibre: { min: 270 }, starch: { min: 120, max: 220 }, ca: { min: 3.8 }, dcab: { max: 200 } },
   single: { me: { min: 9.2, max: 10.2 }, sidP: { min: 92 }, cp: { min: 130 }, andfom: { min: 380 }, fibre: { min: 290 }, starch: { min: 120, max: 220 }, ca: { min: 3.7 }, dcab: { max: 200 } },
 };
-/** Futteraufnahme mindestens, Anteil am Gewicht */
-const DM_PER_BODY_MASS = 0.018;
+/** Vorgaben @type {Readonly<DryGuide>} */
+export const DRY_GUIDE = Object.freeze({ intakePercent: 1.8, all: ALL, ...BY_PHASE });
 
 /** Höchster Kalziumgehalt: Je niedriger die DCAB, desto mehr Kalzium ist erlaubt. Ohne DCAB oder über 150 meq die 6 g der Gruber Tabelle. @param {number|undefined} dcab */
 export const dryCalciumMax = (dcab) => (dcab === undefined || dcab > 150 ? 6 : dcab > 50 ? 7 : dcab >= 0 ? 9 : dcab >= -100 ? 12 : 14);
 
 /**
  * Richtwerte der Phase für diese Ration
- * @param {{perKg:Record<string, any>, rmdMin?:number}} r @param {DryPhase} phase @param {number} bodyMassKg
+ * @param {{perKg:Record<string, any>, rmdMin?:number, guide?:{dry:DryGuide}}} r @param {DryPhase} phase @param {number} bodyMassKg
  * @returns {Partial<Record<DryKey, Range>>}
  */
 export function dryGuide(r, phase, bodyMassKg) {
-  const own = BY_PHASE[phase];
+  const guide = r.guide?.dry ?? DRY_GUIDE;
+  const own = guide[phase];
   // Kalzium ist erst kurz vor der Kalbung nach oben begrenzt (Milchfieber)
   const ca = phase === 'early' ? own.ca : { ...own.ca, max: dryCalciumMax(r.perKg.dcab) };
-  return { ...ALL, ...own, ca, dm: { min: DM_PER_BODY_MASS * bodyMassKg }, rmd: { ...(r.rmdMin === undefined ? {} : { min: r.rmdMin }), ...ALL.rmd } };
+  return { ...guide.all, ...own, ca, dm: { min: (guide.intakePercent * bodyMassKg) / 100 }, rmd: { ...(r.rmdMin === undefined ? {} : { min: r.rmdMin }), ...guide.all.rmd } };
 }
 
 /**
  * Was außerhalb der Richtwerte liegt. Zu wenig von einem Mineralstoff nur, wenn jedes Futter einen Wert hat.
- * @param {{dmKg:number, perKg:Record<string, any>, rmdMin?:number, missing:Record<string, string[]|undefined>}} r @param {DryPhase} phase @param {number} bodyMassKg
+ * @param {{dmKg:number, perKg:Record<string, any>, rmdMin?:number, guide?:{dry:DryGuide}, missing:Record<string, string[]|undefined>}} r @param {DryPhase} phase @param {number} bodyMassKg
  * @returns {{key:DryKey, kind:'low'|'high'}[]}
  */
 export function dryHints(r, phase, bodyMassKg) {

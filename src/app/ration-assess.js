@@ -7,6 +7,7 @@ import { moreFields, resultRow } from './form.js';
 import { formatDate } from './format.js';
 import { renderAmountChecks } from './limits-view.js';
 import { currentNutrientsOf } from './nutrient-actions.js';
+import { nutrientGuide } from './nutrient-guide-actions.js';
 import { renderMixEntry } from './mix-view.js';
 import { renderNewFeedEntry } from './newfeed-view.js';
 import { renderPlanEntry } from './plan-view.js';
@@ -35,7 +36,7 @@ export function rationParts(draft) {
 /** Kuhdaten und zuletzt gemolkene Milch einer Gruppe; milkFactor: Tiere der Gruppe je gemolkener Kuh @param {any} group */
 export function herdData(group) {
   const today = todayLocal();
-  const cow = cowOf(group, group.lactating ? recentMilkContents(state.events, group.id, { today }) : undefined);
+  const cow = { ...cowOf(group, group.lactating ? recentMilkContents(state.events, group.id, { today }) : undefined), guide: nutrientGuide() };
   const recentMilk = group.lactating ? derived('recentMilk', `${group.id}|${today}`, () => recentMilkPerCow(state.events, group.id, { today, groups: state.master.feedGroup })) : undefined;
   return { cow, recentMilk, milkFactor: recentMilk?.herd ? recentMilk.herd.animals / recentMilk.herd.cows : 1 };
 }
@@ -110,7 +111,7 @@ export function rationNutritionHtml(draft, rows = false) {
   const checks = checkAmounts(feedAmounts(parts, state.master.feed), group.feedLimits);
   const amounts = renderAmountChecks(checks, { groupId: group.id, groupName: group.name, any: !!group.feedLimits, lactating });
   const info = {
-    limits: rationLimits(parts),
+    limits: rationLimits(parts, cow.guide.trace),
     planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
     dryPhase: group.dryPhase, cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,

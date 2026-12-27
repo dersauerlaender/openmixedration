@@ -2019,3 +2019,37 @@ test('Klicktest: Höchstmengen je Futter in den Einstellungen – ändern, gespe
   await page.waitFor("/12.kg FM/.test(document.querySelector('[data-more=food-limit-brewersGrains] > summary')?.innerText ?? '')", 'Vorgabe');
   assert.equal(await page.has('[data-action=food-limits-defaults]'), false);
 }));
+
+test('Klicktest: Nährstoff-Richtwerte in den Einstellungen – ändern, wirkt in der Ration, Gruppe zurücksetzen', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, press, typeText }) => {
+  const summary = () => page.text('[data-more=guide-proteinFat] > summary');
+  await page.click('[data-action=open-settings]');
+  await press('[data-action=nutrient-guide-open]');
+  await page.waitFor("document.querySelector('[data-more=guide-single]')", 'Seite');
+  assert.match(await summary(), /Vorgabe/);
+  await page.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })");
+  assert.ok(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'passt in die Breite');
+  await page.evaluate("document.querySelector('[data-bind=\"values.fatMax\"]').value = ''");
+  await press('[data-bind="values.fatMax"]');
+  await typeText('20');
+  await press('[data-action=nutrient-guide-save]');
+  await page.waitFor("/Richtwerte gespeichert/.test(document.querySelector('.message')?.innerText ?? '')", 'gespeichert');
+  await press('[data-action=nutrient-guide-open]');
+  await page.waitFor("/1 geändert/.test(document.querySelector('[data-more=guide-proteinFat] > summary')?.innerText ?? '')", 'geändert');
+  await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('[data-action=food-limits-open]')", 'Einstellungen');
+  await page.evaluate('history.back()');
+  await page.waitFor("document.querySelector('[data-tab=master]')", 'Start');
+  await page.click('[data-tab=master]');
+  await page.click('[data-view=rations]');
+  await page.evaluate("[...document.querySelectorAll('[data-action=edit-ration]')].find((b) => /Laktierend/.test(b.closest('.ration-group')?.innerText ?? ''))?.click()");
+  await press('[data-action=ration-tab][data-value=rating]');
+  assert.match(await page.text('[data-more=ration-nutrition] > summary'), /Rohfett zu hoch/);
+  await page.evaluate("document.querySelector('[data-more=ration-nutrition]').open = true");
+  await press('[data-action=nutrient-guide-open]');
+  await page.waitFor("document.querySelector('[data-more=guide-proteinFat]')", 'Seite aus der Ration');
+  await page.evaluate("document.querySelector('[data-more=guide-proteinFat]').open = true");
+  await press('[data-action=nutrient-guide-reset][data-id=proteinFat]');
+  await page.waitFor("/Vorgabe/.test(document.querySelector('[data-more=guide-proteinFat] > summary')?.innerText ?? '')", 'Vorgabe');
+  await press('[data-action=nutrient-guide-save]');
+  await page.waitFor("!/Rohfett zu hoch/.test(document.querySelector('[data-more=ration-nutrition] > summary')?.innerText ?? 'Rohfett zu hoch')", 'wieder im Richtwert');
+}));

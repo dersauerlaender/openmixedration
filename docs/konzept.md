@@ -1326,6 +1326,16 @@ Stand 27.12.2026, `src/core/mixrules.js`, gespeichert als Stammdaten `setting`/`
 - Alles Futter zählt zusammen; Mischfutter mit bekannter Zusammensetzung zählt mit seinen Bestandteilen. Zugeordnet wird nach dem Tabelleneintrag, sonst nach dem Namen.
 - Liegt die Ration schon über einer Grenze, bleibt sie, wie sie ist, bekommt aber nichts davon dazu. Eigene Grenzen je Gruppe gelten zusätzlich.
 
+## Nährstoff-Richtwerte (Einstellungen)
+
+Stand 27.12.2026, `src/core/nutrientguide.js`, gespeichert als Stammdaten `setting`/`nutrientGuide` (gilt für alle Geräte):
+
+- Laktierende in vier Gruppen: Struktur, Stärke und Zucker; Eiweiß im Pansen und Fett; Mengenelemente (Grundwert je kg TM und Wert je kg Milch); Spurenelemente (Empfehlung). Trockensteher: alle Phasen, frühe Zeit, Vorbereitung, eine Ration.
+- Vorgaben sind die oben genannten Richtwerte mit ihren Quellen. Gespeichert werden nur Abweichungen; Zurücksetzen geht je Gruppe oder für alle.
+- Sie gelten für die Bewertung, den Vergleich, die Silage-Prüfung und alle Vorschläge. Die Milchschätzung und die Milch aus der gemessenen Futteraufnahme hängen nicht daran.
+- Jedes Feld braucht einen Wert. Ein Mineralstoff mit zweimal 0 wird nicht geprüft.
+- Nicht änderbar: gesetzliche Höchstgehalte an Spurenelementen und die Kalzium-Obergrenze für Trockensteher nach der DCAB.
+
 ## Grenzwerte (Einstellungen)
 
 Unter Einstellungen → Grenzwerte, als Stammdaten `setting`/`thresholds` (gilt für alle Geräte):

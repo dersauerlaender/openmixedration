@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.160.0', date: '2026-12-27', items: [
+    'Neu in den Einstellungen: „Nährstoff-Richtwerte“. Faser, Stärke, Zucker, Fett, Mineralstoffe und die Werte für Trockensteher lassen sich nach Gruppen ändern und auf die Vorgabe zurücksetzen. Bewertung und Vorschläge rechnen dann damit.',
+  ] },
   { version: '0.159.0', date: '2026-12-27', items: [
     'Neu in den Einstellungen: „Höchstmengen je Futter“. Dort stehen alle üblichen Höchstmengen für Milchkühe mit Quelle. Du kannst sie ändern und einzeln oder alle auf die Vorgabe zurücksetzen.',
     'Neue Höchstmengen, zum Beispiel für Pressschnitzel, Kartoffeln, Kartoffelpülpe, Rüben, Melasse, Stroh und Sojabohnen. Biertreber ist jetzt auch auf 15 % der TM begrenzt.',
