@@ -113,3 +113,9 @@ export function fmDevBadge(dev, items) {
   if (!ratedInDm(items) || dev === null || dev === undefined || !Number.isFinite(dev)) return devBadge(dev);
   return `<span class="sev sev-none">${formatPercent(dev, true)}</span>`;
 }
+
+/** Grenze laut Hersteller: „20 % der Ration, 5 kg FM je Tier und Tag“ @param {import('../core/nutrients.js').MakerLimit} m */
+export function makerText(m) {
+  const n = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 }).format(x);
+  return [...(m.maxPercent === undefined ? [] : [`${n(m.maxPercent)}\u00a0% der Ration`]), ...(m.maxFmKg === undefined ? [] : [`${n(m.maxFmKg)}\u00a0kg FM je Tier und Tag`])].join(' und ');
+}

@@ -260,6 +260,8 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - Der Höchstgehalt hängt an der Zulassung der Zusätze. Liegt der Gehalt darüber, heißt es „eher hoch“, wenn das Element zugesetzt ist, sonst „von Natur aus hoch“ mit dem Hinweis, dass kein weiterer Zusatz nötig ist.
   Tabellenwerte schwanken stark, bei Selen in Raps liegen Quellen um etwa das Fünffache auseinander.
 - Fehlen Angaben, ist der Wert eine Untergrenze („ab“), und das Futtermittel wird genannt.
+- Höchstmenge laut Hersteller (`maxFmKg` am Eintrag, kg FM je Tier und Tag, umgerechnet mit dem TS-Gehalt des Eintrags): gilt wie der Höchstanteil. Gelesen wird sie nur mit einem Wort für die Obergrenze („max. 5 kg je Tier und Tag“);
+  bloße Mengenempfehlungen und mehrere verschiedene Angaben, etwa für Kühe und Jungvieh, bleiben offen.
 - Höchstanteil laut Hersteller (`maxPercent` am Eintrag, Anteil an der TM der Ration mit Zufütterung und Weide). Er bleibt eine Grenze, auch im Rationsplaner.
   Es gilt der neueste passende Eintrag, der eine Grenze nennt (Einträge der Charge vor allgemeinen). Ein neuerer Eintrag ohne Grenze hebt sie nicht auf; die App nennt dann das Datum des Eintrags, aus dem sie stammt.
 - Die App warnt nur, sie sperrt nichts. Empfohlene Mengen und Erfahrungswerte je Futtermittel sind keine harten Grenzen und fehlen noch.
@@ -288,7 +290,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   höchstens 1 % weniger Milch, „Günstiger und gesünder“ = näher an die Richtwerte ohne sinkenden IOFC. Sind alle Richtwerte eingehalten, gibt es für „Gesünder“ nichts zu tun.
 - Geändert werden nur Mengen vorhandener Futtermittel, je Futtermittel höchstens um die gewählte Schrittweite (5, 10, 20 oder 50 %, Vorgabe 10 %). Fest bleiben Kategorien, „je 1000 kg Mischung“, Weide und Futter unter 1 % der TM.
 - Übliche Höchstmengen je Futter (Einstellungen) gelten; was heute schon darüber liegt, wird nicht mehr.
-- Eigene Mindest- und Höchstmengen und der Höchstanteil des Herstellers gelten; liegt eine Menge schon außerhalb, geht sie so weit zurück, wie die Schrittweite erlaubt. Eingehaltene Richtwerte bleiben eingehalten, verletzte werden nicht schlechter.
+- Eigene Mindest- und Höchstmengen und die Grenzen des Herstellers gelten; liegt eine Menge schon außerhalb, geht sie so weit zurück, wie die Schrittweite erlaubt. Eingehaltene Richtwerte bleiben eingehalten, verletzte werden nicht schlechter.
 - Die Futteraufnahme bleibt gleich, außer bei der Zufütterung: 1 kg TM mehr erhöht sie um 0,5 kg TM und verdrängt 0,5 kg TM am Trog (Größenordnung nach Gruber Tabelle 2026).
 - Der gerundete Vorschlag wird mit derselben Rechnung wie die Ration geprüft und nur gezeigt, wenn er dem Ziel wirklich nützt. Genannt wird, welche Grenze einen besseren aufhält.
 - **Schlechtere Silage:** Vorschlag und Ration zeigen, für wie viel Milch das Futter reicht, wenn alle Futtermittel unter 60 % TS bei gleicher Menge FM 2 Prozentpunkte weniger TS haben, 3 Prozentpunkte schlechter
@@ -339,7 +341,7 @@ Werte je kg TM aus DLG-Information 1/2025, Tab. 13, in der Reihenfolge früh / V
 - Je Gruppe und Futtermittel frei wählbar (`feedLimits` an der Gruppe), je Tier und Tag in kg FM, kg TM oder % der TM, auch für Zufütterung wie Kraftfutter am Roboter (dort zählt der Ist-Wert, siehe oben).
 - Geprüft wird im Rationsformular und in der Eingabehilfe, Kategorien und Mischlager aufgeteilt auf ihre Futtermittel. Die Mindestmenge gilt nur, wenn das Futter in der Ration steht. Die App warnt, sie sperrt nichts.
 - Einheit wechseln rechnet die Grenze über die Menge in der Ration um; ist das Futter nicht darin, bleibt das Feld leer.
-- Daneben steht für Milchkühe die übliche Höchstmenge aus den Einstellungen und der Höchstanteil laut Hersteller. Beides wird nicht in die eigenen Grenzen übernommen.
+- Daneben steht für Milchkühe die übliche Höchstmenge aus den Einstellungen und die Grenze laut Hersteller. Beides wird nicht in die eigenen Grenzen übernommen.
 
 **Berichte und geteilte Dateien** (Stand 26.12.2026):
 

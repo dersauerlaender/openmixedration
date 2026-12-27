@@ -51,8 +51,19 @@ function parseAdditives(text) {
 
 /** Höchstanteil laut Fütterungshinweis („nur bis 20 % der Ration“) @param {string} text */
 function parseMaxPercent(text) {
-  const m = /(?:bis(?:\s+zu)?|höchstens|maximal|max\.?)\s+(\d{1,3}(?:[.,]\d+)?)\s*%\s+(?:in\s+)?(?:der|zur)\s+(?:gesamten\s+|täglichen\s+)?(?:Gesamt-?|Tages-?|Futter-?)?ration/i.exec(text);
+  const m = /(?:bis(?:\s+zu)?|höchstens|maximal|max\.?)\s+(\d{1,3}(?:[.,]\d+)?)\s*%\s+(?:(?:der|an\s+der)\s+(?:Trockenmasse|Trockensubstanz|TM|TS)\s+)?(?:in\s+)?(?:der|zur)\s+(?:gesamten\s+|täglichen\s+)?(?:Gesamt-?|Tages-?|Futter-?)?ration/i.exec(text);
   const x = m ? toNumber(m[1]) : NaN;
+  return x > 0 && x <= 100 ? x : undefined;
+}
+
+/**
+ * Höchstmenge laut Fütterungshinweis in kg FM je Tier und Tag („max. 5 kg je Tier und Tag“, „nicht mehr als 200 g je Kuh und Tag“). Nur mit einem Wort für die Obergrenze: „150 g je Tier und Tag“ und „100 bis 200 g“
+ * sind Empfehlungen. Stehen mehrere verschiedene da, etwa für Kühe und Jungvieh, bleibt es offen. @param {string} text
+ */
+function parseMaxFmKg(text) {
+  const re = /(?<!\d\s*(?:kg|g)?\s*)(?:bis(?:\s+zu)?|höchstens|maximal|max\.?|nicht\s+mehr\s+als)\s+(\d{1,4}(?:[.,]\d+)?)\s*(kg|g)\s+(?:(?:je|pro)\s+(?:Tier|Kuh|Milchkuh|Rind)\s*(?:und|\/|je|pro)\s*Tag|(?:je|pro)\s+(?:Tier|Kuh|Milchkuh|Rind)\s+täglich|(?:täglich|am\s+Tag|(?:je|pro)\s+Tag)\s+(?:und|je|pro)\s+(?:Tier|Kuh|Milchkuh|Rind))(?![\wäöüß])/gi;
+  const found = new Set([...text.matchAll(re)].map((m) => (m[2].toLowerCase() === 'g' ? toNumber(m[1]) / 1000 : toNumber(m[1]))));
+  const x = found.size === 1 ? [...found][0] : NaN;
   return x > 0 && x <= 100 ? x : undefined;
 }
 
@@ -66,7 +77,7 @@ function numberFirst(text, names) {
 /**
  * Text eines Lieferscheins oder Sackanhängers auslesen: Gehalte und Zusammensetzung. Was nicht erkannt wird, fehlt im Ergebnis.
  * @param {string} text
- * @returns {{values: Partial<Record<FeedValueKey, number>>, components: {percent:number, name:string}[], date?:string, additives:Partial<Record<'cu'|'zn'|'mn'|'se', number>>, maxPercent?:number}} Werte wie gedruckt (% bzw. MJ, g und mg je kg Futter)
+ * @returns {{values: Partial<Record<FeedValueKey, number>>, components: {percent:number, name:string}[], date?:string, additives:Partial<Record<'cu'|'zn'|'mn'|'se', number>>, maxPercent?:number, maxFmKg?:number}} Werte wie gedruckt (% bzw. MJ, g und mg je kg Futter)
  */
 export function parseLabelText(text) {
   const all = text.replace(/\u00a0/g, ' ');
@@ -89,7 +100,8 @@ export function parseLabelText(text) {
   const list = heading ? all.slice(start) : Object.keys(values).length ? '' : all;
   const date = deliveryDate(all);
   const maxPercent = parseMaxPercent(all.replace(/\s+/g, ' '));
-  return { values, components: parseComposition(list.split(/Fütterungshinweis|Zusatzstoffe|Analytische|Hinweis|Nettomasse|Hersteller/i)[0]), ...(date ? { date } : {}), additives: parseAdditives(all), ...(maxPercent === undefined ? {} : { maxPercent }) };
+  const maxFmKg = parseMaxFmKg(all.replace(/\s+/g, ' '));
+  return { values, components: parseComposition(list.split(/Fütterungshinweis|Zusatzstoffe|Analytische|Hinweis|Nettomasse|Hersteller/i)[0]), ...(date ? { date } : {}), additives: parseAdditives(all), ...(maxPercent === undefined ? {} : { maxPercent }), ...(maxFmKg === undefined ? {} : { maxFmKg }) };
 }
 
 /** Lieferdatum: das häufigste Datum, bei Gleichstand das früheste (Haltbarkeit steht nur einmal und liegt später) @param {string} text */

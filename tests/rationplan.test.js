@@ -72,6 +72,11 @@ test('Eigene Grenzen und Höchstanteil des Herstellers halten, von außerhalb wi
   const labelled = positions();
   labelled[2].parts[0].nutrients = effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'X', values: V.ausgleich }), [{ id: 'l', analysis: /** @type {any} */ ({ feedId: 'ausgleich', source: 'label', date: '2026-12-01', values: {}, maxPercent: 14 }) }]);
   assert.ok((dmOf(plan('milk', {}, labelled)).ausgleich / sum(base)) * 100 <= 14 + 0.2);
+  // Höchstmenge des Herstellers: 3,5 kg FM mit 88 % TS
+  const capped = positions();
+  capped[2].parts[0].nutrients = effectiveNutrients(/** @type {any} */ ({ source: 'table', table: 'T', entryId: '1', name: 'X', values: V.ausgleich }), [{ id: 'l', analysis: /** @type {any} */ ({ feedId: 'ausgleich', source: 'label', date: '2026-12-01', dmFraction: 0.88, values: {}, maxFmKg: 3.5 }) }]);
+  assert.ok(dmOf(plan('milk', {}, capped)).ausgleich <= 3.5 * 0.88 + 1e-6);
+  assert.ok(dmOf(plan('milk')).ausgleich > 3.5 * 0.88);
 });
 
 test('Gesünder: Abstand zu den Richtwerten sinkt, Milch höchstens 1 % weniger; ohne Verstoß nichts zu tun', () => {

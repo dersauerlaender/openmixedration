@@ -20,6 +20,7 @@ import { degradationOf, mixValues } from './feedmix.js';
  * @property {import('./feedmix.js').FeedComponent[]} [components] Zusammensetzung eines Mischfutters laut Lieferschein
  * @property {Partial<Record<'cu'|'zn'|'mn'|'se', number>>} [additives] zugesetzte Spurenelemente laut Lieferschein, mg je kg TM; kommen zum Gehalt des Futters dazu
  * @property {number} [maxPercent] Höchstanteil an der Ration laut Hersteller, %
+ * @property {number} [maxFmKg] Höchstmenge laut Hersteller, kg FM je Tier und Tag
  * @property {string} [note]
  */
 
@@ -88,6 +89,7 @@ export function validateFeedAnalysis(a, { today }) {
   else if (a.components && mixValues(a.components).sum > 101) problems.push('Die Zusammensetzung ergibt mehr als 100 %.');
   if (Object.values(a.additives ?? {}).some((x) => !(Number.isFinite(x) && x >= 0))) problems.push('Zusätze dürfen nicht negativ sein.');
   if (a.maxPercent !== undefined && !(a.maxPercent > 0 && a.maxPercent <= 100)) problems.push('Der Höchstanteil an der Ration muss über 0 und höchstens 100 % sein.');
+  if (a.maxFmKg !== undefined && !(a.maxFmKg > 0 && a.maxFmKg <= 100)) problems.push('Die Höchstmenge je Tier und Tag muss über 0 und höchstens 100 kg sein.');
   if (list.some(([key, x]) => !Number.isFinite(x) || (x < 0 && !SIGNED.has(key)))) problems.push('Negative Werte gibt es nur bei RMD, RNB und DCAB.');
   const parts = (v.ash ?? 0) + (v.cp ?? 0) + (v.fat ?? 0) + (v.starch ?? 0) + (v.sugar ?? 0) + Math.max(v.andfom ?? 0, v.crudeFibre ?? 0);
   // Harnstoff hat rechnerisch mehr als 1000 g Rohprotein; etwas Spielraum wegen der Messunsicherheit
@@ -151,7 +153,7 @@ export function gfe2023Values(v) {
 
 /** Woher ein Wert kommt: eigene Angabe, Tabelle, aus den Bestandteilen, nach GfE 2023 gerechnet @typedef {'own'|'table'|'mix'|'calculated'} Origin */
 
-/** Grenze laut Hersteller mit dem Eintrag, aus dem sie stammt @typedef {{id:string, date:string, maxPercent?:number}} MakerLimit */
+/** Grenze laut Hersteller mit dem Eintrag, aus dem sie stammt; maxDmKg: Höchstmenge in kg TM je Tier und Tag, umgerechnet mit dem TS-Gehalt des Eintrags @typedef {{id:string, date:string, maxPercent?:number, maxFmKg?:number, maxDmKg?:number}} MakerLimit */
 
 /**
  * Grenze laut Hersteller: Einträge der Charge vor allgemeinen, der neueste, der eine nennt. Ein neuerer Eintrag ohne Grenze (Laborbericht, unvollständiger Lieferschein) hebt sie nicht auf.
@@ -159,8 +161,10 @@ export function gfe2023Values(v) {
  */
 function makerLimitOf(analyses, batchIds) {
   for (const batchId of [...batchIds, undefined]) {
-    const x = analyses?.find((y) => (y.analysis.batchId || undefined) === batchId && y.analysis.maxPercent !== undefined);
-    if (x) return { id: x.id, date: x.analysis.date, maxPercent: x.analysis.maxPercent };
+    const x = analyses?.find((y) => (y.analysis.batchId || undefined) === batchId && (y.analysis.maxPercent !== undefined || y.analysis.maxFmKg !== undefined));
+    if (!x) continue;
+    const { date, maxPercent, maxFmKg, dmFraction } = x.analysis;
+    return { id: x.id, date, ...(maxPercent === undefined ? {} : { maxPercent }), ...(maxFmKg === undefined ? {} : { maxFmKg, maxDmKg: maxFmKg * (dmFraction ?? 1) }) };
   }
   return undefined;
 }

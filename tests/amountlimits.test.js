@@ -50,7 +50,7 @@ test('Anzeige: Namen maskiert, Warnung offen, ohne Grenzen nur der Einstieg', ()
   assert.match(html, /2 bis 4/);
   assert.match(renderAmountChecks(checkAmounts(amounts, { k: { unit: 'fm', max: 6 } }), info), /in deinen Grenzen/);
   assert.match(renderAmountChecks([], { ...info, any: false }), /Grenzen festlegen/);
-  const page = renderFeedLimits({ rows: [{ feedId: 'k', unit: 'fm', min: 2.5, max: undefined }, { feedId: 'o', unit: 'dm' }] }, { groupName: 'Kühe', feeds, amounts, makerMax: { k: 20 }, addable: [], lactating: true, problems: [] });
+  const page = renderFeedLimits({ rows: [{ feedId: 'k', unit: 'fm', min: 2.5, max: undefined }, { feedId: 'o', unit: 'dm' }] }, { groupName: 'Kühe', feeds, amounts, makerMax: { k: { id: 'l', date: '2026-12-01', maxPercent: 20 } }, addable: [], lactating: true, problems: [] });
   assert.match(page, /rows\.0\.min"[^>]*value="2,5"/);
   assert.match(page, /Laut Hersteller höchstens 20\u00a0%/);
   assert.match(page, /value="fm"\s+disabled/);

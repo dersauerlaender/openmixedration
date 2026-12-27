@@ -27,14 +27,14 @@ function traceOf(part, key) {
 /**
  * Ration prüfen: Spurenelemente nur als Hinweis, denn Tabellen- und Laborwerte treffen das gefütterte Futter nur ungefähr. Der Höchstgehalt gilt für die ganze Tagesration und
  * hängt an der Zulassung der Zusätze: `high` ist `added`, wenn das Element zugesetzt ist, sonst `natural`. Fehlen Angaben, ist der Gehalt eine Untergrenze. Unter der Empfehlung
- * (`low`) nur, wenn alle Angaben da sind. Der Höchstanteil laut Hersteller (`shares`) bleibt eine Grenze.
+ * (`low`) nur, wenn alle Angaben da sind. Höchstanteil (`shares`) und Höchstmenge (`amounts`) laut Hersteller bleiben Grenzen.
  * @param {NutritionPart[]} parts Futter je Tier und Tag, mit Zufütterung und Weide @param {Readonly<Record<TraceKey, number>>} [need] Empfehlung, mg je kg TM
- * @returns {{trace:{key:TraceKey, mgPerKg:number, addedPerKg:number, min:number, max:number, low:boolean, high?:'added'|'natural', missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[]}}
+ * @returns {{trace:{key:TraceKey, mgPerKg:number, addedPerKg:number, min:number, max:number, low:boolean, high?:'added'|'natural', missing:string[]}[], shares:{name:string, percent:number, max:number, over:boolean}[], amounts:{name:string, fmKg:number, max:number, over:boolean}[]}}
  */
 export function rationLimits(parts, need = TRACE_NEED) {
   const list = parts.filter((p) => p.dmKg > 0);
   const dmKg = list.reduce((s, p) => s + p.dmKg, 0);
-  if (!(dmKg > 0)) return { trace: [], shares: [] };
+  if (!(dmKg > 0)) return { trace: [], shares: [], amounts: [] };
   const trace = TRACE_KEYS.map((key) => {
     let mg = 0;
     let added = 0;
@@ -52,5 +52,11 @@ export function rationLimits(parts, need = TRACE_NEED) {
     const percent = (p.dmKg / dmKg) * 100;
     return [{ name: p.name, percent, max, over: percent > max + 1e-9 }];
   });
-  return { trace, shares };
+  const amounts = list.flatMap((p) => {
+    const { maxFmKg, maxDmKg } = p.nutrients?.maker ?? {};
+    if (!maxFmKg || !maxDmKg) return [];
+    const fmKg = (p.dmKg / maxDmKg) * maxFmKg;
+    return [{ name: p.name, fmKg, max: maxFmKg, over: fmKg > maxFmKg + 1e-9 }];
+  });
+  return { trace, shares, amounts };
 }

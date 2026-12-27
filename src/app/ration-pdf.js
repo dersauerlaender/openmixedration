@@ -140,7 +140,7 @@ export function rationPdf(d) {
   if (missing.length) doc.text(`Ohne vollständige Mineralstoffwerte: ${missing.join(', ')}. Bei diesen Stoffen wird kein „zu niedrig“ gemeldet.`, { size: 9, gap: 1 });
 
   // ---------- Grenzen ----------
-  const { trace = [], shares = [] } = info.limits ?? {};
+  const { trace = [], shares = [], amounts = [] } = info.limits ?? {};
   if (trace.length) {
     doc.heading('Spurenelemente je kg Futter (88 % TS)');
     doc.table([{ width: 28 }, { width: 18, right: true }, { width: 18, right: true }, { width: 18, right: true }, { width: 24, right: true }], ['', 'Ration', info.lactating ? 'empfohlen ab' : '', 'Höchstgehalt', 'Hinweis'], trace.map((t) => {
@@ -151,6 +151,7 @@ export function rationPdf(d) {
     if (gaps.length) doc.text(`„ab“ heißt: Es kann mehr sein, es fehlen Angaben für ${gaps.join(', ')}.`, { size: 9, gap: 1 });
   }
   for (const s of shares.filter((x) => x.over)) doc.text(`${s.name}: ${n(s.percent, 1)} % der Ration, laut Hersteller höchstens ${plain(s.max)} %.`, { warn: true, bold: true, size: 9 });
+  for (const s of amounts.filter((x) => x.over)) doc.text(`${s.name}: ${n(s.fmKg, 2)} kg FM je Tier und Tag, laut Hersteller höchstens ${plain(s.max)} kg.`, { warn: true, bold: true, size: 9 });
 
   if (trace.length || (r && Object.keys(r.perKg).length)) doc.text(LAB_ADVICE, { size: 9, gap: 1 });
 

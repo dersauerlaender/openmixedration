@@ -2,7 +2,7 @@
 
 import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, PASTURE_FEED, TRACE_KEYS, valuesFromInput } from '../core/index.js';
 import { actionBar, moreFields, pageActions } from './form.js';
-import { formatDate, formatPercent } from './format.js';
+import { formatDate, formatPercent, makerText } from './format.js';
 import { esc } from './home.js';
 
 /** @typedef {import('../core/feedtable.js').FeedTableEntry} FeedTableEntry */
@@ -135,7 +135,7 @@ export function renderFeedNutrients(feed, { effective: e, analyses, batches, bat
       ${batches.length ? `<label class="input"><span class="label">Werte für</span><select data-nutrient-batch><option value="">alle Chargen</option>${batches.map((b) => `<option value="${esc(b.id)}" ${b.id === batchId ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select></label>` : ''}
       ${head}
       ${e ? renderFeedValues(e.values, own ? e.origin : undefined) : ''}
-      ${own?.additives ? `<p class="small">Dazu Zusätze laut Lieferschein, je kg TM: ${TRACE_KEYS.filter((k) => own.additives?.[k] !== undefined).map((k) => `${FIELD[k].label} ${num(own.additives?.[k], k === 'se' ? 2 : 0)}\u00a0mg`).join(', ')}.</p>` : ''}${e?.maker?.maxPercent === undefined ? '' : `<p class="small">Höchstens ${inputText(e.maker.maxPercent)}\u00a0% der Ration laut Hersteller${e.maker.id === e.own?.id ? '' : `, aus dem Eintrag vom ${formatDate(e.maker.date)}. Gilt weiter, bis ein neuerer Eintrag eine andere Grenze nennt. Ändern oder löschen kannst du sie dort`}.</p>`}
+      ${own?.additives ? `<p class="small">Dazu Zusätze laut Lieferschein, je kg TM: ${TRACE_KEYS.filter((k) => own.additives?.[k] !== undefined).map((k) => `${FIELD[k].label} ${num(own.additives?.[k], k === 'se' ? 2 : 0)}\u00a0mg`).join(', ')}.</p>` : ''}${!e?.maker ? '' : `<p class="small">Höchstens ${makerText(e.maker)} laut Hersteller${e.maker.id === e.own?.id ? '' : `, aus dem Eintrag vom ${formatDate(e.maker.date)}. Gilt weiter, bis ein neuerer Eintrag eine andere Grenze nennt. Ändern oder löschen kannst du sie dort`}.</p>`}
       ${own?.components ? moreFields(renderComposition(own.components, own.values), { title: 'Zusammensetzung', key: 'nutrient-composition' }) : ''}
       ${own && !table && !e?.mix?.values ? '<p class="muted small help-text">Bei Mischfutter: Trage beim Lieferschein auch die Zusammensetzung ein. Sonst ordne zusätzlich einen Eintrag aus der Tabelle zu, wenn einer passt. Damit füllt die App Lücken und rechnet dünndarmverdauliches Protein (sidP) und RMD.</p>' : ''}
       ${pageActions({
@@ -222,7 +222,8 @@ export function renderAnalysisForm(d, info) {
   const limits = label ? `<h3>Zusätze je kg Futter</h3>${TRACE_KEYS.map(additive).join('')}
         <p class="muted small help-text">Stehen auf dem Lieferschein unter „Zusatzstoffe“. Gibt es ein Element zweimal, zum Beispiel als Oxid und als Chelat, zähle beide zusammen. Die App rechnet den Gehalt der Bestandteile dazu und vergleicht die ganze Ration mit dem gesetzlichen Höchstgehalt, als Hinweis.</p>
         <label class="value-row"><span>Höchstens in der Ration</span><span class="with-unit"><input data-bind="maxPercent" data-type="number" type="text" inputmode="decimal" value="${inputText(d.maxPercent)}" placeholder="–"> <span class="unit">%</span></span></label>
-        <p class="muted small help-text">Steht im Fütterungshinweis, zum Beispiel „nur bis 20 % der Ration“.</p>` : '';
+        <label class="value-row"><span>Höchstens je Tier und Tag</span><span class="with-unit"><input data-bind="maxFmKg" data-type="number" type="text" inputmode="decimal" value="${inputText(d.maxFmKg)}" placeholder="–"> <span class="unit">kg FM</span></span></label>
+        <p class="muted small help-text">Steht im Fütterungshinweis, zum Beispiel „nur bis 20 % der Ration“ oder „max. 5 kg je Tier und Tag“. 200 g sind 0,2 kg. Meint der Hinweis Kälber oder Jungvieh, trage ihn hier nicht ein.</p>` : '';
   return `<section class="card"><h2>${esc(info.feed.name)}</h2>
       ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
       <div class="form">

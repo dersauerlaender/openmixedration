@@ -231,7 +231,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
         rows.push({ x: unit(i), b: p.dmKg * (1 + s), about: { type: 'step', name: p.name, kind: 'high' } });
         rows.push({ x: unit(i, -1), b: -p.dmKg * (1 - s), about: { type: 'step', name: p.name, kind: 'low' } });
       });
-      // Eigene Grenzen und Höchstanteil des Herstellers, je Futtermittel über alle Positionen
+      // Eigene Grenzen und die des Herstellers, je Futtermittel über alle Positionen
       const bound = (/** @type {string} */ feedId, /** @type {'fm'|'dm'|'percent'} */ kindOf, /** @type {number} */ limit, /** @type {'low'|'high'} */ kind, /** @type {Binding} */ about) => {
         const share = positions.map((p) => p.parts.reduce((s, q) => s + (q.key === feedId ? q.dmKg : 0), 0) / p.dmKg);
         const amount = positions.reduce((s, p, i) => s + p.dmKg * share[i], 0);
@@ -256,8 +256,9 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
         if (l.min !== undefined) bound(feedId, l.unit, l.min, 'low', { type: 'limit', name, kind: 'low' });
       }
       for (const q of all) {
-        const max = q.nutrients?.maker?.maxPercent;
-        if (max !== undefined) bound(q.key, 'percent', max, 'high', { type: 'maker', name: q.name, kind: 'high' });
+        const { maxPercent, maxDmKg } = q.nutrients?.maker ?? {};
+        if (maxPercent !== undefined) bound(q.key, 'percent', maxPercent, 'high', { type: 'maker', name: q.name, kind: 'high' });
+        if (maxDmKg !== undefined) bound(q.key, 'dm', maxDmKg, 'high', { type: 'maker', name: q.name, kind: 'high' });
       }
     }
   }

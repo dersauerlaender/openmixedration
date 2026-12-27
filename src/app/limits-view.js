@@ -2,6 +2,7 @@
 
 import { limitHint } from '../core/index.js';
 import { actionBar, moreFields } from './form.js';
+import { makerText } from './format.js';
 import { esc } from './home.js';
 
 /** @typedef {import('../core/amountlimits.js').LimitUnit} LimitUnit */
@@ -31,7 +32,7 @@ export function renderAmountChecks(checks, { groupId, groupName, any, lactating 
 /**
  * Seite: Grenzen einer Gruppe
  * @param {{rows:{feedId:string, unit:LimitUnit, min?:number, max?:number}[]}} draft
- * @param {{groupName:string, feeds:Record<string, any>, amounts:ReturnType<typeof import('../core/amountlimits.js').feedAmounts>, makerMax:Record<string, number|undefined>, addable:{id:string, name:string}[], lactating:boolean, foodLimits?:readonly import('../core/mixrules.js').FoodLimit[], problems:string[]}} info
+ * @param {{groupName:string, feeds:Record<string, any>, amounts:ReturnType<typeof import('../core/amountlimits.js').feedAmounts>, makerMax:Record<string, import('../core/nutrients.js').MakerLimit|undefined>, addable:{id:string, name:string}[], lactating:boolean, foodLimits?:readonly import('../core/mixrules.js').FoodLimit[], problems:string[]}} info
  */
 export function renderFeedLimits(draft, info) {
   const row = (/** @type {typeof draft.rows[number]} */ r, /** @type {number} */ i) => {
@@ -40,7 +41,7 @@ export function renderFeedLimits(draft, info) {
     const hint = info.lactating ? limitHint(name, info.foodLimits) : undefined;
     const field = (/** @type {'min'|'max'} */ key, /** @type {string} */ label) => `<label class="input"><span class="label">${label}</span><input data-bind="rows.${i}.${key}" data-type="number" type="text" inputmode="decimal" value="${inputText(r[key])}" placeholder="–"></label>`;
     return `<h3>${esc(name)}</h3>
-        <p class="muted small">${a ? `In der Ration: ${a.fm === undefined ? '' : `${n(a.fm)}\u00a0kg FM, `}${n(a.dm)}\u00a0kg TM, ${n(a.percent)}\u00a0% der TM` : 'Nicht in dieser Ration'}${info.makerMax[r.feedId] === undefined ? '' : `<br>Laut Hersteller höchstens ${plain(Number(info.makerMax[r.feedId]))}\u00a0% der Ration`}${hint ? `<br>Üblich: ${esc(hint)}` : ''}</p>
+        <p class="muted small">${a ? `In der Ration: ${a.fm === undefined ? '' : `${n(a.fm)}\u00a0kg FM, `}${n(a.dm)}\u00a0kg TM, ${n(a.percent)}\u00a0% der TM` : 'Nicht in dieser Ration'}${info.makerMax[r.feedId] ? `<br>Laut Hersteller höchstens ${makerText(/** @type {any} */ (info.makerMax[r.feedId]))}` : ''}${hint ? `<br>Üblich: ${esc(hint)}` : ''}</p>
         <div class="limit-row">${field('min', 'mindestens')}${field('max', 'höchstens')}
           <label class="input"><span class="label">Einheit</span><select data-limit-unit="${i}">${Object.entries(UNIT).map(([key, text]) => `<option value="${key}" ${key === r.unit ? 'selected' : ''} ${key === 'fm' && !(info.feeds[r.feedId]?.dmFraction > 0) ? 'disabled' : ''}>${text}</option>`).join('')}</select></label></div>`;
   };

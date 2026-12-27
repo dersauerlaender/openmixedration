@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.167.0', date: '2026-12-27', items: [
+    'Lieferschein: Die App liest jetzt auch Höchstmengen wie „max. 5 kg je Tier und Tag“ oder „nicht mehr als 200 g je Kuh und Tag“. Sie stehen bei den eigenen Werten des Futtermittels und lassen sich dort ändern.',
+    'Die Ration warnt, wenn die Menge darüber liegt, und die Vorschläge für die Mengen halten sie ein.',
+    'Auch „25 % der Trockenmasse der Ration“ wird jetzt als Höchstanteil erkannt.',
+  ] },
   { version: '0.166.3', date: '2026-12-27', items: [
     'Behoben: Der Höchstanteil laut Hersteller fiel weg, wenn später ein Laborbericht oder ein Lieferschein ohne diese Angabe dazukam. Er gilt jetzt weiter, bis ein neuerer Eintrag eine andere Grenze nennt.',
   ] },

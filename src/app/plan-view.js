@@ -38,7 +38,7 @@ function reasons(binding, step) {
     if (b.type === 'limit') return `deine ${b.kind === 'high' ? 'Höchstmenge' : 'Mindestmenge'} bei ${esc(b.name)}`;
     if (b.type === 'daily') return `übliche Höchstmenge für ${esc(b.name)} (Einstellungen)`;
     if (b.type === 'stock') return `dein Vorratsziel bei ${esc(b.name)}`;
-    if (b.type === 'maker') return `Höchstanteil laut Hersteller bei ${esc(b.name)}`;
+    if (b.type === 'maker') return `Grenze laut Hersteller bei ${esc(b.name)}`;
     return `Richtwert für ${HINT_NAMES[b.key] ?? b.key}`;
   });
 }

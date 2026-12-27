@@ -41,8 +41,8 @@ export function renderNutritionRows(r, info) {
   const trace = info.limits?.trace ?? [];
   const names = (/** @type {typeof trace} */ list) => list.map((t) => TRACE_NAMES[t.key]).join(', ');
   const high = trace.filter((t) => t.high), low = info.lactating ? trace.filter((t) => t.low) : [];
-  const shares = (info.limits?.shares ?? []).filter((x) => x.over);
-  const limit = [shares.length ? `${shares.map((x) => x.name).join(', ')} über dem Höchstanteil` : '', high.length ? `Hinweis: ${names(high)} rechnerisch hoch` : '', low.length ? `${names(low)} rechnerisch unter der Empfehlung` : ''].filter(Boolean);
+  const shares = [...(info.limits?.shares ?? []), ...(info.limits?.amounts ?? [])].filter((x) => x.over);
+  const limit = [shares.length ? `${[...new Set(shares.map((x) => x.name))].join(', ')} über der Herstellergrenze` : '', high.length ? `Hinweis: ${names(high)} rechnerisch hoch` : '', low.length ? `${names(low)} rechnerisch unter der Empfehlung` : ''].filter(Boolean);
   return {
     alerts: s.over,
     milk: resultRow(info.lactating ? 'Milch aus dem Futter' : 'Futteraufnahme', milk, `${s.intro}${s.help}`, 'rating-milk'),
@@ -139,10 +139,11 @@ export const TRACE_NAMES = { cu: 'Kupfer', zn: 'Zink', mn: 'Mangan', se: 'Selen'
 export const LAB_ADVICE = 'Mineralstoffe aus der Futterwerttabelle sind nur eine Orientierung. Lass dein Futter im Labor untersuchen, bevor du die Mineralstoffe änderst. Auch Laborwerte können innerhalb eines Silos schwanken.';
 
 /** Spurenelemente als Hinweis, Höchstanteile laut Hersteller als Grenze @param {ReturnType<typeof import('../core/feedlimits.js').rationLimits>} l @param {boolean} lactating Empfehlungen gelten für Milchkühe */
-function limitsHtml({ trace, shares }, lactating) {
-  if (!trace.length && !shares.length) return { over: '', notes: '', table: '' };
+function limitsHtml({ trace, shares, amounts }, lactating) {
+  if (!trace.length && !shares.length && !amounts.length) return { over: '', notes: '', table: '' };
   const mg = (/** @type {{key:string}} */ t, /** @type {number} */ x) => n(x, t.key === 'se' ? 2 : 0);
-  const over = shares.filter((s) => s.over).map((s) => `${esc(s.name)}: ${n(s.percent, 1)}\u00a0% der Ration, laut Hersteller höchstens ${plain(s.max)}\u00a0%.`);
+  const over = [...shares.filter((s) => s.over).map((s) => `${esc(s.name)}: ${n(s.percent, 1)}\u00a0% der Ration, laut Hersteller höchstens ${plain(s.max)}\u00a0%.`),
+    ...amounts.filter((s) => s.over).map((s) => `${esc(s.name)}: ${n(s.fmKg, 2)}\u00a0kg FM je Tier und Tag, laut Hersteller höchstens ${plain(s.max)}\u00a0kg.`)];
   const high = trace.filter((t) => t.high).map((t) => `${TRACE_NAMES[t.key]}: rechnerisch ${t.missing.length ? 'mindestens ' : ''}${mg(t, t.mgPerKg)}\u00a0mg je kg Futter, der gesetzliche Höchstgehalt mit Zusätzen ist ${mg(t, t.max)}\u00a0mg. ${t.high === 'added'
     ? `Davon sind ${mg(t, t.addedPerKg)}\u00a0mg zugesetzt.` : 'Ein Zusatz ist nicht eingetragen, dann kommt der Gehalt aus dem Futter selbst. Mehr davon zusetzen ist nicht nötig.'}`);
   const low = lactating ? trace.filter((t) => t.low) : [];
@@ -155,7 +156,8 @@ function limitsHtml({ trace, shares }, lactating) {
     table: `${trace.length ? `<table class="summary compact"><thead><tr><th>mg je kg Futter</th><th class="num">Ration</th><th class="num">Höchstgehalt</th></tr></thead><tbody>${trace.map((t) => `<tr><td>${TRACE_NAMES[t.key]}${lactating ? `<br><span class="muted small">empfohlen ab ${n(t.min, t.key === 'se' ? 2 : 0)}</span>` : ''}</td><td class="num">${t.missing.length ? 'ab ' : ''}${mg(t, t.mgPerKg)}${lactating && t.low ? note('eher niedrig') : ''}${t.high ? note(t.high === 'added' ? 'eher hoch' : 'von Natur aus hoch') : ''}</td><td class="num">${mg(t, t.max)}</td></tr>`).join('')}</tbody></table><p class="muted small">${LAB_ADVICE}</p>` : ''}
       ${missing.length ? `<p class="muted small">„ab“ heißt: Es kann mehr sein. Es fehlen Angaben für ${missing.map(esc).join(', ')}. Bei Mischfutter gehören die Zusätze und die Zusammensetzung vom Lieferschein dazu.</p>` : ''}
       ${shares.length ? `<table class="summary compact"><thead><tr><th>Anteil an der TM</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${shares.map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${n(s.percent, 1)} %${s.over ? warn : ''}</td><td class="num">${plain(s.max)} %</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="muted small help-text">Spurenelemente sind hier nur Hinweise. Der gesetzliche Höchstgehalt gilt für die ganze Tagesration wiederkäuender Rinder, nicht für ein einzelnes Kraftfutter: je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen (EU-Verordnungen 2018/1039, 2016/1095, 2017/1490 und 2019/49). Er hängt an den Zusätzen; ohne Zusatz ist ein hoher Gehalt keine Überschreitung. Der Höchstanteil kommt vom Lieferschein. Jod, Kobalt, Vitamine und Futter, das nicht in der Ration steht, prüft die App nicht.</p>`,
+      ${amounts.length ? `<table class="summary compact"><thead><tr><th>kg FM je Tier und Tag</th><th class="num">Ration</th><th class="num">höchstens</th></tr></thead><tbody>${amounts.map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${n(s.fmKg, 2)}${s.over ? warn : ''}</td><td class="num">${plain(s.max)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="muted small help-text">Spurenelemente sind hier nur Hinweise. Der gesetzliche Höchstgehalt gilt für die ganze Tagesration wiederkäuender Rinder, nicht für ein einzelnes Kraftfutter: je kg Futter mit 88 % TS, Gehalt des Futters und Zusätze zusammen (EU-Verordnungen 2018/1039, 2016/1095, 2017/1490 und 2019/49). Er hängt an den Zusätzen; ohne Zusatz ist ein hoher Gehalt keine Überschreitung. Höchstanteil und Höchstmenge kommen vom Lieferschein. Jod, Kobalt, Vitamine und Futter, das nicht in der Ration steht, prüft die App nicht.</p>`,
   };
 }
 

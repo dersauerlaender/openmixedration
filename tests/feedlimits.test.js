@@ -50,7 +50,7 @@ test('Fehlende Angaben: Untergrenze mit Namen, Hinweis schon, wenn sie zu hoch i
   const lab = effectiveNutrients(undefined, [{ id: 'l', analysis: { feedId: 'g', source: 'lab', date: '2026-12-01', values: { cu: 9 } } }]);
   assert.deepEqual(of(rationLimits([part('Labor', 10, lab)]), 'cu').missing, []);
   near(of(rationLimits([part('Labor', 10, lab)]), 'cu').mgPerKg, 9 * 0.88);
-  assert.deepEqual(rationLimits([]), { trace: [], shares: [] });
+  assert.deepEqual(rationLimits([]), { trace: [], shares: [], amounts: [] });
   assert.deepEqual(rationLimits([part('Unbekannt', 5, undefined)]).trace, []);
   assert.deepEqual(LEGAL_TRACE_MAX, { cu: 30, zn: 120, mn: 150, se: 0.5 });
 });
@@ -92,6 +92,25 @@ der Ration füttern.`;
   assert.equal(parseLabelText('Fütterungshinweis: höchstens 7,5 % der Tagesration').maxPercent, 7.5);
   const none = parseLabelText('18,0 % Rohprotein. Mais 60 %, der Rest zur Ration');
   assert.deepEqual([none.additives, none.maxPercent], [{}, undefined]);
+});
+
+test('Lieferschein: Höchstmenge je Tier und Tag, nur mit Obergrenze und eindeutig', () => {
+  const read = (hint) => parseLabelText(`18,0 % Rohprotein. Fütterungshinweis: ${hint}`);
+  for (const [hint, kg] of /** @type {[string, number|undefined][]} */ ([['max. 5 kg je Tier und Tag', 5], ['höchstens 3,5 kg pro Kuh und\nTag füttern', 3.5], ['nicht mehr als 200 g je Kuh/Tag', 0.2], ['bis zu 250 g pro Tier täglich', 0.25], ['maximal 4 kg täglich je Tier', 4],
+    ['150 g je Tier und Tag', undefined], ['100 bis 200 g je Kuh und Tag', undefined], ['max. 1 kg je Kalb und Tag', undefined], ['max. 5 kg je Tier und Tag, tragende Rinder max. 2 kg je Tier und Tag', undefined], ['max. 0,3 kg je 100 kg Lebendgewicht', undefined]])) assert.equal(read(hint).maxFmKg, kg, hint);
+  assert.equal(read('maximal 25 % der Trockenmasse der Ration').maxPercent, 25);
+  assert.equal(read('max. 5 kg je Tier und Tag').maxPercent, undefined);
+});
+
+test('Höchstmenge laut Hersteller: mit dem TS-Gehalt des Eintrags, über der Grenze mit Warnung', () => {
+  const r = rationLimits([part('Gras', 15, gras), part('Mix', 4.4, mix({ maxFmKg: 4 }))]);
+  near(r.amounts[0].fmKg, 5);
+  assert.deepEqual([r.amounts[0].max, r.amounts[0].over, r.shares], [4, true, []]);
+  assert.equal(rationLimits([part('Mix', 3.52, mix({ maxFmKg: 4 }))]).amounts[0].over, false);
+  const parts = [part('Gras', 15, gras), part('Mix', 4.4, mix({ maxFmKg: 4 }))];
+  const cow = { bodyMassKg: 650, fatPercent: 4, proteinPercent: 3.4, assumed: false };
+  assert.match(renderRationNutrition(rationNutrition(parts, { cow, lactating: true }), { cow, lactating: true, groupId: 'g', groupName: 'Kühe', bodyMassKnown: true, limits: rationLimits(parts) }), /Höchstgrenze überschritten.*Mix: 5,00\u00a0kg FM je Tier und Tag, laut Hersteller höchstens 4\u00a0kg/s);
+  assert.match(validateFeedAnalysis(/** @type {any} */ ({ feedId: 'k', source: 'label', date: '2026-12-01', dmFraction: 0.88, values: { cp: 200 }, maxFmKg: 0 }), { today: '2026-12-26' }).join(), /Höchstmenge/);
 });
 
 test('Mischfutter mit Zusammensetzung: Gehalt der Bestandteile zählt mit', () => {
