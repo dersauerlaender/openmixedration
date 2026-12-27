@@ -122,6 +122,7 @@ import {
 } from './farm-setup-actions.js';
 import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
+import { syncUseNotice } from './use-notice.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref, iofcEcmPref, setIofcEcm } from './settings.js';
 import { confirmDialog } from './dialog.js';
@@ -1998,6 +1999,7 @@ function render() {
   document.body.classList.toggle('wide', wide);
   document.body.dataset.view = sub ? state.view?.kind ?? '' : '';
   syncContext();
+  syncUseNotice(loading);
 
   // Obere Leiste: Zurück auf Unterseiten, Abbrechen während der Beladung, sonst Einstellungen
   const tabInfo = TABS.find((t) => t.key === state.tab);

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.170.0', date: '2026-12-27', items: [
+    'Die App fragt einmal je Gerät nach einer Bestätigung: Sie ist eine Rechenhilfe für Fachkundige, geprüft und entschieden wird von dir. Während einer Beladung erscheint die Frage nicht. Nachlesen kannst du sie unter Einstellungen → Über und Datenschutz.',
+  ] },
   { version: '0.169.0', date: '2026-12-27', items: [
     'Vorschläge für Mengen, Mischfutter und Ersatzfutter sowie das Rations-PDF weisen jetzt deutlich darauf hin: Es sind Rechnungen ohne Gewähr. Lass sie vor dem Füttern von einer Fachperson prüfen.',
   ] },

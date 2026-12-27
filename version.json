@@ -1,5 +1,5 @@
 {
- "version": "0.169.0",
+ "version": "0.170.0",
  "assets": [
   "./",
   "index.html",
@@ -189,7 +189,8 @@
   "src/app/pdf-write.js",
   "src/app/ration-pdf.js",
   "src/app/ration-pdf-actions.js",
-  "src/app/disclaimer.js"
+  "src/app/disclaimer.js",
+  "src/app/use-notice.js"
  ],
  "hashes": {
   "./": "25581b5618ecfaa9",
@@ -198,8 +199,8 @@
   "icons/icon.svg": "f6c6908446c38ac1",
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
-  "src/app/style.css": "48c1bcf9c15774aa",
-  "src/app/main.js": "3df68ab32deda7a5",
+  "src/app/style.css": "001f627cca59dec0",
+  "src/app/main.js": "0aaa672f984eace2",
   "src/app/format.js": "708eec2f90cfa6f2",
   "src/app/demo-data.js": "0c9be83b132eaf7e",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -217,7 +218,7 @@
   "src/core/backup.js": "5e94eda1ef10b9c1",
   "src/core/masterdata.js": "31f111cee95baf9e",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "b825eb09661044ac",
+  "src/app/version.js": "b85ff8877c68ae6c",
   "src/app/shell.js": "4e56f7502c8632d3",
   "src/core/stock.js": "2b33a7b3bb3dfead",
   "src/app/stock-view.js": "e26a64c463ab8b42",
@@ -274,7 +275,7 @@
   "src/app/analysis-view.js": "baab4e9801afe084",
   "src/app/analysis-actions.js": "16ac91126e155fdf",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "00fc5832f513053d",
+  "src/app/changelog.js": "841fea4fae6cfd23",
   "src/app/changelog-view.js": "f61dac878f189068",
   "src/app/range-view.js": "c6ca31e0ba04782a",
   "src/core/thresholds.js": "b825473806c7036c",
@@ -375,11 +376,12 @@
   "src/core/nutrientguide.js": "69699c1c564bc762",
   "src/app/nutrient-guide-view.js": "e1a66a48e2ea4e11",
   "src/app/nutrient-guide-actions.js": "e6ee01096393dcd8",
-  "src/app/settings-view.js": "4e20f8c4a9772eff",
+  "src/app/settings-view.js": "6309480befd06961",
   "src/app/settings-search.js": "faf108e9ce5bb8cf",
   "src/app/pdf-write.js": "498c35142e06f9b2",
   "src/app/ration-pdf.js": "56d6b91c848e1c43",
   "src/app/ration-pdf-actions.js": "462b06c532388c46",
-  "src/app/disclaimer.js": "cb7cae6caaacd2c9"
+  "src/app/disclaimer.js": "cb7cae6caaacd2c9",
+  "src/app/use-notice.js": "52c9201df7627fca"
  }
 }

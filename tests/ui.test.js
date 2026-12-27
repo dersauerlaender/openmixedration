@@ -2168,3 +2168,43 @@ test('Klicktest: Suche in den Einstellungen – jeder Treffer führt an eine sic
     await page.waitFor("document.querySelector('[data-settings-search]')", `zurück von ${e.id}`);
   }
 }));
+
+test('Klicktest: Nutzungshinweis – einmal je Gerät, nicht während der Beladung, bleibt nach dem Neuladen bestätigt', chromeSkip, async () => {
+  const port = await freePort();
+  const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });
+  const cdp = await launchChrome(/** @type {string} */ (chrome));
+  const dir = mkdtempSync(join(tmpdir(), 'omr-ui-'));
+  const file = join(dir, 'test.omr.json');
+  writeFileSync(file, JSON.stringify(fixtureBackup()));
+  try {
+    for (let i = 0; i < 50; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await sleep(100); } }
+    const page = await openPage(cdp, { notice: true });
+    await page.goto(`http://localhost:${port}/`);
+    await page.waitFor("document.querySelector('#use-notice')", 'Hinweis beim ersten Start');
+    // Daneben tippen und neu zeichnen ändern nichts
+    await page.evaluate("document.querySelector('#use-notice').click(); import('/src/app/runtime.js').then((r) => r.update(() => {}))");
+    assert.equal(await page.evaluate("document.querySelectorAll('#use-notice').length"), 1);
+    await page.click('[data-notice=accept]');
+    assert.equal(await page.evaluate("document.querySelector('#use-notice') === null"), true);
+    await page.setFile('#backup-file', file);
+    await page.waitFor("document.querySelector('.message')?.innerText.includes('Stand empfangen:')", 'Meldung nach dem Einlesen');
+    await page.reload();
+    await page.waitFor("document.querySelector('[data-action=open-setup]')", 'Startseite');
+    assert.equal(await page.evaluate("document.querySelector('#use-notice') === null"), true, 'bleibt bestätigt');
+    // Bestehender Nutzer mitten in der Beladung: erst danach
+    await page.click('[data-action=open-setup][data-id=g-kuehe]');
+    await page.waitFor("document.querySelector('[data-action=start]')", 'Neue Beladung');
+    await page.click('[data-action=start]');
+    await page.waitFor("document.body.classList.contains('loading')", 'Beladung läuft');
+    await page.evaluate("localStorage.removeItem('omr-useNotice')");
+    await page.reload();
+    await page.waitFor("document.body.classList.contains('loading') && document.body.innerText.includes('Grassilage Test')", 'Beladung nach dem Neuladen');
+    assert.equal(await page.evaluate("document.querySelector('#use-notice') === null"), true, 'nicht während der Beladung');
+    await page.evaluate("import('/src/app/runtime.js').then((r) => r.update(() => { r.state.active = null; }))");
+    await page.waitFor("document.querySelector('#use-notice')", 'nach der Beladung');
+  } finally {
+    await cdp.close();
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

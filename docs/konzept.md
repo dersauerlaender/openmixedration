@@ -287,6 +287,9 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 **Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung
 bzw. Auswertung ohne Gewähr und raten zur Prüfung durch eine Fachperson. Er steht immer sichtbar über dem Knopf zum Übernehmen, im PDF oben auf der ersten Seite. Neue Empfehlungen bekommen ihn auch.
 
+**Nutzungshinweis** (Stand 27.12.2026, `use-notice.js`): Einmal je Gerät, auch bei bestehenden Nutzern und in der Demo, bestätigt der Nutzer: Fachkenntnis oder Anleitung durch eine Fachperson, Ergebnisse werden vor dem
+Füttern geprüft. Vorher lässt sich die App nicht bedienen; während einer laufenden Beladung erscheint er nicht, sondern danach. Gespeichert wird Fassung und Zeitpunkt nur auf dem Gerät. Nachlesen: Einstellungen → Über.
+
 **Vorschläge für die Mengen** (Stand 26.12.2026), für laktierende Hauptgruppen aus dem Rationsformular:
 
 - Vier Ziele: „Günstiger“ = höchster IOFC (mehr Milch bei etwas höheren Futterkosten zählt also als günstiger), „Mehr Milch“ ohne Rücksicht auf Kosten, „Gesünder“ = näher an die jetzt verletzten Richtwerte bei

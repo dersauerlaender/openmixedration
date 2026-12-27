@@ -79,7 +79,7 @@ export async function launchChrome(chromePath) {
  * Bequeme Seitenbefehle für Tests: warten, klicken, lesen. Gewartet wird immer auf einen Zustand, nie blind.
  * @param {Awaited<ReturnType<typeof launchChrome>>} cdp
  */
-export async function openPage(cdp) {
+export async function openPage(cdp, { notice = false } = {}) {
   /** @type {string[]} */
   const errors = [];
   cdp.on((msg) => {
@@ -89,6 +89,8 @@ export async function openPage(cdp) {
   await cdp.send('Runtime.enable');
   await cdp.send('Page.enable');
   await cdp.send('DOM.enable');
+  // Nutzungshinweis gilt als bestätigt, außer ein Test will ihn sehen
+  if (!notice) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('omr-useNotice', JSON.stringify({ version: 1, at: '2026-12-27T10:00:00.000Z' })); } catch {}" });
   // Handy im Hochformat, Zeitzone des Betriebs
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp.send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Berlin' });
