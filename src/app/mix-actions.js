@@ -1,6 +1,7 @@
 // Mischfutter-Empfehlung: erlaubte Futtermittel wählen, Rezept rechnen, als neues Futtermittel in das offene Rationsformular übernehmen.
 // Auswahl und Preise bleiben auf diesem Gerät gemerkt (nicht in Sicherung und Abgleich).
 
+import { PLAN_DISCLAIMER } from './disclaimer.js';
 import { applyMix, compareRations, effectiveNutrients, EVENT_TYPES, matchComponent, MINERAL_ENTRIES, componentEntry, pastureOf, PLAN_GOALS, planMix, rationGroupIds, rationResult, usualMaxPercent, validateFeed } from '../core/index.js';
 import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -197,7 +198,7 @@ export async function shareMix() {
   const r = /** @type {any} */ (state.view)?.result;
   if (!r?.recipe) return;
   const num = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
-  const text = `Mischfutter für Milchkühe, Anteile in % der Frischmasse:\n${r.recipe.components.map((/** @type {any} */ c) => `${num(c.percent)} % ${c.name}`).join('\n')}\n\nGerechnet mit Tabellenwerten: ${num((r.values.cp * r.dmFraction) / 10)} % Rohprotein, ${num(r.values.me * r.dmFraction)} MJ ME je kg. Ohne zugesetzte Spurenelemente und Vitamine.`;
+  const text = `Mischfutter für Milchkühe, Anteile in % der Frischmasse:\n${r.recipe.components.map((/** @type {any} */ c) => `${num(c.percent)} % ${c.name}`).join('\n')}\n\nGerechnet mit Tabellenwerten: ${num((r.values.cp * r.dmFraction) / 10)} % Rohprotein, ${num(r.values.me * r.dmFraction)} MJ ME je kg. Ohne zugesetzte Spurenelemente und Vitamine.\n\n${PLAN_DISCLAIMER}`;
   try {
     if (navigator.share) return void await navigator.share({ title: 'Mischfutter-Rezept', text });
     await navigator.clipboard.writeText(text);

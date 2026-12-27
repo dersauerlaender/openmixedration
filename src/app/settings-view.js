@@ -131,7 +131,7 @@ const about = (info) => `<section class="card">
         <li>Die Updatesuche fragt nur die Versionsnummer bei GitHub Pages ab.</li>
         <li>Das Wetter ist freiwillig. Nur wenn du es einschaltest, gehen die Koordinaten und der Zeitraum an den gewählten Wetterdienst (Open-Meteo oder Bright Sky), bei der eigenen Station deren Schlüssel an Ecowitt. Die gespeicherten Tageswerte enthalten keinen Standort.</li>
       </ul>
-      <p class="muted small">Ohne Gewähr. Die App enthält keine Daten aus geschützten Futterwerttabellen.</p>
+      <p class="muted small">Ohne Gewähr. Bewertungen und Vorschläge zur Ration sind Rechnungen, keine Fütterungsberatung. Lass sie vor dem Füttern von einer Fachperson prüfen. Die App enthält keine Daten aus geschützten Futterwerttabellen.</p>
     </section>
     ${info.dataMode === 'demo' ? '' : `<section class="card">
       <h2>Alle Daten löschen</h2>

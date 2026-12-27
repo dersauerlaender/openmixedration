@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.169.0', date: '2026-12-27', items: [
+    'Vorschläge für Mengen, Mischfutter und Ersatzfutter sowie das Rations-PDF weisen jetzt deutlich darauf hin: Es sind Rechnungen ohne Gewähr. Lass sie vor dem Füttern von einer Fachperson prüfen.',
+  ] },
   { version: '0.168.0', date: '2026-12-27', items: [
     'Futter ersetzen oder prüfen: Die Grenze laut Hersteller vom Lieferschein zählt jetzt mit. Passt ein Futter deshalb nicht, steht der Grund dabei.',
   ] },

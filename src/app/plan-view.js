@@ -1,6 +1,7 @@
 // Rationsvorschläge: Einstieg in der Ration und Seite mit dem Vorschlag. Nur Darstellung.
 
 import { PLAN_GOALS } from '../core/index.js';
+import { renderDisclaimer } from './disclaimer.js';
 import { actionBar } from './form.js';
 import { formatStock } from './format.js';
 import { esc } from './home.js';
@@ -53,7 +54,7 @@ export function renderPlan(plan, info) {
       <p class="muted small">${goal.text}</p>
       <div class="form"><label class="input"><span class="label">Größte Änderung je Futtermittel</span><select data-plan-step>${PLAN_STEPS.map((s) => `<option value="${s}" ${s === plan.step ? 'selected' : ''}>${Math.round(s * 100)} %</option>`).join('')}</select></label></div>`;
   const page = (/** @type {string} */ body, ok = false) => `<section class="card"><h2>${esc(info.rationName || 'Ration')}</h2>${head}${body}
-      ${ok ? actionBar({ ok: 'Übernehmen', okAction: 'plan-apply', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}</section>`;
+      ${ok ? renderDisclaimer() + actionBar({ ok: 'Übernehmen', okAction: 'plan-apply', cancel: 'Abbrechen' }) : actionBar({ ok: 'Zurück', okAction: 'back' })}</section>`;
   if (plan.status === 'nutrients') return page(`<p class="message small">Für ${plan.names.map(esc).join(', ')} fehlen Nährstoffe. Ohne sie lässt sich nichts vorschlagen.</p><button class="secondary" data-action="open-view" data-view="nutrients">Nährstoffe eintragen</button>`);
   if (plan.status === 'price') return page(`<p class="message small">Für ${plan.names.map(esc).join(', ')} fehlt der Preis. Trage ihn bei der Charge im Lager ein, bei eigenem Futter zum Beispiel die Herstellungskosten.</p>`);
   if (plan.status === 'milkPrice') return page('<p class="message small">Es fehlt der Milchpreis (unter „Milch eintragen“).</p>');
@@ -69,5 +70,5 @@ export function renderPlan(plan, info) {
   return page(`${saving}<h3>Veränderung</h3>${renderCompareBody(plan.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, ranges: plan.ranges, words: ['jetzt', 'neu'] })}${goals}${closer}${more}
       ${plan.risk ? `<h3>Wenn die Silage schlechter ist</h3>${renderSilageRisk(plan.risk, info.milkFactor, plan.riskBefore)}` : ''}
       ${plan.stationChanged ? '<p class="muted small">Kraftfutter außerhalb des Trogs: Die Menge ist der Durchschnitt der Gruppe. Am Roboter musst du die Zuteilung selbst anpassen. Gerechnet ist, dass 1 kg TM mehr Kraftfutter etwa 0,5 kg TM am Trog verdrängt.</p>' : ''}
-      <p class="muted small help-text">Der Vorschlag ist eine Rechnung, keine Beratung. Er ist so gut wie die Futterwerte: Lass Silagen untersuchen und miss den TS-Gehalt. Stelle langsam um und beobachte Fressen, Kot, Wiederkauen und Milchinhaltsstoffe.</p>`, true);
+      <p class="muted small help-text">Der Vorschlag ist so gut wie die Futterwerte: Lass Silagen untersuchen und miss den TS-Gehalt. Stelle langsam um und beobachte Fressen, Kot, Wiederkauen und Milchinhaltsstoffe.</p>`, true);
 }

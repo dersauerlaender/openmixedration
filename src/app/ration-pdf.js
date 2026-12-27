@@ -1,5 +1,6 @@
 // Ration als PDF, zum Beispiel für die Fütterungsberatung. Nur Darstellung: Alle Werte kommen fertig gerechnet herein.
 
+import { PDF_DISCLAIMER } from './disclaimer.js';
 import { perMilkedCow } from '../core/index.js';
 import { formatDate, formatEuro, formatPercent } from './format.js';
 import { herdNote } from './intake-milk-view.js';
@@ -84,6 +85,8 @@ export function rationPdf(d) {
   doc.text(`${d.groupName} · ${d.animalCount} Tiere · gültig ab ${formatDate(d.validFrom)} (${d.statusText})`, { grey: true });
   if (d.demo) doc.text('Demo-Daten, kein echter Betrieb', { bold: true, warn: true });
   if (d.changed) doc.text('Entwurf mit Änderungen, die noch nicht gespeichert sind', { bold: true, warn: true });
+
+  doc.text(PDF_DISCLAIMER, { size: 9, bold: true });
 
   // ---------- Futter ----------
   const total = o.dmKg + o.supplementDmKg + d.pastureDmKg;

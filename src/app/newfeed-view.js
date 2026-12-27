@@ -1,5 +1,6 @@
 // Futter ersetzen oder prüfen: Liste mit Höchstpreis, Seite zum Einsetzen, passende Menge eines Futters. Nur Darstellung.
 
+import { renderDisclaimer } from './disclaimer.js';
 import { actionBar, moreFields } from './form.js';
 import { formatDate } from './format.js';
 import { esc } from './home.js';
@@ -105,6 +106,7 @@ export function renderNewFeed(v) {
       <h3>In die Ration übernehmen</h3>
       ${problemsHtml(problems)}${view.single && !view.own ? newFeedFields(v) : ''}
       <p class="muted small">${fresh.length ? 'Legt neue Futtermittel mit den Tabellenwerten an und setzt sie in den Entwurf.' : 'Trägt die Mengen in den Entwurf ein.'} Die Ration speicherst du danach selbst.</p>
+      ${renderDisclaimer()}
       ${actionBar({ ok: fresh.length ? 'Anlegen und einsetzen' : 'Mengen eintragen', okAction: 'new-feed-apply', cancel: 'Zurück' })}</section>`;
 }
 
@@ -139,6 +141,7 @@ export function renderFeedCheck(v) {
       <h3>In die Ration übernehmen</h3>${problemsHtml(problems)}
       ${view.own ? '' : `<div class="form"><label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(v.draft.name)}" autocomplete="off"></label></div>`}
       <p class="muted small">${view.own ? 'Trägt die Mengen in den Entwurf ein.' : 'Legt das Futtermittel mit den Tabellenwerten an und setzt alle Mengen in den Entwurf.'} Die Ration speicherst du danach selbst.</p>
+      ${renderDisclaimer()}
       ${actionBar({ ok: view.own ? 'Mengen eintragen' : 'Anlegen und einsetzen', okAction: 'new-feed-apply', cancel: 'Zurück' })}` : ''}
       <p class="muted small help-text">Die App erhöht die Menge schrittweise und verteilt das übrige Futter am Trog jedes Mal neu, ohne einen Richtwert zu verschlechtern. Der Höchstpreis vergleicht mit der besten Ration ohne dieses Futter.${gain ? '' : ' Ohne Preis gilt die größte Menge als passend, deren Höchstpreis noch fast der beste ist.'}</p>`);
 }

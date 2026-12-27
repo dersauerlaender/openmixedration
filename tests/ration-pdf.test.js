@@ -54,6 +54,7 @@ const data = (/** @type {any} */ extra = {}) => {
 
 test('Inhalt: Mengen, Milch und Nährstoffe; Kosten nur auf Wunsch', async () => {
   const text = await read(rationPdf(data()));
+  assert.match(text.replace(/\s+/g, ' '), /ohne Gewähr, keine Fütterungsberatung\. Vor dem Füttern bitte von einer Fachperson prüfen lassen\./);
   for (const x of [/Winter \(Test\)/, /Kühe · 60 Tiere · gültig ab 01\.11\./, /Mischung/, /14,00/, /Milch geschätzt/, /31,4 kg/, /Energie \(ME\)/, /mit Annahmen/, /6 % Zuschlag/]) assert.match(text, x);
   assert.doesNotMatch(text, /€|IOFC|Kosten|Milchpreis|NaN|undefined|Entwurf|Demo/);
   const priced = await read(rationPdf(data({ costs: { eur: 4.5, iofcEur: 9.25, milkCt: 48.5, provisional: true } })));

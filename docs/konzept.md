@@ -284,6 +284,9 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   im Rationsübergang gilt die Menge danach. Sind Mengen unvollständig, steht keine Reichweite dabei.
 - Statt einer Gesamtnote für Gesundheit wird genannt, welche Richtwerte neu verletzt und welche jetzt eingehalten sind, nur bei Werten, die auf beiden Seiten bekannt sind.
 
+**Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung
+bzw. Auswertung ohne Gewähr und raten zur Prüfung durch eine Fachperson. Er steht immer sichtbar über dem Knopf zum Übernehmen, im PDF oben auf der ersten Seite. Neue Empfehlungen bekommen ihn auch.
+
 **Vorschläge für die Mengen** (Stand 26.12.2026), für laktierende Hauptgruppen aus dem Rationsformular:
 
 - Vier Ziele: „Günstiger“ = höchster IOFC (mehr Milch bei etwas höheren Futterkosten zählt also als günstiger), „Mehr Milch“ ohne Rücksicht auf Kosten, „Gesünder“ = näher an die jetzt verletzten Richtwerte bei

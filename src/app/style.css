@@ -260,6 +260,7 @@ body.loading .badge { display: none; }
 .totals-row strong { min-width: 64px; text-align: right; white-space: nowrap; }
 .totals-row .sub { grid-column: 1 / -1; font-size: 13px; font-weight: 400; color: var(--muted); }
 
+.disclaimer { border-top: 1px solid var(--line); padding-top: 10px; margin: 14px 0 8px; }
 .message.ok { background: var(--accent-soft); border-left-color: var(--accent); }
 .warn-text { color: var(--warn); font-weight: 600; }
 .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }

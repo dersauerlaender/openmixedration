@@ -1,5 +1,6 @@
 // Mischfutter-Empfehlung: Auswahl der erlaubten Futtermittel und Seite mit dem Rezept. Nur Darstellung.
 
+import { renderDisclaimer } from './disclaimer.js';
 import { PLAN_GOALS } from '../core/index.js';
 import { limitText } from './food-limits-view.js';
 import { actionBar, moreFields } from './form.js';
@@ -88,10 +89,11 @@ export function renderMixResult(r, info) {
       ${r.notes.length ? `<ul class="small plan-why">${r.notes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <h3>Veränderung der Ration</h3>${renderCompareBody(r.compare, { lactating: true, milkCt: info.milkCt, provisional: info.provisional, milkFactor: info.milkFactor, words: ['jetzt', 'neu'] })}
       ${why.length ? `<p class="small"><strong>Weiter geht es nicht wegen:</strong></p><ul class="small plan-why">${why.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
-      <p class="muted small help-text">Eine Rechnung mit mittleren Tabellenwerten, keine Beratung. Sprich das Rezept mit deinem Händler oder Berater durch und stelle langsam um.</p>
+      <p class="muted small help-text">Gerechnet wird mit mittleren Tabellenwerten. Sprich das Rezept mit deinem Händler oder Berater durch und stelle langsam um.</p>
       <h3>In die Ration übernehmen</h3>
       ${info.problems?.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
       <div class="form"><label class="input"><span class="label">Name des neuen Futtermittels</span><input data-bind="name" type="text" value="${esc(info.draft?.name ?? '')}" autocomplete="off"></label></div>
       <p class="muted small">Legt das Futtermittel mit dieser Zusammensetzung an und setzt es im Entwurf für ${r.replaced.map(esc).join(', ')} ein. Die Ration speicherst du danach selbst.</p>
+      ${renderDisclaimer()}
       ${actionBar({ ok: 'Anlegen und einsetzen', okAction: 'mix-apply', cancel: 'Zurück' })}</section>`;
 }
