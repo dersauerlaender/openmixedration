@@ -41,3 +41,18 @@ test('Hinweis zur abgelösten Ration', () => {
   assert.match(replacedText({ name: 'Alt', endsOn: null }, '2027-01-01'), /am selben Tag/);
   assert.equal(replacedText(null, '2027-01-01'), '');
 });
+
+test('„Das kommt noch“ nennt die übrigen Schritte mit dem, was ohne Eingabe gilt', () => {
+  const html = renderRationWizard(ration, { ...info, step: 'items' });
+  assert.deepEqual([...html.matchAll(/ration-edit-step" data-step="(\w+)"/g)].map((m) => m[1]), ['sequence', 'duration', 'extras']);
+  assert.match(html, /Restfutter-Zuschlag/);
+  assert.match(html, /data-action="ration-to-review"/);
+  assert.match(renderRationWizard(ration, { ...info, step: 'items', pastureGroup: true }), /Gruppe mit Weidegang, zurzeit keine Weide/);
+  assert.match(renderRationWizard(ration, { ...info, step: 'review', pastureGroup: true }), /Gruppe mit Weidegang, zurzeit keine Weide/);
+  // Vom Prüfen aus, ohne Futtermittel oder bei leerer Vorlage nicht; mit Vorlage schon bei der Grundlage
+  assert.ok(!/Das kommt noch/.test(renderRationWizard(ration, { ...info, step: 'items', fromReview: true })));
+  assert.ok(!/Das kommt noch/.test(renderRationWizard({ ...ration, items: [] }, { ...info, step: 'items' })));
+  assert.ok(!/Das kommt noch/.test(renderRationWizard(ration, { ...info, step: 'base' })));
+  const base = renderRationWizard(ration, { ...info, step: 'base', sourceId: ration.id });
+  assert.deepEqual([...base.matchAll(/ration-edit-step" data-step="(\w+)"/g)].map((m) => m[1]), ['items', 'sequence', 'duration', 'extras']);
+});

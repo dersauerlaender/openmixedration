@@ -102,18 +102,18 @@ export function rationBaseChanged(field, before) {
 /** Steht das Kraftfutter der Station schon im Schritt „Futtermittel“? Bei Gruppen mit Station laut Einrichtung @param {any} draft */
 export const stationInItems = (draft) => farmSetupOf(state.master).stationGroupIds.includes(draft.groupId);
 
-/** Weiter: nur den gezeigten Schritt prüfen; die Station zählt zu dem Schritt, in dem sie zuerst steht */
-export function nextRationStep() {
+/** Weiter: nur den gezeigten Schritt prüfen; die Station zählt zu dem Schritt, in dem sie zuerst steht @param {import('./ration-wizard.js').WizardStep} [to] statt des nächsten */
+export function nextRationStep(to) {
   const v = /** @type {any} */ (state.view);
   if (!isWizardView(v)) return;
   const problems = problemsOf(normalizeRation(v.draft)).filter((p) => p.section === v.step || (v.step === 'items' && stationInItems(v.draft) && p.section === 'extras' && p.text.startsWith('Zufütterung'))).map((p) => p.text);
   if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
   v.problems = [];
   if (v.fromReview) return goBack();
-  openRationStep(nextWizardStep(v.draft, v.step));
+  openRationStep(to ?? nextWizardStep(v.draft, v.step));
 }
 
-/** @param {import('./ration-wizard.js').WizardStep} step @param {boolean} [fromReview] danach zurück zum Prüfen */
+/** @param {import('./ration-wizard.js').WizardStep} step @param {boolean} [fromReview] danach dorthin zurück: zum Prüfen oder zu „Das kommt noch“ */
 export function openRationStep(step, fromReview = false) {
   const v = /** @type {any} */ (state.view);
   if (!isWizardView(v)) return;

@@ -83,7 +83,42 @@ function stepText(step, draft, master) {
   return `${item ? itemName(item, master) : '?'}${qty}`;
 }
 
-/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[], transitionFrom?:string, nutritionHtml?:string}} info */
+/** Zusätzliches als Zeilen; bei Gruppen mit Weidegang auch, dass noch keine Weide eingetragen ist @param {any} draft @param {MasterData} master @param {boolean} [pastureGroup] */
+function extraLines(draft, master, pastureGroup) {
+  return [
+    ...rationSupplements(draft).map((s) => `${master.feed[s.feedId]?.name ?? '?'}: ${/** @type {any} */ (s.amount)?.value > 0 ? `${n1(/** @type {any} */ (s.amount).value)} kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier und Tag` : 'Menge fehlt'}, ${s.mode === 'station' ? s.stationName || MODE_LABELS.station : MODE_LABELS.manual} (${master.feedGroup[s.groupId]?.name ?? '?'})`),
+    ...rationPasture(draft).map((p) => `Weide ${master.feedGroup[p.groupId]?.name ?? '?'}: ${n1(p.hoursPerDay, 1)} h am Tag, ${n1(p.dmKgPerAnimal)} kg TM je Tier`),
+    ...(rationCoGroups(draft).length ? [`Mitgefüttert: ${rationCoGroups(draft).map((c) => master.feedGroup[c.groupId]?.name ?? '?').join(', ')}`] : []),
+    ...(pastureGroup && !rationPasture(draft).length ? ['Gruppe mit Weidegang, zurzeit keine Weide eingetragen'] : []),
+  ];
+}
+
+/** Dauer und Restfutter in einer Zeile @param {any} draft */
+const durationText = (draft) => `Für ${n1(draft.defaultIntervalHours ?? 24, 1).replace(/,0$/, '')} Stunden, Restfutter-Zuschlag ${formatPercent(draft.refusalAllowance).replace(' ', '\u00a0')}${draft.adjustAllowance ? ', nach Resten angepasst' : ''}`;
+
+/**
+ * „Das kommt noch“: die übrigen Schritte mit dem, was ohne weitere Eingabe gilt. Antippen öffnet einen Schritt und führt danach hierher zurück.
+ * @param {any} draft @param {WizardStep} step gezeigter Schritt @param {{master:MasterData, pastureGroup?:boolean}} info
+ */
+export function renderUpcoming(draft, step, info) {
+  const { master } = info;
+  const steps = wizardSteps(draft);
+  const excluded = (draft.excludedBatchIds ?? []).length;
+  const text = (/** @type {WizardStep} */ s) => ({
+    items: () => draft.items.map((/** @type {any} */ i) => itemName(i, master)).join(', '),
+    // Zeilen ohne gewähltes Futtermittel gehören noch nicht dazu
+    sequence: () => draft.sequence.steps.map((/** @type {any} */ x) => stepText(x, draft, master)).filter((/** @type {string} */ t) => t && !t.startsWith('?')).join(', ') || 'Wie bei den Futtermitteln eingetragen',
+    duration: () => durationText(draft),
+    extras: () => [...extraLines(draft, master, info.pastureGroup), ...(excluded ? [`Ausgeschlossene Chargen: ${excluded}`] : [])].join('. ') || 'Kraftfutter an der Station, Weide, mitgefütterte Gruppen: nichts eingetragen',
+    bales: () => ((draft.baleFeeds ?? []).length ? 'Auswahl übernommen' : 'Alle Ballen werden angeboten'),
+  }[/** @type {'items'} */ (s)]?.() ?? '');
+  return `<div class="upcoming"><h3>Das kommt noch</h3>
+      <p class="muted small">So gilt es, wenn du nichts änderst. Antippen zum Ändern.</p>
+      ${steps.slice(steps.indexOf(step) + 1, -1).map((s) => `<button class="step-line" data-action="ration-edit-step" data-step="${s}"><span class="seq-no">${steps.indexOf(s) + 1}</span><span class="row-main"><span class="row-name">${TITLES[s]}</span><span class="row-sub">${esc(text(s))}</span></span><span></span><span class="muted" aria-hidden="true">›</span></button>`).join('')}
+      <button class="secondary big" data-action="ration-to-review">Passt so, direkt zum Prüfen ›</button></div>`;
+}
+
+/** Prüfseite: je Abschnitt eine Zusammenfassung mit „Ändern“ @param {any} draft @param {MasterData} master @param {{replaced:any, batches:any[], transitionFrom?:string, nutritionHtml?:string, pastureGroup?:boolean}} info */
 function reviewBody(draft, master, info) {
   const block = (/** @type {WizardStep} */ step, /** @type {string} */ html) => reviewBlock(TITLES[step], html, 'ration-edit-step', step);
   const line = (/** @type {string} */ t) => `<p>${esc(t)}</p>`;
@@ -96,16 +131,11 @@ function reviewBody(draft, master, info) {
       .map((/** @type {any} */ x) => (x.categoryId ? `alle aus ${master.feedCategory[x.categoryId] ? categoryPath(x.categoryId, master.feedCategory) : '?'}` : master.feed[x.feedId]?.name ?? '?'));
     return block('base', base) + block('bales', line(allowed.length ? allowed.join(', ') : 'Alle Ballen werden angeboten.') + excludedLine);
   }
-  const extras = [
-    ...rationSupplements(draft).map((s) => `${master.feed[s.feedId]?.name ?? '?'}: ${n1(s.amount?.value ?? NaN)} kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier und Tag, ${s.mode === 'station' ? s.stationName || MODE_LABELS.station : MODE_LABELS.manual} (${master.feedGroup[s.groupId]?.name ?? '?'})`),
-    ...rationPasture(draft).map((p) => `Weide ${master.feedGroup[p.groupId]?.name ?? '?'}: ${n1(p.hoursPerDay, 1)} h am Tag, ${n1(p.dmKgPerAnimal)} kg TM je Tier`),
-    ...(rationCoGroups(draft).length ? [`Mitgefüttert: ${rationCoGroups(draft).map((c) => master.feedGroup[c.groupId]?.name ?? '?').join(', ')}`] : []),
-  ];
   return block('base', base)
     + block('items', `<p class="muted small">Zielgewichte${group ? ` für ${group.animalCount} Tiere` : ''}, mit Zuschlag und für die eingestellten Stunden</p>${renderRationPreview(draft, master)}${info.nutritionHtml ?? ''}`)
     + block('sequence', `<ol class="review-steps">${draft.sequence.steps.map((/** @type {any} */ s) => `<li>${esc(stepText(s, draft, master))}</li>`).join('')}</ol>`)
-    + block('duration', line(`Für ${n1(draft.defaultIntervalHours ?? 24, 1).replace(/,0$/, '')} Stunden, Restfutter-Zuschlag ${formatPercent(draft.refusalAllowance).replace(' ', '\u00a0')}${draft.adjustAllowance ? ', nach Resten angepasst' : ''}`))
-    + block('extras', (extras.map(line).join('') || (excluded.length ? '' : '<p class="muted">Nichts eingetragen.</p>')) + excludedLine);
+    + block('duration', line(durationText(draft)))
+    + block('extras', (extraLines(draft, master, info.pastureGroup).map(line).join('') || (excluded.length ? '' : '<p class="muted">Nichts eingetragen.</p>')) + excludedLine);
 }
 
 /** Gruppe mit Weidegang: Weide nur eintragen, solange sie draußen ist @param {any} draft @param {MasterData} master */
@@ -129,12 +159,13 @@ export function renderRationWizard(draft, info) {
         ${info.replaced ? `<p class="muted small">${esc(replacedText(info.replaced, draft.validFrom))}</p>` : ''}
         ${rationSourceField(draft, master, info.sourceId)}
         ${info.sourceId ? '<p class="muted small">Futtermittel, Mengen, Reihenfolge und Zusätzliches sind übernommen. Die alte Ration bleibt, wie sie ist.</p>' : ''}</div>
-      ${info.sourceId && !info.fromReview ? '<button class="secondary" data-action="ration-to-review">Direkt zum Prüfen ›</button>' : ''}`,
+      ${info.sourceId && !info.fromReview ? renderUpcoming(draft, 'base', info) : ''}`,
     items: () => `<p class="muted small">Welche Futtermittel kommen in den Mischwagen, und wie viel davon am Tag?</p>
       ${rationItemFields(draft, master, info.entryAnimals)}
       ${hasFeeds ? '' : '<button class="secondary" data-action="new-feed">Futtermittel anlegen</button>'}
       ${info.station ? renderStationFields(draft, master) : ''}
       <div id="ration-animal">${renderPerAnimal(draft, master)}</div>
+      ${info.fromReview || !draft.items.length ? '' : `<div id="ration-upcoming">${renderUpcoming(draft, 'items', info)}</div>`}
       <div id="ration-nutrition">${info.nutritionHtml ?? ''}</div>`,
     sequence: () => `<p class="muted small">In dieser Reihenfolge führt die App durch die Beladung.${draft.sequence.steps.length > 1 ? ' Zum Umsortieren am Griff ≡ ziehen oder die Pfeile nutzen.' : ''}</p>${rationSequenceFields(draft, master)}`,
     duration: () => `<div class="form">${rationDurationFields(draft)}</div>

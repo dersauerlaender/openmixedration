@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.157.0', date: '2026-12-27', items: [
+    'Neue Ration: Nach den Futtermitteln zeigt „Das kommt noch“ die übrigen Schritte und was gilt, wenn du nichts änderst. Antippen öffnet einen Schritt, „Direkt zum Prüfen“ überspringt den Rest.',
+  ] },
   { version: '0.156.0', date: '2026-12-26', items: [
     'Neu: Neue Futtermittel vergleichen. In der Ration unter „Bewertung“ zeigt die App, welche Kraft- und Saftfutter aus der DLG-Tabelle zur Ration passen, was sie bei der Milch ändern und was sie höchstens kosten dürfen. Mit einem Tipp setzt du eines davon in die Ration ein.',
   ] },

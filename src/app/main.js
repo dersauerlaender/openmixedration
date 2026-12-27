@@ -169,7 +169,7 @@ import { relay, scheduleRelaySync, runRelay, searchRelay, scanRelayCode, showJoi
 import { renderFarmCode, renderRelayCard, renderRelayNotice, renderRelaySetup } from './relay-view.js';
 import { folder, scheduleFolderSync, runFolderSync, chooseSyncFolder, disconnectSyncFolder, initFolderSync, folderInfo } from './folder-actions.js';
 import { stationInItems, newRationDraft, copyRationDraft, editDraft, endTransition, openFullPasture, openPasture, savePasture, stopPasture, setPastureMode, suggestPastureFactors, pasturePreview, saveRation, archiveRation, exclusionCandidates, chooseRationSource, rationBaseChanged, nextRationStep, openRationStep, rationAsForm, rationAsWizard, holdRationWizard, rationWizardTouched } from './ration-actions.js';
-import { renderRationWizard, renderPerAnimal, rationSourceField } from './ration-wizard.js';
+import { renderRationWizard, renderPerAnimal, renderUpcoming, rationSourceField } from './ration-wizard.js';
 import { applyGroupDefaults, rememberGroupSetup, coGroupAllowanceFor } from './start-setup.js';
 import { applyCategorySuggestions, archiveCategory, saveCategory } from './category-actions.js';
 import { correctionDraft, ensureCategoryAmounts, manualContext, manualPreview, newManualDraft, refreshManual, saveManual } from './manual-actions.js';
@@ -603,7 +603,7 @@ function handle(el) {
     case 'ration-row': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'ration') v.openRow = el.dataset.key; });
     case 'save-ration': return saveRation();
     case 'ration-next': return nextRationStep();
-    case 'ration-to-review': return openRationStep('review');
+    case 'ration-to-review': return nextRationStep('review');
     case 'ration-edit-step': return openRationStep(/** @type {any} */ (el.dataset.step), true);
     case 'ration-as-form': return rationAsForm();
     case 'ration-as-wizard': return rationAsWizard();
@@ -1115,8 +1115,13 @@ function intakeMilkHtml(rp) {
   return renderIntakeMilk(list, { wide: isWide() });
 }
 
+/** Geht die Gruppe der Ration laut Einrichtung in der Weidezeit raus? @param {any} draft */
+const hasPasture = (draft) => farmSetupOf(state.master).pastureGroupIds.includes(draft.groupId);
+
 /** Zielgewichte (Maske) bzw. Menge je Tier (Eingabehilfe) beim Tippen aktualisieren @param {any} draft */
 function refreshRationPreview(draft) {
+  // Während eines Tipps nicht: Verschiebt sich die Seite unter dem Finger, trifft er den falschen Knopf
+  if (isPressed()) { setTimeout(() => { if (/** @type {any} */ (state.view)?.draft === draft) refreshRationPreview(draft); }, 150); return; }
   const targets = document.getElementById('ration-preview');
   if (targets) targets.innerHTML = renderRationPreview(draft, masterForRations());
   const overview = document.getElementById('ration-overview');
@@ -1129,6 +1134,8 @@ function refreshRationPreview(draft) {
   if (nutrition) nutrition.innerHTML = rationNutritionHtml(draft, !!figures);
   const animal = document.getElementById('ration-animal');
   if (animal) animal.innerHTML = renderPerAnimal(draft, masterForRations());
+  const upcoming = document.getElementById('ration-upcoming');
+  if (upcoming) upcoming.innerHTML = renderUpcoming(draft, 'items', { master: masterForRations(), pastureGroup: hasPasture(draft) });
 }
 
 // „Weitere Angaben“: geöffnet lassen, auch wenn das Formular neu gezeichnet wird (toggle steigt nicht auf, daher Capture)
@@ -1506,7 +1513,7 @@ function renderView() {
     if (v.step) {
       return renderRationWizard(v.draft, { step: v.step, fromReview: v.fromReview, sourceId: v.flow?.sourceId ?? '', problems: v.problems, master: masterForRations(),
         batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name, nutritionHtml: ['items', 'review'].includes(v.step) ? rationNutritionHtml(v.draft) : undefined,
-        station: stationInItems(v.draft), pastureGroup: farmSetupOf(state.master).pastureGroupIds.includes(v.draft.groupId) });
+        station: stationInItems(v.draft), pastureGroup: hasPasture(v.draft) });
     }
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
     // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe

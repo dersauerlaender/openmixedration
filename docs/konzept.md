@@ -111,6 +111,8 @@ Dauer und Futterreste, Zusätzliches, Prüfen; bei „Ballen frei“ Grundlage, 
 mit denselben Prüfungen. „Alles auf einer Seite“ wechselt in die Maske, das Gerät merkt sich die Wahl (ohne Wahl gilt am PC die Maske); bestehende Rationen öffnen
 immer in der Maske. Vorausgewählt ist die gültige Ration der Gruppe als Vorlage, ohne eigene Ration beginnt sie leer. Wird eine Ration
 für eine andere Gruppe übernommen, gelten Zufütterung und Weide der bisherigen Hauptgruppe für die neue.
+Nach den Futtermitteln (mit Vorlage schon bei der Grundlage) zeigt „Das kommt noch“ die übrigen Schritte und was ohne Eingabe gilt. Antippen öffnet einen Schritt und führt danach
+zurück, „Direkt zum Prüfen“ überspringt den Rest.
 
 **Bereiche der Maske am Handy** (Stand 26.12.2026): Futter (Futtermittel, Zufütterung, Weide), Beladen (Reihenfolge, Zielgewichte, Dauer und Futterreste, Chargen ausschließen), Bewertung (Vorschlag, Nährstoffe, Grenzen, Vergleich) und
 Angaben (Name, Gruppe, Start, Übergang, mitgefütterte Gruppen, Kopieren, Archivieren). Darüber stehen fest TM je Tier (mit Zufütterung und Weide), geschätzte Milch je gemolkener Kuh, Futterkosten und IOFC je Tier; Kosten und IOFC nur, wenn für jedes Futter ab 1 % der TM
