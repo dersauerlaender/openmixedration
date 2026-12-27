@@ -1,6 +1,6 @@
 // Bewertung einer Ration im Formular: Futter je Tier und Tag, Nährstoffe und Milch, eigene Grenzen, Vergleich. Gerechnet wird im Kern.
 
-import { checkAmounts, combineRanges, compareRations, feedRanges, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
+import { checkAmounts, combineRanges, compareRations, feedRanges, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, equalShareCategories, nutritionParts, pastureOf, planningPrices, rationLimits, rationNutrition, rationOverview, rationResult,
   rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, stockCaps, withMeasuredSupplements } from '../core/index.js';
 import { baleStats } from './bale-actions.js';
 import { moreFields, resultRow } from './form.js';
@@ -98,11 +98,12 @@ function rationCompareHtml(draft, r, cow, milkFactor) {
 }
 
 /** Angaben zur Bewertung neben den Nährstoffen, für Anzeige und PDF @param {NonNullable<ReturnType<typeof rationParts>>} r @param {Pick<ReturnType<typeof herdData>, 'cow'|'recentMilk'>} herd */
-export function nutritionInfo({ group, feeds, draft, plan, used, parts }, { cow, recentMilk }) {
+export function nutritionInfo({ group, feeds, draft, plan, used, overview, parts }, { cow, recentMilk }) {
   const today = todayLocal();
   const lactating = !!group.lactating;
   return {
     limits: rationLimits(parts, cow.guide.trace),
+    equalShares: equalShareCategories(overview).map((id) => state.master.feedCategory[id]?.name ?? 'Kategorie'),
     planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
     dryPhase: group.dryPhase, cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,

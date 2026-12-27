@@ -14,7 +14,7 @@ const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maxi
 /**
  * @param {Nutrition|null} r
  * @param {{cow:Cow, lactating:boolean, groupId:string, groupName:string, bodyMassKnown:boolean, recent?:{kg:number, days:number, delivered?:boolean, herd?:import('../core/rationnutrients.js').Herd}, eaten?:{dmKg:number, days:number},
- *   dryPhase?:import('../core/dryguide.js').DryPhase, planDmKg?:number, limits?:ReturnType<typeof import('../core/feedlimits.js').rationLimits>, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt
+ *   dryPhase?:import('../core/dryguide.js').DryPhase, planDmKg?:number, equalShares?:string[], limits?:ReturnType<typeof import('../core/feedlimits.js').rationLimits>, measured?:{feedId:string, name:string, fmKg:number, plannedFmKg:number, days:number, canTake:boolean}[]}} info measured: Zufütterung, bei der die gemessene statt der geplanten Menge gilt; equalShares: Kategorien mit freiem Verhältnis
  */
 export function renderRationNutrition(r, info) {
   const s = nutritionSections(r, info);
@@ -91,6 +91,9 @@ export function nutrientRows(r, info) {
   ] };
 }
 
+/** Annahme bei freien Kategorien, für Anzeige und PDF; Namen unmaskiert @param {string[]} [names] */
+export const equalShareNote = (names) => (names?.length ? `${names.join(', ')}: Das Verhältnis der Futtermittel ist frei. Gerechnet ist mit gleichen Anteilen an der TM. Lädst du anders, weichen die Nährstoffe ab.` : '');
+
 /** Bausteine beider Darstellungen @param {Nutrition|null} r @param {Parameters<typeof renderRationNutrition>[1]} info */
 function nutritionSections(r, info) {
   if (!r) return null;
@@ -126,7 +129,7 @@ function nutritionSections(r, info) {
   const l = info.limits ? limitsHtml(info.limits, info.lactating) : { over: '', notes: '', table: '' };
   return {
     title, hints, over: l.over, notes: l.notes, alerts: `${l.over}${l.notes}\n    `, limits: l.table,
-    intro: `${tiles}${missing}${uncorrectedHtml(r)}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}${drySummary}`,
+    intro: `${tiles}${missing}${uncorrectedHtml(r)}${info.equalShares?.length ? `<p class="muted small">${esc(equalShareNote(info.equalShares))}</p>` : ''}${herd ? `<p class="muted small">${herd}</p>` : ''}${measured}${eaten}${cowLine}${drySummary}`,
     hintLine: hints.size ? `<p class="small">Außerhalb der Richtwerte: ${[...hints].map(([key, kind]) => `${HINT_NAMES[key]} ${kind === 'low' ? 'zu niedrig' : 'zu hoch'}`).join(', ')}.</p>` : '',
     table: `<p class="muted small">Je kg TM, bei ${n(r.dmKg, 1)} kg TM je Tier und Tag.</p>${main}<p class="muted small">${LAB_ADVICE}</p>${info.lactating || dry ? '<button class="secondary" data-action="nutrient-guide-open">Richtwerte ansehen oder ändern</button>' : ''}`,
     help: `<p class="muted small help-text">${info.lactating ? 'Nach GfE 2023, für die geplante Menge ohne Restfutter-Zuschlag. Gibt es für die Zufütterung Ist-Werte, zum Beispiel vom Roboter, zählen sie, bis du die Menge in der Ration änderst. Es zählt der kleinere Wert aus Energie und Eiweiß. Die Schätzung rechnet mit gleichbleibendem Gewicht und ohne Trächtigkeit und Wachstum: Nehmen Kühe ab, geben sie mehr Milch, als das Futter hergibt; wachsende und tragende geben weniger. Fressen sie mehr oder weniger als geplant, stimmt die Zahl ebenfalls nicht. ' : 'Nach GfE 2023, für die geplante Menge. '}Bei hoher Futteraufnahme verdauen Tiere das Futter schlechter, deshalb liegt die Energie etwas unter den Werten der einzelnen Futtermittel. Bei der Weide gelten die Nährstoffe, die heute eingetragen sind.</p>`,

@@ -1,7 +1,7 @@
 // Nährstoffe der Ration und Milchschätzung. Rechenbeispiele der DLG als Prüfung der Formeln; Futterwerte erfunden.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cowOf, cowRequirement, degradationOf, effectiveNutrients, EVENT_TYPES, gfe2023Values, intakeGaps, intakeLevel, makeEvent, methaneAt, microbialYield, mineralNeed, mixValues, nutritionParts, omdAt, passageRateAt, rationHints, rationNutrition, rationOverview, recentMilkPerCow, validateCow, valuesAtIntake } from '../src/core/index.js';
+import { cowOf, cowRequirement, degradationOf, effectiveNutrients, equalShareCategories, EVENT_TYPES, gfe2023Values, intakeGaps, intakeLevel, makeEvent, methaneAt, microbialYield, mineralNeed, mixValues, nutritionParts, omdAt, passageRateAt, rationHints, rationNutrition, rationOverview, recentMilkPerCow, validateCow, valuesAtIntake } from '../src/core/index.js';
 import { renderNutritionRows, renderRationNutrition } from '../src/app/ration-nutrition.js';
 import { renderGroupForm } from '../src/app/masterdata-view.js';
 
@@ -143,6 +143,15 @@ test('Ration nennt Futter, bei dem die Futteraufnahme nicht eingerechnet ist; vo
   // Kleinmenge: genannt, aber ohne Warnfarbe
   const few = renderRationNutrition(rationNutrition([part('g', 20, gras), part('k', 0.5, { ...kraft, omd: undefined })], { cow, lactating: true }), info);
   assert.match(few, /class="muted small"[^>]*>[^<]*<strong>Höhe der Futteraufnahme/);
+});
+
+test('Freie Kategorie: Hinweis auf gleiche TM-Anteile nur bei mehreren Futtermitteln', () => {
+  const row = (/** @type {any} */ x) => ({ key: 'x', dmKg: 5, fmKg: 10, dmShare: 0.5, eur: null, ...x });
+  assert.deepEqual(equalShareCategories({ rows: [row({ feedId: 'a', feedIds: ['a'] }), row({ categoryId: 'c1', feedIds: ['a', 'b'] }), row({ categoryId: 'c2', feedIds: ['a'] })] }), ['c1']);
+  const info = { cow, lactating: true, groupId: 'g', groupName: 'Kühe', bodyMassKnown: true };
+  const r = rationNutrition([part('g', 14, gras)], { cow, lactating: true });
+  assert.match(renderRationNutrition(r, { ...info, equalShares: ['<b>Silage'] }), /&lt;b&gt;Silage: Das Verhältnis[^<]*gleichen Anteilen an der TM/);
+  assert.ok(!renderRationNutrition(r, { ...info, equalShares: [] }).includes('Das Verhältnis'));
 });
 
 test('Nicht laktierend ohne Milch, leere Ration null, zu wenig Futter nicht negativ', () => {

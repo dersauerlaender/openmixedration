@@ -239,6 +239,12 @@ export function nutritionParts(overview, feeds, nutrientsOf, pastureDmKg = 0) {
   return [...out.values()];
 }
 
+/**
+ * Kategorien mit freiem Verhältnis: `nutritionParts` nimmt für jedes erlaubte Futtermittel den gleichen TM-Anteil an.
+ * @param {Pick<NonNullable<ReturnType<typeof import('./rationoverview.js').rationOverview>>, 'rows'>} overview @returns {string[]} Kennungen der Kategorien
+ */
+export const equalShareCategories = (overview) => [...new Set(overview.rows.flatMap((r) => (r.categoryId && r.feedIds.length > 1 ? [r.categoryId] : [])))];
+
 /** @typedef {{animals:number, cows:number}} Herd Tiere der Gruppe und gemolkene Kühe: In der Gruppe laufen auch Tiere ohne Milch mit, z. B. Rinder vor dem Kalben */
 
 /** Mittel mehrerer Tage @param {(Herd|undefined)[]} list @returns {Herd|undefined} */

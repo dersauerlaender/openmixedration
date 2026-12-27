@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.171.2', date: '2026-12-27', items: [
+    'Ration mit freier Kategorie (z. B. Grassilage und Heu, Verhältnis frei): Bei den Nährstoffen und im PDF steht jetzt, dass mit gleichen Anteilen an der Trockenmasse gerechnet wird.',
+  ] },
   { version: '0.171.1', date: '2026-12-27', items: [
     'PDFs einlesen: Zeichen wie € und Anführungszeichen werden jetzt überall gleich gelesen, unabhängig vom Browser.',
   ] },

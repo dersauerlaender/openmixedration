@@ -6,7 +6,7 @@ import { formatDate, formatEuro, formatPercent } from './format.js';
 import { herdNote, uncorrectedNote } from './intake-milk-view.js';
 import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
-import { LAB_ADVICE, nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
+import { equalShareNote, LAB_ADVICE, nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
 
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
@@ -135,6 +135,8 @@ export function rationPdf(d) {
     for (const x of partial.lines) doc.text(`${x}.`, { size: 9, gap: 1 });
     doc.text(partial.note, { size: 9, gap: 1 });
   }
+
+  if (r && info.equalShares?.length) doc.text(equalShareNote(info.equalShares), { size: 9, gap: 1 });
 
   // ---------- Nährstoffe ----------
   doc.heading('Nährstoffe je kg TM');
