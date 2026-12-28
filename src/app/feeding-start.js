@@ -350,7 +350,7 @@ export function renderSetup() {
   return `
     <section class="card">
       ${groupPicker}
-      <p class="muted">Ration: ${esc(ration.name)}</p>
+      <div class="mini-head"><p class="muted">Ration: ${esc(ration.name)}</p>${state.master.ration[ration.id] ? `<button class="link small" data-action="edit-ration" data-id="${esc(ration.id)}">Ration&nbsp;ändern&nbsp;›</button>` : ''}</div>
       ${renderTransition(/** @type {any} */ (ration).transition, true)}
       ${/** @type {any} */ (ration).pasture?.length ? renderPastureNote(/** @type {any} */ (ration).pastureApplied, ration.id) : ''}
       ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}

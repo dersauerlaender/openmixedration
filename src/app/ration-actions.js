@@ -6,7 +6,7 @@ import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { commitMasterData, saveMasterData } from './masterdata-actions.js';
-import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth, masterAtOpen } from './runtime.js';
+import { afterPop, allFeeds, currentStock, goBack, goBackTimes, isWizardView, openView, openViews, rationOfGroup, reloadEvents, state, todayLocal, trackDraft, update, wizardDepth, masterAtOpen } from './runtime.js';
 import { tabOfProblem } from './ration-tabs.js';
 import { nextWizardStep } from './ration-wizard.js';
 import { localKey, RATION_AS_FORM } from './settings.js';
@@ -321,9 +321,15 @@ export async function saveRation() {
   }
   const before = fromDerived ? undefined : masterAtOpen(v, 'ration', draft.id);
   if (v.flow) v.flow.done = true;
+  // Aus „Neue Beladung“ geöffnet: Die dort gewählten Stunden bleiben, außer die Ration bekommt einen neuen Abstand
+  const { groupId, hours, hoursExact } = state.setup;
+  const keepHours = openViews().some((x) => x.kind === 'setup') && before?.defaultIntervalHours === draft.defaultIntervalHours;
   await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`, wizardDepth());
   // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen
-  if (state.setup.groupId === draft.groupId) update(() => applyGroupDefaults(draft.groupId));
+  if (state.setup.groupId === draft.groupId) update(() => {
+    applyGroupDefaults(draft.groupId);
+    if (keepHours && groupId === draft.groupId) Object.assign(state.setup, { hours, ...(hoursExact ? { hoursExact } : {}) });
+  });
 }
 
 /** Laufenden Übergang der gewählten Gruppe beenden: ab sofort gilt voll die neue Ration (Korrektur der Ration) */

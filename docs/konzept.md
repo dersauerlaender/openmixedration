@@ -429,7 +429,7 @@ gefüttert wird. Einstellung für alle Geräte (Stammdaten `setting`/`clockChang
 
 **Startseite** (Stand 29.11.2026): Hinweise (Sicherung, TS, Wetter, Rest im Wagen), darunter „Füttern“ mit einer
 Zeile je Gruppe mit Mischwagen (Ration, letzte Fütterung, nächster Termin aus deren Dauer, „fällig“) und „Futter
-vorlegen“ mit einer Zeile je Gruppen-Kombination. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Beladung“). Danach kompakt: die letzten
+vorlegen“ mit einer Zeile je Gruppen-Kombination. Die Einstellungen der Beladung liegen eine Seite weiter („Neue Beladung“). Dort öffnet „Ration ändern“ die gültige Ration; nach dem Speichern geht es zurück, gewählte Stunden, Tierzahl und Gruppen bleiben (Stand 28.12.2026). Danach kompakt: die letzten
 drei Fütterungen, eine Kurve TM je Tier und Tag (vorgelegt) der letzten 14 Tage für eine Gruppe und die
 knappsten Reichweiten aus dem Lager; ein Tipp darauf öffnet die Rechnung des Futtermittels (Stand 28.12.2026). Die Kurve zeigt die zuletzt gefütterte Gruppe oder die, die man unter „Kacheln
 anordnen“ je Gerät fest einstellt (Stand 23.12.2026).

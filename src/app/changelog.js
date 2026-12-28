@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.9', date: '2026-12-28', items: [
+    'Neue Beladung: Mit „Ration ändern“ kommst du direkt zur Ration der Gruppe und nach dem Speichern zurück. Gewählte Stunden, Tierzahl und mitgefütterte Gruppen bleiben erhalten.',
+  ] },
   { version: '0.182.8', date: '2026-12-28', items: [
     'Verlauf: „Analyse“ heißt jetzt „Diagramme“, damit es sich klar von „Auswertung“ unterscheidet. Der Inhalt ist gleich geblieben.',
   ] },

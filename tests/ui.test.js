@@ -2334,3 +2334,25 @@ test('Klicktest: Nutzungshinweis – einmal je Gerät, nicht während der Beladu
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Klicktest: Ration aus „Neue Beladung“ ändern – danach zurück zur Beladung, gewählte Stunden, Tierzahl und Gruppen bleiben', chromeSkip, () => withApp({}, async ({ page }) => {
+  await page.click('[data-action=open-setup][data-id=g-kuehe]');
+  await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
+  await page.click('[data-action=hours][data-value="36"]');
+  await page.click('[data-action=animals-inc]');
+  await page.click('input[data-cogroup="g-jung"]');
+  const shown = () => page.evaluate("JSON.stringify([document.querySelector('[data-action=hours].on')?.innerText, document.querySelector('input[data-cogroup=\"g-jung\"]').checked, document.querySelector('[data-action=animals-inc]').parentElement.innerText, document.querySelector('.targets .total').innerText])");
+  await page.waitFor("document.querySelector('input[data-cogroup=\"g-jung\"]').checked", 'Jungrinder eingeschaltet');
+  const before = await shown();
+  assert.match(before, /36 h/);
+  await page.click('[data-action=edit-ration]');
+  await page.waitFor("document.querySelector('[data-action=ration-tab][data-value=info]') || document.querySelector('[data-action=ration-tab]')", 'Ration offen');
+  const nameTab = await page.evaluate("[...document.querySelectorAll('[data-action=ration-tab]')].find((b) => /Angaben/.test(b.innerText))?.dataset.value");
+  await page.click(`[data-action=ration-tab][data-value="${nameTab}"]`);
+  await page.waitFor("document.querySelector('[data-bind=name]')", 'Name der Ration');
+  await page.evaluate("(() => { const e = document.querySelector('[data-bind=name]'); e.value = 'Neuer Name'; e.dispatchEvent(new Event('input', { bubbles: true })); })()");
+  await page.click('[data-action=save-ration]');
+  await page.waitFor("document.querySelector('[data-action=start]') && /Ration: Neuer Name/.test(document.body.innerText)", 'zurück bei Neue Beladung');
+  await sleep(300);
+  assert.equal(await shown(), before);
+}));
