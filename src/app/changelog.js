@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.6', date: '2026-12-28', items: [
+    'Startseite: Ein Tipp auf ein Futtermittel unter „Reichweite“ öffnet jetzt gleich seine Rechnung statt nur das Lager.',
+  ] },
   { version: '0.182.5', date: '2026-12-28', items: [
     'Abgleich: Ein einzelner beschädigter Eintrag, auch von einem anderen Gerät, legt die App nicht mehr lahm. Er wird übergangen und gemeldet, alle anderen Daten bleiben nutzbar.',
     'Abgleich: Eine stornierte Änderung an den Stammdaten wird nicht mehr als Konflikt gemeldet.',

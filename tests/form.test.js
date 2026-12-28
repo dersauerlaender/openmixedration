@@ -210,8 +210,11 @@ test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeil
   const r = renderRangeOverview(ranges, {});
   assert.equal((r.match(/class="mini-row/g) ?? []).length, 5);
   assert.match(r, /Alle 7 Futtermittel ›/);
-  assert.match(r, /<span class="row-name">Futter 0<\/span><span class="row-sub">Bestand [^<]+<\/span><\/span><span class="num">1 Tag<small>leer 16\.12\.26<\/small><\/span>/);
+  assert.match(r, /<span class="row-name">Futter 0<\/span><span class="row-sub">Bestand [^<]+<\/span><\/span><span class="num">1 Tag ›<small>leer 16\.12\.26<\/small><\/span>/);
   assert.ok(!renderRangeOverview(ranges.slice(0, 3), {}).includes('Alle '));
+  // Ein Tipp öffnet die Rechnung des Futtermittels, bei zusammengefassten die der Gruppe
+  assert.match(r, /data-action="range-detail" data-feed="f0"/);
+  assert.match(renderRangeOverview([{ ...ranges[0], name: 'Grassilage', members: [ranges[0], ranges[1]] }], {}), /data-action="range-detail" data-group="Grassilage"/);
 
   const quick = renderQuickStart({ groups: [{ id: 'g1', name: 'Kühe', rationName: 'Winterration', status: { at: '2026-12-15T05:00:00Z', dueAt: '2026-12-16T05:00:00Z' } }, { id: 'g2', name: 'Jungvieh', status: undefined }], onDemand: [], nowMs: Date.parse('2026-12-15T12:00:00Z') });
   assert.ok(!quick.includes('Winterration')); // Ration gehört auf die Zielseite
