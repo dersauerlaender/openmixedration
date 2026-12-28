@@ -75,6 +75,9 @@ export async function launchChrome(chromePath) {
   return { send, on: (/** @type {(msg:any)=>void} */ fn) => listeners.push(fn), close };
 }
 
+/** Die App ist gestartet und hat gezeichnet (`render` setzt `data-view`). „Lädt …“ aus index.html zählt nicht: Sonst zeichnet der Start später noch einmal, mitten in einen Tipp */
+const DRAWN = "document.readyState === 'complete' && document.body.dataset.view !== undefined";
+
 /**
  * Bequeme Seitenbefehle für Tests: warten, klicken, lesen. Gewartet wird immer auf einen Zustand, nie blind.
  * @param {Awaited<ReturnType<typeof launchChrome>>} cdp
@@ -121,12 +124,12 @@ export async function openPage(cdp, { notice = false } = {}) {
     /** @param {string} url */
     async goto(url) {
       await cdp.send('Page.navigate', { url });
-      await waitFor("document.readyState === 'complete' && document.getElementById('app')?.children.length > 0", `Laden von ${url}`, 10000);
+      await waitFor(DRAWN, `Laden von ${url}`, 10000);
     },
     async reload() {
       await cdp.send('Page.reload', { ignoreCache: true });
       await sleep(200);
-      await waitFor("document.readyState === 'complete' && document.getElementById('app')?.children.length > 0", 'Neuladen', 10000);
+      await waitFor(DRAWN, 'Neuladen', 10000);
     },
     /** @param {string} selector @param {string} [text] */
     async click(selector, text) {
