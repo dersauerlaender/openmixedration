@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.2', date: '2026-12-28', items: [
+    'Behoben: Beim Beladen ragte die Frage zum Ausgleichen bei langen Futternamen oben aus dem grünen Fenster. Das Fenster wird jetzt bei Bedarf größer, die Waage rückt nach oben.',
+  ] },
   { version: '0.182.1', date: '2026-12-28', items: [
     'Behoben: Hast du früher gefüttert als vor einer Woche, war der Verbrauch je Tag vorübergehend bis zu einem Siebtel zu hoch und die Reichweite zu kurz. Die App hat dann 8 Fütterungen durch 7 Tage geteilt. Jetzt zählt die ganze Zeit, für die sie reichen.',
   ] },

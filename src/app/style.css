@@ -247,6 +247,10 @@ body.with-actionbar main { padding-bottom: calc(150px + env(safe-area-inset-bott
   display: flex; flex-direction: column; gap: 8px; justify-content: flex-end;
   background: var(--accent-soft); border: 2px solid var(--accent);
 }
+/* Reicht der Platz über dem Ziffernblock nicht (langer Name, drei Knöpfe), wächst das Dock nach oben */
+.dock:has(.overlay) { height: auto; min-height: calc(var(--dock-h) + env(safe-area-inset-bottom)); }
+.dock-body:has(> .overlay) > :not(.overlay) { display: none; }
+.dock-body > .overlay { position: static; flex: 1 0 auto; }
 .overlay.overload { background: var(--warn-soft); border-color: var(--warn); }
 .overlay p { margin: 0 0 auto; font-size: 20px; font-weight: 700; }
 .overlay button { min-height: 60px; font-size: 19px; }

@@ -583,6 +583,16 @@ test('Klicktest: Überladen fragt beim Übernehmen ebenso nach dem Ausgleich', c
   await page.waitFor("document.querySelector('.overlay.compensation')", 'Frage zum Ausgleich');
   assert.match(await page.text('.overlay.compensation'), /zu viel geladen/);
   assert.match(await page.text('.overlay.compensation'), /erhöhen\? Dann entsteht dieselbe Mischung mit .* mehr\./);
+  // Langer Name: Das Dock wächst nach oben, Text und Knöpfe bleiben im Rahmen und die Waage bleibt frei
+  const layout = await page.evaluate(`(() => {
+    const p = document.querySelector('.overlay.compensation p');
+    p.textContent = p.textContent.replace('Grassilage Test', 'Grassilage 1.+2. Schnitt 26 vom Fahrsilo hinten');
+    const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const box = r('.overlay.compensation');
+    return { textInside: r('.overlay.compensation p').top >= box.top, buttonsInside: r('.overlay [data-action=back-to-loading]').bottom <= box.bottom,
+      belowScale: box.top >= r('.dock .display').bottom, onScreen: box.bottom <= innerHeight && r('.dock').top >= 0 };
+  })()`);
+  assert.deepEqual(layout, { textInside: true, buttonsInside: true, belowScale: true, onScreen: true });
   // Ohne Ausgleich weiter: Schritt abgeschlossen, keine Ausgleich-Zeile
   await page.click('.overlay [data-action=complete-without-compensation]');
   await page.waitFor("document.body.innerText.includes('Feinwaage')", 'nächster Schritt');
