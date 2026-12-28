@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.7', date: '2026-12-28', items: [
+    'Stammdaten: Die Liste ist jetzt gegliedert in „Tiere und Rationen“ und „Futter und Lager“, das Archiv steht darunter.',
+  ] },
   { version: '0.182.6', date: '2026-12-28', items: [
     'Startseite: Ein Tipp auf ein Futtermittel unter „Reichweite“ öffnet jetzt gleich seine Rechnung statt nur das Lager.',
   ] },

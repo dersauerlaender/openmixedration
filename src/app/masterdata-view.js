@@ -23,18 +23,16 @@ const problemList = (problems) => (problems?.length ? `<div class="message">${pr
 export function renderMasterMenu(master, withNutrients) {
   const row = (view, label, n, hint) => `<button class="list-row" data-action="open-view" data-view="${view}">
       <span>${label}<br><span class="muted small">${hint}</span></span><span class="num">${n} ›</span></button>`;
-  return `
-    <section class="card">
-      <div class="list">
-        ${row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Kategorie, Lagerführung')}
-        ${row('nutrients', 'Nährstoffe', withNutrients, 'Energie, Eiweiß und mehr je Futtermittel')}
-        ${row('categories', 'Kategorien', activeEntities(master.feedCategory).filter((c) => !isMainCategory(c.id)).length, 'Feste Hauptkategorien, eigene Unterkategorien')}
-        ${row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl')}
-        ${row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe')}
-        ${row('storages', 'Lagerorte', activeEntities(master.storage).length, 'Silos, Ballenlager, Behälter')}
-        ${row('archive', 'Archiv', archivedEntities(master).length, 'Archiviertes ansehen und wiederherstellen')}
-      </div>
-    </section>`;
+  const card = (title, rows) => `<section class="card">${title ? `<h2>${title}</h2>` : ''}<div class="list">${rows.join('')}</div></section>`;
+  return card('Tiere und Rationen', [
+    row('groups', 'Gruppen', activeEntities(master.feedGroup).length, 'Futtergruppen mit Tierzahl'),
+    row('rations', 'Rationen', activeEntities(master.ration).length, 'Positionen und Beladereihenfolge je Gruppe'),
+  ]) + card('Futter und Lager', [
+    row('feeds', 'Futtermittel', activeEntities(master.feed).length, 'Name, TS-Gehalt, Kategorie, Lagerführung'),
+    row('nutrients', 'Nährstoffe', withNutrients, 'Energie, Eiweiß und mehr je Futtermittel'),
+    row('categories', 'Kategorien', activeEntities(master.feedCategory).filter((c) => !isMainCategory(c.id)).length, 'Feste Hauptkategorien, eigene Unterkategorien'),
+    row('storages', 'Lagerorte', activeEntities(master.storage).length, 'Silos, Ballenlager, Behälter'),
+  ]) + card('', [row('archive', 'Archiv', archivedEntities(master).length, 'Archiviertes ansehen und wiederherstellen')]);
 }
 
 // ---------- Futtermittel ----------
