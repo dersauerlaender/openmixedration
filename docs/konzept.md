@@ -1276,6 +1276,10 @@ gemachte Änderungen und Änderungen verschiedener Felder sind kein Konflikt. Al
 Ausgangswert der zuletzt erfasste Wert ist, auch wenn das Feld diesen Wert früher schon einmal hatte (Stand 22.12.2026).
 Ein offenes Formular speichert nur die Felder, die sich gegenüber dem Stand beim Öffnen geändert haben. Was der Abgleich
 inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeldet (Stand 24.12.2026).
+Stornierte Änderungen zählen nicht als Konflikt (Stand 28.12.2026).
+
+**Beschädigte Einträge** (Stand 28.12.2026): Scheitert die Berechnung von Stammdaten, Konflikten oder Lager an einzelnen gespeicherten Einträgen, übergeht die App diese und sagt, wie viele es sind.
+Sie bleiben gespeichert und im Abgleich, fehlen aber in der Sicherungsdatei, damit die sich wieder einlesen lässt.
 
 **Doppelt erfasste Fütterung** (Stand 25.12.2026): Haben zwei Geräte innerhalb von 2 Stunden je eine Fütterung derselben Hauptgruppe
 gespeichert (beide mit dem Mischwagen oder beide „Futter vorlegen“), fragt die Startseite nach, ob beide richtig sind. Eine stornieren oder „Beide

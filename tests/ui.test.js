@@ -2282,6 +2282,19 @@ test('Klicktest: Suche in den Einstellungen – jeder Treffer führt an eine sic
   }
 }));
 
+test('Klicktest: ein beschädigter Eintrag legt die App nicht lahm', chromeSkip, () => withApp({}, async ({ page }) => {
+  await page.evaluate(`(async () => {
+    const db = await new Promise((r) => { const q = indexedDB.open('omr-main'); q.onsuccess = () => r(q.result); });
+    const at = '2026-10-01T06:00:00.000Z';
+    await new Promise((r) => { const t = db.transaction('events', 'readwrite'); t.oncomplete = r; t.objectStore('events').put({ id: 'kaputt', type: 'masterdata.changed', schemaVersion: 1, deviceId: 'pc', occurredAt: at, recordedAt: at, payload: { entity: 'feed', entityId: 'x' } }); });
+    db.close();
+  })()`);
+  await page.reload();
+  await page.waitFor("document.querySelector('.message')?.innerText.includes('1 Eintrag ist beschädigt') && document.querySelector('[data-action=open-setup][data-id=g-kuehe]')", 'Startseite mit Hinweis');
+  await page.click('[data-tab=stock]');
+  await page.waitFor("document.body.innerText.includes('Halle Test')", 'Lager');
+}));
+
 test('Klicktest: Nutzungshinweis – einmal je Gerät, nicht während der Beladung, bleibt nach dem Neuladen bestätigt', chromeSkip, async () => {
   const port = await freePort();
   const server = spawn(process.execPath, [new URL('../tools/serve.js', import.meta.url).pathname, String(port)], { stdio: 'ignore' });

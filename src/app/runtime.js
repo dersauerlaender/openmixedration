@@ -2,7 +2,7 @@
 // Navigation zwischen Unterseiten und update(). Die Abschnitte der Oberfläche importieren von hier, nicht aus main.js;
 // main.js meldet Zeichnen und Sichern über setHooks an. So gibt es keine gegenseitigen Importe.
 
-import { thresholdsOf, projectMasterData, activeRation, feedingRation, computeStock, setupProgress, storageMixFeeds, restFeeds, makeEvent } from '../core/index.js';
+import { thresholdsOf, projectMasterData, activeRation, feedingRation, computeStock, setupProgress, storageMixFeeds, restFeeds, makeEvent, masterDataConflicts, readableEvents } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 import { localKey } from './settings.js';
@@ -138,6 +138,8 @@ export function setWorking(r, f) {
  *   master: import('../core/masterdata.js').MasterData, deviceId: string, lastBackupAt?: string, view: View}}
  */
 export const state = {
+  /** Gespeicherte Einträge, die sich nicht auswerten lassen @type {any[]} */
+  skippedEvents: [],
   /** @type {import('./shell.js').TabKey} */
   tab: 'feed',
   fabOpen: false,
@@ -181,10 +183,18 @@ export const scaleStep = () => state.active?.session?.scaleStep ?? limits().scal
 
 /** Ereignisse neu laden und Stammdaten daraus berechnen */
 export async function reloadEvents() {
-  state.events = await store.allEvents();
-  state.master = projectMasterData(state.events);
+  const all = await store.allEvents();
+  const read = (/** @type {any[]} */ events) => { state.events = events; state.master = projectMasterData(events); };
+  // Dieselben Rechnungen braucht das Zeichnen ohnehin, der Bestand ist danach zwischengespeichert
+  const { events, skipped } = readableEvents(all, (list) => { read(list); masterDataConflicts(list); currentStock(); });
+  if (state.events !== events) read(events);
+  if (skipped.length > state.skippedEvents.length) state.message = `${skipped.length} ${skipped.length === 1 ? 'Eintrag ist' : 'Einträge sind'} beschädigt und ${skipped.length === 1 ? 'wird' : 'werden'} übergangen. Alle anderen Daten sind da.`;
+  state.skippedEvents = skipped;
   hooks.afterReload();
 }
+
+/** Alles, was auf diesem Gerät gespeichert ist, auch Übergangenes: für den Abgleich, sonst käme es immer wieder als neu */
+export const storedEvents = () => (state.skippedEvents.length ? [...state.events, ...state.skippedEvents] : state.events);
 
 /** @param {string} groupId */
 export const rationOfGroup = (groupId) => activeRation(state.master.ration, groupId, todayLocal());

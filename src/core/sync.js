@@ -23,6 +23,7 @@ import { projectMasterData } from './masterdata.js';
 /**
  * Offene Konflikte bei Stammdaten. Konflikt = mindestens zwei Änderungen desselben Felds von verschiedenen
  * Geräten mit demselben Ausgangswert (sie kannten sich also nicht) und verschiedenen neuen Werten.
+ * Stornierte Änderungen zählen nicht, wie beim Stand der Stammdaten.
  * Eine Änderung, die an den zuletzt erfassten Wert anschließt, ist nacheinander gemacht (z. B. 29 → 28 → 29, dann 27 %).
  * @param {OmrEvent[]} events
  * @returns {FieldConflict[]}
@@ -36,7 +37,8 @@ export function masterDataConflicts(events) {
   const open = new Map();
   /** Zuletzt erfasster Wert je Feld @type {Map<string, string>} */
   const latest = new Map();
-  const sorted = events.filter((e) => e.type === 'masterdata.changed')
+  const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  const sorted = events.filter((e) => e.type === 'masterdata.changed' && !voided.has(e.id))
     .sort((a, b) => (a.recordedAt < b.recordedAt ? -1 : a.recordedAt > b.recordedAt ? 1 : a.id < b.id ? -1 : 1));
   for (const e of sorted) {
     const { entity, entityId, changes } = e.payload;

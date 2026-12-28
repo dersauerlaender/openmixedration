@@ -252,3 +252,20 @@ export function effectiveFeedings(events) {
   return resolveFeedings(events).filter((f) => !f.voided)
     .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
 }
+
+/**
+ * Einträge, an denen eine Rechnung scheitert, für die Anzeige übergehen: Ein einziger beschädigter Eintrag (über Server oder Ordner auch von einem anderen Gerät)
+ * würde sonst die ganze App lahmlegen, und löschen lässt er sich nicht. Gespeichert bleibt er, nach einem App-Update kann er wieder lesbar sein.
+ * @param {OmrEvent[]} events @param {(events: OmrEvent[]) => void} probe Rechnung, die bei beschädigtem Inhalt wirft
+ * @returns {{events: OmrEvent[], skipped: OmrEvent[]}} lässt sich die Ursache nicht einzeln finden, bleibt alles wie es ist
+ */
+export function readableEvents(events, probe) {
+  const works = (/** @type {OmrEvent[]} */ list) => { try { probe(list); return true; } catch { return false; } };
+  if (works(events)) return { events, skipped: [] };
+  /** @type {OmrEvent[]} */
+  const good = [];
+  /** @type {OmrEvent[]} */
+  const skipped = [];
+  for (const e of events) (works([e]) ? good : skipped).push(e);
+  return skipped.length && works(good) ? { events: good, skipped } : { events, skipped: [] };
+}

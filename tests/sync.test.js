@@ -1,7 +1,7 @@
 // Abgleich mehrerer Geräte: Konflikte bei Stammdaten, Zusammenfassung eines Imports
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duplicateFeedings, makeEvent, EVENT_TYPES, masterDataChange, masterDataConflicts, projectMasterData, summarizeImport } from '../src/core/index.js';
+import { duplicateFeedings, makeEvent, EVENT_TYPES, masterDataChange, masterDataConflicts, projectMasterData, readableEvents, summarizeImport } from '../src/core/index.js';
 
 let n = 0;
 const id = () => `0193a000-0000-7000-8000-${String(++n).padStart(12, '0')}`;
@@ -115,4 +115,25 @@ test('Doppelt erfasst: Hinweis bei zwei Fütterungen derselben Gruppe von versch
   none([a, b, keep], 'beide bestätigt');
   // Eine dritte Fütterung wird trotzdem gemeldet
   assert.equal(duplicateFeedings([a, b, keep, fed('2026-12-01T07:00:00.000Z', 'tablet')], now).length, 2);
+});
+
+test('Stornierte Änderung macht keinen Konflikt mehr, eine gültige gleichzeitige weiterhin', () => {
+  const at = (/** @type {number} */ dm) => ({ ...gras, dmFraction: dm });
+  const base = change('feed', undefined, at(0.29), 0, 'handy');
+  const wrong = change('feed', at(0.29), at(0.28), 5, 'handy');
+  const undo = makeEvent({ ...wrong, id: 'storno', type: EVENT_TYPES.entryVoided, payload: { eventId: wrong.id } });
+  const onPc = change('feed', at(0.29), at(0.27), 20, 'pc');
+  assert.equal(masterDataConflicts([base, wrong, onPc]).length, 1);
+  assert.deepEqual(masterDataConflicts([base, wrong, undo, onPc]), []);
+});
+
+test('Beschädigter Eintrag wird übergangen, alle anderen bleiben; ohne eindeutige Ursache bleibt alles', () => {
+  const good = change('feed', undefined, gras, 0, 'handy');
+  const bad = { ...change('feed', undefined, gras, 1, 'pc'), id: 'kaputt', payload: { entity: 'feed', entityId: gras.id } };
+  const probe = (/** @type {any[]} */ list) => { projectMasterData(list); };
+  assert.throws(() => probe([good, bad]));
+  assert.deepEqual(readableEvents([good, bad], probe), { events: [good], skipped: [bad] });
+  const fine = [good];
+  assert.equal(readableEvents(fine, probe).events, fine);
+  assert.deepEqual(readableEvents([good, bad], () => { throw new Error('immer'); }), { events: [good, bad], skipped: [] });
 });

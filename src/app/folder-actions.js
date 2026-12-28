@@ -6,7 +6,7 @@ import { masterDataConflicts } from '../core/index.js';
 import { folderPermission, folderSyncSupported, pickFolder, syncWithFolder } from './folder-sync.js';
 import { DATA_MODE, localKey } from './settings.js';
 import { confirmDialog } from './dialog.js';
-import { BACKUP_KEY, now, reloadEvents, render, renderQuietly, state, update } from './runtime.js';
+import { BACKUP_KEY, now, reloadEvents, render, renderQuietly, state, storedEvents, update } from './runtime.js';
 import * as store from './store.js';
 
 export const FOLDER_KEY = localKey('syncFolder');
@@ -35,7 +35,7 @@ export async function runFolderSync(manual) {
     folder.permission = await folderPermission(folder.handle, manual);
     if (folder.permission !== 'granted') { if (manual) state.message = 'Ohne Zugriff auf den Ordner kein Abgleich.'; return; }
     const conflictsBefore = masterDataConflicts(state.events).length;
-    const run = await syncWithFolder(folder.handle, { deviceId: state.deviceId, events: state.events, now: now() });
+    const run = await syncWithFolder(folder.handle, { deviceId: state.deviceId, events: storedEvents(), now: now() });
     for (const e of run.plan.toAdd) await store.addEvent(e);
     if (run.plan.toAdd.length) await reloadEvents(); // stößt auch den Abgleich über den Server an
     // Eigene Datei erst nach dem Speichern schreiben, damit sie nie mehr enthält als dieses Gerät sicher hat

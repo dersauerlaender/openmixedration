@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.5', date: '2026-12-28', items: [
+    'Abgleich: Ein einzelner beschädigter Eintrag, auch von einem anderen Gerät, legt die App nicht mehr lahm. Er wird übergangen und gemeldet, alle anderen Daten bleiben nutzbar.',
+    'Abgleich: Eine stornierte Änderung an den Stammdaten wird nicht mehr als Konflikt gemeldet.',
+  ] },
   { version: '0.182.4', date: '2026-12-28', items: [
     'IOFC: Fehlte für einen Teil des Zeitraums der Milchpreis, zählten diese Tage nur mit ihren Futterkosten und der IOFC war viel zu niedrig. Jetzt bleiben sie außen vor, mit Hinweis.',
     'IOFC und Milch: Archivierte laktierende Gruppen und solche ohne Tiere bekamen weiter Milch zugeteilt oder verhinderten den IOFC für alle. Das ist behoben.',

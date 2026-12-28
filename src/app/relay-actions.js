@@ -8,7 +8,7 @@ import { canScanQr, detectQrSupport, scanQr } from './qr-scan.js';
 import { confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
 import { DATA_MODE, localKey } from './settings.js';
-import { goBack, now, openView, reloadEvents, render, renderQuietly, state, update } from './runtime.js';
+import { goBack, now, openView, reloadEvents, render, renderQuietly, state, storedEvents, update } from './runtime.js';
 import * as store from './store.js';
 
 const CONFIG_KEY = localKey('relay');
@@ -55,7 +55,7 @@ export async function runRelay(manual) {
     const call = async (/** @type {any} */ body) => { current(); const r = await relayCall(config.url, { ...access(config, keys.farmId), ...body }); current(); return r; };
     // Ein zweites Fenster der App könnte inzwischen weiter sein
     relay.state = (await store.get(STATE_KEY)) ?? emptyRelayState();
-    const run = () => runRelaySync({ keys, relay: relay.state, events: state.events, ports: {
+    const run = () => runRelaySync({ keys, relay: relay.state, events: storedEvents(), ports: {
       fetchPage: async (after) => {
         const page = await call({ action: 'fetch', after });
         if (page.hints && JSON.stringify(page.hints) !== JSON.stringify(config.hints)) { config.hints = page.hints; await store.set(CONFIG_KEY, config); }
