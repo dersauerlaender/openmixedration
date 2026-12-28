@@ -676,11 +676,10 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   const usageOf = (list) => {
     const w = window(list);
     if (!w) return null;
-    const capped = (w.end - w.first) / DAY_MS > rangeDays;
     // Vor dem Zeitraum vorgelegt, für eine Gruppe aber bis in ihn hinein gereicht (für `combineRanges`)
     const earlier = list.filter((x) => Date.parse(x.at) <= from && x.parts?.some((/** @type {any} */ p) => p.until && Date.parse(p.until) > from));
-    return { entries: mergeSupplementDays(w.entries), earlier, from: new Date(capped ? w.end - rangeDays * DAY_MS : w.first).toISOString(), to: new Date(w.end).toISOString(),
-      days: w.days, capped, totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg, rangeDays };
+    return { entries: mergeSupplementDays(w.entries), earlier, from: new Date(w.first).toISOString(), to: new Date(w.end).toISOString(),
+      days: w.days, totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg, rangeDays };
   };
   const perDay = (/** @type {any[]} */ list) => {
     const w = window(list);
@@ -785,8 +784,10 @@ export function lastRefills(stock, feedId, limit = 5) {
 /**
  * Zeitraum, für den Entnahmen reichen (Verbrauch je Tag).
  * Geteilt wird durch die Zeit, für die die Entnahmen reichen: von der ersten im Zeitraum bis zum Ende der
- * letzten (eine Fütterung reicht für ihre Stunden), mindestens bis zum Stichtag, höchstens rangeDays. So zählt die
+ * letzten (eine Fütterung reicht für ihre Stunden), mindestens bis zum Stichtag. So zählt die
  * Fütterung von heute früh nicht als schon verbrauchter Tag, und die ersten Tage der Lagerführung stimmen.
+ * Der Zeitraum darf länger als rangeDays sein: Eine Entnahme, die mitzählt, zählt auch mit ihrer ganzen Zeit (sonst würden
+ * 8 Fütterungen durch 7 Tage geteilt, wenn heute früher gefüttert wurde als vor einer Woche).
  * Eine noch laufende Vorlage nach Bedarf (Ende unbekannt) zählt nicht mit: Der Zeitraum endet dann an ihrem Beginn.
  * Gibt es nur laufende, reichen sie bis zum Stichtag.
  * @param {{at:string, until?:string|null, running?:boolean, fmKg:number, dmKg?:number}[]} list @param {number} asOfMs @param {number} rangeDays
@@ -801,7 +802,7 @@ export function useWindow(list, asOfMs, rangeDays) {
   const first = Math.min(...counted.map((w) => Date.parse(w.at)));
   const ends = counted.map((w) => Date.parse(w.until ?? w.at));
   const end = done.length && running.length ? Math.max(...ends, ...running.map((w) => Date.parse(w.at))) : Math.max(asOfMs, ...ends);
-  return { entries: inWindow, counted, first, end, days: Math.min(rangeDays, Math.max(1, (end - first) / DAY_MS)), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
+  return { entries: inWindow, counted, first, end, days: Math.max(1, (end - first) / DAY_MS), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
 }
 
 /**

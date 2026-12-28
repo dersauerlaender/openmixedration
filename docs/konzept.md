@@ -1026,7 +1026,8 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   Eine Fütterung reicht für ihre Stunden, Zufütterung bis zum Ende ihres Tagesabschnitts, Ballen nach Bedarf bis
   zur nächsten Vorlage derselben Gruppen (bei mehreren Gruppen bis die letzte wieder etwas bekommt). Eine noch
   laufende Vorlage nach Bedarf zählt nicht mit, der Zeitraum endet dann an ihrem Beginn; gibt es nur laufende, reichen
-  sie bis jetzt. Sonst mindestens bis jetzt, höchstens 7 Tage. Verwurf und Inventurdifferenzen zählen nicht als
+  sie bis jetzt. Sonst mindestens bis jetzt. Der Zeitraum darf länger als 7 Tage sein (Stand 28.12.2026): Wird heute früher
+  gefüttert als vor einer Woche, liegen 8 Fütterungen in den letzten 7 Tagen, und sie reichen auch rund 8 Tage. Verwurf und Inventurdifferenzen zählen nicht als
   Verbrauch. Gab es bisher nur Zufütterung und noch keinen vollen Tag lang, gilt der Plan (Stand 26.12.2026). Ein Futtermittel, das nie eingelagert wurde und keinen Stand hat, gilt nicht als leer:
   Es steht ohne Tage und ohne Warnfarbe unten mit „kein Bestand eingetragen“ und fehlt auf der Startseite (Stand 26.12.2026). „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
   aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.

@@ -287,6 +287,24 @@ test('Reichweite: eine Fütterung reicht für ihre Stunden – die heutige zähl
   close(b.feeds.gras.usePerDayFmKg, 950 / ((Date.parse('2026-11-30T07:27:00.000Z') - Date.parse('2026-11-28T10:36:00.000Z')) / 86_400_000));
 });
 
+test('Reichweite: Heute früher gefüttert als vor einer Woche – 8 Fütterungen reichen 8 Tage, nicht 7', () => {
+  const f = (at) => ev(EVENT_TYPES.feedingCompleted, at, { hours: 24, items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: 220 }] }], totals: {} });
+  // 21.–27.12. um 07:42, am 28.12. schon um 06:28. Die Fütterung vom 21.12. liegt um 06:50 noch im Zeitraum
+  const events = [stored('b1', 1, 'gras', 'fs1', 50000), ...[21, 22, 23, 24, 25, 26, 27].map((d) => f(`2026-12-${d}T07:42:00.000Z`)), f('2026-12-28T06:28:00.000Z')];
+  const at = (asOf) => computeStock(events, { feeds, storages, asOf });
+  const s = at('2026-12-28T06:50:00.000Z');
+  const span = (Date.parse('2026-12-29T06:28:00.000Z') - Date.parse('2026-12-21T07:42:00.000Z')) / 86_400_000;
+  assert.equal(s.feeds.gras.usage.entries.length, 8);
+  close(s.feeds.gras.useDays, span);
+  close(s.feeds.gras.usePerDayFmKg, (8 * 220) / span);
+  close(s.storages.fs1.usePerDayFmKg, (8 * 220) / span);
+  assert.equal(s.feeds.gras.usage.from, '2026-12-21T07:42:00.000Z');
+  // Kein Sprung, wenn die Fütterung vom 21.12. aus dem Zeitraum fällt
+  const later = at('2026-12-28T07:45:00.000Z').feeds.gras;
+  assert.equal(later.usage.entries.length, 7);
+  assert.ok(Math.abs(later.usePerDayFmKg / s.feeds.gras.usePerDayFmKg - 1) < 0.01);
+});
+
 test('Rechnung zur Reichweite: Entnahmen im Zeitraum mit Art, Menge und wie lange sie reichen', () => {
   const f = (at, hours, kg, eid) => ev(EVENT_TYPES.feedingCompleted, at, { hours, groupName: 'Kühe', items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: kg }] }], totals: {} }, eid);
   const events = [stored('b1', 1, 'gras', 'fs1', 5000), f('2026-11-29T07:43:00.000Z', 23, 235, 'f1'), f('2026-11-30T07:24:00.000Z', 24, 245, 'f2')];

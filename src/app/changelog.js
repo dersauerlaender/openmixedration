@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.1', date: '2026-12-28', items: [
+    'Behoben: Hast du früher gefüttert als vor einer Woche, war der Verbrauch je Tag vorübergehend bis zu einem Siebtel zu hoch und die Reichweite zu kurz. Die App hat dann 8 Fütterungen durch 7 Tage geteilt. Jetzt zählt die ganze Zeit, für die sie reichen.',
+  ] },
   { version: '0.182.0', date: '2026-12-28', items: [
     'Neue Schrift in der ganzen App: Atkinson Hyperlegible, entwickelt für gute Lesbarkeit. Ähnliche Zeichen wie 0 und O oder 1, l und I lassen sich leichter unterscheiden. Sie funktioniert auch ohne Netz.',
   ] },
