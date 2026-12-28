@@ -123,7 +123,7 @@ const about = (info) => `<section class="card">
       <p>Version <strong>${APP_VERSION}</strong> · offene Fütterungsdokumentation für Milchviehbetriebe.</p>
       <button class="secondary" data-action="open-view" data-view="changelog">Versionshinweise</button>
       <p class="small">© 2026 Christian Osebold (dersauerlaender), entwickelt zusammen mit Claude (KI von Anthropic).</p>
-      <p class="small">Open Source unter der <a href="https://github.com/dersauerlaender/openmixedration/blob/main/LICENSE" target="_blank" rel="noopener">GNU AGPL-3.0</a> oder später. Quellcode: <a href="https://github.com/dersauerlaender/openmixedration" target="_blank" rel="noopener">github.com/dersauerlaender/openmixedration</a>. Der QR-Code beruht auf dem <a href="https://www.nayuki.io/page/qr-code-generator-library" target="_blank" rel="noopener">QR Code generator</a> von Project Nayuki (MIT-Lizenz).</p>
+      <p class="small">Open Source unter der <a href="https://github.com/dersauerlaender/openmixedration/blob/main/LICENSE" target="_blank" rel="noopener">GNU AGPL-3.0</a> oder später. Quellcode: <a href="https://github.com/dersauerlaender/openmixedration" target="_blank" rel="noopener">github.com/dersauerlaender/openmixedration</a>. Der QR-Code beruht auf dem <a href="https://www.nayuki.io/page/qr-code-generator-library" target="_blank" rel="noopener">QR Code generator</a> von Project Nayuki (MIT-Lizenz). Schrift: <a href="src/app/fonts/OFL.txt" target="_blank" rel="noopener">Atkinson Hyperlegible Next</a> vom Braille Institute (SIL Open Font License).</p>
       <h3>Datenschutz</h3>
       <ul class="small">
         <li>Ab Werk bleiben alle Daten auf diesem Gerät. Es gibt kein Konto und kein Tracking.</li>

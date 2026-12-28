@@ -72,4 +72,11 @@ test('Lizenz: Text liegt der Seite und dem Server bei, fremder Code behält sein
   assert.match(pages, /cp LICENSE _site\/LICENSE\.txt/);
   assert.match(pages, /cp src\/core\/qr\.js LICENSE pack\/openmixedration-server\//);
   assert.match(read('src/core/qr.js'), /Copyright \(c\) Project Nayuki\. \(MIT License\)[\s\S]*Permission is hereby granted/);
+  assert.match(read('src/app/fonts/OFL.txt'), /SIL OPEN FONT LICENSE Version 1\.1/);
+});
+
+test('Schriften: jede eingebundene Datei liegt bei und ist im Offline-Cache', () => {
+  const fonts = [...read('src/app/style.css').matchAll(/url\((fonts\/[^)]+)\)/g)].map((m) => `src/app/${m[1]}`);
+  assert.ok(fonts.length > 0);
+  for (const f of fonts) assert.ok(shell.includes(f), `nicht im Service Worker: ${f}`);
 });

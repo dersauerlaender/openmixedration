@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.0', date: '2026-12-28', items: [
+    'Neue Schrift in der ganzen App: Atkinson Hyperlegible, entwickelt für gute Lesbarkeit. Ähnliche Zeichen wie 0 und O oder 1, l und I lassen sich leichter unterscheiden. Sie funktioniert auch ohne Netz.',
+  ] },
   { version: '0.181.0', date: '2026-12-27', items: [
     'Vorschläge für Mengen und Mischfutter achten jetzt auf den Gesundheitsindex: Er darf höchstens 3 Punkte sinken, unter 70 gar nicht. Nur Vorratsziele gehen vor. Einstellen kannst du das unter Einstellungen → Nährstoff-Richtwerte.',
     '„Gesünder“ und „Günstiger und gesünder“ verbessern jetzt den Gesundheitsindex selbst, auch wenn schon alle Richtwerte eingehalten sind.',

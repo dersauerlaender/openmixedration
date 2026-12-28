@@ -56,3 +56,6 @@ GNU Affero General Public License v3.0 oder später, siehe [`LICENSE`](LICENSE).
 
 `src/core/qr.js` beruht in Teilen auf dem [QR Code generator](https://www.nayuki.io/page/qr-code-generator-library) von Project Nayuki
 (MIT-Lizenz, Text in der Datei).
+
+Die Schrift Atkinson Hyperlegible Next (`src/app/fonts/`) steht unter der SIL Open Font License 1.1, siehe
+[`OFL.txt`](src/app/fonts/OFL.txt).
