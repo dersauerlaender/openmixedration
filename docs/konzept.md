@@ -1065,7 +1065,7 @@ neuem Wert, Stornos), filterbar nach Art, Zeitraum, Gerät und Suchtext.
 Mischgenauigkeit in FM und TM; Reichweite je Silo mit Verbrauch pro Tag und Datum „leer am“; Verluste;
 Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
 
-**Freie Analyse** (Stand 29.11.2026, Verlauf → Analyse): bis zu drei Werte, je Tag oder je Fütterung, für einen
+**Freie Analyse** (Stand 29.11.2026, Verlauf → Diagramme; der Reiter hieß bis 28.12.2026 „Analyse“): bis zu drei Werte, je Tag oder je Fütterung, für einen
 Zeitraum und eine Hauptgruppe (Fütterungen mit Mischwagen; Ballen nach Bedarf zählen nicht). Werte: TM je Tier und
 Tag vorgelegt bzw. gefressen (nach Futterresten, erst bekannt nach der nächsten Fütterung der Gruppe), FM und TM
 gesamt, Abweichung FM/TM, Beladegenauigkeit (mittlerer Betrag der Abweichung je Futtermittel), Beladedauer (Start
@@ -1091,7 +1091,7 @@ sind gestrichelt. **Ansichten:** Einstellungen lassen sich unter einem Namen spe
 kommen per Abgleich auf alle Geräte); eine Schnellwahl wie „30 Tage“ bleibt relativ zum Tag des Öffnens.
 **Beladestatistik:** je Futtermittel Anzahl, mittlere Abweichung mit Vorzeichen und als Betrag, Anteil der
 Beladungen höchstens 3 % daneben; mittlere Beladedauer.
-**Schaufeln** (Verlauf → Analyse, unter der Beladestatistik): je Futtermittel Anzahl der Schaufeln und je Beladung,
+**Schaufeln** (Verlauf → Diagramme, unter der Beladestatistik): je Futtermittel Anzahl der Schaufeln und je Beladung,
 mittleres Gewicht als volle Schaufel und über alle, höchstes Gewicht, Zeit je Schaufel und kg je Minute. Eine Schaufel
 ist eine Waagen-Eingabe mit Zunahme (Feinwaage zählt nicht). Die letzte Schaufel eines Schritts unter der Hälfte der
 größten gilt als Nachlegen. Die Zeit läuft ab der vorigen Eingabe, dem Start oder der Bestätigung eines Anweisungs- oder
@@ -1231,7 +1231,7 @@ Die App ist eine installierbare Web-App (PWA), die komplett offline läuft und �
 wird, später unter eigener Domain.
 
 - **Darstellung am PC** (Stand 25.12.2026): Ab 1100 px Fensterbreite steht statt der Leiste unten eine Seitenleiste: Auswerten (Auswertung,
-  Analyse), Planen (Rationen, Lager und Reichweite), Stall (Füttern, Fütterungen, Protokoll), Betrieb (Stammdaten). Inhalte stehen in zwei
+  Diagramme), Planen (Rationen, Lager und Reichweite), Stall (Füttern, Fütterungen, Protokoll), Betrieb (Stammdaten). Inhalte stehen in zwei
   festen Spalten. Gibt es Fütterungen, beginnt die App dort mit der Auswertung; Hinweise der Startseite zeigt ein Punkt bei „Füttern“. Beim
   Beladen und darunter gilt die Anordnung fürs Handy.
 - **Rechenkern, Speicher, Ereignisform, Einheiten:** technische Regeln stehen in `CLAUDE.md`.

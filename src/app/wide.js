@@ -14,7 +14,7 @@ export const onWideChange = (fn) => query.addEventListener('change', fn);
 
 /** Seitenleiste: Auswerten und Planen zuerst, der Stall danach */
 const GROUPS = /** @type {{title:string, items:{key:WideKey, icon:string, label:string}[]}[]} */ ([
-  { title: 'Auswerten', items: [{ key: 'report', icon: '📊', label: 'Auswertung' }, { key: 'analysis', icon: '📈', label: 'Analyse' }] },
+  { title: 'Auswerten', items: [{ key: 'report', icon: '📊', label: 'Auswertung' }, { key: 'analysis', icon: '📈', label: 'Diagramme' }] },
   { title: 'Planen', items: [{ key: 'rations', icon: '📝', label: 'Rationen' }, { key: 'stock', icon: '🏚', label: 'Lager und Reichweite' }] },
   { title: 'Stall', items: [{ key: 'feed', icon: '🐄', label: 'Füttern' }, { key: 'list', icon: '📋', label: 'Fütterungen' }, { key: 'journal', icon: '🗒', label: 'Protokoll' }] },
   { title: 'Betrieb', items: [{ key: 'master', icon: '🗂', label: 'Stammdaten' }] },

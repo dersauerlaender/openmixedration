@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.8', date: '2026-12-28', items: [
+    'Verlauf: „Analyse“ heißt jetzt „Diagramme“, damit es sich klar von „Auswertung“ unterscheidet. Der Inhalt ist gleich geblieben.',
+  ] },
   { version: '0.182.7', date: '2026-12-28', items: [
     'Stammdaten: Die Liste ist jetzt gegliedert in „Tiere und Rationen“ und „Futter und Lager“, das Archiv steht darunter.',
   ] },

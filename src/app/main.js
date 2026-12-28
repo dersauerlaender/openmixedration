@@ -1744,7 +1744,7 @@ function renderTab() {
     const tabs = `<div class="tabs" role="tablist">
       <button role="tab" data-action="history-mode" data-value="list" class="${state.historyMode === 'list' ? 'on' : ''}" aria-selected="${state.historyMode === 'list'}">Fütterungen</button>
       <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">Auswertung</button>
-      <button role="tab" data-action="history-mode" data-value="analysis" class="${state.historyMode === 'analysis' ? 'on' : ''}" aria-selected="${state.historyMode === 'analysis'}">Analyse</button>
+      <button role="tab" data-action="history-mode" data-value="analysis" class="${state.historyMode === 'analysis' ? 'on' : ''}" aria-selected="${state.historyMode === 'analysis'}">Diagramme</button>
       <button role="tab" data-action="history-mode" data-value="journal" class="${state.historyMode === 'journal' ? 'on' : ''}" aria-selected="${state.historyMode === 'journal'}">Protokoll</button></div>`;
     if (state.historyMode === 'list') return updateBar + tabs + renderHistory(history, { title: 'Fütterungen' });
     if (state.historyMode === 'journal') return updateBar + tabs + renderJournalTab();

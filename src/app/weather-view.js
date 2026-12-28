@@ -34,7 +34,7 @@ export function renderWeatherCard(st) {
     : 'Aus';
   return `<section class="card">
     <h2>Wetter</h2>
-    <p class="muted small help-text">Erinnert an eine TS-Prüfung bei wetteroffenen Silos, wenn es seit der letzten Fütterung viel geregnet hat oder viel verdunstet ist. Dazu speichert die App das Wetter jedes Tages für Auswertung und Analyse.</p>
+    <p class="muted small help-text">Erinnert an eine TS-Prüfung bei wetteroffenen Silos, wenn es seit der letzten Fütterung viel geregnet hat oder viel verdunstet ist. Dazu speichert die App das Wetter jedes Tages für Auswertung und Diagramme.</p>
     <p class="small">${line}</p>
     ${st.days ? `<p class="muted small">${st.days} ${st.days === 1 ? 'Tag' : 'Tage'} gespeichert, zuletzt ${esc(formatDate(/** @type {string} */ (st.lastDay)))}</p>` : ''}
     <button class="secondary big" data-action="weather-open">Einrichten</button>
@@ -143,7 +143,7 @@ export function renderWeatherReport(w, dm, info) {
       </table>
       <p class="muted small help-text">Regen und Verdunstung seit der vorigen Messung desselben Futters im selben Lager, darunter die Änderung des TS in Prozentpunkten. Schätzungen zählen nicht. Ein Strich heißt: Für mindestens einen Tag fehlt der Wert. Auch Anschnitt, Abdeckung und Futterpartie ändern den TS.</p>` : ''}
       ${renderWeatherCredit(w.sources)}
-      <button class="link" data-action="open-weather-analysis">Verlauf in der Analyse ›</button>
+      <button class="link" data-action="open-weather-analysis">Verlauf als Diagramm ›</button>
     </section>`;
 }
 

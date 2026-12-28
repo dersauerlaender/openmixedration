@@ -118,7 +118,7 @@ export function renderIntakeSpark(days, groupName, groupId = '') {
   const avg = ys.reduce((s, v) => s + v, 0) / ys.length;
   const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   return `<section class="card mini">
-    <div class="mini-head"><h2>Futteraufnahme</h2><button class="link small" data-action="open-intake-analysis" data-group="${esc(groupId)}">Analyse ›</button></div>
+    <div class="mini-head"><h2>Futteraufnahme</h2><button class="link small" data-action="open-intake-analysis" data-group="${esc(groupId)}">Diagramme ›</button></div>
     <p class="row-sub wrap">${esc(groupName)} · kg TM je Tier und Tag, vorgelegt · letzte ${days.length} Tage</p>
     <svg class="spark" data-action="open-intake-analysis" data-group="${esc(groupId)}" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf TM je Tier und Tag">
       <line x1="0" x2="${W}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" class="spark-avg"/>
