@@ -1,7 +1,7 @@
 // IOFC: Milcherlös − Futterkosten je laktierender Gruppe und für die ganze Herde
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, iofc, iofcByDay, iofcTable, iofcSeries, analysisSeries, validateAnalysis, masterDataChange } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, iofc, iofcByDay, iofcTable, iofcSeries, analysisSeries, validateAnalysis, masterDataChange, groupAnimalsOn } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -367,4 +367,46 @@ test('ECM: Fett und Eiweiß aus Einträgen, sonst Gruppe; Tabelle je 100 kg ECM,
   close(row(ecm, 'milk').perDay, rich.ecmKg / rich.days, 1e-9);
   close(row(ecm, 'iofc').per100, (row(real, 'iofc').per100 * rich.milkKg) / rich.ecmKg, 1e-9);
   assert.equal(row(ecm, 'iofc').perCow, row(real, 'iofc').perCow);
+});
+
+/** Gruppe a mit 50 Kühen vom 1. bis 6.11. täglich gefüttert (je Tag 100 €) und 1500 kg Milch am Tag zu 45 ct: 11,50 € IOFC je Kuh und Tag */
+const daily = (/** @type {any[]} */ more = [], from = ymd(1)) => {
+  const run = Array.from({ length: 7 }, (_, i) => feeding(i + 1, 'a', 50, { gras: 2500 }, 24));
+  const events = [animals('a', 50), ev(EVENT_TYPES.batchStored, '2026-10-02T06:00:00.000Z', { feedId: 'gras', storageId: 'fs1', fmKg: 900000, pricePerT: 40 }, 'gross'), ...run, price('2026-11', 45), ...more];
+  return { events, options: (/** @type {any} */ g) => ({ ...opts, groups: { a: groups.a, ...g }, from, to: ymd(6), asOf: day(8), today: ymd(8) }) };
+};
+
+test('Tage ohne Milchpreis zählen nicht als Verlust, sobald andere einen haben', () => {
+  const october = Array.from({ length: 6 }, (_, i) => ev(EVENT_TYPES.feedingCompleted, new Date(Date.parse('2026-10-25T23:00:00.000Z') + i * 86_400_000).toISOString(), feeding(1, 'a', 50, { gras: 2500 }, 24).payload));
+  const { events, options } = daily([...october, ev(EVENT_TYPES.milkRecorded, day(7), { from: '2026-10-26', to: ymd(6), source: 'tanker', totalKg: 12 * 1500 })], '2026-10-26');
+  const r = iofc(events, options({}));
+  for (const g of [r.groups.a, /** @type {any} */ (r.lactating)]) {
+    assert.deepEqual([g.days, g.periodDays, g.noPrice], [6, 12, true]);
+    close(g.milkKg, 9000);
+    close(g.perCowDayEur, 11.5);
+  }
+  close(r.herd.iofcEur, 6 * 575);
+});
+
+test('Archivierte und leere laktierende Gruppen bekommen keine Milch und blockieren den IOFC nicht', () => {
+  const total = milk(1, 6, { totalKg: 9000 });
+  const archived = (/** @type {number} */ d, to = true) => ev(EVENT_TYPES.masterDataChanged, day(d), { entity: 'feedGroup', entityId: 'b', changes: [{ field: 'archived', to: to || undefined }] });
+  const before = ev(EVENT_TYPES.masterDataChanged, '2026-10-20T08:00:00.000Z', { entity: 'feedGroup', entityId: 'b', changes: [{ field: 'archived', to: true }] });
+  for (const more of [[animals('b', 20), before], [animals('b', 0)]]) {
+    const { events, options } = daily([...more, total]);
+    const r = iofc(events, options({ b: groups.b }));
+    close(r.groups.a.milkKg, 9000);
+    assert.equal(r.lactating?.days, 6);
+    close(/** @type {any} */ (r.lactating).perCowDayEur, 11.5);
+    close(r.herd.iofcEur, 6 * 575);
+  }
+  // Bis zum Archivieren hatte die Gruppe Milch, danach auch keine fortgeschriebene
+  const own = [animals('b', 25), feeding(1, 'b', 25, { gras: 1250 }, 48), archived(3), milk(1, 2, { totalKg: 4500 })];
+  const { events, options } = daily(own);
+  const r = iofc(events, options({ b: groups.b }));
+  close(r.groups.b.milkKg, 1500);
+  assert.deepEqual([r.groups.b.days, r.lactating?.days], [2, 6]);
+  // Wiederhergestellt gilt die alte Tierzahl
+  const back = [animals('b', 25), archived(2), archived(4, false)];
+  assert.deepEqual([1, 2, 3, 4].map((d) => groupAnimalsOn(back, 'b', ymd(d))), [25, 0, 0, 25]);
 });

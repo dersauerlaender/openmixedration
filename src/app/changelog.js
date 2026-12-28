@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.4', date: '2026-12-28', items: [
+    'IOFC: Fehlte für einen Teil des Zeitraums der Milchpreis, zählten diese Tage nur mit ihren Futterkosten und der IOFC war viel zu niedrig. Jetzt bleiben sie außen vor, mit Hinweis.',
+    'IOFC und Milch: Archivierte laktierende Gruppen und solche ohne Tiere bekamen weiter Milch zugeteilt oder verhinderten den IOFC für alle. Das ist behoben.',
+  ] },
   { version: '0.182.3', date: '2026-12-28', items: [
     'Vorschläge für Mengen: Bei Rationen mit sehr schlechten Werten hieß es manchmal „findet die App nichts Besseres“, obwohl es eine bessere Mischung gab. Jetzt findet die App sie.',
     'Gesundheitsindex: Stand der Richtwert für wenig Stärke in den Einstellungen auf 0, war der Index viel zu gut. Das ist behoben.',

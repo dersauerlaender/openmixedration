@@ -164,8 +164,8 @@ export function renderReport(r, ui) {
     io.estimated ? 'Enthält geschätzte Futterpreise.' : '',
     io.homeGrownMarked ? '' : 'IOFC Zukauf: Noch kein Futtermittel ist als „Selbst erzeugt“ markiert (Stammdaten → Futtermittel), deshalb zählt alles als Zukauf.',
     io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
-    ioG.noPrice ? 'Für einen Teil der Milch fehlt der Milchpreis.' : '',
-    ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Gerechnet mit ${g.days} von ${g.periodDays} Tagen. An den übrigen fehlt Milch oder die Gruppe war nicht den ganzen Tag gefüttert.`),
+    ioG.noPrice ? ioG.revenueEur > 0 ? 'Für einen Teil der Milch fehlt der Milchpreis, diese Tage zählen nicht mit.' : 'Der Milchpreis fehlt.' : '',
+    ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Gerechnet mit ${g.days} von ${g.periodDays} Tagen. An den übrigen fehlt Milch oder Milchpreis, oder die Gruppe war nicht den ganzen Tag gefüttert.`),
   ].filter(Boolean) : [];
   const nf = (/** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
   const N0 = nf(0), N1 = nf(1), N2 = nf(2);

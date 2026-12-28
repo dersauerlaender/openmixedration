@@ -26,24 +26,39 @@ const eachDay = (from, to) => { const out = []; for (let d = from; d <= to; d = 
 const byOrder = (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
 /**
- * Tierzahl je Gruppe im Zeitverlauf aus den Stammdaten-Ereignissen: je Tag zählt die letzte Änderung des Tags.
+ * Tierzahl je Gruppe im Zeitverlauf aus den Stammdaten-Ereignissen: je Tag zählt die letzte Änderung des Tags. Archiviert zählt eine Gruppe 0 Tiere.
  * @param {OmrEvent[]} events
  * @returns {Map<string, {day:string, key:string, value:number}[]>}
  */
 export function animalTimelines(events) {
   const voided = voidedIds(events);
-  /** @type {Map<string, {day:string, key:string, value:number}[]>} */
-  const out = new Map();
+  /** @type {Map<string, {day:string, key:string, count?:number, archived?:boolean}[]>} */
+  const changes = new Map();
   for (const e of events) {
     if (e.type !== 'masterdata.changed' || voided.has(e.id) || e.payload.entity !== 'feedGroup') continue;
-    const c = (e.payload.changes ?? []).find((/** @type {any} */ x) => x.field === 'animalCount');
-    if (!c || !Number.isFinite(c.to)) continue;
+    const change = (/** @type {string} */ field) => (e.payload.changes ?? []).find((/** @type {any} */ x) => x.field === field);
+    const c = change('animalCount'), a = change('archived');
+    const counted = !!c && Number.isFinite(c.to);
+    if (!counted && !a) continue;
     const day = localDate(Date.parse(e.occurredAt));
-    const list = out.get(e.payload.entityId) ?? [];
-    list.push({ day, key: `${day}|${e.recordedAt}|${e.id}`, value: c.to });
-    out.set(e.payload.entityId, list);
+    const list = changes.get(e.payload.entityId) ?? [];
+    list.push({ day, key: `${day}|${e.recordedAt}|${e.id}`, ...(counted ? { count: c.to } : {}), ...(a ? { archived: !!a.to } : {}) });
+    changes.set(e.payload.entityId, list);
   }
-  for (const list of out.values()) list.sort(byOrder);
+  /** @type {Map<string, {day:string, key:string, value:number}[]>} */
+  const out = new Map();
+  for (const [id, list] of changes) {
+    /** @type {number|undefined} */
+    let count;
+    let archived = false;
+    const values = [];
+    for (const x of list.sort(byOrder)) {
+      count = x.count ?? count;
+      archived = x.archived ?? archived;
+      if (count !== undefined) values.push({ day: x.day, key: x.key, value: archived ? 0 : count });
+    }
+    if (values.length) out.set(id, values);
+  }
   return out;
 }
 
@@ -89,6 +104,7 @@ export function validateMilk(milk, { groups, today }) {
  *   wird nach Tierzahl auf die übrigen Gruppen verteilt (nie unter 0). „Je Kuh“ gilt für jede Gruppe ohne eigenen Eintrag.
  * - Überschneidungen je Tag und Gruppe: Gruppen-Eintrag vor „alle“, dann Milchwagen vor Roboter vor anderer Quelle, dann der zuletzt erfasste.
  * - Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis `today` dessen Menge, markiert `carried` (in der IOFC-Rechnung „vorläufig“).
+ *   Eine Gruppe ohne Tiere (leer oder archiviert) bekommt keine fortgeschriebene Milch.
  * - `estimated`: Menge stammt aus der Roboter-Tabelle.
  * @param {OmrEvent[]} events
  * @param {{from:string, to:string, today:string, groups: Record<string, {id:string, lactating?:boolean}>}} options Datumsangaben YYYY-MM-DD
@@ -158,7 +174,7 @@ export function milkByDay(events, { from, to, today, groups }) {
       const own = raw[d]?.[g];
       if (own !== undefined) { (out[d] ??= {})[g] = { kg: own, carried: false, ...(fromRobot.has(`${d}|${g}`) ? { estimated: true } : {}) }; continue; }
       const l = lastDayOf[g];
-      if (l && d > l && d <= today) (out[d] ??= {})[g] = { kg: raw[l][g], carried: true };
+      if (l && d > l && d <= today && !(timelines.has(g) && animals(g, d) === 0)) (out[d] ??= {})[g] = { kg: raw[l][g], carried: true };
     }
   }
   return out;
@@ -269,7 +285,7 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
       const r = { milkKg: 0, ecmKg: 0, noEcm: false, revenueEur: 0, feedEur: c?.byGroup[g] ?? 0, mixEur: sp?.mixEur ?? 0, supplementEur: sp?.supplementEur ?? 0, mixDmKg: sp?.mixDmKg ?? 0, supplementDmKg: sp?.supplementDmKg ?? 0, mixDmByFeed: sp?.mixDmByFeed ?? {}, homeGrownEur: sp?.homeGrownEur ?? 0, cowDays: counted ? groupAnimalsOn(events, g, d, timelines) : 0, hasMilk: false, carried: false, milkEstimated: false, priceProvisional: false, noPrice: false, complete: d < today && fedAll(g, d) };
       const m = milk[d]?.[g];
       if (m) {
-        r.milkKg = m.kg; r.hasMilk = true; r.carried = m.carried; r.milkEstimated = !!m.estimated;
+        r.milkKg = m.kg; r.hasMilk = m.kg > 0; r.carried = m.carried; r.milkEstimated = !!m.estimated;
         const factor = ecmOf[g](d);
         if (factor === undefined) r.noEcm = true; else r.ecmKg = m.kg * factor;
         const p = priceOf(d.slice(0, 7));
@@ -312,7 +328,7 @@ export function iofcByDay(events, { from, to, feeds, storages, groups, asOf, tod
  * Herde: Milcherlös aller Gruppen − Futterkosten aller Gruppen einschließlich Jungvieh und Trockensteher, dazu Verbrauch ohne
  * Futteraufnahme und Verwurf. Es zählen nur Tage mit Milch (je Gruppe ihre, für alle laktierenden und die Herde die Tage,
  * an denen eine laktierende Gruppe Milch hat): Futterkosten und Tiertage an Tagen ohne Milch (z. B. vor der ersten
- * Milchmenge) verfälschen sonst den IOFC. Je Kuh und Tag über die Tiertage (Tierzahl am Tag).
+ * Milchmenge) verfälschen sonst den IOFC. Tage ohne Milchpreis zählen auch nicht mit, sobald andere einen haben. Je Kuh und Tag über die Tiertage (Tierzahl am Tag).
  * @param {OmrEvent[]} events
  * @param {{from:string, to:string, feeds:Record<string, any>, storages:Record<string, any>, groups: Record<string, {id:string, lactating?:boolean}>, asOf:string, today:string, stock?:any}} options
  *   from/to/today als Datum in Europe/Berlin, asOf = jetzt (Zeitstempel), stock wie bei `iofcByDay`
@@ -346,12 +362,15 @@ export function iofc(events, options) {
   };
   // Der laufende Tag ist nie vollständig
   const counted = days.filter((d) => d.date < options.today);
+  // Ohne Preis stünden an einem Tag nur Kosten. Gibt es gar keinen Preis, bleiben Milch und Futter ohne IOFC sichtbar
+  const anyPrice = counted.some((day) => Object.values(day.groups).some((x) => x.hasMilk && x.complete && !x.noPrice));
   for (const g of lactating) {
     const r = empty();
     r.periodDays = counted.length;
     for (const day of counted) {
       const x = day.groups[g];
       if (!x.hasMilk || !x.complete) continue;
+      if (x.noPrice && anyPrice) { r.noPrice = true; continue; }
       r.days += 1;
       add(r, x);
     }
@@ -364,6 +383,7 @@ export function iofc(events, options) {
   for (const day of counted) {
     const xs = iofcGroupsOfDay(day);
     if (!xs.length) continue;
+    if (anyPrice && xs.some((x) => x.noPrice)) { lact.noPrice = true; continue; }
     lact.days += 1;
     for (const x of xs) add(lact, x);
     herdDay.feedEur += day.herd.feedEur; herdDay.consumptionEur += day.herd.consumptionEur; herdDay.lossEur += day.herd.lossEur;

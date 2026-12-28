@@ -1186,10 +1186,12 @@ stornierte Stammdaten-Änderung zählt nicht mehr, es gilt wieder der Stand davo
 - **Fortgeschrieben:** Tage nach dem letzten Tag mit Eintrag einer Gruppe bekommen bis heute die Menge des letzten Tags,
   markiert als „vorläufig“ (wie beim Milchpreis). Lücken vor dem letzten Eintrag bleiben leer.
 - **Tierzahl am Tag:** aus den Stammdaten-Änderungen der Gruppe, die letzte Änderung bis einschließlich dieses Tags
-  (Europe/Berlin) zählt; keine gespeicherte Zahl.
+  (Europe/Berlin) zählt; keine gespeicherte Zahl. Archivierte Gruppen haben ab dem Tag des Archivierens 0 Tiere. Gruppen ohne Tiere
+  bekommen keine Milch, auch keine fortgeschriebene, und zählen beim IOFC nicht mit (Stand 28.12.2026).
 - **Milchpreis** (`milk.priceSet`, stornierbar): je Monat in ct/kg (Gesamtpreis mit allen Zuschlägen), rückwirkend eingebbar;
   Standardmonat ist der Vormonat. Ein späterer Eintrag für denselben Monat ersetzt den früheren. Monat ohne Preis: Preis des
-  letzten früheren Monats, markiert „vorläufig“; ohne jeden früheren Preis kein Erlös.
+  letzten früheren Monats, markiert „vorläufig“; ohne jeden früheren Preis kein Erlös. Haben andere Tage im Zeitraum einen Preis, zählen
+  die Tage ohne Preis beim IOFC nicht mit, sonst stünden dort nur Kosten (Stand 28.12.2026).
 - **IOFC** (Income over Feed Cost, Auswertung, Karte „IOFC“): je laktierender Gruppe Milcherlös − Futterkosten der Gruppe
   (Fütterungen und Zufütterung, inkl. Aufteilung gemeinsamer Vorlagen), je Kuh und Tag über die Tiertage bis heute. Der Milcherlös
   ist die Milchmenge je Tag × Milchpreis des Monats. **IOFC Herde** = Milcherlös aller Gruppen − Futterkosten der ganzen Herde
