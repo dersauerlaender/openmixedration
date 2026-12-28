@@ -236,3 +236,18 @@ test('Lässt sich der Index nicht rechnen, geht der Vorschlag wie früher', () =
   assert.equal(healthIndex(evaluate(base, values)).score, null);
   for (const goal of ['milk', 'iofc']) assert.equal(plan(goal, {}, positions(base, values)).status, 'ok');
 });
+
+test('Bereiche mit 0 Punkten: Vorschlag statt „nichts Besseres“, ohne dass der Gesundheitsindex sinkt', () => {
+  // Zucker und Stickstoff weit über dem Richtwert: Unter 0 bringt eine Verbesserung keine Punkte, darf also nichts anderes aufwiegen
+  const values = { ...V, gras: { ...V.gras, sugar: 120, rmd: 9 }, ausgleich: { ...V.ausgleich, rmd: 12 }, mlf: { ...V.mlf, rmd: 12, sugar: 60 } };
+  const before = evaluate(base, values), today = healthIndex(before);
+  assert.deepEqual(today.areas.filter((a) => a.points === 0).map((a) => a.key), ['rumen', 'nitrogen']);
+  const gain = { iofc: (/** @type {any} */ dm) => iofc(dm, values) - iofc(base, values), milk: (/** @type {any} */ dm) => evaluate(dm, values).milk.kg - before.milk.kg };
+  for (const goal of ['iofc', 'milk', 'healthy', 'both']) {
+    const p = plan(goal, { step: 0.2 }, positions(base, values));
+    assert.equal(p.status, 'ok', goal);
+    const dm = dmOf(p);
+    assert.ok(Number(healthEffect(healthIndex(evaluate(dm, values)), today)?.change) > -0.5, goal);
+    if (goal === 'iofc' || goal === 'milk') assert.ok(gain[goal](dm) > 0.1, goal);
+  }
+});

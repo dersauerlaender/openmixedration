@@ -103,7 +103,10 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
   /** Faser aus Grobfutter und umgeformte Kohlenhydrate in kg je Tier und Tag, siehe `structureIndex` @param {NonNullable<typeof now>} r */
   const structureOf = (r) => { const f = (Number(r.perKg.forageNdf) * r.dmKg) / 1000, u = Math.max(0, ((Number(r.perKg.rumenStarchSugar) * r.dmKg) / 1000 - 2.8) / 0.36); return { surplus: f - u, sum: Math.max(0.1, f + u) }; };
   // Der Strukturindex ist ein Verhältnis. Im Simplex steht unter dem Bruch die Summe der heutigen Ration; stimmt das Ergebnis danach nicht genau, mit der Summe der gefundenen neu
-  const tune = { sum: hasIndex ? structureOf(now).sum : 1, milkKg: now.milk.kg, extra: 0 };
+  const tune = { sum: hasIndex ? structureOf(now).sum : 1, milkKg: now.milk.kg, extra: 0, floor: false };
+  // Bereiche mit 0 Punkten: Die Geraden gehen darunter weiter. Eine Verbesserung, die im Index noch nichts bringt, dürfte sonst echte Verluste anderswo aufwiegen
+  const zero = new Set(index.areas.filter((a) => a.points !== null && a.points <= 0).map((a) => a.key));
+  const worstZero = [...zero].some((k) => k !== 'minerals');
   const limited = hasIndex && maxLoss < 100;
   /** @type {ReturnType<typeof search>} */
   let best = null;
@@ -119,7 +122,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     if (!effect?.tooMuch || !next?.milk) break;
     tune.sum = next.perKg.forageNdf === undefined ? tune.sum : structureOf(next).sum;
     tune.milkKg = next.milk.kg;
-    tune.extra += -effect.change - allowedLoss(Number(index.score), maxLoss) + 0.1;
+    if (zero.size && !tune.floor) { tune.floor = true; tune.extra = 0; } else tune.extra += -effect.change - allowedLoss(Number(index.score), maxLoss) + 0.1;
     best = null;
   }
   if (!best) return { status: 'none' };
@@ -138,7 +141,9 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
       const keepHealth = () => {
         if (!limited) return;
         if (short || swap?.relax) least = Math.min(least, Math.max(...cases.map((c) => maximize(c.health, c.base)?.value ?? -Infinity)) - SHIFT - 1e-3);
-        if (Number.isFinite(least)) for (const c of cases) c.base.push({ a: c.health.map((v) => -v), b: 1e-6 - least - SHIFT, eq: undefined });
+        // Nur echte Punkte zählen: Bereiche mit 0 Punkten bleiben außen vor. Die heutige Ration erfüllt das immer
+        if (tune.floor) for (const c of cases) c.base.push({ a: c.floor.map((v) => -v), b: 1e-6 - (healthNow(true) - allowedLoss(Number(index.score), maxLoss) + tune.extra) - SHIFT * c.floor.reduce((s, v) => s + v, 0), eq: undefined });
+        else if (Number.isFinite(least)) for (const c of cases) c.base.push({ a: c.health.map((v) => -v), b: 1e-6 - least - SHIFT, eq: undefined });
       };
       // Fehlt Vorrat, zuerst so weit sparen wie möglich. „Ohne Verlust“ heißt dann: gegenüber dem Besten, was beim Sparen geht
       if (short) {
@@ -206,15 +211,16 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
   if (healthBound) binding.push({ type: 'health' });
   return { status: 'ok', amounts: Object.fromEntries(vars.map((p, i) => [`${p.place}:${p.id}`, x[i]])), binding, stationChanged: Math.abs(station - station0) > 1e-6 };
 
-  /** Index der heutigen Ration, gerechnet mit den Geraden des Optimierers */
-  function healthNow() {
+  /** Index der heutigen Ration, gerechnet mit den Geraden des Optimierers @param {boolean} [floor] ohne die Bereiche mit 0 Punkten */
+  function healthNow(floor = false) {
     if (!hasIndex || !now?.milk) return 0;
     const current = now;
     const { surplus, sum } = structureOf(current);
     const valueOf = (/** @type {string} */ key) => (key === 'structure' ? STRUCTURE_MIN + (50 * surplus) / sum : Number(/** @type {any} */ (current.perKg)[key === 'fibre' ? 'fibreFeedNdf' : key === 'starch' ? 'rumenStarchSugar' : key]));
     return Math.max(...[false, true].map((lowFibre) => {
       const areas = (healthLines(current, { intake: total, milkKg: Number(current.milk?.kg), lowFibre }) ?? []).map((a) => ({ ...a, points: Math.min(100, ...a.lines.map((l) => l.c0 + l.c1 * valueOf(l.key) + (l.perMilk ?? 0) * Number(current.milk?.kg))) }));
-      return (Math.min(...areas.filter((a) => a.key !== 'minerals').map((a) => a.points)) + areas.reduce((s, a) => s + a.weight * a.points, 0)) / 2;
+      const worst = floor && worstZero ? 0 : Math.min(...areas.filter((a) => a.key !== 'minerals').map((a) => a.points));
+      return (worst + areas.reduce((s, a) => s + (floor && zero.has(a.key) ? 0 : a.weight * a.points), 0)) / 2;
     }));
   }
 
@@ -228,6 +234,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     const first = n + 1 + slackCount;
     const size = first + (areas.length ? areas.length + 2 : 0);
     const health = new Array(size).fill(0);
+    const floor = new Array(size).fill(0);
     const base = rows.map((r) => { const a = new Array(size).fill(0); r.x.forEach((v, i) => { a[i] = v; }); a[n] = r.m ?? 0; if (r.slack !== undefined) a[n + 1 + r.slack] = -1; return { a, b: r.b, eq: r.eq }; });
     for (const r of rows) if (r.slack !== undefined && !swap?.relax) { const a = new Array(size).fill(0); a[n + 1 + r.slack] = 1; base.push({ a, b: r.max ?? 0, eq: undefined }); }
     if (areas.length) {
@@ -249,8 +256,10 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
           }
         }
         health[own] = area.weight / 2;
+        if (!zero.has(area.key)) floor[own] = area.weight / 2;
       });
       health[worst] = 0.5;
+      if (!worstZero) floor[worst] = 0.5;
     }
     // Gewicht je Überschreitung, bezogen auf den Richtwert
     const weights = new Array(size).fill(0);
@@ -261,7 +270,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
       if (r.about?.type === 'stock') saving[n + 1 + r.slack] = -1 / Number(r.scale);
     }
     const rest = new Array(size - n - 1).fill(0);
-    return { rows, base, size, station, health, weights, saving, iofc: [...cost.map((c) => -c), milkValue, ...rest], milk: [...cost.map((c) => -c * 1e-3), 1, ...rest], onlyMilk: [...cost.map(() => 0), 1, ...rest] };
+    return { rows, base, size, station, health, floor, weights, saving, iofc: [...cost.map((c) => -c), milkValue, ...rest], milk: [...cost.map((c) => -c * 1e-3), 1, ...rest], onlyMilk: [...cost.map(() => 0), 1, ...rest] };
   }
 
   /** @param {number} intake @param {number} station @param {boolean} lowFibre @param {boolean} strict @returns {{rows:Row[], contents:Record<string, {x:number[], c:number}>}} contents: Gehalt je kg TM je Position und Menge aus dem festen Futter, für den Gesundheitsindex */

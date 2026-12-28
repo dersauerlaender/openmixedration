@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.182.2';
+const VERSION = 'omr-shell-0.182.3';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': '394a715181547c8e',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'b1ec40f2bbdc4e7a',
+  'src/app/version.js': '65c60d22a527a835',
   'src/app/shell.js': '4e56f7502c8632d3',
   'src/core/stock.js': '9e3bafbad44ca833',
   'src/app/stock-view.js': 'f521220a807ad25e',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '8da4009a88356afa',
+  'src/app/changelog.js': '18d8af239e6c9022',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'a9b51aca5a9888df',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -179,7 +179,7 @@ const HASHES = {
   'src/app/plan-view.js': 'c2d25b7ece623b0d',
   'src/app/ration-assess.js': '08f5b0a09af47244',
   'src/core/linprog.js': '114548c3d65ca735',
-  'src/core/rationplan.js': 'c0297a6d69ae75e9',
+  'src/core/rationplan.js': '958eabf31b6f73ec',
   'src/core/silagerisk.js': '3f4e9f2b86161fe5',
   'src/app/silage-risk-view.js': '0e58cd9dc4ab99d5',
   'src/core/rationrange.js': '1018e8d00e081bf8',
@@ -215,7 +215,7 @@ const HASHES = {
   'src/app/calendar-actions.js': 'e82b90e176a70395',
   'src/core/intakerisk.js': '7f6e4a953ed837da',
   'src/app/intake-risk-view.js': 'a5a291abef9d284d',
-  'src/core/healthindex.js': '24aa393fb1d2d504',
+  'src/core/healthindex.js': 'fa0c63b7e22f7367',
   'src/app/health-view.js': '812de51d482e3992',
   'src/app/fonts/atkinson-next.woff2': '0a86f2809c02d36f',
   'src/app/fonts/atkinson-next-symbols.woff2': '2a64a0534b517002',

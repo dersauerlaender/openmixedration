@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.3', date: '2026-12-28', items: [
+    'Vorschläge für Mengen: Bei Rationen mit sehr schlechten Werten hieß es manchmal „findet die App nichts Besseres“, obwohl es eine bessere Mischung gab. Jetzt findet die App sie.',
+    'Gesundheitsindex: Stand der Richtwert für wenig Stärke in den Einstellungen auf 0, war der Index viel zu gut. Das ist behoben.',
+  ] },
   { version: '0.182.2', date: '2026-12-28', items: [
     'Behoben: Beim Beladen ragte die Frage zum Ausgleichen bei langen Futternamen oben aus dem grünen Fenster. Das Fenster wird jetzt bei Bedarf größer, die Waage rückt nach oben.',
   ] },

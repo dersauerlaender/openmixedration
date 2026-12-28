@@ -1,7 +1,7 @@
 // Gesundheitsindex der Ration (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareRations, DEFAULT_GUIDE, effectiveNutrients, healthChange, healthIndex, rationNutrition, rationResult, structureIndex } from '../src/core/index.js';
+import { compareRations, DEFAULT_GUIDE, effectiveNutrients, healthChange, healthIndex, healthLines, rationNutrition, rationResult, structureIndex } from '../src/core/index.js';
 import { areaJudgement, healthResult, renderHealth, shownPoints } from '../src/app/health-view.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
@@ -71,6 +71,16 @@ test('Eigene Richtwerte gelten, 0 schaltet Grobfutter aus', () => {
   near(area(healthIndex(nutrition({ forage: 55 }, guide({ forageMin: 55 }))), 'forage').points, 70);
   assert.equal(area(healthIndex(nutrition({ forage: 10 }, guide({ forageMin: 0 }))), 'forage'), undefined);
   assert.ok(Number.isFinite(healthIndex(nutrition({ rmd: 0.5 }, guide({ rmdMax: 0, fibreMin: 0, fibreMinLowStarch: 0 }))).score));
+});
+
+test('„Wenig Stärke“ ab 0 g: Der erleichterte Fall der Faserregel gilt nie, der Index bleibt streng und der Optimierer rechnet mit Zahlen', () => {
+  const guide = (/** @type {number} */ starchSugarLow) => ({ guide: { ...DEFAULT_GUIDE, ration: { ...DEFAULT_GUIDE.ration, starchSugarLow } } });
+  const r = (/** @type {number} */ low) => nutrition({ fibreFeedNdf: 210, rumenStarchSugar: 240 }, guide(low));
+  assert.equal(area(healthIndex(r(0)), 'rumen').points, area(healthIndex(r(1)), 'rumen').points);
+  assert.equal(area(healthIndex(r(0)), 'rumen').points, 0);
+  near(/** @type {number} */ (healthIndex(nutrition({ rumenStarchSugar: 0 }, guide(0))).score), 100);
+  const lines = /** @type {any[]} */ (healthLines(r(0), { intake: 20, milkKg: 30, lowFibre: true })).flatMap((a) => a.lines);
+  assert.ok(lines.every((l) => Number.isFinite(l.c0) && Number.isFinite(l.c1)));
 });
 
 test('Vergleich nennt den Unterschied, bei Trockenstehern gibt es keinen Index; Anzeige unter dem Richtwert nie 70', () => {

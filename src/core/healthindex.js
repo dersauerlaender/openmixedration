@@ -33,7 +33,9 @@ function points(x, zero, limit, full) {
 }
 /** Volle Punkte 10 % besser als der Richtwert, 0 Punkte 20 % daneben */
 const above = (/** @type {number} */ x, /** @type {number} */ min) => (min > 0 ? points(x, min * 0.8, min, min * 1.1) : 100);
-const below = (/** @type {number} */ x, /** @type {number} */ max) => points(x, max * 1.2, max, max * 0.9);
+/** Obergrenze 0 („wenig Stärke“ gibt es nicht) rechnet mit einem winzigen Wert, sonst würde durch 0 geteilt */
+const upperLimit = (/** @type {number} */ max) => Math.max(0.1, max);
+const below = (/** @type {number} */ x, /** @type {number} */ max) => points(x, upperLimit(max) * 1.2, upperLimit(max), upperLimit(max) * 0.9);
 
 /** @typedef {{points:number, worst:HealthValue}} Rated */
 const lowest = (/** @type {Rated[]} */ list) => list.reduce((a, b) => (b.points < a.points ? b : a));
@@ -140,7 +142,7 @@ export function healthLines(r, { intake, milkKg, lowFibre }) {
   if (!known.some((x) => x.key === 'rumen')) return null;
   const g = rationGuideOf(r);
   const min = (/** @type {string} */ key, /** @type {number} */ x) => (x > 0 ? linesOf(key, x * 0.8, x, x * 1.1) : []);
-  const max = (/** @type {string} */ key, /** @type {number} */ x) => linesOf(key, x * 1.2, x, x * 0.9);
+  const max = (/** @type {string} */ key, /** @type {number} */ x) => linesOf(key, upperLimit(x) * 1.2, upperLimit(x), upperLimit(x) * 0.9);
   const rmdMax = Math.max(0.1, g.rmdMax), rmdMin = Math.min(-0.1, r.rmdMin ?? 0);
   /** @type {Record<HealthKey, (open:string[]) => HealthLine[]>} */
   const lines = {
