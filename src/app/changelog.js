@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.192.4', date: '2026-12-29', items: [
+    'Demo: Der Gesundheitsindex zählt Gras jetzt als Grobfutter (vorher 0 %). Eine schon geöffnete Demo dafür in den Einstellungen zurücksetzen.',
+  ] },
   { version: '0.192.3', date: '2026-12-29', items: [
     'Sprache: Auch Englisch ist jetzt als ungeprüft gekennzeichnet. Wer die App auf Englisch nutzt, wird auf der Startseite zum Prüfen der Übersetzung eingeladen.',
   ] },

@@ -75,7 +75,7 @@ const DEMO_DAYS = 21;
 const forageMinerals = { ca: 6, p: 3.5, mg: 2.2, na: 1, k: 26, cl: 9, s: 2.4 };
 const concentrateMinerals = { ca: 9, p: 6, mg: 4, na: 3, k: 11, cl: 5, s: 3 };
 /** Abbau des Proteins im Pansen: Grundfutter, Kraftfutter */
-const forageDeg = { degA: 50, degB: 40, degC: 8, passageRate: 4, siDUdp: 70 };
+const forageDeg = { degA: 50, degB: 40, degC: 8, passageRate: 2.5, siDUdp: 70 };
 const concentrateDeg = { degA: 25, degB: 70, degC: 8, passageRate: 6, siDUdp: 85 };
 /** Nährstoffe je kg TM: frei gewählte, gerundete Beispielwerte, keine Tabellen- oder Laborwerte @type {Record<string, import('../core/feedtable.js').FeedValues>} */
 const DEMO_VALUES = {

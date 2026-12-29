@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDemoEvents } from '../src/app/demo-data.js';
-import { validateEvent, projectMasterData, validateRation, computeStock, feedingReport, feedingHistory, activeRation, EVENT_TYPES, validateSiloGeometry, validateLevel, iofc, analysesByFeed, effectiveNutrients, milkFromIntake } from '../src/core/index.js';
+import { validateEvent, projectMasterData, validateRation, computeStock, feedingReport, feedingHistory, activeRation, EVENT_TYPES, validateSiloGeometry, validateLevel, iofc, analysesByFeed, effectiveNutrients, milkFromIntake, isForage } from '../src/core/index.js';
 
 const build = (today) => {
   let n = 0;
@@ -68,6 +68,8 @@ test('Demo-Daten: Jedes Futtermittel hat Nährstoffe und Kosten, die Milch aus d
   const own = analysesByFeed(events);
   const nutrientsOf = (/** @type {string} */ id) => effectiveNutrients(undefined, own.get(id));
   for (const id of Object.keys(feeds)) assert.ok(nutrientsOf(id)?.values.me !== undefined && nutrientsOf(id)?.values.sidP !== undefined, id);
+  // Sonst zeigt der Gesundheitsindex „Grobfutter 0 %“
+  assert.deepEqual(Object.keys(feeds).filter((id) => isForage(nutrientsOf(id)?.values ?? {})).sort(), ['ballen1', 'g4-24', 'g5-24', 'gras1', 'gras2', 'heu26', 'mais', 'stroh']);
   const stock = computeStock(events, { feeds, storages, asOf });
   for (const b of Object.values(stock.batches)) assert.ok(b.pricePerT > 0, b.feedId);
   const m = milkFromIntake(events, 'demo-lakt', { from: '2026-12-15', to: '2026-12-28', today, asOf, stock, feeds, groups, nutrientsOf });
