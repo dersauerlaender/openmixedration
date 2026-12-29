@@ -934,7 +934,8 @@ aus Rechteck bzw. Trapez plus Wölbung als Parabelsegment (⅔ × Breite oben ×
 
 *Restlänge messen und Dichte* wie bisher: Restlänge vom Anschnitt bis zum Siloende messen → Restvolumen × Dichte =
 Rest-TM, über den TS-Gehalt des Bestands in FM, mit Abweichung zum Bestand der App. Bei einer Charge im Silo lässt
-sich das Ergebnis als Inventur übernehmen. Messungen mit Datum speichern (Ereignis `silo.measured`, stornierbar).
+sich das Ergebnis als Inventur übernehmen; die eingegebene Restlänge zählt dabei schon für die Dichte aus dem Verbrauch, damit
+Bestand und Kante zusammenpassen (Stand 29.12.2026). Messungen mit Datum speichern (Ereignis `silo.measured`, stornierbar).
 Zwischen zwei Messungen ergibt die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der
 Lagerrechnung; Inventuren zählen nicht) geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt
 und gesamt; es zählen nur Messungen des aktuellen Silostocks. Stand 17.12.2026: Verglichen wird in TM (Abweichung in

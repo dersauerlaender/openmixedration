@@ -440,3 +440,25 @@ test('siloCheck: Abweichung in TM; FM von Maß und Bestand mit demselben TS', ()
   close(c.diffShare ?? 1, 0);
   close(c.estimatedFmKg ?? 0, 400000);
 });
+
+test('siloCheckEntered: die eingegebene Restlänge zählt schon in der Dichte, Restmenge und Kante passen nach dem Speichern zusammen', async () => {
+  const { siloCheckEntered } = await import('../src/core/index.js');
+  const geometry = { lengthM: 40, widthM: 10, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }], faceAt: /** @type {const} */ ('start'), densityKgDmPerM3: 215 };
+  const e = (/** @type {string} */ id, /** @type {any} */ type, /** @type {string} */ at, /** @type {any} */ payload) => makeEvent({ id, type, deviceId: 'd', occurredAt: at, recordedAt: at, payload });
+  const events = [e('d', 'silo.dimensioned', '2026-11-01T09:00:00.000Z', { storageId: 's1', geometry }), e('m1', 'silo.measured', '2026-12-01T08:00:00.000Z', { storageId: 's1', remainingLengthM: 30 })];
+  const stock = { storages: { s1: { remainingFmKg: 500000, remainingDmKg: 150000, usePerDayDmKg: 0 } }, inventoryLog: [],
+    withdrawals: { s1: [{ at: '2026-12-10T08:00:00.000Z', fmKg: 1, dmKg: 30000 }] },
+    batches: { b1: { storageId: 's1', feedId: 'gras', storedAt: '2026-11-01T08:00:00.000Z', storedFmKg: 600000, remainingFmKg: 500000, empty: false } } };
+  const opt = { stock, storage: { id: 's1' }, feeds: { gras: { dmFraction: 0.3 } } };
+  const status = /** @type {any} */ (siloStatus({ ...opt, events }));
+  const at = '2026-12-20T08:00:00.000Z';
+  const c = siloCheckEntered({ ...opt, status, remainingLengthM: 24, at });
+  assert.equal(c.densitySource, 'measured');
+  close(c.densityKgDmPerM3 ?? 0, 200); // 30 t aus 6 m × 25 m²
+  close(c.estimatedDmKg ?? 0, 24 * 25 * 200);
+  const after = siloStatus({ ...opt, events: [...events, e('m2', 'silo.measured', at, { storageId: 's1', remainingLengthM: 24 })] });
+  close(after?.face.densityKgDmPerM3 ?? 0, c.densityKgDmPerM3 ?? 1);
+  // Zu wenig Abstand oder noch kein gültiges Datum: eingetragene Dichte
+  close(siloCheckEntered({ ...opt, status, remainingLengthM: 28, at }).densityKgDmPerM3 ?? 0, 215);
+  close(siloCheckEntered({ ...opt, status, remainingLengthM: 24, at: null }).densityKgDmPerM3 ?? 0, 215);
+});

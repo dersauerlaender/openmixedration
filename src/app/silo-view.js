@@ -216,7 +216,7 @@ function renderDensity(measurements, density) {
       ${o ? `<tr class="total"><td>Gesamt ${day(o.from)} → ${day(o.to)}</td><td class="num">${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³</td></tr>` : ''}</tbody></table>` : ''}
     ${o && o.implausible ? `<p class="message">${esc(implausibleText(o))} Die App rechnet trotzdem mit ${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³.</p>` : ''}
     ${density.pending ? `<p class="muted small">Seit ${day(density.pending.fromAt)} (${num(density.pending.fromLengthM)} m) ${num(density.pending.advanceM)} m Vorschub, ${formatPercent(density.pending.volumeShare)} des Silos. Die Dichte aus dem Verbrauch zählt erst ab ${num(density.pending.minAdvanceM)} m und ${formatPercent(density.pending.minVolumeShare)} zwischen erster und letzter Messung.</p>` : ''}
-    <p class="muted small">${o ? 'Die Restmenge oben rechnet mit der Gesamtdichte von der ersten bis zur letzten Messung. Einzelne Abschnitte dienen nur der Orientierung.' : 'Für eine Dichte braucht es zwei Messungen mit genug Vorschub und Verbrauch dazwischen; bis dahin gilt die eingetragene Dichte.'}</p>`;
+    <p class="muted small">${o ? 'Die Restmenge oben rechnet mit der Gesamtdichte von der ersten bis zur letzten Messung, deine Eingabe zählt schon mit. Einzelne Abschnitte dienen nur der Orientierung.' : 'Für eine Dichte braucht es zwei Messungen mit genug Vorschub und Verbrauch dazwischen; bis dahin gilt die eingetragene Dichte. Deine Eingabe oben zählt schon mit.'}</p>`;
 }
 
 /** Ergebnis der Prüfung (wird bei der Eingabe ohne Neuzeichnen der Seite ersetzt) @param {any} info */

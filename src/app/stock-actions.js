@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, siloGeometryProblems, siloCheckFor, siloInventoryNote, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, siloGeometryProblems, siloCheckEntered, siloInventoryNote, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -229,10 +229,11 @@ export function siloStatuses() {
 
 /** Restlängen-Prüfung für die Ansicht @param {any} v */
 export function siloCheckOf(v) {
-  const { st, stock, density, geometry, batchIds } = siloInfo(v.id);
-  return geometry && Number.isFinite(v.draft.remainingLengthM)
-    ? siloCheckFor({ stock, storage: { id: st.id, geometry }, feeds: state.master.feed, remainingLengthM: v.draft.remainingLengthM, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds })
-    : null;
+  const { st, stock, status } = siloInfo(v.id);
+  const { remainingLengthM, date } = v.draft;
+  if (!status || !Number.isFinite(remainingLengthM)) return null;
+  const valid = !validateSiloMeasurement({ remainingLengthM, lengthM: status.geometry.lengthM, date, today: todayLocal() }).length;
+  return siloCheckEntered({ status, stock, storage: { id: st.id }, feeds: state.master.feed, limits: thresholdsOf(state.master).silo, remainingLengthM, at: valid ? occurredOn(date) : null });
 }
 
 /** Restlänge als Messung speichern (Grundlage der Lagerdichte aus dem Verbrauch) @returns {Promise<boolean>} */

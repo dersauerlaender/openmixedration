@@ -416,10 +416,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.body.innerText.includes('Messung gespeichert: 50 m')", 'erste Messung');
     await fill('[data-bind=remainingLengthM]', '40');
     await fill('[data-bind=date]', await page.evaluate("new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date())"));
-    await page.waitFor("document.body.innerText.includes('Restmenge laut Maß')", 'Restmenge berechnet');
-    assert.match(await page.evaluate('document.body.innerText'), /Lagerdichte \(eingetragen\)/);
+    // Die eingegebene Restlänge zählt schon vor dem Speichern für die Dichte (Anzeige folgt der Eingabe verzögert)
+    await page.waitFor("document.getElementById('silo-result').innerText.includes('Lagerdichte (aus Verbrauch)')", 'Dichte mit der Eingabe');
     await page.click('[data-action=silo-measure]');
-    await page.waitFor("document.body.innerText.includes('Lagerdichte (aus Verbrauch)')", 'Dichte aus dem Verbrauch');
+    await page.waitFor("document.body.innerText.includes('Messung gespeichert: 40 m')", 'zweite Messung');
+    assert.match(await page.evaluate('document.body.innerText'), /Lagerdichte \(aus Verbrauch\)/);
     await page.click('[data-action=silo-inventory]');
     await page.waitFor("document.body.innerText.includes('laut Restlänge')", 'Inventur aus Restlänge');
 

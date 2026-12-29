@@ -201,6 +201,21 @@ export function siloCheckFor({ stock, storage, feeds, remainingLengthM, measured
   };
 }
 
+/**
+ * Prüfung einer eingegebenen, noch nicht gespeicherten Restlänge: Sie zählt schon als Messung für die Dichte aus dem
+ * Verbrauch, damit die übernommene Inventur dieselbe Dichte nutzt wie die Kante danach. Ohne Zeitpunkt (at) nur die
+ * gespeicherten Messungen.
+ * @param {{status:{geometry:SiloGeometry, batchIds:string[], measurements:{id:string, at:string, remainingLengthM:number}[]}, stock:any, storage:{id:string},
+ *   feeds:Record<string, {dmFraction?:number}>, limits?:import('./thresholds.js').SiloLimits, remainingLengthM:number, at:string|null}} input
+ */
+export function siloCheckEntered({ status, stock, storage, feeds, limits, remainingLengthM, at }) {
+  const { geometry, batchIds } = status;
+  const measurements = at === null ? status.measurements
+    : [...status.measurements, { id: 'entered', at, remainingLengthM }].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const density = siloDensity({ geometry, measurements, withdrawals: stock.withdrawals?.[storage.id] ?? [], limits });
+  return siloCheckFor({ stock, storage: { id: storage.id, geometry }, feeds, remainingLengthM, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds });
+}
+
 /** Bestand, eingelagerte TM und Chargen mit Bestand eines Lagerorts (mit batchIds nur diese Chargen) */
 function stockOfSilo(/** @type {any} */ stock, /** @type {string} */ storageId, /** @type {Record<string, {dmFraction?:number}>} */ feeds, /** @type {string[]|undefined} */ batchIds) {
   const s = stock.storages[storageId] ?? { remainingFmKg: 0, remainingDmKg: 0 };
