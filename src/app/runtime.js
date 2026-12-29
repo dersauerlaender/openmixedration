@@ -92,6 +92,8 @@ export function setWorking(r, f) {
  *   | {kind:'settings', section?:string, q?:string}
  *   | {kind:'setup'}
  *   | {kind:'changelog'}
+ *   | {kind:'translation', q?:string}
+ *   | {kind:'translation-edit', draft:{german:string, text:string}, problems:string[]}
  *   | {kind:'arrange', area:'feed'|'stock', selected?:string}
  *   | {kind:'thresholds', part:'feeding'|'farm', draft:any, problems:string[]}
  *   | {kind:'nutrient-guide', draft:{values:Record<string, number>}, problems:string[]}
@@ -308,7 +310,7 @@ const viewStack = [];
 // ---------- Ungespeicherte Eingaben ----------
 
 /** Formulare, bei denen „Zurück“ und „Abbrechen“ nachfragen, sobald etwas eingegeben wurde */
-const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'food-limits', 'nutrient-guide', 'clock-change', 'weather', 'pasture', 'nutrient-own', 'farm-setup']);
+const GUARDED = new Set(['ration', 'feed', 'group', 'category', 'storage', 'silo-dims', 'silo-check', 'batch-new', 'bales', 'manual', 'dm', 'discard', 'level', 'milk', 'supplement-reading', 'thresholds', 'food-limits', 'nutrient-guide', 'clock-change', 'weather', 'pasture', 'nutrient-own', 'farm-setup', 'translation-edit']);
 /** Angaben im Entwurf, die nur die Anzeige betreffen (aufgeklappt, Testergebnis, Schlüssel sichtbar): keine Eingabe */
 const DISPLAY_KEYS = new Set(['open', 'showAll', 'test', 'showKeys']);
 /** Eingaben eines Entwurfs als Text zum Vergleichen @param {any} draft */

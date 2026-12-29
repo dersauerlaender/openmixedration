@@ -6,7 +6,7 @@ import { esc } from './home.js';
 import { searchSettings } from './settings-search.js';
 import { installState, renderUpdateBar } from './shell.js';
 import { APP_VERSION } from './version.js';
-import { LANGUAGES, UNCHECKED, languagePref } from './i18n.js';
+import { LANGUAGES, UNCHECKED, languagePref, tr } from './i18n.js';
 
 /** Bereiche in ihrer Reihenfolge; „feeding“ öffnet gleich die Schieber */
 export const SETTINGS_SECTIONS = /** @type {const} */ ([
@@ -96,6 +96,7 @@ function app(info) {
       <h2>Sprache · Language</h2>
       <div class="segmented wrap">${Object.entries(LANGUAGES).map(([key, name]) => seg('language', key, `${name}${UNCHECKED[key] ? ' *' : ''}`, languagePref())).join('')}</div>
       ${UNCHECKED[languagePref()] ? `<p class="message small">${UNCHECKED[languagePref()]}<br>Ungeprüfte Übersetzung: Beim Beladen im Zweifel auf Deutsch umstellen.</p>` : ''}
+      ${languagePref() === 'de' ? '' : `<button class="secondary" data-action="open-view" data-view="translation">${tr('Übersetzung prüfen')}</button>`}
       <p class="muted small">* ungeprüft, noch nicht von einer sprachkundigen Person gegengelesen.</p>
       <p class="muted small">Gilt nur auf diesem Gerät. Übersetzt ist bisher alles rund um das Füttern: Startseite, Mischwagen, Futter vorlegen, Verwurf und TS-Messung. Der Rest bleibt vorerst deutsch. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.</p>
     </section>

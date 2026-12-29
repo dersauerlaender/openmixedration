@@ -109,6 +109,8 @@ import { rationRowTexts, renderRationFigures, renderRationTabs } from './ration-
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
 import { troughLevelText } from './hold-text.js';
+import { renderTranslation, renderTranslationEdit, renderTranslationList, renderTranslationTile } from './translation-view.js';
+import { hideTranslationTile, openTranslationEdit, saveTranslationEdit, shareTranslation, toggleTranslationOk, translationCheck, translationHidden } from './translation-actions.js';
 import { renderChangelogTile, renderChangelog, markChangelogSeen } from './changelog-view.js';
 import { TABS, renderNav, renderFab, renderWipe, renderUpdateBar, initInstall, promptInstall, checkForUpdate, applyUpdate } from './shell.js';
 import { rememberMore, openStorageKeys } from './form.js';
@@ -126,7 +128,7 @@ import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { syncUseNotice } from './use-notice.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
-import { dateLocale, loadLanguage, setLanguage, tr, trMessage } from './i18n.js';
+import { currentLanguage, currentTexts, dateLocale, loadLanguage, setLanguage, tr, trMessage } from './i18n.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref, iofcEcmPref, setIofcEcm } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, parseInput, formatStock, setSeverityGrades } from './format.js';
@@ -330,6 +332,11 @@ function handle(el) {
     case 'transition-end': return endTransition();
     case 'range-detail': return update(() => openView({ kind: 'range-detail', feedId: el.dataset.feed, group: el.dataset.group, sim: { mode: 'change', percent: 0, kg: '', date: '' } }));
     case 'sim-mode': return update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'range-detail') v.sim.mode = el.dataset.value; });
+    case 'translation-hide': return hideTranslationTile();
+    case 'translation-ok': return toggleTranslationOk(el.dataset.text ?? '');
+    case 'translation-edit': return openTranslationEdit(el.dataset.text ?? '');
+    case 'translation-save': return saveTranslationEdit();
+    case 'translation-share': return shareTranslation();
     case 'changelog-seen': return update(() => markChangelogSeen());
     case 'weather-provider': return update(() => { if (state.view?.kind === 'weather') state.view.draft.provider = el.dataset.value; });
     case 'weather-open': return update(() => openView({ kind: 'weather', draft: { provider: 'open-meteo', ...weatherSettings() }, problems: [] }));
@@ -1357,7 +1364,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
 const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
 /** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
-const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung') });
+const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern') });
 /** Titel des Bereichs in den Einstellungen */
 const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
 const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
@@ -1415,6 +1422,16 @@ app.addEventListener('input', (ev) => {
   if (el.dataset.settingsSearch === undefined || v?.kind !== 'settings' || !list) return;
   v.q = el.value;
   list.innerHTML = renderSettingsList(settingsInfo(v), v.q);
+});
+
+// Suche beim Prüfen der Übersetzung: nur die Liste neu zeichnen
+app.addEventListener('input', (ev) => {
+  const el = /** @type {HTMLInputElement} */ (ev.target);
+  const v = /** @type {any} */ (state.view);
+  const list = document.getElementById('translation-list');
+  if (el.dataset.translationSearch === undefined || v?.kind !== 'translation' || !list) return;
+  v.q = el.value;
+  list.innerHTML = renderTranslationList(currentTexts(), translationCheck(), v.q);
 });
 
 /** Treffer der Suche öffnen, zur Stelle scrollen und sie kurz hervorheben @param {string|undefined} id */
@@ -1677,6 +1694,8 @@ function renderView() {
     }
     return renderRangeDetail(r, { name: allFeeds()[v.feedId]?.name ?? v.feedId, usage: /** @type {any} */ (r).usage, refills: lastRefills(currentStock(), r.feedId).map((x) => ({ ...x, storage: state.master.storage[x.storageId]?.name ?? '' })), plannedText: r.rationNames.join(', '), sim: v.sim, simResult, calendar });
   }
+  if (v?.kind === 'translation') return renderTranslation({ lang: currentLanguage(), texts: currentTexts(), check: translationCheck(), q: v.q ?? '', version: APP_VERSION });
+  if (v?.kind === 'translation-edit') return renderTranslationEdit(v.draft, currentTexts()[v.draft.german] ?? '', v.problems);
   if (v?.kind === 'changelog') return renderChangelog();
   if (v?.kind === 'arrange') return renderArrange(tilesOf(v.area), tileLayouts[v.area] ?? {}, v, activeEntities(state.master.feedGroup));
   if (v?.kind === 'weather') return renderWeatherSettings(v.draft, v.problems);
@@ -1720,7 +1739,7 @@ function renderHome(history) {
       return renderTroughLevels(troughLevels(state.events, new Date().toISOString(), active.map((g) => g.id))
         .map((l) => ({ name: active.find((g) => g.id === l.groupId)?.name ?? l.groupId, text: troughLevelText(l, Date.now(), formatStock), empty: l.empty })));
     },
-    news: () => renderChangelogTile(),
+    news: () => renderTranslationTile(currentLanguage(), translationHidden()) + renderChangelogTile(),
     history: () => renderHistory(history, { limit: 3, compact: true, link: true }),
     intake: () => {
       const main = intakeGroup(activeEntities(state.master.feedGroup), groups, Object.fromEntries(rows.map((r) => [r.id, r.status?.at])), tileLayouts.feed?.intakeGroupId);

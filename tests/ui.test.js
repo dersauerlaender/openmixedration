@@ -2410,3 +2410,24 @@ test('Klicktest: Verwurf auf Englisch – gespeichert wird der deutsche Grund, d
   await page.waitFor("document.querySelector('.message.ok')?.innerText === '25 kg of waste recorded.'", 'grüne Meldung auf Englisch');
   assert.equal(await page.evaluate("import('/src/app/runtime.js').then((r) => r.state.events.filter((e) => e.type === 'discard.recorded').at(-1).payload.reason)"), 'Schimmel');
 }));
+
+test('Klicktest: Übersetzung prüfen – Einladung, bestätigen, verbessern mit Platzhalter, teilen', chromeSkip, () => withApp({}, async ({ page }) => {
+  assert.equal(await page.evaluate("document.querySelector('[data-view=translation]')"), null);
+  await page.evaluate("import('/src/app/i18n.js').then((m) => m.setLanguage('pl')).then(() => import('/src/app/runtime.js')).then((r) => r.render())");
+  await page.click('[data-action=open-view][data-view=translation]');
+  await page.waitFor("document.querySelector('#translation-list')", 'Liste der Texte');
+  await page.click('[data-action=translation-ok][data-text="Laden bis"]');
+  await page.waitFor("document.querySelector('[data-action=translation-ok][data-text=\"Laden bis\"].on')", 'bestätigt');
+  await page.click('[data-action=translation-edit][data-text="Danach: {name}"]');
+  const type = (/** @type {string} */ t) => page.evaluate(`(() => { const e = document.querySelector('textarea[data-bind=text]'); e.value = ${JSON.stringify(t)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await page.waitFor("document.querySelector('textarea[data-bind=text]')", 'Vorschlag');
+  await type('Potem');
+  await page.click('[data-action=translation-save]');
+  await page.waitFor("document.querySelector('.message')?.innerText.includes('{name}')", 'Platzhalter fehlt');
+  await type('Potem: {name}');
+  await page.click('[data-action=translation-save]');
+  await page.waitFor("document.querySelector('[data-action=translation-edit][data-text=\"Danach: {name}\"].on')", 'Vorschlag gespeichert');
+  await page.evaluate("Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.shared = d.text; } })");
+  await page.click('[data-action=translation-share]');
+  await page.waitFor("window.shared?.includes('Vorschlag: Potem: {name}') && window.shared.includes('- Laden bis') && document.querySelector('.message.ok')", 'geteilt');
+}));

@@ -10,6 +10,9 @@ Je Sprache gibt es eine Datei in `src/app/lang/`, zum Beispiel `en.json` für En
 "Komplett leer": ""
 ```
 
+Am einfachsten geht es in der App: Sprache wählen, dann Einstellungen → App und Anzeige → „Übersetzung prüfen“ (in der gewählten Sprache). Dort Texte
+bestätigen oder verbessern und das Ergebnis verschicken. Wer mehr übersetzen will, arbeitet direkt in der Datei.
+
 Programmieren muss man dafür nicht können. Es genügt, die rechte Seite auszufüllen.
 
 - **Links nichts ändern.** Daran erkennt die App den Text.

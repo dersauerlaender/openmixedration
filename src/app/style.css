@@ -996,3 +996,4 @@ a.button { display: flex; align-items: center; justify-content: center; min-heig
 .setup-ration { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .setup-ration .secondary { flex: none; min-height: 48px; }
 .item-row > .unit { grid-column: 2 / 4; grid-row: 2; align-self: center; }
+.wide-text { display: block; width: 100%; box-sizing: border-box; padding: 10px; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }

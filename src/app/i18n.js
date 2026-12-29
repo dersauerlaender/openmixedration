@@ -20,6 +20,10 @@ let current = 'de';
 /** Schreibweise von Wochentagen und Daten (nicht von Zahlen, die bleiben deutsch); Englisch mit 24 Stunden und Tag vor Monat */
 export const dateLocale = () => ({ de: 'de-DE', en: 'en-GB' }[current] ?? current);
 
+/** Gerade gezeigte Sprache und ihre Texte (deutscher Text → Übersetzung) */
+export const currentLanguage = () => current;
+export const currentTexts = () => texts;
+
 /** Gewählte Sprache dieses Geräts */
 export function languagePref() {
   try {

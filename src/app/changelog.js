@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.188.0', date: '2026-12-29', items: [
+    'Sprache: Wer die App auf Polnisch, Rumänisch oder Englisch nutzt, kann die Übersetzung jetzt direkt am Handy prüfen: Text bestätigen oder verbessern und die Vorschläge selbst verschicken. Bei Polnisch und Rumänisch lädt eine Karte auf der Startseite dazu ein, sonst geht es über Einstellungen → App und Anzeige.',
+  ] },
   { version: '0.187.0', date: '2026-12-29', items: [
     'Sprache: Die TS-Messung gibt es jetzt auch auf Englisch, Polnisch und Rumänisch, mit Anleitung für jedes Verfahren. Polnisch und Rumänisch sind weiter ungeprüft.',
   ] },
