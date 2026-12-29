@@ -51,3 +51,11 @@ test('Restlänge messen: Hinweis mit bisherigem Abstand, solange die Dichte aus 
   assert.match(html, /4 m Vorschub, 10\s% des Silos/);
   assert.match(html, /erst ab 5 m und 20\s% zwischen erster und letzter Messung/);
 });
+
+test('Restlänge messen: Hinweis, dass die Dichte nach dem Nachfüllen neu beginnt, nur mit älteren Messungen', () => {
+  const measurements = [{ id: 'a', at: '2026-12-01T08:00:00.000Z', remainingLengthM: 40 }];
+  const html = (/** @type {string|null} */ densitySince) => renderSiloCheck({ remainingLengthM: undefined, date: '2026-12-20' }, /** @type {any} */ ({ storageName: 'S', lengthM: 40, check: null, stockFmKg: 0, canInventory: true, problems: [], measurements, density: { sections: [], overall: null, pending: null }, densitySince, today: '2026-12-20' }));
+  assert.match(html('2026-12-05T08:00:00.000Z'), /Am 05\.12\.\S* wurde nachgefüllt oder umgelagert/);
+  assert.doesNotMatch(html('2026-11-30T08:00:00.000Z'), /nachgefüllt oder umgelagert/);
+  assert.doesNotMatch(html(null), /nachgefüllt oder umgelagert/);
+});

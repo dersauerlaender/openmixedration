@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.185.1', date: '2026-12-29', items: [
+    'Silo: Wurde zwischen zwei Messungen nachgefüllt oder umgelagert, war die Lagerdichte aus dem Verbrauch falsch, zum Beispiel dreimal so hoch. Jetzt zählen nur Messungen danach, bis dahin gilt deine eingetragene Dichte.',
+  ] },
   { version: '0.185.0', date: '2026-12-29', items: [
     'Sprache: „Futter vorlegen“, Verwurf und alle Hinweise auf der Startseite gibt es jetzt auch auf Englisch. Lager, Verlauf, Stammdaten und Einstellungen bleiben vorerst deutsch.',
   ] },

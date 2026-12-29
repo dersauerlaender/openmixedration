@@ -1383,7 +1383,7 @@ function siloCheckInfo(v) {
   const { st, stock, measurements, density, geometry, status } = siloInfo(v.id);
   const check = siloCheckOf(v);
   return { storageName: st.name, lengthM: geometry?.lengthM, check, status, face: status?.face, enteredLengthM: v.draft.remainingLengthM, stockFmKg: stock.storages[st.id]?.remainingFmKg ?? 0,
-    canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, today: todayLocal() };
+    canInventory: !!check && check.estimatedFmKg !== null && check.batchIds.length === 1, problems: v.problems, measurements, density, densitySince: status?.densitySince ?? null, today: todayLocal() };
 }
 
 /** Entwurf der Reste in der offenen Ansicht (Trog-Seite oder, je Gruppe, Ballenformular) @param {HTMLElement} el */

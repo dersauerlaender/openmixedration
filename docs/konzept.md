@@ -938,7 +938,8 @@ sich das Ergebnis als Inventur übernehmen; die eingegebene Restlänge zählt da
 Bestand und Kante zusammenpassen (Stand 29.12.2026). Messungen mit Datum speichern (Ereignis `silo.measured`, stornierbar).
 Zwischen zwei Messungen ergibt die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der
 Lagerrechnung; Inventuren zählen nicht) geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt
-und gesamt; es zählen nur Messungen des aktuellen Silostocks. Stand 17.12.2026: Verglichen wird in TM (Abweichung in
+und gesamt; es zählen nur Messungen des aktuellen Silostocks. Nach Nachfüllen oder Umlagern (hinein oder hinaus) beginnt
+die Dichte neu, es zählen nur Messungen danach (Stand 29.12.2026). Stand 17.12.2026: Verglichen wird in TM (Abweichung in
 TM und %, FM von Maß und Bestand mit dem aktuellen TS); „als Inventur übernehmen“ speichert die TM mit. Messungen
 (auch Zwischenstände) sind jederzeit möglich. Für die Dichte zählt immer der größte Abstand, von der ersten bis zur
 letzten Messung, damit sich Messfehler herausmitteln; Abschnitte dazwischen dienen nur der Orientierung. Sie gilt erst,

@@ -199,8 +199,9 @@ const DENSITY_SOURCE = { measured: '(aus Verbrauch)', given: '(eingetragen)', st
  * Gespeicherte Messungen und die Lagerdichte daraus
  * @param {{id:string, at:string, remainingLengthM:number}[]} measurements
  * @param {ReturnType<typeof import('../core/silo.js').siloDensity>} density
+ * @param {string|null} [since] letztes Nachfüllen oder Umlagern
  */
-function renderDensity(measurements, density) {
+function renderDensity(measurements, density, since) {
   if (!measurements.length) {
     return `<h3>Lagerdichte aus dem Verbrauch</h3>
       <p class="muted small">Noch keine Messung gespeichert. Am besten zuerst die ganze Silolänge mit dem Tag des Anschnitts speichern,
@@ -212,6 +213,7 @@ function renderDensity(measurements, density) {
   const o = density.overall;
   return `<h3>Lagerdichte aus dem Verbrauch</h3>
     <p class="muted small">Gespeichert: ${measurements.map((m) => `${day(m.at)} ${num(m.remainingLengthM)} m`).join(' · ')}</p>
+    ${since && measurements.some((m) => m.at < since) ? `<p class="muted small">Am ${day(since)} wurde nachgefüllt oder umgelagert. Für die Dichte zählen nur Messungen danach.</p>` : ''}
     ${rows ? `<table class="summary compact"><tbody>${rows}
       ${o ? `<tr class="total"><td>Gesamt ${day(o.from)} → ${day(o.to)}</td><td class="num">${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³</td></tr>` : ''}</tbody></table>` : ''}
     ${o && o.implausible ? `<p class="message">${esc(implausibleText(o))} Die App rechnet trotzdem mit ${Math.round(/** @type {number} */ (o.densityKgDmPerM3))} kg TM/m³.</p>` : ''}
@@ -254,6 +256,6 @@ export function renderSiloCheck(draft, info) {
     <p class="muted small">Silo ${num(info.lengthM)} m lang. Die Restmenge erscheint nach der Eingabe.${info.status ? ' Gestrichelt: Kante laut Bestand der App, grün: deine Eingabe.' : ''}</p>
     <div id="silo-result">${renderSiloResult(info)}</div>
     ${actionBar({ ok: 'Speichern', okAction: 'silo-measure', cancel: 'Abbrechen' })}
-    ${renderDensity(info.measurements, info.density)}
+    ${renderDensity(info.measurements, info.density, info.densitySince)}
   </section>`;
 }

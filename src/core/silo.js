@@ -205,14 +205,14 @@ export function siloCheckFor({ stock, storage, feeds, remainingLengthM, measured
  * Prüfung einer eingegebenen, noch nicht gespeicherten Restlänge: Sie zählt schon als Messung für die Dichte aus dem
  * Verbrauch, damit die übernommene Inventur dieselbe Dichte nutzt wie die Kante danach. Ohne Zeitpunkt (at) nur die
  * gespeicherten Messungen.
- * @param {{status:{geometry:SiloGeometry, batchIds:string[], measurements:{id:string, at:string, remainingLengthM:number}[]}, stock:any, storage:{id:string},
+ * @param {{status:{geometry:SiloGeometry, batchIds:string[], densitySince?:string|null, measurements:{id:string, at:string, remainingLengthM:number}[]}, stock:any, storage:{id:string},
  *   feeds:Record<string, {dmFraction?:number}>, limits?:import('./thresholds.js').SiloLimits, remainingLengthM:number, at:string|null}} input
  */
 export function siloCheckEntered({ status, stock, storage, feeds, limits, remainingLengthM, at }) {
   const { geometry, batchIds } = status;
   const measurements = at === null ? status.measurements
     : [...status.measurements, { id: 'entered', at, remainingLengthM }].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
-  const density = siloDensity({ geometry, measurements, withdrawals: stock.withdrawals?.[storage.id] ?? [], limits });
+  const density = siloDensity({ geometry, measurements: measuredSince(measurements, status.densitySince), withdrawals: stock.withdrawals?.[storage.id] ?? [], limits });
   return siloCheckFor({ stock, storage: { id: storage.id, geometry }, feeds, remainingLengthM, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds });
 }
 
@@ -288,6 +288,21 @@ export function siloDensity({ geometry: g, measurements, withdrawals, limits = D
   const overall = between(first, last);
   return { sections, overall: overall.densityKgDmPerM3 !== null ? overall : null, pending: null };
 }
+
+/**
+ * Zeitpunkt, ab dem Messungen für die Dichte aus dem Verbrauch zählen: das letzte Nachfüllen oder Umlagern (hinein oder hinaus) im
+ * aktuellen Silostock. Es ändert das Volumen ohne Verbrauch, über es hinweg käme eine falsche Dichte heraus. null: alle zählen.
+ * @param {{events:import('./events.js').OmrEvent[], stock:any, storageId:string, startAt:string}} input @returns {string|null}
+ */
+export function siloDensitySince({ events, stock, storageId, startAt }) {
+  const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  const stored = Object.values(stock.batches).filter((/** @type {any} */ b) => b.storageId === storageId).map((/** @type {any} */ b) => b.storedAt);
+  const moved = events.filter((e) => e.type === 'batch.moved' && !voided.has(e.id) && (e.payload.toStorageId === storageId || stock.batches[e.payload.batchId]?.storageId === storageId)).map((e) => e.occurredAt);
+  return [...stored, ...moved].filter((at) => at > startAt).sort().at(-1) ?? null;
+}
+
+/** @template {{at:string}} M @param {M[]} measurements @param {string|null|undefined} since @returns {M[]} */
+const measuredSince = (measurements, since) => (since ? measurements.filter((m) => m.at >= since) : measurements);
 
 /** @param {{remainingLengthM:any, lengthM:number, date:string, today:string}} m @returns {string[]} */
 export function validateSiloMeasurement({ remainingLengthM, lengthM, date, today }) {
@@ -537,8 +552,9 @@ export function siloStatus({ events, stock, storage, feeds, limits }) {
   const geometry = current?.geometry;
   if (!current || !geometry) return null;
   const measurements = siloMeasurements(events, storage.id, current.startAt);
-  const density = siloDensity({ geometry, measurements, withdrawals: stock.withdrawals?.[storage.id] ?? [], limits });
+  const densitySince = siloDensitySince({ events, stock, storageId: storage.id, startAt: current.startAt });
+  const density = siloDensity({ geometry, measurements: measuredSince(measurements, densitySince), withdrawals: stock.withdrawals?.[storage.id] ?? [], limits });
   const face = siloFaceFor({ stock, storage: { id: storage.id, geometry }, feeds, measurements, measuredDensityKgDmPerM3: density.overall?.densityKgDmPerM3, batchIds: current.batchIds,
     usedSinceDmKg: siloUsedSinceMeasurement({ events, stock, storageId: storage.id, measurements }) });
-  return { geometry, startAt: current.startAt, batchIds: current.batchIds, measurements, density, face, profile: siloProfile(geometry) };
+  return { geometry, startAt: current.startAt, batchIds: current.batchIds, measurements, densitySince, density, face, profile: siloProfile(geometry) };
 }

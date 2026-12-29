@@ -462,3 +462,43 @@ test('siloCheckEntered: die eingegebene Restlänge zählt schon in der Dichte, R
   close(siloCheckEntered({ ...opt, status, remainingLengthM: 28, at }).densityKgDmPerM3 ?? 0, 215);
   close(siloCheckEntered({ ...opt, status, remainingLengthM: 24, at: null }).densityKgDmPerM3 ?? 0, 215);
 });
+
+test('siloStatus: nach Nachfüllen oder Umlagern beginnt die Dichte aus dem Verbrauch neu', async () => {
+  const { siloCheckEntered, computeStock } = await import('../src/core/index.js');
+  // 10 m³ je m, 2.100 kg TM je m: Die wahre Dichte ist immer 210 kg TM/m³
+  const at = (/** @type {number} */ d, h = 6) => new Date(Date.UTC(2026, 10, d, h)).toISOString();
+  const e = (/** @type {string} */ id, /** @type {any} */ type, /** @type {string} */ when, /** @type {any} */ payload) => makeEvent({ id, type, deviceId: 'd', occurredAt: when, recordedAt: when, payload });
+  const store = (/** @type {string} */ id, /** @type {number} */ d, /** @type {number} */ m, storageId = 's') => e(id, 'batch.stored', at(d, 5), { feedId: 'g', storageId, fmKg: m * 7000, dmFraction: 0.3 });
+  const dims = (/** @type {number} */ d, /** @type {number} */ lengthM) => e(`dim${d}`, 'silo.dimensioned', at(d, 5), { storageId: 's', geometry: { lengthM, widthM: 5, heights: [{ fromM: 0, toM: lengthM, heightM: 2 }], faceAt: 'start', densityKgDmPerM3: 200 } });
+  const meas = (/** @type {number} */ d, /** @type {number} */ remainingLengthM) => e(`mess${d}`, 'silo.measured', at(d, 10), { storageId: 's', remainingLengthM });
+  /** 1 m Verbrauch je Tag */
+  const use = (/** @type {number} */ from, /** @type {number} */ to) => Array.from({ length: to - from + 1 }, (_, i) => e(`f${from + i}`, 'feeding.completed', at(from + i, 8),
+    { groupId: 'k', animalCount: 60, hours: 24, items: [{ itemId: 'i', feedId: 'g' }], steps: [{ stepId: 'i', itemId: 'i', kind: 'load', readings: [{ id: `r${from + i}`, fmKg: 7000, dmKg: 2100 }] }] }));
+  const move = (/** @type {number} */ d, /** @type {string} */ batchId, /** @type {string} */ toStorageId) => e(`um${d}`, 'batch.moved', at(d, 7), { batchId, toStorageId, fmKg: 5 * 7000 });
+  const feeds = { g: { id: 'g', name: 'Gras', dmFraction: 0.3, stockTracked: true } };
+  const run = (/** @type {any[]} */ events, /** @type {number} */ d) => {
+    const stock = computeStock(events, { feeds: /** @type {any} */ (feeds), storages: /** @type {any} */ ({ s: { id: 's' }, t: { id: 't' } }), asOf: at(d, 11) });
+    return { stock, status: /** @type {any} */ (siloStatus({ events, stock, storage: { id: 's' }, feeds })) };
+  };
+  const start = [store('a', 2, 40), dims(2, 40), meas(2, 40), ...use(3, 12), meas(12, 30)];
+  close(run(start, 12).status.density.overall.densityKgDmPerM3, 210);
+  assert.equal(run(start, 12).status.densitySince, null);
+
+  // 10 m nachgefüllt: erst eingetragene Dichte, ab genug Vorschub danach wieder die aus dem Verbrauch
+  const refilled = [...start, store('b', 13, 10), dims(13, 50), meas(13, 40), ...use(14, 15), meas(15, 38)];
+  const early = run(refilled, 15).status;
+  assert.equal(early.densitySince, at(13, 5));
+  assert.equal(early.density.overall, null);
+  assert.equal(early.face.densitySource, 'given');
+  assert.equal(early.measurements.length, 4, 'ältere Messungen bleiben sichtbar');
+  close(run([...refilled, ...use(16, 18), meas(18, 35)], 18).status.density.overall.densityKgDmPerM3, 210);
+
+  // Umgelagert, hinaus und herein; eine stornierte Umlagerung zählt nicht
+  const out = [store('a', 2, 40), dims(2, 40), meas(2, 40), ...use(3, 7), move(8, 'a', 't'), ...use(9, 13)];
+  const { status, stock } = run(out, 13);
+  const check = siloCheckEntered({ status, stock, storage: { id: 's' }, feeds, remainingLengthM: 25, at: at(13, 10) });
+  assert.equal(check.densitySource, 'given');
+  close(check.estimatedDmKg ?? 0, 25 * 10 * 200);
+  assert.equal(run([...start, store('x', 2, 20, 't'), move(13, 'x', 's'), meas(14, 35)], 14).status.density.overall, null);
+  assert.equal(run([...start, move(13, 'a', 't'), e('st', 'entry.voided', at(13, 9), { eventId: 'um13' })], 14).status.densitySince, null);
+});
