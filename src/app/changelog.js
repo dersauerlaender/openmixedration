@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.192.0', date: '2026-12-29', items: [
+    'Update: Der Schlepper mit den Sprüchen fährt jetzt auch, während ein Update geladen wird. Zu sehen ab dem nächsten Update nach diesem.',
+  ] },
   { version: '0.191.4', date: '2026-12-29', items: [
     'Demo: Alle Futtermittel haben jetzt Beispiel-Nährstoffe und Preise. Damit zeigt die Demo auch Milch aus dem Futter, Rationsbewertung und IOFC. Eine schon geöffnete Demo dafür in den Einstellungen zurücksetzen.',
   ] },

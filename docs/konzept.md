@@ -1249,7 +1249,8 @@ wird, später unter eigener Domain.
   nach. Liefert der Server noch alte Fassungen, schlägt die Installation fehl und die bisherige Version bleibt.
   „Aktualisieren“ wechselt danach sofort (nur ohne laufende Fütterung), sonst beim nächsten Öffnen der App.
 - **Start:** Bis zum ersten Zeichnen zeigt `index.html` eine Startanzeige: was gerade passiert (App laden, dann
-  Daten), eine Bewegung nach der Dauer des letzten Starts und wechselnde Sprüche (nur Deutsch, sonst neutraler Text). Sie wartet nie künstlich ab. Die Dateien unter `src/` holt
+  Daten), eine Bewegung nach der Dauer des letzten Starts und wechselnde Sprüche (nur Deutsch, sonst neutraler Text). Sie wartet nie künstlich ab. Dieselbe Anzeige
+  läuft beim Update, dort auf Wunsch des Nutzers mindestens 3 Sekunden, weil die neue Version oft schon im Hintergrund geladen ist. Die Dateien unter `src/` holt
   der Browser, wo er es kann, über eine feste Route direkt aus dem Cache der Version, ohne den Service Worker zu fragen. Ausgeliefert werden
   alle Skripte als eine Datei (`tools/build.js`, nur beim Veröffentlichen); ein Update lädt sie deshalb immer ganz.
 - **Ereignismodell:** Bewegungsdaten sind unveränderliche Ereignisse; Zusammenführen heißt, fehlende Ereignisse

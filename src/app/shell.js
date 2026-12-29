@@ -108,19 +108,20 @@ export async function checkForUpdate() {
  * @param {string[]} assets
  */
 export async function applyUpdate(assets) {
-  const progress = updateOverlay();
+  const overlay = updateOverlay();
   const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('./') : undefined;
-  if (!reg || new URL(reg.scope).pathname !== new URL('./', location.href).pathname) return fullUpdate(assets, progress);
-  progress(0, 0, 'Suche geänderte Dateien …');
+  if (!reg || new URL(reg.scope).pathname !== new URL('./', location.href).pathname) return fullUpdate(assets, overlay);
+  overlay.progress(0, 0, 'Suche geänderte Dateien …');
   const onMessage = (/** @type {MessageEvent} */ ev) => {
     const d = ev.data;
     if (d?.type !== 'omr-update-progress' || d.error || !d.total) return;
-    progress(d.done, d.total, `${d.done} von ${d.total} Dateien · ${d.fetched} neu geladen`);
+    overlay.progress(d.done, d.total, `${d.done} von ${d.total} Dateien · ${d.fetched} neu geladen`);
   };
   navigator.serviceWorker.addEventListener('message', onMessage);
   try {
     const waiting = reg.waiting ?? await installNewWorker(reg);
-    progress(1, 1, 'Wird neu gestartet …');
+    navigator.serviceWorker.removeEventListener('message', onMessage);
+    await overlay.finish();
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
     waiting.postMessage({ type: 'omr-skip-waiting' });
     // Falls der Wechsel ausbleibt, trotzdem neu laden
@@ -151,37 +152,63 @@ async function installNewWorker(reg) {
 }
 
 /** Früherer Weg ohne Service Worker: alle Dateien frisch holen, eigene Caches leeren, neu laden */
-async function fullUpdate(/** @type {string[]} */ assets, /** @type {ReturnType<typeof updateOverlay>} */ progress) {
+async function fullUpdate(/** @type {string[]} */ assets, /** @type {ReturnType<typeof updateOverlay>} */ overlay) {
   let done = 0;
-  progress(0, assets.length);
+  overlay.progress(0, assets.length);
   for (const u of assets) {
     await fetch(u, { cache: 'reload' }).catch(() => {});
-    progress(++done, assets.length);
+    overlay.progress(++done, assets.length);
   }
-  progress(assets.length, assets.length, 'Wird neu gestartet …');
+  await overlay.finish();
   for (const k of await caches.keys()) if (k.startsWith('omr-') && k !== 'omr-share-inbox') await caches.delete(k);
   location.replace(`${location.pathname}?v=${Date.now()}`);
 }
 
+/** So lange ist die Anzeige beim Update mindestens zu sehen; oft ist die neue Version im Hintergrund schon geladen */
+const UPDATE_SHOWN_MS = 3000;
+
 /**
  * Ladeanzeige über der ganzen App während des Updates (außerhalb des normalen Zeichnens, damit sie bis zum
- * Neuladen stehen bleibt). Gibt eine Funktion zum Weiterzählen zurück.
+ * Neuladen stehen bleibt), mit dem Schlepper und den Sprüchen der Startanzeige aus index.html.
+ * `progress` zählt weiter, `finish` fährt bis ans Ende und wartet, bis die Anzeige lange genug zu sehen war.
  */
 function updateOverlay() {
-  let el = document.getElementById('update-overlay');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'update-overlay';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="update-box"><strong>Update wird geladen …</strong><div class="bar"><span class="bar-fill" style="width:0%"></span></div><span class="update-count muted small"></span><p class="muted small">Bitte die App nicht schließen. Deine Daten bleiben erhalten.</p></div>';
-    document.body.append(el);
-  }
-  const box = /** @type {HTMLElement} */ (el);
-  return (/** @type {number} */ done, /** @type {number} */ total, /** @type {string|undefined} */ text = undefined) => {
-    const fill = /** @type {HTMLElement} */ (box.querySelector('.bar-fill'));
-    fill.style.width = `${total ? Math.round((done / total) * 100) : 100}%`;
-    /** @type {HTMLElement} */ (box.querySelector('.update-count')).textContent = text ?? `${done} von ${total} Dateien`;
+  const start = /** @type {{scene?: string, jokes?: string[]}} */ (/** @type {any} */ (window).omrStart ?? {});
+  const jokes = start.jokes ?? [];
+  document.getElementById('update-overlay')?.remove();
+  const box = document.createElement('div');
+  box.id = 'update-overlay';
+  box.setAttribute('role', 'status');
+  box.setAttribute('aria-live', 'polite');
+  box.innerHTML = `<div class="update-box"><strong>Update wird geladen …</strong>${start.scene ?? ''}${jokes.length ? '<p class="start-line" aria-hidden="true"></p>' : ''}
+    <span class="update-count muted small"></span><p class="muted small">Bitte die App nicht schließen. Deine Daten bleiben erhalten.</p></div>`;
+  document.body.append(box);
+  const shownAt = performance.now();
+  const count = /** @type {HTMLElement} */ (box.querySelector('.update-count'));
+  const move = /** @type {HTMLElement|null} */ (box.querySelector('.start-move'));
+  const go = (/** @type {number} */ part, /** @type {number} */ ms) => {
+    if (!move) return;
+    void move.offsetWidth; // Ausgangslage festhalten, sonst springt der Schlepper
+    move.style.transitionDuration = `${ms}ms`;
+    move.style.transform = `translateX(${part * 100}%)`;
+  };
+  const line = box.querySelector('.start-line');
+  let at = Math.floor(Math.random() * jokes.length);
+  const say = () => { if (line) line.textContent = `${jokes[at++ % jokes.length]} …`; };
+  say();
+  const timer = setInterval(() => (box.isConnected ? say() : clearInterval(timer)), 1200);
+  return {
+    progress(/** @type {number} */ done, /** @type {number} */ total, /** @type {string|undefined} */ text = undefined) {
+      go(total ? (done / total) * 0.8 : 0, 1500);
+      count.textContent = text ?? `${done} von ${total} Dateien`;
+    },
+    async finish() {
+      const left = Math.max(400, UPDATE_SHOWN_MS - (performance.now() - shownAt));
+      count.textContent = 'Neue Version ist geladen, gleich startet die App neu';
+      go(1, left);
+      await new Promise((resolve) => setTimeout(resolve, left));
+      count.textContent = 'Wird neu gestartet …';
+    },
   };
 }
 

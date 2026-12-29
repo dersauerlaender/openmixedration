@@ -51,6 +51,7 @@
         try {
           var box = document.getElementById('start-screen');
           var line = box.querySelector('.start-line'), real = box.querySelector('.start-real'), move = box.querySelector('.start-move');
+          var scene = box.querySelector('.start-track').outerHTML;
           var lang = localStorage.getItem('omr-language') || 'de';
           var plain = { en: 'Loading …', pl: 'Wczytywanie …', ro: 'Se încarcă …' }[lang];
           var jokes = {
@@ -68,6 +69,8 @@
           // Erst nach dem ersten Bild losfahren, sonst springt der Schlepper gleich ans Ziel
           requestAnimationFrame(function () { setTimeout(function () { if (phase === 'files') go(0.8, expected); }, 0); });
           window.omrStart = {
+            // Dieselbe Szene zeigt auch das Update (shell.js)
+            scene: scene, jokes: plain ? [] : jokes.files.concat(jokes.data),
             data: function () {
               phase = 'data'; say(); go(0.95, 400);
               if (!plain) real.textContent = 'Fütterungen und Bestände werden gelesen';
