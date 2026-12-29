@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.192.5', date: '2026-12-29', items: [
+    'Beladen im Querformat: links steht die Zielmenge, rechts das Ziffernfeld. Vorher war die Zielmenge verdeckt.',
+    'Große Schrift am Handy: Zielmenge beim Beladen, Reiter, Knöpfe und Tabellen passen jetzt auf den Bildschirm.',
+    '＋-Menü im Querformat: zweispaltig, damit alle Einträge erreichbar sind.',
+  ] },
   { version: '0.192.4', date: '2026-12-29', items: [
     'Demo: Der Gesundheitsindex zählt Gras jetzt als Grobfutter (vorher 0 %). Eine schon geöffnete Demo dafür in den Einstellungen zurücksetzen.',
   ] },

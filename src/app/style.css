@@ -1021,3 +1021,58 @@ a.button { display: flex; align-items: center; justify-content: center; min-heig
 @media (prefers-reduced-motion: reduce) { .start-wheel { animation: none; } .start-move { transition: none; } }
 /* Niedrige Bildschirme: Das ＋-Menü im Lager hat bis zu neun Einträge und muss ganz sichtbar sein */
 @media (max-height: 760px) { .fab-menu { gap: 5px; } .fab-menu button { height: 46px; } }
+/* Querformat am Handy: ＋-Menü zweispaltig neben dem Knopf, sonst ragen die oberen Einträge aus dem Bild */
+@media (max-height: 520px) {
+  body:not(.wide) .fab-menu { display: grid; grid-template-columns: auto auto; justify-items: end; right: 88px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); }
+}
+/* Große Schrift am Handy (Zoom des Browsers) lässt nur noch 260 bis 350 px Breite: umbrechen statt abschneiden */
+@media (max-width: 350px) {
+  .tabs { flex-wrap: wrap; }
+  .tabs button { padding: 0 4px; font-size: 13px; }
+  .navbar button { font-size: 11px; }
+  .stepper { grid-template-columns: 56px minmax(0, 1fr) 56px; }
+  .stepper .label { grid-column: 1 / -1; }
+  .row-name, .history-row .h-main, .history-row .h-sub, .history-row .h-dev, .history.compact .h-main { white-space: normal; overflow-wrap: anywhere; }
+  .segmented:not(.groups) button { flex: 1 1 auto; min-width: min-content; }
+  .form-actions button.big { font-size: 15px; padding: 0 8px; }
+  .form-actions button.big.primary { white-space: normal; }
+  .folded { overflow-x: auto; }
+  .setup-ration { flex-wrap: wrap; }
+  .two:has(input[type="date"]) { grid-template-columns: 1fr; }
+}
+@media (max-width: 300px) { main table { display: block; overflow-x: auto; } }
+/* Beladen auf niedrigen Bildschirmen (große Schrift): Eingabe flacher, damit die Zielmenge sichtbar bleibt */
+@media (max-height: 640px) and (orientation: portrait) {
+  :root { --dock-h: 330px; --big-num: 30px; }
+  .display { height: 48px; flex-basis: 48px; padding: 4px 12px; }
+  .dockrow { flex-basis: 42px; }
+  .dockrow button { min-height: 42px; font-size: 14px; }
+  .dock, .dock-body, .keypad { gap: 6px; }
+  body.loading .chips { padding: 2px 0 4px; }
+  .step.simple .name-intro { display: none; }
+}
+@media (max-height: 560px) and (orientation: portrait) {
+  :root { --dock-h: 286px; }
+  .keypad button { font-size: 21px; line-height: 1; }
+  .overlay { padding: 8px 12px; }
+  .overlay .next-preview { padding-top: 0; font-size: 16px; }
+  .overlay .next-preview strong { font-size: 18px; }
+  .overlay button { min-height: 48px; }
+}
+@media (max-width: 350px) {
+  .step-head { flex-wrap: wrap; }
+  .step.simple .step-head .step-no { flex: 1 0 100%; overflow-wrap: anywhere; }
+}
+/* Lange Rückfragen dürfen nicht über den oberen Rand wachsen */
+@media (max-height: 640px) { .dock:has(.overlay) { max-height: calc(100dvh - 56px); overflow-y: auto; } }
+/* Beladen im Querformat: links die Zielmenge, rechts die Eingabe */
+@media (max-height: 520px) and (min-width: 560px) {
+  body.with-dock main { max-width: none; margin: 0; width: 50%; box-sizing: border-box; padding-bottom: 16px; }
+  body.with-dock .dock, body.with-dock .dock:has(.overlay) { left: 50%; top: calc(56px + env(safe-area-inset-top)); max-width: none; height: auto; min-height: 0; overflow-y: auto; border-top: 0; border-left: 1px solid var(--line); padding-right: calc(12px + env(safe-area-inset-right)); box-shadow: none; gap: 6px; }
+  body.with-dock .dock .display { height: 48px; flex-basis: 48px; padding: 4px 12px; }
+  body.with-dock .dock .dockrow { flex-basis: 42px; }
+  body.with-dock .dock .dockrow button { min-height: 42px; }
+  body.with-dock .dock .keypad { gap: 6px; }
+  body.with-dock .dock .keypad button { font-size: 21px; line-height: 1; }
+  body.with-dock .dock .overlay button { min-height: 48px; }
+}

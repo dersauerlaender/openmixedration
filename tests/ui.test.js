@@ -544,7 +544,7 @@ async function withCompensation(/** @type {(p: any) => Promise<void>} */ run) {
     await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
     await page.click('[data-action=start]');
     await page.waitFor("document.body.innerText.includes('Grassilage Test')", 'erster Ladeschritt');
-    await run({ page, type, goal, exists });
+    await run({ page, cdp, type, goal, exists });
   } finally {
     await cdp.close();
     server.kill();
@@ -584,6 +584,39 @@ test('Klicktest: Fehlbeladung ausgleichen erst beim Abschließen des Schritts', 
   await page.waitFor("document.querySelector('.compensation')", 'Ausgleich in der Übersicht');
   assert.match(await page.text('.compensation'), /Ausgleich nach Grassilage Test/);
   assert.ok(await exists('.compensation [data-action=undo-compensation]'));
+}));
+
+test('Klicktest: Beim Beladen bleibt die Zielmenge neben dem Ziffernfeld sichtbar, auch im Querformat und bei großer Schrift', chromeSkip, () => withCompensation(async ({ page, cdp, type, goal }) => {
+  const size = (/** @type {number} */ width, /** @type {number} */ height) => cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+  // 317 × 615 und 275 × 533: Handy mit 412 × 800 bei 130 % und 150 % Schriftgröße
+  const sizes = [[412, 800], [317, 615], [275, 533], [800, 360], [640, 330]];
+  const inView = (/** @type {string} */ sel) => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => e.offsetWidth).map((e) => { const r = e.getBoundingClientRect(); return [e.innerText.trim().slice(0, 20), r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1]; }).filter((x) => !x[1]).map((x) => x[0])`);
+  for (const [w, h] of sizes) {
+    await size(w, h);
+    await sleep(150);
+    assert.deepEqual(await inView('.dock button'), [], `Ziffernfeld bei ${w} × ${h}`);
+    assert.equal(await page.evaluate(`(() => { const d = document.querySelector('.dock').getBoundingClientRect();
+      return [...document.querySelectorAll('.goal-value')].every((e) => { const r = e.getBoundingClientRect(); return r.bottom <= d.top || r.right <= d.left; }); })()`), true, `Zielmenge bei ${w} × ${h} verdeckt`);
+  }
+  // Überladen: alle Antworten müssen erreichbar sein
+  await size(412, 800);
+  await type(Math.round((await goal()) * 1.2));
+  await page.waitFor("document.querySelector('.overlay')", 'Frage zum Ausgleich');
+  for (const [w, h] of sizes) {
+    await size(w, h);
+    await sleep(150);
+    assert.equal(await page.evaluate("[...document.querySelectorAll('.overlay button')].every((b) => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return b.contains(e); })"), true, `Antworten bei ${w} × ${h}`);
+  }
+  assert.deepEqual(page.errors, []);
+}));
+
+test('Klicktest: ＋-Menü im Lager passt im Querformat ganz ins Bild', chromeSkip, () => withApp({ events: mixEvents() }, async ({ page, cdp }) => {
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 330, deviceScaleFactor: 1, mobile: true });
+  await page.click('[data-tab=stock]');
+  await page.click('[data-action=fab-toggle]');
+  await sleep(500);
+  const tops = await page.evaluate("[...document.querySelectorAll('.fab-menu button')].map((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight; })");
+  assert.ok(tops.length >= 5 && tops.every(Boolean), JSON.stringify(tops));
 }));
 
 test('Klicktest: Überladen fragt beim Übernehmen ebenso nach dem Ausgleich', chromeSkip, () => withCompensation(async ({ page, type, goal, exists }) => {
