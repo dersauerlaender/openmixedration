@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.191.2', date: '2026-12-29', items: [
+    'Diagramme am Handy: Das Diagramm steht jetzt oben, Zeitraum und Werte darunter. Gespeicherte Ansichten bleiben ganz oben.',
+  ] },
   { version: '0.191.1', date: '2026-12-29', items: [
     'Vorschläge für Mengen: War in der Ration zu wenig Faser bei wenig Stärke, kam manchmal „findet die App nichts Besseres“, obwohl es eine bessere Mischung gab. Das ist behoben.',
     'Vorschläge für Mengen: Fehlte der Zuckergehalt eines Futters, rechnete die App teils mit zu wenig Faser und verwarf den Vorschlag danach selbst. Auch das ist behoben.',

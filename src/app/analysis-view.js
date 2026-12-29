@@ -179,7 +179,8 @@ export function renderAnalysis(a, info) {
   const scoops = info.scoops ? renderScoopStats(info.scoops) : '';
   // PC: Einstellungen links, Diagramm groß daneben, Statistik darunter
   if (info.wide) return `<div class="cols analysis-cols"><div>${settings}${viewsCard}</div><div>${chart}<div class="cols"><div>${loading}</div><div>${scoops}</div></div></div></div>`;
-  return `${viewsCard}${settings}${chart}${loading}${scoops}`;
+  // Handy: das Diagramm zuerst, davor nur gespeicherte Ansichten zum Umschalten; ohne Diagramm die Einstellungen
+  return `${info.views.length ? viewsCard : ''}${chart}${settings}${info.views.length ? '' : viewsCard}${loading}${scoops}`;
 }
 
 /** Zeit als m:ss @param {number|null} sec */

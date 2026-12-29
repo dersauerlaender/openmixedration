@@ -329,3 +329,19 @@ test('Fütterung mit freier Kategorie: Name der Kategorie und geladene Futtermit
   // Ration gelöscht oder umgebaut: Futter bleibt lesbar
   assert.match(renderFeedingDetail(/** @type {any} */ (entry)), /Freie Kategorie<br><span class="small">Gras 2\. Schnitt/);
 });
+
+test('Diagramme am Handy: Das Diagramm steht vor den Einstellungen, gespeicherte Ansichten davor', async () => {
+  const { renderAnalysis } = await import('../src/app/analysis-view.js');
+  const a = { from: '2026-12-01', to: '2026-12-02', preset: '7d', groupId: '', granularity: 'day', chart: 'line', series: [{ metric: 'fm' }] };
+  const result = { granularity: 'day', x: [{ key: '2026-12-01', date: '2026-12-01' }, { key: '2026-12-02', date: '2026-12-02' }], series: [{ label: 'FM', unit: 'kg', values: [1, 2] }] };
+  const info = (/** @type {any[]} */ views, /** @type {any} */ r) => /** @type {any} */ ({ metrics: [{ key: 'fm', label: 'FM' }], feeds: [], groups: [], views, problems: [], result: r, stats: { feedings: 0, count: 0 } });
+  const at = (/** @type {string} */ html, /** @type {string} */ h) => html.indexOf(`<h2>${h}</h2>`);
+  const none = renderAnalysis(/** @type {any} */ (a), info([], result));
+  assert.ok(at(none, 'Verlauf') >= 0 && at(none, 'Verlauf') < at(none, 'Werte') && at(none, 'Werte') < at(none, 'Ansichten'));
+  const saved = renderAnalysis(/** @type {any} */ (a), info([{ id: 'v', name: 'Meine' }], result));
+  assert.ok(at(saved, 'Ansichten') < at(saved, 'Verlauf'));
+  // Ohne Diagramm (Eingaben fehlen) kommen die Einstellungen zuerst
+  const empty = renderAnalysis(/** @type {any} */ (a), info([], null));
+  assert.equal(at(empty, 'Verlauf'), -1);
+  assert.ok(at(empty, 'Werte') >= 0);
+});
