@@ -40,6 +40,6 @@ Programmieren muss man dafür nicht können. Es genügt, die rechte Seite auszuf
 3. Übersetzen und von jemandem gegenlesen lassen, der die Sprache spricht und füttert. Bis dahin steht die Sprache in `UNCHECKED` in
    `src/app/i18n.js`, dann kennzeichnet die App sie als ungeprüft.
 
-Polnisch (`pl.json`) und Rumänisch (`ro.json`) sind noch ungeprüft. Hilfe beim Gegenlesen ist willkommen, zuerst bei den Texten zum Beladen.
+Polnisch (`pl.json`) und Rumänisch (`ro.json`) sind noch ungeprüft (nur per Rückübersetzung mit DeepL verglichen). Hilfe beim Gegenlesen ist willkommen, zuerst bei den Texten zum Beladen.
 
 `node tools/lang.js` gleicht alle Sprachdateien mit dem Code ab und zeigt, wie viel übersetzt ist. `npm test` meldet fehlerhafte Platzhalter.

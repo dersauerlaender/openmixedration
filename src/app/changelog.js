@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.186.1', date: '2026-12-29', items: [
+    'Sprache: Die polnischen und rumänischen Texte wurden mit einem zweiten Übersetzungsprogramm gegengeprüft und an rund 30 Stellen verbessert, zum Beispiel „Entladen bis“. Von einem Menschen gegengelesen sind sie weiterhin nicht.',
+  ] },
   { version: '0.186.0', date: '2026-12-29', items: [
     'Sprache: Alles rund um das Füttern gibt es jetzt auch auf Polnisch und Rumänisch. Beide Übersetzungen sind noch ungeprüft und in der Auswahl mit * gekennzeichnet. Wer eine der Sprachen spricht und füttert, kann beim Gegenlesen helfen.',
   ] },
