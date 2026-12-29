@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.192.1', date: '2026-12-29', items: [
+    'Sprache: Die englischen Texte wurden mit einem zweiten Übersetzungsprogramm gegengeprüft und an 36 Stellen verbessert. Zum Beispiel heißt ein Futtermittel jetzt „feed ingredient“, damit es niemand mit einer Fütterung verwechselt.',
+  ] },
   { version: '0.192.0', date: '2026-12-29', items: [
     'Update: Der Schlepper mit den Sprüchen fährt jetzt auch, während ein Update geladen wird. Zu sehen ab dem nächsten Update nach diesem.',
   ] },
