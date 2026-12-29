@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.4', date: '2026-12-29', items: [
+    'Kleine Links wie „Rationen ›“, „Lager ›“ und „Ration ändern ›“ haben jetzt eine größere Tippfläche und lassen sich mit Handschuhen besser treffen.',
+  ] },
   { version: '0.189.3', date: '2026-12-29', items: [
     'Startseite: Bei „Futter vorlegen“ steht jetzt „fällig“, wenn das Futter wahrscheinlich aufgebraucht ist, wie beim Mischwagen.',
   ] },
