@@ -130,7 +130,7 @@ import { rememberMore, openStorageKeys } from '../src/app/form.js';
 import { renderRationList, renderRationForm } from '../src/app/ration-view.js';
 import { effectiveNutrients, rationLimits, rationNutrition } from '../src/core/index.js';
 import { renderNutritionRows } from '../src/app/ration-nutrition.js';
-import { rationRowTexts, renderRationFigures, renderRationTabs, tabOfProblem } from '../src/app/ration-tabs.js';
+import { rationRowTexts, renderRationFigures, renderRationTabs, setupDifference, tabOfProblem } from '../src/app/ration-tabs.js';
 
 test('Weitere Angaben: vom Nutzer geöffneter Bereich bleibt mit Schlüssel offen', () => {
   assert.ok(!moreFields('<p>x</p>', { key: 'k1' }).includes(' open'));
@@ -303,4 +303,11 @@ test('Futter vorlegen: vorbelegte Gruppen, Zeitpunkt und Gewicht als eine Zeile,
   const empty = renderBaleFeedingForm({ ...draft, groupIds: [], time: '' }, info);
   assert.match(empty, /data-bale-group="g1"/);
   assert.match(empty, /data-bind="time"/);
+});
+
+test('Ration aus der Beladung geöffnet: Hinweis, warum dort andere Mengen stehen', () => {
+  assert.match(setupDifference({ refusalAllowance: 0.06, coGroups: [] }), /^Mengen ohne Restfutter-Zuschlag \(6 %\)\./);
+  assert.match(setupDifference({ refusalAllowance: -0.04, coGroups: ['jung'] }), /Restfutter-Zuschlag \([-−]4 %\) und mitgefütterte Gruppen/);
+  assert.equal(setupDifference({ refusalAllowance: 0, coGroups: [] }), '');
+  assert.equal(setupDifference({}), '');
 });

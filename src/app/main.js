@@ -105,7 +105,7 @@ import { addLimitFeed, limitsInfo, openFeedLimits, saveFeedLimits, setLimitUnit 
 import { PASTURE_ID, milkContentEntries, milkFromIntake, planMilkContents } from '../core/index.js';
 import { renderIntakeMilk } from './intake-milk-view.js';
 import { renderRationList, renderRationForm, renderRationPreview, amountText, AMOUNT_UNITS, rationTopbarActions } from './ration-view.js';
-import { rationRowTexts, renderRationFigures, renderRationTabs } from './ration-tabs.js';
+import { rationRowTexts, renderRationFigures, renderRationTabs, setupDifference } from './ration-tabs.js';
 import { renderHistory, renderFeedingDetail } from './home.js';
 import { renderQuickStart, renderRangeOverview, renderIntakeSpark, renderTroughLevels } from './home-view.js';
 import { troughLevelText } from './hold-text.js';
@@ -1648,7 +1648,7 @@ function renderView() {
     const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
     // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe
     const tab = isWide() || v.fullPasture || isBaleRation(v.draft) ? undefined : v.tab ?? (v.id ? 'feed' : 'base');
-    if (tab) return renderRationTabs(v.draft, { tab, openRow: v.openRow, figuresHtml: renderRationFigures(rationFigures(v.draft)), transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, nutritionHtml: tab === 'rating' ? rationNutritionHtml(v.draft, true) : undefined });
+    if (tab) return renderRationTabs(v.draft, { tab, openRow: v.openRow, figuresHtml: renderRationFigures(rationFigures(v.draft)), transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, nutritionHtml: tab === 'rating' ? rationNutritionHtml(v.draft, true) : undefined, setupNote: openViews().some((x) => x.kind === 'setup') ? setupDifference(state.setup) : '' });
     return renderRationForm(v.draft, { fullPasture: v.fullPasture, transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, overviewHtml: isWide() ? rationOverviewHtml(v) : undefined, nutritionHtml: v.fullPasture ? undefined : rationNutritionHtml(v.draft) });
   }
   if (v?.kind === 'pasture') return renderPastureForm(v.draft, { rationName: state.master.ration[v.id]?.name ?? '', master: state.master, applied: pasturePreview(v), problems: v.problems });

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.2', date: '2026-12-29', items: [
+    'Ration ändern aus „Neue Beladung“: Ein Hinweis erklärt, warum die Mengen dort anders sind (Restfutter-Zuschlag, mitgefütterte Gruppen).',
+  ] },
   { version: '0.189.1', date: '2026-12-29', items: [
     'Neue Beladung: Der Startknopf nennt gleich die Gesamtmenge. Die Waagenart steht jetzt unter den Zielgewichten.',
   ] },

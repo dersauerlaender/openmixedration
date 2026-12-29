@@ -14,6 +14,15 @@ import { AMOUNT_UNITS, amountText, dragGrip, problemList, rationBaseFields, rati
 export const RATION_TABS = /** @type {const} */ ({ feed: 'Futter', load: 'Beladen', rating: 'Bewertung', base: 'Angaben' });
 /** @typedef {keyof typeof RATION_TABS} RationTab */
 
+/**
+ * Aus „Neue Beladung“ geöffnet: Warum stehen dort andere Mengen? Ohne Unterschied leer.
+ * @param {{refusalAllowance?:number, coGroups?:string[]}} setup
+ */
+export function setupDifference({ refusalAllowance = 0, coGroups = [] }) {
+  const parts = [Math.abs(refusalAllowance) >= 0.0005 ? `Restfutter-Zuschlag (${amountText(Math.round(refusalAllowance * 1000) / 10)} %)` : '', coGroups.length ? 'mitgefütterte Gruppen' : ''].filter(Boolean);
+  return parts.length ? `Mengen ohne ${parts.join(' und ')}. Die Beladung rechnet das dazu, deshalb stehen dort andere Zahlen.` : '';
+}
+
 /** In welchem Bereich steht das Feld zu einer Meldung? @param {{section:string, text:string}} problem @returns {RationTab} */
 export const tabOfProblem = ({ section, text }) => (section === 'items' ? 'feed' : section === 'sequence' || section === 'duration' ? 'load'
   : section === 'extras' && /^(Zufütterung|Weide)/.test(text) ? 'feed' : 'base');
@@ -77,7 +86,7 @@ const nameButton = (key, name, sub) => `<button class="row-edit" data-action="ra
 /**
  * Maske am Handy: Kennzahlen und Bereiche oben fest, darunter der gewählte Bereich
  * @param {Ration} draft
- * @param {{tab:RationTab, isNew:boolean, problems:string[], master:MasterData, openRow?:string, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number, transitionFrom?:string, nutritionHtml?:string, figuresHtml?:string}} info
+ * @param {{tab:RationTab, isNew:boolean, problems:string[], master:MasterData, openRow?:string, status?:string, batches?:any[], sourceHtml?:string, entryAnimals?:number, setupNote?:string, transitionFrom?:string, nutritionHtml?:string, figuresHtml?:string}} info
  *   openRow: ID der geöffneten Position, Zufütterung oder des Beladeschritts
  */
 export function renderRationTabs(draft, info) {
@@ -112,7 +121,7 @@ export function renderRationTabs(draft, info) {
 
   /** @type {Record<RationTab, () => string>} */
   const body = {
-    feed: () => `<div class="compact-rows"><h2>Mischung</h2>
+    feed: () => `<div class="compact-rows"><h2>Mischung</h2>${info.setupNote ? `<p class="muted small">${esc(info.setupNote)}</p>` : ''}
 ${rationItemFields(draft, master, info.entryAnimals, itemRow)}
       ${renderRationExtras(draft, master, supplementRow)}</div>`,
     load: () => {
