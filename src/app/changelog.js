@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.191.4', date: '2026-12-29', items: [
+    'Demo: Alle Futtermittel haben jetzt Beispiel-Nährstoffe und Preise. Damit zeigt die Demo auch Milch aus dem Futter, Rationsbewertung und IOFC. Eine schon geöffnete Demo dafür in den Einstellungen zurücksetzen.',
+  ] },
   { version: '0.191.3', date: '2026-12-29', items: [
     'Lager: „TS messen“ und die Restlänge des Silos stehen jetzt direkt im ＋-Menü.',
     'Lager, Karte „Silos“: Ein Tipp auf das Silo öffnet „Restlänge messen“.',

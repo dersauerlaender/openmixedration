@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDemoEvents } from '../src/app/demo-data.js';
-import { validateEvent, projectMasterData, validateRation, computeStock, feedingReport, feedingHistory, activeRation, EVENT_TYPES, validateSiloGeometry, validateLevel, iofc } from '../src/core/index.js';
+import { validateEvent, projectMasterData, validateRation, computeStock, feedingReport, feedingHistory, activeRation, EVENT_TYPES, validateSiloGeometry, validateLevel, iofc, analysesByFeed, effectiveNutrients, milkFromIntake } from '../src/core/index.js';
 
 const build = (today) => {
   let n = 0;
@@ -59,4 +59,19 @@ test('Demo-Daten nutzen alle Funktionen: Ballen-Ration, Verbrauch ohne Futterauf
   assert.equal(md.feedGroup['demo-lakt'].lactating, true);
   const r = iofc(events, { from: '2026-11-10', to: '2026-11-27', feeds: md.feed, storages: md.storage, groups: md.feedGroup, asOf: '2026-11-28T12:00:00.000Z', today: '2026-11-28' });
   assert.ok(r.herd.milkKg > 0 && r.herd.iofcEur > 0);
+});
+
+test('Demo-Daten: Jedes Futtermittel hat Nährstoffe und Kosten, die Milch aus dem Futter passt zur abgelieferten', () => {
+  const today = '2026-12-29', asOf = '2026-12-29T10:00:00.000Z';
+  const events = build(today);
+  const { feed: feeds, feedGroup: groups, storage: storages } = projectMasterData(events);
+  const own = analysesByFeed(events);
+  const nutrientsOf = (/** @type {string} */ id) => effectiveNutrients(undefined, own.get(id));
+  for (const id of Object.keys(feeds)) assert.ok(nutrientsOf(id)?.values.me !== undefined && nutrientsOf(id)?.values.sidP !== undefined, id);
+  const stock = computeStock(events, { feeds, storages, asOf });
+  for (const b of Object.values(stock.batches)) assert.ok(b.pricePerT > 0, b.feedId);
+  const m = milkFromIntake(events, 'demo-lakt', { from: '2026-12-15', to: '2026-12-28', today, asOf, stock, feeds, groups, nutrientsOf });
+  const days = m.days.filter((d) => d.kg !== undefined);
+  const mean = days.reduce((t, d) => t + /** @type {number} */ (d.kg), 0) / days.length;
+  assert.ok(days.length >= 10 && Math.abs(mean - /** @type {number} */ (m.milked)) < 2, `${mean} kg geschätzt, ${m.milked} kg abgeliefert`);
 });

@@ -4,7 +4,7 @@
 /** @type {Record<string, import('../core/types.js').Feed>} */
 export const demoFeeds = {
   fhk: { id: 'fhk', name: 'Frischhaltekonzentrat', dmFraction: 0.9, feedType: 'mineral' },
-  gras2: { id: 'gras2', name: 'Gras 2. Schnitt', dmFraction: 0.285, feedType: 'grass' },
+  gras2: { id: 'gras2', name: 'Gras 2. Schnitt', dmFraction: 0.285, feedType: 'grass', homeGrown: true },
   ps: { id: 'ps', name: 'Pressschnitzel', dmFraction: 0.22, feedType: 'maize' },
   af: { id: 'af', name: 'Ausgleichsfutter', dmFraction: 0.88, feedType: 'protein' },
 };
@@ -52,7 +52,7 @@ import {
 
 /** Weitere Futtermittel der Rinder-Demo */
 const heiferFeeds = {
-  ballen1: { id: 'ballen1', name: 'Ballensilage 1. Schnitt', dmFraction: 0.4, categoryId: 'gs' },
+  ballen1: { id: 'ballen1', name: 'Ballensilage 1. Schnitt', dmFraction: 0.4, categoryId: 'gs', homeGrown: true },
   stroh: { id: 'stroh', name: 'Stroh', dmFraction: 0.86 },
 };
 
@@ -71,6 +71,28 @@ const heiferRation = {
 };
 
 const DEMO_DAYS = 21;
+
+const forageMinerals = { ca: 6, p: 3.5, mg: 2.2, na: 1, k: 26, cl: 9, s: 2.4 };
+const concentrateMinerals = { ca: 9, p: 6, mg: 4, na: 3, k: 11, cl: 5, s: 3 };
+/** Abbau des Proteins im Pansen: Grundfutter, Kraftfutter */
+const forageDeg = { degA: 50, degB: 40, degC: 8, passageRate: 4, siDUdp: 70 };
+const concentrateDeg = { degA: 25, degB: 70, degC: 8, passageRate: 6, siDUdp: 85 };
+/** Nährstoffe je kg TM: frei gewählte, gerundete Beispielwerte, keine Tabellen- oder Laborwerte @type {Record<string, import('../core/feedtable.js').FeedValues>} */
+const DEMO_VALUES = {
+  gras2: { ...forageMinerals, ...forageDeg, me: 10.8, cp: 155, fat: 38, ash: 95, starch: 0, sugar: 40, andfom: 460, adfom: 280, omd: 74 },
+  gras1: { ...forageMinerals, ...forageDeg, me: 11.2, cp: 150, fat: 36, ash: 85, starch: 0, sugar: 60, andfom: 440, adfom: 260, omd: 76 },
+  ballen1: { ...forageMinerals, ...forageDeg, me: 10.4, cp: 140, fat: 32, ash: 90, starch: 0, sugar: 70, andfom: 490, adfom: 290, omd: 72 },
+  'g4-24': { ...forageMinerals, ...forageDeg, me: 10.4, cp: 170, fat: 36, ash: 100, starch: 0, sugar: 60, andfom: 450, adfom: 270, omd: 72 },
+  'g5-24': { ...forageMinerals, ...forageDeg, me: 10.2, cp: 180, fat: 38, ash: 110, starch: 0, sugar: 50, andfom: 440, adfom: 265, omd: 71 },
+  heu26: { ...forageMinerals, ...forageDeg, me: 9.2, cp: 110, fat: 20, ash: 75, starch: 0, sugar: 100, andfom: 560, adfom: 320, omd: 65 },
+  mais: { ...forageDeg, me: 11.2, cp: 75, fat: 32, ash: 38, starch: 330, sugar: 10, andfom: 400, adfom: 220, omd: 75, ca: 2, p: 2, mg: 1.3, na: 0.1, k: 11, cl: 2, s: 1 },
+  ps: { ...concentrateDeg, me: 12.6, cp: 85, fat: 10, ash: 70, starch: 0, sugar: 30, andfom: 430, adfom: 230, omd: 85, ca: 10, p: 1, mg: 2, na: 0.5, k: 5, cl: 1, s: 2 },
+  af: { ...concentrateMinerals, ...concentrateDeg, me: 12, cp: 300, fat: 35, ash: 80, starch: 120, sugar: 90, andfom: 230, adfom: 150, omd: 80 },
+  mlf: { ...concentrateMinerals, ...concentrateDeg, me: 12.4, cp: 215, fat: 35, ash: 75, starch: 280, sugar: 80, andfom: 230, adfom: 120, omd: 83 },
+  kkf: { ...concentrateMinerals, ...concentrateDeg, me: 12.6, cp: 205, fat: 35, ash: 70, starch: 320, sugar: 80, andfom: 200, adfom: 100, omd: 84 },
+  stroh: { ...forageDeg, me: 6.6, cp: 40, fat: 14, ash: 65, starch: 0, sugar: 5, andfom: 760, adfom: 480, omd: 48, ca: 3, p: 1, mg: 1, na: 0.5, k: 11, cl: 3, s: 1 },
+  fhk: { me: 0, sidP: 0, rmd: 0, cp: 0, fat: 0, ash: 900, starch: 0, sugar: 0, andfom: 0, adfom: 0, omd: 0, ca: 60, p: 0, mg: 10, na: 200, k: 0, cl: 200, s: 5 },
+};
 
 /**
  * @param {{today: string, newId: () => string, deviceId: string}} input today = YYYY-MM-DD (Europe/Berlin)
@@ -119,8 +141,8 @@ export function buildDemoEvents({ today, newId, deviceId }) {
   for (const f of Object.values(heiferFeeds)) md('feed', { ...f, stockTracked: true });
   md('feed', { ...demoFeeds.gras2, stockTracked: true, categoryId: 'gs' });
   md('feedCategory', { id: 'ms', name: 'Maissilage', parentId: 'main-maize' });
-  md('feed', { id: 'gras1', name: 'Gras 1. Schnitt', dmFraction: 0.33, stockTracked: true, categoryId: 'gs' });
-  md('feed', { id: 'mais', name: 'Maissilage 26', dmFraction: 0.34, stockTracked: true, categoryId: 'ms' });
+  md('feed', { id: 'gras1', name: 'Gras 1. Schnitt', dmFraction: 0.33, stockTracked: true, homeGrown: true, categoryId: 'gs' });
+  md('feed', { id: 'mais', name: 'Maissilage 26', dmFraction: 0.34, stockTracked: true, homeGrown: true, categoryId: 'ms' });
   md('feedGroup', { id: 'demo-rinder', name: 'Rinder', animalCount: 30 });
   md('ration', { ...heiferRation, validFrom: start });
   // Trockensteher: Rest der Laktierenden-Mischung, mit Stroh verdünnt (Restbeladung)
@@ -138,8 +160,8 @@ export function buildDemoEvents({ today, newId, deviceId }) {
     ] },
   });
 
-  const gras1 = ev(EVENT_TYPES.batchStored, at(dayOffset(-170), 12), { feedId: 'gras2', storageId: 'fs1', fmKg: 45000, note: 'Restmenge Altsilo' });
-  const gras2 = ev(EVENT_TYPES.batchStored, at(dayOffset(-140), 12), { feedId: 'gras2', storageId: 'fs2', fmKg: 380000, dmFraction: 0.285 });
+  const gras1 = ev(EVENT_TYPES.batchStored, at(dayOffset(-170), 12), { feedId: 'gras2', storageId: 'fs1', fmKg: 45000, pricePerT: 38, note: 'Restmenge Altsilo' });
+  const gras2 = ev(EVENT_TYPES.batchStored, at(dayOffset(-140), 12), { feedId: 'gras2', storageId: 'fs2', fmKg: 380000, dmFraction: 0.285, pricePerT: 38 });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'ps', storageId: 'fs1', fmKg: 40000, pricePerT: 40, priceProvisional: false });
   const afBatch = ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'af', storageId: 'halle', fmKg: 8000, pricePerT: 385, priceProvisional: true, count: 8 });
   // Rechnung da: Preis endgültig
@@ -148,10 +170,10 @@ export function buildDemoEvents({ today, newId, deviceId }) {
 
   // Jungvieh bekommt Ballen vor dem Gitter, ohne gewogene Mischration
   md('feedGroup', { id: 'demo-jv', name: 'Jungvieh', animalCount: 25 });
-  md('feed', { id: 'g4-24', name: '4. Schnitt 2024', dmFraction: 0.45, stockTracked: true, categoryId: 'gs' });
-  md('feed', { id: 'g5-24', name: '5. Schnitt 2024', dmFraction: 0.5, stockTracked: true, categoryId: 'gs' });
-  const g4 = ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g4-24', storageId: 'ballen', fmKg: 20000, count: 40, note: 'Rundballen' });
-  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g5-24', storageId: 'ballen', fmKg: 9000, count: 20, note: 'Rundballen' });
+  md('feed', { id: 'g4-24', name: '4. Schnitt 2024', dmFraction: 0.45, stockTracked: true, homeGrown: true, categoryId: 'gs' });
+  md('feed', { id: 'g5-24', name: '5. Schnitt 2024', dmFraction: 0.5, stockTracked: true, homeGrown: true, categoryId: 'gs' });
+  const g4 = ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g4-24', storageId: 'ballen', fmKg: 20000, count: 40, pricePerT: 60, note: 'Rundballen' });
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'g5-24', storageId: 'ballen', fmKg: 9000, count: 20, pricePerT: 65, note: 'Rundballen' });
   md('ration', { id: 'demo-jv-r', groupId: 'demo-jv', name: 'Ballen Jungvieh', mode: 'bales', validFrom: start, refusalAllowance: 0, defaultIntervalHours: 24,
     baleFeeds: [{ feedId: 'g4-24' }, { feedId: 'g5-24' }], items: [], sequence: { free: false, timing: false, steps: [] } });
   // Alle drei Tage drei Rundballen vor das Gitter (nach Bedarf, ohne Stunden)
@@ -162,7 +184,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
     }));
   }
   // Heu für Kälber und Abkalbebox: Verbrauch ohne Futteraufnahme, gezählt über neu geöffnete Ballen
-  md('feed', { id: 'heu26', name: 'Heu 26', dmFraction: 0.86, stockTracked: true, consumption: { input: 'bales' } });
+  md('feed', { id: 'heu26', name: 'Heu 26', dmFraction: 0.86, stockTracked: true, homeGrown: true, consumption: { input: 'bales' } });
   const heu = ev(EVENT_TYPES.batchStored, at(dayOffset(-150), 12), { feedId: 'heu26', storageId: 'ballen', fmKg: 9600, count: 30, pricePerT: 180, note: 'Quaderballen' });
   for (const n of [-20, -15, -10, -5]) ev(EVENT_TYPES.feedLevelRecorded, at(dayOffset(n), 17), { feedId: 'heu26', opened: true, batchId: heu.id, kgPerBale: 320 });
 
@@ -204,7 +226,7 @@ export function buildDemoEvents({ today, newId, deviceId }) {
     lastLakt = ev(EVENT_TYPES.feedingCompleted, completedAt, payload);
   }
   // Fahrsilo 3: Gras 1. Schnitt mit Mais obendrauf (Mischsilo, 2 : 1), noch in keiner Ration
-  ev(EVENT_TYPES.batchStored, at(dayOffset(-190), 12), { feedId: 'gras1', storageId: 'fs3', fmKg: 220000, dmFraction: 0.33 });
+  ev(EVENT_TYPES.batchStored, at(dayOffset(-190), 12), { feedId: 'gras1', storageId: 'fs3', fmKg: 220000, dmFraction: 0.33, pricePerT: 42 });
   ev(EVENT_TYPES.batchStored, at(dayOffset(-60), 12), { feedId: 'mais', storageId: 'fs3', fmKg: 110000, dmFraction: 0.34, pricePerT: 45 });
   // Rinder: Grassilage frei aus Fahrsilo und Ballen, danach Stroh; als Ist je Schritt erfasst
   ev(EVENT_TYPES.batchStored, at(dayOffset(-120), 12), { feedId: 'ballen1', storageId: 'ballen', fmKg: 24000, count: 40, pricePerT: 55, priceProvisional: true });
@@ -259,6 +281,8 @@ export function buildDemoEvents({ today, newId, deviceId }) {
       thiHours: Math.round(Math.max(0, Math.min(24, (temperatureHumidityIndex(mean + spread, 60) - 68) * 1.2))) });
   }
   ev(EVENT_TYPES.dmMeasured, at(dayOffset(-19), 10), { feedId: 'gras2', method: 'microwave', validFrom: at(dayOffset(-19), 10), storageId: 'fs2', wetG: 100, dryG: 30, dmFraction: 0.3 });
+  // Nährstoffe: damit Milch aus dem Futter, Rationsbewertung und Futterkosten je kg Milch etwas zeigen
+  for (const [feedId, values] of Object.entries(DEMO_VALUES)) ev(EVENT_TYPES.feedAnalysed, at(start, 9), { feedId, source: 'lab', date: start, values, note: 'Beispielwerte' });
   ev(EVENT_TYPES.milkPriceSet, at(dayOffset(-1), 20), { month: dayOffset(-35).slice(0, 7), ctPerKg: 48.6 });
   return events;
 }
