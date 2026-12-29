@@ -4,6 +4,7 @@
 import { activeEntities, baleBatchStats, buildBaleFeedingPayload, defaultBaleHours, EVENT_TYPES, feedingHistory, makeEvent, validateBaleFeeding, isBaleRation, rationAllowsBatch, groupsNotAllowing, baleRestQuestion, troughEntry, troughNoneEntry, validateTroughEntry, validateEmptyAt, negligibleRest, onDemandClusters, baleHoldPlan, freeFeedOptions, storageFeedId } from '../core/index.js';
 import { formatKg } from './format.js';
 import { holdShort } from './hold-text.js';
+import { tr } from './i18n.js';
 import { batchName } from './stock-view.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { uuidv7 } from './ids.js';
@@ -39,7 +40,7 @@ const clusters = () => onDemandClusters(state.events, onDemandGroups().map((g) =
 export const onDemandRows = () => clusters().map((c) => ({
   groupIds: c.groupIds,
   names: c.groupIds.map((id) => state.master.feedGroup[id]?.name ?? '?').join(', '),
-  sinceText: c.fedAt ? `seit ${Math.round((Date.now() - Date.parse(c.fedAt)) / 3600_000)} h${c.estimate ? ` · ${holdShort(c.estimate)}` : ''}` : 'noch keine Vorlage',
+  sinceText: c.fedAt ? `${tr('seit {hours} h', { hours: Math.round((Date.now() - Date.parse(c.fedAt)) / 3600_000) })}${c.estimate ? ` · ${holdShort(c.estimate)}` : ''}` : tr('noch keine Vorlage'),
 }));
 
 /** Gruppen, die nach Bedarf mit Ballen gefüttert werden */

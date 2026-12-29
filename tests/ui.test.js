@@ -2367,9 +2367,11 @@ test('Klicktest: Englisch wählen – Beladen und Entladen übersetzt, bleibt na
   await page.waitFor("document.querySelector('[data-action=open-setup]')", 'Startseite');
   await page.click('[data-action=open-setup][data-id=g-kuehe]');
   await page.waitFor("document.querySelector('[data-action=start]')", 'Neue Beladung');
+  const text = () => page.evaluate('document.body.innerText');
+  assert.match(await text(), /New load[\s\S]*Feeding for[\s\S]*Start loading/);
+  assert.doesNotMatch(await text(), /Tierzahl|Fütterung|Waage|Gesamt|Zielgewichte|Uhr/);
   await page.click('[data-action=start]');
   await page.waitFor("document.body.classList.contains('loading')", 'Beladung läuft');
-  const text = () => page.evaluate('document.body.innerText');
   assert.match(await text(), /Load to/i);
   assert.match(await text(), /Complete step/);
   assert.doesNotMatch(await text(), /Laden bis|Schritt|Waage|Fehlt/i);

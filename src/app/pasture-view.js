@@ -4,6 +4,7 @@ import { MAIN_CATEGORIES, pastureFactorSum, itemFeedType } from '../core/index.j
 import { actionBar, pageActions } from './form.js';
 import { formatPercent } from './format.js';
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 
 export const QUALITY_LABELS = { low: 'wenig', medium: 'mittel', high: 'viel' };
 const FEED_TYPE_LABELS = /** @type {Record<string, string>} */ (Object.fromEntries(MAIN_CATEGORIES.map((m) => [m.feedType, m.name])));
@@ -62,7 +63,7 @@ export function renderPastureEffect(draft, master) {
 /** „Weide 6 kg TM je Tier: Mischung 18,2 → 12,2 kg TM (−33 %)“ @param {any} a pastureApplied */
 export function pastureText(a) {
   const cut = 1 - a.afterDmKg / a.beforeDmKg;
-  return `Weide ${n1(a.dmKg)} kg TM je Tier: Mischung ${n1(a.beforeDmKg)} → ${n1(a.afterDmKg)} kg TM (${cut >= 0 ? '−' : '+'}${formatPercent(Math.abs(cut)).replace(' ', '\u00a0')})`;
+  return tr('Weide {kg} kg TM je Tier: Mischung {before} → {after} kg TM ({percent})', { kg: n1(a.dmKg), before: n1(a.beforeDmKg), after: n1(a.afterDmKg), percent: `${cut >= 0 ? '−' : '+'}${formatPercent(Math.abs(cut)).replace(' ', '\u00a0')}` });
 }
 
 /**
@@ -70,12 +71,12 @@ export function pastureText(a) {
  * @param {any} a pastureApplied aus dem Kern @param {string} [rationId] mit „Weide ändern“
  */
 export function renderPastureNote(a, rationId) {
-  const edit = rationId ? ` <button class="link small" data-action="pasture-edit" data-id="${esc(rationId)}">Weide ändern</button>` : '';
-  if (!a) return edit ? `<p class="muted small">Weide ist eingetragen und ändert die Mischung nicht.${edit}</p>` : '';
-  if (a.failed) return `<div class="message small">Die Weide lässt sich nicht einrechnen, die Ration gilt ohne Kürzung. Bitte die Angaben zur Weide in der Ration prüfen.${edit}</div>`;
-  if (!(a.dmKg > 0)) return edit ? `<p class="muted small">Weide ist eingetragen.${edit}</p>` : '';
+  const edit = rationId ? ` <button class="link small" data-action="pasture-edit" data-id="${esc(rationId)}">${tr('Weide ändern')}</button>` : '';
+  if (!a) return edit ? `<p class="muted small">${tr('Weide ist eingetragen und ändert die Mischung nicht.')}${edit}</p>` : '';
+  if (a.failed) return `<div class="message small">${tr('Die Weide lässt sich nicht einrechnen, die Ration gilt ohne Kürzung. Bitte die Angaben zur Weide in der Ration prüfen.')}${edit}</div>`;
+  if (!(a.dmKg > 0)) return edit ? `<p class="muted small">${tr('Weide ist eingetragen.')}${edit}</p>` : '';
   const half = a.afterDmKg < a.beforeDmKg * 0.5;
-  return `<div class="message small pasture-note"><strong>${esc(pastureText(a))}</strong>${half ? '<br>Mehr als die Hälfte der Stallration entfällt. Bitte langsam anweiden und Kraftfutter und Struktur prüfen.' : ''}${edit ? `<br>${edit}` : ''}</div>`;
+  return `<div class="message small pasture-note"><strong>${esc(pastureText(a))}</strong>${half ? `<br>${tr('Mehr als die Hälfte der Stallration entfällt. Bitte langsam anweiden und Kraftfutter und Struktur prüfen.')}` : ''}${edit ? `<br>${edit}` : ''}</div>`;
 }
 
 /** Weide einer Ration schnell ändern, z. B. bei anderer Weidezeit @param {{pasture:any[]}} draft @param {{rationName:string, master:any, applied:any, problems:string[]}} info */

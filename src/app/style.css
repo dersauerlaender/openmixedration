@@ -641,7 +641,7 @@ input.secret { -webkit-text-security: disc; }
 .feed-icon { width: 36px; height: 36px; display: block; }
 .quick-row .q-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .quick-row .q-go { font-size: 26px; color: var(--muted); }
-.quick-row.due strong::after { content: ' · fällig'; color: var(--warn, #9a5b00); font-weight: 600; }
+.quick-row.due strong::after { content: ' · ' attr(data-due); color: var(--warn, #9a5b00); font-weight: 600; }
 .mini-head { display: flex; justify-content: space-between; align-items: baseline; }
 .mini-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .mini-row.short strong { color: var(--warn, #9a5b00); }

@@ -126,7 +126,7 @@ import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { syncUseNotice } from './use-notice.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
-import { loadLanguage, setLanguage, tr } from './i18n.js';
+import { dateLocale, loadLanguage, setLanguage, tr, trMessage } from './i18n.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref, iofcEcmPref, setIofcEcm } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, parseInput, formatStock, setSeverityGrades } from './format.js';
@@ -1355,15 +1355,17 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
-const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
+const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
+/** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
+const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen') });
 /** Titel des Bereichs in den Einstellungen */
 const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'wagon-start': 'Rest im Wagen', trough: 'Futterreste', allowance: 'Zuschlag', 'silo-check': 'Restlänge', wagon: 'Rest im Wagen', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', setup: 'Neue Beladung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
   const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
-  return `<p class="message ${ok ? 'ok' : ''}">${esc(state.message)}</p>`;
+  return `<p class="message ${ok ? 'ok' : ''}">${esc(trMessage(state.message))}</p>`;
 }
 
 /** Hinweis, wenn eine Beladung/Entladung schon länger ohne Eingabe offen und noch nicht gespeichert ist */
@@ -1372,8 +1374,8 @@ function openDraftHtml() {
   if (!a) return '';
   const hint = openDraftHint({ session: a.session, unloadReadings: a.unload?.readings ?? [], startedAt: a.startedAt, now: now() });
   if (!hint) return '';
-  const fmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
-  return `<p class="message">Fütterung von ${esc(fmt.format(new Date(hint.feedingAt)))} Uhr noch nicht gespeichert.</p>`;
+  const fmt = new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+  return `<p class="message">${tr('Fütterung von {time} Uhr noch nicht gespeichert.', { time: esc(fmt.format(new Date(hint.feedingAt))) })}</p>`;
 }
 
 /** Daten der Restmengen-Prüfung @param {any} v */
@@ -1563,7 +1565,7 @@ function renderView() {
     const rests = wagonContents(state.events);
     const restLoad = !!ration && rests.some((w) => ration.items.some((i) => i.kind === 'feed' && i.feedId === restFeedId(w.groupId ?? '')));
     return rests.length ? renderWagonStartQuestion(rests, { restLoad, rationName: ration?.name ?? '', storages: temporaryStorages().length })
-      : '<section class="card"><h2>Der Wagen ist leer</h2><button class="primary big" data-action="start">Beladung starten</button></section>';
+      : `<section class="card"><h2>${tr('Der Wagen ist leer.')}</h2><button class="primary big" data-action="start">${tr('Beladung starten')}</button></section>`;
   }
   if (v?.kind === 'wagon') {
     return renderWagonForm(v.draft, { rest: restLots(state.events).find((w) => w.sourceFeedingId === v.draft.sourceFeedingId && w.storageId === v.draft.fromStorageId), groups: activeEntities(state.master.feedGroup),
@@ -1790,8 +1792,8 @@ function weatherReportHtml(rp) {
 function homeHints() {
   const status = backupInfo();
   const reminder = status.remind
-    ? `<div class="message reminder"><span>${status.days === null ? 'Es gibt noch keine Datensicherung.' : `Die letzte Sicherung ist ${status.days} Tage alt.`}</span>
-        <button class="secondary" data-action="backup-save">Jetzt sichern</button></div>`
+    ? `<div class="message reminder"><span>${status.days === null ? tr('Es gibt noch keine Datensicherung.') : tr('Die letzte Sicherung ist {count} Tage alt.', { count: status.days })}</span>
+        <button class="secondary" data-action="backup-save">${tr('Jetzt sichern')}</button></div>`
     : '';
   const conflicts = masterDataConflicts(state.events).length;
   const conflictBar = conflicts
@@ -1799,8 +1801,8 @@ function homeHints() {
     : '';
   const dmDue = dmReminders({ events: state.events, master: state.master, today: todayLocal(), thresholds: limits() });
   const dmBar = dmDue.length
-    ? `<div class="message reminder"><span>TS messen: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.reason === 'mix' && d.mix ? `Mischung gemessen ${formatPercent(d.mix.measured)} statt ${formatPercent(d.mix.computed)}` : d.days === null ? 'noch nie' : `vor ${d.days} Tagen`})`).join(', ')}</span>
-        <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">Messen</button></div>`
+    ? `<div class="message reminder"><span>${tr('TS messen')}: ${dmDue.map((d) => `${esc(state.master.feed[d.feedId]?.name ?? '')} (${d.reason === 'mix' && d.mix ? tr('Mischung gemessen {percent} statt {computed}', { percent: formatPercent(d.mix.measured), computed: formatPercent(d.mix.computed) }) : d.days === null ? tr('noch nie') : tr('vor {count} Tagen', { count: d.days })})`).join(', ')}</span>
+        <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">${tr('Messen')}</button></div>`
     : '';
   const folderBar = folder.handle && folder.permission && folder.permission !== 'granted'
     ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
@@ -1815,14 +1817,14 @@ function homeHints() {
 function fabActions() {
   const hasStorage = activeEntities(state.master.storage).length > 0;
   const stockActions = hasStorage
-    ? [{ icon: '📦', label: 'Charge einlagern', action: 'new-batch' }, { icon: '🗑', label: 'Verwurf erfassen', action: 'new-discard' }]
+    ? [{ icon: '📦', label: tr('Charge einlagern'), action: 'new-batch' }, { icon: '🗑', label: tr('Verwurf erfassen'), action: 'new-discard' }]
     : [];
-  const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: 'Fütterung nachtragen', action: 'new-manual' }] : [];
-  const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: 'Futter vorlegen', action: 'new-bales' }] : [];
-  const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: 'Verbrauch Zufütterung', action: 'new-supplement-reading' }] : [];
-  const backup = { icon: '💾', label: 'Sicherung speichern', action: 'backup-save' };
-  if (state.tab === 'stock') return [backup, { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
-  const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: 'TS messen', action: 'new-dm' }] : [];
+  const manual = activeEntities(state.master.feedGroup).length ? [{ icon: '✍️', label: tr('Fütterung nachtragen'), action: 'new-manual' }] : [];
+  const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: tr('Futter vorlegen'), action: 'new-bales' }] : [];
+  const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: tr('Verbrauch Zufütterung'), action: 'new-supplement-reading' }] : [];
+  const backup = { icon: '💾', label: tr('Sicherung speichern'), action: 'backup-save' };
+  if (state.tab === 'stock') return [backup, { icon: '🏚', label: tr('Lagerort anlegen'), action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
+  const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: tr('TS messen'), action: 'new-dm' }] : [];
   if (state.tab === 'feed') return [backup, ...stockActions, ...manual, ...dm, ...bales];
   if (state.tab === 'history') return [{ icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }, backup, ...manual];
   if (state.tab === 'master') {
@@ -1871,11 +1873,11 @@ function addHelpToggles() {
     const attrs = `data-action="toggle-help" data-help="${i}" aria-expanded="${open}" aria-controls="help-${i}"`;
     const anchor = helpAnchor(t);
     if (anchor) {
-      anchor.insertAdjacentHTML('beforeend', `<button type="button" class="help-toggle${open ? ' on' : ''}" ${attrs} aria-label="Erklärung">?</button>`);
+      anchor.insertAdjacentHTML('beforeend', `<button type="button" class="help-toggle${open ? ' on' : ''}" ${attrs} aria-label="${tr('Erklärung')}">?</button>`);
       // Text gleich unter die Beschriftung bzw. Überschrift, nicht erst unter das Eingabefeld
       if (!anchor.matches('label.check')) anchor.after(t);
     }
-    else t.insertAdjacentHTML('beforebegin', `<div class="help-row"><button type="button" class="help-toggle labeled${open ? ' on' : ''}" ${attrs}>? Erklärung</button></div>`);
+    else t.insertAdjacentHTML('beforebegin', `<div class="help-row"><button type="button" class="help-toggle labeled${open ? ' on' : ''}" ${attrs}>? ${tr('Erklärung')}</button></div>`);
   });
 }
 

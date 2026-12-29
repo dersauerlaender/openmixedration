@@ -1,15 +1,17 @@
 // Haltedauer von Ballen-Vorlagen als Text (Schätzung aus dem Kern). Nur Darstellung.
 
+import { dateLocale, tr } from './i18n.js';
+
 const fmt = (/** @type {Intl.DateTimeFormatOptions} */ o) => new Intl.DateTimeFormat('de-DE', { ...o, timeZone: 'Europe/Berlin' });
 const clockFmt = fmt({ hour: '2-digit', minute: '2-digit' });
 const dayFmt = fmt({ weekday: 'short', day: '2-digit', month: '2-digit' });
-const shortFmt = fmt({ weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const shortTime = (/** @type {string} */ iso) => new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
 /** @param {string} iso */ export const holdClock = (iso) => clockFmt.format(new Date(iso));
 /** @param {string} iso */ export const holdDay = (iso) => dayFmt.format(new Date(iso));
 
 /** @param {number} h */
-export const hoursWord = (h) => (h < 1 ? 'unter 1 Stunde' : `${Math.round(h)} ${Math.round(h) === 1 ? 'Stunde' : 'Stunden'}`);
+export const hoursWord = (h) => (h < 1 ? tr('unter 1 Stunde') : Math.round(h) === 1 ? tr('1 Stunde') : tr('{count} Stunden', { count: Math.round(h) }));
 
 /** Für die laufende Vorlage: „Wahrscheinlich leer in 37 Stunden um 19:55 Uhr (Mi., 02.12.)“ @param {{emptyAt:string, remainingHours:number, overdue:boolean}} e */
 export const holdSentence = (e) => (e.overdue
@@ -18,8 +20,8 @@ export const holdSentence = (e) => (e.overdue
 
 /** Kurz für die Startseite @param {{emptyAt:string, remainingHours:number, overdue:boolean}} e */
 export const holdShort = (e) => (e.overdue
-  ? `wahrscheinlich seit ${shortFmt.format(new Date(e.emptyAt))} leer`
-  : `wahrscheinlich leer ${shortFmt.format(new Date(e.emptyAt))}`);
+  ? tr('wahrscheinlich seit {time} leer', { time: shortTime(e.emptyAt) })
+  : tr('wahrscheinlich leer {time}', { time: shortTime(e.emptyAt) }));
 
 /** Für die geplante Vorlage: „Reicht wahrscheinlich 52 Stunden, bis Mi., 02.12. um 19:55 Uhr“ @param {{emptyAt:string, hours:number}} e */
 export const holdPlanSentence = (e) => `Reicht wahrscheinlich ${hoursWord(e.hours)}, bis ${holdDay(e.emptyAt)} um ${holdClock(e.emptyAt)} Uhr`;
@@ -32,7 +34,7 @@ export const holdBasisText = (e, formatKg) => `${e.basisCount === 1 ? 'dem Verbr
  * @param {{groups?:{groupId:string, emptyAt:string}[]}} e @param {(id:string) => string} nameOf
  */
 export const holdGroupsText = (e, nameOf) => ((e.groups?.length ?? 0) > 1 && Math.abs(Date.parse(e.groups?.[0].emptyAt ?? '') - Date.parse(e.groups?.[(e.groups?.length ?? 1) - 1].emptyAt ?? '')) >= 3600_000
-  ? `Je Trog: ${(e.groups ?? []).map((g) => `${nameOf(g.groupId)} ${shortFmt.format(new Date(g.emptyAt))}`).join(', ')}`
+  ? `Je Trog: ${(e.groups ?? []).map((g) => `${nameOf(g.groupId)} ${shortTime(g.emptyAt)}`).join(', ')}`
   : '');
 
 /**
@@ -40,8 +42,8 @@ export const holdGroupsText = (e, nameOf) => ((e.groups?.length ?? 0) > 1 && Mat
  * „vorgelegt vor 5 h“. @param {import('../core/overview.js').TroughLevel} l @param {number} nowMs @param {(x:number)=>string} formatKg
  */
 export const troughLevelText = (l, nowMs, formatKg) => {
-  if (l.remainingDmKg === null || !l.emptyAt) return `vorgelegt vor ${hoursWord(Math.max(0, (nowMs - Date.parse(l.fedAt)) / 3600_000))}, Verbrauch noch unbekannt`;
-  if (l.empty) return `seit ca. ${shortFmt.format(new Date(l.emptyAt))} leer`;
-  const amount = l.remainingFmKg !== null ? `${formatKg(l.remainingFmKg)} FM` : `${formatKg(l.remainingDmKg)} TM`;
-  return `ca. ${amount} · leer ca. ${shortFmt.format(new Date(l.emptyAt))}`;
+  if (l.remainingDmKg === null || !l.emptyAt) return tr('vorgelegt vor {time}, Verbrauch noch unbekannt', { time: hoursWord(Math.max(0, (nowMs - Date.parse(l.fedAt)) / 3600_000)) });
+  if (l.empty) return tr('seit ca. {time} leer', { time: shortTime(l.emptyAt) });
+  const amount = l.remainingFmKg !== null ? tr('{kg} FM', { kg: formatKg(l.remainingFmKg) }) : tr('{kg} TM', { kg: formatKg(l.remainingDmKg) });
+  return tr('ca. {amount} · leer ca. {time}', { amount, time: shortTime(l.emptyAt) });
 };

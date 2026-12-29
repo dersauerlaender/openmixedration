@@ -5,17 +5,18 @@ import { renderPastureNote } from './pasture-view.js';
 import { renderTransition } from './transition-view.js';
 import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro, formatStock } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
+import { dateLocale, tr } from './i18n.js';
 import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
-const hoursText = (p) => (p.hours === null ? 'Dauer offen'
+const hoursText = (p) => (p.hours === null ? tr('Dauer offen')
   // Trog früher leer: Fressstunden statt der geplanten Dauer
-  : typeof p.plannedHours === 'number' && p.plannedHours - p.hours > 0.5 ? `${Math.round(p.hours)} h gefressen (von ${Math.round(p.plannedHours)} h)` : `${Math.round(p.hours)} h`);
+  : typeof p.plannedHours === 'number' && p.plannedHours - p.hours > 0.5 ? tr('{hours} h gefressen (von {planned} h)', { hours: Math.round(p.hours), planned: Math.round(p.plannedHours) }) : `${Math.round(p.hours)} h`);
 
 /** Tierzahl der Hauptgruppe, auf die sich die TM je Tier bezieht; mitgefütterte Tiere extra @param {any} p */
 const animalsText = (p) => {
   const co = (p.groups ?? []).filter((g) => g.groupId !== p.groupId && !g.reserve).reduce((s, g) => s + (g.animalCount ?? 0), 0);
-  return `${p.animalCount} Tiere${co > 0 ? ` + ${co} mitgefüttert` : ''}`;
+  return `${tr('{count} Tiere', { count: p.animalCount })}${co > 0 ? ` + ${tr('{count} mitgefüttert', { count: co })}` : ''}`;
 };
 
 const dmPerAnimal = (p) => {
@@ -28,17 +29,17 @@ const dmPerAnimal = (p) => {
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 const dateTime = (iso) =>
-  new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
-const shortTime = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+  new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const shortTime = (iso) => new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 const pct = (x) => (x === null || x === undefined ? '–' : formatPercent(x, true));
 const signedKg = (kg) => `${kg > 0.005 ? '+' : ''}${formatKg(kg)}`;
 
 /**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>} history
  */
-export function renderHistory(history, { limit = 500, title = 'Letzte Fütterungen', compact = false, link = false } = {}) {
+export function renderHistory(history, { limit = 500, title = tr('Letzte Fütterungen'), compact = false, link = false } = {}) {
   if (!history.length) {
-    return `<section class="card"><h2>${title}</h2><p class="muted">Noch keine Fütterung gespeichert.</p></section>`;
+    return `<section class="card"><h2>${title}</h2><p class="muted">${tr('Noch keine Fütterung gespeichert.')}</p></section>`;
   }
   const rows = history.slice(0, limit).map(({ event, voided, payload: p, occurredAt, corrections }) => {
     // Ballen: Angaben je Gruppe (troughs); sonst die der Hauptgruppe
@@ -46,14 +47,14 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     const restWhere = (/** @type {any} */ t) => (t.action === 'leave' ? 'im Trog' : t.action === 'store' ? 'entnommen' : t.action === 'transfer' ? 'weitergegeben' : 'verworfen');
     const trough = rests.length ? `Reste ${formatKg(rests.reduce((/** @type {number} */ s, /** @type {any} */ t) => s + t.fmKg, 0))}${rests.length === 1 ? ` ${restWhere(rests[0])}` : ''}` : '';
     const empty = (p.troughs ?? (p.trough ? [p.trough] : [])).some((/** @type {any} */ t) => t.emptyAt) ? 'Trog war leer' : '';
-    const marks = [trough, empty, event.payload.manual ? 'nachgetragen' : '', corrections.length ? 'korrigiert' : '', voided ? 'storniert' : ''].filter(Boolean);
+    // Startseite: nur die Marken, die den Eintrag selbst betreffen; Reste und Trog stehen im Detail
+    const compactMarks = [event.payload.manual ? tr('nachgetragen') : '', corrections.length ? tr('korrigiert') : '', voided ? tr('storniert') : ''].filter(Boolean);
+    const marks = [trough, empty, ...compactMarks].filter(Boolean);
     if (compact) {
-      // Startseite: nur die Marken, die den Eintrag selbst betreffen; Reste und Trog stehen im Detail
-      const compactMarks = marks.filter((m) => m === 'nachgetragen' || m === 'korrigiert' || m === 'storniert');
       return `<button class="history-row ${voided ? 'voided' : ''}" data-action="open-feeding" data-id="${esc(event.id)}">
       <span class="h-main">${esc(p.rationName)}</span>
       <span class="h-num">${formatStock(p.totals.actualFmKg)}</span>
-      <span class="h-sub">${esc(shortTime(occurredAt))} · TM ${devBadge(p.totals.deviationDm)} · ${animalsText(p)} · ${hoursText(p)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
+      <span class="h-sub">${esc(shortTime(occurredAt))} · ${tr('TM')} ${devBadge(p.totals.deviationDm)} · ${animalsText(p)} · ${hoursText(p)}${compactMarks.length ? ` · ${compactMarks.join(' · ')}` : ''}</span>
     </button>`;
     }
     // Feste Zeilenform: Ration | Menge, darunter Zeitpunkt und Tiere, dann Kennzahlen und Abweichung
@@ -65,7 +66,7 @@ export function renderHistory(history, { limit = 500, title = 'Letzte Fütterung
     </button>`;
   });
   const more = history.length > limit ? `<button class="link" data-action="tab" data-tab="history">Alle ${history.length} Fütterungen anzeigen</button>` : '';
-  const head = link ? `<div class="mini-head"><h2>${title}</h2><button class="link small" data-action="open-history" data-mode="list">Verlauf ›</button></div>` : `<h2>${title}</h2>`;
+  const head = link ? `<div class="mini-head"><h2>${title}</h2><button class="link small" data-action="open-history" data-mode="list">${tr('Verlauf ›')}</button></div>` : `<h2>${title}</h2>`;
   return `<section class="card">${head}<div class="history${compact ? ' compact' : ''}">${rows.join('')}</div>${link ? '' : more}</section>`;
 }
 

@@ -17,14 +17,14 @@ import { keepScreenOn } from './wakelock.js';
 import { esc } from './home.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { hoursMinutes, renderClockNote } from './clock-view.js';
-import { LARGE_CHANGE_HINT, renderAllowancePage } from './trough-view.js';
+import { largeChangeHint, renderAllowancePage } from './trough-view.js';
 import { renderSetupStart } from './farm-setup-view.js';
 import { renderCoGroups, renderReserves } from './unload-view.js';
 import { formatKg, formatPercent, formatTarget } from './format.js';
 import { renderTransition } from './transition-view.js';
 import { renderPastureNote } from './pasture-view.js';
 import { actionBar } from './form.js';
-import { tr } from './i18n.js';
+import { dateLocale, tr } from './i18n.js';
 
 /** @typedef {import('./runtime.js').Active} Active */
 /** @typedef {import('./runtime.js').Setup} Setup */
@@ -32,7 +32,7 @@ import { tr } from './i18n.js';
 const QUICK_HOURS = [24, 36, 48];
 
 const clockText = (date) =>
-  new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(date);
+  new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(date);
 
 /** Arbeitsstand (ration, feeds) festlegen; vor jedem Zeichnen und jeder Aktion */
 export function syncContext() {
@@ -183,7 +183,7 @@ export async function discardAllAndStart() {
     for (const w of wagonContents(state.events)) await recordEvent(EVENT_TYPES.wagonDiscarded, { sourceFeedingId: w.sourceFeedingId, fmKg: w.fmKg, reason: 'Rest im Wagen' });
     update(() => { startNewLoading([]); closeViews(); });
   } catch (err) {
-    update(() => { state.message = `Verwerfen fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Verwerfen fehlgeschlagen: {error}', { error: String(err) }); });
   }
 }
 
@@ -192,9 +192,9 @@ function unloadOrderHtml(sg) {
   const ordered = inUnloadOrder(sg).filter((g) => !g.reserve);
   const open = /** @type {any} */ (state).unloadOrderOpen;
   const summary = ordered.map((g) => esc(g.groupName)).join(' → ');
-  if (!open) return `<button class="link unload-order" data-action="toggle-unload-order">Entladen: ${summary} <span aria-hidden="true">▾</span></button>`;
-  return `<div class="field unload-order"><button class="link" data-action="toggle-unload-order">Entladereihenfolge <span aria-hidden="true">▴</span></button>
-    <ol class="order-list">${unloadOrderRows(ordered)}</ol><p class="muted small">Gilt als Standard für ${esc(sg[0].groupName)}. Beim Entladen kann man jederzeit eine andere Gruppe antippen.</p></div>`;
+  if (!open) return `<button class="link unload-order" data-action="toggle-unload-order">${tr('Entladen: {list}', { list: summary })} <span aria-hidden="true">▾</span></button>`;
+  return `<div class="field unload-order"><button class="link" data-action="toggle-unload-order">${tr('Entladereihenfolge')} <span aria-hidden="true">▴</span></button>
+    <ol class="order-list">${unloadOrderRows(ordered)}</ol><p class="muted small">${tr('Gilt als Standard für {name}. Beim Entladen kann man jederzeit eine andere Gruppe antippen.', { name: esc(sg[0].groupName) })}</p></div>`;
 }
 
 /** Zeilen der Entladereihenfolge mit Pfeilen @param {{groupId:string, groupName:string}[]} ordered */
@@ -215,7 +215,7 @@ export function moveUnloadGroup(groupId, dir) {
   const keep = (main.unloadOrder ?? []).filter((/** @type {string} */ g) => !order.includes(g));
   saveMasterData('feedGroup', main, { ...main, unloadOrder: [...order, ...keep] })
     .then(reloadEvents).then(() => render())
-    .catch((err) => update(() => { state.message = `Reihenfolge konnte nicht gespeichert werden: ${err}`; }));
+    .catch((err) => update(() => { state.message = tr('Reihenfolge konnte nicht gespeichert werden: {error}', { error: String(err) }); }));
 }
 
 /** Gruppen für die Auswahl auf dem Startbildschirm: ohne Gruppen, die nur mitgefüttert werden */
@@ -250,7 +250,7 @@ function largeChangeHintHtml() {
   const mainLarge = !!ration?.adjustAllowance && largeManualChange(state.setup.refusalOffset, rc);
   const coLarge = setupGroups().slice(1).filter((g) => !(/** @type {any} */ (g).reserve))
     .some((g) => coGroupAllowanceFor(ration, g.groupId).adjusted && largeManualChange(manualOffset(g.groupId, false), rc));
-  return mainLarge || coLarge ? LARGE_CHANGE_HINT : '';
+  return mainLarge || coLarge ? largeChangeHint() : '';
 }
 
 /** Seite „Zuschlag“ nach den Futterresten: je Gruppe der Zuschlag, wie ihn die Beladung gleich übernimmt */
@@ -306,7 +306,7 @@ function updateAnimalCounts(groups) {
   (async () => {
     for (const g of changes) { const before = state.master.feedGroup[g.groupId]; await saveMasterData('feedGroup', before, { ...before, animalCount: g.animalCount }); }
     await reloadEvents();
-  })().catch((err) => update(() => { state.message = `Tierzahl konnte nicht in den Stammdaten gespeichert werden: ${err}`; }));
+  })().catch((err) => update(() => { state.message = tr('Tierzahl konnte nicht in den Stammdaten gespeichert werden: {error}', { error: String(err) }); }));
 }
 
 /** Entladereihenfolge der Hauptgruppe (Stammdaten) auf diese Gruppen anwenden @param {{groupId:string}[]} groups */
@@ -324,8 +324,8 @@ export function renderSetup() {
     : `<p class="muted">${esc(groups[0].name)}</p>`;
   if (!ration) {
     return `<section class="card">${groupPicker}
-      <p class="message">Für diese Gruppe gibt es heute keine gültige Ration.</p>
-      <button class="primary big" data-action="new-ration" data-group="${esc(s.groupId ?? '')}">Ration anlegen</button></section>`;
+      <p class="message">${tr('Für diese Gruppe gibt es heute keine gültige Ration.')}</p>
+      <button class="primary big" data-action="new-ration" data-group="${esc(s.groupId ?? '')}">${tr('Ration anlegen')}</button></section>`;
   }
   const sg = setupGroups();
   const planned = plannedSetup();
@@ -339,7 +339,7 @@ export function renderSetup() {
   // Ist der letzten Fütterung je Position (gleiche Position oder gleiches Futtermittel)
   const lastActual = (it) => {
     const x = last?.items?.find((i) => i.itemId === it.itemId) ?? (it.feedId ? last?.items?.find((i) => i.feedId === it.feedId) : undefined);
-    return x ? `<br><span class="hint">zuletzt ${formatTarget(x.actualFmKg, scaleStep())}</span>` : '';
+    return x ? `<br><span class="hint">${tr('zuletzt {value}', { value: formatTarget(x.actualFmKg, scaleStep()) })}</span>` : '';
   };
   // TM je Tier der Hauptgruppe (bei Mitfüttern: Anteil der Hauptgruppe am Soll)
   const mainShare = perGroup ? perGroup.groups[0].targetFmKg / perGroup.total.totalFmKg : 1;
@@ -351,44 +351,44 @@ export function renderSetup() {
   return `
     <section class="card">
       ${groupPicker}
-      <div class="mini-head"><p class="muted">Ration: ${esc(ration.name)}</p>${state.master.ration[ration.id] ? `<button class="link small" data-action="edit-ration" data-id="${esc(ration.id)}">Ration&nbsp;ändern&nbsp;›</button>` : ''}</div>
+      <div class="mini-head"><p class="muted">${tr('Ration: {name}', { name: esc(ration.name) })}</p>${state.master.ration[ration.id] ? `<button class="link small" data-action="edit-ration" data-id="${esc(ration.id)}">${tr('Ration ändern').replaceAll(' ', '&nbsp;')}&nbsp;›</button>` : ''}</div>
       ${renderTransition(/** @type {any} */ (ration).transition, true)}
       ${/** @type {any} */ (ration).pasture?.length ? renderPastureNote(/** @type {any} */ (ration).pastureApplied, ration.id) : ''}
-      ${stepper('Tierzahl', String(s.animalCount), 'animals', last ? `zuletzt ${last.animalCount}` : '')}
+      ${stepper(tr('Tierzahl'), String(s.animalCount), 'animals', last ? tr('zuletzt {value}', { value: last.animalCount }) : '')}
       ${ration.adjustAllowance
-    ? stepper('Restfutter-Ziel', formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0)), 'refusal', `Zuschlag ${formatPercent(s.refusalAllowance)}, nach Resten angepasst`)
-    : stepper('Restfutter', formatPercent(s.refusalAllowance), 'refusal', last ? `zuletzt ${formatPercent(last.refusalAllowance)}` : '')}
+    ? stepper(tr('Restfutter-Ziel'), formatPercent(ration.refusalAllowance + (s.refusalOffset ?? 0)), 'refusal', tr('Zuschlag {percent}, nach Resten angepasst', { percent: formatPercent(s.refusalAllowance) }))
+    : stepper(tr('Restfutter'), formatPercent(s.refusalAllowance), 'refusal', last ? tr('zuletzt {value}', { value: formatPercent(last.refusalAllowance) }) : '')}
       ${allowanceSuggestionHtml()}
       ${coHtml}
       ${largeChangeHintHtml()}
       ${sg.filter((g) => !(/** @type {any} */ (g).reserve)).length > 1 ? unloadOrderHtml(sg) : ''}
       <div class="field">
-        <span class="label">Fütterung für</span>
+        <span class="label">${tr('Fütterung für')}</span>
         <div class="segmented hours">
           ${QUICK_HOURS.map((h) => `<button data-action="hours" data-value="${h}" class="${s.hours === h ? 'on' : ''}">${h} h</button>`).join('')}
           <label class="hours-free ${QUICK_HOURS.includes(s.hours) ? '' : 'on'}">
-            <input data-input="hours" type="text" inputmode="decimal" value="${QUICK_HOURS.includes(s.hours) ? '' : esc(String(s.hours).replace('.', ','))}" placeholder="frei" aria-label="Stunden frei eingeben"> h
+            <input data-input="hours" type="text" inputmode="decimal" value="${QUICK_HOURS.includes(s.hours) ? '' : esc(String(s.hours).replace('.', ','))}" placeholder="${tr('frei')}" aria-label="${tr('Stunden frei eingeben')}"> h
           </label>
         </div>
-        <p class="muted">Nächste Fütterung: <strong>${esc(clockText(next))} Uhr</strong>${last ? ` <span class="hint">· zuletzt ${esc(hoursMinutes(last.hours))}</span>` : ''}</p>
+        <p class="muted">${tr('Nächste Fütterung: {time}', { time: `<strong>${tr('{time} Uhr', { time: esc(clockText(next)) })}</strong>` })}${last ? ` <span class="hint">· ${tr('zuletzt {value}', { value: esc(hoursMinutes(last.hours)) })}</span>` : ''}</p>
         ${renderClockNote(clockHours(), s.hours)}
       </div>
       <div class="field">
-        <span class="label">Waage</span>
+        <span class="label">${tr('Waage')}</span>
         <div class="segmented">
-          <button data-action="mode" data-value="cumulative" class="${s.scaleMode === 'cumulative' ? 'on' : ''}">Zeigt Gesamtgewicht</button>
-          <button data-action="mode" data-value="perStep" class="${s.scaleMode === 'perStep' ? 'on' : ''}">Startet je Futtermittel bei 0</button>
+          <button data-action="mode" data-value="cumulative" class="${s.scaleMode === 'cumulative' ? 'on' : ''}">${tr('Zeigt Gesamtgewicht')}</button>
+          <button data-action="mode" data-value="perStep" class="${s.scaleMode === 'perStep' ? 'on' : ''}">${tr('Startet je Futtermittel bei 0')}</button>
         </div>
       </div>
       <table class="targets">
-        <thead><tr><th>Zielgewichte</th><th class="num">FM</th><th class="num">TM/Tier</th></tr></thead>
+        <thead><tr><th>${tr('Zielgewichte')}</th><th class="num">FM</th><th class="num">${tr('TM/Tier')}</th></tr></thead>
         <tbody>${rows}
-          <tr class="total"><td>Gesamt</td><td class="num">${formatTarget(t.totalFmKg, scaleStep())}${last?.totals ? `<br><span class="hint">zuletzt ${formatTarget(last.totals.actualFmKg, scaleStep())}</span>` : ''}</td>
-            <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">zuletzt ${formatKg(lastDm)}</span>` : ''}</td></tr>
+          <tr class="total"><td>${tr('Gesamt')}</td><td class="num">${formatTarget(t.totalFmKg, scaleStep())}${last?.totals ? `<br><span class="hint">${tr('zuletzt {value}', { value: formatTarget(last.totals.actualFmKg, scaleStep()) })}</span>` : ''}</td>
+            <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">${tr('zuletzt {value}', { value: formatKg(lastDm) })}</span>` : ''}</td></tr>
         </tbody>
       </table>
-      <p class="muted small">TM je Tier und Tag${perGroup ? ` für ${esc(sg[0].groupName)}` : ''}, wie vorgelegt (mit Restfutter-Zuschlag).${perGroup ? ` FM gesamt für alle Gruppen: ${perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, scaleStep())}`).join(', ')}.` : ''}</p>
-      ${actionBar({ ok: 'Beladung starten', okAction: 'start', fixed: true })}
+      <p class="muted small">${perGroup ? tr('TM je Tier und Tag für {name}, wie vorgelegt (mit Restfutter-Zuschlag).', { name: esc(sg[0].groupName) }) : tr('TM je Tier und Tag, wie vorgelegt (mit Restfutter-Zuschlag).')}${perGroup ? ` ${tr('FM gesamt für alle Gruppen: {list}.', { list: perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, scaleStep())}`).join(', ') })}` : ''}</p>
+      ${actionBar({ ok: tr('Beladung starten'), okAction: 'start', fixed: true })}
     </section>
     `;
 }
@@ -398,9 +398,9 @@ function stepper(label, value, key, hint = '') {
   return `
     <div class="field stepper">
       <span class="label">${label}${hint ? `<br><span class="hint">${esc(hint)}</span>` : ''}</span>
-      <button data-action="${key}-dec" aria-label="${label} verringern">−</button>
+      <button data-action="${key}-dec" aria-label="${tr('{name} verringern', { name: label })}">−</button>
       <output>${esc(value)}</output>
-      <button data-action="${key}-inc" aria-label="${label} erhöhen">+</button>
+      <button data-action="${key}-inc" aria-label="${tr('{name} erhöhen', { name: label })}">+</button>
     </div>`;
 }
 
@@ -411,7 +411,8 @@ function allowanceSuggestionHtml() {
   const rc = limits().refusalControl;
   const sug = allowanceSuggestion(state.events, { groupId: s.groupId, target: ration.refusalAllowance, settings: rc });
   if (!sug) return '';
-  return `<div class="message small"><span>Der Zuschlag lag ${rc.suggestAfter} Fütterungen in Folge mehr als ${formatPercent(rc.suggestAbove)} ${sug.deviation < 0 ? 'unter' : 'über'} dem Ziel ${formatPercent(ration.refusalAllowance)}.
-    Zuschlag der Ration auf ${formatPercent(sug.allowance)} ändern?</span>
-    <button class="secondary" data-action="ration-apply-allowance" data-id="${esc(ration.id)}" data-value="${sug.allowance}">Ration anpassen</button></div>`;
+  const v = { count: rc.suggestAfter, percent: formatPercent(rc.suggestAbove), target: formatPercent(ration.refusalAllowance) };
+  return `<div class="message small"><span>${sug.deviation < 0 ? tr('Der Zuschlag lag {count} Fütterungen in Folge mehr als {percent} unter dem Ziel {target}.', v) : tr('Der Zuschlag lag {count} Fütterungen in Folge mehr als {percent} über dem Ziel {target}.', v)}
+    ${tr('Zuschlag der Ration auf {percent} ändern?', { percent: formatPercent(sug.allowance) })}</span>
+    <button class="secondary" data-action="ration-apply-allowance" data-id="${esc(ration.id)}" data-value="${sug.allowance}">${tr('Ration anpassen')}</button></div>`;
 }

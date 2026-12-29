@@ -53,9 +53,9 @@ export function renderFeedMenu(o) {
 export function renderEstimateCard(rows) {
   if (!rows.length) return '';
   return `<section class="card estimate-card">
-    <h2>TS geschätzt</h2>
+    <h2>${tr('TS geschätzt')}</h2>
     ${rows.map((r) => `<div class="estimate-row">
       <button class="estimate-feed" data-action="new-dm" data-feed="${esc(r.feedId)}">${esc(r.name)}<br><span class="muted small">${formatPercent(r.estimate.current)} ${esc(estimateDetail(r.estimate))}</span></button>
-      <button class="secondary" data-action="dm-reset" data-feed="${esc(r.feedId)}" aria-label="${esc(r.name)} zurück auf ${formatPercent(r.estimate.base)}">↶ ${formatPercent(r.estimate.base)}</button></div>`).join('')}
+      <button class="secondary" data-action="dm-reset" data-feed="${esc(r.feedId)}" aria-label="${tr('{name} zurück auf {percent}', { name: esc(r.name), percent: formatPercent(r.estimate.base) })}">↶ ${formatPercent(r.estimate.base)}</button></div>`).join('')}
   </section>`;
 }

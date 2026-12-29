@@ -15,7 +15,7 @@ import { inUnloadOrder, itemLabel, targetsFor, unloadOrderRows } from './feeding
 import { devBadge, fmDevBadge, formatDate, formatKg, formatPercent, formatReading, formatStock, formatTarget } from './format.js';
 import { feedMenuButton, renderFeedMenu } from './feed-menu-view.js';
 import { actionBar } from './form.js';
-import { tr } from './i18n.js';
+import { tr, trMessage } from './i18n.js';
 import { renderTransition } from './transition-view.js';
 import { renderPastureNote } from './pasture-view.js';
 
@@ -48,7 +48,7 @@ function renderUnloadPhase() {
   const chips = ev.groups.map((g, i) => `<button class="chip ${!summary && g.groupId === shownId ? 'current' : ''} ${g.done ? 'done' : ''}" data-action="view-unload" data-group="${esc(g.groupId)}" aria-label="${esc(names[g.groupId] ?? '')}">${g.done ? '✓' : i + 1}</button>`).join('');
   const nav = `<nav class="chips"><button class="chip" data-action="back-to-load" aria-label="${tr('Zurück zur Beladung')}">←</button>${chips}
     <button class="chip ${summary ? 'current' : ''}" data-action="view-unload" data-group="Σ" aria-label="${tr('Übersicht Entladen')}">Σ</button></nav>`;
-  const msg = state.message ? `<p class="message">${esc(tr(state.message))}</p>` : '';
+  const msg = state.message ? `<p class="message">${esc(trMessage(state.message))}</p>` : '';
   if (summary) {
     document.body.classList.remove('with-dock');
     const sum = summarizeLoading(evaluate(a).e, loadTargets(a));
@@ -145,7 +145,7 @@ export function renderLoading() {
 
   return `
     <nav class="chips">${chips}${summaryChip}</nav>
-    ${state.message ? `<p class="message">${esc(tr(state.message))}</p>` : ''}
+    ${state.message ? `<p class="message">${esc(trMessage(state.message))}</p>` : ''}
     ${body}
     ${dock}`;
 }

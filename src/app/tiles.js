@@ -2,6 +2,7 @@
 // Ansicht „Kacheln anordnen“; gespeichert wird in main.js.
 
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 
 /**
  * intakeGroupId: feste Gruppe der Kachel „Futteraufnahme“, ohne Angabe die zuletzt gefütterte
@@ -102,7 +103,7 @@ export function intakeGroup(active, startable, lastFedAt, chosenId) {
 /** Knopf am Ende der Seite; nennt ausgeblendete Kacheln, damit nichts unbemerkt fehlt @param {'feed'|'stock'} area @param {TileInfo[]} tiles @param {TileLayout} [layout] */
 export function arrangeButton(area, tiles, layout) {
   const n = hiddenTiles(tiles, layout).size;
-  return `<button class="link arrange-link" data-action="open-arrange" data-value="${area}">Kacheln anordnen${n ? ` (${n} ausgeblendet)` : ''}</button>`;
+  return `<button class="link arrange-link" data-action="open-arrange" data-value="${area}">${tr('Kacheln anordnen')}${n ? ` (${tr('{count} ausgeblendet', { count: n })})` : ''}</button>`;
 }
 
 /**

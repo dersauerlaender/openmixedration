@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.184.0', date: '2026-12-29', items: [
+    'Sprache: Auf Englisch gibt es jetzt den ganzen Weg mit dem Mischwagen: Startseite, „Neue Beladung“, Futterreste, Zuschlag und Rest im Wagen. Auswertung, Lager, Stammdaten und Einstellungen bleiben vorerst deutsch.',
+  ] },
   { version: '0.183.0', date: '2026-12-29', items: [
     'Sprache: Beladen und Entladen gibt es jetzt auch auf Englisch, einstellbar je Gerät unter Einstellungen → App und Anzeige. Alles andere ist vorerst weiter deutsch. Weitere Sprachen können folgen.',
   ] },

@@ -3,12 +3,13 @@
 import { clockChangePlan, GENTLE_DAYS_MAX, GENTLE_DAYS_MIN } from '../core/index.js';
 import { actionBar } from './form.js';
 import { esc } from './home.js';
+import { dateLocale, tr } from './i18n.js';
 
 /** @typedef {import('../core/clockchange.js').ClockChangeSettings} ClockChangeSettings */
 /** @typedef {import('../core/clockchange.js').ClockChange} ClockChange */
 
 const EXAMPLE_MIN = 7 * 60;
-const dateText = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+const dateText = (/** @type {string} */ d) => new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
 const clock = (/** @type {number} */ min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
 /** Stunden mit Minuten: „23 h 50 min“ @param {number} hours */
@@ -57,8 +58,9 @@ export function renderClockSettings(d, next) {
 export function renderClockNote(r, chosen) {
   if (!r.change) return '';
   const total = Math.abs(r.change.shiftMin);
-  return `<div class="message small clock-note"><span>Zeitumstellung am ${esc(dateText(r.change.date))}: gerechnet für ${hoursMinutes(r.hours)} statt ${hoursMinutes(chosen)}${r.doneMin !== undefined && r.doneMin < total ? ` (${r.doneMin} von ${total} min geschafft)` : ''}.</span>
-          <button class="link small" data-action="hours-exact">Doch ${hoursMinutes(chosen)}</button></div>`;
+  const v = { date: esc(dateText(r.change.date)), hours: hoursMinutes(r.hours), chosen: hoursMinutes(chosen) };
+  return `<div class="message small clock-note"><span>${r.doneMin !== undefined && r.doneMin < total ? tr('Zeitumstellung am {date}: gerechnet für {hours} statt {chosen} ({done} von {total} min geschafft).', { ...v, done: r.doneMin, total }) : tr('Zeitumstellung am {date}: gerechnet für {hours} statt {chosen}.', v)}</span>
+          <button class="link small" data-action="hours-exact">${tr('Doch {hours}', { hours: hoursMinutes(chosen) })}</button></div>`;
 }
 
 /**

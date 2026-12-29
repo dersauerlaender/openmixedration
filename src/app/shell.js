@@ -3,6 +3,7 @@
 
 import { esc } from './home.js';
 import { APP_VERSION } from './version.js';
+import { tr } from './i18n.js';
 
 /** Bereiche der Navigationsleiste */
 export const TABS = /** @type {const} */ ([
@@ -17,9 +18,10 @@ export const TABS = /** @type {const} */ ([
 
 /** @param {TabKey} tab @param {TabKey[]} [visible] */
 export function renderNav(tab, visible = TABS.map((t) => t.key)) {
+  const label = { feed: tr('Füttern'), stock: tr('Lager'), history: tr('Verlauf'), master: tr('Stammdaten') };
   return TABS.filter((t) => visible.includes(t.key))
     .map((t) => `<button data-action="tab" data-tab="${t.key}" class="${t.key === tab ? 'active' : ''}" ${t.key === tab ? 'aria-current="page"' : ''}>
-      <span class="ni">${t.icon}</span><span>${t.label}</span></button>`)
+      <span class="ni">${t.icon}</span><span>${label[t.key]}</span></button>`)
     .join('');
 }
 
@@ -31,7 +33,7 @@ export function renderFab(actions, open) {
     ? `<div class="fab-scrim" data-action="fab-close"></div>
        <div class="fab-menu">${actions.map((a, i) => `<button data-action="${a.action}"${data(a)} style="animation-delay:${(actions.length - 1 - i) * 30}ms"><span class="fi">${a.icon}</span>${esc(a.label)}</button>`).join('')}</div>`
     : '';
-  return `${menu}<button class="fab-main" data-action="fab-toggle" aria-label="Aktionen" aria-expanded="${open}">＋</button>`;
+  return `${menu}<button class="fab-main" data-action="fab-toggle" aria-label="${tr('Aktionen')}" aria-expanded="${open}">＋</button>`;
 }
 
 // ---------- Installation ----------

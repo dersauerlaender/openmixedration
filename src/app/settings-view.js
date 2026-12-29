@@ -95,7 +95,7 @@ function app(info) {
     <section class="card">
       <h2>Sprache · Language</h2>
       <div class="segmented">${Object.entries(LANGUAGES).map(([key, name]) => seg('language', key, name, languagePref())).join('')}</div>
-      <p class="muted small">Gilt nur auf diesem Gerät. Übersetzt sind bisher Beladen und Entladen, alles andere bleibt deutsch. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.</p>
+      <p class="muted small">Gilt nur auf diesem Gerät. Übersetzt ist bisher alles für den Mischwagen, von der Startseite bis zum Speichern. Der Rest bleibt vorerst deutsch. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.</p>
     </section>
     <section class="card">
       <h2>App</h2>

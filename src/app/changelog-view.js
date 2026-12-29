@@ -5,6 +5,7 @@ import { compareVersions } from './shell.js';
 import { APP_VERSION } from './version.js';
 import { localKey } from './settings.js';
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 
 const SEEN_KEY = localKey('seenVersion');
 const dateText = (/** @type {string} */ d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
@@ -26,12 +27,12 @@ export function renderChangelogTile() {
   if (!fresh.length) return '';
   const items = fresh.flatMap((e) => e.items);
   const shown = items.slice(0, 5);
-  const title = fresh.length === 1 ? `Neu in Version ${esc(fresh[0].version)}` : `Neu seit Version ${esc(/** @type {string} */ (seen))}`;
+  const title = fresh.length === 1 ? tr('Neu in Version {version}', { version: esc(fresh[0].version) }) : tr('Neu seit Version {version}', { version: esc(/** @type {string} */ (seen)) });
   return `<section class="card news">
-    <div class="mini-head"><h2>✨ ${title}</h2><button class="link small" data-action="open-view" data-view="changelog">Alle ›</button></div>
+    <div class="mini-head"><h2>✨ ${title}</h2><button class="link small" data-action="open-view" data-view="changelog">${tr('Alle')} ›</button></div>
     <ul class="small">${shown.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
     ${items.length > shown.length ? `<p class="muted small">und ${items.length - shown.length} weitere</p>` : ''}
-    <button class="secondary" data-action="changelog-seen">Gelesen</button>
+    <button class="secondary" data-action="changelog-seen">${tr('Gelesen')}</button>
   </section>`;
 }
 

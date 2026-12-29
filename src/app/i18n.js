@@ -9,6 +9,10 @@ export const LANGUAGES = /** @type {Record<string, string>} */ ({ de: 'Deutsch',
 
 /** @type {Record<string, string>} */
 let texts = {};
+let current = 'de';
+
+/** Schreibweise von Wochentagen und Daten (nicht von Zahlen, die bleiben deutsch); Englisch mit 24 Stunden und Tag vor Monat */
+export const dateLocale = () => ({ de: 'de-DE', en: 'en-GB' }[current] ?? current);
 
 /** Gewählte Sprache dieses Geräts */
 export function languagePref() {
@@ -20,8 +24,8 @@ export function languagePref() {
   }
 }
 
-/** @param {Record<string, string>} list deutscher Text → Übersetzung */
-export function setTexts(list) { texts = list; }
+/** @param {Record<string, string>} list deutscher Text → Übersetzung @param {string} [lang] */
+export function setTexts(list, lang = 'de') { texts = list; current = lang; }
 
 /** Übersetzungen der gewählten Sprache laden. Geht das nicht, bleibt die App deutsch und benutzbar. */
 export async function loadLanguage() {
@@ -30,7 +34,7 @@ export async function loadLanguage() {
   try {
     const res = await fetch(new URL(`./lang/${lang}.json`, import.meta.url));
     if (!res.ok) throw new Error(String(res.status));
-    setTexts(await res.json());
+    setTexts(await res.json(), lang);
   } catch (err) {
     setTexts({});
     console.warn('Übersetzung nicht geladen:', err);
@@ -55,3 +59,6 @@ export function tr(german, values) {
   const text = (Object.hasOwn(texts, german) && texts[german]) || german;
   return values ? text.replace(/\{(\w+)\}/g, (all, name) => (Object.hasOwn(values, name) ? String(values[name]) : all)) : text;
 }
+
+/** Meldung oder Prüfhinweis aus dem Rechenkern oder einer Aktion bei der Anzeige übersetzen; unbekannte bleiben deutsch @param {string} text */
+export const trMessage = (text) => tr(text);

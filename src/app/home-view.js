@@ -2,6 +2,7 @@
 
 import { esc } from './home.js';
 import { formatStock, formatDate } from './format.js';
+import { dateLocale, tr } from './i18n.js';
 
 /** Mischwagen (Futtermischwagen mit Schnecke) für Gruppen mit Mischration */
 export const MIXER_ICON = `<svg class="feed-icon" viewBox="0 0 64 64" aria-hidden="true">
@@ -37,7 +38,7 @@ export const BALE_ICON = `<svg class="feed-icon" viewBox="0 0 64 64" aria-hidden
   </g>
 </svg>`;
 
-const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 /** Höchstzahl Zeilen je Übersichtskarte; der Rest steht auf der Zielseite */
 const MINI_ROWS = 5;
 const kg1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
@@ -45,8 +46,8 @@ const kg1 = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimu
 /** Abstand zu jetzt als Text („in 3 h“, „seit 2 h fällig“) @param {string} iso @param {number} nowMs */
 function dueText(iso, nowMs) {
   const h = Math.round((Date.parse(iso) - nowMs) / 3600e3);
-  if (h > 0) return `nächste ${when(iso)}`;
-  return h === 0 ? 'jetzt fällig' : `seit ${-h} h fällig`;
+  if (h > 0) return tr('nächste {time}', { time: when(iso) });
+  return h === 0 ? tr('jetzt fällig') : tr('seit {hours} h fällig', { hours: -h });
 }
 
 /**
@@ -59,14 +60,14 @@ export function renderQuickStart(info) {
     const s = g.status;
     const due = s?.dueAt && Date.parse(s.dueAt) <= info.nowMs;
     // Eine Unterzeile: letzte Fütterung und Fälligkeit; die Ration steht nur da, wenn sie fehlt (Einzelheiten auf der Zielseite)
-    const sub = g.rationName ? [s ? `zuletzt ${when(s.at)}` : 'noch nie gefüttert', s?.dueAt ? dueText(s.dueAt, info.nowMs) : ''].filter(Boolean).join(' · ') : 'keine gültige Ration';
+    const sub = g.rationName ? [s ? tr('zuletzt {value}', { value: when(s.at) }) : tr('noch nie gefüttert'), s?.dueAt ? dueText(s.dueAt, info.nowMs) : ''].filter(Boolean).join(' · ') : tr('keine gültige Ration');
     return `<button class="quick-row ${due ? 'due' : ''}" data-action="open-setup" data-id="${esc(g.id)}">
-      <span class="q-icon" aria-hidden="true">${MIXER_ICON}</span><span class="q-main"><strong class="row-name">${esc(g.name)}</strong><span class="row-sub">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
+      <span class="q-icon" aria-hidden="true">${MIXER_ICON}</span><span class="q-main"><strong class="row-name"${due ? ` data-due="${tr('fällig')}"` : ''}>${esc(g.name)}</strong><span class="row-sub">${esc(sub)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`;
   }).join('');
   const bales = (info.onDemand ?? []).map((o) => `<button class="quick-row" data-action="start-bales" data-groups="${esc(o.groupIds.join(','))}">
-      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong class="row-name">${esc(o.names)}</strong><span class="row-sub">Futter vorlegen · ${esc(o.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`).join('');
+      <span class="q-icon" aria-hidden="true">${BALE_ICON}</span><span class="q-main"><strong class="row-name">${esc(o.names)}</strong><span class="row-sub">${tr('Futter vorlegen')} · ${esc(o.sinceText)}</span></span><span class="q-go" aria-hidden="true">›</span></button>`).join('');
   if (!rows && !bales) return '';
-  return `<section class="card quick"><div class="mini-head"><h2>Füttern</h2><button class="link small" data-action="open-view" data-view="rations">Rationen ›</button></div>${rows}${bales}</section>`;
+  return `<section class="card quick"><div class="mini-head"><h2>${tr('Füttern')}</h2><button class="link small" data-action="open-view" data-view="rations">${tr('Rationen ›')}</button></div>${rows}${bales}</section>`;
 }
 
 /**
@@ -77,10 +78,10 @@ export function renderTroughLevels(rows) {
   if (!rows.length) return '';
   /** @param {{name:string, text:string, empty:boolean}} r */
   const row = (r) => `<div class="mini-row ${r.empty ? 'short' : ''}"><span class="row-main"><span class="row-name">${esc(r.name)}</span><span class="row-sub">${esc(r.text)}</span></span></div>`;
-  return `<section class="card mini"><div class="mini-head"><h2>Futter im Trog</h2></div>
+  return `<section class="card mini"><div class="mini-head"><h2>${tr('Futter im Trog')}</h2></div>
     ${rows.slice(0, MINI_ROWS).map(row).join('')}
-    ${rows.length > MINI_ROWS ? `<details class="more-groups"><summary>Alle ${rows.length} Gruppen anzeigen</summary>${rows.slice(MINI_ROWS).map(row).join('')}</details>` : ''}
-    <p class="muted small help-text">Geschätzt aus dem Verbrauch der letzten Fütterungen je Gruppe.</p></section>`;
+    ${rows.length > MINI_ROWS ? `<details class="more-groups"><summary>${tr('Alle {count} Gruppen anzeigen', { count: rows.length })}</summary>${rows.slice(MINI_ROWS).map(row).join('')}</details>` : ''}
+    <p class="muted small help-text">${tr('Geschätzt aus dem Verbrauch der letzten Fütterungen je Gruppe.')}</p></section>`;
 }
 
 /**
@@ -92,10 +93,10 @@ export function renderRangeOverview(ranges, feeds, limit = MINI_ROWS) {
   if (!known.length) return '';
   const rows = known.slice(0, limit).map((r) => {
     const d = /** @type {number} */ (r.daysLeft);
-    const days = d < 1 ? 'unter 1 Tag' : `${Math.floor(d)} ${Math.floor(d) === 1 ? 'Tag' : 'Tage'}`;
-    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="range-detail" ${/** @type {any} */ (r).members?.length > 1 ? `data-group="${esc(/** @type {any} */ (r).name)}"` : `data-feed="${esc(r.feedId)}"`}><span class="row-main"><span class="row-name">${esc(/** @type {any} */ (r).name ?? feeds[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">Bestand ${formatStock(r.remainingFmKg)}</span></span><span class="num">${esc(days)} ›${r.emptyOn ? `<small>leer ${esc(formatDate(r.emptyOn))}</small>` : ''}</span></button>`;
+    const days = d < 1 ? tr('unter 1 Tag') : Math.floor(d) === 1 ? tr('1 Tag') : tr('{count} Tage', { count: Math.floor(d) });
+    return `<button class="mini-row ${d < 7 ? 'short' : ''}" data-action="range-detail" ${/** @type {any} */ (r).members?.length > 1 ? `data-group="${esc(/** @type {any} */ (r).name)}"` : `data-feed="${esc(r.feedId)}"`}><span class="row-main"><span class="row-name">${esc(/** @type {any} */ (r).name ?? feeds[r.feedId]?.name ?? r.feedId)}</span><span class="row-sub">${tr('Bestand {kg}', { kg: formatStock(r.remainingFmKg) })}</span></span><span class="num">${esc(days)} ›${r.emptyOn ? `<small>${tr('leer {date}', { date: esc(formatDate(r.emptyOn)) })}</small>` : ''}</span></button>`;
   }).join('');
-  return `<section class="card mini"><div class="mini-head"><h2>Reichweite</h2><button class="link small" data-action="tab" data-tab="stock">Lager ›</button></div>${rows}${known.length > limit ? `<button class="link small more-link" data-action="tab" data-tab="stock">Alle ${known.length} Futtermittel ›</button>` : ''}</section>`;
+  return `<section class="card mini"><div class="mini-head"><h2>${tr('Reichweite')}</h2><button class="link small" data-action="tab" data-tab="stock">${tr('Lager ›')}</button></div>${rows}${known.length > limit ? `<button class="link small more-link" data-action="tab" data-tab="stock">${tr('Alle {count} Futtermittel', { count: known.length })} ›</button>` : ''}</section>`;
 }
 
 /**
@@ -105,8 +106,8 @@ export function renderRangeOverview(ranges, feeds, limit = MINI_ROWS) {
 export function renderIntakeSpark(days, groupName, groupId = '') {
   const pts = days.map((d, i) => ({ i, y: d.dmPerAnimalDay })).filter((p) => p.y !== null);
   if (pts.length < 2) {
-    return `<section class="card mini"><div class="mini-head"><h2>Futteraufnahme</h2></div>
-      <p class="muted small">${esc(groupName)}: Die Kurve erscheint, sobald an zwei Tagen gefüttert wurde.</p></section>`;
+    return `<section class="card mini"><div class="mini-head"><h2>${tr('Futteraufnahme')}</h2></div>
+      <p class="muted small">${tr('{name}: Die Kurve erscheint, sobald an zwei Tagen gefüttert wurde.', { name: esc(groupName) })}</p></section>`;
   }
   const ys = pts.map((p) => /** @type {number} */ (p.y));
   const lo = Math.floor(Math.min(...ys) - 0.5), hi = Math.ceil(Math.max(...ys) + 0.5);
@@ -116,15 +117,15 @@ export function renderIntakeSpark(days, groupName, groupId = '') {
   const line = pts.map((p) => `${x(p.i).toFixed(1)},${y(/** @type {number} */ (p.y)).toFixed(1)}`).join(' ');
   const last = pts.at(-1);
   const avg = ys.reduce((s, v) => s + v, 0) / ys.length;
-  const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  const fmtDay = (/** @type {string} */ d) => new Intl.DateTimeFormat(dateLocale(), { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
   return `<section class="card mini">
-    <div class="mini-head"><h2>Futteraufnahme</h2><button class="link small" data-action="open-intake-analysis" data-group="${esc(groupId)}">Diagramme ›</button></div>
-    <p class="row-sub wrap">${esc(groupName)} · kg TM je Tier und Tag, vorgelegt · letzte ${days.length} Tage</p>
-    <svg class="spark" data-action="open-intake-analysis" data-group="${esc(groupId)}" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="Verlauf TM je Tier und Tag">
+    <div class="mini-head"><h2>${tr('Futteraufnahme')}</h2><button class="link small" data-action="open-intake-analysis" data-group="${esc(groupId)}">${tr('Diagramme ›')}</button></div>
+    <p class="row-sub wrap">${esc(groupName)} · ${tr('kg TM je Tier und Tag, vorgelegt')} · ${tr('letzte {count} Tage', { count: days.length })}</p>
+    <svg class="spark" data-action="open-intake-analysis" data-group="${esc(groupId)}" viewBox="-4 -6 ${W + 8} ${H + 12}" role="img" aria-label="${tr('Verlauf TM je Tier und Tag')}">
       <line x1="0" x2="${W}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" class="spark-avg"/>
       <polyline points="${line}" class="spark-line"/>
       <circle cx="${x(/** @type {any} */ (last).i).toFixed(1)}" cy="${y(/** @type {number} */ (last?.y)).toFixed(1)}" r="3.5" class="spark-dot"/>
     </svg>
-    <div class="spark-legend small"><span class="muted">${fmtDay(days[0].date)}</span><span>zuletzt <strong>${kg1(/** @type {number} */ (last?.y))} kg</strong> · Ø ${kg1(avg)} kg</span><span class="muted">${fmtDay(days.at(-1)?.date ?? '')}</span></div>
+    <div class="spark-legend small"><span class="muted">${fmtDay(days[0].date)}</span><span>${tr('zuletzt {value}', { value: `<strong>${kg1(/** @type {number} */ (last?.y))} kg</strong>` })} · Ø ${kg1(avg)} kg</span><span class="muted">${fmtDay(days.at(-1)?.date ?? '')}</span></div>
   </section>`;
 }

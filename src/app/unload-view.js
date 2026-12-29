@@ -147,15 +147,15 @@ export function renderUnloadSummary(ev, info) {
  */
 export function renderCoGroups(candidates, enabled, values, targetFm) {
   if (!candidates.length) return '';
-  return `<div class="field cogroups"><span class="label">Mitfüttern (gleiche Ration)</span>
+  return `<div class="field cogroups"><span class="label">${tr('Mitfüttern (gleiche Ration)')}</span>
     ${candidates.map((g) => {
       const on = enabled.includes(g.id);
       const v = values[g.id];
       return `<div class="cogroup ${on ? 'on' : ''}">
         <label class="check"><input type="checkbox" data-cogroup="${esc(g.id)}" ${on ? 'checked' : ''}> ${esc(g.name)}${on && targetFm[g.id] !== undefined ? ` <span class="hint">· ${formatTarget(targetFm[g.id], SCALE_STEP)}</span>` : ''}</label>
         ${on ? `<div class="co-steppers">
-            <span class="co-step"><button data-action="co-animals-dec" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} verringern">−</button><output>${v.animalCount}</output><button data-action="co-animals-inc" data-group="${esc(g.id)}" aria-label="Tierzahl ${esc(g.name)} erhöhen">+</button><span class="hint">Tiere</span></span>
-            <span class="co-step"><button data-action="co-refusal-dec" data-group="${esc(g.id)}" aria-label="Restfutter ${esc(g.name)} verringern">−</button><output>${formatPercent(v.refusalAllowance)}</output><button data-action="co-refusal-inc" data-group="${esc(g.id)}" aria-label="Restfutter ${esc(g.name)} erhöhen">+</button><span class="hint">Rest</span></span>
+            <span class="co-step"><button data-action="co-animals-dec" data-group="${esc(g.id)}" aria-label="${tr('Tierzahl {name} verringern', { name: esc(g.name) })}">−</button><output>${v.animalCount}</output><button data-action="co-animals-inc" data-group="${esc(g.id)}" aria-label="${tr('Tierzahl {name} erhöhen', { name: esc(g.name) })}">+</button><span class="hint">${tr('Tiere')}</span></span>
+            <span class="co-step"><button data-action="co-refusal-dec" data-group="${esc(g.id)}" aria-label="${tr('Restfutter {name} verringern', { name: esc(g.name) })}">−</button><output>${formatPercent(v.refusalAllowance)}</output><button data-action="co-refusal-inc" data-group="${esc(g.id)}" aria-label="${tr('Restfutter {name} erhöhen', { name: esc(g.name) })}">+</button><span class="hint">${tr('Rest')}</span></span>
           </div>` : ''}
       </div>`;
     }).join('')}</div>`;
@@ -167,9 +167,9 @@ export function renderCoGroups(candidates, enabled, values, targetFm) {
  */
 export function renderReserves(candidates, enabled) {
   if (!candidates.length) return '';
-  return `<div class="field cogroups"><span class="label">Rest mitladen für</span>
+  return `<div class="field cogroups"><span class="label">${tr('Rest mitladen für')}</span>
     ${candidates.map((r) => `<div class="cogroup ${enabled.includes(r.groupId) ? 'on' : ''}">
-      <label class="check"><input type="checkbox" data-reserve="${esc(r.groupId)}" ${enabled.includes(r.groupId) ? 'checked' : ''}> ${esc(r.groupName)} <span class="hint">· ${formatTarget(r.fmKg, SCALE_STEP)} Restbeladung</span></label>
+      <label class="check"><input type="checkbox" data-reserve="${esc(r.groupId)}" ${enabled.includes(r.groupId) ? 'checked' : ''}> ${esc(r.groupName)} <span class="hint">· ${tr('{kg} Restbeladung', { kg: formatTarget(r.fmKg, SCALE_STEP) })}</span></label>
     </div>`).join('')}
-    <p class="muted small help-text">Wird mitgeladen und bleibt beim Entladen im Wagen, für die nächste Beladung dieser Gruppe.</p></div>`;
+    <p class="muted small help-text">${tr('Wird mitgeladen und bleibt beim Entladen im Wagen, für die nächste Beladung dieser Gruppe.')}</p></div>`;
 }

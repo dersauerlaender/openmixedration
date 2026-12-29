@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 const root = new URL('../', import.meta.url);
 const read = (/** @type {string} */ f) => readFileSync(new URL(f, root), 'utf8');
 
-/** Dateien, deren feste Fehlermeldungen beim Beladen erscheinen (übersetzt bei der Anzeige der Meldung) */
-const ERROR_FILES = ['src/core/loading.js', 'src/core/unloading.js', 'src/app/loading-actions.js'];
+/** Dateien, deren feste Meldungen und Prüfhinweise erst bei der Anzeige übersetzt werden (`trMessage`) */
+const MESSAGE_FILES = ['src/core/loading.js', 'src/core/unloading.js', 'src/core/trough.js', 'src/core/wagon.js', 'src/app/loading-actions.js', 'src/app/feeding-start.js', 'src/app/wagon-actions.js'];
 
 const unquote = (/** @type {string} */ s) => s.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
 
@@ -16,15 +16,14 @@ export function usedTexts() {
   const found = new Set();
   const collect = (/** @type {string} */ f, /** @type {RegExp} */ re) => { for (const m of read(f).matchAll(re)) found.add(unquote(m[1])); };
   for (const f of readdirSync(new URL('src/app', root)).filter((x) => x.endsWith('.js') && x !== 'i18n.js').sort()) collect(`src/app/${f}`, /\btr\('((?:[^'\\]|\\.)*)'/g);
-  for (const f of ERROR_FILES) collect(f, /new Error\('((?:[^'\\]|\\.)*)'\)/g);
+  for (const f of MESSAGE_FILES) collect(f, /(?:new Error\(|problems\.push\(|\.problems = \[|state\.message = )'((?:[^'\\]|\\.)*)'/g);
   return [...found];
 }
 
-/** Aufrufe von `tr` ohne festen Text; die fände das Werkzeug nicht. Erlaubt ist nur die Anzeige von Meldungen */
+/** Aufrufe von `tr` ohne festen Text; die fände das Werkzeug nicht. Für Meldungen gibt es `trMessage` */
 export function dynamicCalls() {
   return readdirSync(new URL('src/app', root)).filter((f) => f.endsWith('.js') && f !== 'i18n.js')
-    .flatMap((f) => [...read(`src/app/${f}`).matchAll(/\btr\((?!')[^)]*\)/g)].map((m) => `${f}: ${m[0]}`))
-    .filter((x) => !x.endsWith('tr(state.message)'));
+    .flatMap((f) => [...read(`src/app/${f}`).matchAll(/\btr\((?!')[^)]*\)/g)].map((m) => `${f}: ${m[0]}`));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

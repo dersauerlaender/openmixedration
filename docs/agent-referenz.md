@@ -67,7 +67,8 @@ angenommen werden; das FM-Ergebnis muss unabhängig davon stimmen.
 
 - Übersetzbare Texte in der Oberfläche als `tr('Deutscher Text')` aus `i18n.js`, mit Werten `tr('Danach: {name}', { name })`; ganze Sätze statt
   Bausteine, kein HTML im Text. Danach `node tools/lang.js` und die neuen Texte in `lang/en.json` ergänzen (`tests/i18n.test.js` prüft beides).
-- Der Rechenkern bleibt deutsch; seine Meldungen übersetzt die Anzeige.
+- Der Rechenkern bleibt deutsch; seine Meldungen übersetzt die Anzeige mit `trMessage` (Dateien dafür: `MESSAGE_FILES` in `tools/lang.js`).
+- Wochentage und Daten mit `dateLocale()` statt fest `de-DE`; Zahlen bleiben `de-DE`.
 
 ## Auslieferung und Release
 
