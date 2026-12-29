@@ -59,7 +59,7 @@ export function renderManualForm(draft, info) {
       <h2>${correction ? 'Fütterung korrigieren' : 'Fütterung nachtragen'}</h2>
       ${problemList(info.problems)}
       <div class="form">
-        ${correction ? '' : `<label class="input"><span class="label">Gruppe</span>
+        ${correction ? `<label class="input"><span class="label">Grund der Korrektur</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. Pressschnitzel falsch eingetippt"></label>` : `<label class="input"><span class="label">Gruppe</span>
           <select data-bind="groupId" data-rerender>${groups.map((g) => `<option value="${esc(g.id)}" ${g.id === draft.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>`}
         <div class="two">
           <label class="input"><span class="label">Datum</span><input data-bind="date" data-rerender type="date" value="${esc(draft.date)}"></label>
@@ -76,8 +76,7 @@ export function renderManualForm(draft, info) {
         <div class="manual-steps">${steps}</div>
         <div class="manual-summary" id="manual-summary">${info.summary}</div>`
         : `<p class="message">${correction ? 'Die Ration dieser Fütterung lässt sich nicht mehr herstellen. Korrigieren geht nicht, stornieren und nachtragen schon.' : 'Für diese Gruppe gab es an diesem Tag keine gültige Ration.'}</p>`}
-      ${correction ? `<label class="input"><span class="label">Grund der Korrektur</span><input data-bind="reason" type="text" value="${esc(draft.reason ?? '')}" placeholder="z. B. Pressschnitzel falsch eingetippt"></label>
-        <p class="muted small help-text">Das Original bleibt erhalten und lässt sich in der Fütterung anzeigen. Lager und Auswertung rechnen mit der Korrektur.</p>`
+      ${correction ? `<p class="muted small help-text">Das Original bleibt erhalten und lässt sich in der Fütterung anzeigen. Lager und Auswertung rechnen mit der Korrektur.</p>`
         : '<p class="muted small help-text">Für Fütterungen, die nicht am Mischwagen erfasst wurden. Die Mengen werden wie eine normale Fütterung gebucht, auch im Lager.</p>'}
       ${actionBar({ ok: correction ? 'Speichern' : 'Nachtragen', okAction: 'save-manual', cancel: 'Abbrechen', disabled: !r })}
     </section>`;

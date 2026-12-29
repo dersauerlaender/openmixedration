@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.5', date: '2026-12-29', items: [
+    'Fütterung korrigieren: Der Grund steht jetzt oben, und die Seite heißt „Korrigieren“ statt „Nachtragen“.',
+    '„Ballen vorgelegt“ erscheint in Grün statt in Warnfarbe, in der Rationsliste steht „Futter“ statt „Fm.“.',
+  ] },
   { version: '0.189.4', date: '2026-12-29', items: [
     'Kleine Links wie „Rationen ›“, „Lager ›“ und „Ration ändern ›“ haben jetzt eine größere Tippfläche und lassen sich mit Handschuhen besser treffen.',
   ] },

@@ -1362,7 +1362,7 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
-const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
+const viewTitle = () => (state.view?.kind === 'manual' && /** @type {any} */ (state.view).draft.correctionOf ? 'Korrigieren' : '') || (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
 /** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
 const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern') });
 /** Titel des Bereichs in den Einstellungen */

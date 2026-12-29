@@ -58,7 +58,7 @@ export function renderRationList(master, today, dmPerAnimal) {
       const co = rationCoGroups(r).map((c) => master.feedGroup[c.groupId]?.name ?? '?');
       return `<button class="list-row ${status === 'past' ? 'faded' : ''}" data-action="edit-ration" data-id="${esc(r.id)}">
         <span>${esc(r.name)}<br><span class="muted small">${esc(statusText)}${co.length ? ` · mit ${esc(co.join(', '))}` : ''}</span></span>
-        <span class="num">${dmPerAnimal?.(r) ?? ''}${/** @type {any} */ (r).mode === 'bales' ? `Ballen${(/** @type {any} */ (r).baleFeeds ?? []).length ? ` · ${(/** @type {any} */ (r).baleFeeds).length}` : ''}` : `${r.items.length} Fm.`}</span></button>`;
+        <span class="num">${dmPerAnimal?.(r) ?? ''}${/** @type {any} */ (r).mode === 'bales' ? `Ballen${(/** @type {any} */ (r).baleFeeds ?? []).length ? ` · ${(/** @type {any} */ (r).baleFeeds).length}` : ''}` : `${r.items.length} Futter`}</span></button>`;
     });
     // Nur mitgefüttert: kein eigener Eintrag, nur der Hinweis, in welcher Ration die Gruppe steckt
     const coIn = rations.filter((r) => !r.archived && r.groupId !== g.id && rationGroupIds(r).includes(g.id) && rationStatus(master.ration, r, today) !== 'past')

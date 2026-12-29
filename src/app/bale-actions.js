@@ -271,7 +271,7 @@ export async function saveBaleFeeding() {
     const fed = bales.reduce((x, l) => x + l.count, 0);
     const kg = free.reduce((x, l) => x + l.fmKg, 0);
     const what = [fed > 0 ? tr('{count} Ballen', { count: String(fed).replace('.', ',') }) : '', kg > 0 ? formatKg(kg) : ''].filter(Boolean).join(` ${tr('und')} `);
-    update(() => { state.message = tr('{what} vorgelegt ({name}).', { what, name: groups.map((g) => g.groupName).join(', ') }); goBack(); });
+    update(() => { state.message = tr('{what} vorgelegt ({name}).', { what, name: groups.map((g) => g.groupName).join(', ') }); state.okMessage = state.message; goBack(); });
   } catch (err) {
     update(() => { state.message = tr('Speichern fehlgeschlagen: {error}', { error: String(err) }); });
   }
