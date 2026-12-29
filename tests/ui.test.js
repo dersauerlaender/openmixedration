@@ -2347,6 +2347,9 @@ test('Klicktest: Ration aus „Neue Beladung“ ändern – danach zurück zur B
   await page.waitFor("document.querySelector('input[data-cogroup=\"g-jung\"]').checked", 'Jungrinder eingeschaltet');
   const before = await shown();
   assert.match(before, /36 h/);
+  // Der Startknopf nennt dieselbe Gesamtmenge wie die Tabelle
+  const total = await page.evaluate("document.querySelector('.targets .total td:nth-child(2)').innerText.split('\\n')[0].trim()");
+  assert.ok((await page.text('[data-action=start]')).endsWith(`· ${total}`), total);
   await page.click('[data-action=edit-ration]');
   await page.waitFor("document.querySelector('[data-action=ration-tab][data-value=info]') || document.querySelector('[data-action=ration-tab]')", 'Ration offen');
   const nameTab = await page.evaluate("[...document.querySelectorAll('[data-action=ration-tab]')].find((b) => /Angaben/.test(b.innerText))?.dataset.value");

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.1', date: '2026-12-29', items: [
+    'Neue Beladung: Der Startknopf nennt gleich die Gesamtmenge. Die Waagenart steht jetzt unter den Zielgewichten.',
+  ] },
   { version: '0.189.0', date: '2026-12-29', items: [
     'Auswertung am Handy viel kürzer: Futterkosten, IOFC, Mischgenauigkeit und die übrigen Karten stehen als Zeile mit ihrem Ergebnis da. Antippen zeigt die Einzelheiten. Am PC bleibt alles offen.',
   ] },

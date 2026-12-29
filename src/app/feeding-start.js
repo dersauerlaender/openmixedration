@@ -373,13 +373,6 @@ export function renderSetup() {
         <p class="muted">${tr('Nächste Fütterung: {time}', { time: `<strong>${tr('{time} Uhr', { time: esc(clockText(next)) })}</strong>` })}${last ? ` <span class="hint">· ${tr('zuletzt {value}', { value: esc(hoursMinutes(last.hours)) })}</span>` : ''}</p>
         ${renderClockNote(clockHours(), s.hours)}
       </div>
-      <div class="field">
-        <span class="label">${tr('Waage')}</span>
-        <div class="segmented">
-          <button data-action="mode" data-value="cumulative" class="${s.scaleMode === 'cumulative' ? 'on' : ''}">${tr('Zeigt Gesamtgewicht')}</button>
-          <button data-action="mode" data-value="perStep" class="${s.scaleMode === 'perStep' ? 'on' : ''}">${tr('Startet je Futtermittel bei 0')}</button>
-        </div>
-      </div>
       <table class="targets">
         <thead><tr><th>${tr('Zielgewichte')}</th><th class="num">${tr('FM')}</th><th class="num">${tr('TM/Tier')}</th></tr></thead>
         <tbody>${rows}
@@ -388,7 +381,14 @@ export function renderSetup() {
         </tbody>
       </table>
       <p class="muted small">${perGroup ? tr('TM je Tier und Tag für {name}, wie vorgelegt (mit Restfutter-Zuschlag).', { name: esc(sg[0].groupName) }) : tr('TM je Tier und Tag, wie vorgelegt (mit Restfutter-Zuschlag).')}${perGroup ? ` ${tr('FM gesamt für alle Gruppen: {list}.', { list: perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, scaleStep())}`).join(', ') })}` : ''}</p>
-      ${actionBar({ ok: tr('Beladung starten'), okAction: 'start', fixed: true })}
+      <div class="field">
+        <span class="label">${tr('Waage')}</span>
+        <div class="segmented">
+          <button data-action="mode" data-value="cumulative" class="${s.scaleMode === 'cumulative' ? 'on' : ''}">${tr('Zeigt Gesamtgewicht')}</button>
+          <button data-action="mode" data-value="perStep" class="${s.scaleMode === 'perStep' ? 'on' : ''}">${tr('Startet je Futtermittel bei 0')}</button>
+        </div>
+      </div>
+      ${actionBar({ ok: `${tr('Beladung starten')} · ${formatTarget(t.totalFmKg, scaleStep())}`, okAction: 'start', fixed: true })}
     </section>
     `;
 }
