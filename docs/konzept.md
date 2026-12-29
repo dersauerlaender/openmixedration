@@ -303,6 +303,7 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
 - **Grenze für Vorschläge:** Mengen, Mischfutter, Ersetzen und Prüfen dürfen ihn höchstens 3 Punkte senken (Einstellungen → Nährstoff-Richtwerte, 100 = aus), unter 70 Punkten gar nicht; Unterschiede bis 0,5 Punkte zählen nicht. Vorratsziele und nicht erfüllbare
   Richtwerte gehen vor, dann bleibt er so hoch, wie es dabei geht. Der Optimierer rechnet mit Geraden (`healthLines`), prüft jedes Ergebnis mit dem echten Index und rechnet bei Abweichung strenger nach.
   Hat heute ein Bereich 0 Punkte, zählen dabei nur die übrigen: Eine Verbesserung unter 0 darf keinen echten Verlust aufwiegen (Stand 28.12.2026).
+  Ist die Faserregel heute verletzt, dürfen Richtwert und Index an verschiedenen Fällen der Regel gemessen werden, sonst gälte schon die heutige Ration als unzulässig. Ohne Wert für Stärke und Zucker gilt immer die höhere Faser (Stand 29.12.2026).
 - Gewichte und Abstände sind Annahmen der App. Der Index beschreibt die gerechnete Ration, nicht die Kühe; das steht immer dabei.
 
 **Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung

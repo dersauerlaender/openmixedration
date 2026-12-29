@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.191.1', date: '2026-12-29', items: [
+    'Vorschläge für Mengen: War in der Ration zu wenig Faser bei wenig Stärke, kam manchmal „findet die App nichts Besseres“, obwohl es eine bessere Mischung gab. Das ist behoben.',
+    'Vorschläge für Mengen: Fehlte der Zuckergehalt eines Futters, rechnete die App teils mit zu wenig Faser und verwarf den Vorschlag danach selbst. Auch das ist behoben.',
+    'Vorschläge für Mengen: Bei 20 und 50 % Änderung prüft die App jetzt auch kleine Änderungen beim Kraftfutter am Roboter und findet öfter bessere Mischungen.',
+  ] },
   { version: '0.191.0', date: '2026-12-29', items: [
     'Start: Die App startet deutlich schneller, weil sie jetzt aus einer großen statt aus rund 190 kleinen Programmdateien besteht. Dafür lädt jedes Update das ganze Programm neu.',
   ] },

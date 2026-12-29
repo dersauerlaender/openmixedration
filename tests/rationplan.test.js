@@ -251,3 +251,36 @@ test('Bereiche mit 0 Punkten: Vorschlag statt „nichts Besseres“, ohne dass d
     if (goal === 'iofc' || goal === 'milk') assert.ok(gain[goal](dm) > 0.1, goal);
   }
 });
+
+test('Faser verletzt, aber wenig Stärke: „mehr Milch“ bringt mehr Milch, ohne dass der Index sinkt', () => {
+  // 223 g Faser, 246 g Stärke und Zucker: Gemessen wird an „viel Stärke“ (280 g Faser), seine Punkte hat der Index aus „wenig Stärke“. Damit galt schon die heutige Ration als unzulässig
+  const starchy = { resistantStarch: 60, rmd: -2 };
+  const values = { ...V, ausgleich: { ...V.ausgleich, ...starchy, starch: 450 }, mlf: { ...V.mlf, ...starchy, starch: 400, resistantStarch: 50 } };
+  const dm = { gras: 10, schnitzel: 1, ausgleich: 5, mlf: 7 };
+  const before = evaluate(dm, values);
+  assert.deepEqual(rationHints(before).map((h) => h.key), ['forage', 'fibre']);
+  const after = evaluate(dmOf(plan('milk', {}, positions(dm, values))), values);
+  assert.ok(after.milk.kg > before.milk.kg + 0.3, `${after.milk.kg} gegen ${before.milk.kg}`);
+  assert.ok(Number(healthEffect(healthIndex(after), healthIndex(before))?.change) > -0.5);
+});
+
+test('Stärke und Zucker unbekannt: Der Vorschlag hält die höhere Faser, sonst verwirft ihn die Prüfung', () => {
+  const { sugar, ...without } = V.gras;
+  assert.ok(sugar);
+  const values = { ...V, gras: without };
+  const before = evaluate(base, values);
+  assert.equal(before.perKg.rumenStarchSugar, undefined);
+  assert.deepEqual(rationHints(before).filter((h) => h.key === 'fibre'), []);
+  const p = plan('milk', { step: 0.5 }, positions(base, values));
+  assert.equal(p.status, 'ok');
+  assert.deepEqual(rationHints(evaluate(dmOf(p), values)).filter((h) => h.key === 'fibre'), []);
+});
+
+test('Große Schrittweite: „gesünder“ nutzt auch kleine Änderungen beim Kraftfutter am Roboter', () => {
+  // Weniger Kraftfutter hilft hier am meisten, aber schon die gröbste Stufe darunter kostet zu viel Milch
+  const values = { ...V, gras: { ...V.gras, rmd: 1 } };
+  const dm = { gras: 9, schnitzel: 3.2, ausgleich: 2, mlf: 6 };
+  const before = evaluate(dm, values), after = evaluate(dmOf(plan('healthy', { step: 0.2 }, positions(dm, values))), values);
+  assert.ok(Number(healthEffect(healthIndex(after), healthIndex(before))?.change) > 9);
+  assert.ok(after.milk.kg >= before.milk.kg * 0.99 - 0.01);
+});

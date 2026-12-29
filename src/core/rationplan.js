@@ -93,7 +93,8 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
 
   const station0 = positions.reduce((s, p) => s + (p.place === 'station' ? p.dmKg : 0), 0);
   const range = swap ? 0 : positions.filter((p) => p.place === 'station' && !isFixed(p)).reduce((s, p) => s + p.dmKg * step, 0);
-  const levels = range > 0 ? [0, -1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1].map((f) => station0 + f * range) : [station0];
+  // Bei großer Schrittweite nahe an heute feiner: Schon wenig Kraftfutter weniger kann die ganze erlaubte Milch kosten
+  const levels = range > 0 ? [0, -1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1, ...(step > 0.1 ? [-0.125, -0.0625, 0.0625, 0.125] : [])].map((f) => station0 + f * range) : [station0];
   const n = vars.length;
   const milkValue = (milkCt ?? 0) / 100;
   const cost = vars.map((p) => p.eurPerKg ?? 0);
@@ -108,6 +109,12 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
   const zero = new Set(index.areas.filter((a) => a.points !== null && a.points <= 0).map((a) => a.key));
   const worstZero = [...zero].some((k) => k !== 'minerals');
   const limited = hasIndex && maxLoss < 100;
+  // Zwei Fälle der Faserregel. Ist sie heute verletzt, kann der Index seine Punkte aus dem anderen Fall haben als dem, an dem der Richtwert gemessen wird: Dann zählen auch die gemischten,
+  // sonst wäre schon die heutige Ration nicht zulässig
+  const mixed = hasIndex && (violated.has('fibre:low') || violated.has('starch:high'));
+  // Ohne Wert für Stärke und Zucker ist „wenig Stärke“ nicht belegt, es gilt die höhere Faser wie in `rationHints`
+  const starchKnown = !!swap || now.perKg.rumenStarchSugar !== undefined;
+  const fibreCases = /** @type {[boolean, boolean][]} */ (starchKnown ? [[false, false], [true, true], ...(mixed ? [[false, true], [true, false]] : [])] : [[false, false]]);
   /** @type {ReturnType<typeof search>} */
   let best = null;
   let healthBound = false;
@@ -134,7 +141,7 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     let best = null;
     // Zuerst müssen die eigenen Grenzen eingehalten oder so weit wie möglich angesteuert werden; geht das nicht auf, darf nur nichts schlechter werden
     for (const strict of [true, false]) {
-      const cases = levels.flatMap((station) => [false, true].map((lowFibre) => problem(station, lowFibre, strict)));
+      const cases = levels.flatMap((station) => fibreCases.map(([lowFibre, healthLow]) => problem(station, lowFibre, healthLow, strict)));
       let { milk: milkRef, iofc: iofcRef } = { milk: now.milk.kg, iofc: iofcNow };
       // Grenze beim Gesundheitsindex. Vorratsziele und nicht erfüllbare Richtwerte gehen vor: dann so gut, wie es dabei geht
       let least = healthNow() - allowedLoss(Number(index.score), maxLoss) + tune.extra;
@@ -224,12 +231,12 @@ export function optimizeRation({ positions, pasture, cow, milkCt, goal, step, li
     }));
   }
 
-  /** Aufgabe für eine Kraftfutterstufe und einen Fall der Faserregel @param {number} station @param {boolean} lowFibre @param {boolean} strict */
-  function problem(station, lowFibre, strict) {
+  /** Aufgabe für eine Kraftfutterstufe und einen Fall der Faserregel @param {number} station @param {boolean} lowFibre Fall bei den Richtwerten @param {boolean} healthLow Fall beim Gesundheitsindex @param {boolean} strict */
+  function problem(station, lowFibre, healthLow, strict) {
     const intake = total + STATION_INTAKE_GAIN * (station - station0);
     const { rows, contents } = constraints(intake, station, lowFibre, strict);
     const slackCount = rows.filter((r) => r.slack !== undefined).length;
-    const areas = (hasIndex && healthLines(/** @type {NonNullable<typeof now>} */ (now), { intake, milkKg: tune.milkKg, lowFibre })) || [];
+    const areas = (hasIndex && healthLines(/** @type {NonNullable<typeof now>} */ (now), { intake, milkKg: tune.milkKg, lowFibre: healthLow })) || [];
     // Nach den Spielräumen: umgeformte Kohlenhydrate, Punkte je Bereich, schlechtester Bereich
     const first = n + 1 + slackCount;
     const size = first + (areas.length ? areas.length + 2 : 0);
