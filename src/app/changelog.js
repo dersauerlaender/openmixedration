@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.188.1', date: '2026-12-29', items: [
+    'Fütterung korrigieren: Wurde die Ration seit der Fütterung geändert, rechnete die Korrektur mit der heutigen Ration und zeigte dadurch falsche Abweichungen. Jetzt gilt die Ration, mit der gefüttert wurde.',
+  ] },
   { version: '0.188.0', date: '2026-12-29', items: [
     'Sprache: Wer die App auf Polnisch, Rumänisch oder Englisch nutzt, kann die Übersetzung jetzt direkt am Handy prüfen: Text bestätigen oder verbessern und die Vorschläge selbst verschicken. Bei Polnisch und Rumänisch lädt eine Karte auf der Startseite dazu ein, sonst geht es über Einstellungen → App und Anzeige.',
   ] },

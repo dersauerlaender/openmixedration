@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildManualFeedingPayload, validateManualFeeding, effectiveFeedings, feedingHistory, makeEvent, EVENT_TYPES,
-  computeStock, feedingReport, feedingTargets, stepTargets,
+  computeStock, feedingReport, feedingTargets, stepTargets, projectMasterData, rationsForCorrection,
 } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
 
@@ -96,4 +96,24 @@ test('validateManualFeeding: eine Korrektur braucht einen Grund', () => {
   const base = { ration: lactatingRation(), amounts: reference, completedAt: '2026-11-27T05:00:00.000Z', now: '2026-11-28T14:00:00.000Z', setup };
   assert.match(validateManualFeeding({ ...base, correction: true, reason: '  ' }).join(), /Grund/);
   assert.deepEqual(validateManualFeeding({ ...base, correction: true, reason: 'falsch eingetippt' }), []);
+});
+
+test('rationsForCorrection: eine Korrektur rechnet mit der Ration, die bei der Fütterung galt, nicht mit der heutigen', () => {
+  const change = (/** @type {string} */ at, /** @type {any} */ fields) => ev(EVENT_TYPES.masterDataChanged, at, { entity: 'ration', entityId: lactatingRation().id, changes: Object.entries(fields).map(([field, to]) => ({ field, to })) });
+  const { id, ...fields } = lactatingRation();
+  const more = lactatingRation().items.map((i) => (i.feedId === 'gras2' ? { ...i, amount: { ...i.amount, value: i.amount.value + 100 } } : i));
+  const { original, correction } = scenario();
+  const events = [change('2026-10-01T05:00:00.000Z', fields), original, change('2026-10-09T18:00:00.000Z', { items: more })];
+  const today = projectMasterData(events).ration;
+  assert.deepEqual(today[id].items, more);
+  assert.deepEqual(rationsForCorrection(events, original.id, today)[id].items, fields.items);
+  // Auch nach einer ersten Korrektur bleibt es die ursprüngliche
+  assert.deepEqual(rationsForCorrection([...events, correction], original.id, today)[id].items, fields.items);
+  // Wurde früher schon mit einer umgebauten Ration korrigiert, passen nur deren Ladeschritte zu den Mengen
+  const sequence = { ...fields.sequence, steps: fields.sequence.steps.map((s) => (s.id === 's5' ? { ...s, id: 'neu' } : s)) };
+  const { s5, ...rest } = reference;
+  const rebuilt = ev(EVENT_TYPES.feedingCorrected, original.occurredAt, { feedingId: original.id, reason: 'x', replacement: buildManualFeedingPayload({ ration: { ...lactatingRation(), sequence }, feedsById: feeds, setup, amounts: { ...rest, neu: s5 }, completedAt: original.occurredAt, newId }) }, '2026-10-12T08:00:00.000Z');
+  assert.deepEqual(rationsForCorrection([...events, change('2026-10-11T05:00:00.000Z', { sequence }), rebuilt], original.id, today)[id].sequence, sequence);
+  // Ration zum Zeitpunkt unbekannt (z. B. Stammdaten später eingelesen): die heutige
+  assert.equal(rationsForCorrection([original, change('2026-10-20T05:00:00.000Z', fields)], original.id, today), today);
 });

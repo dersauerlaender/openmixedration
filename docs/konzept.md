@@ -726,8 +726,8 @@ Grassilage ca. 1000 kg FM aus Hauptsilo und Ballensilage im Wechsel, danach fest
 Korrektur-Ereignisse ändern, das Original bleibt sichtbar. Fütterungen in der Zukunft sind nicht möglich.
 Festgelegt (Stand 28.11.2026): Nachtragen und Korrigieren erfassen die Ist-Menge je Ladeschritt (wie die
 Additionswaage); die Fütterung ist als „nachgetragen“ markiert. Beim Nachtragen gilt die Ration, die an diesem Tag
-für die Gruppe gültig war. Eine Korrektur braucht einen Grund, rechnet mit dem TS-Gehalt der ursprünglichen
-Fütterung und kann Datum, Uhrzeit, Tierzahl, Restfutter, Stunden und Mengen ändern. Es gilt die zuletzt erfasste
+für die Gruppe gültig war. Eine Korrektur braucht einen Grund, rechnet mit dem TS-Gehalt und der Ration der ursprünglichen
+Fütterung (auch wenn die Ration seitdem geändert wurde, Stand 29.12.2026) und kann Datum, Uhrzeit, Tierzahl, Restfutter, Stunden und Mengen ändern. Es gilt die zuletzt erfasste
 Korrektur; Lager und Auswertungen rechnen mit ihr, das Original lässt sich in der Fütterung anzeigen.
 
 ## Beladereihenfolge und Erfassung je Schaufel

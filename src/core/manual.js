@@ -2,9 +2,30 @@
 // Das Ergebnis ist eine normale Fütterung (gleicher Inhalt wie bei der Erfassung am Mischwagen), markiert als manual.
 
 import { startLoading, addReading, completeStep, startTimer, stopTimer } from './loading.js';
-import { buildFeedingCompletedPayload } from './events.js';
+import { buildFeedingCompletedPayload, resolveFeedings } from './events.js';
+import { projectMasterData } from './masterdata.js';
 
 /** @typedef {import('./types.js').Ration} Ration */
+
+/**
+ * Rationen für die Korrektur einer Fütterung: der Stand, als sie erfasst wurde. Spätere Änderungen an der Ration dürfen das Soll einer alten
+ * Fütterung nicht verschieben. Passen deren Ladeschritte nicht zu den Mengen (früher schon mit einer umgebauten Ration korrigiert), gilt der
+ * Stand der letzten Korrektur, sonst der heutige.
+ * @param {import('./events.js').OmrEvent[]} events @param {string} feedingId @param {Record<string, Ration>} current heutige Rationen
+ * @returns {Record<string, Ration>}
+ */
+export function rationsForCorrection(events, feedingId, current) {
+  const f = resolveFeedings(events).find((x) => x.id === feedingId);
+  if (!f) return current;
+  const loaded = f.payload.steps.filter((/** @type {any} */ s) => s.kind === 'load').map((/** @type {any} */ s) => s.stepId);
+  for (const e of [f.original, f.corrections.at(-1)]) {
+    if (!e) continue;
+    const rations = projectMasterData(events.filter((x) => x.recordedAt <= e.recordedAt)).ration;
+    const steps = new Set(rations[f.payload.rationId]?.sequence?.steps?.map((/** @type {any} */ s) => s.id));
+    if (loaded.length && loaded.every((/** @type {string} */ id) => steps.has(id))) return rations;
+  }
+  return current;
+}
 
 /**
  * Inhalt einer nachgetragenen Fütterung.

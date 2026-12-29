@@ -1,7 +1,7 @@
 // Fütterungen nachtragen und korrigieren: Entwurf, Vorschau mit Soll und Ist je Ladeschritt, Speichern.
 // Prüfen und Rechnen übernimmt der Kern (manual.js).
 
-import { activeEntities, rationOfFeeding, buildManualFeedingPayload, carryOverGroups, EVENT_TYPES, feedingHistory, groupTargets, stepTargets, validateManualFeeding } from '../core/index.js';
+import { activeEntities, rationOfFeeding, rationsForCorrection, buildManualFeedingPayload, carryOverGroups, EVENT_TYPES, feedingHistory, groupTargets, stepTargets, validateManualFeeding } from '../core/index.js';
 import { manualSummary, stepTargetText } from './manual-view.js';
 import { uuidv7 } from './ids.js';
 import { allFeeds, feedingRationOf, feeds, goBack, hhmm, now, ration, rationOfGroup, recordEvent, state, todayLocal, update } from './runtime.js';
@@ -35,7 +35,7 @@ export function correctionDraft(feedingId) {
     } else amounts[s.stepId] = s.actualFmKg;
   }
   return {
-    correctionOf: feedingId, rationId: p.rationId, transition: p.transition, pasture: p.pasture, fed: p.fed, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
+    correctionOf: feedingId, rations: rationsForCorrection(state.events, feedingId, state.master.ration), rationId: p.rationId, transition: p.transition, pasture: p.pasture, fed: p.fed, groupId: p.groupId, groupName: p.groupName, feedsSnapshot: p.feeds,
     date, time, animalCount: p.animalCount, refusalPercent: p.refusalAllowance * 100, hours: p.hours, amounts, reason: '',
   };
 }
@@ -51,7 +51,7 @@ export function manualContext(d) {
         ...Object.fromEntries(Object.entries(d.feedsSnapshot).map(([id, snap]) => [id, { ...(base[id] ?? { id, name: snap.name }), dmFraction: snap.dmFraction, ...(snap.components ? { components: snap.components } : {}) }])),
       }
     : base;
-  const ration = d.correctionOf ? rationOfFeeding(state.master.ration, d, feeds) : rationOfDate(d.groupId, d.date);
+  const ration = d.correctionOf ? rationOfFeeding(d.rations, d, feeds) : rationOfDate(d.groupId, d.date);
   const setup = { animalCount: d.animalCount, refusalAllowance: Number.isFinite(d.refusalPercent) ? d.refusalPercent / 100 : NaN, hours: d.hours };
   let completedAt = '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && /^\d{2}:\d{2}$/.test(d.time ?? '')) completedAt = new Date(`${d.date}T${d.time}:00`).toISOString();
