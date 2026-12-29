@@ -112,9 +112,10 @@ function renderFeedingCost(cost, p, shares) {
     cost.estimatedFmKg > 0.5 ? `${formatKg(cost.estimatedFmKg)} mit geschätztem Preis` : '',
     cost.unpricedFmKg > 0.5 ? `${formatKg(cost.unpricedFmKg)} ohne Preis` : '',
   ].filter(Boolean);
+  const from = !none && cost.unpricedFmKg > 0.5 ? 'ab ' : '';
   const who = shares.length > 1 && main ? `${esc(main.groupName)}: ` : '';
-  const each = none ? '' : perDay !== null ? `${who}${formatEuro(perDay)} je Tier und Tag` : perAnimal !== null ? `${who}${formatEuro(perAnimal)} je Tier` : '';
-  return `<div class="totals"><div class="totals-row"><span class="label">Futterkosten</span><span class="num">${none ? '–' : formatEuro(cost.eur)}</span><strong></strong>
+  const each = none ? '' : perDay !== null ? `${who}${from}${formatEuro(perDay)} je Tier und Tag` : perAnimal !== null ? `${who}${from}${formatEuro(perAnimal)} je Tier` : '';
+  return `<div class="totals"><div class="totals-row"><span class="label">Futterkosten</span><span class="num">${none ? '–' : from + formatEuro(cost.eur)}</span><strong></strong>
     <span class="sub">${[each, ...notes].filter(Boolean).map(esc).join(' · ')}</span></div></div>`;
 }
 

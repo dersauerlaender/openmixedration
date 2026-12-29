@@ -121,16 +121,19 @@ export function renderReport(r, ui) {
   const groupRow = (/** @type {string} */ name, /** @type {any} */ g) => {
     const none = !(g.pricedFmKg > 0) && g.unpricedFmKg > 0;
     const missing = g.unpricedFmKg > 0.5 ? `<br><span class="muted small">${none ? 'ohne Preis' : `${formatStock(g.unpricedFmKg)} ohne Preis`}</span>` : '';
-    return `<tr><td>${esc(name)}${missing}</td><td class="num">${none ? '–' : formatEuro(g.eur)}</td><td class="num">${none ? '–' : eurPerAnimal(g.perAnimalDayEur)}</td></tr>`;
+    const from = !none && g.unpricedFmKg > 0.5 ? 'ab ' : '';
+    return `<tr><td>${esc(name)}${missing}</td><td class="num">${none ? '–' : from + formatEuro(g.eur)}</td><td class="num">${none ? '–' : (g.perAnimalDayEur === null ? '' : from) + eurPerAnimal(g.perAnimalDayEur)}</td></tr>`;
   };
   const eurPerAnimal = (/** @type {number|null} */ x) => (x === null ? '–' : formatEuro(x));
   const noPrices = costGroups.every(([, g]) => !(/** @type {any} */ (g).pricedFmKg > 0));
+  // Fehlt ein Preis, ist jede Summe nur eine Untergrenze
+  const costFrom = c && Object.values(c.unpriced).some((kg) => /** @type {number} */ (kg) > 0.5) ? 'ab ' : '';
   const costCard = c && (c.totalEur > 0 || c.consumptionEur > 0 || Object.keys(c.unpriced).length) ? `
     <section class="card">
       <h2>Futterkosten</h2>
       <div class="tiles">
-        <div class="tile"><span class="label">Gesamt</span><strong>${noPrices ? '–' : formatEuro(c.totalEur)}</strong></div>
-        <div class="tile"><span class="label">je Tier und Tag</span><strong>${noPrices ? '–' : eurPerAnimal(c.perAnimalDayEur)}</strong></div>
+        <div class="tile"><span class="label">Gesamt</span><strong>${noPrices ? '–' : costFrom + formatEuro(c.totalEur)}</strong></div>
+        <div class="tile"><span class="label">je Tier und Tag</span><strong>${noPrices ? '–' : (c.perAnimalDayEur === null ? '' : costFrom) + eurPerAnimal(c.perAnimalDayEur)}</strong></div>
         ${c.supplementEur > 0 ? `<div class="tile"><span class="label">davon Zufütterung</span><strong>${formatEuro(c.supplementEur)}</strong></div>` : ''}
         ${c.consumptionEur > 0 && !r.groupId ? `<div class="tile"><span class="label">Ohne Futteraufnahme</span><strong>${formatEuro(c.consumptionEur)}</strong></div>` : ''}
       </div>
@@ -145,7 +148,7 @@ export function renderReport(r, ui) {
       </table>
       ${c.provisional ? '<p class="message small">Enthält vorläufige Preise.</p>' : ''}
       ${Object.keys(c.estimated).length ? `<p class="muted small">Geschätzter Preis (letzte Charge mit Preis) für: ${kgList(c.estimated)}.</p>` : ''}
-      ${Object.keys(c.unpriced).length ? `<p class="message small">Ohne Preis: ${kgList(c.unpriced)}.</p>` : ''}
+      ${Object.keys(c.unpriced).length ? `<p class="message small">Ohne Preis: ${kgList(c.unpriced)}. Die Kosten sind deshalb zu niedrig.</p>` : ''}
       <p class="muted small help-text">Vorgelegte Menge × aktueller Preis der Charge (€/t FM). Ändert man einen Preis in der Charge, rechnen sich die Kosten neu. Weide ohne Kosten.</p>
     </section>` : '';
 
@@ -163,7 +166,7 @@ export function renderReport(r, ui) {
     io.provisionalFeed ? 'Vorläufig: Futterpreise.' : '',
     io.estimated ? 'Enthält geschätzte Futterpreise.' : '',
     io.homeGrownMarked ? '' : 'IOFC Zukauf: Noch kein Futtermittel ist als „Selbst erzeugt“ markiert (Stammdaten → Futtermittel), deshalb zählt alles als Zukauf.',
-    io.unpriced ? 'Futter ohne Preis fehlt in den Kosten.' : '',
+    io.unpriced ? 'Futter ohne Preis fehlt in den Kosten, der IOFC ist deshalb zu hoch.' : '',
     ioG.noPrice ? ioG.revenueEur > 0 ? 'Für einen Teil der Milch fehlt der Milchpreis, diese Tage zählen nicht mit.' : 'Der Milchpreis fehlt.' : '',
     ...ioGroups.filter(([gid, g]) => (!ioSel || gid === ioSel) && g.days > 0 && g.days < g.periodDays).map(([gid, g]) => `${gName(gid)}: Gerechnet mit ${g.days} von ${g.periodDays} Tagen. An den übrigen fehlt Milch oder Milchpreis, oder die Gruppe war nicht den ganzen Tag gefüttert.`),
   ].filter(Boolean) : [];

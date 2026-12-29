@@ -20,13 +20,13 @@ export const tabOfProblem = ({ section, text }) => (section === 'items' ? 'feed'
 
 /**
  * Kennzahlen über den Bereichen; bleiben beim Blättern stehen
- * @param {{dmKg:number, milkKg?:number, eur:number|null, iofcEur:number|null, lactating:boolean}|null} f je Tier und Tag, Milch je gemolkener Kuh; null = noch keine Mengen
+ * @param {{dmKg:number, milkKg?:number, eur:number|null, iofcEur:number|null, lactating:boolean, unpriced?:string[]}|null} f je Tier und Tag, Milch je gemolkener Kuh; null = noch keine Mengen
  */
 export function renderRationFigures(f) {
   if (!f) return '<p class="muted small">Kennzahlen stehen hier, sobald Mengen eingetragen sind.</p>';
   const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
   const cell = (/** @type {string} */ label, /** @type {number|null|undefined} */ x, /** @type {number} */ d, /** @type {string} */ unit) => `<span><strong>${typeof x === 'number' ? `${n(x, d)}\u00a0${unit}` : '–'}</strong><small>${label}</small></span>`;
-  return `${cell('TM je Tier', f.dmKg, 1, 'kg')}${f.lactating ? cell('Milch je Kuh', f.milkKg, 1, 'kg') : ''}${cell('Futterkosten', f.eur, 2, '€')}${f.lactating ? cell('IOFC je Tier', f.iofcEur, 2, '€') : ''}`;
+  return `${cell('TM je Tier', f.dmKg, 1, 'kg')}${f.lactating ? cell('Milch je Kuh', f.milkKg, 1, 'kg') : ''}${cell('Futterkosten', f.eur, 2, '€')}${f.lactating ? cell('IOFC je Tier', f.iofcEur, 2, '€') : ''}${f.eur === null && f.unpriced?.length ? `<p class="muted small figures-note">Kosten fehlen: kein Preis für ${esc(f.unpriced.join(', '))}</p>` : ''}`;
 }
 
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);

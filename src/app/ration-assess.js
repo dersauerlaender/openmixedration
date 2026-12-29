@@ -92,7 +92,8 @@ export function rationFigures(draft) {
   const result = resultOf(r, cow);
   const priced = r.costs.every((c) => c.eur !== null || c.dmKg < 0.01 * dmKg) && r.costs.some((c) => c.eur !== null);
   const eur = priced ? r.costs.reduce((s, c) => s + (c.eur ?? 0), 0) : null;
-  return { dmKg, lactating, eur, ...(result?.milkKg !== undefined ? { milkKg: result.milkKg * milkFactor } : {}), iofcEur: priced ? result?.iofcEur ?? null : null };
+  const unpriced = r.costs.filter((c) => c.eur === null && c.dmKg >= 0.01 * dmKg).map((c) => c.name);
+  return { dmKg, lactating, eur, unpriced, ...(result?.milkKg !== undefined ? { milkKg: result.milkKg * milkFactor } : {}), iofcEur: priced ? result?.iofcEur ?? null : null };
 }
 
 /** Grundlage für Reichweiten mit anderen Rationen @param {NonNullable<ReturnType<typeof rationParts>>} r */

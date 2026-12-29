@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.188.3', date: '2026-12-29', items: [
+    'Futterkosten: Fehlt für einen Teil des Futters der Preis, steht jetzt „ab …“ davor, und beim IOFC der Hinweis, dass er zu hoch ist. Die Ration nennt das Futtermittel ohne Preis.',
+  ] },
   { version: '0.188.2', date: '2026-12-29', items: [
     'Reichweite: Tage, Leer-Datum, Verbrauch und Bestand stehen jetzt ganz oben, die Entnahmen darunter.',
     'Lager: Halbe Ballen stehen mit Komma statt Punkt.',

@@ -236,3 +236,16 @@ test('Anzeige: Verbrauch ohne Gruppe heißt „ohne Gruppe“, nicht „?“', (
   assert.match(html, /<td>ohne Gruppe/);
   assert.doesNotMatch(html, /<td>\?/);
 });
+
+test('Anzeige: Fehlt ein Teil der Preise, stehen Kosten als „ab …“ da, sonst ohne', async () => {
+  const { renderRationFigures } = await import('../src/app/ration-tabs.js');
+  const ui = { preset: '30d', groups: [{ id: 'lakt', name: 'Laktierende' }] };
+  const html = (/** @type {any} */ min) => renderReport(feedingReport([stored('b1', 1, 'gras', 5000, { pricePerT: 40 }), stored('b2', 1, 'min', 500, min), feeding(3, { gras: 1000, min: 20 })], period), ui);
+  assert.match(html({}), /<strong>ab 40,00/);
+  assert.match(html({}), /Die Kosten sind deshalb zu niedrig/);
+  assert.match(html({ pricePerT: 1000 }), /<strong>60,00/);
+  assert.doesNotMatch(html({ pricePerT: 1000 }), /ab \d/);
+  const f = { dmKg: 20, eur: null, iofcEur: null, lactating: true, unpriced: ['Gras'] };
+  assert.match(renderRationFigures(f), /kein Preis für Gras/);
+  assert.doesNotMatch(renderRationFigures({ ...f, eur: 4, unpriced: [] }), /kein Preis/);
+});
