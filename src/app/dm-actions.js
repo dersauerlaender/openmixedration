@@ -3,6 +3,7 @@
 
 import { activeEntities, dmEstimate, dmFromWeights, fifoBatch, dmHistory, EVENT_TYPES, rationsInUse, rationSupplements, supplementSummary, supplementUse, validateDmMeasurement, validateSupplementReading, effectiveFeedings, mixDmFraction, validateMixDmMeasurement, supplementUseFromStock } from '../core/index.js';
 import { formatPercent, formatStock } from './format.js';
+import { tr } from './i18n.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { currentStock, goBack, hhmm, now, rationOfGroup, recordEvent, reloadEvents, state, todayLocal, update } from './runtime.js';
 
@@ -36,9 +37,9 @@ export async function resetDm(feedId) {
   try {
     await saveMasterData('feed', feed, { ...feed, dmFraction: row.estimate.base });
     await reloadEvents();
-    update(() => { state.message = `TS-Gehalt ${feed.name}: wieder ${formatPercent(row.estimate.base)}.`; });
+    update(() => { state.message = tr('TS-Gehalt {name}: wieder {percent}.', { name: feed.name, percent: formatPercent(row.estimate.base) }); });
   } catch (err) {
-    update(() => { state.message = `TS-Gehalt konnte nicht gespeichert werden: ${err}`; });
+    update(() => { state.message = tr('TS-Gehalt konnte nicht gespeichert werden: {error}', { error: String(err) }); });
   }
 }
 
@@ -154,7 +155,7 @@ async function saveMixDm(v) {
   const dmFraction = /** @type {number} */ (draftDm(d));
   const { measuredAt: at, ...payload } = m;
   await recordEvent(EVENT_TYPES.mixDmMeasured, { ...payload, dmFraction, computedDmFraction: computedMixDm(d.feedingId) }, at);
-  state.message = `TS der Mischung gespeichert: ${formatPercent(dmFraction)}.`;
+  state.message = tr('TS der Mischung gespeichert: {percent}.', { percent: formatPercent(dmFraction) });
   goBack();
 }
 
@@ -191,7 +192,9 @@ export async function saveDm() {
       await saveMasterData('feed', feed, { ...feed, dmFraction });
       await reloadEvents();
     }
-    state.message = `${d.method === 'estimate' ? 'TS-Schätzung' : 'TS-Messung'} gespeichert: ${feed.name} ${formatPercent(dmFraction)}.`;
+    const saved = { name: feed.name, percent: formatPercent(dmFraction) };
+    state.message = d.method === 'estimate' ? tr('TS-Schätzung gespeichert: {name} {percent}.', saved) : tr('TS-Messung gespeichert: {name} {percent}.', saved);
+    state.okMessage = state.message;
     goBack();
   } catch (err) {
     update(() => { v.problems = [String(err)]; });

@@ -97,7 +97,7 @@ function app(info) {
       <div class="segmented wrap">${Object.entries(LANGUAGES).map(([key, name]) => seg('language', key, `${name}${UNCHECKED[key] ? ' *' : ''}`, languagePref())).join('')}</div>
       ${UNCHECKED[languagePref()] ? `<p class="message small">${UNCHECKED[languagePref()]}<br>Ungeprüfte Übersetzung: Beim Beladen im Zweifel auf Deutsch umstellen.</p>` : ''}
       <p class="muted small">* ungeprüft, noch nicht von einer sprachkundigen Person gegengelesen.</p>
-      <p class="muted small">Gilt nur auf diesem Gerät. Übersetzt ist bisher alles rund um das Füttern: Startseite, Mischwagen, Futter vorlegen und Verwurf. Der Rest bleibt vorerst deutsch. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.</p>
+      <p class="muted small">Gilt nur auf diesem Gerät. Übersetzt ist bisher alles rund um das Füttern: Startseite, Mischwagen, Futter vorlegen, Verwurf und TS-Messung. Der Rest bleibt vorerst deutsch. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.</p>
     </section>
     <section class="card">
       <h2>App</h2>

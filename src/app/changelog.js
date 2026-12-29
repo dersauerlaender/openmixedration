@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.187.0', date: '2026-12-29', items: [
+    'Sprache: Die TS-Messung gibt es jetzt auch auf Englisch, Polnisch und Rumänisch, mit Anleitung für jedes Verfahren. Polnisch und Rumänisch sind weiter ungeprüft.',
+  ] },
   { version: '0.186.1', date: '2026-12-29', items: [
     'Sprache: Die polnischen und rumänischen Texte wurden mit einem zweiten Übersetzungsprogramm gegengeprüft und an rund 30 Stellen verbessert, zum Beispiel „Entladen bis“. Von einem Menschen gegengelesen sind sie weiterhin nicht.',
   ] },
