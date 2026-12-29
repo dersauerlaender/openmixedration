@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.191.0', date: '2026-12-29', items: [
+    'Start: Die App startet deutlich schneller, weil sie jetzt aus einer großen statt aus rund 190 kleinen Programmdateien besteht. Dafür lädt jedes Update das ganze Programm neu.',
+  ] },
   { version: '0.190.1', date: '2026-12-29', items: [
     'Fütterung im Verlauf: Bei freien Kategorien stehen jetzt ihr Name und die geladenen Futtermittel mit Menge, auch bei älteren Fütterungen.',
   ] },

@@ -13,20 +13,20 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.190.1';
+const VERSION = 'omr-shell-0.191.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
 
 /** Prüfwert je Datei (von tools/bump.py) */
 const HASHES = {
-  './': '0152b1d12a736295',
-  'index.html': '0152b1d12a736295',
+  './': '6d59f04de0d515a0',
+  'index.html': '6d59f04de0d515a0',
   'manifest.webmanifest': '052f7e4704c7a98d',
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '34e1a9e1f289700f',
+  'src/app/style.css': '1230ce8f0bdc0cb6',
   'src/app/main.js': '54e053c648153ada',
   'src/app/format.js': '708eec2f90cfa6f2',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '8e88251b34d6807c',
+  'src/app/version.js': '821dd3b1e648b1b9',
   'src/app/shell.js': '47dcf8d2d36d428c',
   'src/core/stock.js': '9e3bafbad44ca833',
   'src/app/stock-view.js': '516127109b2e1770',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'ec975d24caf3e8be',
+  'src/app/changelog.js': '75514eef4f24c2c1',
   'src/app/changelog-view.js': '6598248b4ddf494a',
   'src/app/range-view.js': 'ddd03a365885f60c',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -461,7 +461,7 @@ async function fetchChecked(url) {
 }
 
 self.addEventListener('install', (event) => {
-  // Schnellerer Start: Der Browser holt die rund 200 Dateien unter src/ direkt aus dem Cache dieser Version, ohne für jede
+  // Schnellerer Start: Der Browser holt die Dateien unter src/ direkt aus dem Cache dieser Version, ohne für jede
   // den Service Worker zu fragen. Kann er das nicht (Safari, Firefox), bleibt es beim Weg über „fetch“ unten.
   if (typeof event.addRoutes === 'function' && typeof URLPattern === 'function') {
     try {

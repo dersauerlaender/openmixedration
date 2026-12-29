@@ -31,8 +31,9 @@ tests/ tools/ docs/
 
 ## Feste Regeln
 
-1. **Keine Abhängigkeiten, kein Build.** ES-Module, ausgeliefert wie im Repo. Framework, TypeScript oder neue
-   Abhängigkeit nur nach Rückfrage.
+1. **Keine Abhängigkeiten, kein Build beim Entwickeln.** ES-Module; das Repo läuft ohne Installation. Einzige Ausnahme
+   (Nutzer, 29.12.2026): Die GitHub Action bündelt beim Veröffentlichen alle Skripte mit esbuild zu einer Datei
+   (`tools/build.js`). Framework, TypeScript oder weitere Abhängigkeit nur nach Rückfrage.
 2. **Fachlogik nur in `src/core`.** Die Oberfläche rechnet nichts selbst. Kernfunktionen sind rein (Zeit und IDs
    werden übergeben).
 3. **Tests.** Jede Kernfunktion hat Tests. Bei Fehlern zuerst ein reproduzierender Test. `npm test` vor jedem

@@ -5,7 +5,8 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 
-const root = resolve(new URL('..', import.meta.url).pathname);
+// SERVE_ROOT: anderer Ordner, z. B. die gebündelte Auslieferung in _site
+const root = resolve(process.env.SERVE_ROOT ?? new URL('..', import.meta.url).pathname);
 const port = Number(process.argv[2] ?? process.env.PORT ?? 8080);
 
 const types = {

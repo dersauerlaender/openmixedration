@@ -2,7 +2,7 @@
 // Steuert Chrome über das DevTools-Protokoll (tools/cdp.js), ohne Abhängigkeiten. Ohne Chrome wird er übersprungen;
 // CHROME_PATH zeigt auf einen anderen Browser. Die Daten sind erfunden, keine Betriebsdaten.
 
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -13,6 +13,10 @@ import { findChrome, launchChrome, openPage } from '../tools/cdp.js';
 import { makeEvent, EVENT_TYPES, createBackup, effectiveFeedings } from '../src/core/index.js';
 import { buildDemoEvents } from '../src/app/demo-data.js';
 import { buildPdf, LAB_ROWS, table } from './pdf-build.js';
+
+/** Mit SERVE_ROOT läuft der Klicktest gegen die gebündelte Auslieferung. Dort gibt es keine einzelnen Skripte: Tests, die in der Seite welche laden, entfallen (sie laufen mit `npm test`) */
+const test = (/** @type {string} */ name, /** @type {any} */ options, /** @type {() => any} */ fn) => nodeTest(name,
+  process.env.SERVE_ROOT && /import\('\/src\//.test(String(fn)) ? { ...options, skip: 'braucht einzelne Skripte' } : options, fn);
 
 const chrome = findChrome();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -34,6 +34,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
       - name: Seite zusammenstellen
         run: |
           mkdir _site
@@ -45,6 +49,11 @@ jobs:
           cp -r server pack/openmixedration-server
           cp src/core/qr.js LICENSE pack/openmixedration-server/
           (cd pack && zip -qr ../_site/server/openmixedration-server.zip openmixedration-server)
+      # Schnellerer Start: alle Skripte in einer Datei. Danach der Klicktest mit genau dem, was ausgeliefert wird
+      - name: Skripte bündeln
+        run: node tools/build.js _site
+      - name: Klicktest mit der gebündelten Fassung
+        run: SERVE_ROOT="$PWD/_site" node --test tests/ui.test.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

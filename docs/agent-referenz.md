@@ -73,7 +73,8 @@ angenommen werden; das FM-Ergebnis muss unabhängig davon stimmen.
 ## Auslieferung und Release
 
 - Eine GitHub Action (`.github/workflows/pages.yml`) führt bei jedem Push auf `main` die Tests aus und
-  veröffentlicht nur bei grünen Tests auf GitHub Pages.
+  veröffentlicht nur bei grünen Tests auf GitHub Pages. Davor bündelt `tools/build.js` die Skripte in `_site` und schreibt
+  dort Dateiliste und Prüfwerte neu; der Klicktest läuft danach noch einmal mit dieser Fassung (`SERVE_ROOT`).
 - Neue Version: Eintrag in `src/app/changelog.js` (Versionshinweise, Alltagssprache), dann
   `python3 tools/bump.py X.Y.Z [neue Dateien]`; setzt Version und Prüfwerte je Datei (`tests/release.test.js`
   prüft beides).

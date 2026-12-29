@@ -45,8 +45,8 @@
       <p class="start-real muted small"></p>
     </div>
     <script>
-      // Startanzeige, bis main.js zum ersten Mal zeichnet und sie ersetzt. Der Fortschritt ist echt (geladene Dateien,
-      // danach Daten), die Sprüche sind Zierde. Hier im HTML, damit sie vor allen anderen Dateien da ist.
+      // Startanzeige, bis main.js zum ersten Mal zeichnet und sie ersetzt. Die Zeile darunter ist echt
+      // (App laden, danach Daten), die Sprüche sind Zierde. Hier im HTML, damit sie vor allen anderen Dateien da ist.
       (function () {
         try {
           var box = document.getElementById('start-screen');
@@ -57,29 +57,23 @@
             files: ['Silos werden abgedeckt', 'Siloreifen werden umverteilt', 'Schlepper wird vorgeglüht', 'Mischwagen wird angehängt', 'Siloplane wird gesucht'],
             data: ['Futterreste werden entfernt', 'Futter wird angeschoben', 'Kühe werden ans Fressgitter gerufen', 'Futtertisch wird gefegt'],
           };
-          // So viele Dateien waren es beim letzten Start; beim allerersten Mal geschätzt
-          var total = Number(localStorage.getItem('omr-startFiles')) || 190, count = 0, phase = 'files';
+          // Fährt so schnell, wie das Laden beim letzten Start gedauert hat; beim allerersten Mal geschätzt
+          var expected = Math.min(15000, Math.max(300, Number(localStorage.getItem('omr-startMs')) || 2500)), phase = 'files';
           var at = Math.floor(Math.random() * 5);
           var say = function () { line.textContent = plain || jokes[phase][at++ % jokes[phase].length] + ' …'; };
-          var go = function (part) { move.style.transform = 'translateX(' + Math.round(part * 100) + '%)'; };
-          var shown = 0;
-          var watch = new PerformanceObserver(function (list) {
-            list.getEntries().forEach(function (e) { if (/\.js(\?|$)/.test(e.name)) count++; });
-            // Höchstens alle 150 ms zeichnen, sonst bremst die Anzeige das Laden
-            if (phase !== 'files' || performance.now() - shown < 150) return;
-            shown = performance.now();
-            go(Math.min(1, count / total) * 0.8);
-            if (!plain) real.textContent = 'App wird geladen: ' + Math.min(count, total) + ' von ' + total + ' Dateien';
-          });
-          watch.observe({ type: 'resource', buffered: true });
+          var go = function (part, ms) { move.style.transitionDuration = ms + 'ms'; move.style.transform = 'translateX(' + part * 100 + '%)'; };
           var timer = setInterval(say, 1200);
           say();
+          if (!plain) real.textContent = 'App wird geladen';
+          // Erst nach dem ersten Bild losfahren, sonst springt der Schlepper gleich ans Ziel
+          requestAnimationFrame(function () { setTimeout(function () { if (phase === 'files') go(0.8, expected); }, 0); });
           window.omrStart = {
-            data: function () { phase = 'data'; say(); go(0.9); if (!plain) real.textContent = 'Fütterungen und Bestände werden gelesen'; },
-            done: function () {
-              clearInterval(timer); watch.disconnect();
-              if (count > 20) try { localStorage.setItem('omr-startFiles', String(count)); } catch (e) {}
+            data: function () {
+              phase = 'data'; say(); go(0.95, 400);
+              if (!plain) real.textContent = 'Fütterungen und Bestände werden gelesen';
+              try { localStorage.setItem('omr-startMs', String(Math.round(performance.now()))); } catch (e) {}
             },
+            done: function () { clearInterval(timer); },
           };
         } catch (e) {}
       })();
