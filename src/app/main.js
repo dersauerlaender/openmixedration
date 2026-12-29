@@ -1705,7 +1705,7 @@ function renderView() {
 
 /** Reichweite für die Ansicht „Reichweite“: ein Futtermittel oder eine zusammengefasste Gruppe @param {any} v */
 function rangeForView(v) {
-  const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() });
+  const ranges = feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats(), events: state.events });
   const combined = /** @type {any[]} */ (combineRanges(ranges, state.master.feed, now()));
   if (v.group) return combined.find((x) => x.name === v.group);
   // Austauschbare Futtermittel wie in der Übersicht: allein für alle
@@ -1746,7 +1746,7 @@ function renderHome(history) {
       const today = todayLocal();
       return main ? renderIntakeSpark(derived('intake', `${today}|${main.id}`, () => feedingReport(state.events, { ...periodPreset('14d', today), groupId: main.id, feeds: state.master.feed, grades: limits().grades }).days), main.name, main.id) : '';
     },
-    ranges: () => renderRangeOverview(combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats() }), state.master.feed, now()), state.master.feed),
+    ranges: () => renderRangeOverview(combineRanges(feedRanges({ stock: currentStock(), master: state.master, feeds: allFeeds(), today: todayLocal(), asOf: now(), bales: baleStats(), events: state.events }), state.master.feed, now()), state.master.feed),
   }, isWide() ? (key) => ['news', 'intake', 'ranges'].includes(key) : undefined) + arrangeButton('feed', HOME_TILES, tileLayouts.feed);
 }
 

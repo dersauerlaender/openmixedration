@@ -2,7 +2,8 @@
 // Grundlage ist der tatsächliche Verbrauch der letzten Tage; ohne Verbrauch (z. B. künftige Ration) der Plan
 // aus der Ration (Tierzahl × Menge je Tier × Restfutter-Zuschlag, für 24 Stunden).
 
-import { activeRation, activeEntities } from './masterdata.js';
+import { isBaleRation } from './balerations.js';
+import { activeRation, activeEntities, projectMasterData } from './masterdata.js';
 import { feedingTargets } from './ration.js';
 import { groupFeedingFactor } from './unloading.js';
 import { applyPasture } from './pasture.js';
@@ -46,12 +47,13 @@ const feedsOfRation = (r) => r.items.flatMap((i) => (i.kind === 'feed' ? [i.feed
  * Dazu Futtermittel ohne Ration, die in den letzten 7 Tagen verbraucht wurden (z. B. Ballen nach Bedarf). Für Ballen
  * zusätzlich die übrige Anzahl und der Verbrauch in Ballen je Tag (über das mittlere Ballengewicht).
  * @param {{stock: ReturnType<typeof import('./stock.js').computeStock>, master: import('./masterdata.js').MasterData, today: string, asOf: string,
- *   feeds?: Record<string, any>, bales?: ReturnType<typeof import('./bales.js').baleBatchStats>}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed
+ *   feeds?: Record<string, any>, bales?: ReturnType<typeof import('./bales.js').baleBatchStats>, events?: import('./events.js').OmrEvent[]}} input feeds: Futtermittel einschließlich Mischsilos (storageMixFeeds), Standard master.feed;
+ *   events: für den Stand der Rationen der letzten Tage, ohne sie zählt nach einem Rationswechsel weiter der bisherige Verbrauch
  * @returns {{feedId:string, remainingFmKg:number, remainingDmKg:number, perDayFmKg:number, perDayDmKg:number, useDays?:number, basis:'actual'|'plan'|'none',
- *   daysLeft:number|null, emptyOn:string|null, noStock?:true, startsOn?:string, rationNames:string[], transition?:{fullFrom:string, afterPerDayFmKg:number}, bales?: {remainingCount:number, perDay:number, daysPerBale:number|null},
+ *   daysLeft:number|null, emptyOn:string|null, noStock?:true, startsOn?:string, rationNames:string[], transition?:{fullFrom:string, afterPerDayFmKg:number}, rationChange?:{until:string}, bales?: {remainingCount:number, perDay:number, daysPerBale:number|null},
  *   consumption?: {basis:'levels'|'estimate', restPerDayFmKg:number, fedPerDayFmKg:number, from:string|null, to:string|null, lastActual:{restPerDayFmKg:number, from:string, to:string}|null, open:any}}[]}
  */
-export function feedRanges({ stock, master, today, asOf, feeds = master.feed, bales }) {
+export function feedRanges({ stock, master, today, asOf, feeds = master.feed, bales, events }) {
   // Mischsilo-Positionen auf die Futtermittel im Silo verteilen
   /** @param {Record<string, number>} plan */
   const expand = (plan) => {
@@ -117,8 +119,9 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
   // Noch nie eingelagert (und ohne Stand): Der Bestand ist unbekannt, nicht leer. Dann gibt es keine Reichweite (noStock)
   const everStored = new Set(Object.values(stock.batches).map((b) => b.feedId));
   const ramps = transitionPlans({ master, today, feeds, expand });
+  const changes = events ? rationChanges({ master, today, feeds, expand, events }) : {};
   // Ohne Lagerführung wird nichts abgebucht, eine Reichweite gibt es dann nicht
-  const result = [...info.entries()].filter(([feedId]) => feeds[feedId]?.stockTracked !== false).map(([feedId, x]) => {
+  const result = [...info.entries()].filter(([feedId]) => feeds[feedId]?.stockTracked !== false).flatMap(([feedId, x]) => {
     const s = stock.feeds[feedId];
     const cons = stock.consumption?.[feedId];
     const remainingFmKg = s?.remainingFmKg ?? 0;
@@ -137,13 +140,18 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
         ...(bale ? { bales: { remainingCount: bale.remainingCount, perDay, daysPerBale: perDay > 0 ? 1 / perDay : null } } : {}) };
     }
     const actual = s?.usePerDayFmKg ?? 0;
-    const basis = actual > 0 ? 'actual' : x.planned > 0 ? 'plan' : 'none';
+    // Nach einem Rationswechsel steckt im bisherigen Verbrauch noch die alte Menge: Für die Gruppen mit geänderter Menge gilt der Plan
+    const change = cons || rangeGroupOf(master.feed[feedId]) || !s?.usage ? undefined : changes[feedId];
+    const changedUse = change && useAfterChange(s?.usage?.groups ?? [], change.planned, feeds[feedId]?.dmFraction ?? 0);
+    // Steht nicht mehr in der Ration und wird auch sonst nicht gefressen
+    if (changedUse && !(changedUse.fmKg > 1e-6)) return [];
+    const basis = changedUse ? 'plan' : actual > 0 ? 'actual' : x.planned > 0 ? 'plan' : 'none';
     const consumption = cons && cons.use.basis !== 'none' && actual > 0 ? { basis: cons.use.basis, restPerDayFmKg: cons.use.restPerDayFmKg ?? 0, fedPerDayFmKg: cons.use.fedPerDayFmKg, from: cons.use.from, to: cons.use.to, lastActual: cons.lastActual, open: cons.open } : undefined;
-    const perDayFmKg = basis === 'actual' ? actual : x.planned;
+    const perDayFmKg = changedUse ? changedUse.fmKg : basis === 'actual' ? actual : x.planned;
     // Reichweite in TM: tatsächlicher Verbrauch in TM, Plan mit dem aktuellen TS (wie die Ration rechnet)
     const remainingDmKg = s?.remainingDmKg ?? 0;
-    const perDayDmKg = basis === 'actual' ? s?.usePerDayDmKg ?? 0 : x.planned * (feeds[feedId]?.dmFraction ?? 0);
-    const startsOn = basis === 'plan' ? x.startsOn : undefined;
+    const perDayDmKg = changedUse ? changedUse.dmKg : basis === 'actual' ? s?.usePerDayDmKg ?? 0 : x.planned * (feeds[feedId]?.dmFraction ?? 0);
+    const startsOn = basis === 'plan' && !changedUse ? x.startsOn : undefined;
     let daysLeft = null;
     let emptyOn = null;
     if (perDayFmKg > 0 && !noStock) {
@@ -154,7 +162,7 @@ export function feedRanges({ stock, master, today, asOf, feeds = master.feed, ba
     const b = baleInfo[feedId];
     const balesPerDay = b && b.kgPerBale > 0 ? perDayFmKg / b.kgPerBale : 0;
     const baleRange = b ? { remainingCount: b.remainingCount, perDay: balesPerDay, daysPerBale: balesPerDay > 0 ? 1 / balesPerDay : null } : undefined;
-    return { feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, ...(noStock ? { noStock: /** @type {true} */ (true) } : {}), startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}), ...(consumption ? { consumption } : {}) };
+    return { feedId, remainingFmKg, remainingDmKg, perDayFmKg, perDayDmKg, ...(basis === 'actual' ? { useDays: s?.useDays, usage: s?.usage } : change ? { usage: s?.usage, rationChange: { until: change.until } } : {}), basis: /** @type {any} */ (basis), daysLeft, emptyOn, ...(noStock ? { noStock: /** @type {true} */ (true) } : {}), startsOn, rationNames: [...x.rationNames], ...(baleRange ? { bales: baleRange } : {}), ...(consumption ? { consumption } : {}) };
   });
   return result.sort((a, b) => (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) || a.feedId.localeCompare(b.feedId));
 }
@@ -178,12 +186,10 @@ function transitionPlans({ master, today, feeds, expand }) {
     const plan = {};
     const add = (/** @type {Record<string, number>} */ use) => { for (const [f, kg] of Object.entries(use)) plan[f] = (plan[f] ?? 0) + kg; };
     for (const { g, ration } of groups) {
-      const r = rationOnDay(master.ration, ration, date, feeds);
-      for (const i of r.items) if (i.kind === 'category' && i.feeds.length > 1) for (const f of i.feeds) for (const c of feeds[f.feedId]?.components ?? [{ feedId: f.feedId }]) unknown.add(c.feedId);
-      let factor = 1;
-      try { factor = groupFeedingFactor(r, feeds, g.id); } catch { /* ohne Menge: wie die Hauptgruppe */ }
-      add(expand(plannedDailyUse(r, feeds, g.animalCount * factor, r.groupId === g.id ? r.refusalAllowance : 0)));
-      add(plannedSupplementUse(r, feeds, g.id, g.animalCount));
+      const p = groupPlan(master.ration, ration, g, date, feeds, expand);
+      p.unknown.forEach((f) => unknown.add(f));
+      add(p.mix);
+      add(p.supplement);
     }
     plans.push(plan);
   }
@@ -194,6 +200,85 @@ function transitionPlans({ master, today, feeds, expand }) {
     if (!unknown.has(f) && perDay.some((kg) => Math.abs(kg - perDay[0]) > 1e-6)) out[f] = { perDay, fullFrom: end };
   }
   return out;
+}
+
+/**
+ * Geplanter Verbrauch einer Gruppe an einem Tag in kg FM je Futtermittel; `unknown`: Futtermittel aus Kategorie-Positionen mit freiem Verhältnis
+ * @param {Record<string, any>} rations @param {any} ration @param {any} g @param {string} date @param {Record<string, any>} feeds @param {(plan:Record<string, number>) => Record<string, number>} expand
+ */
+function groupPlan(rations, ration, g, date, feeds, expand) {
+  const r = rationOnDay(rations, ration, date, feeds);
+  /** @type {Set<string>} */
+  const unknown = new Set();
+  for (const i of r.items) if (i.kind === 'category' && i.feeds.length > 1) for (const f of i.feeds) for (const c of feeds[f.feedId]?.components ?? [{ feedId: f.feedId }]) unknown.add(c.feedId);
+  let factor = 1;
+  try { factor = groupFeedingFactor(r, feeds, g.id); } catch { /* ohne Menge: wie die Hauptgruppe */ }
+  const mix = expand(plannedDailyUse(r, feeds, g.animalCount * factor, r.groupId === g.id ? r.refusalAllowance : 0));
+  return { mix, supplement: plannedSupplementUse(r, feeds, g.id, g.animalCount), unknown, failed: r.items.length > 0 && !Object.keys(mix).length && !unknown.size };
+}
+
+/** So lange zählt nach einem Rationswechsel der Plan: Tage, die der Verbrauch je Tag zurückschaut */
+const LOOK_BACK_DAYS = 7;
+/** Kleinere Änderungen der Menge machen für die Reichweite nichts aus */
+const CHANGE_SHARE = 0.02;
+
+/**
+ * Futtermittel, deren Menge sich für eine Gruppe in den letzten 7 Tagen geändert hat: neue oder geänderte Ration oder Übergang. Verglichen wird der heutige
+ * Plan mit dem jedes dieser Tage, nach dem Stand der Rationen zu Tagesbeginn. Gerechnet wird mit der heutigen Tierzahl. Gab es vorher keine Ration oder gilt jetzt „Ballen frei“, zählt der Verbrauch.
+ * @param {{master: import('./masterdata.js').MasterData, today:string, feeds:Record<string, any>, expand:(plan:Record<string, number>) => Record<string, number>, events:import('./events.js').OmrEvent[]}} input
+ * @returns {Record<string, {until:string, planned:Record<string, number>}>} planned: kg FM je Tag je Gruppe (Kennung wie `useByGroup`); until: ab dann zählt wieder der Verbrauch
+ */
+function rationChanges({ master, today, feeds, expand, events }) {
+  const dates = Array.from({ length: LOOK_BACK_DAYS }, (_, i) => shiftDate(today, i - LOOK_BACK_DAYS));
+  const since = berlinDayStart(dates[0]);
+  const isRation = (/** @type {any} */ e) => e.type === 'masterdata.changed' && e.payload.entity === 'ration';
+  const edited = events.some((e) => (isRation(e) || e.type === 'entry.voided') && Date.parse(e.recordedAt) >= since);
+  /** @type {any[]|undefined} */
+  let history;
+  const rationsOn = (/** @type {string} */ date) => {
+    if (!edited) return master.ration;
+    history ??= events.filter((e) => isRation(e) || e.type === 'entry.voided');
+    return projectMasterData(history.filter((e) => e.type === 'entry.voided' || Date.parse(e.recordedAt) < berlinDayStart(date))).ration;
+  };
+  const past = dates.map((date) => ({ date, rations: rationsOn(date) }));
+  /** @type {ReturnType<typeof rationChanges>} */
+  const out = {};
+  for (const g of activeEntities(master.feedGroup)) {
+    const ration = activeRation(master.ration, g.id, today);
+    if (!ration || isBaleRation(ration)) continue;
+    // Üblicher Fall ohne Rechnung: dieselbe Ration, nichts bearbeitet, kein Übergang
+    if (!edited && past.every((p) => activeRation(p.rations, g.id, p.date) === ration && !transitionState(p.rations, ration, p.date))) continue;
+    const now = groupPlan(master.ration, ration, g, today, feeds, expand);
+    if (now.failed) continue;
+    for (const { date, rations } of past) {
+      const old = activeRation(rations, g.id, date);
+      if (!old) continue;
+      const before = groupPlan(rations, old, g, date, feeds, expand);
+      if (before.failed && !isBaleRation(old)) continue;
+      for (const kind of /** @type {const} */ (['mix', 'supplement'])) {
+        for (const f of new Set([...Object.keys(now[kind]), ...Object.keys(before[kind])])) {
+          const a = now[kind][f] ?? 0, b = before[kind][f] ?? 0;
+          if (now.unknown.has(f) || before.unknown.has(f) || Math.abs(a - b) <= CHANGE_SHARE * Math.max(a, b)) continue;
+          const x = (out[f] ??= { until: '', planned: {} });
+          x.planned[kind === 'mix' ? g.id : `@supplement:${g.id}`] = a;
+          const until = shiftDate(date, LOOK_BACK_DAYS + 1);
+          if (until > x.until) x.until = until;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Verbrauch je Tag nach einem Rationswechsel: geplante Menge der Gruppen, bei denen sie sich geändert hat, dazu der Verbrauch der übrigen
+ * @param {{groupId:string, days:number, totalFmKg:number, totalDmKg:number}[]} groups @param {Record<string, number>} planned @param {number} dmFraction
+ */
+function useAfterChange(groups, planned, dmFraction) {
+  const plannedFm = Object.values(planned).reduce((s, x) => s + x, 0);
+  const others = groups.filter((g) => planned[g.groupId] === undefined);
+  const dmKg = plannedFm * dmFraction + others.reduce((s, g) => s + g.totalDmKg / g.days, 0);
+  return { dmKg, fmKg: dmKg > 0 && dmFraction > 0 ? dmKg / dmFraction : plannedFm + others.reduce((s, g) => s + g.totalFmKg / g.days, 0) };
 }
 
 /**

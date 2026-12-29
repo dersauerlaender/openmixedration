@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildManualFeedingPayload, copyRation, dmReminders, feedRanges, rampDays, feedingRation, feedingTargets, groupTargets, mixRations, previousRation, rationOfFeeding, rationOnDay, rationPerAnimal,
+  buildManualFeedingPayload, copyRation, dmReminders, computeStock, feedRanges, makeEvent, masterDataChange, rampDays, feedingRation, feedingTargets, groupTargets, mixRations, previousRation, rationOfFeeding, rationOnDay, rationPerAnimal,
   rationProblems, rationsInUse, stepTargets, transitionState, validateCategoryItem,
 } from '../src/core/index.js';
 import { feeds, lactatingRation } from './fixtures.js';
@@ -238,4 +238,52 @@ test('Aufgeteilter Vorgänger: Futter nur aus A folgt auf den Schritt, der in A 
   const b = ration('b', '2026-12-01', [feed('g', 'gras2', dm(10)), feed('f', 'fhk', dm(0.05)), feed('k', 'af', dm(3))], { transitionDays: 4 });
   b.sequence.steps = [...split(), load('k')];
   assert.deepEqual(mixRations(a, b, 0.2, feeds).ration.sequence.steps.map((s) => s.id), ['s1', 's-f', 's3', 'step:from:p', 's-k']);
+});
+
+test('Reichweite nach einem Rationswechsel: 7 Tage mit der neuen Ration, nur bei geänderter Menge und nur für diese Gruppe', async () => {
+  const at = (/** @type {number} */ d, h = 6) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
+  let n = 0;
+  const e = (/** @type {any} */ type, /** @type {string} */ when, /** @type {any} */ payload) => makeEvent({ id: `e${String(++n).padStart(3, '0')}`, type, deviceId: 'd', occurredAt: when, recordedAt: when, payload });
+  const save = (/** @type {any} */ before, /** @type {any} */ after, /** @type {string} */ when) => e('masterdata.changed', when, masterDataChange({ entity: 'ration', before, after }));
+  const a = ration('a', '2026-10-01', [feed('g1', 'gras2', dm(10)), feed('p1', 'ps', dm(4)), feed('k1', 'af', dm(3))]);
+  const b = ration('b', '2026-12-10', [feed('g1', 'gras2', dm(14)), feed('k1', 'af', dm(3))]);
+  const other = { ...ration('o', '2026-10-01', [feed('g9', 'gras2', dm(5))]), groupId: 'h' };
+  const master = (/** @type {any[]} */ ...rs) => /** @type {any} */ ({ ration: all(...rs), feedGroup: { g: { id: 'g', name: 'G', animalCount: 10 }, h: { id: 'h', name: 'H', animalCount: 10 } }, feed: feeds, storage: {}, feedCategory: {}, device: {} });
+  const fed = (/** @type {any} */ r, /** @type {number} */ d, factor = 1) => e('feeding.completed', at(d), { groupId: r.groupId, groupName: r.groupId, hours: 24, totals: {}, items: r.items.map((/** @type {any} */ i) => ({ itemId: i.id, feedId: i.feedId })),
+    steps: r.items.map((/** @type {any} */ i) => ({ stepId: i.id, itemId: i.id, kind: 'load', readings: [{ id: `r${++n}`, fmKg: (i.amount.value * 10 * factor) / feeds[i.feedId].dmFraction, dmKg: i.amount.value * 10 * factor }] })) });
+  const stored = ['gras2', 'ps', 'af'].map((f) => e('batch.stored', '2026-09-01T06:00:00.000Z', { feedId: f, storageId: 's', fmKg: 100000 }));
+  const days = (/** @type {number} */ from, /** @type {number} */ to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  // Gruppe h frisst 20 % mehr als geplant: Das bleibt so stehen
+  const events = [...stored, save(undefined, a, '2026-09-30T06:00:00.000Z'), save(undefined, other, '2026-09-30T06:00:00.000Z'), save(undefined, b, at(9, 15)),
+    ...days(1, 9).map((d) => fed(a, d)), ...days(10, 20).map((d) => fed(b, d)), ...days(1, 20).map((d) => fed(other, d, 1.2))];
+  const ranges = (/** @type {any[]} */ list, /** @type {any} */ m, /** @type {number} */ d) => {
+    const seen = list.filter((x) => x.recordedAt <= at(d, 8));
+    const stock = computeStock(seen, { feeds, storages: {}, asOf: at(d, 8) });
+    return Object.fromEntries(feedRanges({ stock, master: m, today: at(d).slice(0, 10), asOf: at(d, 8), events: seen }).map((x) => [x.feedId, x]));
+  };
+  const m = master(a, b, other);
+  assert.equal(ranges(events, m, 9).gras2.basis, 'actual');
+  for (const d of [10, 13, 16]) {
+    const r = ranges(events, m, d);
+    close(r.gras2.perDayDmKg, 140 + 60, 1e-6);
+    assert.equal(r.gras2.rationChange?.until, '2026-12-17');
+    assert.equal(r.ps, undefined, 'nicht mehr in der Ration');
+    assert.equal(r.af.basis, 'actual', 'Menge unverändert');
+  }
+  const later = ranges(events, m, 17).gras2;
+  assert.deepEqual([later.basis, later.rationChange], ['actual', undefined]);
+  close(later.perDayDmKg, 200, 1e-6);
+
+  // Menge in derselben Ration geändert
+  const more = { ...a, items: [feed('g1', 'gras2', dm(12)), ...a.items.slice(1)] };
+  const edited = [...events.filter((x) => x.payload.entityId !== 'b' && x.occurredAt <= at(9, 23)), save(a, more, at(9, 15)), ...days(10, 12).map((d) => fed(more, d)), ...days(10, 12).map((d) => fed(other, d, 1.2))];
+  close(ranges(edited, master(more, other), 12).gras2.perDayDmKg, 120 + 60, 1e-6);
+  assert.equal(ranges(edited, master(more, other), 12).ps.basis, 'actual');
+  // Erste Ration der Gruppe: Es zählt der Verbrauch
+  const first = [...stored, save(undefined, { ...b, validFrom: '2026-12-01' }, at(10, 5)), ...days(10, 12).map((d) => fed(b, d))];
+  assert.equal(ranges(first, master({ ...b, validFrom: '2026-12-01' }), 12).gras2.basis, 'actual');
+
+  const { renderRangeDetail } = await import('../src/app/range-view.js');
+  const html = renderRangeDetail(ranges(events, m, 13).gras2, { name: 'Gras', usage: null, plannedText: 'B' });
+  assert.match(html, /Die Ration hat sich in den letzten Tagen geändert.*Ab 17\.12\.\d* zählt wieder der tatsächliche Verbrauch/s);
 });

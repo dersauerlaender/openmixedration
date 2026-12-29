@@ -100,7 +100,7 @@ export function rationFigures(draft) {
 function rangeBase({ feeds, group }) {
   const { stock, asOf } = stockNow();
   const today = todayLocal();
-  const ranges = derived('combinedRanges', `${today}|${asOf}`, () => combineRanges(feedRanges({ stock, master: state.master, feeds, today, asOf, bales: baleStats() }), state.master.feed, asOf));
+  const ranges = derived('combinedRanges', `${today}|${asOf}`, () => combineRanges(feedRanges({ stock, master: state.master, feeds, today, asOf, bales: baleStats(), events: state.events }), state.master.feed, asOf));
   const active = rationParts(rationOfGroup(group.id));
   return { ranges, stock, master: state.master, feeds, today, asOf, active: active && side(active) };
 }

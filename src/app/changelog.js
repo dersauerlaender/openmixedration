@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.193.0', date: '2026-12-29', items: [
+    'Reichweite: Nach einem Rationswechsel oder am Ende eines Übergangs sprang die Reichweite, weil im Verbrauch noch die alte Menge steckte. Jetzt rechnet die App 7 Tage lang mit der neuen Ration, aber nur bei Futtermitteln, deren Menge sich geändert hat. Unter „Rechnung“ steht, ab wann wieder der tatsächliche Verbrauch zählt.',
+  ] },
   { version: '0.192.6', date: '2026-12-29', items: [
     'Rationsübergang: Beginnt eine neue Ration, während der vorige Übergang noch läuft, erinnert die App jetzt auch an die TS-Messung der Futtermittel, die nur noch aus der ältesten Ration kommen.',
   ] },

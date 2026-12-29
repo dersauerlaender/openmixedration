@@ -11,7 +11,7 @@ import { allFeeds, goBack, openView, reloadEvents, state, stockNow, todayLocal, 
 export function rangesWithGoals() {
   const { stock, asOf } = stockNow();
   const today = todayLocal();
-  return combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today, asOf, bales: baleStats() }), state.master.feed, asOf).map((r) => ({ ...r, goal: goalState(r, state.master.feed, today, asOf), appointment: appointmentState(r, state.master.feed, today) }));
+  return combineRanges(feedRanges({ stock, master: state.master, feeds: allFeeds(), today, asOf, bales: baleStats(), events: state.events }), state.master.feed, asOf).map((r) => ({ ...r, goal: goalState(r, state.master.feed, today, asOf), appointment: appointmentState(r, state.master.feed, today) }));
 }
 
 export function openStockGoals() {

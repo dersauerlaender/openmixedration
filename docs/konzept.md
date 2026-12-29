@@ -81,6 +81,10 @@ Gruppe und B gemischt. Ohne vorherige Ration gilt B sofort.
   hat es keine Reichweite in Tagen. Ausnahmen mit dem bisherigen Verbrauch: austauschbare Futtermittel („Reichweite zusammen
   mit“), Verbrauch aus Ständen und Futtermittel aus Kategorie-Positionen mit freiem Verhältnis. Eine künftige Ration zählt ab ihrem
   Start mit voller Menge, also vorsichtig.
+- Reichweite nach einem Rationswechsel (Stand 29.12.2026, Wunsch des Nutzers): Nach dem Ende eines Übergangs, dem Start einer neuen Ration oder einer
+  geänderten Menge rechnet die App 7 Tage lang mit der neuen Ration statt mit dem bisherigen Verbrauch, in dem noch die alte Menge steckt. Das gilt je Gruppe
+  und nur für Futtermittel, deren Menge sich um mehr als 2 % geändert hat; die anderen Gruppen zählen weiter mit ihrem Verbrauch. Was nicht mehr in der Ration
+  steht und auch sonst nicht gefressen wird, hat keine Reichweite. Ausnahmen wie im Übergang, dazu die erste Ration einer Gruppe und „Ballen frei“.
 - Einzelheiten der Umsetzung: Vorherige Ration ist die am Tag vor dem Start gültige der Hauptgruppe; nach „Ballen frei“ gibt es
   keinen Übergang. War die Gruppe dort nur mitgefüttert, zählt ihre eigene Menge je Tier. Beginnt B, während A noch selbst im
   Übergang war, geht es von der Mischung am Tag davor aus. Mengen „je 1000 kg Mischung“ gelten im Übergang als feste Menge.
