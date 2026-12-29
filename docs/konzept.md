@@ -939,9 +939,10 @@ Zwischen zwei Messungen ergibt die entnommene TM (Fütterungen mit ihrem TS-Geha
 Lagerrechnung; Inventuren zählen nicht) geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt
 und gesamt; es zählen nur Messungen des aktuellen Silostocks. Stand 17.12.2026: Verglichen wird in TM (Abweichung in
 TM und %, FM von Maß und Bestand mit dem aktuellen TS); „als Inventur übernehmen“ speichert die TM mit. Messungen
-(auch Zwischenstände) sind jederzeit möglich, für die Dichte zählen aber nur Messungen mit Mindestabstand
-(Einstellungen, Vorgabe 3 m Vorschub oder 10 % des Silovolumens): Abschnitte von einer Messung zur nächsten, die weit
-genug weg ist, Messungen dazwischen werden übersprungen. Ohne solches Paar gilt die eingetragene Dichte, mit Hinweis
+(auch Zwischenstände) sind jederzeit möglich. Für die Dichte zählt immer der größte Abstand, von der ersten bis zur
+letzten Messung, damit sich Messfehler herausmitteln; Abschnitte dazwischen dienen nur der Orientierung. Sie gilt erst,
+wenn zwischen erster und letzter Messung der Mindestabstand liegt (Einstellungen, Vorgabe 3 m Vorschub **und** 10 % des
+Silovolumens, Stand 29.12.2026). Bis dahin gilt die eingetragene Dichte, mit Hinweis
 auf den bisherigen Vorschub. Eine Dichte außerhalb des üblichen Bereichs (Vorgabe 120–320 kg TM/m³) gilt trotzdem,
 wird aber als ungewöhnlich markiert (nicht jedes Silo und jede Lagerform ist bekannt). Als Anfang dient z. B. die ganze Silolänge am Tag des
 Anschnitts. Reihenfolge der Dichte: aus dem Verbrauch (gesamt), sonst eingetragen, sonst eingelagerte TM ÷ Volumen

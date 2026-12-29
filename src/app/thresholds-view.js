@@ -66,8 +66,8 @@ export function renderThresholds(d, problems, part = 'feeding') {
     resultRow('TS der Mischung', `Erinnert ab ${pp(d.mixDm.diff)} Abweichung`, `    ${slider('mixDm.diff', 'Messerinnerung ab Abweichung', d.mixDm.diff, { min: 0.5, max: 10, step: 0.5, unit: 'pp', hint: 'Weicht die gemessene TS der Mischung um mehr als diesen Wert von der berechneten ab, erinnert die App, die Futtermittel der Fütterung zu messen.' })}
     ${slider('mixDm.feedLimit', 'Nur Futtermittel mit TS unter', d.mixDm.feedLimit, { min: 20, max: 95, step: 5, unit: '%', hint: 'Futtermittel darüber (Kraftfutter, Heu, Stroh) ändern sich kaum und werden nicht erinnert.' })}`, 'threshold-mixDm'),
     resultRow('Lagerdichte aus dem Verbrauch', `Üblich ${d.silo.minDensity} bis ${d.silo.maxDensity} kg TM/m³`, `    <p class="muted small">Für Silos mit Maßen und gespeicherten Restlängen.</p>
-    ${slider('silo.minAdvanceM', 'Messungen zählen ab Vorschub', d.silo.minAdvanceM, { min: 0, max: 15, step: 0.5, unit: 'm', hint: 'Zwischenstände mit weniger Abstand werden für die Dichte übersprungen, weil der Messfehler sonst überwiegt.' })}
-    ${slider('silo.minVolumeShare', 'oder ab Anteil am Silovolumen', d.silo.minVolumeShare, { min: 0, max: 50, step: 1, unit: '%' })}
+    ${slider('silo.minAdvanceM', 'Messungen zählen ab Vorschub', d.silo.minAdvanceM, { min: 0, max: 15, step: 0.5, unit: 'm', hint: 'Abstand zwischen erster und letzter Messung. Darunter überwiegt der Messfehler, dann gilt die eingetragene Dichte. Beide Werte müssen erreicht sein.' })}
+    ${slider('silo.minVolumeShare', 'und ab Anteil am Silovolumen', d.silo.minVolumeShare, { min: 0, max: 50, step: 1, unit: '%' })}
     ${slider('silo.minDensity', 'Üblich ab', d.silo.minDensity, { min: 50, max: 300, step: 10, unit: 'kgm3' })}
     ${slider('silo.maxDensity', 'Üblich bis', d.silo.maxDensity, { min: 150, max: 600, step: 10, unit: 'kgm3', hint: 'Außerhalb gilt die Dichte trotzdem, wird aber als ungewöhnlich markiert.' })}`, 'threshold-silo'),
   ].join('');

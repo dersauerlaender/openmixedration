@@ -410,10 +410,26 @@ test('siloDensity: nur Messungen mit Mindestabstand, dazwischen übersprungen; u
   const high = siloDensity({ geometry, measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'c', at: at(25), remainingLengthM: 25 }], withdrawals: [{ at: at(10), fmKg: 1, dmKg: 43300 }] });
   close(high.overall?.densityKgDmPerM3 ?? 0, 433);
   assert.equal(high.overall?.implausible, 'high');
-  // Mindestabstand über den Anteil am Volumen (10 % = 100 m³ = 4 m bei einem anderen Grenzwert für Meter)
-  const share = siloDensity({ geometry, measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'c', at: at(25), remainingLengthM: 25 }], withdrawals: [{ at: at(10), fmKg: 1, dmKg: 20000 }],
-    limits: { minAdvanceM: 10, minVolumeShare: 0.1, minDensity: 120, maxDensity: 320 } });
-  close(share.overall?.densityKgDmPerM3 ?? 0, 200);
+  // Vorschub UND Anteil am Volumen müssen erreicht sein: 29 → 25 m sind 4 m und 100 m³ = 10 %
+  const pair = (/** @type {number} */ minAdvanceM, /** @type {number} */ minVolumeShare) => siloDensity({ geometry, withdrawals: [{ at: at(10), fmKg: 1, dmKg: 20000 }],
+    measurements: [{ id: 'a', at: at(7), remainingLengthM: 29 }, { id: 'c', at: at(25), remainingLengthM: 25 }], limits: { minAdvanceM, minVolumeShare, minDensity: 120, maxDensity: 320 } });
+  close(pair(4, 0.1).overall?.densityKgDmPerM3 ?? 0, 200);
+  for (const d of [pair(5, 0.1), pair(4, 0.2)]) {
+    assert.equal(d.overall, null);
+    assert.equal(d.sections.length, 0);
+    close(d.pending?.advanceM ?? 0, 4);
+    close(d.pending?.volumeShare ?? 0, 0.1);
+  }
+});
+
+test('siloDensity: gesamt immer von der ersten bis zur letzten Messung, auch wenn die letzte nah an der vorigen liegt', () => {
+  const geometry = { lengthM: 40, widthM: 10, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }], faceAt: 'start' };
+  const m = [[1, 30], [10, 26], [12, 25]].map(([d, l]) => ({ id: `m${d}`, at: `2026-12-${String(d).padStart(2, '0')}T08:00:00.000Z`, remainingLengthM: l }));
+  const d = siloDensity({ geometry, measurements: m, withdrawals: [{ at: '2026-12-05T08:00:00.000Z', dmKg: 20000 }, { at: '2026-12-11T08:00:00.000Z', dmKg: 7500 }] });
+  assert.deepEqual([d.overall?.fromLengthM, d.overall?.toLengthM], [30, 25]);
+  close(d.overall?.densityKgDmPerM3 ?? 0, 27500 / 125);
+  assert.deepEqual(d.sections.map((/** @type {any} */ x) => [x.fromLengthM, x.toLengthM]), [[30, 26]]); // nur zur Orientierung
+  assert.equal(d.pending, null);
 });
 
 test('siloCheck: Abweichung in TM; FM von Maß und Bestand mit demselben TS', () => {

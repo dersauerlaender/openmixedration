@@ -1,9 +1,9 @@
 // Eingabehilfe „Silomaße“: Schritte und Prüfseite
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sectionsForKind, siloGeometryProblems, siloVolume, validateSiloGeometry } from '../src/core/index.js';
+import { sectionsForKind, siloDensity, siloGeometryProblems, siloVolume, validateSiloGeometry } from '../src/core/index.js';
 import { renderSiloWizard, SILO_STEPS } from '../src/app/silo-wizard.js';
-import { renderSiloDims } from '../src/app/silo-view.js';
+import { renderSiloCheck, renderSiloDims } from '../src/app/silo-view.js';
 
 const geometry = { section: 'chamber', widthM: 6, crownM: 0.2, lengthM: 30, heights: [{ fromM: 0, toM: 30, heightM: 2.5 }], mode: 'sections', faceAt: 'start' };
 const draft = { date: '2026-12-24', geometry };
@@ -41,4 +41,13 @@ test('Meldungen nennen ihren Abschnitt, die Texte bleiben', () => {
   assert.deepEqual(validateSiloGeometry(bad), siloGeometryProblems(bad).map((p) => p.text));
   // Querschnitt in Ordnung, Länge fehlt noch: Schritt 1 darf weiter
   assert.deepEqual(siloGeometryProblems({ section: 'chamber', widthM: 6 }).filter((p) => p.section === 'shape'), []);
+});
+
+test('Restlänge messen: Hinweis mit bisherigem Abstand, solange die Dichte aus dem Verbrauch noch nicht zählt', () => {
+  const g = { lengthM: 40, widthM: 10, heights: [{ fromM: 0, toM: 40, heightM: 2.5 }] };
+  const measurements = [{ id: 'a', at: '2026-12-01T08:00:00.000Z', remainingLengthM: 29 }, { id: 'b', at: '2026-12-20T08:00:00.000Z', remainingLengthM: 25 }];
+  const density = siloDensity({ geometry: g, measurements, withdrawals: [], limits: { minAdvanceM: 5, minVolumeShare: 0.2, minDensity: 120, maxDensity: 320 } });
+  const html = renderSiloCheck({ remainingLengthM: undefined, date: '2026-12-20' }, { storageName: 'S', lengthM: 40, check: null, stockFmKg: 0, canInventory: true, problems: [], measurements, density, today: '2026-12-20' });
+  assert.match(html, /4 m Vorschub, 10\s% des Silos/);
+  assert.match(html, /erst ab 5 m und 20\s% zwischen erster und letzter Messung/);
 });

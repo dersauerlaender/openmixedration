@@ -233,12 +233,11 @@ export function siloMeasurements(events, storageId, sinceAt) {
 
 /**
  * Lagerdichte aus dem Verbrauch: zwischen zwei Messungen entnommene TM (Fütterung und Verwurf, aus der
- * Bestandsrechnung) ÷ entnommenes Volumen. Es zählen nur Messungen mit Mindestabstand (minAdvanceM Vorschub oder
- * minVolumeShare des Silovolumens): Abschnitte von einer Messung zur nächsten, die weit genug weg ist (Messungen
- * dazwischen werden übersprungen), gesamt von der ersten bis zur letzten, die weit genug weg ist. Eine Dichte außerhalb
- * minDensity–maxDensity gilt, ist aber markiert (implausible 'low'/'high'). pending: Vorschub seit der letzten
- * verwendeten Messung, solange die neueste noch zu nah ist. Eine erste Messung mit der ganzen Silolänge am Tag des
- * Anschnitts gilt als „voll“.
+ * Bestandsrechnung) ÷ entnommenes Volumen. Gerechnet wird mit overall: immer von der ersten bis zur letzten Messung,
+ * damit sich Messfehler herausmitteln, sobald sie den Mindestabstand haben (minAdvanceM Vorschub und minVolumeShare des
+ * Silovolumens). sections (von einer Messung zur nächsten mit Mindestabstand) dienen nur der Orientierung. Eine Dichte
+ * außerhalb minDensity–maxDensity gilt, ist aber markiert (implausible 'low'/'high'). pending: bisheriger Abstand,
+ * solange er nicht reicht. Eine erste Messung mit der ganzen Silolänge am Tag des Anschnitts gilt als „voll“.
  * @param {{geometry:SiloGeometry, measurements:{id:string, at:string, remainingLengthM:number}[], withdrawals:{at:string, dmKg:number}[], limits?:import('./thresholds.js').SiloLimits}} input
  */
 export function siloDensity({ geometry: g, measurements, withdrawals, limits = DEFAULT_THRESHOLDS.silo }) {
@@ -250,9 +249,14 @@ export function siloDensity({ geometry: g, measurements, withdrawals, limits = D
     const implausible = densityKgDmPerM3 === null ? undefined : densityKgDmPerM3 < limits.minDensity ? 'low' : densityKgDmPerM3 > limits.maxDensity ? 'high' : undefined;
     return { from: a.at, to: b.at, fromLengthM: a.remainingLengthM, toLengthM: b.remainingLengthM, volumeM3, dmKg, densityKgDmPerM3, ...(implausible ? { implausible } : {}) };
   };
-  /** Weit genug auseinander? @param {any} a @param {any} b */
-  const farEnough = (a, b) => Math.abs(a.remainingLengthM - b.remainingLengthM) >= limits.minAdvanceM - EPS
-    || Math.abs(remainingVolume(g, a.remainingLengthM) - remainingVolume(g, b.remainingLengthM)) >= limits.minVolumeShare * fullVolumeM3 - EPS;
+  const distance = (/** @type {any} */ a, /** @type {any} */ b) => ({
+    advanceM: Math.abs(a.remainingLengthM - b.remainingLengthM),
+    volumeShare: fullVolumeM3 > EPS ? Math.abs(remainingVolume(g, a.remainingLengthM) - remainingVolume(g, b.remainingLengthM)) / fullVolumeM3 : 0,
+  });
+  const farEnough = (/** @type {any} */ a, /** @type {any} */ b) => {
+    const d = distance(a, b);
+    return d.advanceM >= limits.minAdvanceM - EPS && d.volumeShare >= limits.minVolumeShare - EPS;
+  };
   /** @type {any[]} */
   const sections = [];
   let anchor = measurements[0];
@@ -261,12 +265,13 @@ export function siloDensity({ geometry: g, measurements, withdrawals, limits = D
     sections.push(between(anchor, m));
     anchor = m;
   }
-  const last = measurements.at(-1);
-  const overall = sections.length ? between(measurements[0], anchor) : null;
-  const pending = last && anchor && last !== anchor
-    ? { fromAt: anchor.at, fromLengthM: anchor.remainingLengthM, toLengthM: last.remainingLengthM, advanceM: Math.abs(anchor.remainingLengthM - last.remainingLengthM), minAdvanceM: limits.minAdvanceM }
-    : null;
-  return { sections, overall: overall && overall.densityKgDmPerM3 !== null ? overall : null, pending };
+  const first = measurements[0]; const last = measurements.at(-1);
+  if (!first || !last || first === last) return { sections, overall: null, pending: null };
+  if (!farEnough(first, last)) {
+    return { sections, overall: null, pending: { fromAt: first.at, fromLengthM: first.remainingLengthM, toLengthM: last.remainingLengthM, ...distance(first, last), minAdvanceM: limits.minAdvanceM, minVolumeShare: limits.minVolumeShare } };
+  }
+  const overall = between(first, last);
+  return { sections, overall: overall.densityKgDmPerM3 !== null ? overall : null, pending: null };
 }
 
 /** @param {{remainingLengthM:any, lengthM:number, date:string, today:string}} m @returns {string[]} */

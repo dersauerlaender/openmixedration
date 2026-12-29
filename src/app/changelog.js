@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.12', date: '2026-12-29', items: [
+    'Silo: Die Lagerdichte aus dem Verbrauch zählt erst, wenn Mindestvorschub und Mindestanteil am Silovolumen beide erreicht sind. Bis dahin gilt deine eingetragene Dichte.',
+    'Silo: Die Dichte wird immer von der ersten bis zur letzten Messung gerechnet, damit sich Messfehler herausmitteln. Zwischenmessungen dienen nur der Orientierung.',
+  ] },
   { version: '0.182.11', date: '2026-12-29', items: [
     'Silo: Nach „Restmenge als Inventur übernehmen“ sprang die Anschnittkante von der gerade gemessenen Restlänge weg. Jetzt bleibt sie genau dort, wo du gemessen hast. Bereits gespeicherte Messungen stimmen damit auch wieder.',
   ] },
