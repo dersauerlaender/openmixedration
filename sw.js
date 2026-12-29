@@ -13,21 +13,21 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.189.6';
+const VERSION = 'omr-shell-0.190.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
 
 /** Prüfwert je Datei (von tools/bump.py) */
 const HASHES = {
-  './': '18cefb16718982f7',
-  'index.html': '18cefb16718982f7',
+  './': '0152b1d12a736295',
+  'index.html': '0152b1d12a736295',
   'manifest.webmanifest': '052f7e4704c7a98d',
   'icons/icon.svg': 'f6c6908446c38ac1',
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
-  'src/app/style.css': '555035747d04f9d4',
-  'src/app/main.js': '7ea2e75fb9d8450b',
+  'src/app/style.css': '34e1a9e1f289700f',
+  'src/app/main.js': '85e5496b5634ce49',
   'src/app/format.js': '708eec2f90cfa6f2',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '5b066db1886b259c',
+  'src/app/version.js': 'b2f416e79df6de41',
   'src/app/shell.js': '47dcf8d2d36d428c',
   'src/core/stock.js': '9e3bafbad44ca833',
   'src/app/stock-view.js': '516127109b2e1770',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '16590b5860775386',
+  'src/app/changelog.js': '91b9e51b7c28fd28',
   'src/app/changelog-view.js': '6598248b4ddf494a',
   'src/app/range-view.js': 'ddd03a365885f60c',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -461,6 +461,14 @@ async function fetchChecked(url) {
 }
 
 self.addEventListener('install', (event) => {
+  // Schnellerer Start: Der Browser holt die rund 200 Dateien unter src/ direkt aus dem Cache dieser Version, ohne für jede
+  // den Service Worker zu fragen. Kann er das nicht (Safari, Firefox), bleibt es beim Weg über „fetch“ unten.
+  if (typeof event.addRoutes === 'function' && typeof URLPattern === 'function') {
+    try {
+      const pathname = `${new URL('./src/', self.location).pathname}*`;
+      event.waitUntil(Promise.resolve(event.addRoutes({ condition: { requestMethod: 'get', urlPattern: new URLPattern({ pathname }) }, source: { cacheName: VERSION } })).catch(() => {}));
+    } catch { /* dann ohne */ }
+  }
   event.waitUntil((async () => {
     const cache = await caches.open(VERSION);
     // Bisherige Caches mit ihren Prüfwerten: unveränderte Dateien von dort übernehmen

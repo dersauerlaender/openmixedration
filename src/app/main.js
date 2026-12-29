@@ -2182,6 +2182,8 @@ function holdView(v) {
 setHooks({ render, persist, afterReload: () => { scheduleFolderSync(); scheduleRelaySync(); }, holdView });
 
 async function init() {
+  const startScreen = /** @type {any} */ (window).omrStart; // Startanzeige aus index.html, das erste Zeichnen ersetzt sie
+  startScreen?.data();
   applyTheme();
   // Nutzungsprotokoll: zeichnet erst auf, wenn es in den Einstellungen eingeschaltet ist; nur lokal
   initUsageLog({ dbName: `${DB_NAME}-usage`, enabledKey: localKey('usage-log'), viewKey: () => helpKey(), appVersion: APP_VERSION });
@@ -2231,6 +2233,7 @@ async function init() {
   if (isWide() && !state.active && state.events.some((e) => e.type === EVENT_TYPES.feedingCompleted)) { state.tab = 'history'; state.historyMode = 'report'; }
   onWideChange(() => render());
   await languageLoaded;
+  startScreen?.done();
   render();
   await processShareInbox().catch((err) => update(() => { state.message = `Geteilte Datei konnte nicht gelesen werden: ${err}`; }));
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

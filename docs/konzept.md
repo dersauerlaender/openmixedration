@@ -1247,6 +1247,9 @@ wird, später unter eigener Domain.
   Version unveränderte Dateien aus dem bisherigen Cache und lädt nur geänderte, mehrere gleichzeitig, und prüft sie
   nach. Liefert der Server noch alte Fassungen, schlägt die Installation fehl und die bisherige Version bleibt.
   „Aktualisieren“ wechselt danach sofort (nur ohne laufende Fütterung), sonst beim nächsten Öffnen der App.
+- **Start:** Bis zum ersten Zeichnen zeigt `index.html` eine Startanzeige mit echtem Fortschritt (geladene Dateien, dann Daten)
+  und wechselnden Sprüchen (nur Deutsch, sonst neutraler Text). Sie wartet nie künstlich ab. Die Dateien unter `src/` holt
+  der Browser, wo er es kann, über eine feste Route direkt aus dem Cache der Version, ohne den Service Worker zu fragen.
 - **Ereignismodell:** Bewegungsdaten sind unveränderliche Ereignisse; Zusammenführen heißt, fehlende Ereignisse
   übernehmen. Stammdaten-Änderungen werden ebenfalls als Ereignisse geführt und beim Abgleich bestätigt.
   Der aktuelle Stand der Stammdaten wird daraus je Feld berechnet: Es gilt die zuletzt erfasste Änderung, so dass
