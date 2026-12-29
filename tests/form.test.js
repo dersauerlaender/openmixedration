@@ -316,3 +316,16 @@ test('Ration aus der Beladung geöffnet: Hinweis, warum dort andere Mengen stehe
   assert.equal(setupDifference({ refusalAllowance: 0, coGroups: [] }), '');
   assert.equal(setupDifference({}), '');
 });
+
+test('Fütterung mit freier Kategorie: Name der Kategorie und geladene Futtermittel stehen dabei', async () => {
+  const { renderFeedingDetail } = await import('../src/app/home.js');
+  const { buildDemoEvents } = await import('../src/app/demo-data.js');
+  let n = 0;
+  const event = /** @type {any} */ (buildDemoEvents({ today: '2026-12-29', newId: () => `i${++n}`, deviceId: 'd' }).filter((e) => e.type === 'feeding.completed' && e.payload.items?.some((/** @type {any} */ i) => i.basis === 'dm')).at(-1));
+  const entry = { event, payload: event.payload, occurredAt: event.occurredAt, corrections: [] };
+  const id = event.payload.items.find((/** @type {any} */ i) => i.basis === 'dm').itemId;
+  const html = renderFeedingDetail(/** @type {any} */ (entry), { categoryNames: { [id]: 'Grassilage' } });
+  assert.match(html, /Grassilage \(frei\)<br><span class="small">Gras 2\. Schnitt 917,0 kg, [^<]+ 115,0 kg<\/span>/);
+  // Ration gelöscht oder umgebaut: Futter bleibt lesbar
+  assert.match(renderFeedingDetail(/** @type {any} */ (entry)), /Freie Kategorie<br><span class="small">Gras 2\. Schnitt/);
+});

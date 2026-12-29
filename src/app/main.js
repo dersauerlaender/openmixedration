@@ -1501,7 +1501,7 @@ function renderView() {
       : undefined;
     // Laufende Ballen-Vorlage: wie lange hält sie, nach dem Verbrauch der letzten abgeschlossenen
     const holdEstimate = entry && !entry.voided && entry.payload.openEnded && entry.payload.hours === null ? baleHoldEstimate(state.events, entry.event.id, new Date().toISOString()) : null;
-    return entry ? renderFeedingDetail(entry, { showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate: holdEstimate ?? undefined,
+    return entry ? renderFeedingDetail(entry, { categoryNames: Object.fromEntries((state.master.ration[entry.payload.rationId]?.items ?? []).filter((i) => i.kind === 'category').map((i) => [i.id, state.master.feedCategory[/** @type {any} */ (i).categoryId]?.name ?? ''])), showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate: holdEstimate ?? undefined,
       cost: entry && !entry.voided ? feedingCost(state.events, entry.event.id, { feeds: state.master.feed, storages: state.master.storage, ...stockNow() }) : null }) : '<p class="muted">Nicht gefunden.</p>';
   }
   if (v?.kind === 'manual') {

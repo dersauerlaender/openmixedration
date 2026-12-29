@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.190.1', date: '2026-12-29', items: [
+    'Fütterung im Verlauf: Bei freien Kategorien stehen jetzt ihr Name und die geladenen Futtermittel mit Menge, auch bei älteren Fütterungen.',
+  ] },
   { version: '0.190.0', date: '2026-12-29', items: [
     'Start: Beim Öffnen fährt jetzt ein Schlepper über den Bildschirm und zeigt, wie weit die App geladen ist. Darunter steht, was gerade wirklich passiert; der Spruch darüber ist nur Spaß.',
     'Start: Chrome und Edge holen die Dateien der App nun direkt aus dem Speicher des Geräts, das spart beim Start im Test rund ein Zehntel der Zeit, nach längerer Pause aber kaum etwas.',

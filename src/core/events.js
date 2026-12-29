@@ -212,6 +212,17 @@ export function buildFeedingCompletedPayload(input) {
 }
 
 /**
+ * Für eine Position geladene Futtermittel (freie Kategorie: mehrere), größte Menge zuerst
+ * @param {any} payload Inhalt einer Fütterung @param {string} itemId @returns {{feedId:string, fmKg:number}[]}
+ */
+export function loadedFeeds(payload, itemId) {
+  /** @type {Record<string, number>} */
+  const sum = {};
+  for (const s of payload.steps ?? []) if (s.itemId === itemId) for (const r of s.readings ?? []) if (r.feedId) sum[r.feedId] = (sum[r.feedId] ?? 0) + (r.fmKg ?? 0);
+  return Object.entries(sum).filter(([, fmKg]) => fmKg > 0).map(([feedId, fmKg]) => ({ feedId, fmKg })).sort((x, y) => y.fmKg - x.fmKg);
+}
+
+/**
  * Historie der Fütterungen: abgeschlossene Fütterungen ohne stornierte, neueste zuerst.
  * @param {OmrEvent[]} events
  */

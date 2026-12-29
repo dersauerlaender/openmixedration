@@ -6,7 +6,7 @@ import { renderTransition } from './transition-view.js';
 import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro, formatStock } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { dateLocale, tr } from './i18n.js';
-import { perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
+import { loadedFeeds, perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
 const hoursText = (p) => (p.hours === null ? tr('Dauer offen')
@@ -121,7 +121,7 @@ function renderFeedingCost(cost, p, shares) {
 
 /**
  * @param {ReturnType<typeof import('../core/events.js').feedingHistory>[number]} entry
- * @param {{showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any, holdEstimate?: any, cost?: import('../core/costs.js').FeedingCost|null}} [ui]
+ * @param {{categoryNames?: Record<string, string>, showOriginal?: boolean, canCorrect?: boolean, device?: string, mixDm?: any, holdEstimate?: any, cost?: import('../core/costs.js').FeedingCost|null}} [ui]
  */
 export function renderFeedingDetail(entry, ui = {}) {
   const { event, voided, corrections } = entry;
@@ -129,9 +129,12 @@ export function renderFeedingDetail(entry, ui = {}) {
   const p = showOriginal ? event.payload : entry.payload;
   const occurredAt = showOriginal ? event.occurredAt : entry.occurredAt;
   const last = corrections.at(-1);
-  const name = (i) => p.feeds[i.feedId]?.name ?? (i.basis === 'dm' ? 'Kategorie (frei, in TM bewertet)' : i.itemId);
+  // Freie Kategorie: ihr Name und was tatsächlich geladen wurde
+  const free = (i) => i.basis === 'dm' && !p.feeds[i.feedId];
+  const name = (i) => p.feeds[i.feedId]?.name ?? (free(i) ? (ui.categoryNames?.[i.itemId] ? `${ui.categoryNames[i.itemId]} (frei)` : 'Freie Kategorie') : i.itemId);
+  const loaded = (i) => (free(i) ? loadedFeeds(p, i.itemId).map((x) => `${p.feeds[x.feedId]?.name ?? '?'} ${formatKg(x.fmKg)}`).join(', ') : '');
   const rows = p.items
-    .map((i) => `<tr><td>${esc(name(i))}<br><span class="muted small">Soll ${i.basis === 'dm' ? `${formatKg(i.targetDmKg)} TM` : formatKg(i.targetFmKg)}</span></td>
+    .map((i) => `<tr><td>${esc(name(i))}${loaded(i) ? `<br><span class="small">${esc(loaded(i))}</span>` : ''}<br><span class="muted small">Soll ${i.basis === 'dm' ? `${formatKg(i.targetDmKg)} TM` : formatKg(i.targetFmKg)}</span></td>
       <td class="num">${formatKg(i.actualFmKg)}</td>
       <td class="num">${i.basis === 'dm' ? `${signedKg(i.deviationDmKg)} TM` : signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
     .join('');
