@@ -222,6 +222,11 @@ test('Startseite: feste Zeilenform, höchstens 5 Zeilen je Karte, eine Unterzeil
   assert.match(quick, /<span class="row-sub">keine gültige Ration<\/span>/);
 
   // Futter vorlegen: je Gruppen-Kombination eine Zeile, die ihre Gruppen mitgibt
+  // „fällig“ nur, wenn das Futter wahrscheinlich aufgebraucht ist
+  const due = renderQuickStart({ groups: [], onDemand: [{ groupIds: ['g3'], names: 'Rinder', sinceText: 'seit 73 h', due: true }, { groupIds: ['g5'], names: 'Bulle', sinceText: 'seit 2 h', due: false }], nowMs: 0 });
+  assert.match(due, /class="quick-row due" data-action="start-bales" data-groups="g3"/);
+  assert.match(due, /data-due="fällig">Rinder/);
+  assert.doesNotMatch(due, /data-due="fällig">Bulle/);
   const demand = renderQuickStart({ groups: [], onDemand: [{ groupIds: ['g3', 'g4'], names: 'Rinder, Färsen', sinceText: 'seit 40 h' }, { groupIds: ['g5'], names: 'Bulle', sinceText: 'seit 2 h' }], nowMs: 0 });
   assert.equal((demand.match(/data-action="start-bales"/g) ?? []).length, 2);
   assert.match(demand, /data-groups="g3,g4">[\s\S]*?<strong class="row-name">Rinder, Färsen<\/strong><span class="row-sub">Futter vorlegen · seit 40 h/);

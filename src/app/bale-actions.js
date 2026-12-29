@@ -40,6 +40,7 @@ const clusters = () => onDemandClusters(state.events, onDemandGroups().map((g) =
 export const onDemandRows = () => clusters().map((c) => ({
   groupIds: c.groupIds,
   names: c.groupIds.map((id) => state.master.feedGroup[id]?.name ?? '?').join(', '),
+  due: !!c.estimate?.overdue,
   sinceText: c.fedAt ? `${tr('seit {hours} h', { hours: Math.round((Date.now() - Date.parse(c.fedAt)) / 3600_000) })}${c.estimate ? ` · ${holdShort(c.estimate)}` : ''}` : tr('noch keine Vorlage'),
 }));
 

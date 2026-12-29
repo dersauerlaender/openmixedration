@@ -551,7 +551,8 @@ die ausgeschlossenen Chargen (`excludedBatchIds`), damit spätere Änderungen de
 **Ballen nach Bedarf:** Gruppen mit einer Ballen-Ration haben keine Beladung (z. B. Bulle, Trockensteher, tragende
 Rinder, Rinder alt). Die Startseite zeigt sie mit einer Zeile je Gruppen-Kombination (Stand 25.12.2026, `onDemandClusters`):
 Gruppen, die zuletzt zusammen Futter bekamen, stehen zusammen, dazu „seit … h“ und die Haltedauer. Zuerst steht, was
-wahrscheinlich zuerst leer ist (ohne Schätzung: was am längsten her ist). Ein Tipp öffnet „Futter vorlegen“ mit diesen Gruppen;
+wahrscheinlich zuerst leer ist (ohne Schätzung: was am längsten her ist). Ist das Futter laut Schätzung aufgebraucht, steht „fällig“ daran
+(Stand 29.12.2026). Ein Tipp öffnet „Futter vorlegen“ mit diesen Gruppen;
 über ＋ oder eine Charge sind die Gruppen der ersten Zeile vorgewählt, ändern geht immer. Eine Vorlage hat Zeitpunkt,
 eine oder mehrere Gruppen (nach Tierzahl aufgeteilt, Tierzahl je Gruppe anpassbar), je Charge Ballen in halben
 Schritten (der erste Tipp auf „+“ gibt einen ganzen, „−“ geht auf einen halben, Stand 25.12.2026), ein Ballengewicht (gilt für die Charge, `batch.baleWeightSet`) und einen Verwurf in kg je Charge (als

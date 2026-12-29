@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.3', date: '2026-12-29', items: [
+    'Startseite: Bei „Futter vorlegen“ steht jetzt „fällig“, wenn das Futter wahrscheinlich aufgebraucht ist, wie beim Mischwagen.',
+  ] },
   { version: '0.189.2', date: '2026-12-29', items: [
     'Ration ändern aus „Neue Beladung“: Ein Hinweis erklärt, warum die Mengen dort anders sind (Restfutter-Zuschlag, mitgefütterte Gruppen).',
   ] },
