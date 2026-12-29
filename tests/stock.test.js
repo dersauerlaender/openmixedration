@@ -287,6 +287,27 @@ test('Reichweite: eine Fütterung reicht für ihre Stunden – die heutige zähl
   close(b.feeds.gras.usePerDayFmKg, 950 / ((Date.parse('2026-11-30T07:27:00.000Z') - Date.parse('2026-11-28T10:36:00.000Z')) / 86_400_000));
 });
 
+test('Verbrauch je Tag: Jede Gruppe hat ihren eigenen Zeitraum, auch bei anderem Takt und anderer Uhrzeit', () => {
+  const f = (groupId, at, hours, kg) => ev(EVENT_TYPES.feedingCompleted, at, { groupId, groupName: groupId, hours, ...(hours === null ? { openEnded: true } : {}), items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: kg }] }], totals: { actualFmKg: kg } });
+  const dec = (d, h) => `2026-12-${String(d).padStart(2, '0')}T${h}:00:00.000Z`;
+  // Kühe täglich um 6 Uhr 1.000 kg, Rinder abends alle 2 Tage 600 kg: zusammen 1.300 kg je Tag
+  const cows = Array.from({ length: 14 }, (_, i) => f('kuehe', dec(10 + i, '06'), 24, 1000));
+  const heifers = Array.from({ length: 7 }, (_, i) => f('rinder', dec(10 + 2 * i, '18'), 48, 600));
+  const at = (events, asOf) => computeStock([stored('b1', 1, 'gras', 'fs1', 500000), ...events], { feeds, storages, asOf });
+  const s = at([...cows, ...heifers], dec(23, '08'));
+  close(s.feeds.gras.usePerDayFmKg, 1300);
+  close(s.storages.fs1.usePerDayFmKg, 1300);
+  assert.deepEqual(s.feeds.gras.usage.groups.map((g) => [g.groupId, Math.round(g.totalFmKg / g.days)]).sort(), [['kuehe', 1000], ['rinder', 300]]);
+  // Verwurf zählt beim Lager über denselben Zeitraum, nicht beim Verbrauch
+  const lost = at([...cows, ...heifers, ev(EVENT_TYPES.discardRecorded, dec(22, '07'), { feedId: 'gras', storageId: 'fs1', fmKg: 800 })], dec(23, '08'));
+  close(lost.feeds.gras.usePerDayFmKg, 1300);
+  close(lost.storages.fs1.usePerDayFmKg, 1300 + 800 / lost.feeds.gras.useDays);
+  // Ballen nach Bedarf alle 5 Tage: Nur der neue, seit einem Tag laufende liegt im Zeitraum, der davor zählt mit
+  const onDemand = [f('rinder', dec(12, '08'), null, 500), f('rinder', dec(17, '08'), null, 500), f('rinder', dec(22, '08'), null, 500)];
+  close(at(onDemand, dec(23, '08')).feeds.gras.usePerDayFmKg, 100);
+  close(at(onDemand, dec(24, '20')).feeds.gras.usePerDayFmKg, 100);
+});
+
 test('Reichweite: Heute früher gefüttert als vor einer Woche – 8 Fütterungen reichen 8 Tage, nicht 7', () => {
   const f = (at) => ev(EVENT_TYPES.feedingCompleted, at, { hours: 24, items: [{ itemId: 'i', feedId: 'gras' }], steps: [{ stepId: 's', kind: 'load', itemId: 'i', readings: [{ id: id(), fmKg: 220 }] }], totals: {} });
   // 21.–27.12. um 07:42, am 28.12. schon um 06:28. Die Fütterung vom 21.12. liegt um 06:50 noch im Zeitraum

@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.192.2', date: '2026-12-29', items: [
+    'Reichweite: Fressen mehrere Gruppen dasselbe Futter zu verschiedenen Zeiten oder in anderem Takt, war der Verbrauch je Tag zu klein und die Reichweite zu lang. Jetzt rechnet die App jede Gruppe für sich; unter „Rechnung“ siehst du den Verbrauch je Gruppe.',
+    'Reichweite: Bei Ballen nach Bedarf, die etwa 5 Tage reichen, war der Verbrauch kurz nach dem Vorlegen zu hoch. Auch das stimmt jetzt.',
+    'Silo: Wurde am Tag vor dem Nachfüllen gemessen und ist die alte Charge inzwischen leer, konnte die Lagerdichte viel zu hoch sein. Das ist behoben.',
+  ] },
   { version: '0.192.1', date: '2026-12-29', items: [
     'Sprache: Die englischen Texte wurden mit einem zweiten Übersetzungsprogramm gegengeprüft und an 36 Stellen verbessert. Zum Beispiel heißt ein Futtermittel jetzt „feed ingredient“, damit es niemand mit einer Fütterung verwechselt.',
   ] },

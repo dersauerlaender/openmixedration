@@ -278,3 +278,15 @@ test('Reichweite im Detail: Tage und Leer-Datum stehen vor den Entnahmen, Ballen
   // Ohne Bestand oder im Übergang ohne Leer-Datum steht nur die Erklärung unten
   assert.doesNotMatch(renderRangeDetail({ ...r, noStock: true }, { name: 'Heu', usage }), /range-result/);
 });
+
+test('Reichweite im Detail: Fressen mehrere Gruppen, steht der Verbrauch je Gruppe statt eines gemeinsamen Zeitraums', async () => {
+  const { renderRangeDetail } = await import('../src/app/range-view.js');
+  const r = /** @type {any} */ ({ feedId: 'g', remainingFmKg: 13000, remainingDmKg: 3900, perDayFmKg: 1300, perDayDmKg: 390, basis: 'actual', daysLeft: 10, emptyOn: '2027-01-02', rationNames: [] });
+  const groups = [{ groupId: 'k', name: 'Kühe', totalFmKg: 8000, days: 8 }, { groupId: 'r', name: '<b>Rinder', totalFmKg: 2400, days: 8 }];
+  const usage = { rangeDays: 7, days: 8, from: '2026-12-16T06:00:00.000Z', to: '2026-12-24T06:00:00.000Z', totalFmKg: 10400, totalDmKg: 3120, entries: [], earlier: [], groups };
+  const html = renderRangeDetail(r, { name: 'Gras', usage });
+  assert.match(html, /Kühe.*8 Tagen.*1\.000 kg\/Tag/s);
+  assert.match(html, /&lt;b&gt;Rinder/);
+  assert.doesNotMatch(html, /Verbraucht im Zeitraum/);
+  assert.match(renderRangeDetail(r, { name: 'Gras', usage: { ...usage, groups: groups.slice(0, 1) } }), /Verbraucht im Zeitraum/);
+});

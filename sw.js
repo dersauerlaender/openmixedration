@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.192.1';
+const VERSION = 'omr-shell-0.192.2';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,9 +45,9 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '42808809c4fb28ae',
+  'src/app/version.js': '56bba7949a3fbc77',
   'src/app/shell.js': 'b3550c8925c8b912',
-  'src/core/stock.js': '9e3bafbad44ca833',
+  'src/core/stock.js': 'c96023fb6880611b',
   'src/app/stock-view.js': '5fb4e260f7b3f008',
   'src/core/reports.js': 'a75ef9d1a92f0600',
   'src/app/report-view.js': '96e6b1701395b794',
@@ -56,7 +56,7 @@ const HASHES = {
   'src/app/manual-view.js': '9ac66f8706297cab',
   'src/core/sync.js': 'af686815f8f4ab31',
   'src/app/sync-view.js': '8df36aeb76bf07fd',
-  'src/core/ranges.js': 'd71e5a669215fbc3',
+  'src/core/ranges.js': '779911f148d8dd74',
   'src/core/dm.js': '48cde5bf82c8051d',
   'src/app/dm-view.js': '2b9662598bd0ce90',
   'src/core/journal.js': '78eb94f6274bf4ab',
@@ -91,7 +91,7 @@ const HASHES = {
   'src/app/journal-actions.js': '7645e29977366f99',
   'src/core/trough.js': '417e871f4c98ab37',
   'src/app/trough-view.js': '889d2119d180fa91',
-  'src/core/silo.js': '4a141f5d204c5883',
+  'src/core/silo.js': '07497e203262df67',
   'src/app/silo-view.js': 'f3954b9a955921d4',
   'src/core/weather.js': 'ba8de704fcf8c787',
   'src/app/weather-actions.js': 'd1ec5ae909faac36',
@@ -102,9 +102,9 @@ const HASHES = {
   'src/app/analysis-view.js': '555470c184752378',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '44c6ce581d15735d',
+  'src/app/changelog.js': 'ed8bc7a1d85e6bd1',
   'src/app/changelog-view.js': '6598248b4ddf494a',
-  'src/app/range-view.js': 'ddd03a365885f60c',
+  'src/app/range-view.js': 'f0a83da00f007399',
   'src/core/thresholds.js': 'b825473806c7036c',
   'src/app/thresholds-view.js': '0405d65527b1a4ea',
   'src/core/mixdm.js': 'ca63c050eb58e6a6',

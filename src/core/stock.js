@@ -306,6 +306,8 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   // zum Stichtag), Zufütterung: ihr Tagesabschnitt, Verwurf: gar nicht. Für den Verbrauch je Tag.
   /** @type {string|null} */
   let coverUntil = null;
+  /** Wer von der Entnahme frisst: Gruppen einer Fütterung bzw. Gruppe der Zufütterung @type {{kind:'feeding'|'supplement'|'discard'|'consumption', parts?:any[], groupId?:string}} */
+  let eater = { kind: 'consumption' };
   /**
    * Abbuchungen mit Quelle und Charge, für die Futterkosten (Preis der Charge × Menge)
    * @type {{sourceId:string, kind:'feeding'|'supplement'|'discard'|'consumption', feedId:string, batchId:string|null, fmKg:number, dmKg?:number, at:string, groupId?:string}[]}
@@ -451,7 +453,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   /** Entnahme für Reichweite und Lagerdichte vermerken @param {BatchStock} b @param {string} at @param {number} fmKg @param {number|undefined} dmFraction undefined = unbekannt */
   const withdraw = (b, at, fmKg, dmFraction) => {
     logCost(b.feedId, b.id, fmKg, at, dmFraction === undefined ? undefined : fmKg * dmFraction);
-    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: fmKg * (dmFraction ?? 0), until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}) });
+    (withdrawals[b.storageId] ??= []).push({ at, fmKg, dmKg: fmKg * (dmFraction ?? 0), until: coverUntil ?? at, ...(coverUntil === null ? { running: true } : {}), ...eater });
   };
 
   /** Stände, Zu- und Abgänge je Futtermittel mit Stand @type {Record<string, {last:{at:string, fmKg:number}|null, points:any[], inflows:{at:string, fmKg:number}[], outflows:{at:string, fmKg:number}[], feedings:{at:string, fmKg:number}[], openBatchId?:string, open?:{batchId:string, kgPerBale:number, fraction:number, at:string}}>} */
@@ -473,6 +475,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       const at = new Date(a + (span * (i + 0.5)) / n).toISOString();
       coverUntil = new Date(a + (span * (i + 1)) / n).toISOString();
       source = { sourceId: `@consumption:${feedId}:${toAt}`, kind: 'consumption' };
+      eater = { kind: 'consumption' };
       let part = kg / n;
       const chosen = openId ? batches[openId] : undefined;
       if (chosen && chosen.feedId === feedId && chosen.remainingFmKg > EPS) part -= deduct(chosen, part, 'usedFmKg', at, /** @type {any} */ ('ref'));
@@ -551,6 +554,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       if (b) { b.pricePerT = p.pricePerT; b.pricePerTDm = p.pricePerTDm; b.priceProvisional = p.provisional; }
     } else if (e.type === 'feeding.completed') {
       const parts = groupPartsOf(e);
+      eater = { kind: 'feeding', parts };
       const excluded = p.excludedBatchIds?.length ? new Set(/** @type {string[]} */ (p.excludedBatchIds)) : NO_EXCLUSIONS;
       for (const [feedId, fmKg] of Object.entries(feedingConsumption(p))) {
         // Restbeladung: schon bei ihrer eigenen Fütterung abgebucht
@@ -588,7 +592,8 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
     } else if (e.type === 'supplement.use') {
       if (!tracked(p.feedId) || !(p.fmKg > EPS)) continue;
       noteFlow(p.feedId, p.fmKg, e.occurredAt);
-      infoOf(p.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: p.fmKg, dmKg: p.dmKg ?? 0, until: coverUntil, kind: 'supplement', source: p.source, label: p.stationName });
+      eater = { kind: 'supplement', groupId: p.groupId };
+      infoOf(p.feedId).consumedFmKg.push({ at: e.occurredAt, fmKg: p.fmKg, dmKg: p.dmKg ?? 0, until: coverUntil, kind: 'supplement', source: p.source, label: p.stationName, groupId: p.groupId });
       // Zuerst aus dem Lager der Zufütterung, ein Rest nach FIFO aus anderen Lagerorten
       const sdm = p.dmKg > 0 ? p.dmKg / p.fmKg : undefined;
       const first = p.storageId ? take(p.feedId, p.fmKg, 'fedFmKg', e.occurredAt, p.storageId, sdm) : p.fmKg;
@@ -598,6 +603,7 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
       standAt(p.feedId, e.occurredAt, p.fmKg, p);
     } else if (e.type === 'discard.recorded') {
       noteFlow(p.feedId, p.fmKg, e.occurredAt, true);
+      eater = { kind: 'discard' };
       const b = p.batchId ? batches[p.batchId] : undefined;
       if (b) {
         // Verwurf auf eine Charge: ganz gebucht, höchstens bis der Bestand leer ist
@@ -645,12 +651,12 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
   // Reichweite: Entnahmen der letzten rangeDays Tage bis zum Stichtag
   const asOfMs = Date.parse(asOf);
   const from = asOfMs - rangeDays * DAY_MS;
-  // Nur Zufütterung und noch kein voller Tag: sagt nichts über den Verbrauch je Tag, bis dahin gilt der Plan
-  const window = (/** @type {any[]} */ list) => {
+  /** Verbrauch je Gruppe. Nur Zufütterung und noch kein voller Tag: sagt nichts über den Verbrauch je Tag, bis dahin gilt der Plan @param {any[]} list */
+  const groupUse = (list) => {
     const w = useWindow(list, asOfMs, rangeDays);
-    return w && w.end - w.first < DAY_MS && w.entries.every((x) => /** @type {any} */ (x).kind === 'supplement') ? null : w;
+    return !w || (w.end - w.first < DAY_MS && w.entries.every((x) => /** @type {any} */ (x).kind === 'supplement')) ? [] : useByGroup(list, asOfMs, rangeDays);
   };
-  const useDays = (/** @type {any[]} */ list) => window(list)?.days ?? 0;
+  const useDays = (/** @type {any[]} */ list) => Math.max(0, ...groupUse(list).map((g) => g.days));
   /**
    * Zufütterung je Tag (Europe/Berlin), Art und Station zu einer Entnahme zusammenfassen: Gebucht wird sie in Abschnitten, die
    * an jeder Stammdaten-Änderung, Einlagerung und Inventur enden. Für die Anzeige zählt der Tag.
@@ -672,22 +678,24 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
     }
     return out;
   };
-  /** Rechnung zum Verbrauch je Tag: Entnahmen im Zeitraum, von–bis, Summe und Tage @param {any[]} list */
+  /** Rechnung zum Verbrauch je Tag: Entnahmen im Zeitraum, je Gruppe von–bis, Summe und Tage @param {any[]} list */
   const usageOf = (list) => {
-    const w = window(list);
-    if (!w) return null;
+    const groups = groupUse(list);
+    if (!groups.length) return null;
     // Vor dem Zeitraum vorgelegt, für eine Gruppe aber bis in ihn hinein gereicht (für `combineRanges`)
     const earlier = list.filter((x) => Date.parse(x.at) <= from && x.parts?.some((/** @type {any} */ p) => p.until && Date.parse(p.until) > from));
-    return { entries: mergeSupplementDays(w.entries), earlier, from: new Date(w.first).toISOString(), to: new Date(w.end).toISOString(),
-      days: w.days, totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg, rangeDays };
+    return { entries: mergeSupplementDays(list.filter((x) => Date.parse(x.at) > from)), earlier, groups,
+      from: groups.map((g) => g.from).sort()[0], to: /** @type {string} */ (groups.map((g) => g.to).sort().at(-1)),
+      days: Math.max(...groups.map((g) => g.days)), totalFmKg: groups.reduce((s, g) => s + g.totalFmKg, 0), totalDmKg: groups.reduce((s, g) => s + g.totalDmKg, 0), rangeDays };
   };
-  const perDay = (/** @type {any[]} */ list) => {
-    const w = window(list);
-    return w ? w.totalFmKg / w.days : 0;
-  };
-  const perDayDm = (/** @type {any[]} */ list) => {
-    const w = window(list);
-    return w ? w.totalDmKg / w.days : 0;
+  const perDay = (/** @type {any[]} */ list) => groupUse(list).reduce((s, g) => s + g.totalFmKg / g.days, 0);
+  const perDayDm = (/** @type {any[]} */ list) => groupUse(list).reduce((s, g) => s + g.totalDmKg / g.days, 0);
+  /** Entnahme eines Lagers je Tag: dazu Verwurf, verteilt auf denselben Zeitraum @param {any[]} list @returns {{fm:number, dm:number}} */
+  const storageUse = (list) => {
+    const eaten = list.filter((w) => w.kind !== 'discard');
+    const lost = list.filter((w) => w.kind === 'discard' && Date.parse(w.at) > from);
+    const days = Math.max(1, useDays(eaten) || (useWindow(lost, asOfMs, rangeDays)?.days ?? 0));
+    return { fm: perDay(eaten) + lost.reduce((s, w) => s + w.fmKg, 0) / days, dm: perDayDm(eaten) + lost.reduce((s, w) => s + w.dmKg, 0) / days };
   };
   /** Steckt im Bestand Futter ohne bekannten TS-Gehalt? Dann zählt die FM @param {BatchStock[]} list */
   const partlyUnknown = (list) => list.some((b) => b.dmUnknown && !b.empty);
@@ -731,9 +739,10 @@ function bookStock({ events, movements, dmTimeline, dmMeasurements, levelsOf }, 
     const list = Object.values(batches).filter((b) => b.storageId === storageId);
     const remainingFmKg = list.reduce((s, b) => s + b.remainingFmKg, 0);
     const remainingDmKg = list.reduce((s, b) => s + b.remainingDmKg, 0);
-    const useDm = perDayDm(withdrawals[storageId] ?? []);
+    const taken = storageUse(withdrawals[storageId] ?? []);
+    const useDm = taken.dm;
     // FM je Tag zur Anzeige mit dem TS des Bestands (passt zur FM des Bestands), sonst die entnommene FM
-    const use = useDm > EPS && remainingDmKg > EPS && !partlyUnknown(list) ? (useDm * remainingFmKg) / remainingDmKg : perDay(withdrawals[storageId] ?? []);
+    const use = useDm > EPS && remainingDmKg > EPS && !partlyUnknown(list) ? (useDm * remainingFmKg) / remainingDmKg : taken.fm;
     byStorage[storageId] = {
       remainingFmKg, remainingDmKg,
       batchIds: list.sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1)).map((b) => b.id),
@@ -803,6 +812,37 @@ export function useWindow(list, asOfMs, rangeDays) {
   const ends = counted.map((w) => Date.parse(w.until ?? w.at));
   const end = done.length && running.length ? Math.max(...ends, ...running.map((w) => Date.parse(w.at))) : Math.max(asOfMs, ...ends);
   return { entries: inWindow, counted, first, end, days: Math.max(1, (end - first) / DAY_MS), totalFmKg: counted.reduce((s, w) => s + w.fmKg, 0), totalDmKg: counted.reduce((s, w) => s + (w.dmKg ?? 0), 0) };
+}
+
+/**
+ * Verbrauch je Gruppe, jede mit ihrem eigenen Zeitraum (`useWindow`): Ein gemeinsamer wäre zu lang, sobald Gruppen zu verschiedenen Zeiten oder
+ * verschieden oft gefüttert werden, und der Verbrauch je Tag zu klein. Liegt im Zeitraum nur eine laufende Vorlage nach Bedarf, zählt
+ * die letzte abgeschlossene davor, wenn sie bis in den Zeitraum gereicht hat.
+ * @param {any[]} list Entnahmen eines oder mehrerer Futtermittel, mit `parts` je Gruppe; Zufütterung und Übriges je für sich
+ * @param {number} asOfMs @param {number} rangeDays
+ * @returns {{groupId:string, name:string, days:number, from:string, to:string, totalFmKg:number, totalDmKg:number, totalBales:number}[]}
+ */
+export function useByGroup(list, asOfMs, rangeDays) {
+  const from = asOfMs - rangeDays * DAY_MS;
+  /** @type {Map<string, {name:string, list:any[], earlier:any[]}>} */
+  const byGroup = new Map();
+  for (const w of list) {
+    const recent = Date.parse(w.at) > from;
+    const supplement = w.kind === 'supplement';
+    for (const p of w.parts?.length ? w.parts : [{ groupId: supplement ? `@supplement:${w.groupId ?? w.label ?? ''}` : `@${w.kind ?? ''}`, name: w.label ?? (supplement ? 'Zufütterung' : ''), share: 1, until: w.running ? null : w.until ?? w.at }]) {
+      if (!recent && !(p.until && Date.parse(p.until) > from)) continue;
+      const g = byGroup.get(p.groupId) ?? { name: p.name, list: [], earlier: [] };
+      (recent ? g.list : g.earlier).push({ at: w.at, until: p.until, ...(p.until === null ? { running: true } : {}), fmKg: w.fmKg * p.share, dmKg: (w.dmKg ?? 0) * p.share, bales: (w.bales ?? 0) * p.share });
+      byGroup.set(p.groupId, g);
+    }
+  }
+  return [...byGroup].flatMap(([groupId, g]) => {
+    const last = g.list.length && g.list.every((x) => x.running) ? g.earlier.sort((a, b) => (a.at < b.at ? 1 : -1))[0] : undefined;
+    const w = last ? useWindow([last, ...g.list], asOfMs, Infinity) : useWindow(g.list, asOfMs, rangeDays);
+    if (!w) return [];
+    return [{ groupId, name: g.name, days: w.days, from: new Date(w.first).toISOString(), to: new Date(w.end).toISOString(), totalFmKg: w.totalFmKg, totalDmKg: w.totalDmKg,
+      totalBales: w.counted.reduce((s, x) => s + /** @type {any} */ (x).bales, 0) }];
+  });
 }
 
 /**

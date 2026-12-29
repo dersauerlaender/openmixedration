@@ -941,7 +941,7 @@ Bestand und Kante zusammenpassen (Stand 29.12.2026). Messungen mit Datum speiche
 Zwischen zwei Messungen ergibt die entnommene TM (Fütterungen mit ihrem TS-Gehalt und Verwurf, aus der
 Lagerrechnung; Inventuren zählen nicht) geteilt durch das entnommene Volumen die tatsächliche Dichte, je Abschnitt
 und gesamt; es zählen nur Messungen des aktuellen Silostocks. Nach Nachfüllen oder Umlagern (hinein oder hinaus) beginnt
-die Dichte neu, es zählen nur Messungen danach (Stand 29.12.2026). Stand 17.12.2026: Verglichen wird in TM (Abweichung in
+die Dichte neu, es zählen nur Messungen danach, auch wenn die ältere Charge inzwischen leer ist (Stand 29.12.2026). Stand 17.12.2026: Verglichen wird in TM (Abweichung in
 TM und %, FM von Maß und Bestand mit dem aktuellen TS); „als Inventur übernehmen“ speichert die TM mit. Messungen
 (auch Zwischenstände) sind jederzeit möglich. Für die Dichte zählt immer der größte Abstand, von der ersten bis zur
 letzten Messung, damit sich Messfehler herausmitteln; Abschnitte dazwischen dienen nur der Orientierung. Sie gilt erst,
@@ -1034,7 +1034,9 @@ Hinweis in der Oberfläche: eigene Futtermittel Vollkosten, Zukauf Kaufpreis.
   zur nächsten Vorlage derselben Gruppen (bei mehreren Gruppen bis die letzte wieder etwas bekommt). Eine noch
   laufende Vorlage nach Bedarf zählt nicht mit, der Zeitraum endet dann an ihrem Beginn; gibt es nur laufende, reichen
   sie bis jetzt. Sonst mindestens bis jetzt. Der Zeitraum darf länger als 7 Tage sein (Stand 28.12.2026): Wird heute früher
-  gefüttert als vor einer Woche, liegen 8 Fütterungen in den letzten 7 Tagen, und sie reichen auch rund 8 Tage. Verwurf und Inventurdifferenzen zählen nicht als
+  gefüttert als vor einer Woche, liegen 8 Fütterungen in den letzten 7 Tagen, und sie reichen auch rund 8 Tage.
+  Jede Gruppe hat ihren eigenen Zeitraum, der Verbrauch je Tag ist die Summe der Gruppen (Stand 29.12.2026): Ein gemeinsamer wird zu lang, sobald
+  Gruppen zu verschiedenen Zeiten oder verschieden oft gefüttert werden. Zufütterung zählt je Gruppe für sich. Liegt für eine Gruppe nur eine laufende Vorlage im Zeitraum, zählt die letzte abgeschlossene davor mit, wenn sie bis in den Zeitraum gereicht hat. Verwurf und Inventurdifferenzen zählen nicht als
   Verbrauch. Gab es bisher nur Zufütterung und noch keinen vollen Tag lang, gilt der Plan (Stand 26.12.2026). Ein Futtermittel, das nie eingelagert wurde und keinen Stand hat, gilt nicht als leer:
   Es steht ohne Tage und ohne Warnfarbe unten mit „kein Bestand eingetragen“ und fehlt auf der Startseite (Stand 26.12.2026). „Rechnung ›“ zeigt Entnahmen, Zeitraum und Rechenweg. Ohne Verbrauch gilt der Plan
   aus der Ration (Tierzahl × Menge × Restfutter-Zuschlag für 24 Stunden), bei künftigen Rationen ab deren Start.

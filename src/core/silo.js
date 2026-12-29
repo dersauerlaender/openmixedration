@@ -298,7 +298,10 @@ export function siloDensitySince({ events, stock, storageId, startAt }) {
   const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
   const stored = Object.values(stock.batches).filter((/** @type {any} */ b) => b.storageId === storageId).map((/** @type {any} */ b) => b.storedAt);
   const moved = events.filter((e) => e.type === 'batch.moved' && !voided.has(e.id) && (e.payload.toStorageId === storageId || stock.batches[e.payload.batchId]?.storageId === storageId)).map((e) => e.occurredAt);
-  return [...stored, ...moved].filter((at) => at > startAt).sort().at(-1) ?? null;
+  // Auch die Einlagerung, mit der der Silostock jetzt beginnt, war ein Nachfüllen, wenn danach noch aus einer älteren, inzwischen leeren Charge entnommen wurde
+  const older = (/** @type {string|null} */ id) => !!id && stock.batches[id]?.storageId === storageId && stock.batches[id].storedAt < startAt;
+  const onTop = [...(stock.costLog ?? []), ...(stock.inventoryLog ?? [])].some((/** @type {any} */ x) => x.at > startAt && older(x.batchId));
+  return [...stored, ...moved].filter((at) => at > startAt || (onTop && at === startAt)).sort().at(-1) ?? null;
 }
 
 /** @template {{at:string}} M @param {M[]} measurements @param {string|null|undefined} since @returns {M[]} */

@@ -493,6 +493,12 @@ test('siloStatus: nach Nachfüllen oder Umlagern beginnt die Dichte aus dem Verb
   assert.equal(early.measurements.length, 4, 'ältere Messungen bleiben sichtbar');
   close(run([...refilled, ...use(16, 18), meas(18, 35)], 18).status.density.overall.densityKgDmPerM3, 210);
 
+  // Am Vortag gemessen, dann nachgefüllt: Auch wenn die alte Charge inzwischen leer ist, zählt die Messung von davor nicht für die Dichte
+  const oldEmpty = run([store('a', 2, 20), dims(2, 20), ...use(3, 12), meas(12, 10), store('b', 13, 20), dims(13, 30), ...use(13, 24), meas(24, 18), ...use(25, 28), meas(28, 14)], 28);
+  assert.equal(oldEmpty.stock.batches.a.empty, true);
+  assert.equal(oldEmpty.status.densitySince, at(13, 5));
+  close(oldEmpty.status.density.overall.densityKgDmPerM3, 210);
+
   // Umgelagert, hinaus und herein; eine stornierte Umlagerung zählt nicht
   const out = [store('a', 2, 40), dims(2, 40), meas(2, 40), ...use(3, 7), move(8, 'a', 't'), ...use(9, 13)];
   const { status, stock } = run(out, 13);

@@ -47,10 +47,12 @@ export function renderRangeDetail(r, info) {
   if (info.members) return renderGroupDetail(r, info);
   const alone = !!(/** @type {any} */ (r).alone);
   const u = info.usage;
+  // Eine ältere Vorlage nach Bedarf, die in den Zeitraum gereicht hat, zählt mit, solange danach nur eine läuft
+  const entries = [...(u?.earlier ?? []).filter((/** @type {any} */ w) => w.at >= u.from), ...(u?.entries ?? [])];
   // Laufende Vorlage nach Bedarf zählt nicht, solange es fertige gibt
-  const skipsRunning = !alone && (u?.entries ?? []).some((/** @type {any} */ w) => !w.running) && (u?.entries ?? []).some((/** @type {any} */ w) => w.running);
+  const skipsRunning = !alone && entries.some((/** @type {any} */ w) => !w.running) && entries.some((/** @type {any} */ w) => w.running);
   // Feste Zeilenform: Zeitpunkt und Art | Menge, darunter Gruppen und „bis …“ (je eine Zeile, zu lang → „…“)
-  const rows = (u?.entries ?? []).map((/** @type {any} */ w) => (w.kind === 'supplement' ? supplementRow(w) : `<div class="mini-row usage-row${w.running && skipsRunning ? ' faded' : ''}">
+  const rows = entries.map((/** @type {any} */ w) => (w.kind === 'supplement' ? supplementRow(w) : `<div class="mini-row usage-row${w.running && skipsRunning ? ' faded' : ''}">
       <span class="row-main"><span class="row-name">${esc(when(w.at))} · ${esc(KIND[/** @type {keyof typeof KIND} */ (w.kind)] ?? '')}</span>
         ${w.label ? `<span class="row-sub">${esc(w.label)}</span>` : ''}
         <span class="row-sub">${w.until ? `bis ${esc(when(w.until))}` : skipsRunning ? 'läuft noch, zählt erst ab der nächsten Vorlage' : 'läuft noch'}</span></span>
@@ -66,14 +68,14 @@ export function renderRangeDetail(r, info) {
     <p class="muted small">So lange reicht dieses Futtermittel, wenn ab jetzt alle Gruppen nur davon bekommen. Der Verbrauch kommt aus der gemeinsamen Rechnung der austauschbaren Futtermittel, umgerechnet über die TM.</p>` : r.basis === 'actual' && u ? `
     <h3>Rechnung</h3>
     <table class="summary"><tbody>
-      <tr><td>Verbraucht im Zeitraum</td><td class="num">${esc(formatStock(u.totalFmKg))}${u.totalDmKg ? `<br><span class="muted small">${esc(formatStock(u.totalDmKg))} TM</span>` : ''}</td></tr>
-      <tr><td>Zeitraum<br><span class="muted small">${esc(when(u.from))} bis ${esc(when(u.to))}</span></td><td class="num">${n(u.days, 2)} ${n(u.days, 2) === '1' ? 'Tag' : 'Tage'}</td></tr>
+      ${u.groups?.length > 1 ? groupUseRows(u.groups) : `<tr><td>Verbraucht im Zeitraum</td><td class="num">${esc(formatStock(u.totalFmKg))}${u.totalDmKg ? `<br><span class="muted small">${esc(formatStock(u.totalDmKg))} TM</span>` : ''}</td></tr>
+      <tr><td>Zeitraum<br><span class="muted small">${esc(when(u.from))} bis ${esc(when(u.to))}</span></td><td class="num">${n(u.days, 2)} ${n(u.days, 2) === '1' ? 'Tag' : 'Tage'}</td></tr>`}
       <tr class="total"><td>Verbrauch je Tag</td><td class="num">${esc(formatStock(r.perDayFmKg))}${r.perDayDmKg ? `<br><span class="muted small">${esc(formatStock(r.perDayDmKg))} TM</span>` : ''}</td></tr>
       <tr><td>Bestand jetzt</td><td class="num">${esc(formatStock(r.remainingFmKg))}${r.remainingDmKg ? `<br><span class="muted small">${esc(formatStock(r.remainingDmKg))} TM</span>` : ''}</td></tr>
       <tr class="total"><td>Reichweite</td><td class="num">${r.daysLeft === null ? '–' : `${n(r.daysLeft)} Tage`}</td></tr>
       ${r.emptyOn ? `<tr><td>Leer am</td><td class="num">${esc(formatDate(r.emptyOn))}</td></tr>` : ''}
     </tbody></table>
-    <p class="muted small">Der Zeitraum beginnt mit der ersten Entnahme der letzten ${u.rangeDays} Tage und endet, wenn die letzte aufgebraucht ist: Eine Fütterung reicht für ihre Stunden, Zufütterung bis zum Ende ihres Tagesabschnitts, Ballen nach Bedarf bis zur nächsten Vorlage derselben Gruppen. Eine gerade laufende Vorlage nach Bedarf zählt noch nicht; der Zeitraum endet dann an ihrem Beginn. Sonst mindestens bis jetzt. Verwurf und Inventurdifferenzen zählen nicht als Verbrauch, ändern aber den Bestand. Gerechnet wird in TM; FM je Tag und Bestand stehen mit dem aktuellen TS-Gehalt.</p>` : `
+    <p class="muted small">${u.groups?.length > 1 ? 'Jede Gruppe hat ihren eigenen Zeitraum, zusammen ergeben sie den Verbrauch je Tag. ' : ''}Der Zeitraum beginnt mit der ersten Entnahme der letzten ${u.rangeDays} Tage und endet, wenn die letzte aufgebraucht ist: Eine Fütterung reicht für ihre Stunden, Zufütterung bis zum Ende ihres Tagesabschnitts, Ballen nach Bedarf bis zur nächsten Vorlage derselben Gruppen. Eine gerade laufende Vorlage nach Bedarf zählt noch nicht; der Zeitraum endet dann an ihrem Beginn. Sonst mindestens bis jetzt. Verwurf und Inventurdifferenzen zählen nicht als Verbrauch, ändern aber den Bestand. Gerechnet wird in TM; FM je Tag und Bestand stehen mit dem aktuellen TS-Gehalt.</p>` : `
     <h3>Rechnung</h3>
     ${r.consumption ? `<p>${r.consumption.basis === 'levels' ? `Aus den Ständen von ${esc(when(r.consumption.from ?? ''))} bis ${esc(when(r.consumption.to ?? ''))}` : 'Aus der Startschätzung'}: ${esc(formatStock(r.consumption.restPerDayFmKg))} je Tag ohne Futteraufnahme, dazu ${esc(formatStock(r.consumption.fedPerDayFmKg))} je Tag gefüttert (Mischwagen, Futter vorlegen, Zufütterung).</p>` : ''}
     <p>${r.consumption ? '' : r.transition ? `Rationsübergang: heute ${esc(formatStock(r.perDayFmKg))} je Tag, ab ${esc(formatDate(r.transition.fullFrom))} ${esc(formatStock(r.transition.afterPerDayFmKg))} je Tag. Tag für Tag mit der geplanten Mischung gerechnet, nicht mit dem Verbrauch der letzten Tage.` : r.basis === 'plan' ? `In den letzten Tagen nichts verbraucht. Gerechnet mit der Ration: ${esc(formatStock(r.perDayFmKg))} je Tag${info.plannedText ? ` (${esc(info.plannedText)})` : ''}.` : 'Kein Verbrauch und keine Menge aus einer Ration bekannt.'}</p>
@@ -89,12 +91,15 @@ export function renderRangeDetail(r, info) {
   </section>${info.calendar ? renderCalendarCard(info.calendar) : ''}${r.noStock ? '' : renderSimulation(r, info.sim, info.simResult ?? '')}`;
 }
 
+/** Verbrauch je Gruppe: Menge und Tage, daraus je Tag @param {{name:string, totalFmKg:number, days:number}[]} groups */
+const groupUseRows = (groups) => groups.map((g) => `<tr><td>${esc(g.name || 'Übrige')}<br><span class="muted small">${esc(formatStock(g.totalFmKg))} in ${n(g.days)} ${n(g.days) === '1' ? 'Tag' : 'Tagen'}</span></td><td class="num">${esc(formatStock(g.totalFmKg / g.days))}/Tag</td></tr>`).join('');
+
 /** Zusammengefasste Reichweite (austauschbare Futtermittel) @param {any} r @param {any} info */
 function renderGroupDetail(r, info) {
   const rows = info.members.map((/** @type {{name:string, r:any}} */ m) => `<tr><td>${esc(m.name)}<br><span class="muted small">${m.r.noStock ? 'kein Bestand eingetragen' : m.r.alone ? `reicht allein ${n(m.r.daysLeft)} Tage` : `${esc(formatStock(m.r.perDayFmKg))}/Tag`}</span></td>
     <td class="num">${esc(formatStock(m.r.remainingFmKg))}<br><button class="link small" data-action="range-detail" data-feed="${esc(m.r.feedId)}">Rechnung ›</button></td></tr>`).join('');
   const use = r.groupUse?.length ? `<h3>Verbrauch je Gruppe</h3>
-    <table class="summary compact"><tbody>${r.groupUse.map((/** @type {any} */ g) => `<tr><td>${esc(g.name)}<br><span class="muted small">${esc(formatStock(g.totalFmKg))} in ${n(g.days)} ${n(g.days) === '1' ? 'Tag' : 'Tagen'}</span></td><td class="num">${esc(formatStock(g.perDayFmKg))}/Tag</td></tr>`).join('')}</tbody></table>
+    <table class="summary compact"><tbody>${groupUseRows(r.groupUse)}</tbody></table>
     <p class="muted small">Aus den Vorlagen der letzten 7 Tage, je Gruppe über alle diese Futtermittel. Ein Ballen, der noch liegt, zählt erst mit der nächsten Vorlage der Gruppe.</p>
     <h3>Bestand</h3>` : '';
   return `<section class="card">
