@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.189.5';
+const VERSION = 'omr-shell-0.189.6';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '0fca5abef14d8a07',
+  'src/app/version.js': '5b066db1886b259c',
   'src/app/shell.js': '47dcf8d2d36d428c',
   'src/core/stock.js': '9e3bafbad44ca833',
   'src/app/stock-view.js': '516127109b2e1770',
@@ -79,7 +79,7 @@ const HASHES = {
   'src/app/masterdata-actions.js': 'ff9e90ae41f4897c',
   'src/app/stock-actions.js': '9419fa0b5d37cdc1',
   'src/app/dm-actions.js': '801483f26359f41b',
-  'src/app/manual-actions.js': '7a167113efc4a901',
+  'src/app/manual-actions.js': '7a9e8bda904919eb',
   'src/app/category-actions.js': '7476eb2aa359f46b',
   'src/app/start-setup.js': '9c4c38f9f790b96e',
   'src/app/ration-actions.js': 'ed501765207d3750',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': 'c92f732c3676afaa',
+  'src/app/changelog.js': '16590b5860775386',
   'src/app/changelog-view.js': '6598248b4ddf494a',
   'src/app/range-view.js': 'ddd03a365885f60c',
   'src/core/thresholds.js': 'b825473806c7036c',

@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.6', date: '2026-12-29', items: [
+    'Fütterung korrigieren und nachtragen: Bei mitgefütterten Gruppen zeigte die Vorschau eine viel zu hohe Abweichung, zum Beispiel +7,5 statt +0,4 %. Gespeichert wurde richtig.',
+  ] },
   { version: '0.189.5', date: '2026-12-29', items: [
     'Fütterung korrigieren: Der Grund steht jetzt oben, und die Seite heißt „Korrigieren“ statt „Nachtragen“.',
     '„Ballen vorgelegt“ erscheint in Grün statt in Warnfarbe, in der Rationsliste steht „Futter“ statt „Fm.“.',

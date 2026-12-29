@@ -303,6 +303,12 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.querySelector('.dialog')", 'Rückfrage');
     await page.click('[data-dialog=cancel]');
     await page.waitFor("!document.querySelector('.dialog')", 'Rückfrage geschlossen');
+    // Korrigieren: Die Abweichung in der Vorschau zählt auch die mitgefütterten Jungrinder, sonst passt sie nicht zu Soll und Ist daneben
+    await page.click('[data-action=correct-feeding]');
+    const [, target, actual, shown] = (await page.text('.manual-totals tr')).split(/\s*\t\s*/).map((x) => Number(x.replace('−', '-').replace(/[^\d,-]/g, '').replace(',', '.')));
+    assert.ok(target > 0 && Math.abs((actual / target - 1) * 100 - shown) < 0.6, `Soll ${target}, Ist ${actual}, angezeigt ${shown} %`);
+    await page.click('[data-action=back]');
+    await page.waitFor("document.querySelector('[data-action=correct-feeding]')", 'zurück in der Fütterung');
     await page.click('[data-action=back]');
 
     // Übrige Bereiche öffnen sich ohne Fehler

@@ -113,7 +113,7 @@ export function manualPreview(d) {
       if (item?.kind === 'category') byStep[s.id] = { type: 'category', dmKg: targets.items.find((x) => x.itemId === item.id)?.dmKg ?? 0 };
     }
     let n = 0;
-    const p = buildManualFeedingPayload({ ration, feedsById: feeds, setup, amounts: actual, completedAt: new Date().toISOString(), newId: () => `vorschau-${++n}` });
+    const p = buildManualFeedingPayload({ ration, feedsById: feeds, groupId: d.groupId, groups: manualGroups(d, setup), setup, amounts: actual, completedAt: new Date().toISOString(), newId: () => `vorschau-${++n}` });
     return { stepTargets: byStep, summary: manualSummary(targets, p.totals, p.items) };
   } catch {
     return { stepTargets: byStep, summary: 'Soll erscheint, sobald Tierzahl, Restfutter und Stunden stimmen.' };
