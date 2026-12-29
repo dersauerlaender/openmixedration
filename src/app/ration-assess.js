@@ -169,7 +169,7 @@ export function rationNutritionHtml(draft, rows = false) {
     const outside = checks.filter((c) => c.kind).length;
     const one = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
     const worse = (risk?.cases ?? []).map((c) => c.milkKg * milkFactor);
-    return `${s ? s.alerts : renderRationNutrition(values, info)}${health ? resultRow('Gesundheitsindex', healthResult(health), renderHealth(health), 'rating-health', weakAreas(health).length > 0) : ''}${s ? s.guide : ''}${s ? s.milk : ''}
+    return `${s ? s.alerts : renderRationNutrition(values, info)}${health ? resultRow('Gesundheitsindex', healthResult(health), renderHealth(health, values), 'rating-health', weakAreas(health).length > 0) : ''}${s ? s.guide : ''}${s ? s.milk : ''}
       ${lactating && values?.milk ? resultRow('Vorschlag für die Mengen', 'günstiger, mehr Milch, gesünder', renderPlanEntry(), 'rating-plan') : ''}
       ${lactating && values?.milk ? resultRow('Mischfutter empfehlen', 'Rezept passend zum Rest der Ration', renderMixEntry(), 'rating-mix') : ''}
       ${lactating && values?.milk ? resultRow('Futter ersetzen oder prüfen', 'passende Menge und Höchstpreis', renderNewFeedEntry(), 'rating-new') : ''}
@@ -179,7 +179,7 @@ export function rationNutritionHtml(draft, rows = false) {
       ${s ? s.limits : ''}
       ${resultRow('Grenzen und Vorratsziele', !group.feedLimits ? 'keine Grenzen festgelegt' : outside ? `${outside === 1 ? 'eine Menge' : `${outside} Mengen`} außerhalb deiner Grenzen` : 'Mengen in deinen Grenzen', `${amounts}<button class="secondary" data-action="stock-goals">Vorratsziele festlegen</button>`, 'rating-limits', outside > 0)}`;
   }
-  const nutrition = renderRationNutrition(values, info) + (health ? moreFields(renderHealth(health), { title: `Gesundheitsindex: ${healthResult(health)}`, key: 'rating-health' }) : '') + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: 'Wenn die Silage schlechter ist', key: 'silage-risk' }) : '')
+  const nutrition = renderRationNutrition(values, info) + (health ? moreFields(renderHealth(health, values), { title: `Gesundheitsindex: ${healthResult(health)}`, key: 'rating-health' }) : '') + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: 'Wenn die Silage schlechter ist', key: 'silage-risk' }) : '')
     + (intake?.cases.length ? moreFields(renderIntakeRisk(intake, milkFactor), { title: 'Wenn die Kühe mehr oder weniger fressen', key: 'intake-risk' }) : '');
   // Ohne Grenzen ist der Abschnitt nur ein Angebot und steht unten
   const plans = lactating && values?.milk ? renderPlanEntry() + renderMixEntry() + renderNewFeedEntry() : '';

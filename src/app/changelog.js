@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.194.0', date: '2026-12-29', items: [
+    'Gesundheitsindex: Unter „So entsteht der Index“ kannst du jetzt nachlesen, wie er gerechnet wird: Schritte, Punkte je Wert, deine Ration nachgerechnet, was Fachstellen belegen, was wir selbst festgelegt haben, Grenzen und Quellen. Zu finden bei der Bewertung der Ration und bei den Nährstoff-Richtwerten.',
+  ] },
   { version: '0.193.0', date: '2026-12-29', items: [
     'Reichweite: Nach einem Rationswechsel oder am Ende eines Übergangs sprang die Reichweite, weil im Verbrauch noch die alte Menge steckte. Jetzt rechnet die App 7 Tage lang mit der neuen Ration, aber nur bei Futtermitteln, deren Menge sich geändert hat. Unter „Rechnung“ steht, ab wann wieder der tatsächliche Verbrauch zählt.',
   ] },

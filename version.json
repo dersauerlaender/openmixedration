@@ -1,5 +1,5 @@
 {
- "version": "0.193.0",
+ "version": "0.194.0",
  "assets": [
   "./",
   "index.html",
@@ -206,7 +206,8 @@
   "src/app/lang/pl.json",
   "src/app/lang/ro.json",
   "src/app/translation-view.js",
-  "src/app/translation-actions.js"
+  "src/app/translation-actions.js",
+  "src/app/health-info.js"
  ],
  "hashes": {
   "./": "43701994bc33b599",
@@ -216,7 +217,7 @@
   "icons/icon-192.png": "148cd94bf6d68998",
   "icons/icon-512.png": "0d3b8a8558f528b4",
   "src/app/style.css": "7bdf146ea5928f45",
-  "src/app/main.js": "cd2acf85cd47f83b",
+  "src/app/main.js": "52012aecbcf11562",
   "src/app/format.js": "708eec2f90cfa6f2",
   "src/app/demo-data.js": "fd908c092f6979d0",
   "src/app/ids.js": "e58f75f4605b3b81",
@@ -234,7 +235,7 @@
   "src/core/backup.js": "e60e6eacb43ed6d2",
   "src/core/masterdata.js": "31f111cee95baf9e",
   "src/core/rationedit.js": "d2d2388a546705bf",
-  "src/app/version.js": "45d800ffd24c1a00",
+  "src/app/version.js": "9eac3a7956cd6d30",
   "src/app/shell.js": "b3550c8925c8b912",
   "src/core/stock.js": "c96023fb6880611b",
   "src/app/stock-view.js": "5fb4e260f7b3f008",
@@ -291,7 +292,7 @@
   "src/app/analysis-view.js": "555470c184752378",
   "src/app/analysis-actions.js": "16ac91126e155fdf",
   "src/core/balerations.js": "266ba5c352ed13ac",
-  "src/app/changelog.js": "8ecd1304c280e3b6",
+  "src/app/changelog.js": "6f107d31246687d1",
   "src/app/changelog-view.js": "6598248b4ddf494a",
   "src/app/range-view.js": "96e8a2e1f1b63472",
   "src/core/thresholds.js": "b825473806c7036c",
@@ -366,7 +367,7 @@
   "src/app/ration-compare.js": "6ad5ddbc4abb9d3f",
   "src/app/plan-actions.js": "e829f7d24645efef",
   "src/app/plan-view.js": "c2d25b7ece623b0d",
-  "src/app/ration-assess.js": "fcd83c3ca3d1a800",
+  "src/app/ration-assess.js": "4ec1ba178dc0de63",
   "src/core/linprog.js": "114548c3d65ca735",
   "src/core/rationplan.js": "24f72f9041699920",
   "src/core/silagerisk.js": "3f4e9f2b86161fe5",
@@ -390,7 +391,7 @@
   "src/app/food-limits-view.js": "0ee151ed33ea98d9",
   "src/app/food-limits-actions.js": "2d053ec258ca0b39",
   "src/core/nutrientguide.js": "62b790278c6448f5",
-  "src/app/nutrient-guide-view.js": "831bdbfdec12a025",
+  "src/app/nutrient-guide-view.js": "c14b16e654a62754",
   "src/app/nutrient-guide-actions.js": "e6ee01096393dcd8",
   "src/app/settings-view.js": "d8caa85e8a1847b1",
   "src/app/settings-search.js": "ae1950aac8a52a9c",
@@ -404,8 +405,8 @@
   "src/app/calendar-actions.js": "e82b90e176a70395",
   "src/core/intakerisk.js": "7f6e4a953ed837da",
   "src/app/intake-risk-view.js": "a5a291abef9d284d",
-  "src/core/healthindex.js": "fa0c63b7e22f7367",
-  "src/app/health-view.js": "812de51d482e3992",
+  "src/core/healthindex.js": "3df9b1aa7dba1f6b",
+  "src/app/health-view.js": "635631a4cef8e29a",
   "src/app/fonts/atkinson-next.woff2": "0a86f2809c02d36f",
   "src/app/fonts/atkinson-next-symbols.woff2": "2a64a0534b517002",
   "src/app/fonts/OFL.txt": "aca6a428580965d2",
@@ -414,6 +415,7 @@
   "src/app/lang/pl.json": "0ee9693dbd7d21af",
   "src/app/lang/ro.json": "ad1a611c75954354",
   "src/app/translation-view.js": "be4be0c888099cbe",
-  "src/app/translation-actions.js": "f6edf3774e85eff6"
+  "src/app/translation-actions.js": "f6edf3774e85eff6",
+  "src/app/health-info.js": "cd512bfa689f4edb"
  }
 }

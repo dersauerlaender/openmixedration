@@ -21,10 +21,12 @@ export const STRUCTURE_MIN = 50;
  * @param {number} forageNdfKg aNDFom aus Grobfutter @param {number} carbohydratesKg im Pansen abbaubare Stärke und Zucker, beides in kg je Tier und Tag
  */
 export function structureIndex(forageNdfKg, carbohydratesKg) {
-  const converted = Math.max(0, (carbohydratesKg - 2.8) / 0.36);
-  const sum = forageNdfKg + converted;
+  const sum = forageNdfKg + convertedKg(carbohydratesKg);
   return sum > 0 ? (100 * forageNdfKg) / sum : 0;
 }
+
+/** Umgeformte Kohlenhydrate der Schwellengleichung, kg @param {number} carbohydratesKg */
+function convertedKg(carbohydratesKg) { return Math.max(0, (carbohydratesKg - 2.8) / 0.36); }
 
 /** Punkte: 0 bei `zero`, 70 am Richtwert `limit`, 100 bei `full` @param {number} x @param {number} zero @param {number} limit @param {number} full */
 function points(x, zero, limit, full) {
@@ -40,15 +42,51 @@ const below = (/** @type {number} */ x, /** @type {number} */ max) => points(x, 
 /** @typedef {{points:number, worst:HealthValue}} Rated */
 const lowest = (/** @type {Rated[]} */ list) => list.reduce((a, b) => (b.points < a.points ? b : a));
 
-/** @param {HealthArea[]} areas @returns {number|null} */
-function scoreOf(areas) {
+/**
+ * Vom Bereich zum Index, Schritt für Schritt: Gewichte der bewertbaren Bereiche (zusammen 1), Mittel und schlechtester Bereich, je zur Hälfte
+ * @param {HealthArea[]} areas @returns {{rows:{key:HealthKey, points:number, weight:number}[], mean:number, worst:{key:HealthKey, points:number}, score:number}|null} null ohne Pansen und Struktur
+ */
+export function healthBreakdown(areas) {
   const known = /** @type {(HealthArea & {points:number})[]} */ (areas.filter((a) => a.points !== null));
   if (!known.some((a) => a.key === 'rumen')) return null;
-  const weight = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key], 0);
-  const mean = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key] * a.points, 0) / weight;
+  const total = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key], 0);
+  const rows = known.map(({ key, points }) => ({ key, points, weight: HEALTH_WEIGHTS[key] / total }));
+  const mean = known.reduce((s, a) => s + HEALTH_WEIGHTS[a.key] * a.points, 0) / total;
   // Der schlechteste Bereich zählt zur Hälfte, damit gute ihn nicht verdecken. Mengenelemente nicht: Ihre Werte sind unsicher und mit Mineralfutter leicht zu beheben
-  const worst = Math.min(...known.filter((a) => a.key !== 'minerals').map((a) => a.points));
-  return (worst + mean) / 2;
+  const { key, points } = rows.filter((a) => a.key !== 'minerals').reduce((a, b) => (b.points < a.points ? b : a));
+  return { rows, mean, worst: { key, points }, score: (points + mean) / 2 };
+}
+/** @param {HealthArea[]} areas @returns {number|null} */
+const scoreOf = (areas) => healthBreakdown(areas)?.score ?? null;
+
+/** Strukturindex mit seinen Zwischenschritten, kg je Tier und Tag @param {{dmKg:number, perKg:{forageNdf?:number, rumenStarchSugar?:number}}} r */
+export function structureSteps(r) {
+  if (r.perKg.forageNdf === undefined || r.perKg.rumenStarchSugar === undefined) return null;
+  const forageNdfKg = (r.perKg.forageNdf * r.dmKg) / 1000, carbohydratesKg = (r.perKg.rumenStarchSugar * r.dmKg) / 1000;
+  return { forageNdfKg, carbohydratesKg, convertedKg: convertedKg(carbohydratesKg), index: structureIndex(forageNdfKg, carbohydratesKg) };
+}
+
+/** @typedef {{area:HealthKey, key:string, zero:number, limit:number, full:number, percent?:boolean}} HealthStep Werte für 0, 70 und 100 Punkte; percent: in % des Bedarfs */
+/**
+ * Bei welchem Wert es 0, 70 und 100 Punkte gibt, mit den geltenden Richtwerten; zum Nachlesen, dieselben Stufen wie in `healthIndex`
+ * @param {import('./rationnutrients.js').WithGuide & {rmdMin?:number}} r @returns {HealthStep[]}
+ */
+export function healthSteps(r) {
+  const g = rationGuideOf(r);
+  const min = (/** @type {number} */ x) => ({ zero: x * 0.8, limit: x, full: x * 1.1 });
+  const max = (/** @type {number} */ x) => ({ zero: upperLimit(x) * 1.2, limit: upperLimit(x), full: upperLimit(x) * 0.9 });
+  const rmdMax = Math.max(0.1, g.rmdMax), rmdMin = Math.min(-0.1, r.rmdMin ?? 0);
+  return [
+    { area: 'rumen', key: 'structure', zero: STRUCTURE_MIN - 15, limit: STRUCTURE_MIN, full: STRUCTURE_MIN + 15 },
+    { area: 'rumen', key: 'fibre', ...min(g.fibreMin) }, { area: 'rumen', key: 'starch', ...max(g.starchSugarMax) },
+    { area: 'rumen', key: 'fibreLow', ...min(g.fibreMinLowStarch) }, { area: 'rumen', key: 'starchLow', ...max(g.starchSugarLow) },
+    { area: 'rumen', key: 'sugar', ...max(g.sugarMax) },
+    ...(g.forageMin > 0 ? [/** @type {HealthStep} */ ({ area: 'forage', key: 'forage', zero: g.forageMin - 20, limit: g.forageMin, full: g.forageMin + 10 })] : []),
+    { area: 'nitrogen', key: 'rmdHigh', zero: rmdMax + 1.4 * Math.max(1, rmdMax), limit: rmdMax, full: 0 },
+    ...(r.rmdMin === undefined ? [] : [/** @type {HealthStep} */ ({ area: 'nitrogen', key: 'rmdLow', zero: rmdMin * 2.2, limit: rmdMin, full: rmdMin / 2 })]),
+    { area: 'minerals', key: 'minerals', zero: 80, limit: 100, full: 110, percent: true },
+    { area: 'fat', key: 'fat', ...max(g.fatMax) },
+  ];
 }
 
 /** @param {NonNullable<ReturnType<typeof import('./rationnutrients.js').rationNutrition>>} r @returns {Health} */

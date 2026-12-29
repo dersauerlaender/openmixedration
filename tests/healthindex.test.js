@@ -1,7 +1,7 @@
 // Gesundheitsindex der Ration (erfundene Futterwerte)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareRations, DEFAULT_GUIDE, effectiveNutrients, healthChange, healthIndex, healthLines, rationNutrition, rationResult, structureIndex } from '../src/core/index.js';
+import { compareRations, DEFAULT_GUIDE, effectiveNutrients, HEALTH_WEIGHTS, healthBreakdown, healthChange, healthIndex, healthLines, healthSteps, rationNutrition, rationResult, structureIndex, structureSteps } from '../src/core/index.js';
 import { areaJudgement, healthResult, renderHealth, shownPoints } from '../src/app/health-view.js';
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} statt ${b}`);
@@ -110,4 +110,67 @@ test('Grobfutter ohne Laborbericht wird genannt, Kraftfutter und kleine Mengen n
   assert.deepEqual(of(list('lab', 2)).untested, ['Heu']);
   assert.match(renderHealth(of(list(''))), /Ohne Laborwerte gerechnet: &lt;Silage&gt;/);
   near(/** @type {number} */ (of(list('')).score), /** @type {number} */ (of(list('lab')).score));
+});
+
+test('Stufen zum Nachlesen: An jeder Stufe gibt der Index genau 0, 70 und 100 Punkte, auch mit eigenen Richtwerten', () => {
+  for (const guide of [DEFAULT_GUIDE, { ...DEFAULT_GUIDE, ration: { ...DEFAULT_GUIDE.ration, forageMin: 55, sugarMax: 70, fatMax: 50, rmdMax: 1 } }]) {
+    const own = { guide };
+    const calm = { fibreFeedNdf: 400, rumenStarchSugar: 100, sugar: 20 };
+    /** @type {Record<string, (x:number) => any>} */
+    const set = {
+      // 20 kg TM: Faser, die bei 250 g Stärke und Zucker genau diesen Strukturindex ergibt
+      structure: (x) => ({ ...calm, rumenStarchSugar: 200, fibreFeedNdf: 400, forageNdf: (((x / (100 - x)) * (4 - 2.8)) / 0.36 / 20) * 1000 }),
+      fibre: (x) => ({ ...calm, rumenStarchSugar: 215, fibreFeedNdf: x, forageNdf: 400 }), starch: (x) => ({ ...calm, rumenStarchSugar: x, forageNdf: 900 }),
+      fibreLow: (x) => ({ ...calm, fibreFeedNdf: x }), starchLow: (x) => ({ ...calm, fibreFeedNdf: 221, rumenStarchSugar: x, forageNdf: 900 }), sugar: (x) => ({ ...calm, sugar: x }),
+      forage: (x) => ({ forage: x }), rmdHigh: (x) => ({ rmd: x }), rmdLow: (x) => ({ rmd: x }), fat: (x) => ({ fat: x }), minerals: (x) => ({ ca: ((2 + (2.5 * 30) / 20) * x) / 100 }),
+    };
+    const steps = healthSteps(nutrition({}, own));
+    assert.equal(steps.length, 11);
+    for (const s of steps) for (const [x, want] of [[s.zero, 0], [s.limit, 70], [s.full, 100]]) {
+      // Bei der Faserregel zählt der bessere Fall: dort nur prüfen, wo kein anderer greift
+      if ((s.key === 'fibre' && x <= 224) || (s.key === 'starch' && x < 240)) continue;
+      near(area(healthIndex(nutrition(set[s.key](x), own)), s.area).points, want, 1e-6);
+    }
+  }
+  assert.equal(healthSteps({ guide: DEFAULT_GUIDE }).some((s) => s.key === 'rmdLow'), false);
+});
+
+test('Nachgerechnet: Zwischenschritte ergeben den Index, auch wenn ein Bereich fehlt', () => {
+  for (const r of [nutrition({ forage: 45, rmd: 1 }), nutrition({ forage: undefined, fat: 47 })]) {
+    const h = healthIndex(r), b = /** @type {any} */ (healthBreakdown(h.areas));
+    near(b.rows.reduce((s, x) => s + x.weight, 0), 1);
+    near(b.rows.reduce((s, x) => s + x.weight * x.points, 0), b.mean);
+    near((b.mean + b.worst.points) / 2, /** @type {number} */ (h.score));
+  }
+  const s = /** @type {any} */ (structureSteps(nutrition({ rumenStarchSugar: 200 })));
+  near(s.index, (100 * 6) / (6 + 1.2 / 0.36));
+});
+
+test('Gewichte: gleiche für alle ändern den Index wenig, wie in der Erklärung genannt', () => {
+  let seed = 5;
+  const u = (/** @type {number} */ a, /** @type {number} */ b) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return a + ((b - a) * seed) / 2 ** 32; };
+  const diff = [], onlyMean = [];
+  for (let i = 0; i < 5000; i += 1) {
+    const forageNdf = u(180, 340);
+    const h = healthIndex(nutrition({ forageNdf, fibreFeedNdf: forageNdf + u(0, 60), rumenStarchSugar: u(90, 270), sugar: u(35, 85), forage: u(42, 75), rmd: u(-3.5, 4.5), fat: u(26, 48), ca: u(5.5, 9), p: u(3, 5), mg: u(1.8, 3.5), na: u(1.3, 3), k: u(12, 28), cl: u(4, 9), s: u(1.8, 3) }, { dmKg: u(18, 25), rmdMin: -2, milk: { kg: u(20, 42) } }));
+    const b = /** @type {any} */ (healthBreakdown(h.areas));
+    diff.push(Math.abs((b.rows.reduce((s, x) => s + x.points, 0) / b.rows.length + b.worst.points) / 2 - b.score));
+    onlyMean.push(Math.abs(b.mean - b.score));
+  }
+  const mean = (/** @type {number[]} */ xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  near(mean(diff), 3, 0.5);
+  assert.ok(diff.filter((x) => x > 7).length < 0.05 * diff.length);
+  near(mean(onlyMean), 12, 1);
+  near(Object.values(HEALTH_WEIGHTS).reduce((a, b) => a + b, 0), 1);
+});
+
+test('Erklärung: zugeklappt, mit Stufen, nachgerechneter Ration und Quellen; in den Richtwerten ohne Ration', async () => {
+  const r = nutrition({ rumenStarchSugar: 200 });
+  const html = renderHealth(healthIndex(r), r);
+  assert.match(html, /<details(?! open)[^>]*><summary>So entsteht der Index<\/summary>/);
+  for (const t of ['Punkte je Wert', 'Diese Ration nachgerechnet', 'Was wir selbst festgelegt haben', 'DLG-Information 1/2025', 'Strukturindex: 6,0']) assert.ok(html.includes(t), t);
+  const { renderNutrientGuide } = await import('../src/app/nutrient-guide-view.js');
+  const { guideValues } = await import('../src/core/index.js');
+  const guide = renderNutrientGuide({ values: guideValues(DEFAULT_GUIDE) }, [], DEFAULT_GUIDE);
+  assert.ok(guide.includes('So entsteht der Index') && !guide.includes('Diese Ration nachgerechnet'));
 });

@@ -1,6 +1,7 @@
 // Gesundheitsindex der Ration: Bereiche mit Punkten und Grund, in der Bewertung, beim Vergleich und im PDF. Nur Darstellung.
 
 import { POINTS_AT_LIMIT } from '../core/index.js';
+import { renderHealthInfo } from './health-info.js';
 import { esc } from './home.js';
 
 /** @typedef {import('../core/healthindex.js').Health} Health */
@@ -55,15 +56,16 @@ export function healthResult(h) {
 
 export const HEALTH_NOTE = 'Der Index bewertet die gerechnete Ration, nicht den Zustand der Kühe. Partikellänge, Selektion, Futterhygiene und die Versorgung frischer Kühe kennt er nicht. Gewichte und Punktestufen sind eigene Annahmen der App.';
 
-/** Bereiche als Tabelle @param {Health} h */
-export function renderHealth(h) {
+/** Bereiche als Tabelle, darunter die Herangehensweise zum Aufklappen @param {Health} h @param {any} [r] Nährstoffe der Ration, aus denen der Index kommt */
+export function renderHealth(h, r) {
   const rows = h.areas.map((a) => `<tr><td>${AREA_NAMES[a.key]}<br><span class="muted small">${areaReason(a)}</span>${areaJudgement(a) ? `<br><span class="small nutrition-warn">${areaJudgement(a)}</span>` : ''}</td><td class="num">${a.points === null ? '–' : a.points < POINTS_AT_LIMIT - 1e-9 ? `<strong class="nutrition-warn">${shownPoints(a.points)}</strong>` : shownPoints(a.points)}</td></tr>`).join('');
   return `<table class="summary compact"><thead><tr><th>Bereich</th><th class="num">Punkte</th></tr></thead><tbody>${rows}
       <tr class="total"><td><strong>Gesundheitsindex</strong></td><td class="num"><strong>${h.score === null ? '–' : shownPoints(h.score)}</strong></td></tr></tbody></table>
     ${h.untested.length ? `<p class="message small">${esc(untestedNote(h))}</p>` : ''}
     ${h.score === null ? '<p class="message small">Für den Index fehlen Angaben zu Faser, Stärke, Zucker oder Passagerate. Sie kommen aus dem Eintrag der Futterwerttabelle.</p>' : h.complete ? '' : '<p class="muted small">Unvollständig: Was sich nicht bewerten lässt, zählt nicht mit.</p>'}
     <p class="muted small help-text">70 Punkte heißt: genau am Richtwert. Mit Abstand sind es bis zu 100, darunter schnell weniger. In jedem Bereich zählt der schlechteste Wert. Der Index ist zur Hälfte der schlechteste Bereich und zur Hälfte das Mittel aller, damit gute Bereiche einen schlechten nicht verdecken; Mengenelemente zählen nur im Mittel. Der Strukturindex der LfL Bayern setzt die Faser aus Grobfutter ins Verhältnis zu Stärke und Zucker, unter 50 droht Pansenübersäuerung.</p>
-    <p class="muted small">${HEALTH_NOTE}</p>`;
+    <p class="muted small">${HEALTH_NOTE}</p>
+    ${r ? renderHealthInfo({ r, health: h }) : ''}`;
 }
 
 /** Bereiche, die sich beim Vergleich merklich ändern @param {Health} now @param {Health} before */

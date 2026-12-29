@@ -77,7 +77,7 @@ import { renderFoodLimitsCard, renderFoodLimits } from './food-limits-view.js';
 import { SETTINGS_SEARCH } from './settings-search.js';
 import { renderSettings, renderSettingsList, settingsTitle } from './settings-view.js';
 import { renderThresholds, sliderText, RAW_UNITS, THRESHOLD_PARTS } from './thresholds-view.js';
-import { openNutrientGuide, resetNutrientGuide, saveNutrientGuide } from './nutrient-guide-actions.js';
+import { openNutrientGuide, resetNutrientGuide, saveNutrientGuide, nutrientGuide } from './nutrient-guide-actions.js';
 import { renderGuideCard, renderNutrientGuide } from './nutrient-guide-view.js';
 import { renderDmForm, dmResultText, renderDmHistory } from './dm-view.js';
 import { renderManualForm } from './manual-view.js';
@@ -1681,7 +1681,7 @@ function renderView() {
   if (v?.kind === 'farm-setup') return renderFarmSetup(v, setupInfo(v));
   if (v?.kind === 'clock-change') return renderClockSettings(v.draft, nextClockChange(todayLocal()));
   if (v?.kind === 'thresholds') return renderThresholds(v.draft, v.problems, v.part);
-  if (v?.kind === 'nutrient-guide') return renderNutrientGuide(v.draft, v.problems);
+  if (v?.kind === 'nutrient-guide') return renderNutrientGuide(v.draft, v.problems, nutrientGuide());
   if (v?.kind === 'food-limits') return renderFoodLimits(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
     const r = rangeForView(v);

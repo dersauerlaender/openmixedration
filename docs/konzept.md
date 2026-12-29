@@ -309,6 +309,10 @@ Restfutter-Zuschlag. Gerechnet wird nach GfE 2023 beim Futteraufnahmeniveau der 
   Hat heute ein Bereich 0 Punkte, zählen dabei nur die übrigen: Eine Verbesserung unter 0 darf keinen echten Verlust aufwiegen (Stand 28.12.2026).
   Ist die Faserregel heute verletzt, dürfen Richtwert und Index an verschiedenen Fällen der Regel gemessen werden, sonst gälte schon die heutige Ration als unzulässig. Ohne Wert für Stärke und Zucker gilt immer die höhere Faser (Stand 29.12.2026).
 - Gewichte und Abstände sind Annahmen der App. Der Index beschreibt die gerechnete Ration, nicht die Kühe; das steht immer dabei.
+- **Erklärung in der App** (Stand 29.12.2026, Wunsch des Nutzers, `health-info.js`): „So entsteht der Index“, zugeklappt unter dem Index und bei den Nährstoff-Richtwerten. Schritte, Stufen mit den geltenden Richtwerten,
+  die offene Ration nachgerechnet, was belegt und was selbst festgelegt ist, Grenzen, Quellen. Ändert sich eine Regel, gehört die Erklärung dazu.
+- **Abgleich mit den Quellen** (29.12.2026): Alle Richtwerte bestätigt (DLG-Information 1/2025, Gruber Tabelle 2026), keiner geändert. Abweichungen, die bleiben: Rohfett DLG 40 g, LfL 40 bis 45 g (Richtwert 45, volle Punkte ab 40,5); RMD bei hoher
+  Leistung −2 bis 0 (LfL), bei Altmelkern 0 bis 2, hier ein Bereich für alle Laktierenden mit vollen Punkten bis 0. Gewichte ohne Quelle; gleiche Gewichte ändern den Index an 5.000 erfundenen Rationen im Mittel um 3 Punkte.
 
 **Hinweis zur Prüfung** (Stand 27.12.2026, `disclaimer.js`): Mengenvorschlag, Mischfutter-Rezept, „Futter ersetzen oder prüfen“, geteiltes Rezept und Rations-PDF nennen sich rechnerische Empfehlung
 bzw. Auswertung ohne Gewähr und raten zur Prüfung durch eine Fachperson. Er steht immer sichtbar über dem Knopf zum Übernehmen, im PDF oben auf der ersten Seite. Neue Empfehlungen bekommen ihn auch.

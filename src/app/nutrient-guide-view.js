@@ -2,6 +2,7 @@
 
 import { GUIDE_FIELDS, GUIDE_GROUPS, guideDefault } from '../core/index.js';
 import { actionBar, resultRow } from './form.js';
+import { renderHealthInfo } from './health-info.js';
 import { esc } from './home.js';
 import { amountText } from './ration-view.js';
 
@@ -25,8 +26,8 @@ const NOTES = {
   single: 'Wie viel Kalzium höchstens erlaubt ist, rechnet die App aus der DCAB.',
 };
 
-/** @param {{values:Record<string, number>}} draft @param {string[]} problems */
-export function renderNutrientGuide({ values }, problems) {
+/** @param {{values:Record<string, number>}} draft @param {string[]} problems @param {import('../core/nutrientguide.js').NutrientGuide} [guide] gespeicherte Richtwerte, für die Erklärung zum Index */
+export function renderNutrientGuide({ values }, problems, guide) {
   const isChanged = (/** @type {import('../core/nutrientguide.js').GuideField} */ f) => values[f.key] !== guideDefault(f);
   const group = (/** @type {typeof GUIDE_GROUPS[number]} */ g) => {
     const fields = GUIDE_FIELDS.filter((f) => f.group === g.id);
@@ -37,6 +38,7 @@ export function renderNutrientGuide({ values }, problems) {
     const changed = fields.filter(isChanged).length;
     return resultRow(g.name, changed ? `${changed} geändert` : 'Vorgabe', `<p class="muted small">${esc(g.unit)}. Vorgabe: ${esc(g.source)}.</p>${rows}
         ${NOTES[g.id] ? `<p class="muted small">${NOTES[g.id]}</p>` : ''}
+        ${g.id === 'health' && guide ? renderHealthInfo({ r: { guide } }) : ''}
         ${changed ? `<button class="secondary" data-action="nutrient-guide-reset" data-id="${g.id}">Gruppe auf Vorgabe zurücksetzen</button>` : ''}`, `guide-${g.id}`);
   };
   const part = (/** @type {'lactating'|'dry'} */ herd, /** @type {string} */ title) => `<h3>${title}</h3>${GUIDE_GROUPS.filter((g) => g.herd === herd).map(group).join('')}`;
