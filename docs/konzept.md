@@ -1338,6 +1338,17 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
 https-Seite erreicht einen http-Server im Hofnetz nur in Chrome und Edge und nur mit Erlaubnis des Nutzers; andere
 Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur mit CORS-Freigabe.
 
+### Mehrsprachigkeit (Stand 29.12.2026)
+
+- Nicht jeder, der auf dem Betrieb füttert, spricht Deutsch. Die Sprache gilt deshalb je Gerät (Einstellungen → App und Anzeige), nicht für den
+  Betrieb. Sie wird nicht abgeglichen.
+- Deutsch ist die Ausgangssprache. Fehlt eine Übersetzung, erscheint der deutsche Text.
+- Reihenfolge: zuerst alles, was man beim Füttern braucht (Startseite, Beladen, Entladen), danach Lager, Rationen, Auswertungen und Einstellungen.
+  Bisher übersetzt: Beladen und Entladen auf Englisch. Hinweise zu Weide und Rationsübergang sind dort noch deutsch. Versionshinweise bleiben deutsch.
+- Zahlen stehen in jeder Sprache mit Komma und Tausenderpunkt, passend zum Ziffernblock. „2.500“ darf nie als 2,5 gelesen werden.
+- Namen und Anweisungen, die der Betrieb selbst eingibt, übersetzt die App nicht.
+- Übersetzt wird in einer Datei je Sprache, siehe `docs/uebersetzen.md`.
+
 ## Datenmodell
 
 | Objekt | Art | Wichtige Felder |

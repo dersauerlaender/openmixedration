@@ -19,6 +19,7 @@ import { confirmDialog } from './dialog.js';
 import { keepScreenOn } from './wakelock.js';
 import { applyGroupDefaults, forgetCoGroupAllowances } from './start-setup.js';
 import { baleStats } from './bale-actions.js';
+import { tr } from './i18n.js';
 import * as store from './store.js';
 
 /** @typedef {import('./runtime.js').Active} Active */
@@ -242,7 +243,7 @@ export function handleLoading(action, el) {
       const batch = loadingBatch(m.feedId, a);
       const base = action === 'feed-menu-reset' ? dmEstimate(state.events, feeds[m.feedId], batch)?.base : undefined;
       let dmFraction;
-      try { dmFraction = base ?? percentToFraction(parseInput(m.input)); } catch { m.problem = 'Der TS-Gehalt muss über 0 % und höchstens 100 % sein.'; return; }
+      try { dmFraction = base ?? percentToFraction(parseInput(m.input)); } catch { m.problem = tr('Der TS-Gehalt muss über 0 % und höchstens 100 % sein.'); return; }
       a.ui.feedMenu = undefined;
       if (Math.abs(dmFraction - feeds[m.feedId].dmFraction) < 1e-6) return;
       a.session = changeDmFraction(a.session, ration, m.feedId, dmFraction, now());
@@ -261,7 +262,7 @@ export function handleLoading(action, el) {
     case 'timer-stop-anyway': return update(() => { if (shown) a.session = stopTimer(a.session, ration, shown.stepId, now()); a.ui = { input: '' }; });
     case 'timer-continue': return update(() => { a.ui.confirmTimerStop = undefined; });
     case 'cancel':
-      return confirmDialog('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.', { ok: 'Beladung abbrechen', cancel: 'Weiter beladen', danger: true })
+      return confirmDialog(tr('Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.'), { ok: tr('Beladung abbrechen'), cancel: tr('Weiter beladen'), danger: true })
         .then((ok) => { if (ok) update(() => { state.active = null; keepScreenOn(false); }); });
     case 'finish':
       return finishFeeding();
@@ -313,7 +314,7 @@ async function finishFeeding() {
       }
     });
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {error}', { error: err instanceof Error ? err.message : String(err) }); });
   }
 }
 

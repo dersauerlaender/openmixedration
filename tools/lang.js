@@ -1,0 +1,41 @@
+// Übersetzungsdateien pflegen: node tools/lang.js [Sprache …], ohne Angabe alle vorhandenen.
+// Legt src/app/lang/<Sprache>.json an oder gleicht sie mit dem Code ab: neue Texte leer dazu, nicht mehr benutzte weg.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const read = (/** @type {string} */ f) => readFileSync(new URL(f, root), 'utf8');
+
+/** Dateien, deren feste Fehlermeldungen beim Beladen erscheinen (übersetzt bei der Anzeige der Meldung) */
+const ERROR_FILES = ['src/core/loading.js', 'src/core/unloading.js', 'src/app/loading-actions.js'];
+
+const unquote = (/** @type {string} */ s) => s.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
+
+/** Alle deutschen Texte, die übersetzt werden können, in der Reihenfolge im Code */
+export function usedTexts() {
+  const found = new Set();
+  const collect = (/** @type {string} */ f, /** @type {RegExp} */ re) => { for (const m of read(f).matchAll(re)) found.add(unquote(m[1])); };
+  for (const f of readdirSync(new URL('src/app', root)).filter((x) => x.endsWith('.js') && x !== 'i18n.js').sort()) collect(`src/app/${f}`, /\btr\('((?:[^'\\]|\\.)*)'/g);
+  for (const f of ERROR_FILES) collect(f, /new Error\('((?:[^'\\]|\\.)*)'\)/g);
+  return [...found];
+}
+
+/** Aufrufe von `tr` ohne festen Text; die fände das Werkzeug nicht. Erlaubt ist nur die Anzeige von Meldungen */
+export function dynamicCalls() {
+  return readdirSync(new URL('src/app', root)).filter((f) => f.endsWith('.js') && f !== 'i18n.js')
+    .flatMap((f) => [...read(`src/app/${f}`).matchAll(/\btr\((?!')[^)]*\)/g)].map((m) => `${f}: ${m[0]}`))
+    .filter((x) => !x.endsWith('tr(state.message)'));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dir = new URL('src/app/lang/', root);
+  const langs = process.argv.length > 2 ? process.argv.slice(2) : readdirSync(dir).map((f) => f.replace(/\.json$/, ''));
+  const texts = usedTexts();
+  for (const lang of langs) {
+    if (!/^[a-z]{2}$/.test(lang)) throw new Error(`Sprache als zwei Kleinbuchstaben angeben, z. B. pl (nicht „${lang}“)`);
+    const file = new URL(`${lang}.json`, dir);
+    const old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+    writeFileSync(file, `${JSON.stringify(Object.fromEntries(texts.map((t) => [t, old[t] ?? ''])), null, 2)}\n`);
+    console.log(`${lang}: ${texts.filter((t) => old[t]).length} von ${texts.length} Texten übersetzt`);
+  }
+}

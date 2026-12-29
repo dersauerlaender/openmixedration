@@ -24,6 +24,7 @@ import { formatKg, formatPercent, formatTarget } from './format.js';
 import { renderTransition } from './transition-view.js';
 import { renderPastureNote } from './pasture-view.js';
 import { actionBar } from './form.js';
+import { tr } from './i18n.js';
 
 /** @typedef {import('./runtime.js').Active} Active */
 /** @typedef {import('./runtime.js').Setup} Setup */
@@ -65,7 +66,7 @@ export function itemLabel(itemId, feedId) {
   if (!item) return itemId;
   if (item.kind === 'feed') return feeds[item.feedId].name;
   if (feedId) return feeds[feedId]?.name ?? feedId;
-  return `${state.master.feedCategory[item.categoryId]?.name ?? 'Kategorie'} (frei)`;
+  return tr('{name} (frei)', { name: state.master.feedCategory[item.categoryId]?.name ?? tr('Kategorie') });
 }
 
 /** Stunden bis zur nächsten Fütterung mit Zeitumstellung; frei eingegebene gelten genau so */
@@ -199,8 +200,8 @@ function unloadOrderHtml(sg) {
 /** Zeilen der Entladereihenfolge mit Pfeilen @param {{groupId:string, groupName:string}[]} ordered */
 export function unloadOrderRows(ordered) {
   return ordered.map((g, i) => `<li><span>${i + 1}. ${esc(g.groupName)}</span>
-      <span class="order-btns"><button data-action="unload-move" data-group="${esc(g.groupId)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="${esc(g.groupName)} früher">↑</button>
-      <button data-action="unload-move" data-group="${esc(g.groupId)}" data-dir="1" ${i === ordered.length - 1 ? 'disabled' : ''} aria-label="${esc(g.groupName)} später">↓</button></span></li>`).join('');
+      <span class="order-btns"><button data-action="unload-move" data-group="${esc(g.groupId)}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="${tr('{name} früher', { name: esc(g.groupName) })}">↑</button>
+      <button data-action="unload-move" data-group="${esc(g.groupId)}" data-dir="1" ${i === ordered.length - 1 ? 'disabled' : ''} aria-label="${tr('{name} später', { name: esc(g.groupName) })}">↓</button></span></li>`).join('');
 }
 
 /** Neue Entladereihenfolge bei der Hauptgruppe speichern @param {string} groupId @param {-1|1} dir */

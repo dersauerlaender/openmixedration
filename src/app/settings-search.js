@@ -44,6 +44,7 @@ export const SETTINGS_SEARCH = [
   card('device', 'Name dieses Geräts', 'Abgleich und Sicherung', 'sync', 'Dieses Gerät', 'Gerätename Handy Stall-PC umbenennen'),
   card('weather', 'Wetter und Wetterstation', 'Wetter', 'weather', 'Wetter', 'Regen Verdunstung Ecowitt Open-Meteo DWD Bright Sky Station Standort Koordinaten Silo nass'),
   card('theme', 'Hell oder dunkel', 'App und Anzeige', 'app', 'Darstellung', 'Farben Dunkelmodus Nachtmodus Design Anzeige Aussehen'),
+  card('language', 'Sprache', 'App und Anzeige', 'app', 'Sprache · Language', 'Language English Englisch Übersetzung Fremdsprache Mitarbeiter'),
   card('install', 'App installieren', 'App und Anzeige', 'app', 'App', 'Startbildschirm Symbol Vollbild offline'),
   card('update', 'Nach Updates suchen', 'App und Anzeige', 'app', 'App', 'Version neu aktualisieren Speicher Speicherplatz'),
   card('demo', 'Demo oder echte Daten', 'App und Anzeige', 'app', 'Daten', 'Beispielbetrieb Beispieldaten ausprobieren testen Demo-Modus'),

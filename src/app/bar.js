@@ -2,6 +2,7 @@
 
 import { formatKg, formatTarget, formatKgRange, formatReading } from './format.js';
 import { localKey } from './settings.js';
+import { tr } from './i18n.js';
 
 import { thresholdsOf, toleranceAbove } from '../core/index.js';
 import { state } from './runtime.js';
@@ -35,19 +36,19 @@ export function bar(v) {
   const sollLabel = v.min !== undefined && v.max !== undefined ? formatKgRange(v.min, v.max) : formatTarget(v.soll, scaleStep());
   const showIst = barLabelMode() === 'ist';
   const left = showIst
-    ? { cap: `Ist ${v.unit}`, val: formatTarget(v.ist, scaleStep()), cls: '' }
+    ? { cap: v.unit === 'TM' ? tr('Ist TM') : tr('Ist FM'), val: formatTarget(v.ist, scaleStep()), cls: '' }
     : over
-      ? { cap: 'Über Soll', val: `+${formatTarget(v.ist - limit, scaleStep())}`, cls: warn ? 'warn' : '' }
-      : { cap: `Rest ${v.unit}`, val: v.unit === 'FM' && !v.fine ? formatReading(v.rest, scaleStep()) : formatTarget(v.rest, scaleStep()), cls: '' };
+      ? { cap: tr('Über Soll'), val: `+${formatTarget(v.ist - limit, scaleStep())}`, cls: warn ? 'warn' : '' }
+      : { cap: v.unit === 'TM' ? tr('Rest TM') : tr('Rest FM'), val: v.unit === 'FM' && !v.fine ? formatReading(v.rest, scaleStep()) : formatTarget(v.rest, scaleStep()), cls: '' };
   return `
     <div class="timeline">
-      <button class="tl-side ${left.cls}" data-action="toggle-bar-label" aria-label="${showIst ? 'Rest anzeigen' : 'Ist anzeigen'}">
+      <button class="tl-side ${left.cls}" data-action="toggle-bar-label" aria-label="${showIst ? tr('Rest anzeigen') : tr('Ist anzeigen')}">
         <span class="tl-cap">${left.cap}</span><span class="tl-val">${left.val}</span></button>
-      <div class="bar" role="img" aria-label="Ist ${formatKg(v.ist)}, Soll ${sollLabel}">
+      <div class="bar" role="img" aria-label="${tr('Ist {actual}, Soll {target}', { actual: formatKg(v.ist), target: sollLabel })}">
         ${band}
         <span class="bar-fill ${warn ? 'over' : ''}" style="width:${pct(v.ist)}"></span>
         <span class="bar-mark" style="left:${pct(limit)}"></span>
       </div>
-      <span class="tl-side end"><span class="tl-cap">Soll</span><span class="tl-val">${sollLabel}</span></span>
+      <span class="tl-side end"><span class="tl-cap">${tr('Soll')}</span><span class="tl-val">${sollLabel}</span></span>
     </div>`;
 }

@@ -2357,3 +2357,38 @@ test('Klicktest: Ration aus „Neue Beladung“ ändern – danach zurück zur B
   await sleep(300);
   assert.equal(await shown(), before);
 }));
+
+test('Klicktest: Englisch wählen – Beladen und Entladen übersetzt, bleibt nach dem Neuladen, zurück auf Deutsch auch mitten in der Beladung', chromeSkip, () => withApp({}, async ({ page }) => {
+  await page.click('[data-action=open-settings]');
+  await page.click('[data-action=settings-section][data-value=app]');
+  await page.click('[data-action=language][data-value=en]');
+  await page.waitFor("document.querySelector('[data-action=language][data-value=en].on')", 'Englisch gewählt');
+  await page.reload();
+  await page.waitFor("document.querySelector('[data-action=open-setup]')", 'Startseite');
+  await page.click('[data-action=open-setup][data-id=g-kuehe]');
+  await page.waitFor("document.querySelector('[data-action=start]')", 'Neue Beladung');
+  await page.click('[data-action=start]');
+  await page.waitFor("document.body.classList.contains('loading')", 'Beladung läuft');
+  const text = () => page.evaluate('document.body.innerText');
+  assert.match(await text(), /Load to/i);
+  assert.match(await text(), /Complete step/);
+  assert.doesNotMatch(await text(), /Laden bis|Schritt|Waage|Fehlt/i);
+  await page.click('[data-action=key][data-key="5"]');
+  await page.click('[data-action=ok]');
+  await page.waitFor("document.body.innerText.includes('Scoop 1: +5,00 kg')", 'Schaufel auf Englisch, Zahl mit Komma');
+  // Fehlermeldung aus dem Rechenkern wird bei der Anzeige übersetzt
+  await page.evaluate("import('/src/app/runtime.js').then((r) => r.update(() => { throw new Error('Alle Schritte sind erledigt'); }))");
+  await page.waitFor("document.querySelector('.message')?.innerText === 'All steps are done'", 'Meldung auf Englisch');
+  // Alles laden und entladen: Übersichten
+  for (const no of [2, 3, 4]) {
+    await page.click('.dockrow [data-action=complete-step]');
+    await page.waitFor(`document.querySelector('.chips .chip.current')?.getAttribute('aria-label') === 'Step ${no}'`, `Schritt ${no}`);
+  }
+  await page.click('[data-action=confirm-instruction]');
+  await page.waitFor("document.querySelector('[data-action=start-unload]')", 'Frage zum Entladen');
+  assert.match(await text(), /Loading completed/);
+  await page.click('[data-action=start-unload]');
+  await page.waitFor("/Unload to/i.test(document.body.innerText)", 'Entladen auf Englisch');
+  await page.evaluate("import('/src/app/i18n.js').then((m) => m.setLanguage('de')).then(() => import('/src/app/runtime.js')).then((r) => r.render())");
+  await page.waitFor("/Entladen bis/i.test(document.body.innerText)", 'wieder Deutsch');
+}));

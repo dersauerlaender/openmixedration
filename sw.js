@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.182.13';
+const VERSION = 'omr-shell-0.183.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -27,7 +27,7 @@ const HASHES = {
   'icons/icon-192.png': '148cd94bf6d68998',
   'icons/icon-512.png': '0d3b8a8558f528b4',
   'src/app/style.css': '89ae77d6118cbffa',
-  'src/app/main.js': '6c1840083f66fe88',
+  'src/app/main.js': 'dc4c936fac83eabf',
   'src/app/format.js': '708eec2f90cfa6f2',
   'src/app/demo-data.js': '0c9be83b132eaf7e',
   'src/app/ids.js': 'e58f75f4605b3b81',
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '9f033a8addd55e74',
+  'src/app/version.js': '77aabdf9ae51c968',
   'src/app/shell.js': '4e56f7502c8632d3',
   'src/core/stock.js': '9e3bafbad44ca833',
   'src/app/stock-view.js': 'f521220a807ad25e',
@@ -62,8 +62,8 @@ const HASHES = {
   'src/core/journal.js': '78eb94f6274bf4ab',
   'src/app/journal-view.js': 'c10c478895cf9272',
   'src/core/unloading.js': '3c58681d2a7544ae',
-  'src/app/unload-view.js': 'b04eccfbce784b3c',
-  'src/app/bar.js': 'd077766a00318657',
+  'src/app/unload-view.js': '464c7e326d9f0404',
+  'src/app/bar.js': '8fe80a315b8508cd',
   'src/core/wagon.js': 'a9b6a49d83a8ee12',
   'src/app/wagon-view.js': '7d27665518944f12',
   'src/core/bales.js': '94dcf22c732ec9e0',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '8257d61cb1f096ec',
+  'src/app/changelog.js': 'ff8529a3c6a34d8b',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'a9b51aca5a9888df',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -120,7 +120,7 @@ const HASHES = {
   'src/app/usage-log.js': 'b303c6bd372863f3',
   'src/app/alarm.js': '84c51f0beeae2629',
   'src/core/robotimport.js': '919b80dd471a3d64',
-  'src/app/feed-menu-view.js': '31d5a901ad766055',
+  'src/app/feed-menu-view.js': 'df8b80c7708df077',
   'src/app/tiles.js': '1f1d99b9089c4750',
   'src/app/ration-wizard.js': '6111e5d1ccfa2a98',
   'src/core/transition.js': 'b4cecd101545e478',
@@ -145,9 +145,9 @@ const HASHES = {
   'src/app/ration-overview.js': '3e37edc342443402',
   'src/core/rationoverview.js': 'df0b0a85a9f9414c',
   'src/core/weatherdays.js': '167fab250c2097a9',
-  'src/app/feeding-start.js': '76ca7d583fd64bf0',
-  'src/app/loading-screen.js': '1da34d02af5ea54d',
-  'src/app/loading-actions.js': '33773f374a441025',
+  'src/app/feeding-start.js': '72de450b8911a2d6',
+  'src/app/loading-screen.js': 'd81dd0eaba475a8f',
+  'src/app/loading-actions.js': '47826264de5e4ce0',
   'src/core/clockchange.js': '2910e26144013d2f',
   'src/app/clock-view.js': '426e5356410b5e01',
   'src/app/clock-actions.js': '9562e65c8d91d66a',
@@ -203,8 +203,8 @@ const HASHES = {
   'src/core/nutrientguide.js': '62b790278c6448f5',
   'src/app/nutrient-guide-view.js': '831bdbfdec12a025',
   'src/app/nutrient-guide-actions.js': 'e6ee01096393dcd8',
-  'src/app/settings-view.js': 'ce53b6a5d7598b43',
-  'src/app/settings-search.js': 'faf108e9ce5bb8cf',
+  'src/app/settings-view.js': 'bd27e0087cf65053',
+  'src/app/settings-search.js': 'ead7795fca79991b',
   'src/app/pdf-write.js': 'fbfea668db305591',
   'src/app/ration-pdf.js': '9becde67adc383ce',
   'src/app/ration-pdf-actions.js': '462b06c532388c46',
@@ -220,6 +220,8 @@ const HASHES = {
   'src/app/fonts/atkinson-next.woff2': '0a86f2809c02d36f',
   'src/app/fonts/atkinson-next-symbols.woff2': '2a64a0534b517002',
   'src/app/fonts/OFL.txt': 'aca6a428580965d2',
+  'src/app/i18n.js': 'a9b93c7b0d98a09e',
+  'src/app/lang/en.json': '991a8eeb0b626402',
 };
 
 const SHELL = [
@@ -423,6 +425,8 @@ const SHELL = [
   'src/app/fonts/atkinson-next.woff2',
   'src/app/fonts/atkinson-next-symbols.woff2',
   'src/app/fonts/OFL.txt',
+  'src/app/i18n.js',
+  'src/app/lang/en.json',
 ];
 
 const HASHES_KEY = 'omr-hashes.json';

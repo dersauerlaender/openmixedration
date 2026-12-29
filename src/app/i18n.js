@@ -1,0 +1,57 @@
+// Sprache der Oberfläche, je Gerät. Schlüssel ist der deutsche Text selbst: Fehlt eine Übersetzung, erscheint Deutsch.
+// Die Übersetzungen liegen als einfache Listen in lang/<Sprache>.json (Anleitung: docs/uebersetzen.md).
+// `tr` erst beim Zeichnen aufrufen, nie beim Laden eines Moduls: Vorher ist die Sprache noch nicht da.
+
+const KEY = 'omr-language';
+
+/** Wählbare Sprachen, jeweils in ihrer eigenen Sprache benannt; Deutsch braucht keine Datei */
+export const LANGUAGES = /** @type {Record<string, string>} */ ({ de: 'Deutsch', en: 'English' });
+
+/** @type {Record<string, string>} */
+let texts = {};
+
+/** Gewählte Sprache dieses Geräts */
+export function languagePref() {
+  try {
+    const v = localStorage.getItem(KEY) ?? 'de';
+    return Object.hasOwn(LANGUAGES, v) ? v : 'de';
+  } catch {
+    return 'de';
+  }
+}
+
+/** @param {Record<string, string>} list deutscher Text → Übersetzung */
+export function setTexts(list) { texts = list; }
+
+/** Übersetzungen der gewählten Sprache laden. Geht das nicht, bleibt die App deutsch und benutzbar. */
+export async function loadLanguage() {
+  const lang = languagePref();
+  if (lang === 'de') return setTexts({});
+  try {
+    const res = await fetch(new URL(`./lang/${lang}.json`, import.meta.url));
+    if (!res.ok) throw new Error(String(res.status));
+    setTexts(await res.json());
+  } catch (err) {
+    setTexts({});
+    console.warn('Übersetzung nicht geladen:', err);
+  }
+}
+
+/** Sprache wählen und laden @param {string} lang */
+export async function setLanguage(lang) {
+  try {
+    if (lang === 'de') localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, lang);
+  } catch { /* privater Modus: bleibt bei der bisherigen Sprache */ }
+  await loadLanguage();
+}
+
+/**
+ * Text in der gewählten Sprache. Platzhalter in geschweiften Klammern: tr('Danach: {name}', { name }).
+ * Escaped nichts: Werte vom Nutzer vorher mit `esc` behandeln, wenn das Ergebnis in HTML landet.
+ * @param {string} german @param {Record<string, string|number>} [values]
+ */
+export function tr(german, values) {
+  const text = (Object.hasOwn(texts, german) && texts[german]) || german;
+  return values ? text.replace(/\{(\w+)\}/g, (all, name) => (Object.hasOwn(values, name) ? String(values[name]) : all)) : text;
+}

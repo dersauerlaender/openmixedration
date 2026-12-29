@@ -3,6 +3,7 @@
 import { esc } from './home.js';
 import { formatKg, formatTarget, formatReading, formatPercent, devBadge } from './format.js';
 import { perAnimalDay } from '../core/index.js';
+import { tr } from './i18n.js';
 
 const SCALE_STEP = 5;
 
@@ -31,32 +32,33 @@ export function renderUnload(ev, info) {
   const line = (/** @type {{id:string, value:number}} */ r, /** @type {number} */ n) => {
     const editing = info.editingId === r.id;
     return `<button class="reading ${editing ? 'editing' : ''}" data-action="edit-unload" data-reading="${esc(r.id)}">
-      <span class="r-main">${n + 1}. Entladen ${formatKg(info.amounts.get(r.id) ?? 0)}</span><span class="r-sub">Waage ${formatKg(r.value)}</span><span class="edit">${editing ? 'wird korrigiert' : 'ändern'}</span></button>`;
+      <span class="r-main">${tr('{no}. Entladen {kg}', { no: n + 1, kg: formatKg(info.amounts.get(r.id) ?? 0) })}</span><span class="r-sub">${tr('Waage {kg}', { kg: formatKg(r.value) })}</span><span class="edit">${editing ? tr('wird korrigiert') : tr('ändern')}</span></button>`;
   };
-  const lastHtml = mine.length ? `<div class="last">${line(mine[mine.length - 1], mine.length - 1)}</div>` : '<div class="last empty muted">Noch nichts entladen</div>';
+  const lastHtml = mine.length ? `<div class="last">${line(mine[mine.length - 1], mine.length - 1)}</div>` : `<div class="last empty muted">${tr('Noch nichts entladen')}</div>`;
   const olderHtml = mine.length > 1 ? `<div class="older">${mine.slice(0, -1).map(line).reverse().join('')}</div>` : '';
+  const goalLabel = cumulative ? tr('Entladen bis') : tr('Waage bis');
   const body = `
     <section class="step ${simple ? 'simple' : ''}">
       <div class="step-head">
-        <span class="step-no">${simple ? `<span class="feed group-name">${esc(name(g.groupId))}</span>${g.done ? ' · abgeschlossen' : ''}` : `Gruppe ${i + 1}/${ev.groups.length}${g.done ? ' · abgeschlossen' : ''}`}</span>
-        ${simple ? '' : `<span class="step-next">${next ? `Danach: ${esc(name(next.groupId))}` : 'Danach: Übersicht'}</span>`}
-        <button class="link view-toggle" data-action="toggle-simple-view">${simple ? 'Details' : 'Einfach'}</button>
+        <span class="step-no">${simple ? `<span class="feed group-name">${esc(name(g.groupId))}</span>${g.done ? ` · ${tr('abgeschlossen')}` : ''}` : `${tr('Gruppe {no}/{count}', { no: i + 1, count: ev.groups.length })}${g.done ? ` · ${tr('abgeschlossen')}` : ''}`}</span>
+        ${simple ? '' : `<span class="step-next">${next ? tr('Danach: {name}', { name: esc(name(next.groupId)) }) : tr('Danach: Übersicht')}</span>`}
+        <button class="link view-toggle" data-action="toggle-simple-view">${simple ? tr('Details') : tr('Einfach')}</button>
       </div>
-      ${simple ? '' : `<div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">Im Wagen ${formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP)}</span></div>`}
+      ${simple ? '' : `<div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">${tr('Im Wagen {kg}', { kg: formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP) })}</span></div>`}
       ${simple ? (() => {
         const over = g.unloadedFmKg - g.targetFmKg;
         return over > SCALE_STEP / 2 // darunter gilt das Soll als erreicht (classify im Kern)
-          ? `<div class="goal shortfall warn" style="--label:7"><span class="label">Zu viel</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
-          : `<div class="goal shortfall" style="--label:6"><span class="label">Fehlt:</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
+          ? `<div class="goal shortfall warn" style="--label:${tr('Zu viel').length}"><span class="label">${tr('Zu viel')}</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
+          : `<div class="goal shortfall" style="--label:${tr('Fehlt:').length}"><span class="label">${tr('Fehlt:')}</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
       })() : ''}
-      <div class="goal" style="--label:${cumulative ? 12 : 9}"><span class="label">${cumulative ? 'Entladen bis' : 'Waage bis'}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), SCALE_STEP))}</div>
+      <div class="goal" style="--label:${goalLabel.length}"><span class="label">${goalLabel}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), SCALE_STEP))}</div>
       ${simple ? '' : info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
-      ${!simple && !g.done && changed(g) ? `<p class="muted small">Soll angepasst (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)}): ${g.targetFmKg < g.plannedFmKg ? 'Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.' : 'Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.'}</p>` : ''}
+      ${!simple && !g.done && changed(g) ? `<p class="muted small">${tr('Soll angepasst (Plan {kg}):', { kg: formatTarget(g.plannedFmKg, SCALE_STEP) })} ${g.targetFmKg < g.plannedFmKg ? tr('Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.') : tr('Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.')}</p>` : ''}
       ${(() => {
         const reserve = (info.reserves ?? []).reduce((x, r) => x + r.fmKg, 0);
         const rest = ev.wagonFmKg - reserve;
-        const note = !simple && reserve > 0 ? `<p class="muted small">Im Wagen bleiben ${formatTarget(reserve, SCALE_STEP)} für ${esc((info.reserves ?? []).map((r) => r.name).join(', '))}.</p>` : '';
-        return note + (info.lastOpen && !g.done && rest > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">${reserve > 0 ? 'Bis auf die Reserve leer' : 'Komplett leer'} · ${formatTarget(rest, SCALE_STEP)}</button>` : '');
+        const note = !simple && reserve > 0 ? `<p class="muted small">${tr('Im Wagen bleiben {kg} für {name}.', { kg: formatTarget(reserve, SCALE_STEP), name: esc((info.reserves ?? []).map((r) => r.name).join(', ')) })}</p>` : '';
+        return note + (info.lastOpen && !g.done && rest > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">${reserve > 0 ? tr('Bis auf die Reserve leer') : tr('Komplett leer')} · ${formatTarget(rest, SCALE_STEP)}</button>` : '');
       })()}
       ${lastHtml}
       ${simple ? '' : olderHtml}
@@ -67,18 +69,18 @@ export function renderUnload(ev, info) {
     ? `<span class="display-value">${esc(info.input)}</span>`
     : `<span class="display-value placeholder">${cumulative ? esc(formatKg(ev.currentScale).replace(' kg', '')) : '0'}</span>`;
   const dock = g.done
-    ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-unload-group">Gruppe wieder öffnen</button>
-        <button class="secondary big" data-action="view-unload" data-group="__current">Zur aktuellen Gruppe</button></div></div>`
+    ? `<div class="dock"><div class="dock-actions"><button class="primary big" data-action="reopen-unload-group">${tr('Gruppe wieder öffnen')}</button>
+        <button class="secondary big" data-action="view-unload" data-group="__current">${tr('Zur aktuellen Gruppe')}</button></div></div>`
     : `<div class="dock">
-      <div class="display"><span class="label">${info.editingId ? 'Korrektur' : 'Waage'}</span>${display}<span class="unit">kg</span></div>
+      <div class="display"><span class="label">${info.editingId ? tr('Korrektur') : tr('Waage')}</span>${display}<span class="unit">kg</span></div>
       <div class="dock-body">
         <div class="dockrow">
-          <button class="secondary" data-action="undo-unload" ${mine.length ? '' : 'disabled'}>↶ Letzte löschen</button>
-          <button class="secondary" data-action="complete-unload-group">Gruppe abschließen</button>
+          <button class="secondary" data-action="undo-unload" ${mine.length ? '' : 'disabled'}>${tr('↶ Letzte löschen')}</button>
+          <button class="secondary" data-action="complete-unload-group">${tr('Gruppe abschließen')}</button>
         </div>
         <div class="keypad">
           ${['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0'].map((k) => `<button data-action="key" data-key="${k}">${k}</button>`).join('')}
-          <button data-action="key" data-key="⌫" aria-label="Zeichen löschen">⌫</button>
+          <button data-action="key" data-key="⌫" aria-label="${tr('Zeichen löschen')}">⌫</button>
           <button class="ok" data-action="ok" ${info.input ? '' : 'disabled'}>OK</button>
         </div>
         ${info.wrongWay !== undefined ? wrongWayOverlay(cumulative ? 'mehr' : 'weniger', info.input, info.wrongWay) : overlayOpen ? unloadOverlay(g) : ''}
@@ -92,25 +94,25 @@ export function renderUnload(ev, info) {
  * @param {'weniger'|'mehr'} dir @param {string} input @param {number} previous
  */
 export function wrongWayOverlay(dir, input, previous) {
-  return `<div class="overlay overload wrong-way"><p>Waage zeigt ${dir} als vorher</p>
-    <p class="next-preview">Eingabe <strong>${esc(input)} kg</strong>, vorher ${esc(formatKg(previous))}</p>
-    <button class="primary" data-action="fix-input">Eingabe korrigieren</button>
-    <button class="secondary" data-action="ok-anyway">Trotzdem eintragen</button></div>`;
+  return `<div class="overlay overload wrong-way"><p>${dir === 'mehr' ? tr('Waage zeigt mehr als vorher') : tr('Waage zeigt weniger als vorher')}</p>
+    <p class="next-preview">${tr('Eingabe {kg}, vorher {before}', { kg: `<strong>${esc(input)} kg</strong>`, before: esc(formatKg(previous)) })}</p>
+    <button class="primary" data-action="fix-input">${tr('Eingabe korrigieren')}</button>
+    <button class="secondary" data-action="ok-anyway">${tr('Trotzdem eintragen')}</button></div>`;
 }
 
 /** Vorschlag nach einer Eingabe, wie beim Laden @param {any} g */
 function unloadOverlay(g) {
   const dev = g.deviation !== null ? ` (${formatPercent(g.deviation, true)})` : '';
   if (g.suggestion === 'completeOrTopUp') {
-    return `<div class="overlay completeOrTopUp"><p>Fast am Ziel${dev}</p>
-      <button class="primary" data-action="complete-unload-group">Gruppe abschließen</button><button class="secondary" data-action="dismiss-unload">Nachgeben</button></div>`;
+    return `<div class="overlay completeOrTopUp"><p>${tr('Fast am Ziel')}${dev}</p>
+      <button class="primary" data-action="complete-unload-group">${tr('Gruppe abschließen')}</button><button class="secondary" data-action="dismiss-unload">${tr('Nachgeben')}</button></div>`;
   }
   if (g.suggestion === 'nextOrCorrect') {
-    return `<div class="overlay nextOrCorrect"><p>Ziel erreicht${dev}</p>
-      <button class="primary" data-action="complete-unload-group">Weiter</button><button class="secondary" data-action="edit-last-unload">Eingabe korrigieren</button></div>`;
+    return `<div class="overlay nextOrCorrect"><p>${tr('Ziel erreicht')}${dev}</p>
+      <button class="primary" data-action="complete-unload-group">${tr('Weiter')}</button><button class="secondary" data-action="edit-last-unload">${tr('Eingabe korrigieren')}</button></div>`;
   }
-  return `<div class="overlay overload"><p>Mehr als 5 % über Soll${dev}</p>
-    <button class="secondary" data-action="edit-last-unload">Eingabe korrigieren</button><button class="secondary" data-action="complete-unload-group">Übernehmen und weiter</button></div>`;
+  return `<div class="overlay overload"><p>${tr('Mehr als {percent} über Soll', { percent: formatPercent(0.05) })}${dev}</p>
+    <button class="secondary" data-action="edit-last-unload">${tr('Eingabe korrigieren')}</button><button class="secondary" data-action="complete-unload-group">${tr('Übernehmen und weiter')}</button></div>`;
 }
 
 /**
@@ -122,18 +124,18 @@ export function renderUnloadSummary(ev, info) {
   const rows = ev.groups.map((g) => {
     const gi = info.groups[g.groupId];
     const dm = perAnimalDay(g.unloadedFmKg * info.dmFraction, { animalCount: gi?.animalCount ?? 0, hours: info.hours });
-    return `<tr><td>${esc(gi?.groupName ?? g.groupId)}<br><span class="muted small">Soll ${formatTarget(g.targetFmKg, SCALE_STEP)}${changed(g) ? ` (Plan ${formatTarget(g.plannedFmKg, SCALE_STEP)})` : ''}</span></td>
+    return `<tr><td>${esc(gi?.groupName ?? g.groupId)}<br><span class="muted small">${tr('Soll {kg}', { kg: formatTarget(g.targetFmKg, SCALE_STEP) })}${changed(g) ? ` (${tr('Plan {kg}', { kg: formatTarget(g.plannedFmKg, SCALE_STEP) })})` : ''}</span></td>
       <td class="num">${formatKg(g.unloadedFmKg)}<br>${devBadge(g.deviation)}</td><td class="num">${dm === null ? '–' : formatKg(dm)}</td></tr>`;
   }).join('');
   return `
     <section class="card">
-      <h2>Entladen</h2>
-      <table class="summary"><thead><tr><th>Gruppe</th><th class="num">Ist FM</th><th class="num">TM/Tier</th></tr></thead><tbody>${rows}</tbody></table>
-      ${(info.reserves ?? []).map((r) => `<p class="muted">Reserve für ${esc(r.name)}: ${formatTarget(r.fmKg, SCALE_STEP)} (bleibt im Wagen)</p>`).join('')}
-      ${ev.wagonFmKg > 0.5 ? `<p class="message">Im Wagen bleiben <strong>${formatKg(ev.wagonFmKg)}</strong> als Restbeladung.</p>` : '<p class="muted">Der Wagen ist leer.</p>'}
+      <h2>${tr('Entladen')}</h2>
+      <table class="summary"><thead><tr><th>${tr('Gruppe')}</th><th class="num">${tr('Ist FM')}</th><th class="num">${tr('TM/Tier')}</th></tr></thead><tbody>${rows}</tbody></table>
+      ${(info.reserves ?? []).map((r) => `<p class="muted">${tr('Reserve für {name}: {kg} (bleibt im Wagen)', { name: esc(r.name), kg: formatTarget(r.fmKg, SCALE_STEP) })}</p>`).join('')}
+      ${ev.wagonFmKg > 0.5 ? `<p class="message">${tr('Im Wagen bleiben {kg} als Restbeladung.', { kg: `<strong>${formatKg(ev.wagonFmKg)}</strong>` })}</p>` : `<p class="muted">${tr('Der Wagen ist leer.')}</p>`}
     </section>
-    <div class="action-bar"><button class="primary big" data-action="finish">Fütterung speichern</button>
-      ${info.open ? '<button class="secondary big" data-action="resume-unload">Weiter entladen</button>' : ''}</div>`;
+    <div class="action-bar"><button class="primary big" data-action="finish">${tr('Fütterung speichern')}</button>
+      ${info.open ? `<button class="secondary big" data-action="resume-unload">${tr('Weiter entladen')}</button>` : ''}</div>`;
 }
 
 /**

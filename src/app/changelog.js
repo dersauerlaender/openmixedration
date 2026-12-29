@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.183.0', date: '2026-12-29', items: [
+    'Sprache: Beladen und Entladen gibt es jetzt auch auf Englisch, einstellbar je Gerät unter Einstellungen → App und Anzeige. Alles andere ist vorerst weiter deutsch. Weitere Sprachen können folgen.',
+  ] },
   { version: '0.182.13', date: '2026-12-29', items: [
     'Silo: Die eingegebene Restlänge zählt jetzt schon für die Lagerdichte, bevor du die Restmenge als Inventur übernimmst. Bestand und Anschnittkante passen danach zusammen.',
   ] },

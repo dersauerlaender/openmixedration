@@ -63,6 +63,12 @@ angenommen werden; das FM-Ergebnis muss unabhängig davon stimmen.
   wird er übersprungen; `CHROME_PATH` zeigt auf einen anderen Browser. Bei Änderungen an der Oberfläche muss er
   grün sein.
 
+## Texte und Übersetzung
+
+- Übersetzbare Texte in der Oberfläche als `tr('Deutscher Text')` aus `i18n.js`, mit Werten `tr('Danach: {name}', { name })`; ganze Sätze statt
+  Bausteine, kein HTML im Text. Danach `node tools/lang.js` und die neuen Texte in `lang/en.json` ergänzen (`tests/i18n.test.js` prüft beides).
+- Der Rechenkern bleibt deutsch; seine Meldungen übersetzt die Anzeige.
+
 ## Auslieferung und Release
 
 - Eine GitHub Action (`.github/workflows/pages.yml`) führt bei jedem Push auf `main` die Tests aus und

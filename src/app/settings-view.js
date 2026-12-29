@@ -6,6 +6,7 @@ import { esc } from './home.js';
 import { searchSettings } from './settings-search.js';
 import { installState, renderUpdateBar } from './shell.js';
 import { APP_VERSION } from './version.js';
+import { LANGUAGES, languagePref } from './i18n.js';
 
 /** Bereiche in ihrer Reihenfolge; „feeding“ öffnet gleich die Schieber */
 export const SETTINGS_SECTIONS = /** @type {const} */ ([
@@ -90,6 +91,11 @@ function app(info) {
   return `<section class="card">
       <h2>Darstellung</h2>
       <div class="segmented">${seg('theme', 'system', 'wie System', info.theme)}${seg('theme', 'light', 'Hell', info.theme)}${seg('theme', 'dark', 'Dunkel', info.theme)}</div>
+    </section>
+    <section class="card">
+      <h2>Sprache · Language</h2>
+      <div class="segmented">${Object.entries(LANGUAGES).map(([key, name]) => seg('language', key, name, languagePref())).join('')}</div>
+      <p class="muted small">Gilt nur auf diesem Gerät. Übersetzt sind bisher Beladen und Entladen, alles andere bleibt deutsch. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.</p>
     </section>
     <section class="card">
       <h2>App</h2>

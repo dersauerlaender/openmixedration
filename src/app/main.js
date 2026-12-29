@@ -126,6 +126,7 @@ import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { syncUseNotice } from './use-notice.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
+import { loadLanguage, setLanguage, tr } from './i18n.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref, iofcEcmPref, setIofcEcm } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, parseInput, formatStock, setSeverityGrades } from './format.js';
@@ -418,6 +419,7 @@ function handle(el) {
     case 'correct-feeding': return update(() => { const d = correctionDraft(el.dataset.id ?? ''); if (d) openView({ kind: 'manual', draft: d, problems: [] }); });
     case 'save-manual': return saveManual();
     case 'toggle-original': return update(() => { const v = state.view; if (v?.kind === 'feeding') v.showOriginal = !v.showOriginal; });
+    case 'language': setLanguage(el.dataset.value ?? 'de').then(render); return;
     case 'theme': return update(() => setThemePref(/** @type {any} */ (el.dataset.value)));
     case 'data-mode': {
       const mode = /** @type {'real'|'demo'} */ (el.dataset.value);
@@ -2016,10 +2018,10 @@ function render() {
   const tabInfo = TABS.find((t) => t.key === state.tab);
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(viewTitle())}</span>`
-    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? 'Entladen' : 'Beladung') : esc(wide ? wideLabel(wideKey(state)) : tabInfo?.title ?? '')}</span>`;
+    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? tr('Entladen') : tr('Beladung')) : esc(wide ? wideLabel(wideKey(state)) : tabInfo?.title ?? '')}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? rationTopbarActions(state.view) : loading
-    ? `${activeEntities(state.master.storage).length ? '<button class="topbar-btn" data-action="new-discard" aria-label="Verwurf erfassen">Verwurf</button>' : ''}<button class="topbar-btn" data-action="cancel">Abbrechen</button>`
+    ? `${activeEntities(state.master.storage).length ? `<button class="topbar-btn" data-action="new-discard" aria-label="${tr('Verwurf erfassen')}">${tr('Verwurf')}</button>` : ''}<button class="topbar-btn" data-action="cancel">${tr('Abbrechen')}</button>`
     : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
 
   // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen; die Seitenleiste am PC auch auf Unterseiten
@@ -2073,7 +2075,7 @@ async function wipeAllData() {
     relay.config = null;
     try {
       for (const k of Object.keys(localStorage)) {
-        if (k.startsWith('omr-') && !k.startsWith('omr-demo-') && k !== 'omr-theme' && k !== 'omr-dataMode') localStorage.removeItem(k);
+        if (k.startsWith('omr-') && !k.startsWith('omr-demo-') && k !== 'omr-theme' && k !== 'omr-language' && k !== 'omr-dataMode') localStorage.removeItem(k);
       }
     } catch { /* egal */ }
     await store.deleteThisDatabase({ allData: true });
@@ -2163,6 +2165,7 @@ async function init() {
   // Nutzungsprotokoll: zeichnet erst auf, wenn es in den Einstellungen eingeschaltet ist; nur lokal
   initUsageLog({ dbName: `${DB_NAME}-usage`, enabledKey: localKey('usage-log'), viewKey: () => helpKey(), appVersion: APP_VERSION });
   document.body.classList.toggle('demo-mode', DATA_MODE === 'demo');
+  const languageLoaded = loadLanguage();
   /** @type {{rev:number, active:Active|null}[]} */
   const candidates = [];
   try {
@@ -2206,6 +2209,7 @@ async function init() {
   // Am PC mit der Auswertung beginnen, sobald es etwas auszuwerten gibt
   if (isWide() && !state.active && state.events.some((e) => e.type === EVENT_TYPES.feedingCompleted)) { state.tab = 'history'; state.historyMode = 'report'; }
   onWideChange(() => render());
+  await languageLoaded;
   render();
   await processShareInbox().catch((err) => update(() => { state.message = `Geteilte Datei konnte nicht gelesen werden: ${err}`; }));
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
