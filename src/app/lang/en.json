@@ -138,6 +138,7 @@
   "Zeigt Gesamtgewicht": "Shows total weight",
   "Startet je Futtermittel bei 0": "Starts at 0 for each feed",
   "Zielgewichte": "Target weights",
+  "FM": "FM",
   "TM/Tier": "DM/animal",
   "Gesamt": "Total",
   "TM je Tier und Tag für {name}, wie vorgelegt (mit Restfutter-Zuschlag).": "DM per animal and day for {name}, as fed out (including refusal allowance).",

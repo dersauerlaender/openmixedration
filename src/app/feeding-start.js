@@ -381,7 +381,7 @@ export function renderSetup() {
         </div>
       </div>
       <table class="targets">
-        <thead><tr><th>${tr('Zielgewichte')}</th><th class="num">FM</th><th class="num">${tr('TM/Tier')}</th></tr></thead>
+        <thead><tr><th>${tr('Zielgewichte')}</th><th class="num">${tr('FM')}</th><th class="num">${tr('TM/Tier')}</th></tr></thead>
         <tbody>${rows}
           <tr class="total"><td>${tr('Gesamt')}</td><td class="num">${formatTarget(t.totalFmKg, scaleStep())}${last?.totals ? `<br><span class="hint">${tr('zuletzt {value}', { value: formatTarget(last.totals.actualFmKg, scaleStep()) })}</span>` : ''}</td>
             <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">${tr('zuletzt {value}', { value: formatKg(lastDm) })}</span>` : ''}</td></tr>

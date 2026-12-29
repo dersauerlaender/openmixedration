@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { LANGUAGES, setTexts, tr } from '../src/app/i18n.js';
+import { LANGUAGES, UNCHECKED, setTexts, tr } from '../src/app/i18n.js';
 import { dynamicCalls, usedTexts } from '../tools/lang.js';
 
 const read = (/** @type {string} */ p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -50,4 +50,11 @@ for (const f of files) {
 
 test('Englisch ist vollständig', () => {
   assert.deepEqual(Object.entries(JSON.parse(read('src/app/lang/en.json'))).filter(([, text]) => !text), []);
+});
+
+test('Nur wählbare Sprachen sind als ungeprüft gekennzeichnet, und ihr Hinweis steht bei der Auswahl', () => {
+  for (const [lang, note] of Object.entries(UNCHECKED)) {
+    assert.ok(LANGUAGES[lang], lang);
+    assert.ok(note.length > 10, lang);
+  }
 });

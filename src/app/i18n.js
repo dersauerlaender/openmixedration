@@ -5,7 +5,13 @@
 const KEY = 'omr-language';
 
 /** Wählbare Sprachen, jeweils in ihrer eigenen Sprache benannt; Deutsch braucht keine Datei */
-export const LANGUAGES = /** @type {Record<string, string>} */ ({ de: 'Deutsch', en: 'English' });
+export const LANGUAGES = /** @type {Record<string, string>} */ ({ de: 'Deutsch', en: 'English', pl: 'Polski', ro: 'Română' });
+
+/** Noch von niemandem gegengelesen, der die Sprache spricht und füttert: Hinweis bei der Auswahl, in der Sprache selbst und auf Deutsch */
+export const UNCHECKED = /** @type {Record<string, string>} */ ({
+  pl: 'Tłumaczenie niesprawdzone. W razie wątpliwości przełącz na niemiecki i zapytaj.',
+  ro: 'Traducere neverificată. Dacă ai îndoieli, treci pe germană și întreabă.',
+});
 
 /** @type {Record<string, string>} */
 let texts = {};
