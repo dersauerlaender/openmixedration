@@ -266,3 +266,15 @@ test('Eingelagert und aufgebraucht bleibt „leer“, nie eingelagert ist „kei
   assert.equal(one[0].noStock, undefined);
   assert.ok(one[0].daysLeft > 0);
 });
+
+test('Reichweite im Detail: Tage und Leer-Datum stehen vor den Entnahmen, Ballen mit Komma', async () => {
+  const { renderRangeDetail } = await import('../src/app/range-view.js');
+  const r = /** @type {any} */ ({ feedId: 'a', basis: 'actual', perDayFmKg: 200, perDayDmKg: 60, remainingFmKg: 3500, remainingDmKg: 1050, daysLeft: 17.5, emptyOn: '2027-01-16', bales: { remainingCount: 7.5 } });
+  const usage = { rangeDays: 7, days: 7, from: '2026-12-22T06:00:00.000Z', to: '2026-12-29T06:00:00.000Z', totalFmKg: 1400, totalDmKg: 420, entries: [{ at: '2026-12-28T06:00:00.000Z', until: '2026-12-29T06:00:00.000Z', kind: 'feeding', fmKg: 200 }] };
+  const html = renderRangeDetail(r, { name: 'Heu', usage });
+  assert.match(html, /<strong>17 Tage<\/strong><span>leer am 16\.01\.27/);
+  assert.ok(html.indexOf('17 Tage') < html.indexOf('Entnahmen der letzten Tage'));
+  assert.match(html, /200,?0? kg je Tag · Bestand 3\.500 kg · 7,5 Ballen/);
+  // Ohne Bestand oder im Übergang ohne Leer-Datum steht nur die Erklärung unten
+  assert.doesNotMatch(renderRangeDetail({ ...r, noStock: true }, { name: 'Heu', usage }), /range-result/);
+});

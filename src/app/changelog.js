@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.188.2', date: '2026-12-29', items: [
+    'Reichweite: Tage, Leer-Datum, Verbrauch und Bestand stehen jetzt ganz oben, die Entnahmen darunter.',
+    'Lager: Halbe Ballen stehen mit Komma statt Punkt.',
+  ] },
   { version: '0.188.1', date: '2026-12-29', items: [
     'Fütterung korrigieren: Wurde die Ration seit der Fütterung geändert, rechnete die Korrektur mit der heutigen Ration und zeigte dadurch falsche Abweichungen. Jetzt gilt die Ration, mit der gefüttert wurde.',
   ] },

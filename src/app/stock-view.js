@@ -96,7 +96,7 @@ export function renderConsumptionCard(items) {
   if (!items.length) return '';
   const row = (/** @type {any} */ x) => {
     const stockText = x.input === 'bales'
-      ? `${x.closedBales} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
+      ? `${num(x.closedBales)} Ballen${x.open && x.open.fraction > 0 ? ` + offener ${fractionText(x.open.fraction)}` : ''}`
       : formatStock(x.remainingFmKg);
     const perDay = x.use?.basis === 'levels' ? `${formatStock(x.perDayTotalFmKg)}/Tag`
       : x.use?.basis === 'estimate' ? `${formatStock(x.perDayTotalFmKg)}/Tag geschätzt`
@@ -162,7 +162,7 @@ function renderRanges(ranges, master, supplementFeeds = new Set(), elsewhere = f
   /** @param {any} r @param {boolean} [member] */
   const row = (r, member = false) => {
     const days = r.daysLeft === null ? '–' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
-    const baleText = r.bales ? `${r.bales.remainingCount} Ballen` : '';
+    const baleText = r.bales ? `${num(r.bales.remainingCount)} Ballen` : '';
     const perDayText = r.alone ? 'allein für alle' : r.basis === 'actual' ? `${formatStock(r.perDayFmKg)}/Tag` : r.transition ? `${formatStock(r.perDayFmKg)}/Tag im Übergang` : r.basis === 'plan' ? `${formatStock(r.perDayFmKg)}/Tag laut Ration${r.startsOn ? ` ab ${formatDate(r.startsOn)}` : ''}` : 'Verbrauch unbekannt';
     // Feste Zeilenform (Muster 8): Name | Tage, darunter eine Zeile; Rechnung und Simulation hinter der Zeile
     // Der gesuchte Wert, der Verbrauch je Tag, steht vorn; Zeitraum und Ballen je Tag stehen in der Rechnung
@@ -211,7 +211,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
     const batches = s.batchIds.map((id) => stock.batches[id]).filter((b) => showEmpty || !b.empty);
     const fill = st.capacityFmKg ? Math.max(0, Math.min(1, s.remainingFmKg / st.capacityFmKg)) : null;
     const rows = batches.map((b) => `<button class="list-row batch ${b.empty ? 'faded' : ''}" data-action="open-batch" data-id="${esc(b.id)}">
-        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${bales[b.id] ? `${bales[b.id].remainingCount} von ${b.count} Ballen übrig` : `${b.count} Stück`}` : ''}${priceText(b, master)}${b.priceProvisional && (b.pricePerT !== undefined || b.pricePerTDm !== undefined) ? ' (vorläufig)' : ''}</span></span>
+        <span>${esc(batchName(b, master))}${b.empty ? ' · leer' : ''}<br><span class="muted small">eingelagert ${formatStock(b.storedFmKg)}${b.count ? ` · ${bales[b.id] ? `${num(bales[b.id].remainingCount)} von ${num(b.count)} Ballen übrig` : `${b.count} Stück`}` : ''}${priceText(b, master)}${b.priceProvisional && (b.pricePerT !== undefined || b.pricePerTDm !== undefined) ? ' (vorläufig)' : ''}</span></span>
         <span class="num">${formatStock(b.remainingFmKg)}</span></button>`).join('');
     // Aufklappbar: zugeklappt Name, Art, Menge und Füllbalken; aufgeklappt Chargen, TS, Silo
     const key = `storage:${st.id}`;

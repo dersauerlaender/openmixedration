@@ -30,6 +30,15 @@ function refillList(refills) {
       <span class="num">${esc(formatStock(x.fmKg))} ›</span></button>`).join('')}</div>`;
 }
 
+/** Ergebnis zuerst: Tage, Leer-Datum, darunter Verbrauch und Bestand. Die Rechnung dazu steht weiter unten @param {any} r */
+function rangeResult(r) {
+  if (r.noStock || (r.daysLeft === null && r.transition)) return '';
+  const days = r.daysLeft === null ? 'Kein Verbrauch' : r.daysLeft < 1 ? 'unter 1 Tag' : `${Math.floor(r.daysLeft)} ${Math.floor(r.daysLeft) === 1 ? 'Tag' : 'Tage'}`;
+  const bales = r.bales?.remainingCount > 0 ? ` · ${n(r.bales.remainingCount)} Ballen` : '';
+  return `<div class="hero range-result"><strong>${days}</strong>${r.emptyOn ? `<span>leer am ${esc(formatDate(r.emptyOn))}</span>` : ''}
+    <span class="muted small">${r.perDayFmKg > 0 ? `${esc(formatStock(r.perDayFmKg))} je Tag${r.basis === 'plan' ? ' laut Ration' : ''} · ` : ''}Bestand ${esc(formatStock(r.remainingFmKg))}${bales}</span></div>`;
+}
+
 /**
  * @param {ReturnType<typeof import('../core/ranges.js').feedRanges>[number]} r
  * @param {{name:string, usage:any, refills?:Parameters<typeof refillList>[0], plannedText?:string, members?:{name:string, r:any}[], sim?:any, simResult?:string, calendar?:Parameters<typeof renderCalendarCard>[0]}} info
@@ -71,6 +80,7 @@ export function renderRangeDetail(r, info) {
     ${r.transition && !r.noStock ? `<p>${r.daysLeft === null ? `Bestand ${esc(formatStock(r.remainingFmKg))}. Reicht über den Übergang, danach wird es nicht mehr gefüttert.` : `Bestand ${esc(formatStock(r.remainingFmKg))} reicht <strong>${n(r.daysLeft)} Tage</strong>, leer am ${esc(formatDate(r.emptyOn ?? ''))}.`}</p>` : r.daysLeft !== null ? `<p>${esc(formatStock(r.remainingFmKg))} ÷ ${esc(formatStock(r.perDayFmKg))} je Tag = <strong>${n(r.daysLeft)} Tage</strong>${r.emptyOn ? `, leer am ${esc(formatDate(r.emptyOn))}` : ''}.</p>` : ''}`;
   return `<section class="card">
     <h2>${esc(info.name)}</h2>
+    ${rangeResult(r)}
     ${rows ? `<h3>Entnahmen der letzten Tage</h3><div class="usage-list">${rows}</div>` : ''}
     ${refillList(info.refills ?? [])}
     ${r.noStock ? `<div class="message reminder"><span>Kein Bestand eingetragen. Mit einer Charge im Lager rechnet die App die Reichweite.</span>
@@ -90,6 +100,7 @@ function renderGroupDetail(r, info) {
   return `<section class="card">
     <h2>${esc(info.name)}</h2>
     <p class="muted small">Austauschbare Futtermittel: Bestand und Verbrauch zusammen.</p>
+    ${rangeResult(r)}
     ${use}
     <table class="summary compact"><tbody>${rows}
       <tr class="total"><td>Zusammen<br><span class="muted small">${esc(formatStock(r.perDayFmKg))}/Tag</span></td><td class="num">${esc(formatStock(r.remainingFmKg))}</td></tr>

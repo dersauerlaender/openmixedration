@@ -111,7 +111,7 @@ export function renderBaleCountForm(draft, info) {
   const rows = draft.lines.map((l) => {
     const b = info.batches[l.batchId];
     return `<div class="cogroup on">
-      <strong>${esc(b?.name ?? '')}</strong><span class="row-sub wrap">${tr('{kg} gewogen', { kg: formatKg(l.fmKg) })} · ${b ? tr('{count} Ballen übrig', { count: b.remainingCount }) : ''}</span>
+      <strong>${esc(b?.name ?? '')}</strong><span class="row-sub wrap">${tr('{kg} gewogen', { kg: formatKg(l.fmKg) })} · ${b ? tr('{count} Ballen übrig', { count: num(b.remainingCount) }) : ''}</span>
       ${l.discardedKg > 0 ? `<p class="message small">${tr('In dieser Fütterung als Verwurf eingetragen: {kg}. Ganze verworfene Ballen hier mitzählen.', { kg: formatKg(l.discardedKg) })}</p>` : ''}
       <div class="co-steppers">${counter('fed', l.batchId, l.fed, tr('ganze Ballen verfüttert'))}${counter('disc', l.batchId, l.disc, tr('verworfen'))}</div>
       ${l.fed > 0 ? `<p class="muted small">≈ ${tr('{kg} je Ballen', { kg: formatKg(l.fmKg / l.fed) })}</p>` : ''}
