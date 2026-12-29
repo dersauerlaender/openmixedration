@@ -181,12 +181,13 @@ function lengthSource(f) {
   return Math.abs(f.remainingLengthM - last.remainingLengthM) < 0.05 ? `gemessen ${day(last.at)}` : `ab ${num(last.remainingLengthM)} m (${day(last.at)}) gerechnet`;
 }
 
-/** Karte „Silos“ in der Reichweite: Restlänge und Vorschub je Silo mit Maßen @param {{name:string, status:any}[]} silos */
+/** Karte „Silos“ in der Reichweite: Restlänge und Vorschub je Silo mit Maßen ein Tipp öffnet „Restlänge messen“ @param {{id:string, name:string, status:any}[]} silos */
 export function renderSiloRanges(silos) {
   const rows = silos.filter((x) => x.status.face.remainingLengthM !== null).map((x) => {
     const f = x.status.face;
-    return `<div class="range-row"><span>${esc(x.name)}<br><span class="muted small">${lengthSource(f)}</span></span>
-      <span class="num"><strong>${num1(f.remainingLengthM)} m</strong><br><span class="muted small">${f.advanceCmPerDay === null ? 'Vorschub unbekannt' : `${Math.round(f.advanceCmPerDay)} cm/Tag`}</span></span></div>`;
+    return `<button class="range-row mini-row" data-action="silo-check" data-id="${esc(x.id)}">
+      <span class="row-main"><span class="row-name">${esc(x.name)}</span><span class="row-sub">${lengthSource(f)}</span></span>
+      <span class="num">${num1(f.remainingLengthM)} m ›<small>${f.advanceCmPerDay === null ? 'Vorschub unbekannt' : `${Math.round(f.advanceCmPerDay)} cm/Tag`}</small></span></button>`;
   }).join('');
   return rows ? `<section class="card"><h2>Silos: Restlänge und Vorschub</h2>${rows}</section>` : '';
 }

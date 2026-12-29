@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.191.3', date: '2026-12-29', items: [
+    'Lager: „TS messen“ und die Restlänge des Silos stehen jetzt direkt im ＋-Menü.',
+    'Lager, Karte „Silos“: Ein Tipp auf das Silo öffnet „Restlänge messen“.',
+  ] },
   { version: '0.191.2', date: '2026-12-29', items: [
     'Diagramme am Handy: Das Diagramm steht jetzt oben, Zeitraum und Werte darunter. Gespeicherte Ansichten bleiben ganz oben.',
   ] },

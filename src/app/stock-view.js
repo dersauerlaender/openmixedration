@@ -240,7 +240,7 @@ export function renderStockTab(stock, master, showEmpty, ranges = [], bales = {}
   const body = renderTiles(tiles, layout, {
     ranges: () => renderRanges(ownRanges, master, supplementFeeds, ownRanges.length < ranges.length),
     consumption: () => renderConsumptionCard(consumption),
-    silos: () => renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ name: st.name, status: silos[st.id] }))),
+    silos: () => renderSiloRanges(storages.filter((st) => silos[st.id]).map((st) => ({ id: st.id, name: st.name, status: silos[st.id] }))),
     ...Object.fromEntries(storages.map((st) => [`storage:${st.id}`, () => card(st)])),
     empty: () => emptyCard,
     // Breit: Reichweiten links, Lagerorte rechts

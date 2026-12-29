@@ -59,3 +59,10 @@ test('Restlänge messen: Hinweis, dass die Dichte nach dem Nachfüllen neu begin
   assert.doesNotMatch(html('2026-11-30T08:00:00.000Z'), /nachgefüllt oder umgelagert/);
   assert.doesNotMatch(html(null), /nachgefüllt oder umgelagert/);
 });
+
+test('Lager, Karte „Silos“: Ein Tipp auf das Silo öffnet „Restlänge messen“', async () => {
+  const { renderSiloRanges } = await import('../src/app/silo-view.js');
+  const html = renderSiloRanges([{ id: 's1', name: 'Fahrsilo', status: { face: { remainingLengthM: 27.1, advanceCmPerDay: 24, lastMeasured: null, basis: 'stock' } } }]);
+  assert.match(html, /<button class="range-row mini-row" data-action="silo-check" data-id="s1">/);
+  assert.match(html, /27,1 m ›<small>24 cm\/Tag/);
+});

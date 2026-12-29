@@ -1842,8 +1842,13 @@ function fabActions() {
   const bales = activeEntities(state.master.feedGroup).length && Object.values(baleStats()).some((s) => s.remainingCount > 0) ? [{ icon: '🟫', label: tr('Futter vorlegen'), action: 'new-bales' }] : [];
   const supplement = supplementFeedIds().length ? [{ icon: '🤖', label: tr('Verbrauch Zufütterung'), action: 'new-supplement-reading' }] : [];
   const backup = { icon: '💾', label: tr('Sicherung speichern'), action: 'backup-save' };
-  if (state.tab === 'stock') return [backup, { icon: '🏚', label: tr('Lagerort anlegen'), action: 'new-storage' }, ...stockActions, ...supplement, ...bales];
   const dm = activeEntities(state.master.feed).length ? [{ icon: '💧', label: tr('TS messen'), action: 'new-dm' }] : [];
+  if (state.tab === 'stock') {
+    // Silos mit Maßen direkt messen; bei vielen bliebe vom Menü nichts übrig, dann führt die Karte „Silos“ hin
+    const measured = state.fabOpen ? Object.keys(siloStatuses()) : [];
+    const silos = measured.length <= 2 ? measured.map((id) => ({ icon: '📏', label: `Restlänge ${state.master.storage[id].name}`, action: 'silo-check', data: { id } })) : [];
+    return [backup, { icon: '🏚', label: tr('Lagerort anlegen'), action: 'new-storage' }, ...stockActions, ...supplement, ...bales, ...silos, ...dm];
+  }
   if (state.tab === 'feed') return [backup, ...stockActions, ...manual, ...dm, ...bales];
   if (state.tab === 'history') return [{ icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }, backup, ...manual];
   if (state.tab === 'master') {

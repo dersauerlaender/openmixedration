@@ -1017,3 +1017,5 @@ a.button { display: flex; align-items: center; justify-content: center; min-heig
 @keyframes start-in { from { opacity: 0; } }
 @keyframes start-wheel { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .start-wheel { animation: none; } .start-move { transition: none; } }
+/* Niedrige Bildschirme: Das ＋-Menü im Lager hat bis zu neun Einträge und muss ganz sichtbar sein */
+@media (max-height: 760px) { .fab-menu { gap: 5px; } .fab-menu button { height: 46px; } }
