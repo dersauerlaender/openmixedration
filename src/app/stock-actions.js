@@ -10,6 +10,7 @@ import { afterPop, currentStock, hhmm, goBack, goBackTimes, now, occurredOn, ope
 import * as store from './store.js';
 import { baleStats } from './bale-actions.js';
 import { inputNum } from './stock-view.js';
+import { tr } from './i18n.js';
 
 /** @param {string} [feedId] */
 export function newBatchDraft(feedId) {
@@ -186,7 +187,8 @@ export async function saveDiscard() {
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   const b = stock.batches[d.batchId];
   await recordEvent(EVENT_TYPES.discardRecorded, { ...discard, feedId: b.feedId, storageId: b.storageId, note: d.note?.trim() || undefined, feedingId: state.active?.feedingId });
-  state.message = `Verwurf von ${d.fmKg} kg gebucht.`;
+  state.message = tr('Verwurf von {kg} kg gebucht.', { kg: d.fmKg });
+  state.okMessage = state.message;
   goBack();
 }
 

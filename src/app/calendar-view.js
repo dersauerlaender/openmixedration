@@ -2,17 +2,18 @@
 
 import { formatDate } from './format.js';
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 
 /** @typedef {NonNullable<ReturnType<typeof import('../core/appointment.js').appointmentState>>} AppointmentState */
 
-const shiftText = (/** @type {number} */ days) => `${Math.abs(days)} ${Math.abs(days) === 1 ? 'Tag' : 'Tage'} ${days < 0 ? 'früher' : 'später'}`;
+const shiftText = (/** @type {number} */ days) => (Math.abs(days) === 1 ? (days < 0 ? tr('1 Tag früher') : tr('1 Tag später')) : days < 0 ? tr('{count} Tage früher', { count: -days }) : tr('{count} Tage später', { count: days }));
 
 /** Abweichung in einer Zeile @param {AppointmentState} a */
 export const appointmentText = (a) => `Termin ${formatDate(a.date)}: jetzt ${shiftText(a.shiftDays ?? 0)} leer`;
 
 /** Hinweise auf der Startseite @param {{name:string, feedId:string, group?:string, appointment:AppointmentState}[]} items */
-export const renderAppointmentHints = (items) => items.map((x) => `<div class="message reminder"><span>${esc(x.name)}: jetzt leer am ${esc(formatDate(x.appointment.emptyOn ?? ''))}, ${shiftText(x.appointment.shiftDays ?? 0)} als im Kalendertermin.</span>
-    <button class="secondary" data-action="range-detail" ${x.group ? `data-group="${esc(x.group)}"` : `data-feed="${esc(x.feedId)}"`}>Ansehen</button></div>`).join('');
+export const renderAppointmentHints = (items) => items.map((x) => `<div class="message reminder"><span>${tr('{name}: jetzt leer am {date}, {shift} als im Kalendertermin.', { name: esc(x.name), date: esc(formatDate(x.appointment.emptyOn ?? '')), shift: shiftText(x.appointment.shiftDays ?? 0) })}</span>
+    <button class="secondary" data-action="range-detail" ${x.group ? `data-group="${esc(x.group)}"` : `data-feed="${esc(x.feedId)}"`}>${tr('Ansehen')}</button></div>`).join('');
 
 /** Karte „Kalender“ @param {{emptyOn:string|null, today:string, appointment:AppointmentState|null}} info */
 export function renderCalendarCard({ emptyOn, today, appointment: a }) {

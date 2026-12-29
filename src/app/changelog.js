@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.185.0', date: '2026-12-29', items: [
+    'Sprache: „Futter vorlegen“, Verwurf und alle Hinweise auf der Startseite gibt es jetzt auch auf Englisch. Lager, Verlauf, Stammdaten und Einstellungen bleiben vorerst deutsch.',
+  ] },
   { version: '0.184.0', date: '2026-12-29', items: [
     'Sprache: Auf Englisch gibt es jetzt den ganzen Weg mit dem Mischwagen: Startseite, „Neue Beladung“, Futterreste, Zuschlag und Rest im Wagen. Auswertung, Lager, Stammdaten und Einstellungen bleiben vorerst deutsch.',
   ] },

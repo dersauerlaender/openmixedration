@@ -2,6 +2,7 @@
 
 import { actionBar, moreFields, pageActions } from './form.js';
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 import { formatKg, formatDate } from './format.js';
 import { FEED_SUM_COLUMN, MILK_SOURCES } from '../core/index.js';
 
@@ -24,11 +25,11 @@ const signedPercent = (x) => new Intl.NumberFormat('de-DE', { style: 'percent', 
 export function renderCowHint(c) {
   if (!c) return '';
   return `<section class="message cow-hint">
-    <strong>Laut Roboter ${c.cows} statt ${c.before} melkende Kühe</strong> (seit ${formatDate(c.since)}).
-    In der App: ${c.groups.map((g) => `${esc(g.name)} ${g.animalCount}`).join(', ')}. Stimmt das noch?
+    <strong>${tr('Laut Roboter {count} statt {before} melkende Kühe', { count: c.cows, before: c.before })}</strong> (${tr('seit {date}', { date: formatDate(c.since) })}).
+    ${tr('In der App: {list}. Stimmt das noch?', { list: c.groups.map((g) => `${esc(g.name)} ${g.animalCount}`).join(', ') })}
     <div class="row">
-      ${c.groups.map((g) => `<button class="secondary" data-action="edit-group" data-id="${esc(g.id)}">${c.groups.length > 1 ? `${esc(g.name)} ändern` : 'Tierzahl ändern'}</button>`).join('')}
-      <button class="secondary" data-action="confirm-cows">Passt so</button>
+      ${c.groups.map((g) => `<button class="secondary" data-action="edit-group" data-id="${esc(g.id)}">${c.groups.length > 1 ? tr('{name} ändern', { name: esc(g.name) }) : tr('Tierzahl ändern')}</button>`).join('')}
+      <button class="secondary" data-action="confirm-cows">${tr('Passt so')}</button>
     </div></section>`;
 }
 

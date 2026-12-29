@@ -1357,14 +1357,14 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
 const viewTitle = () => (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
 /** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
-const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen') });
+const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf') });
 /** Titel des Bereichs in den Einstellungen */
 const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', bales: 'Futter vorlegen', 'bale-count': 'Ballen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', discard: 'Verwurf', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', dm: 'TS-Messung', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message);
+  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message) || state.message === state.okMessage;
   return `<p class="message ${ok ? 'ok' : ''}">${esc(trMessage(state.message))}</p>`;
 }
 
@@ -1797,7 +1797,7 @@ function homeHints() {
     : '';
   const conflicts = masterDataConflicts(state.events).length;
   const conflictBar = conflicts
-    ? `<div class="message reminder"><span>Nach dem Abgleich: ${conflicts} ${conflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten.</span><button class="secondary" data-action="open-view" data-view="conflicts">Prüfen</button></div>`
+    ? `<div class="message reminder"><span>${conflicts === 1 ? tr('Nach dem Abgleich: 1 Konflikt bei Stammdaten.') : tr('Nach dem Abgleich: {count} Konflikte bei Stammdaten.', { count: conflicts })}</span><button class="secondary" data-action="open-view" data-view="conflicts">${tr('Prüfen')}</button></div>`
     : '';
   const dmDue = dmReminders({ events: state.events, master: state.master, today: todayLocal(), thresholds: limits() });
   const dmBar = dmDue.length
@@ -1805,8 +1805,8 @@ function homeHints() {
         <button class="secondary" data-action="new-dm" data-feed="${esc(dmDue[0].feedId)}">${tr('Messen')}</button></div>`
     : '';
   const folderBar = folder.handle && folder.permission && folder.permission !== 'granted'
-    ? `<div class="message reminder"><span>Ordnerabgleich mit „${esc(folder.handle.name ?? '')}“ braucht nach dem Neustart einmal die Erlaubnis.</span>
-        <button class="primary" data-action="folder-sync">Zugriff erlauben</button></div>`
+    ? `<div class="message reminder"><span>${tr('Ordnerabgleich mit „{name}“ braucht nach dem Neustart einmal die Erlaubnis.', { name: esc(folder.handle.name ?? '') })}</span>
+        <button class="primary" data-action="folder-sync">${tr('Zugriff erlauben')}</button></div>`
     : '';
   const moved = (Object.values(state.master.feed).some((f) => /** @type {any} */ (f).emptyAppointment) ? rangesWithGoals() : []).filter((r) => r.appointment?.moved).map((/** @type {any} */ r) => ({ name: r.name ?? state.master.feed[r.feedId]?.name ?? '', feedId: r.feedId, group: r.members ? r.name : undefined, appointment: r.appointment }));
   return folderBar + renderRelayNotice(relayInfo()) + conflictBar
@@ -1896,7 +1896,7 @@ async function wideNav(key) {
   });
   if (!state.view) return go();
   const unsaved = openViews().some((v) => hasUnsavedInput(v) || (v.kind === 'ration' && rationWizardTouched(v)));
-  if (unsaved && !(await confirmDialog('Eingaben verwerfen? Sie sind noch nicht gespeichert.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }))) return;
+  if (unsaved && !(await confirmDialog(tr('Eingaben verwerfen? Sie sind noch nicht gespeichert.'), { ok: tr('Verwerfen'), cancel: tr('Weiter bearbeiten'), danger: true }))) return;
   afterPop(go);
   closeViews();
 }
@@ -2155,7 +2155,7 @@ function holdView(v) {
   if (open) { open.click(); return true; }
   if (v?.kind === 'ration' && isWizardView(v)) return holdRationWizard(v);
   if (!hasUnsavedInput(v)) return false;
-  confirmDialog('Eingaben verwerfen? Sie sind noch nicht gespeichert.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then((ok) => {
+  confirmDialog(tr('Eingaben verwerfen? Sie sind noch nicht gespeichert.'), { ok: tr('Verwerfen'), cancel: tr('Weiter bearbeiten'), danger: true }).then((ok) => {
     if (ok && state.view === v) goBack();
   });
   return true;

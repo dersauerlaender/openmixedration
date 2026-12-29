@@ -2394,3 +2394,19 @@ test('Klicktest: Englisch wählen – Beladen und Entladen übersetzt, bleibt na
   await page.evaluate("import('/src/app/i18n.js').then((m) => m.setLanguage('de')).then(() => import('/src/app/runtime.js')).then((r) => r.render())");
   await page.waitFor("/Entladen bis/i.test(document.body.innerText)", 'wieder Deutsch');
 }));
+
+test('Klicktest: Verwurf auf Englisch – gespeichert wird der deutsche Grund, die Meldung ist grün', chromeSkip, () => withApp({}, async ({ page }) => {
+  await page.evaluate("import('/src/app/i18n.js').then((m) => m.setLanguage('en')).then(() => import('/src/app/runtime.js')).then((r) => r.render())");
+  await page.click('[data-action=fab-toggle]');
+  await page.click('[data-action=new-discard]');
+  await page.waitFor("document.querySelector('[data-action=save-discard]')", 'Verwurf erfassen');
+  assert.match(await page.evaluate('document.body.innerText'), /Record waste[\s\S]*Mould[\s\S]*Heating/);
+  await page.click('[data-action=save-discard]');
+  await page.waitFor("document.body.innerText.includes('Please choose a batch.')", 'Prüfhinweis auf Englisch');
+  await page.evaluate("(() => { const s = document.querySelector('select[data-bind=batchId]'); s.value = s.options[1].value; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await page.click('[data-action=discard-kg][data-value="25"]');
+  await page.click('[data-action=discard-reason][data-value=Schimmel]');
+  await page.click('[data-action=save-discard]');
+  await page.waitFor("document.querySelector('.message.ok')?.innerText === '25 kg of waste recorded.'", 'grüne Meldung auf Englisch');
+  assert.equal(await page.evaluate("import('/src/app/runtime.js').then((r) => r.state.events.filter((e) => e.type === 'discard.recorded').at(-1).payload.reason)"), 'Schimmel');
+}));

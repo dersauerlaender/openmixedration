@@ -5,6 +5,7 @@ import { arrangeButton, hiddenTiles, renderTiles, stockTiles } from './tiles.js'
 import { activeEntities, withdrawalMode, isSiloKind, batchPrices } from '../core/index.js';
 import { renderSiloProfile, renderSiloLine, renderSiloRanges } from './silo-view.js';
 import { esc } from './home.js';
+import { tr, trMessage } from './i18n.js';
 import { appointmentText } from './calendar-view.js';
 import { goalText } from './stock-goals-view.js';
 import { actionBar, moreFields, pageActions, isMoreOpen } from './form.js';
@@ -72,7 +73,7 @@ export const DISCARD_REASONS = ['Schimmel', 'Nacherwärmung', 'Anschnitt / Abdec
 export const DISCARD_QUICK = [10, 25, 50, 100];
 
 /** @param {string[]} problems */
-const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
+const problemList = (problems) => (problems?.length ? `<div class="message"><strong>${tr('Bitte prüfen:')}</strong><br>${problems.map((p) => esc(trMessage(p))).join('<br>')}</div>` : '');
 /** @param {number|undefined} x */
 export const inputNum = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
@@ -439,22 +440,24 @@ export function renderBatchDetail(b, master, ui) {
 export function renderDiscardForm(draft, info) {
   const open = Object.values(info.stock.batches).filter((b) => !b.empty || b.id === draft.batchId)
     .sort((a, b) => (info.master.storage[a.storageId]?.name ?? '').localeCompare(info.master.storage[b.storageId]?.name ?? '', 'de') || (a.storedAt < b.storedAt ? -1 : 1));
+  // Gespeichert wird immer der deutsche Grund, damit Auswertungen auf allen Geräten gleich zählen
+  const label = /** @type {Record<string, string>} */ ({ Schimmel: tr('Schimmel'), 'Nacherwärmung': tr('Nacherwärmung'), 'Anschnitt / Abdeckung': tr('Anschnitt / Abdeckung'), Verschmutzt: tr('Verschmutzt'), Sonstiges: tr('Sonstiges') });
   return `
     <section class="card">
-      <h2>Verwurf erfassen</h2>
+      <h2>${tr('Verwurf erfassen')}</h2>
       ${problemList(info.problems)}
       <div class="form">
-        <label class="input"><span class="label">Charge</span>
-          <select data-bind="batchId"><option value="">wählen …</option>${open.map((b) => `<option value="${esc(b.id)}" ${b.id === draft.batchId ? 'selected' : ''}>${esc(info.master.storage[b.storageId]?.name ?? '')}: ${esc(batchName(b, info.master))} (${formatStock(b.remainingFmKg)})</option>`).join('')}</select></label>
-        <div class="input"><span class="label">Geschätzte Menge</span>
+        <label class="input"><span class="label">${tr('Charge')}</span>
+          <select data-bind="batchId"><option value="">${tr('wählen …')}</option>${open.map((b) => `<option value="${esc(b.id)}" ${b.id === draft.batchId ? 'selected' : ''}>${esc(info.master.storage[b.storageId]?.name ?? '')}: ${esc(batchName(b, info.master))} (${formatStock(b.remainingFmKg)})</option>`).join('')}</select></label>
+        <div class="input"><span class="label">${tr('Geschätzte Menge')}</span>
           <div class="segmented">${DISCARD_QUICK.map((kg) => `<button data-action="discard-kg" data-value="${kg}" class="${draft.fmKg === kg ? 'on' : ''}">${kg} kg</button>`).join('')}</div>
-          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${DISCARD_QUICK.includes(draft.fmKg) ? '' : num(draft.fmKg)}" placeholder="andere Menge"> kg FM</span></div>
-        <div class="input"><span class="label">Grund</span>
-          <div class="segmented wrap">${DISCARD_REASONS.map((r) => `<button data-action="discard-reason" data-value="${esc(r)}" class="${draft.reason === r ? 'on' : ''}">${esc(r)}</button>`).join('')}</div></div>
-        <label class="input"><span class="label">Notiz (optional)</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}"></label>
+          <span class="with-unit"><input data-bind="fmKg" data-type="number" type="text" inputmode="decimal" value="${DISCARD_QUICK.includes(draft.fmKg) ? '' : num(draft.fmKg)}" placeholder="${tr('andere Menge')}"> kg FM</span></div>
+        <div class="input"><span class="label">${tr('Grund')}</span>
+          <div class="segmented wrap">${DISCARD_REASONS.map((r) => `<button data-action="discard-reason" data-value="${esc(r)}" class="${draft.reason === r ? 'on' : ''}">${esc(label[r] ?? r)}</button>`).join('')}</div></div>
+        <label class="input"><span class="label">${tr('Notiz (optional)')}</span><input data-bind="note" type="text" value="${esc(draft.note ?? '')}"></label>
       </div>
-      <p class="muted small help-text">Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert.</p>
-      ${actionBar({ ok: 'Verwurf buchen', okAction: 'save-discard', cancel: 'Abbrechen' })}
+      <p class="muted small help-text">${tr('Verwurf mindert den Bestand der Charge, zählt aber nicht als gefüttert.')}</p>
+      ${actionBar({ ok: tr('Verwurf buchen'), okAction: 'save-discard', cancel: tr('Abbrechen') })}
     </section>`;
 }
 

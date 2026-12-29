@@ -2,6 +2,7 @@
 // Vollbild der installierten App nicht als fremdes Fenster. Nur Darstellung; die Entscheidung trifft der Aufrufer.
 
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 
 /**
  * Rückfrage anzeigen. Ohne Eingabefeld: true/false. Mit Eingabefeld: der Text oder null bei Abbrechen.
@@ -18,7 +19,7 @@ function ask(o) {
       <p id="dialog-text">${esc(o.text)}</p>
       ${o.input ? `<label class="field"><span class="label">${esc(o.input.label)}</span><input type="text" data-dialog-input placeholder="${esc(o.input.placeholder ?? '')}" enterkeyhint="done"></label>` : ''}
       <div class="dialog-actions">
-        <button class="secondary big" data-dialog="cancel">${esc(o.cancel ?? 'Abbrechen')}</button>
+        <button class="secondary big" data-dialog="cancel">${esc(o.cancel ?? tr('Abbrechen'))}</button>
         <button class="primary big ${o.danger ? 'danger' : ''}" data-dialog="ok">${esc(o.ok)}</button>
       </div></div>`;
     const input = /** @type {HTMLInputElement|null} */ (wrap.querySelector('[data-dialog-input]'));

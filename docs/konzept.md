@@ -1344,8 +1344,8 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
   Betrieb. Sie wird nicht abgeglichen.
 - Deutsch ist die Ausgangssprache. Fehlt eine Übersetzung, erscheint der deutsche Text.
 - Reihenfolge: zuerst alles, was man beim Füttern braucht (Startseite, Beladen, Entladen), danach Lager, Rationen, Auswertungen und Einstellungen.
-  Bisher auf Englisch: der ganze Weg mit dem Mischwagen, von der Startseite über „Neue Beladung“, Futterreste und Zuschlag bis zum Speichern. Noch deutsch
-  sind Hinweise auf der Startseite zu Wetter, Zeitumstellung und Abgleich sowie „Futter vorlegen“. Versionshinweise bleiben deutsch.
+  Bisher auf Englisch: alles rund um das Füttern, also Startseite mit ihren Hinweisen, Mischwagen von „Neue Beladung“ bis zum Speichern,
+  „Futter vorlegen“ und Verwurf. Versionshinweise bleiben deutsch.
 - Zahlen stehen in jeder Sprache mit Komma und Tausenderpunkt, passend zum Ziffernblock. „2.500“ darf nie als 2,5 gelesen werden.
 - Namen und Anweisungen, die der Betrieb selbst eingibt, übersetzt die App nicht.
 - Übersetzt wird in einer Datei je Sprache, siehe `docs/uebersetzen.md`.

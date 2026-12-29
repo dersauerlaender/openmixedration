@@ -2,6 +2,7 @@
 
 import { mainCategoryId } from '../core/index.js';
 import { esc } from './home.js';
+import { dateLocale, tr } from './i18n.js';
 import { formatDate, formatPercent, formatStock } from './format.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
@@ -12,11 +13,11 @@ export function deviceName(master, deviceId, ownId) {
   const name = master.device?.[deviceId]?.name;
   // Gleicher Name auf mehreren Geräten (z. B. neu installiert): mit dem Ende der Geräte-ID unterscheidbar machen
   const twin = !!name && Object.values(master.device ?? {}).some((d) => d.id !== deviceId && d.name === name);
-  const base = name ? (twin ? `${name} (…${deviceId.slice(-4)})` : name) : `Gerät ${deviceId.slice(-4)}`;
-  return deviceId === ownId ? `${base} (dieses Gerät)` : base;
+  const base = name ? (twin ? `${name} (…${deviceId.slice(-4)})` : name) : tr('Gerät {id}', { id: deviceId.slice(-4) });
+  return deviceId === ownId ? tr('{name} (dieses Gerät)', { name: base }) : base;
 }
 
-const dateTime = (iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const dateTime = (iso) => new Intl.DateTimeFormat(dateLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
 /**
  * Karte in den Einstellungen.
@@ -60,7 +61,7 @@ export function renderSyncCard(info) {
     </section>`;
 }
 
-const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
+const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat(dateLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
 
 /**
  * Automatischer Abgleich über einen gemeinsamen Ordner.
@@ -122,11 +123,11 @@ function fieldValue(field, value, master) {
  */
 export function renderDuplicateHint(pairs, master, ownId) {
   return pairs.map(({ groupId, feedings }) => `<section class="message duplicate-hint">
-    <strong>Doppelt erfasst?</strong> Zwei Fütterungen für ${esc(master.feedGroup[groupId]?.name ?? feedings[0].payload.groupName ?? '')} von verschiedenen Geräten innerhalb von 2 Stunden. Beide richtig?
+    <strong>${tr('Doppelt erfasst?')}</strong> ${tr('Zwei Fütterungen für {name} von verschiedenen Geräten innerhalb von 2 Stunden. Beide richtig?', { name: esc(master.feedGroup[groupId]?.name ?? feedings[0].payload.groupName ?? '') })}
     ${feedings.map((f) => `<div class="conflict-option">
       <span><strong>${esc(dateTime(f.occurredAt))}</strong><br><span class="muted small">${formatStock(f.payload.totals?.actualFmKg ?? 0)} · ${esc(deviceName(master, f.deviceId, ownId))}</span></span>
-      <button class="secondary" data-action="void-feeding" data-id="${esc(f.id)}">Stornieren</button></div>`).join('')}
-    <button class="primary big" data-action="keep-both" data-id="${esc(feedings[0].id)}" data-other="${esc(feedings[1].id)}">Beide behalten</button>
+      <button class="secondary" data-action="void-feeding" data-id="${esc(f.id)}">${tr('Stornieren')}</button></div>`).join('')}
+    <button class="primary big" data-action="keep-both" data-id="${esc(feedings[0].id)}" data-other="${esc(feedings[1].id)}">${tr('Beide behalten')}</button>
   </section>`).join('');
 }
 

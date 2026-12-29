@@ -213,7 +213,7 @@ export function baleLivePlan(d) {
   const nowIso = new Date().toISOString();
   const estimate = baleHoldPlan(state.events, input, nowIso);
   if (estimate) return { estimate };
-  if (trough === undefined && baleHoldPlan(state.events, { ...input, trough: null }, nowIso)) return { hint: 'Sobald du die Reste der letzten Vorlage angegeben hast, erscheint hier eine Schätzung, wie lange das Futter reicht.' };
+  if (trough === undefined && baleHoldPlan(state.events, { ...input, trough: null }, nowIso)) return { hint: tr('Sobald du die Reste der letzten Vorlage angegeben hast, erscheint hier eine Schätzung, wie lange das Futter reicht.') };
   return {};
 }
 
@@ -235,14 +235,14 @@ export async function saveBaleFeeding() {
   const atIso = baleDraftAt(d);
   if (q && atIso) {
     const r = baleRestEntries(d, q, atIso);
-    if (r.missing.length) problems.push(`Bitte angeben, ob von der letzten Vorlage Reste da sind (${r.missing.join(', ')}).`);
+    if (r.missing.length) problems.push(tr('Bitte angeben, ob von der letzten Vorlage Reste da sind ({name}).', { name: r.missing.join(', ') }));
     problems.push(...r.problems);
     troughs = r.entries;
   }
-  for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(`${b.name}: Es sind nur noch ${String(b.remainingCount).replace('.', ',')} Ballen übrig.`);
+  for (const b of infos) if ((d.counts[b.batchId] ?? 0) > b.remainingCount + 1e-9) problems.push(tr('{name}: Es sind nur noch {count} Ballen übrig.', { name: b.name, count: String(b.remainingCount).replace('.', ',') }));
   if (bales.some((l) => !(l.kgPerBale > 0))) problems.push('Bitte das Ballengewicht angeben.');
   for (const o of freeFeedOptions(currentStock(), state.master, baleStats())) {
-    if ((d.amounts?.[o.key] ?? 0) > o.remainingFmKg + 0.5) problems.push(`${o.name}: ${o.kind === 'storage' ? 'Im Lager' : 'In der Charge'} sind nur ${formatKg(o.remainingFmKg)}.`);
+    if ((d.amounts?.[o.key] ?? 0) > o.remainingFmKg + 0.5) problems.push(o.kind === 'storage' ? tr('{name}: Im Lager sind nur {kg}.', { name: o.name, kg: formatKg(o.remainingFmKg) }) : tr('{name}: In der Charge sind nur {kg}.', { name: o.name, kg: formatKg(o.remainingFmKg) }));
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
@@ -269,10 +269,10 @@ export async function saveBaleFeeding() {
     await reloadEvents();
     const fed = bales.reduce((x, l) => x + l.count, 0);
     const kg = free.reduce((x, l) => x + l.fmKg, 0);
-    const what = [fed > 0 ? `${String(fed).replace('.', ',')} Ballen` : '', kg > 0 ? formatKg(kg) : ''].filter(Boolean).join(' und ');
-    update(() => { state.message = `${what} vorgelegt (${groups.map((g) => g.groupName).join(', ')}).`; goBack(); });
+    const what = [fed > 0 ? tr('{count} Ballen', { count: String(fed).replace('.', ',') }) : '', kg > 0 ? formatKg(kg) : ''].filter(Boolean).join(` ${tr('und')} `);
+    update(() => { state.message = tr('{what} vorgelegt ({name}).', { what, name: groups.map((g) => g.groupName).join(', ') }); goBack(); });
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {error}', { error: String(err) }); });
   }
 }
 
@@ -286,6 +286,6 @@ export async function saveBaleCount() {
     }
     update(() => { state.message = 'Ballen gezählt.'; goBack(); });
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {error}', { error: String(err) }); });
   }
 }

@@ -134,7 +134,7 @@ export function setWorking(r, f) {
 
 
 /**
- * @type {{active: Active|null, setup: Setup, message: string, events: import('../core/events.js').OmrEvent[],
+ * @type {{active: Active|null, setup: Setup, message: string, okMessage: string, events: import('../core/events.js').OmrEvent[],
  *   master: import('../core/masterdata.js').MasterData, deviceId: string, lastBackupAt?: string, view: View}}
  */
 export const state = {
@@ -161,6 +161,7 @@ export const state = {
   master: projectMasterData([]),
   setup: { animalCount: 60, refusalAllowance: 0.06, hours: 24, scaleMode: 'cumulative', startReading: 0 },
   message: '',
+  okMessage: '',
   events: [],
   deviceId: '',
   lastBackupAt: undefined,

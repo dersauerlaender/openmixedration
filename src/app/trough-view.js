@@ -99,13 +99,13 @@ export function renderBaleRest(rests, info) {
     const g = ` data-group="${esc(grp.groupId)}"`;
     const prefix = `rests.${grp.groupId}.`;
     return `${many ? `<span class="label">${esc(grp.groupName)}</span>` : ''}
-    <div class="segmented"><button data-action="rest-none"${g} class="${rest.none ? 'on' : ''}">Keine Reste</button><button data-action="rest-some"${g} class="${rest.none === false ? 'on' : ''}">Reste da</button></div>
+    <div class="segmented"><button data-action="rest-none"${g} class="${rest.none ? 'on' : ''}">${tr('Keine Reste')}</button><button data-action="rest-some"${g} class="${rest.none === false ? 'on' : ''}">${tr('Reste da')}</button></div>
     ${rest.none === true ? renderEmptySince(rest, { prefix, group: grp.groupId }) : ''}
     ${rest.none === false ? renderRestFields(rest, { prefix, atFeeder: true, fedFmKg: grp.fedFmKg, actions: ['leave', 'discard', 'transfer'], leftLastTime: false, groupName: grp.groupName,
-      targets: info.targets, temporaryStorages: [], hint: 'Bleiben liegen und zählen zur neuen Vorlage.', group: grp.groupId }) : ''}`;
+      targets: info.targets, temporaryStorages: [], hint: tr('Bleiben liegen und zählen zur neuen Vorlage.'), group: grp.groupId }) : ''}`;
   };
-  return `<div class="field cogroups"><span class="label">Reste der letzten Vorlage (${esc(whenText(info.previousAt))})</span>
-    ${many ? '<p class="muted small">Jede Gruppe hat ihren eigenen Trog.</p><button class="secondary" data-action="rest-none-all">Bei allen keine Reste</button>' : ''}
+  return `<div class="field cogroups"><span class="label">${tr('Reste der letzten Vorlage ({time})', { time: esc(whenText(info.previousAt)) })}</span>
+    ${many ? `<p class="muted small">${tr('Jede Gruppe hat ihren eigenen Trog.')}</p><button class="secondary" data-action="rest-none-all">${tr('Bei allen keine Reste')}</button>` : ''}
     ${info.groups.map(block).join('')}
   </div>`;
 }

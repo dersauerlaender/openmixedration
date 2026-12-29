@@ -70,10 +70,10 @@ export function renderClockNote(r, chosen) {
 export function renderClockHint(h, s) {
   if (!h) return '';
   const summer = h.change.shiftMin < 0;
-  const plan = s.gentle ? `Die App verteilt die Stunde von ${esc(dateText(h.from))} bis ${esc(dateText(h.to))}`
-    : `Die Fütterung davor rechnet die App für eine Stunde ${summer ? 'weniger' : 'mehr'}. Auf Wunsch geht es auch sanft über mehrere Tage.`;
+  const plan = s.gentle ? tr('Die App verteilt die Stunde von {from} bis {to}', { from: esc(dateText(h.from)), to: esc(dateText(h.to)) })
+    : `${summer ? tr('Die Fütterung davor rechnet die App für eine Stunde weniger.') : tr('Die Fütterung davor rechnet die App für eine Stunde mehr.')} ${tr('Auf Wunsch geht es auch sanft über mehrere Tage.')}`;
   return `<section class="message clock-hint">
-    <strong>Zeitumstellung ${h.days === 1 ? 'morgen' : `in ${h.days} Tagen`}.</strong> Am ${esc(dateText(h.change.date))} geht die Uhr eine Stunde ${summer ? 'vor' : 'zurück'}. ${plan}
-    <div class="row"><button class="secondary" data-action="clock-open">Einstellen</button><button class="secondary" data-action="clock-hint-seen" data-value="${h.change.date}">Verstanden</button></div>
+    <strong>${h.days === 1 ? tr('Zeitumstellung morgen.') : tr('Zeitumstellung in {count} Tagen.', { count: h.days })}</strong> ${summer ? tr('Am {date} geht die Uhr eine Stunde vor.', { date: esc(dateText(h.change.date)) }) : tr('Am {date} geht die Uhr eine Stunde zurück.', { date: esc(dateText(h.change.date)) })} ${plan}
+    <div class="row"><button class="secondary" data-action="clock-open">${tr('Einstellen')}</button><button class="secondary" data-action="clock-hint-seen" data-value="${h.change.date}">${tr('Verstanden')}</button></div>
   </section>`;
 }

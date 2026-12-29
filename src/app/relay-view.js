@@ -2,9 +2,10 @@
 
 import { esc } from './home.js';
 import { actionBar } from './form.js';
+import { tr } from './i18n.js';
 
 const when = (/** @type {string} */ iso) => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(iso));
-const entries = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`;
+const entries = (/** @type {number} */ n) => (n === 1 ? tr('1 Eintrag') : tr('{count} Einträge', { count: n }));
 
 /** @typedef {{demo:boolean, connected:boolean, host:string, secure:boolean, running:boolean, permission:string, pending:number, notice:string|null, lastOkAt?:string, error?:string, clockDriftMs?:number|null, unreadable?:number, conflicts?:number, errorKind?:string, searching?:boolean, searchable?:boolean, canScan?:boolean}} RelayInfo */
 
@@ -12,20 +13,20 @@ const entries = (/** @type {number} */ n) => `${n} ${n === 1 ? 'Eintrag' : 'Eint
 function noticeText(info) {
   const minutes = Math.round(Math.abs(info.clockDriftMs ?? 0) / 60_000);
   return {
-    permission: 'Der Abgleich braucht einmal die Erlaubnis, auf dein lokales Netz zuzugreifen.',
-    farmRenewed: 'Dein Betrieb hat einen neuen Betriebscode. Bitte dieses Gerät damit neu verbinden. Deine Einträge bleiben hier und werden danach abgeglichen.',
-    unknownFarm: 'Der Server kennt deinen Betrieb nicht mehr.',
-    newerFormat: 'Ein anderes Gerät hat eine neuere App-Version. Bitte diese App aktualisieren, dann kommen die übrigen Einträge an.',
-    clock: `Die Uhr dieses Geräts geht ${minutes} Minuten ${(info.clockDriftMs ?? 0) > 0 ? 'vor' : 'nach'}. Bitte stellen, sonst kann bei Stammdaten die falsche Änderung gelten.`,
-    stale: `Seit über 24 Stunden kein Abgleich, ${entries(info.pending)} noch nicht gesendet.`,
+    permission: tr('Der Abgleich braucht einmal die Erlaubnis, auf dein lokales Netz zuzugreifen.'),
+    farmRenewed: tr('Dein Betrieb hat einen neuen Betriebscode. Bitte dieses Gerät damit neu verbinden. Deine Einträge bleiben hier und werden danach abgeglichen.'),
+    unknownFarm: tr('Der Server kennt deinen Betrieb nicht mehr.'),
+    newerFormat: tr('Ein anderes Gerät hat eine neuere App-Version. Bitte diese App aktualisieren, dann kommen die übrigen Einträge an.'),
+    clock: `${(info.clockDriftMs ?? 0) > 0 ? tr('Die Uhr dieses Geräts geht {count} Minuten vor.', { count: minutes }) : tr('Die Uhr dieses Geräts geht {count} Minuten nach.', { count: minutes })} ${tr('Bitte stellen, sonst kann bei Stammdaten die falsche Änderung gelten.')}`,
+    stale: tr('Seit über 24 Stunden kein Abgleich, {entries} noch nicht gesendet.', { entries: entries(info.pending) }),
   }[info.notice ?? ''] ?? '';
 }
 
 /** Hinweis auf der Startseite @param {RelayInfo} info */
 export function renderRelayNotice(info) {
   if (!info.connected || !info.notice) return '';
-  const button = info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>'
-    : ['farmRenewed', 'unknownFarm', 'stale'].includes(info.notice) ? '<button class="secondary" data-action="open-settings" data-section="sync">Ansehen</button>' : '';
+  const button = info.notice === 'permission' ? `<button class="primary" data-action="relay-sync">${tr('Zugriff erlauben')}</button>`
+    : ['farmRenewed', 'unknownFarm', 'stale'].includes(info.notice) ? `<button class="secondary" data-action="open-settings" data-section="sync">${tr('Ansehen')}</button>` : '';
   return `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${button}</div>`;
 }
 
@@ -61,7 +62,7 @@ export function renderRelayCard(info) {
     info.conflicts ? `${entries(info.conflicts)} mit gleicher ID, aber anderem Inhalt nicht übernommen.` : '',
   ].filter(Boolean).join(' ');
   return `<section class="card">${head}
-    ${info.notice ? `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${info.notice === 'permission' ? '<button class="primary" data-action="relay-sync">Zugriff erlauben</button>' : info.notice === 'unknownFarm' ? '<button class="primary" data-action="relay-setup" data-mode="create">Neu anlegen</button>' : ''}</div>` : ''}
+    ${info.notice ? `<div class="message reminder relay-notice"><span>${esc(noticeText(info))}</span>${info.notice === 'permission' ? `<button class="primary" data-action="relay-sync">${tr('Zugriff erlauben')}</button>` : info.notice === 'unknownFarm' ? '<button class="primary" data-action="relay-setup" data-mode="create">Neu anlegen</button>' : ''}</div>` : ''}
     ${info.notice === 'farmRenewed' ? `${info.canScan ? '<button class="primary big" data-action="relay-scan">QR-Code scannen</button>' : ''}<button class="${info.canScan ? 'secondary' : 'primary'} big" data-action="relay-setup" data-mode="join">Neu verbinden</button>` : ''}
     <p><strong>${info.searching ? 'Sucht den Server im WLAN …' : info.running ? 'Gleicht gerade ab …' : info.lastOkAt ? `Zuletzt abgeglichen ${esc(when(info.lastOkAt))}` : 'Noch nicht abgeglichen'}</strong><br>
       <span class="muted small">${info.pending ? `${entries(info.pending)} noch nicht gesendet` : 'Alles gesendet'} · Server ${esc(info.host)}</span></p>

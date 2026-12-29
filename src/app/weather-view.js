@@ -2,6 +2,7 @@
 
 import { actionBar } from './form.js';
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 import { formatDate } from './format.js';
 import { DEFAULT_WEATHER_THRESHOLDS, DEFAULT_WIND_HEIGHT_M } from '../core/index.js';
 
@@ -15,15 +16,15 @@ const fmtCoord = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { m
 const ext = (/** @type {string} */ url, /** @type {string} */ text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 const CC_BY = ext('https://creativecommons.org/licenses/by/4.0/deed.de', 'CC BY 4.0');
 /** Vorgeschriebene Quellenangabe je Dienst; die eigene Station braucht keine */
-const CREDITS = /** @type {Record<string, string>} */ ({
-  'open-meteo': `Wetterdaten: ${ext('https://open-meteo.com/', 'Open-Meteo.com')}`,
-  'bright-sky': `Quelle: ${ext('https://www.dwd.de/', 'Deutscher Wetterdienst')}, abgerufen über ${ext('https://brightsky.dev/', 'Bright Sky')}`,
+const credits = () => /** @type {Record<string, string>} */ ({
+  'open-meteo': tr('Wetterdaten: {source}', { source: ext('https://open-meteo.com/', 'Open-Meteo.com') }),
+  'bright-sky': tr('Quelle: {source}, abgerufen über {via}', { source: ext('https://www.dwd.de/', 'Deutscher Wetterdienst'), via: ext('https://brightsky.dev/', 'Bright Sky') }),
 });
 
 /** Quellenangabe, gehört überall unter angezeigte Wetterwerte @param {readonly string[]} sources */
 export function renderWeatherCredit(sources) {
-  const list = Object.keys(CREDITS).filter((s) => sources.includes(s)).map((s) => CREDITS[s]);
-  return list.length ? `<p class="muted small weather-credit">${list.join(' · ')} (${CC_BY}), Werte zusammengefasst.</p>` : '';
+  const list = Object.entries(credits()).filter(([s]) => sources.includes(s)).map(([, text]) => text);
+  return list.length ? `<p class="muted small weather-credit">${list.join(' · ')} (${CC_BY}), ${tr('Werte zusammengefasst.')}</p>` : '';
 }
 
 /** Karte in den Einstellungen @param {{settings:any, fetchedAt?:string, error?:string, days?:number, lastDay?:string}} st days: gespeicherte Tageswerte */
@@ -156,11 +157,11 @@ export function renderWeatherReport(w, dm, info) {
 export function renderWeatherHints(hints, master, source = '') {
   if (!hints.length) return '';
   const names = (/** @type {typeof hints} */ list) => list.map((h) => `${esc(master.feed[h.feedId]?.name ?? '')} (${esc(master.storage[h.storageId]?.name ?? '')})`).join(', ');
-  const bar = (/** @type {string} */ text, /** @type {typeof hints} */ list) => `<div class="message reminder"><span>${text}: ${names(list)}. TS prüfen oder schätzen?</span>
-    <button class="secondary" data-action="new-dm" data-feed="${esc(list[0].feedId)}" data-storage="${esc(list[0].storageId)}" data-reason="${list[0].kind === 'rain' ? 'rain' : 'sun'}">TS ›</button></div>`;
+  const bar = (/** @type {string} */ text, /** @type {typeof hints} */ list) => `<div class="message reminder"><span>${text}: ${names(list)}. ${tr('TS prüfen oder schätzen?')}</span>
+    <button class="secondary" data-action="new-dm" data-feed="${esc(list[0].feedId)}" data-storage="${esc(list[0].storageId)}" data-reason="${list[0].kind === 'rain' ? 'rain' : 'sun'}">${tr('TS')} ›</button></div>`;
   const rain = hints.filter((h) => h.kind === 'rain');
   const dry = hints.filter((h) => h.kind === 'dry');
-  return (rain.length ? bar(`🌧 ${fmt1(rain[0].precipitationMm)} mm Niederschlag seit der letzten Fütterung${(rain[0].et0Mm ?? 0) >= 0.5 ? ` (${fmt1(rain[0].et0Mm ?? 0)} mm verdunstet)` : ''}`, rain) : '')
-    + (dry.length ? bar(dry[0].et0Mm !== null ? `☀️ Hohe Verdunstung seit der letzten Fütterung (${fmt1(dry[0].et0Mm)} mm${dry[0].precipitationMm >= 0.1 ? `, ${fmt1(dry[0].precipitationMm)} mm Regen` : ''})` : `☀️ ${fmt1(dry[0].sunshineH ?? 0)} Stunden Sonne seit der letzten Fütterung`, dry) : '')
+  return (rain.length ? bar(`🌧 ${tr('{mm} mm Niederschlag seit der letzten Fütterung', { mm: fmt1(rain[0].precipitationMm) })}${(rain[0].et0Mm ?? 0) >= 0.5 ? ` (${tr('{mm} mm verdunstet', { mm: fmt1(rain[0].et0Mm ?? 0) })})` : ''}`, rain) : '')
+    + (dry.length ? bar(dry[0].et0Mm !== null ? `☀️ ${tr('Hohe Verdunstung seit der letzten Fütterung')} (${fmt1(dry[0].et0Mm)} mm${dry[0].precipitationMm >= 0.1 ? `, ${tr('{mm} mm Regen', { mm: fmt1(dry[0].precipitationMm) })}` : ''})` : `☀️ ${tr('{hours} Stunden Sonne seit der letzten Fütterung', { hours: fmt1(dry[0].sunshineH ?? 0) })}`, dry) : '')
     + renderWeatherCredit([source]);
 }
