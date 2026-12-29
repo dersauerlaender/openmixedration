@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.10', date: '2026-12-29', items: [
+    'Abgleich und Sicherung: Ein beschädigter Eintrag ohne brauchbare Menge, zum Beispiel eine Inventur, konnte eine volle Charge ohne Hinweis auf 0 setzen. Solche Einträge werden jetzt beim Abgleich übergangen und gemeldet, beim Einlesen einer Sicherung abgelehnt.',
+  ] },
   { version: '0.182.9', date: '2026-12-28', items: [
     'Neue Beladung: Mit „Ration ändern“ kommst du direkt zur Ration der Gruppe und nach dem Speichern zurück. Gewählte Stunden, Tierzahl und mitgefütterte Gruppen bleiben erhalten.',
   ] },

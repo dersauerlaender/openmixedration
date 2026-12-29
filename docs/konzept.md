@@ -1279,6 +1279,7 @@ inzwischen gebracht hat, bleibt erhalten; dasselbe Feld wird als Konflikt gemeld
 Stornierte Änderungen zählen nicht als Konflikt (Stand 28.12.2026).
 
 **Beschädigte Einträge** (Stand 28.12.2026): Scheitert die Berechnung von Stammdaten, Konflikten oder Lager an einzelnen gespeicherten Einträgen, übergeht die App diese und sagt, wie viele es sind.
+Dasselbe gilt für Einlagerung, Umlagerung, Verwurf und Inventur ohne brauchbare Menge (fehlt, keine Zahl oder negativ) und für Fütterungen mit einer Menge, die keine Zahl ist (Stand 29.12.2026).
 Sie bleiben gespeichert und im Abgleich, fehlen aber in der Sicherungsdatei, damit die sich wieder einlesen lässt.
 
 **Doppelt erfasste Fütterung** (Stand 25.12.2026): Haben zwei Geräte innerhalb von 2 Stunden je eine Fütterung derselben Hauptgruppe

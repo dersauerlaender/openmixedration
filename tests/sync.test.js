@@ -137,3 +137,18 @@ test('Beschädigter Eintrag wird übergangen, alle anderen bleiben; ohne eindeut
   assert.equal(readableEvents(fine, probe).events, fine);
   assert.deepEqual(readableEvents([good, bad], () => { throw new Error('immer'); }), { events: [good, bad], skipped: [] });
 });
+
+test('Eintrag mit unbrauchbarer Menge wird übergangen, auch wenn die Rechnung daran nicht scheitert', () => {
+  const at = '2026-12-05T06:00:00.000Z';
+  const ev = (/** @type {string} */ id, /** @type {any} */ type, /** @type {any} */ payload) => ({ id, type, schemaVersion: 1, deviceId: 'pc', occurredAt: at, recordedAt: at, payload });
+  const reading = (/** @type {any} */ fmKg) => ({ groupId: 'g', items: [], steps: [{ stepId: 's', kind: 'load', readings: [{ id: 'r', feedId: 'gras', fmKg }] }] });
+  const fine = [ev('b', 'batch.stored', { feedId: 'gras', storageId: 's', fmKg: 1000 }), ev('i', 'inventory.counted', { batchId: 'b', fmKg: 0 }), ev('d', 'discard.recorded', { batchId: 'b', feedId: 'gras', fmKg: 5 }),
+    ev('m', 'batch.moved', { batchId: 'b', toStorageId: 't', fmKg: 10, dmKg: null }), ev('f', 'feeding.completed', reading(100)), ev('k', 'feeding.completed', reading(-20)), ev('l', 'feeding.completed', reading(undefined)), ev('n', 'future.thing', { fmKg: 'x' })];
+  const none = () => {};
+  assert.equal(readableEvents(fine, none).events, fine);
+  const bad = ['batch.stored', 'inventory.counted', 'discard.recorded', 'batch.moved'].flatMap((type) => [undefined, null, 'viel', '500', NaN, -500].map((fmKg, i) => ev(`${type}${i}`, type, { batchId: 'b', feedId: 'gras', storageId: 's', fmKg })));
+  bad.push(ev('dm', 'inventory.counted', { batchId: 'b', fmKg: 5, dmKg: 'viel' }), ev('r', 'feeding.completed', reading('viel')));
+  const r = readableEvents([...bad, ...fine], none);
+  assert.deepEqual(r.events, fine);
+  assert.deepEqual(r.skipped, bad);
+});

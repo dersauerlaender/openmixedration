@@ -253,13 +253,34 @@ export function effectiveFeedings(events) {
     .sort((a, b) => (a.occurredAt < b.occurredAt ? -1 : a.occurredAt > b.occurredAt ? 1 : 0));
 }
 
+/** Lagerbewegungen, die ohne Menge nichts aussagen */
+const NEEDS_AMOUNT = new Set(['batch.stored', 'batch.moved', 'discard.recorded', 'inventory.counted']);
+
 /**
- * Einträge, an denen eine Rechnung scheitert, für die Anzeige übergehen: Ein einziger beschädigter Eintrag (über Server oder Ordner auch von einem anderen Gerät)
+ * Fehlt die Menge oder ist sie keine brauchbare Zahl? Die Lagerrechnung bricht daran nicht ab, sondern zeigt falsche Bestände
+ * (eine Inventur ohne Menge setzt eine volle Charge auf 0). Einzelne Eingaben beim Laden dürfen negativ sein oder fehlen.
+ * @param {OmrEvent} e
+ */
+export function hasDamagedAmount(e) {
+  const p = e.payload;
+  const amount = (/** @type {any} */ x) => Number.isFinite(x) && x >= 0;
+  if (NEEDS_AMOUNT.has(e.type)) return !amount(p?.fmKg) || !(p.dmKg === undefined || p.dmKg === null || amount(p.dmKg));
+  if (e.type !== 'feeding.completed' || !Array.isArray(p?.steps)) return false;
+  return p.steps.some((/** @type {any} */ s) => Array.isArray(s?.readings) && s.readings.some((/** @type {any} */ r) => r && r.fmKg !== undefined && r.fmKg !== null && !Number.isFinite(r.fmKg)));
+}
+
+/**
+ * Einträge mit unbrauchbarer Menge und solche, an denen eine Rechnung scheitert, für die Anzeige übergehen: Ein einziger beschädigter Eintrag (über Server oder Ordner auch von einem anderen Gerät)
  * würde sonst die ganze App lahmlegen, und löschen lässt er sich nicht. Gespeichert bleibt er, nach einem App-Update kann er wieder lesbar sein.
  * @param {OmrEvent[]} events @param {(events: OmrEvent[]) => void} probe Rechnung, die bei beschädigtem Inhalt wirft
- * @returns {{events: OmrEvent[], skipped: OmrEvent[]}} lässt sich die Ursache nicht einzeln finden, bleibt alles wie es ist
+ * @returns {{events: OmrEvent[], skipped: OmrEvent[]}} lässt sich die Ursache eines Abbruchs nicht einzeln finden, bleiben diese Einträge
  */
 export function readableEvents(events, probe) {
+  const damaged = events.filter(hasDamagedAmount);
+  if (damaged.length) {
+    const rest = readableEvents(events.filter((e) => !hasDamagedAmount(e)), probe);
+    return { events: rest.events, skipped: [...damaged, ...rest.skipped] };
+  }
   const works = (/** @type {OmrEvent[]} */ list) => { try { probe(list); return true; } catch { return false; } };
   if (works(events)) return { events, skipped: [] };
   /** @type {OmrEvent[]} */

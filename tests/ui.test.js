@@ -2286,11 +2286,11 @@ test('Klicktest: ein beschädigter Eintrag legt die App nicht lahm', chromeSkip,
   await page.evaluate(`(async () => {
     const db = await new Promise((r) => { const q = indexedDB.open('omr-main'); q.onsuccess = () => r(q.result); });
     const at = '2026-10-01T06:00:00.000Z';
-    await new Promise((r) => { const t = db.transaction('events', 'readwrite'); t.oncomplete = r; t.objectStore('events').put({ id: 'kaputt', type: 'masterdata.changed', schemaVersion: 1, deviceId: 'pc', occurredAt: at, recordedAt: at, payload: { entity: 'feed', entityId: 'x' } }); });
+    await new Promise((r) => { const t = db.transaction('events', 'readwrite'); t.oncomplete = r; t.objectStore('events').put({ id: 'kaputt2', type: 'batch.stored', schemaVersion: 1, deviceId: 'pc', occurredAt: at, recordedAt: at, payload: { feedId: 'x', storageId: 'y' } }); t.objectStore('events').put({ id: 'kaputt', type: 'masterdata.changed', schemaVersion: 1, deviceId: 'pc', occurredAt: at, recordedAt: at, payload: { entity: 'feed', entityId: 'x' } }); });
     db.close();
   })()`);
   await page.reload();
-  await page.waitFor("document.querySelector('.message')?.innerText.includes('1 Eintrag ist beschädigt') && document.querySelector('[data-action=open-setup][data-id=g-kuehe]')", 'Startseite mit Hinweis');
+  await page.waitFor("document.querySelector('.message')?.innerText.includes('2 Einträge sind beschädigt') && document.querySelector('[data-action=open-setup][data-id=g-kuehe]')", 'Startseite mit Hinweis');
   await page.click('[data-tab=stock]');
   await page.waitFor("document.body.innerText.includes('Halle Test')", 'Lager');
 }));

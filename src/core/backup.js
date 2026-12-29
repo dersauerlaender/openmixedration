@@ -1,7 +1,7 @@
 // Sicherungsdatei: alle Ereignisse und Stammdaten in einem versionierten Format.
 // Einlesen führt Ereignisse zusammen und überschreibt nie etwas, das schon da ist.
 
-import { validateEvent } from './events.js';
+import { hasDamagedAmount, validateEvent } from './events.js';
 import { projectMasterData } from './masterdata.js';
 import { computeStock } from './stock.js';
 
@@ -91,7 +91,7 @@ export function assertUsable(events, added, asOf) {
     const master = projectMasterData(events);
     const stock = computeStock(events, { feeds: master.feed, storages: master.storage, asOf });
     const numbers = [...Object.values(stock.batches).filter((b) => ids.has(b.id)).flatMap((b) => [b.remainingFmKg, b.remainingDmKg]), ...stock.costLog.filter((c) => ids.has(c.sourceId)).map((c) => c.fmKg)];
-    ok = numbers.every(Number.isFinite);
+    ok = numbers.every(Number.isFinite) && !added.some(hasDamagedAmount);
   } catch { /* nicht auswertbar */ }
   if (!ok) throw new Error('Die Sicherung ist beschädigt: Einträge darin lassen sich nicht auswerten. Es wurde nichts übernommen.');
 }

@@ -154,5 +154,7 @@ test('Sicherung: Einträge mit beschädigtem Inhalt werden vor dem Speichern abg
   // Unbekannte Ereignisart aus einer neueren Version stört nicht
   check([{ ...good, id: 'n', type: 'future.thing', payload: { x: 1 } }]);
   for (const bad of [ev('x', EVENT_TYPES.masterDataChanged, {  entity: 'feed', entityId: 'gras' }), ev('x', EVENT_TYPES.batchStored, { feedId: 'gras', storageId: 's' }), ev('x', EVENT_TYPES.batchStored, { feedId: 'gras', storageId: 's', fmKg: 'viel' }),
-    ev('x', EVENT_TYPES.feedingCompleted, { steps: 5 })]) assert.throws(() => check([good, bad]), /beschädigt.*nichts übernommen/);
+    ev('x', EVENT_TYPES.feedingCompleted, { steps: 5 }), ev('x', EVENT_TYPES.batchStored, { feedId: 'gras', storageId: 's', fmKg: -500 }),
+    // Ohne Prüfung der Menge stünde die gültige Charge danach still auf 0
+    ev('x', EVENT_TYPES.discardRecorded, { batchId: 'b', feedId: 'gras' }), ev('x', EVENT_TYPES.inventoryCounted, { batchId: 'b', fmKg: null })]) assert.throws(() => check([good, bad]), /beschädigt.*nichts übernommen/);
 });
