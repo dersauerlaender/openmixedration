@@ -1393,8 +1393,8 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 
 ## Open Source
 
-Lizenz und Datenquellen: siehe `CLAUDE.md`. Beiträge anderer später über eine Beitragsvereinbarung, damit
-zusätzliche Lizenzmodelle möglich bleiben.
+Lizenz und Datenquellen: siehe `CLAUDE.md`. Für Beiträge anderer gilt die Beitragsvereinbarung in `CONTRIBUTING.md`
+(Zustimmung durch Einreichen, dazu ein Häkchen im Pull Request), damit zusätzliche Lizenzmodelle möglich bleiben.
 
 ## Aufbau der Einstellungen
 

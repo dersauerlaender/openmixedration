@@ -48,6 +48,10 @@ Das fachliche Konzept steht in [`docs/konzept.md`](docs/konzept.md), die technis
 [`CLAUDE.md`](CLAUDE.md), Glossar, Testdaten und Release-Schritte in
 [`docs/agent-referenz.md`](docs/agent-referenz.md).
 
+## Mitmachen
+
+Übersetzungen und andere Beiträge sind willkommen, siehe [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Lizenz
 
 Copyright (C) 2026 Christian Osebold (dersauerlaender)

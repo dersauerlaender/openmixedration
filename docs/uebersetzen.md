@@ -1,5 +1,7 @@
 # OpenMixedRation übersetzen
 
+**Mit dem Einreichen einer Übersetzung stimmst du der [Beitragsvereinbarung](../CONTRIBUTING.md#beitragsvereinbarung) zu.**
+
 Je Sprache gibt es eine Datei in `src/app/lang/`, zum Beispiel `en.json` für Englisch. Links steht der deutsche Text, rechts die Übersetzung:
 
 ```json
