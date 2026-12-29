@@ -97,14 +97,16 @@ export function rationOfFeeding(rations, payload, feeds) {
 }
 
 /**
- * Rationen, aus denen eine Gruppe an einem Tag gefüttert wird: die gültige, im Übergang auch die vorherige, bei „zwischen zwei
+ * Rationen, aus denen eine Gruppe an einem Tag gefüttert wird: die gültige, im Übergang auch die vorherige (und deren vorherige, wenn sie beim Start
+ * selbst noch im Übergang war), bei „zwischen zwei
  * Rationen“ mit Weide auch die Ration bei voller Weide.
  * @param {Record<string, any>} rations @param {string} groupId @param {string} date @returns {any[]}
  */
 export function rationsInUse(rations, groupId, date) {
   const ration = activeRation(rations, groupId, date);
   if (!ration) return [];
-  const t = transitionState(rations, ration, date);
-  const own = t ? [ration, t.from] : [ration];
+  /** @param {any} r @param {string} on @returns {any[]} */
+  const mixedFrom = (r, on) => { const t = transitionState(rations, r, on); return t ? [r, ...mixedFrom(t.from, shiftDate(r.validFrom, -1))] : [r]; };
+  const own = mixedFrom(ration, date);
   return own.flatMap((r) => (r.pastureEffect?.mode === 'between' && r.pastureEffect.full && pastureOf(r, r.groupId) > 0 ? [r, { ...r, items: r.pastureEffect.full.items }] : [r]));
 }

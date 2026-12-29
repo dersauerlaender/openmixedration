@@ -176,6 +176,16 @@ test('Im Übergang werden Futtermittel beider Rationen gefüttert, auch für die
   assert.deepEqual(dmReminders({ events: [], master, today: '2026-12-05' }), []);
 });
 
+test('Übergang im Übergang: Auch die Ration davor wird noch gefüttert und zählt für die TS-Erinnerung', () => {
+  const b = B();
+  const c = ration('c', '2026-12-03', [feed('g3', 'gras2', dm(9)), feed('k3', 'af', dm(3))], { transitionDays: 3 });
+  const rations = all(A(), b, c);
+  // Pressschnitzel stehen nur in A, sind am 03.12. aber noch in der Mischung
+  assert.ok(byFeed(rationOnDay(rations, c, '2026-12-03', feeds)).ps > 0);
+  assert.deepEqual(rationsInUse(rations, 'g', '2026-12-03').map((r) => r.id), ['c', 'b', 'a']);
+  assert.deepEqual(rationsInUse(rations, 'g', '2026-12-06').map((r) => r.id), ['c']);
+});
+
 test('Referenzration: Summe der Mischung liegt in TM zwischen A und B', () => {
   const a = { ...lactatingRation(), id: 'a', validFrom: '2026-01-01' };
   const b = { ...structuredClone(a), id: 'b', validFrom: '2026-12-01', transitionDays: 4 };

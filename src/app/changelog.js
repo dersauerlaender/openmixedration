@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.192.6', date: '2026-12-29', items: [
+    'Rationsübergang: Beginnt eine neue Ration, während der vorige Übergang noch läuft, erinnert die App jetzt auch an die TS-Messung der Futtermittel, die nur noch aus der ältesten Ration kommen.',
+  ] },
   { version: '0.192.5', date: '2026-12-29', items: [
     'Beladen im Querformat: links steht die Zielmenge, rechts das Ziffernfeld. Vorher war die Zielmenge verdeckt.',
     'Große Schrift am Handy: Zielmenge beim Beladen, Reiter, Knöpfe und Tabellen passen jetzt auf den Bildschirm.',
