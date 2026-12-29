@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.189.0', date: '2026-12-29', items: [
+    'Auswertung am Handy viel kürzer: Futterkosten, IOFC, Mischgenauigkeit und die übrigen Karten stehen als Zeile mit ihrem Ergebnis da. Antippen zeigt die Einzelheiten. Am PC bleibt alles offen.',
+  ] },
   { version: '0.188.3', date: '2026-12-29', items: [
     'Futterkosten: Fehlt für einen Teil des Futters der Preis, steht jetzt „ab …“ davor, und beim IOFC der Hinweis, dass er zu hoch ist. Die Ration nennt das Futtermittel ohne Preis.',
   ] },

@@ -2,6 +2,7 @@
 // Nur Darstellung; gerechnet wird im Kern (feedingReport).
 
 import { esc } from './home.js';
+import { resultRow } from './form.js';
 import { iofcTable, iofcSeries } from '../core/index.js';
 import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEuroPerT, formatKg } from './format.js';
 
@@ -20,6 +21,15 @@ const MAX_BAR_DAYS = 62;
 
 const kgPerAnimal = (x) => (x === null ? '–' : `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(x)} kg`);
 const weekday = (iso) => new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+/**
+ * Karte als aufklappbare Zeile mit ihrem Ergebnis (Handy): Die Auswertung wäre sonst 7 bis 9 Bildschirme lang
+ * @param {string} html fertige Karte @param {string} key @param {string} [result] @param {boolean} [warn]
+ */
+function folded(html, key, result = '', warn = false) {
+  const m = /^\s*<section class="card([^"]*)">\s*<h2>(.*?)<\/h2>([\s\S]*)<\/section>\s*$/.exec(html);
+  return m ? resultRow(m[2], result, `<div class="folded${m[1]}">${m[3]}</div>`, `report:${key}`, warn) : html;
+}
 
 /**
  * @param {Report} r
@@ -49,7 +59,9 @@ export function renderReport(r, ui) {
   // Hauptwert: TM je Tier und Tag, je Gruppe
   const overview = `
     <section class="card report-overview">
-      ${groups.map((g) => `<div class="hero">
+      ${!ui.wide && groups.length > 1 ? `<h2>TM je Tier und Tag</h2>${groups.map((g) => `<div class="mini-row"><span class="row-main"><span class="row-name">${esc(g.name)}</span>
+          <span class="row-sub">${/** @type {any} */ (g).intakeDmPerAnimalDay != null ? `gefressen ${kgPerAnimal(/** @type {any} */ (g).intakeDmPerAnimalDay)} · ` : ''}${kgPerAnimal(g.fmPerAnimalDay)} FM</span></span>
+          <span class="num">${kgPerAnimal(g.dmPerAnimalDay)}</span></div>`).join('')}` : groups.map((g) => `<div class="hero">
           <span class="label">${esc(g.name)} · TM je Tier und Tag</span>
           <strong>${kgPerAnimal(g.dmPerAnimalDay)}</strong>
           ${/** @type {any} */ (g).intakeDmPerAnimalDay != null ? `<span>gefressen <strong>${kgPerAnimal(/** @type {any} */ (g).intakeDmPerAnimalDay)}</strong> TM, nach Futterresten</span>` : ''}
@@ -65,7 +77,7 @@ export function renderReport(r, ui) {
     </section>`;
 
   // Tagesdiagramm (eine Reihe, daher ohne Legende; der Titel benennt sie)
-  let chart = '';
+  let chart = '', chartResult = '';
   if (r.days.length <= MAX_BAR_DAYS) {
     // Eine Gruppe: TM je Tier und Tag (der wichtigste Wert); mehrere Gruppen: FM je Tag
     const perAnimal = groups.length === 1;
@@ -75,6 +87,7 @@ export function renderReport(r, ui) {
     const sel = r.days.find((d) => d.date === ui.selectedDay);
     const fed = r.days.filter((d) => d.fmKg > 0);
     const avg = fed.length ? fed.reduce((s, d) => s + val(d), 0) / fed.length : 0;
+    chartResult = `Ø ${fmt(avg)} an Tagen mit Fütterung`;
     const caption = sel
       ? `<strong>${esc(weekday(sel.date))}</strong>: ${perAnimal ? `${kgPerAnimal(sel.dmPerAnimalDay)} TM je Tier · ` : ''}${formatStock(sel.fmKg)} FM · ${formatStock(sel.dmKg)} TM`
       : `Ø ${fmt(avg)} an Tagen mit Fütterung · Balken antippen für den Tag`;
@@ -284,7 +297,21 @@ export function renderReport(r, ui) {
 
   // PC: links der Verlauf und der IOFC, rechts die Aufstellungen je Futtermittel
   if (ui.wide) return `${controls}${overview}<div class="cols report-cols"><div>${chart}${intakeMilk}${iofcCard}${accuracy}</div><div>${feedTable}${costCard}${extrasCard}${weather}${losses}</div></div>`;
-  return controls + overview + costCard + iofcCard + intakeMilk + chart + feedTable + extrasCard + accuracy + weather + losses;
+  const ioPerCow = ioRows.find((x) => x.key === 'iofc')?.perCow ?? null;
+  const ioResult = !ioHasMilk ? 'Milch fehlt' : ioG?.iofcEur === null ? 'Milchpreis fehlt' : `${ioPerCow === null ? '–' : formatEuro(ioPerCow)} je Kuh und Tag${ioG?.carried || ioG?.priceProvisional ? ', vorläufig' : ''}`;
+  const costResult = !c || noPrices ? 'Preise fehlen' : `${costFrom}${formatEuro(c.totalEur)}${c.perAnimalDayEur === null ? '' : ` · ${costFrom}${formatEuro(c.perAnimalDayEur)} je Tier und Tag`}`;
+  const rows = [
+    folded(costCard, 'costs', costResult, !!costFrom || noPrices),
+    folded(iofcCard, 'iofc', ioResult, !!io?.unpriced),
+    folded(intakeMilk, 'intakeMilk'),
+    folded(chart, 'days', chartResult),
+    folded(feedTable, 'feeds', `${feeds.length} Futtermittel, ${formatStock(r.totals.fmKg)}`),
+    folded(extrasCard, 'extras', x ? `mit Mischration ${kgPerAnimal(x.totalDmPerAnimalDay)} TM je Tier` : ''),
+    folded(accuracy, 'accuracy', a.meanAbsDeviationDm === null || a.meanAbsDeviationDm === undefined ? '' : `Ø Abweichung TM ${formatPercent(a.meanAbsDeviationDm)}`),
+    folded(weather, 'weather'),
+    folded(losses, 'losses', `Verwurf ${formatStock(l.discardFmKg)}, Inventur ${l.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(l.inventoryDiffFmKg)}`),
+  ].join('');
+  return `${controls}${overview}<section class="card report-rows">${rows}</section>`;
 }
 
 /**

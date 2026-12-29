@@ -249,3 +249,15 @@ test('Anzeige: Fehlt ein Teil der Preise, stehen Kosten als „ab …“ da, son
   assert.match(renderRationFigures(f), /kein Preis für Gras/);
   assert.doesNotMatch(renderRationFigures({ ...f, eur: 4, unpriced: [] }), /kein Preis/);
 });
+
+test('Auswertung am Handy: Karten als Zeilen mit Ergebnis, am PC offen', () => {
+  const events = [stored('b1', 1, 'gras', 5000, { pricePerT: 40 }), feeding(3, { gras: 1000 }), feeding(3, { gras: 100 }, { groupId: 'jung', groupName: 'Jungvieh' })];
+  const ui = { preset: '30d', groups: [{ id: 'lakt', name: 'Laktierende' }, { id: 'jung', name: 'Jungvieh' }] };
+  const phone = renderReport(feedingReport(events, period), ui);
+  assert.match(phone, /<summary><span class="row-name">Futterkosten<\/span><span class="row-sub">44,00/);
+  assert.match(phone, /<span class="row-name">Mischgenauigkeit/);
+  assert.doesNotMatch(phone, /<h2>Futterkosten/);
+  const pc = renderReport(feedingReport(events, period), { ...ui, wide: true });
+  assert.match(pc, /<h2>Futterkosten/);
+  assert.doesNotMatch(pc, /report-rows/);
+});

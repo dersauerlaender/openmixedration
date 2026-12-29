@@ -753,6 +753,7 @@ details.more-actions .actions-row { padding-bottom: 8px; }
 .result-row > summary .row-name { font-size: 16px; font-weight: 600; white-space: normal; }
 .result-row > summary .row-sub { grid-row: 2; font-size: 15px; font-weight: 400; color: var(--muted); white-space: normal; }
 .result-row > summary .row-sub.nutrition-warn { color: var(--warn); font-weight: 600; }
+.report-rows > .result-row:first-child { border-top: none; margin-top: 0; padding-top: 0; }
 .result-row > h3:first-of-type { display: none; }
 .plan-goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .plan-goals button { min-width: 0; margin: 0; }

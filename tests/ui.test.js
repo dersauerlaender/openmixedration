@@ -1211,6 +1211,7 @@ test('Klicktest: Wetter – abgeschlossene Tage werden geholt und gespeichert, o
     // Auswertung: Karte „Wetter“ mit dem Vergleich zur TS-Messung, von dort in die Analyse
     await page.click('[data-action=tab][data-tab=history]');
     await page.evaluate("[...document.querySelectorAll('.tabs button')].find((e) => e.innerText.includes('Auswertung')).click()");
+    await page.click('.report-rows summary', 'Wetter');
     await page.waitFor("/Regen[\\s\\S]*mm/.test(document.querySelector('.weather-report')?.innerText ?? '')", 'Karte Wetter');
     assert.match(await page.text('.weather-report'), /Gras 2\. Schnitt[\s\S]*28,5[\s\S]*−1,5/);
     await page.click('[data-action=open-weather-analysis]');
