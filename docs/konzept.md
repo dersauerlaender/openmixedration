@@ -1356,7 +1356,8 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 - Reihenfolge: zuerst alles, was man beim Füttern braucht (Startseite, Beladen, Entladen), danach Lager, Rationen, Auswertungen und Einstellungen.
   Bisher auf Englisch: alles rund um das Füttern, also Startseite mit ihren Hinweisen, Mischwagen von „Neue Beladung“ bis zum Speichern,
   „Futter vorlegen“, Verwurf und TS-Messung. Versionshinweise bleiben deutsch.
-- Polnisch und Rumänisch haben denselben Umfang, sind aber noch von niemandem gegengelesen. Die App kennzeichnet sie bei der Auswahl als ungeprüft.
+- Polnisch und Rumänisch haben denselben Umfang. Alle drei Sprachen hat noch niemand gegengelesen, der sie spricht und füttert. Die App kennzeichnet
+  sie bei der Auswahl als ungeprüft.
 - Zahlen stehen in jeder Sprache mit Komma und Tausenderpunkt, passend zum Ziffernblock. „2.500“ darf nie als 2,5 gelesen werden.
 - Namen und Anweisungen, die der Betrieb selbst eingibt, übersetzt die App nicht.
 - Übersetzt wird in einer Datei je Sprache, siehe `docs/uebersetzen.md`.

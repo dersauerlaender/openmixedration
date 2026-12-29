@@ -40,7 +40,7 @@ test('Bericht nennt Sprache, Version, Vorschläge, Bestätigtes und die Zustimmu
 
 test('Einladung nur bei ungeprüfter Sprache; Eingaben stehen nicht als HTML in der Liste', () => {
   assert.equal(renderTranslationTile('de', false), '');
-  assert.equal(renderTranslationTile('en', false), '');
+  assert.match(renderTranslationTile('en', false), /data-view="translation"/);
   assert.equal(renderTranslationTile('pl', true), '');
   assert.match(renderTranslationTile('pl', false), /data-view="translation"/);
   assert.doesNotMatch(renderTranslationList(texts, { ok: {}, fix: { Waage: '<img src=x>' } }, 'Waage'), /<img/);

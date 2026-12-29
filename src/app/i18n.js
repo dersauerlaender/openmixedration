@@ -9,6 +9,7 @@ export const LANGUAGES = /** @type {Record<string, string>} */ ({ de: 'Deutsch',
 
 /** Noch von niemandem gegengelesen, der die Sprache spricht und füttert: Hinweis bei der Auswahl, in der Sprache selbst und auf Deutsch */
 export const UNCHECKED = /** @type {Record<string, string>} */ ({
+  en: 'Unchecked translation. If in doubt, switch to German and ask.',
   pl: 'Tłumaczenie niesprawdzone. W razie wątpliwości przełącz na niemiecki i zapytaj.',
   ro: 'Traducere neverificată. Dacă ai îndoieli, treci pe germană și întreabă.',
 });
