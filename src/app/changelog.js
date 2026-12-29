@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.182.11', date: '2026-12-29', items: [
+    'Silo: Nach „Restmenge als Inventur übernehmen“ sprang die Anschnittkante von der gerade gemessenen Restlänge weg. Jetzt bleibt sie genau dort, wo du gemessen hast. Bereits gespeicherte Messungen stimmen damit auch wieder.',
+  ] },
   { version: '0.182.10', date: '2026-12-29', items: [
     'Abgleich und Sicherung: Ein beschädigter Eintrag ohne brauchbare Menge, zum Beispiel eine Inventur, konnte eine volle Charge ohne Hinweis auf 0 setzen. Solche Einträge werden jetzt beim Abgleich übergangen und gemeldet, beim Einlesen einer Sicherung abgelehnt.',
   ] },

@@ -389,19 +389,30 @@ export function siloFace({ geometry: g, stockDmKg, storedDmKg, measuredDensityKg
     clamped: remainingVolumeM3 > full + EPS ? 'full' : null, advanceCmPerDay };
 }
 
+/** Notiz einer aus der Restlänge übernommenen Inventur @param {number} remainingLengthM */
+export const siloInventoryNote = (remainingLengthM) => `aus Restlänge ${String(remainingLengthM).replace('.', ',')} m`;
+
+/** Mit der Messung zusammen gespeicherte Inventur aus ihrer Restlänge? Beide entstehen beim Übernehmen direkt nacheinander. */
+function isInventoryOf(/** @type {import('./events.js').OmrEvent} */ e, /** @type {{at:string, remainingLengthM:number}} */ m) {
+  return e.type === 'inventory.counted' && e.payload.note === siloInventoryNote(m.remainingLengthM)
+    && Math.abs(Date.parse(e.occurredAt) - Date.parse(m.at)) < 60_000;
+}
+
 /**
  * Seit der letzten Messung entnommene TM (Fütterung und Verwurf). null, wenn die Messung nicht mehr als Ausgangspunkt taugt:
- * ohne Messung, wenn danach in dieses Silo eingelagert, umgelagert oder eine Inventur gemacht wurde, oder wenn die TM einer
- * Entnahme fehlt. Dann gilt der Bestand.
- * @param {{events:import('./events.js').OmrEvent[], stock:any, storageId:string, measurements:{at:string}[]}} input @returns {number|null}
+ * ohne Messung, wenn danach in dieses Silo eingelagert, umgelagert oder eine Inventur gemacht wurde (außer der aus dieser
+ * Messung übernommenen), oder wenn die TM einer Entnahme fehlt. Dann gilt der Bestand.
+ * @param {{events:import('./events.js').OmrEvent[], stock:any, storageId:string, measurements:{at:string, remainingLengthM:number}[]}} input @returns {number|null}
  */
 export function siloUsedSinceMeasurement({ events, stock, storageId, measurements }) {
-  const at = measurements.at(-1)?.at;
-  if (!at) return null;
+  const last = measurements.at(-1);
+  if (!last) return null;
+  const at = last.at;
   const here = (/** @type {string} */ batchId) => stock.batches[batchId]?.storageId === storageId;
   if (Object.values(stock.batches).some((/** @type {any} */ b) => b.storageId === storageId && b.storedAt > at)) return null;
-  if ((stock.inventoryLog ?? []).some((/** @type {any} */ x) => x.at > at && here(x.batchId))) return null;
   const voided = new Set(events.filter((e) => e.type === 'entry.voided').map((e) => e.payload.eventId));
+  const fromMeasurement = new Set(events.filter((e) => !voided.has(e.id) && isInventoryOf(e, last)).map((e) => `${e.occurredAt}|${e.payload.batchId}`));
+  if ((stock.inventoryLog ?? []).some((/** @type {any} */ x) => x.at > at && here(x.batchId) && !fromMeasurement.has(`${x.at}|${x.batchId}`))) return null;
   if (events.some((e) => e.type === 'batch.moved' && e.occurredAt > at && !voided.has(e.id) && (e.payload.toStorageId === storageId || here(e.payload.batchId)))) return null;
   const since = (stock.withdrawals?.[storageId] ?? []).filter((/** @type {any} */ w) => w.at > at);
   if (since.some((/** @type {any} */ w) => w.fmKg > EPS && !(w.dmKg > 0))) return null;

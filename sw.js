@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.182.10';
+const VERSION = 'omr-shell-0.182.11';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'a70ce2659dc903b6',
+  'src/app/version.js': '02ba3052d33708a7',
   'src/app/shell.js': '4e56f7502c8632d3',
   'src/core/stock.js': '9e3bafbad44ca833',
   'src/app/stock-view.js': 'f521220a807ad25e',
@@ -77,7 +77,7 @@ const HASHES = {
   'src/app/dialog.js': '19397878f75acf7a',
   'src/app/runtime.js': 'b42ce4dd450673c1',
   'src/app/masterdata-actions.js': 'ff9e90ae41f4897c',
-  'src/app/stock-actions.js': 'cc62fcb91905218c',
+  'src/app/stock-actions.js': 'b12ed2ef5b42b187',
   'src/app/dm-actions.js': '3aa757afcc721c43',
   'src/app/manual-actions.js': 'd7d28b731bcf5f8a',
   'src/app/category-actions.js': '7476eb2aa359f46b',
@@ -91,7 +91,7 @@ const HASHES = {
   'src/app/journal-actions.js': '7645e29977366f99',
   'src/core/trough.js': '417e871f4c98ab37',
   'src/app/trough-view.js': 'eae497cf2d207b99',
-  'src/core/silo.js': '136f0fdb6357a705',
+  'src/core/silo.js': '755610ab09992730',
   'src/app/silo-view.js': '3b31b84d3f9e6787',
   'src/core/weather.js': 'ba8de704fcf8c787',
   'src/app/weather-actions.js': 'd1ec5ae909faac36',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'baab4e9801afe084',
   'src/app/analysis-actions.js': '16ac91126e155fdf',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '902743de2060563b',
+  'src/app/changelog.js': '1bce6e6422324fcd',
   'src/app/changelog-view.js': 'f61dac878f189068',
   'src/app/range-view.js': 'a9b51aca5a9888df',
   'src/core/thresholds.js': 'b825473806c7036c',

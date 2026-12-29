@@ -368,6 +368,16 @@ test('siloStatus: Maße, Messungen des Silostocks, Dichte und Kante; null ohne S
   const fromStock = (/** @type {any} */ x) => { const f = siloStatus({ ...opt, stock: used, ...x })?.face; assert.equal(f?.basis, 'stock'); return f?.remainingLengthM ?? 0; };
   close(fromStock({ stock: { ...used, inventoryLog: [{ at: '2026-11-13T08:00:00.000Z', batchId: 'b1' }] } }), 60000 / 225 / 25);
   assert.equal(siloStatus({ ...opt, stock: { ...used, inventoryLog: [{ at: '2026-11-01T08:00:00.000Z', batchId: 'b1' }] } })?.face.basis, 'measured');
+  // Aus der letzten Messung übernommene Inventur (Augenblicke danach gespeichert): die gemessene Kante gilt weiter
+  const taken = (/** @type {string} */ at, /** @type {string} */ note) => ({ events: [...events, ev('iv', 'inventory.counted', at, { batchId: 'b1', fmKg: 1, note })],
+    stock: { ...stock, inventoryLog: [{ at, batchId: 'b1' }] } });
+  const own = siloStatus({ ...opt, ...taken('2026-11-10T08:00:00.060Z', 'aus Restlänge 32 m') })?.face;
+  assert.equal(own?.basis, 'measured');
+  close(own?.remainingLengthM ?? 0, 32);
+  // Andere Restlänge, viel später oder ohne Bezug zur Messung: der Bestand gilt
+  fromStock(taken('2026-11-10T08:00:00.060Z', 'aus Restlänge 30 m'));
+  fromStock(taken('2026-11-13T08:00:00.000Z', 'aus Restlänge 32 m'));
+  fromStock(taken('2026-11-10T08:00:00.060Z', ''));
   fromStock({ stock: { ...used, batches: { ...used.batches, b2: { storageId: 's1', feedId: 'gras', storedAt: '2026-11-13T08:00:00.000Z', storedFmKg: 1000, remainingFmKg: 1000, empty: false } } } });
   const moved = ev('mv', 'batch.moved', '2026-11-13T08:00:00.000Z', { batchId: 'b1', toStorageId: 's2', fmKg: 1000 });
   fromStock({ events: [...events, moved] });

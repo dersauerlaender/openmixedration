@@ -1,7 +1,7 @@
 // Lager speichern: Chargen einlagern, Entnahme je Lager, Inventur, Umlagern, Preis, Verwurf, Lagerorte.
 // Bestände rechnet der Kern aus den Ereignissen; hier werden nur Formulare gelesen und Ereignisse gespeichert.
 
-import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, siloGeometryProblems, siloCheckFor, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
+import { thresholdsOf, activeEntities, levelPoints, validateLevel, EVENT_TYPES, makeEvent, needsWithdrawalChoice, suggestBatchPrice, batchPrices, batchProblems, validateDiscard, validateStorage, siloGeometryProblems, siloCheckFor, siloInventoryNote, currentSiloGeometry, siloStatus, feedRanges, cleanSiloGeometry, newSiloDraft, switchSiloSection, siloDraftOf, sectionsForKind, isSiloKind, siloVolume, siloStock, withdrawalMode, siloMeasurements, siloDensity, validateSiloMeasurement } from '../core/index.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
 import { formatKg, parseInput } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -257,7 +257,7 @@ export async function saveSiloInventory() {
   const c = siloCheckOf(v);
   if (!c || c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = ['Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.']; });
   if (!(await recordSiloMeasurement(v))) return;
-  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), ...(c.estimatedDmKg !== null ? { dmKg: Math.round(c.estimatedDmKg) } : {}), note: `aus Restlänge ${String(v.draft.remainingLengthM).replace('.', ',')} m` }, occurredOn(v.draft.date));
+  await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), ...(c.estimatedDmKg !== null ? { dmKg: Math.round(c.estimatedDmKg) } : {}), note: siloInventoryNote(v.draft.remainingLengthM) }, occurredOn(v.draft.date));
   state.message = `Inventur gespeichert: ${Math.round(c.estimatedFmKg / 100) / 10} t laut Restlänge.`.replace('.', ',');
   goBack();
 }
