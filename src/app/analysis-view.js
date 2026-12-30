@@ -1,5 +1,6 @@
 // Freie Analyse: Auswahl, Diagramm (eigenes SVG), Tabelle, Beladestatistik
 
+import { dateLocale, tr, trMessage } from './i18n.js';
 import { renderWeatherCredit } from './weather-view.js';
 import { esc } from './home.js';
 import { presets } from './report-view.js';
@@ -42,9 +43,14 @@ function niceTicks(lo, hi) {
 }
 
 const shortDate = (/** @type {string} */ d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+/** Bezeichnung einer Reihe; je Futtermittel steht dessen Name hinter dem Doppelpunkt @param {string} label */
+function seriesLabel(label) {
+  const i = label.indexOf(': ');
+  return i < 0 ? trMessage(label) : `${trMessage(label.slice(0, i))}: ${label.slice(i + 2)}`;
+}
 const pointLabel = (/** @type {any} */ p, /** @type {string} */ g) => (g === 'feeding'
-  ? new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(p.at))
-  : new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' }).format(new Date(`${p.date}T12:00:00Z`)));
+  ? new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(new Date(p.at))
+  : new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' }).format(new Date(`${p.date}T12:00:00Z`)));
 
 /**
  * Diagramm: je Einheit ein Feld übereinander mit gemeinsamer Zeitachse, oder auf Wunsch (dual) beide Einheiten in
@@ -53,7 +59,7 @@ const pointLabel = (/** @type {any} */ p, /** @type {string} */ g) => (g === 'fe
  */
 function renderChart(r, kind, selected, dual, wide = false) {
   const n = r.x.length;
-  if (!n) return '<p class="muted">Keine Fütterungen im Zeitraum.</p>';
+  if (!n) return `<p class="muted">${tr('Keine Fütterungen im Zeitraum.')}</p>`;
   const units = [...new Set(r.series.map((s) => s.unit))];
   const twoAxes = dual && units.length === 2;
   const W = wide ? 860 : 340, L = 46, R = twoAxes ? 46 : 8, PH = wide ? (units.length === 1 || twoAxes ? 340 : 220) : twoAxes ? 180 : 130, GAP = 26, XB = 22;
@@ -71,7 +77,7 @@ function renderChart(r, kind, selected, dual, wide = false) {
     us.forEach((unit, side) => {
       const ss = inPanel.filter((x) => x.s.unit === unit);
       const vals = ss.flatMap((x) => x.s.values).filter((v) => v !== null && Number.isFinite(v));
-      if (!vals.length) { parts.push(`<text x="${side ? W - R : L}" y="${top + PH / 2 + side * 14}" class="an-empty" text-anchor="${side ? 'end' : 'start'}">keine Werte</text>`); return; }
+      if (!vals.length) { parts.push(`<text x="${side ? W - R : L}" y="${top + PH / 2 + side * 14}" class="an-empty" text-anchor="${side ? 'end' : 'start'}">${tr('keine Werte')}</text>`); return; }
       let lo = Math.min(...vals), hi = Math.max(...vals);
       if (kind === 'bar') { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
       const ticks = niceTicks(lo, hi);
@@ -112,8 +118,8 @@ function renderChart(r, kind, selected, dual, wide = false) {
   for (const i of xi) parts.push(`<text x="${cx(i).toFixed(1)}" y="${H - 6}" class="an-tick" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle'}">${esc(shortDate(r.x[i].date))}</text>`);
   if (selected !== undefined && selected < n) parts.push(`<line x1="${cx(selected).toFixed(1)}" x2="${cx(selected).toFixed(1)}" y1="4" y2="${H - XB}" class="an-cross"/>`);
   // Tippflächen je Zeitpunkt (größer als die Marken)
-  const hits = r.x.map((_, i) => `<rect x="${(L + band * i).toFixed(1)}" y="0" width="${band.toFixed(1)}" height="${H - XB}" class="an-hit" data-action="analysis-pick" data-index="${i}">${wide ? `<title>${esc([pointLabel(r.x[i], r.granularity), ...r.series.map((s) => `${s.label}: ${formatValue(s.values[i], s.unit)}`)].join('\n'))}</title>` : ''}</rect>`).join('');
-  return `<svg class="an-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagramm der gewählten Werte">${parts.join('')}${hits}</svg>`;
+  const hits = r.x.map((_, i) => `<rect x="${(L + band * i).toFixed(1)}" y="0" width="${band.toFixed(1)}" height="${H - XB}" class="an-hit" data-action="analysis-pick" data-index="${i}">${wide ? `<title>${esc([pointLabel(r.x[i], r.granularity), ...r.series.map((s) => `${seriesLabel(s.label)}: ${formatValue(s.values[i], s.unit)}`)].join('\n'))}</title>` : ''}</rect>`).join('');
+  return `<svg class="an-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${tr('Diagramm der gewählten Werte')}">${parts.join('')}${hits}</svg>`;
 }
 
 /**
@@ -123,57 +129,57 @@ function renderChart(r, kind, selected, dual, wide = false) {
  */
 export function renderAnalysis(a, info) {
   const chip = (/** @type {string} */ action, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="${action}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
-  const options = (/** @type {readonly any[]} */ list, /** @type {any} */ s) => list.map((m) => `<option value="${m.key}" ${m.key === s.metric ? 'selected' : ''}>${esc(m.label)}</option>`).join('');
-  const metricSelect = (/** @type {any} */ s, /** @type {number} */ i) => `<select data-analysis-series="${i}" data-field="metric" aria-label="Wert ${i + 1}">
+  const options = (/** @type {readonly any[]} */ list, /** @type {any} */ s) => list.map((m) => `<option value="${m.key}" ${m.key === s.metric ? 'selected' : ''}>${esc(trMessage(m.label))}</option>`).join('');
+  const metricSelect = (/** @type {any} */ s, /** @type {number} */ i) => `<select data-analysis-series="${i}" data-field="metric" aria-label="${tr('Wert {value}', { value: i + 1 })}">
       ${options(info.metrics.filter((m) => !m.weather && !m.milk), s)}<optgroup label="Milch und Marge">${options(info.metrics.filter((m) => m.milk), s)}</optgroup>${info.metrics.some((m) => m.weather) ? `<optgroup label="Wetter">${options(info.metrics.filter((m) => m.weather), s)}</optgroup>` : ''}</select>`;
   const feedSelect = (/** @type {any} */ s, /** @type {number} */ i) => (info.metrics.find((m) => m.key === s.metric)?.needsFeed
-    ? `<select data-analysis-series="${i}" data-field="feedId" aria-label="Futtermittel"><option value="">Futtermittel wählen …</option>
+    ? `<select data-analysis-series="${i}" data-field="feedId" aria-label="${tr('Futtermittel')}"><option value="">${tr('Futtermittel wählen …')}</option>
         ${info.feeds.map((f) => `<option value="${esc(f.id)}" ${f.id === s.feedId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>` : '');
   const rows = a.series.map((/** @type {any} */ s, /** @type {number} */ i) => `<div class="an-series">
       <span class="an-swatch" style="background:${SLOTS[i]}" aria-hidden="true"></span>
       <div class="an-pick">${metricSelect(s, i)}${feedSelect(s, i)}</div>
-      ${a.series.length > 1 ? `<button class="icon" data-action="analysis-remove" data-index="${i}" aria-label="Wert entfernen">✕</button>` : ''}</div>`).join('');
+      ${a.series.length > 1 ? `<button class="icon" data-action="analysis-remove" data-index="${i}" aria-label="${tr('Wert entfernen')}">✕</button>` : ''}</div>`).join('');
   const r = info.result;
   const sel = r && a.selected !== undefined && a.selected < r.x.length ? a.selected : undefined;
   const twoUnits = !!r && new Set(r.series.map((s) => s.unit)).size === 2;
   const dual = twoUnits && !!a.dualAxis;
-  const side = (/** @type {any} */ s) => (dual ? (s.axis === 'right' ? ' · rechte Achse' : ' · linke Achse') : '');
-  const legend = r ? `<div class="an-legend small">${r.series.map((s, i) => `<span><span class="an-swatch" style="background:${SLOTS[i]}"></span>${esc(s.label)}<span class="muted">${side(s)}</span>${sel !== undefined ? ` <strong>${esc(formatValue(s.values[sel], s.unit))}</strong>` : ''}</span>`).join('')}</div>` : '';
-  const table = r && r.x.length ? `<details class="small"><summary>Tabelle</summary><div class="table-scroll"><table class="summary compact">
-      <thead><tr><th>${r.granularity === 'feeding' ? 'Fütterung' : 'Tag'}</th>${r.series.map((s) => `<th class="num">${esc(s.label)}</th>`).join('')}</tr></thead>
+  const side = (/** @type {any} */ s) => (dual ? (s.axis === 'right' ? ` · ${tr('rechte Achse')}` : ` · ${tr('linke Achse')}`) : '');
+  const legend = r ? `<div class="an-legend small">${r.series.map((s, i) => `<span><span class="an-swatch" style="background:${SLOTS[i]}"></span>${esc(seriesLabel(s.label))}<span class="muted">${side(s)}</span>${sel !== undefined ? ` <strong>${esc(formatValue(s.values[sel], s.unit))}</strong>` : ''}</span>`).join('')}</div>` : '';
+  const table = r && r.x.length ? `<details class="small"><summary>${tr('Tabelle')}</summary><div class="table-scroll"><table class="summary compact">
+      <thead><tr><th>${r.granularity === 'feeding' ? tr('Fütterung') : tr('Tag')}</th>${r.series.map((s) => `<th class="num">${esc(seriesLabel(s.label))}</th>`).join('')}</tr></thead>
       <tbody>${r.x.map((p, i) => `<tr><td>${esc(pointLabel(p, r.granularity))}</td>${r.series.map((s) => `<td class="num">${esc(formatValue(s.values[i], s.unit))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : '';
   const current = info.views.find((v) => v.id === a.viewId);
   const viewsCard = `<section class="card">
-      <div class="mini-head"><h2>Ansichten</h2>${current ? `<button class="link small" data-action="analysis-view-remove">Entfernen</button>` : ''}</div>
-      ${info.views.length ? `<div class="chip-row">${info.views.map((v) => chip('analysis-view', v.id, esc(v.name), v.id === a.viewId)).join('')}</div>` : '<p class="muted small">Noch keine gespeichert. Stell Zeitraum, Gruppe und Werte ein und speichere sie als Ansicht.</p>'}
-      <div class="row">${current ? `<button class="secondary" data-action="analysis-view-save">„${esc(current.name)}“ aktualisieren</button>` : ''}
-        <button class="secondary" data-action="analysis-view-save-new">Als neue Ansicht speichern</button></div>
+      <div class="mini-head"><h2>${tr('Ansichten')}</h2>${current ? `<button class="link small" data-action="analysis-view-remove">${tr('Entfernen')}</button>` : ''}</div>
+      ${info.views.length ? `<div class="chip-row">${info.views.map((v) => chip('analysis-view', v.id, esc(v.name), v.id === a.viewId)).join('')}</div>` : `<p class="muted small">${tr('Noch keine gespeichert. Stell Zeitraum, Gruppe und Werte ein und speichere sie als Ansicht.')}</p>`}
+      <div class="row">${current ? `<button class="secondary" data-action="analysis-view-save">${tr('„{name}“ aktualisieren', { name: esc(current.name) })}</button>` : ''}
+        <button class="secondary" data-action="analysis-view-save-new">${tr('Als neue Ansicht speichern')}</button></div>
     </section>`;
   const settings = `<section class="card filters">
       <div class="chip-row">${presets().map((p) => chip('analysis-preset', p.key, p.label, a.preset === p.key)).join('')}</div>
       <div class="two">
-        <label class="input"><span class="label">von</span><input type="date" data-analysis="from" value="${esc(a.from)}"></label>
-        <label class="input"><span class="label">bis</span><input type="date" data-analysis="to" value="${esc(a.to)}"></label>
+        <label class="input"><span class="label">${tr('von')}</span><input type="date" data-analysis="from" value="${esc(a.from)}"></label>
+        <label class="input"><span class="label">${tr('bis')}</span><input type="date" data-analysis="to" value="${esc(a.to)}"></label>
       </div>
-      <label class="input"><span class="label">Gruppe (Hauptgruppe der Fütterung)</span><select data-analysis="groupId"><option value="">alle Gruppen</option>
+      <label class="input"><span class="label">${tr('Gruppe (Hauptgruppe der Fütterung)')}</span><select data-analysis="groupId"><option value="">${tr('alle Gruppen')}</option>
         ${info.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === a.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
-      <div class="segmented">${chip('analysis-gran', 'day', 'je Tag', a.granularity === 'day')}${chip('analysis-gran', 'feeding', 'je Fütterung', a.granularity === 'feeding')}</div>
+      <div class="segmented">${chip('analysis-gran', 'day', tr('je Tag'), a.granularity === 'day')}${chip('analysis-gran', 'feeding', tr('je Fütterung'), a.granularity === 'feeding')}</div>
     </section>
     <section class="card">
-      <h2>Werte</h2>
+      <h2>${tr('Werte')}</h2>
       ${rows}
-      ${a.series.length < 3 ? '<button class="link" data-action="analysis-add">+ Wert</button>' : ''}
-      ${info.problems.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
+      ${a.series.length < 3 ? `<button class="link" data-action="analysis-add">${tr('+ Wert')}</button>` : ''}
+      ${info.problems.length ? `<div class="message">${info.problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
     </section>`;
   const chart = r ? `<section class="card">
-      <div class="mini-head"><h2>Verlauf</h2><div class="segmented small-seg">${chip('analysis-chart', 'line', 'Linie', a.chart === 'line')}${chip('analysis-chart', 'bar', 'Balken', a.chart === 'bar')}</div></div>
+      <div class="mini-head"><h2>${tr('Verlauf')}</h2><div class="segmented small-seg">${chip('analysis-chart', 'line', tr('Linie'), a.chart === 'line')}${chip('analysis-chart', 'bar', tr('Balken'), a.chart === 'bar')}</div></div>
       ${legend}
-      ${twoUnits ? `<label class="check small"><input type="checkbox" data-analysis="dualAxis" ${dual ? 'checked' : ''}> In einem Feld mit zwei Achsen (links und rechts)</label>` : ''}
+      ${twoUnits ? `<label class="check small"><input type="checkbox" data-analysis="dualAxis" ${dual ? 'checked' : ''}> ${tr('In einem Feld mit zwei Achsen (links und rechts)')}</label>` : ''}
       ${renderChart(r, a.chart, sel, dual, info.wide)}
-      <p class="muted small">${sel !== undefined ? `Gewählt: ${esc(pointLabel(r.x[sel], r.granularity))}. ` : (info.wide ? 'Mit der Maus über das Diagramm fahren oder klicken für die Werte eines Zeitpunkts. ' : 'Tippe ins Diagramm für die Werte eines Zeitpunkts. ')}${twoUnits && !dual ? 'Je Einheit ein eigenes Feld, gemeinsame Zeitachse.' : ''}</p>
+      <p class="muted small">${sel !== undefined ? `${tr('Gewählt: {value}.', { value: esc(pointLabel(r.x[sel], r.granularity)) })} ` : (info.wide ? `${tr('Mit der Maus über das Diagramm fahren oder klicken für die Werte eines Zeitpunkts.')} ` : `${tr('Tippe ins Diagramm für die Werte eines Zeitpunkts.')} `)}${twoUnits && !dual ? tr('Je Einheit ein eigenes Feld, gemeinsame Zeitachse.') : ''}</p>
       ${renderWeatherCredit(info.weatherSources ?? [])}
       ${table}
-      <button class="secondary big" data-action="analysis-csv">CSV exportieren</button>
+      <button class="secondary big" data-action="analysis-csv">${tr('CSV exportieren')}</button>
     </section>` : '';
   const loading = renderLoadingStats(info.stats);
   const scoops = info.scoops ? renderScoopStats(info.scoops) : '';
@@ -190,27 +196,27 @@ const mmss = (sec) => (sec === null ? '–' : `${Math.floor(sec / 60)}:${String(
 function renderScoopStats(s) {
   if (!s.scoops) return '';
   const kg = (/** @type {number|null} */ x) => (x === null ? '–' : nf(0).format(x));
-  const rows = s.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${f.scoops} Schaufeln · Ø ${nf(1).format(f.scoopsPerLoading)} je Beladung${f.topUps ? ` · ${f.topUps}× nachgelegt` : ''}</span></td>
+  const rows = s.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${tr('{count} Schaufeln', { count: f.scoops })} · ${tr('Ø {value} je Beladung', { value: nf(1).format(f.scoopsPerLoading) })}${f.topUps ? ` · ${tr('{count}× nachgelegt', { count: f.topUps })}` : ''}</span></td>
       <td class="num">${kg(f.meanFullKg ?? f.meanKg)}<br><span class="muted small">Ø ${kg(f.meanKg)}</span></td>
       <td class="num">${kg(f.maxKg)}</td>
       <td class="num">${mmss(f.meanSeconds)}<br><span class="muted small">${f.kgPerMinute === null ? '' : `${kg(f.kgPerMinute)} kg/min`}</span></td></tr>`).join('');
   return `<section class="card">
-    <h2>Schaufeln</h2>
-    <p class="muted small">${s.scoops} Schaufeln in ${s.feedings} Fütterungen.</p>
-    <table class="summary compact"><thead><tr><th>Futtermittel</th><th class="num">volle kg</th><th class="num">max kg</th><th class="num">Zeit</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted small help-text">„volle kg“: mittleres Gewicht ohne Nachlegen (letzte Schaufel eines Schritts unter der Hälfte der größten), darunter der Mittelwert aller Schaufeln. „Zeit“: im Mittel je Schaufel, gemessen ab der vorigen Eingabe oder Bestätigung; Abstände über 20 Minuten gelten als Pause. Feinwaage zählt nicht.</p>
+    <h2>${tr('Schaufeln')}</h2>
+    <p class="muted small">${tr('{count} Schaufeln in {feedings} Fütterungen.', { count: s.scoops, feedings: s.feedings })}</p>
+    <table class="summary compact"><thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('volle kg')}</th><th class="num">${tr('max kg')}</th><th class="num">${tr('Zeit')}</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted small help-text">${tr('„volle kg“: mittleres Gewicht ohne Nachlegen (letzte Schaufel eines Schritts unter der Hälfte der größten), darunter der Mittelwert aller Schaufeln. „Zeit“: im Mittel je Schaufel, gemessen ab der vorigen Eingabe oder Bestätigung; Abstände über 20 Minuten gelten als Pause. Feinwaage zählt nicht.')}</p>
   </section>`;
 }
 
 /** @param {ReturnType<typeof import('../core/analysis.js').loadingStats>} s */
 function renderLoadingStats(s) {
   if (!s.feedings) return '';
-  const rows = s.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${f.count}× geladen</span></td>
+  const rows = s.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${tr('{count}× geladen', { count: f.count })}</span></td>
       <td class="num">${formatPercent(f.meanDeviation, true)}</td><td class="num">${formatPercent(f.meanAbsDeviation)}</td><td class="num">${formatPercent(f.withinShare)}</td></tr>`).join('');
   return `<section class="card">
-    <h2>Beladestatistik</h2>
-    <p class="muted small">${s.feedings} Fütterungen mit Mischwagen im Zeitraum${s.meanLoadMinutes !== null ? ` · Beladedauer im Mittel ${nf(0).format(s.meanLoadMinutes)} min` : ''}.</p>
-    <table class="summary compact"><thead><tr><th>Futtermittel</th><th class="num">Ø Abw.</th><th class="num">Ø Betrag</th><th class="num">bis 3 %</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted small">Ø Abw. mit Vorzeichen zeigt, ob eher zu viel oder zu wenig geladen wird; Ø Betrag, wie genau. „bis 3 %“: Anteil der Beladungen höchstens 3 % daneben.</p>
+    <h2>${tr('Beladestatistik')}</h2>
+    <p class="muted small">${tr('{count} Fütterungen mit Mischwagen im Zeitraum', { count: s.feedings })}${s.meanLoadMinutes !== null ? ` · ${tr('Beladedauer im Mittel {value} min', { value: nf(0).format(s.meanLoadMinutes) })}` : ''}.</p>
+    <table class="summary compact"><thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('Ø Abw.')}</th><th class="num">${tr('Ø Betrag')}</th><th class="num">${tr('bis 3 %')}</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="muted small">${tr('Ø Abw. mit Vorzeichen zeigt, ob eher zu viel oder zu wenig geladen wird; Ø Betrag, wie genau. „bis 3 %“: Anteil der Beladungen höchstens 3 % daneben.')}</p>
   </section>`;
 }

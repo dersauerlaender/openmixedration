@@ -1,5 +1,6 @@
 // Freie Analyse: Zustand, Rechnung über den Kern, CSV-Download
 
+import { tr } from './i18n.js';
 import { weatherDays, weatherSummary, ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, scoopStats, activeEntities, periodPreset, effectiveFeedings, thresholdsOf, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
@@ -68,22 +69,22 @@ export async function saveAnalysisView(asNew) {
   const config = analysisViewConfig(a);
   const views = /** @type {any} */ (state.master).analysisView ?? {};
   const before = !asNew && a.viewId ? views[a.viewId] : undefined;
-  const name = before ? before.name : await textDialog('Ansicht speichern', { label: 'Name', placeholder: 'z. B. Genauigkeit Laktierende' });
+  const name = before ? before.name : await textDialog(tr('Ansicht speichern'), { label: tr('Name'), placeholder: tr('z. B. Genauigkeit Laktierende') });
   if (name === null) return;
   const after = { ...(before ?? { id: uuidv7() }), name: name.trim(), config };
   const problems = validateAnalysisView(after);
   if (problems.length) return update(() => { state.message = problems.join(' '); });
   await saveMasterData('analysisView', before, after);
   await reloadEvents();
-  update(() => { a.viewId = after.id; state.message = before ? `Ansicht „${after.name}“ aktualisiert.` : `Ansicht „${after.name}“ gespeichert.`; });
+  update(() => { a.viewId = after.id; state.message = before ? tr('Ansicht „{name}“ aktualisiert.', { name: after.name }) : tr('Ansicht „{name}“ gespeichert.', { name: after.name }); });
 }
 
 /** Geöffnete Ansicht entfernen (archiviert, im Protokoll stornierbar) */
 export async function removeAnalysisView() {
   const a = state.analysis;
   const before = /** @type {any} */ (state.master).analysisView?.[a.viewId ?? ''];
-  if (!before || !(await confirmDialog(`Ansicht „${before.name}“ entfernen?`, { ok: 'Entfernen', cancel: 'Abbrechen', danger: true }))) return;
+  if (!before || !(await confirmDialog(tr('Ansicht „{name}“ entfernen?', { name: before.name }), { ok: tr('Entfernen'), cancel: tr('Abbrechen'), danger: true }))) return;
   await saveMasterData('analysisView', before, { ...before, archived: true });
   await reloadEvents();
-  update(() => { a.viewId = undefined; state.message = `Ansicht „${before.name}“ entfernt.`; });
+  update(() => { a.viewId = undefined; state.message = tr('Ansicht „{name}“ entfernt.', { name: before.name }); });
 }

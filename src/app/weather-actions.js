@@ -3,6 +3,7 @@
 // eigenen Ecowitt-Station deren Schlüssel und MAC-Adresse. Die Schlüssel bleiben auf diesem Gerät (localStorage), sie
 // gehören nicht in Sicherung, Abgleich oder Fehlermeldungen. Abgeschlossene Tage werden als Ereignis gespeichert (nur Messgrößen, ohne Standort).
 
+import { tr } from './i18n.js';
 import { dailyWeather, makeEvent, missingWeatherDays, weatherBlocks, weatherDayAt, weatherDays, EVENT_TYPES, weatherCheck, weatherWindow, weatherHints, weatherExposure, validateWeatherSettings, normalizeMac, DEFAULT_WEATHER_THRESHOLDS } from '../core/index.js';
 import { fetchWeatherDays, fetchWeatherRange } from './weather-fetch.js';
 import { uuidv7 } from './ids.js';
@@ -134,13 +135,13 @@ export function saveWeatherSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   localStorage.removeItem(DATA_KEY);
   nextCollect = 0;
-  state.message = s.enabled ? 'Wetter eingeschaltet.' : 'Wetter ausgeschaltet.';
+  state.message = s.enabled ? tr('Wetter eingeschaltet.') : tr('Wetter ausgeschaltet.');
   goBack();
 }
 
 /** Standort des Geräts übernehmen (fragt den Browser um Erlaubnis) */
 export function locateForWeather() {
-  if (!navigator.geolocation) return update(() => { state.message = 'Dieses Gerät kann den Standort nicht bestimmen.'; });
+  if (!navigator.geolocation) return update(() => { state.message = tr('Dieses Gerät kann den Standort nicht bestimmen.'); });
   navigator.geolocation.getCurrentPosition(
     (pos) => update(() => {
       const d = /** @type {any} */ (state.view)?.draft;
@@ -148,7 +149,7 @@ export function locateForWeather() {
       d.latitude = Math.round(pos.coords.latitude * 1000) / 1000;
       d.longitude = Math.round(pos.coords.longitude * 1000) / 1000;
     }),
-    () => update(() => { state.message = 'Standort nicht verfügbar. Bitte Breite und Länge eintragen.'; }),
+    () => update(() => { state.message = tr('Standort nicht verfügbar. Bitte Breite und Länge eintragen.'); }),
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 3600000 },
   );
 }

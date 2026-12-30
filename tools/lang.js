@@ -8,7 +8,9 @@ const read = (/** @type {string} */ f) => readFileSync(new URL(f, root), 'utf8')
 
 /** Dateien, deren feste Meldungen und Prüfhinweise erst bei der Anzeige übersetzt werden (`trMessage`) */
 const MESSAGE_FILES = ['src/core/loading.js', 'src/core/unloading.js', 'src/core/trough.js', 'src/core/wagon.js', 'src/core/bales.js', 'src/core/stock.js', 'src/core/dm.js', 'src/core/mixdm.js', 'src/app/loading-actions.js', 'src/app/feeding-start.js', 'src/app/wagon-actions.js', 'src/app/bale-actions.js', 'src/core/manual.js', 'src/app/manual-actions.js', 'src/app/feeding-actions.js',
-  'src/core/silo.js', 'src/core/consumption.js', 'src/core/supplements.js', 'src/core/masterdata.js', 'src/core/appointment.js'];
+  'src/core/silo.js', 'src/core/consumption.js', 'src/core/supplements.js', 'src/core/masterdata.js', 'src/core/appointment.js', 'src/core/analysis.js', 'src/core/milk.js', 'src/core/milkcontents.js', 'src/core/robotimport.js', 'src/core/weather.js'];
+/** Dateien mit festen Listen, deren Bezeichnungen (`label: '…'`) bei der Anzeige übersetzt werden (`trMessage`) */
+const LABEL_FILES = ['src/core/analysis.js'];
 
 const unquote = (/** @type {string} */ s) => s.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
 
@@ -20,6 +22,7 @@ export function usedTexts() {
   for (const f of MESSAGE_FILES) collect(f, /(?:new Error\(|problems\.push\(|\.problems = \[|return \[|\[\.\.\.problems, |state\.message = )'((?:[^'\\]|\\.)*)'/g);
   // Zwei Fassungen einer Meldung: problems.push(x ? 'eine' : 'andere')
   for (const f of MESSAGE_FILES) for (const m of read(f).matchAll(/problems\.push\([^'\n]+\? '((?:[^'\\]|\\.)*)' : '((?:[^'\\]|\\.)*)'\)/g)) { found.add(unquote(m[1])); found.add(unquote(m[2])); }
+  for (const f of LABEL_FILES) collect(f, /\blabel: '((?:[^'\\]|\\.)*)'/g);
   // Mit Abschnitt: add('amount', 'Meldung'), auch zwei Fassungen
   for (const f of MESSAGE_FILES) collect(f, /\badd\('\w+', '((?:[^'\\]|\\.)*)'\)/g);
   // Mit Werten: problems.push(`Schritt ${i + 1}: …`) wird zu „Schritt {1}: …“ (Gegenstück: `trMessage`)

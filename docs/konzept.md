@@ -1364,7 +1364,8 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 - Reihenfolge: zuerst alles, was man beim Füttern braucht (Startseite, Beladen, Entladen), danach Lager, Rationen, Auswertungen und Einstellungen.
   Bisher auf Englisch: alles rund um das Füttern, also Startseite mit ihren Hinweisen, Mischwagen von „Neue Beladung“ bis zum Speichern,
   „Futter vorlegen“, Verwurf und TS-Messung, dazu die Liste der Fütterungen, ihre Einzelheiten, Korrigieren, Nachtragen und Stornieren sowie das Protokoll,
-  dazu das Lager mit Chargen, Silos, Reichweite, Vorratszielen und Verbrauch eintragen.
+  dazu das Lager mit Chargen, Silos, Reichweite, Vorratszielen und Verbrauch eintragen, die Auswertungen mit
+  Diagrammen, Milch und Wetter.
   Versionshinweise bleiben deutsch.
 - Polnisch und Rumänisch haben denselben Umfang. Alle drei Sprachen hat noch niemand gegengelesen, der sie spricht und füttert. Die App kennzeichnet
   sie bei der Auswahl als ungeprüft.

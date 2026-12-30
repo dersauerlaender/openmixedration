@@ -1,5 +1,6 @@
 // Milch speichern: Eintrag für einen Zeitraum, Roboter-Tabelle einlesen, Storno. Verteilung und Prüfung rechnet der Kern.
 
+import { tr } from './i18n.js';
 import { EVENT_TYPES, makeEvent, parseMilkContents, parseRobotTable, planMilkContents, planRobotFeed, planRobotImport, robotCowChange, ROBOT_TEMPLATE, suggestRobotFeeds, validateMilk, validateMilkContents, validateMilkPrice } from '../core/index.js';
 import { voidReasonDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -35,7 +36,7 @@ export async function saveMilk() {
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   if (milk) await recordEvent(EVENT_TYPES.milkRecorded, milk, occurredOn(milk.to));
   if (contents) await recordEvent(EVENT_TYPES.milkAnalysed, contents, occurredOn(contents.to));
-  state.message = !milk ? 'Fett und Eiweiß eingetragen.' : contents ? 'Milch, Fett und Eiweiß eingetragen.' : 'Milch eingetragen.';
+  state.message = !milk ? tr('Fett und Eiweiß eingetragen.') : contents ? tr('Milch, Fett und Eiweiß eingetragen.') : tr('Milch eingetragen.');
   goBack();
 }
 
@@ -46,7 +47,7 @@ export async function saveMilkPrice() {
   const problems = validateMilkPrice(price, { today: todayLocal() });
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.milkPriceSet, price);
-  update(() => { v.problems = []; v.draft.priceCt = undefined; if (![v.draft.amount, v.draft.fatPercent, v.draft.proteinPercent].some(Number.isFinite)) trackDraft(v); state.message = 'Milchpreis eingetragen.'; });
+  update(() => { v.problems = []; v.draft.priceCt = undefined; if (![v.draft.amount, v.draft.fatPercent, v.draft.proteinPercent].some(Number.isFinite)) trackDraft(v); state.message = tr('Milchpreis eingetragen.'); });
 }
 
 /** Datei lesen (UTF-8, sonst Windows-Zeichensatz wie bei Excel) und die Vorschau öffnen @param {File} file */
@@ -58,7 +59,7 @@ export async function loadRobotFile(file) {
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
     openRobotText(file.name, text);
   } catch (err) {
-    update(() => { state.message = `Datei konnte nicht gelesen werden: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Datei konnte nicht gelesen werden: {error}', { error: err instanceof Error ? err.message : String(err) }); });
   }
 }
 
@@ -113,12 +114,12 @@ export async function saveRobotImport() {
     // Ein Handeintrag über mehrere Tage steht bei jedem Tag, storniert wird er einmal
     for (const eventId of new Set([...plan.replace, ...feed.replace, ...contents.replace].flatMap((x) => x.eventIds))) await add(EVENT_TYPES.entryVoided, { eventId, reason: 'Roboter-Tabelle eingelesen' }, now());
     await reloadEvents();
-    const count = (/** @type {{create:any[], replace:any[]}} */ p) => { const n = new Set([...p.create, ...p.replace].map((x) => x.date)).size; return n ? `${n} ${n === 1 ? 'Tag' : 'Tage'}` : ''; };
-    state.message = `Aus der Roboter-Tabelle eingelesen: ${[count(plan) && `Milch für ${count(plan)}`, count(feed) && `Kraftfutter für ${count(feed)}`, count(contents) && `Fett und Eiweiß für ${count(contents)}`].filter(Boolean).join(', ')}.`;
+    const count = (/** @type {{create:any[], replace:any[]}} */ p) => { const n = new Set([...p.create, ...p.replace].map((x) => x.date)).size; return n === 0 ? '' : n === 1 ? tr('1 Tag') : tr('{count} Tage', { count: n }); };
+    state.message = tr('Aus der Roboter-Tabelle eingelesen: {list}.', { list: [count(plan) && tr('Milch für {days}', { days: count(plan) }), count(feed) && tr('Kraftfutter für {days}', { days: count(feed) }), count(contents) && tr('Fett und Eiweiß für {days}', { days: count(contents) })].filter(Boolean).join(', ') });
     goBack();
   } catch (err) {
     await reloadEvents();
-    update(() => { state.message = `Einlesen abgebrochen, bitte wiederholen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Einlesen abgebrochen, bitte wiederholen: {error}', { error: err instanceof Error ? err.message : String(err) }); });
   } finally {
     importing = false;
   }
@@ -126,8 +127,8 @@ export async function saveRobotImport() {
 
 /** @param {string} id */
 export async function voidMilk(id) {
-  const reason = await voidReasonDialog('Milch-Eintrag stornieren?');
+  const reason = await voidReasonDialog(tr('Milch-Eintrag stornieren?'));
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId: id, reason: reason.trim() || undefined });
-  update(() => { state.message = 'Eintrag storniert.'; });
+  update(() => { state.message = tr('Eintrag storniert.'); });
 }

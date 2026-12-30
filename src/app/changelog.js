@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.198.0', date: '2026-12-30', items: [
+    'Englisch, Polnisch und Rumänisch: Auswertung, Diagramme, Milch und Wetter sind jetzt übersetzt.',
+  ] },
   { version: '0.197.0', date: '2026-12-30', items: [
     'Englisch, Polnisch und Rumänisch: Das Lager ist jetzt übersetzt, mit Chargen, Silos und Restlänge, Reichweite, Vorratszielen, Kalenderterminen und Verbrauch eintragen.',
   ] },
