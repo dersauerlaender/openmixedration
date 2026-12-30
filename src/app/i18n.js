@@ -35,6 +35,13 @@ export function languagePref() {
   }
 }
 
+/** Etwas auf Deutsch erzeugen, egal welche Sprache eingestellt ist (Rationsblatt als PDF) @template T @param {() => T} make @returns {T} */
+export function inGerman(make) {
+  const was = texts, lang = current;
+  setTexts({});
+  try { return make(); } finally { setTexts(was, lang); }
+}
+
 /** @param {Record<string, string>} list deutscher Text → Übersetzung @param {string} [lang] */
 export function setTexts(list, lang = 'de') { texts = list; current = lang; }
 

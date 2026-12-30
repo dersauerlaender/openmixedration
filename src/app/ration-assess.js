@@ -1,5 +1,6 @@
 // Bewertung einer Ration im Formular: Futter je Tier und Tag, Nährstoffe und Milch, eigene Grenzen, Vergleich. Gerechnet wird im Kern.
 
+import { tr } from './i18n.js';
 import { checkAmounts, combineRanges, compareRations, healthIndex, feedRanges, intakeRisk, rangeChanges, cowOf, feedAmounts, isBaleRation, measuredSupplements, milkPriceFor, equalShareCategories, nutritionParts, pastureOf, planningPrices, rationHints, rationLimits, rationNutrition, rationOverview, rationResult,
   rationSupplements, recentIntakePerAnimal, recentMilkContents, recentMilkPerCow, silageRisk, stockCaps, withIntake, withMeasuredSupplements } from '../core/index.js';
 import { baleStats } from './bale-actions.js';
@@ -129,8 +130,8 @@ function rationCompareHtml(draft, r, cow, milkFactor) {
   const now = resultOf(r, cow), before = resultOf(other, cow);
   if (!now) return { html: '', changed: false };
   const diff = before && compareRations(now, before);
-  const options = list.map((x) => ({ id: x.id, name: x.id === v?.id ? `Gespeichert: ${x.name}` : `${x.name}${x.id === active?.id ? ' (gilt heute)' : ` (ab ${formatDate(x.validFrom)})`}` }));
-  return { html: renderRationCompare({ now, before, diff }, { options, selected, lactating, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor, ranges: diff && !diff.same ? rangesOf(r, other) : [] }), changed: !!diff && !diff.same, result: diff ? compareResult(diff, milkFactor) : 'nicht möglich, Mengen fehlen' };
+  const options = list.map((x) => ({ id: x.id, name: x.id === v?.id ? tr('Gespeichert: {name}', { name: x.name }) : `${x.name}${x.id === active?.id ? ` (${tr('gilt heute')})` : ` ${tr('(ab {date})', { date: formatDate(x.validFrom) })}`}` }));
+  return { html: renderRationCompare({ now, before, diff }, { options, selected, lactating, milkCt: price.ctPerKg, provisional: price.provisional, milkFactor, ranges: diff && !diff.same ? rangesOf(r, other) : [] }), changed: !!diff && !diff.same, result: diff ? compareResult(diff, milkFactor) : tr('nicht möglich, Mengen fehlen') };
 }
 
 /** Angaben zur Bewertung neben den Nährstoffen, für Anzeige und PDF @param {NonNullable<ReturnType<typeof rationParts>>} r @param {Pick<ReturnType<typeof herdData>, 'cow'|'recentMilk'>} herd */
@@ -138,7 +139,7 @@ export function nutritionInfo({ group, feeds, draft, plan, used, overview, parts
   const lactating = !!group.lactating;
   return {
     limits: rationLimits(parts, cow.guide.trace),
-    equalShares: equalShareCategories(overview).map((id) => state.master.feedCategory[id]?.name ?? 'Kategorie'),
+    equalShares: equalShareCategories(overview).map((id) => state.master.feedCategory[id]?.name ?? tr('Kategorie')),
     planDmKg: plan.dmKg + plan.supplementDmKg + pastureOf(draft, draft.groupId),
     measured: used.map((m) => ({ ...m, name: feeds[m.feedId]?.name ?? '', canTake: rationSupplements(draft).filter((s) => s.groupId === group.id && s.feedId === m.feedId).length === 1 })),
     dryPhase: group.dryPhase, cow, lactating, groupId: group.id, groupName: group.name, bodyMassKnown: group.bodyMassKg !== undefined,
@@ -169,18 +170,18 @@ export function rationNutritionHtml(draft, rows = false) {
     const outside = checks.filter((c) => c.kind).length;
     const one = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(x);
     const worse = (risk?.cases ?? []).map((c) => c.milkKg * milkFactor);
-    return `${s ? s.alerts : renderRationNutrition(values, info)}${health ? resultRow('Gesundheitsindex', healthResult(health), renderHealth(health, values), 'rating-health', weakAreas(health).length > 0) : ''}${s ? s.guide : ''}${s ? s.milk : ''}
-      ${lactating && values?.milk ? resultRow('Vorschlag für die Mengen', 'günstiger, mehr Milch, gesünder', renderPlanEntry(), 'rating-plan') : ''}
-      ${lactating && values?.milk ? resultRow('Mischfutter empfehlen', 'Rezept passend zum Rest der Ration', renderMixEntry(), 'rating-mix') : ''}
-      ${lactating && values?.milk ? resultRow('Futter ersetzen oder prüfen', 'passende Menge und Höchstpreis', renderNewFeedEntry(), 'rating-new') : ''}
-      ${resultRow('Vergleich', compare.result ?? '', compare.html, 'rating-compare')}
-      ${risk ? resultRow('Wenn die Silage schlechter ist', `noch ${one(Math.min(...worse))} bis ${one(Math.max(...worse))}\u00a0kg Milch`, renderSilageRisk(risk, milkFactor), 'silage-risk') : ''}
-      ${intake?.cases.length ? resultRow('Wenn die Kühe mehr oder weniger fressen', `${one(Math.min(...intake.cases.map((c) => c.milkKg)) * milkFactor)} bis ${one(Math.max(...intake.cases.map((c) => c.milkKg)) * milkFactor)}\u00a0kg Milch`, renderIntakeRisk(intake, milkFactor), 'intake-risk') : ''}
+    return `${s ? s.alerts : renderRationNutrition(values, info)}${health ? resultRow(tr('Gesundheitsindex'), healthResult(health), renderHealth(health, values), 'rating-health', weakAreas(health).length > 0) : ''}${s ? s.guide : ''}${s ? s.milk : ''}
+      ${lactating && values?.milk ? resultRow(tr('Vorschlag für die Mengen'), tr('günstiger, mehr Milch, gesünder'), renderPlanEntry(), 'rating-plan') : ''}
+      ${lactating && values?.milk ? resultRow(tr('Mischfutter empfehlen'), tr('Rezept passend zum Rest der Ration'), renderMixEntry(), 'rating-mix') : ''}
+      ${lactating && values?.milk ? resultRow(tr('Futter ersetzen oder prüfen'), tr('passende Menge und Höchstpreis'), renderNewFeedEntry(), 'rating-new') : ''}
+      ${resultRow(tr('Vergleich'), compare.result ?? '', compare.html, 'rating-compare')}
+      ${risk ? resultRow(tr('Wenn die Silage schlechter ist'), tr('noch {value} bis {value2}\u00a0kg Milch', { value: one(Math.min(...worse)), value2: one(Math.max(...worse)) }), renderSilageRisk(risk, milkFactor), 'silage-risk') : ''}
+      ${intake?.cases.length ? resultRow(tr('Wenn die Kühe mehr oder weniger fressen'), tr('{value} bis {value2}\u00a0kg Milch', { value: one(Math.min(...intake.cases.map((c) => c.milkKg)) * milkFactor), value2: one(Math.max(...intake.cases.map((c) => c.milkKg)) * milkFactor) }), renderIntakeRisk(intake, milkFactor), 'intake-risk') : ''}
       ${s ? s.limits : ''}
-      ${resultRow('Grenzen und Vorratsziele', !group.feedLimits ? 'keine Grenzen festgelegt' : outside ? `${outside === 1 ? 'eine Menge' : `${outside} Mengen`} außerhalb deiner Grenzen` : 'Mengen in deinen Grenzen', `${amounts}<button class="secondary" data-action="stock-goals">Vorratsziele festlegen</button>`, 'rating-limits', outside > 0)}`;
+      ${resultRow(tr('Grenzen und Vorratsziele'), !group.feedLimits ? tr('keine Grenzen festgelegt') : outside ? (outside === 1 ? tr('eine Menge außerhalb deiner Grenzen') : tr('{count} Mengen außerhalb deiner Grenzen', { count: outside })) : tr('Mengen in deinen Grenzen'), `${amounts}<button class="secondary" data-action="stock-goals">${tr('Vorratsziele festlegen')}</button>`, 'rating-limits', outside > 0)}`;
   }
-  const nutrition = renderRationNutrition(values, info) + (health ? moreFields(renderHealth(health, values), { title: `Gesundheitsindex: ${healthResult(health)}`, key: 'rating-health' }) : '') + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: 'Wenn die Silage schlechter ist', key: 'silage-risk' }) : '')
-    + (intake?.cases.length ? moreFields(renderIntakeRisk(intake, milkFactor), { title: 'Wenn die Kühe mehr oder weniger fressen', key: 'intake-risk' }) : '');
+  const nutrition = renderRationNutrition(values, info) + (health ? moreFields(renderHealth(health, values), { title: tr('Gesundheitsindex: {value}', { value: healthResult(health) }), key: 'rating-health' }) : '') + (risk ? moreFields(renderSilageRisk(risk, milkFactor), { title: tr('Wenn die Silage schlechter ist'), key: 'silage-risk' }) : '')
+    + (intake?.cases.length ? moreFields(renderIntakeRisk(intake, milkFactor), { title: tr('Wenn die Kühe mehr oder weniger fressen'), key: 'intake-risk' }) : '');
   // Ohne Grenzen ist der Abschnitt nur ein Angebot und steht unten
   const plans = lactating && values?.milk ? renderPlanEntry() + renderMixEntry() + renderNewFeedEntry() : '';
   const rest = plans + (group.feedLimits ? amounts + nutrition : nutrition + amounts);

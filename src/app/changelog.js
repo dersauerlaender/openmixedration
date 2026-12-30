@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.200.0', date: '2026-12-30', items: [
+    'Englisch, Polnisch und Rumänisch: Rationen, Nährstoffe, Mischfutter und Vorschläge sind jetzt übersetzt. Deutsch bleiben die Versionshinweise, das Rationsblatt als PDF und die Namen von Futter und Gruppen.',
+  ] },
   { version: '0.199.1', date: '2026-12-30', items: [
     'Beladen: Die Abweichung in Prozent bezieht sich jetzt wie beim Entladen auf das angezeigte, auf die Waage gerundete Ziel, auch je Futtermittel in der Übersicht danach. Die Gesamtsumme, die gespeicherte Fütterung und die Auswertung rechnen weiter genau.',
   ] },

@@ -43,7 +43,7 @@ export async function saveClockChange() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'clock-change') return;
   const before = masterAtOpen(v, 'setting', 'clockChange');
-  await saveMasterData('setting', before, { ...(before ?? {}), id: 'clockChange', name: tr('Zeitumstellung'), ...normalizeClockChange(v.draft) });
+  await saveMasterData('setting', before, { ...(before ?? {}), id: 'clockChange', name: 'Zeitumstellung', ...normalizeClockChange(v.draft) });
   await reloadEvents();
   // Nur erledigt, wenn gerade erinnert wird: Wer lange vorher einstellt, soll den Hinweis trotzdem noch bekommen
   markSeen(clockChangeHint(todayLocal(), clockChangeOf(state.master))?.change.date);

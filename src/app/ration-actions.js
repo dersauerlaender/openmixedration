@@ -1,6 +1,7 @@
 // Rationen bearbeiten: neuer Entwurf, Kopie, Änderungen am Entwurf, Speichern und Archivieren.
 // Geprüft wird im Kern (validateRation); gespeichert als Stammdaten-Änderung.
 
+import { tr } from './i18n.js';
 import { applyPasture, canCompensateAt, farmSetupOf, canFeedAlone, coGroupDmPerAnimal, copyRation, feedingTargets, rationCoGroups, rationSupplements, rationProblems, rationFromTemplate, validateRationExtras, isBaleRation, rationAllowsBatch, transitionState, pastureFullProblems, suggestedPastureFactors, validatePastureEffect } from '../core/index.js';
 import { batchName } from './stock-view.js';
 import { confirmDialog } from './dialog.js';
@@ -83,7 +84,7 @@ export function newRationDraft(groupId, mode) {
 export async function chooseRationSource(sourceId) {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'ration' || !v.flow) return;
-  const ok = !isTouched(v) || await confirmDialog('Deine bisherigen Eingaben werden durch die Auswahl ersetzt.', { ok: 'Ersetzen' });
+  const ok = !isTouched(v) || await confirmDialog(tr('Deine bisherigen Eingaben werden durch die Auswahl ersetzt.'), { ok: tr('Ersetzen') });
   update(() => { if (ok) applySource(v, sourceId, isBaleRation(v.draft) ? 'bales' : undefined); });
 }
 
@@ -106,7 +107,7 @@ export const stationInItems = (draft) => farmSetupOf(state.master).stationGroupI
 export function nextRationStep(to) {
   const v = /** @type {any} */ (state.view);
   if (!isWizardView(v)) return;
-  const problems = problemsOf(normalizeRation(v.draft)).filter((p) => p.section === v.step || (v.step === 'items' && stationInItems(v.draft) && p.section === 'extras' && p.text.startsWith('Zufütterung'))).map((p) => p.text);
+  const problems = problemsOf(normalizeRation(v.draft)).filter((p) => p.section === v.step || (v.step === 'items' && stationInItems(v.draft) && p.section === 'extras' && p.text.startsWith(tr('Zufütterung')))).map((p) => p.text);
   if (problems.length) { update(() => { v.problems = problems; }); window.scrollTo(0, 0); return; }
   v.problems = [];
   if (v.fromReview) return goBack();
@@ -146,7 +147,7 @@ export const rationWizardTouched = (v) => !!v.flow && !v.flow.done && (isTouched
 /** Eingabehilfe mit Eingaben verlassen: erst nachfragen @param {any} v @returns {boolean} true = Ansicht bleibt vorerst */
 export function holdRationWizard(v) {
   if (!isWizardView(v) || v.fromReview || !rationWizardTouched(v)) return false;
-  confirmDialog('Neue Ration verwerfen? Deine Eingaben gehen verloren.', { ok: 'Verwerfen', cancel: 'Weiter bearbeiten', danger: true }).then((ok) => {
+  confirmDialog(tr('Neue Ration verwerfen? Deine Eingaben gehen verloren.'), { ok: tr('Verwerfen'), cancel: tr('Weiter bearbeiten'), danger: true }).then((ok) => {
     if (!ok || state.view !== v) return;
     v.flow.done = true;
     goBack();
@@ -160,7 +161,7 @@ export function copyRationDraft() {
   const source = state.master.ration[v.id];
   state.view = { kind: 'ration', draft: copyRation(source, { id: uuidv7(), name: `${source.name} (Kopie)`, validFrom: todayLocal() }), problems: [] };
   trackDraft(state.view);
-  state.message = 'Kopie angelegt, noch nicht gespeichert. Bitte Name und „Gültig ab“ prüfen.';
+  state.message = tr('Kopie angelegt, noch nicht gespeichert. Bitte Name und „Gültig ab“ prüfen.');
   window.scrollTo(0, 0);
 }
 
@@ -260,7 +261,7 @@ async function storePasture(pasture, message) {
     state.message = message;
     goBack();
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err }); });
   }
 }
 
@@ -269,16 +270,16 @@ export async function savePasture() {
   if (v?.kind !== 'pasture') return;
   const next = { ...state.master.ration[v.id], pasture: v.draft.pasture };
   // Nur Meldungen zur Weide: Der Rest der Ration ist hier nicht zu ändern
-  const problems = [...validateRationExtras(next, allFeeds(), state.master.storage), ...validatePastureEffect(next, allFeeds(), state.master.feedGroup)].filter((t) => t.startsWith('Weide'));
+  const problems = [...validateRationExtras(next, allFeeds(), state.master.storage), ...validatePastureEffect(next, allFeeds(), state.master.feedGroup)].filter((t) => t.startsWith(tr('Weide')));
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
-  await storePasture(v.draft.pasture, 'Weide gespeichert.');
+  await storePasture(v.draft.pasture, tr('Weide gespeichert.'));
 }
 
 export async function stopPasture() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'pasture') return;
-  if (!(await confirmDialog('Weide beenden? Ab jetzt gilt die volle Mischration. Gespeicherte Fütterungen bleiben, wie sie sind.', { ok: 'Weide beenden' }))) return;
-  await storePasture(undefined, 'Weide beendet, die volle Mischration gilt.');
+  if (!(await confirmDialog(tr('Weide beenden? Ab jetzt gilt die volle Mischration. Gespeicherte Fütterungen bleiben, wie sie sind.'), { ok: tr('Weide beenden') }))) return;
+  await storePasture(undefined, tr('Weide beendet, die volle Mischration gilt.'));
 }
 
 /** Wirkung der Weide wählen, mit Vorgaben @param {string} mode */
@@ -298,9 +299,9 @@ export function suggestPastureFactors() {
   try {
     const { factors } = suggestedPastureFactors(v.draft, allFeeds());
     editDraft((d) => { const x = /** @type {any} */ (d); x.pastureEffect = { ...x.pastureEffect, factors }; return d; });
-    if (!Object.values(factors).some((f) => f > 0)) update(() => { state.message = 'Keine Empfehlung möglich: Bitte zuerst bei den Futtermitteln die Kategorie wählen.'; });
+    if (!Object.values(factors).some((f) => f > 0)) update(() => { state.message = tr('Keine Empfehlung möglich: Bitte zuerst bei den Futtermitteln die Kategorie wählen.'); });
   } catch {
-    update(() => { state.message = 'Bitte zuerst alle Futtermittel und Mengen der Ration eintragen.'; });
+    update(() => { state.message = tr('Bitte zuerst alle Futtermittel und Mengen der Ration eintragen.'); });
   }
 }
 
@@ -324,7 +325,7 @@ export async function saveRation() {
   // Aus „Neue Beladung“ geöffnet: Die dort gewählten Stunden bleiben, außer die Ration bekommt einen neuen Abstand
   const { groupId, hours, hoursExact } = state.setup;
   const keepHours = openViews().some((x) => x.kind === 'setup') && before?.defaultIntervalHours === draft.defaultIntervalHours;
-  await commitMasterData('ration', before, draft, { kind: 'rations' }, `„${draft.name}“ gespeichert.`, wizardDepth());
+  await commitMasterData('ration', before, draft, { kind: 'rations' }, tr('„{name}“ gespeichert.', { name: draft.name }), wizardDepth());
   // Starteinstellungen an die (neue) gültige Ration der gewählten Gruppe anpassen
   if (state.setup.groupId === draft.groupId) update(() => {
     applyGroupDefaults(draft.groupId);
@@ -336,13 +337,13 @@ export async function saveRation() {
 export async function endTransition() {
   const ration = state.setup.groupId ? rationOfGroup(state.setup.groupId) : undefined;
   if (!ration) return;
-  if (!(await confirmDialog(`Übergang beenden? Ab jetzt gilt voll „${ration.name}“. Gespeicherte Fütterungen bleiben, wie sie sind.`, { ok: 'Übergang beenden' }))) return;
+  if (!(await confirmDialog(tr('Übergang beenden? Ab jetzt gilt voll „{name}“. Gespeicherte Fütterungen bleiben, wie sie sind.', { name: ration.name }), { ok: tr('Übergang beenden') }))) return;
   try {
     await saveMasterData('ration', ration, { ...ration, transitionDays: undefined });
     await reloadEvents();
-    update(() => { state.message = `„${ration.name}“ gilt jetzt voll.`; });
+    update(() => { state.message = tr('„{name}“ gilt jetzt voll.', { name: ration.name }); });
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err }); });
   }
 }
 
@@ -353,8 +354,8 @@ export async function archiveRation(archived) {
   const before = state.master.ration[v.id];
   // Läuft noch ein Übergang aus dieser Ration, gilt nach dem Archivieren die neue sofort voll
   const next = Object.values(state.master.ration).find((r) => !r.archived && transitionState(state.master.ration, r, todayLocal())?.from.id === before.id);
-  if (archived && !(await confirmDialog(`${next ? `Der Übergang auf „${next.name}“ läuft noch und endet damit sofort. ` : ''}„${before.name}“ archivieren? Sie erscheint nicht mehr zur Auswahl, alte Fütterungen bleiben erhalten. Unter Archiv lässt sie sich wiederherstellen.`, { ok: 'Archivieren', danger: true }))) return;
-  await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+  if (archived && !(await confirmDialog(`${next ? `${tr('Der Übergang auf „{name}“ läuft noch und endet damit sofort.', { name: next.name })} ` : ''}${tr('„{name}“ archivieren? Sie erscheint nicht mehr zur Auswahl, alte Fütterungen bleiben erhalten. Unter Archiv lässt sie sich wiederherstellen.', { name: before.name })}`, { ok: tr('Archivieren'), danger: true }))) return;
+  await commitMasterData('ration', before, { ...before, archived: archived || undefined }, { kind: 'rations' }, archived ? tr('„{name}“ archiviert.', { name: before.name }) : tr('„{name}“ wiederhergestellt.', { name: before.name }));
 }
 
 /**
@@ -372,5 +373,5 @@ export function exclusionCandidates(draft) {
   return Object.values(stock.batches)
     .filter((b) => ex.has(b.id) || (!b.empty && fits(b)))
     .sort((a, b) => (a.storedAt < b.storedAt ? -1 : 1))
-    .map((b) => ({ id: b.id, name: batchName(b, state.master), detail: `${state.master.storage[b.storageId]?.name ?? ''}${b.empty ? ' · leer' : ''}` }));
+    .map((b) => ({ id: b.id, name: batchName(b, state.master), detail: `${state.master.storage[b.storageId]?.name ?? ''}${b.empty ? ` · ${tr('leer')}` : ''}` }));
 }

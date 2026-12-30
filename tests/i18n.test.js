@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { LANGUAGES, UNCHECKED, isTextOf, setTexts, tr, trMessage } from '../src/app/i18n.js';
+import { LANGUAGES, UNCHECKED, inGerman, isTextOf, setTexts, tr, trMessage } from '../src/app/i18n.js';
 import { searchSettings } from '../src/app/settings-search.js';
 import { dynamicCalls, usedTexts } from '../tools/lang.js';
 
@@ -45,6 +45,13 @@ test('Suche in den Einstellungen findet Wörter der eingestellten Sprache und we
     setTexts(JSON.parse(read(`src/app/lang/${lang}.json`)));
     assert.equal(searchSettings(word).find((e) => e.id === 'load-below')?.title, title);
   }
+});
+
+test('inGerman: Rationsblatt entsteht deutsch, danach gilt wieder die eingestellte Sprache, auch nach einem Fehler', () => {
+  setTexts({ Weiter: 'Continue' }, 'en');
+  assert.equal(inGerman(() => tr('Weiter')), 'Weiter');
+  assert.throws(() => inGerman(() => { throw new Error('x'); }));
+  assert.equal(tr('Weiter'), 'Continue');
 });
 
 test('isTextOf: Erfolgsmeldung auch übersetzt erkannt', () => {

@@ -98,7 +98,7 @@ function app(info) {
       ${UNCHECKED[languagePref()] ? `<p class="message small">${UNCHECKED[languagePref()]}<br>${tr('Ungeprüfte Übersetzung: Beim Beladen im Zweifel auf Deutsch umstellen.')}</p>` : ''}
       ${languagePref() === 'de' ? '' : `<button class="secondary" data-action="open-view" data-view="translation">${tr('Übersetzung prüfen')}</button>`}
       <p class="muted small">${tr('* ungeprüft, noch nicht von einer sprachkundigen Person gegengelesen.')}</p>
-      <p class="muted small">${tr('Gilt nur auf diesem Gerät. Noch deutsch sind Rationen, Nährstoffe und die Versionshinweise. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.')}</p>
+      <p class="muted small">${tr('Gilt nur auf diesem Gerät. Deutsch bleiben die Versionshinweise, das Rationsblatt als PDF und die Namen von Futter und Gruppen. Zahlen stehen immer mit Komma, wie auf dem Ziffernblock.')}</p>
     </section>
     <section class="card">
       <h2>${tr('App')}</h2>

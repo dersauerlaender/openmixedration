@@ -1,5 +1,6 @@
 // Futter am Trog ersetzen und einzelne Futtermittel prüfen: eigene Futtermittel und die Futterwerttabelle. Übernommen wird in das offene Rationsformular. Preise bleiben auf diesem Gerät gemerkt.
 
+import { tr } from './i18n.js';
 import { applyTroughAmounts, bestCombination, feedFits, checkFeed, compareRations, nutrientsFromEntry, pastureOf, rankNewFeeds, rationResult, roughFeeds, searchFeedTable, syncSequence, tableCandidate, tradeFeeds, validateFeed } from '../core/index.js';
 import { uuidv7 } from './ids.js';
 import { foodLimits } from './food-limits-actions.js';
@@ -58,7 +59,7 @@ function base(v) {
   if (!r) return null;
   const { cow, milkFactor } = herdData(r.group);
   const pastureDmKg = pastureOf(draft, draft.groupId);
-  const pasture = pastureDmKg > 0 ? { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } : undefined;
+  const pasture = pastureDmKg > 0 ? { key: '@pasture', name: tr('Weide'), dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } : undefined;
   const positions = positionsOf(draft, r);
   const old = positions.find((p) => p.place === 'mix' && p.id === v.replaces);
   const percent = optional(v.draft.percent);
@@ -177,7 +178,7 @@ function detail(list, id) {
   // Vergleich wie in der Liste, mit denselben Futtern
   const ranked = single && rankNewFeeds({ ...b.input, replaces: list.replaces, dmKg: amount, candidates: all });
   const f = ranked?.status === 'ok' ? ranked.feeds.find((x) => x.id === id) : undefined;
-  return { ...view, next, dmKg: amount, title: single ? labelOf(list, single).title : 'Beste Kombination', own: !!single && !single.id.startsWith(NEW), single: !!single, replacedName: b.old.name, reference: ranked?.status === 'ok' ? ranked.reference?.name ?? null : null,
+  return { ...view, next, dmKg: amount, title: single ? labelOf(list, single).title : tr('Beste Kombination'), own: !!single && !single.id.startsWith(NEW), single: !!single, replacedName: b.old.name, reference: ranked?.status === 'ok' ? ranked.reference?.name ?? null : null,
     items: items.map(({ c, dmKg }) => ({ id: c.id, name: labelOf(list, c).title, dmKg, fmKg: dmKg / c.dmFraction })), maxEurPerKg: f?.maxEurPerKg ?? null, over: f?.over, overMaker: f?.overMaker, unhealthy: f?.unhealthy };
 }
 
@@ -288,10 +289,10 @@ export async function applyNew() {
     if (created.length) await reloadEvents();
     form.draft = draft;
     form.tab = 'feed';
-    const names = created.map((f) => `„${f.name}“`).join(' und ');
-    state.message = `${names ? `${names} ${created.length > 1 ? 'sind' : 'ist'} angelegt und in der Ration eingesetzt.` : 'Die neuen Mengen sind eingetragen.'} Die Ration ist noch nicht gespeichert: Prüfe Mengen und Beladereihenfolge und tippe auf „Speichern“.`;
+    const names = created.map((f) => `„${f.name}“`).join(tr(' und '));
+    state.message = `${names ? created.length > 1 ? tr('{name} sind angelegt und in der Ration eingesetzt.', { name: names }) : tr('{name} ist angelegt und in der Ration eingesetzt.', { name: names }) : tr('Die neuen Mengen sind eingetragen.')} Die Ration ist noch nicht gespeichert: Prüfe Mengen und Beladereihenfolge und tippe auf „Speichern“.`;
     goBackTimes(openViews().length - 1 - openViews().indexOf(form));
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
   } finally { saving = false; }
 }

@@ -2,6 +2,7 @@
 // Abgleich); zugeordnete Werte stehen als Stammdatum am Futtermittel (Feld `nutrients`) und gelten damit auf allen Geräten.
 // Eigene Werte (Laborbericht, Lieferschein) sind Ereignisse `feed.analysed`, für ein Futtermittel oder eine Charge.
 
+import { tr } from './i18n.js';
 import { analysesByFeed, batchLineage, cleanComponents, componentEntry, effectiveNutrients, EVENT_TYPES, inputFromAnalysis, matchComponent, MINERAL_ENTRIES, nutrientsFromEntry, openBatches, ownCategoryPath, parseLabelText, parseFeedTable, PASTURE_FEED, PASTURE_ID, pastureNutrientsOn, percentToFraction, scaleAdditives, searchFeedTable, suggestFeedTableEntries, validateFeedAnalysis, valuesFromInput } from '../core/index.js';
 import { confirmDialog, voidReasonDialog } from './dialog.js';
 import { rememberMore } from './form.js';
@@ -44,18 +45,18 @@ export async function loadFeedTable(file) {
     let bytes = new Uint8Array(buffer);
     if (head[0] === 0x50 && head[1] === 0x4b) {
       const json = await readFromZip(buffer, (n) => /\.json$/i.test(n) && !/(^|\/)(__MACOSX|\.)/.test(n));
-      if (!json) throw new Error('Im ZIP ist keine JSON-Datei. Bitte das ZIP „Downloadbare Dateien für Programmierer“ der DLG wählen.');
+      if (!json) throw new Error(tr('Im ZIP ist keine JSON-Datei. Bitte das ZIP „Downloadbare Dateien für Programmierer“ der DLG wählen.'));
       bytes = new Uint8Array(json);
     } else if (head[0] === 0x25 && head[1] === 0x50) {
-      throw new Error('Das ist das PDF. Die App braucht das ZIP „Downloadbare Dateien für Programmierer“ von derselben Seite.');
+      throw new Error(tr('Das ist das PDF. Die App braucht das ZIP „Downloadbare Dateien für Programmierer“ von derselben Seite.'));
     }
     const parsed = parseFeedTable(new TextDecoder().decode(bytes));
     const next = /** @type {StoredTable} */ ({ format: 1, readAt: now(), ...parsed });
     await store.set(TABLE_KEY, next);
     table = next;
-    update(() => { state.message = `Futterwerttabelle gespeichert: ${next.entries.length} Einträge.`; });
+    update(() => { state.message = tr('Futterwerttabelle gespeichert: {count} Einträge.', { count: next.entries.length }); });
   } catch (err) {
-    update(() => { state.message = `Tabelle nicht eingelesen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Tabelle nicht eingelesen: {value}', { value: err instanceof Error ? err.message : err }); });
   }
 }
 
@@ -82,7 +83,7 @@ function batchOptions(feedId, keep) {
   const known = new Set([keep, ...(analyses().get(feedId) ?? []).map((x) => x.analysis.batchId)]);
   return Object.values(currentStock().batches).filter((b) => b.feedId === feedId && (!b.empty || known.has(b.id)))
     .sort((a, b) => (a.storedAt < b.storedAt ? 1 : -1))
-    .map((b) => ({ id: b.id, label: `eingelagert ${formatDate(b.storedAt)}${state.master.storage[b.storageId] ? `, ${state.master.storage[b.storageId].name}` : ''}` }));
+    .map((b) => ({ id: b.id, label: `${tr('eingelagert {date}{name}', { date: formatDate(b.storedAt), name: state.master.storage[b.storageId] ? `, ${state.master.storage[b.storageId].name}` : '' })}` }));
 }
 
 /** Angaben für die Seite eines Futtermittels @param {{id:string, batchId?:string}} v */
@@ -121,7 +122,7 @@ export const readLabelText = () => update(() => {
   if (v?.kind !== 'nutrient-own') return;
   const { values, components, date, additives, maxPercent, maxFmKg } = parseLabelText(v.draft.text ?? '');
   const n = Object.keys(values).length + Object.keys(additives).length;
-  if (!n && !components.length) { state.message = 'Im Text wurden keine Werte gefunden.'; window.scrollTo(0, 0); return; }
+  if (!n && !components.length) { state.message = tr('Im Text wurden keine Werte gefunden.'); window.scrollTo(0, 0); return; }
   Object.assign(v.draft.values, values);
   v.draft.additives = { ...v.draft.additives, ...additives };
   if (maxPercent !== undefined) v.draft.maxPercent = maxPercent;
@@ -132,7 +133,7 @@ export const readLabelText = () => update(() => {
   const entries = feedTable()?.entries ?? [];
   if (components.length) v.draft.components = components.map((c) => ({ ...c, entry: matchComponent(c.name, entries) }));
   const open = v.draft.components.filter((/** @type {any} */ c) => !c.entry).length;
-  state.message = `Ausgelesen: ${n} ${n === 1 ? 'Wert' : 'Werte'} und ${components.length} ${components.length === 1 ? 'Bestandteil' : 'Bestandteile'}${components.length && open ? `, davon ${open} ohne Zuordnung` : ''}. Bitte prüfen.`;
+  state.message = `${tr('Ausgelesen: {values} und {components}', { values: n === 1 ? tr('1 Wert') : tr('{count} Werte', { count: n }), components: components.length === 1 ? tr('1 Bestandteil') : tr('{count} Bestandteile', { count: components.length }) })}${components.length && open ? tr(', davon {value} ohne Zuordnung', { value: open }) : ''}${tr('. Bitte prüfen.')}`;
   window.scrollTo(0, 0);
 });
 
@@ -180,31 +181,31 @@ export async function saveAnalysis() {
     // Erst der neue Eintrag, dann das Storno: bricht es dazwischen ab, gehen keine Werte verloren
     await recordEvent(EVENT_TYPES.feedAnalysed, analysis, occurredOn(d.date));
     if (v.eventId) await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.eventId, reason: 'Eigene Werte geändert' });
-    state.message = `Eigene Werte für „${feedOf(v.id).name}“ gespeichert.`;
+    state.message = tr('Eigene Werte für „{name}“ gespeichert.', { name: feedOf(v.id).name });
     // Gleich zeigen, was gilt: die Charge, für die eingetragen wurde
     const page = openViews().at(-2);
     if (page?.kind === 'nutrient-feed') page.batchId = analysis.batchId;
     goBack();
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
   } finally { saving = false; }
 }
 
 /** Tabelleneintrag der Weide stornieren @param {string} eventId */
 export async function voidPastureEntry(eventId) {
-  const reason = await voidReasonDialog('Diesen Eintrag für die Weide stornieren?');
+  const reason = await voidReasonDialog(tr('Diesen Eintrag für die Weide stornieren?'));
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId, reason: reason.trim() || undefined });
-  update(() => { state.message = 'Eintrag storniert.'; });
+  update(() => { state.message = tr('Eintrag storniert.'); });
 }
 
 export async function voidAnalysis() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'nutrient-own' || !v.eventId) return;
-  const reason = await voidReasonDialog('Diese eigenen Werte stornieren?');
+  const reason = await voidReasonDialog(tr('Diese eigenen Werte stornieren?'));
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.eventId, reason: reason.trim() || undefined });
-  state.message = 'Eintrag storniert.';
+  state.message = tr('Eintrag storniert.');
   goBack();
 }
 
@@ -212,7 +213,7 @@ export async function voidAnalysis() {
 export function openFeedNutrients(id, batchId) {
   const feed = feedOf(id);
   if (!feed) return;
-  if (state.view?.kind === 'feed' && hasUnsavedInput(state.view)) return update(() => { state.message = 'Bitte das Futtermittel zuerst speichern.'; window.scrollTo(0, 0); });
+  if (state.view?.kind === 'feed' && hasUnsavedInput(state.view)) return update(() => { state.message = tr('Bitte das Futtermittel zuerst speichern.'); window.scrollTo(0, 0); });
   // Aus der Liste: gleich die Charge zeigen, deren Werte dort stehen
   const shown = batchId ?? (currentNutrientsOf(id)?.own?.analysis.batchId ? openBatches(currentStock(), id)[0].id : undefined);
   update(() => openView({ kind: 'nutrient-feed', id, batchId: shown }));
@@ -249,7 +250,7 @@ async function save(id, nutrients, okText) {
     state.message = okText;
     closeNutrientPages();
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
   }
 }
 
@@ -259,17 +260,17 @@ export async function saveFeedNutrients() {
   if (entry && v.id === PASTURE_ID) {
     // Der Aufwuchs wechselt mit der Saison: datierter Eintrag statt eines festen Werts
     const date = v.draft?.date;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || date > todayLocal()) return update(() => { state.message = 'Bitte ein Datum bis heute eingeben.'; window.scrollTo(0, 0); });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || date > todayLocal()) return update(() => { state.message = tr('Bitte ein Datum bis heute eingeben.'); window.scrollTo(0, 0); });
     await recordEvent(EVENT_TYPES.feedAnalysed, { feedId: PASTURE_ID, source: 'table', date, values: { ...entry.values }, table: nutrientsFromEntry(entry) }, occurredOn(date));
-    state.message = `Weide: „${entry.name}“ gilt ab ${formatDate(date)}.`;
+    state.message = tr('Weide: „{name}“ gilt ab {date}.', { name: entry.name, date: formatDate(date) });
     return closeNutrientPages();
   }
-  if (entry) await save(v.id, nutrientsFromEntry(entry), `Nährstoffe für „${feedOf(v.id).name}“ gespeichert.`);
+  if (entry) await save(v.id, nutrientsFromEntry(entry), tr('Nährstoffe für „{name}“ gespeichert.', { name: feedOf(v.id).name }));
 }
 
 export async function removeFeedNutrients() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'nutrient-feed') return;
   const name = feedOf(v.id).name;
-  if (await confirmDialog(`Tabelleneintrag von „${name}“ entfernen? Eigene Werte bleiben.`, { ok: 'Entfernen', danger: true })) await save(v.id, undefined, `Nährstoffe von „${name}“ entfernt.`);
+  if (await confirmDialog(tr('Tabelleneintrag von „{name}“ entfernen? Eigene Werte bleiben.', { name }), { ok: tr('Entfernen'), danger: true })) await save(v.id, undefined, tr('Nährstoffe von „{name}“ entfernt.', { name }));
 }

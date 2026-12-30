@@ -18,5 +18,5 @@ test('Hinweis: über jedem Knopf, der eine Empfehlung übernimmt', () => {
     assert.ok(apply.length, f);
     for (const m of apply) assert.match(code.slice(Math.max(0, m.index - 60), m.index), /renderDisclaimer\(\)/, f);
   }
-  assert.match(read('mix-actions.js'), /\$\{PLAN_DISCLAIMER\}`;/);
+  assert.match(read('mix-actions.js'), /\$\{inGerman\(planDisclaimer\)\}`;/);
 });

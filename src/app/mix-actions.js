@@ -1,7 +1,8 @@
 // Mischfutter-Empfehlung: erlaubte Futtermittel wählen, Rezept rechnen, als neues Futtermittel in das offene Rationsformular übernehmen.
 // Auswahl und Preise bleiben auf diesem Gerät gemerkt (nicht in Sicherung und Abgleich).
 
-import { PLAN_DISCLAIMER } from './disclaimer.js';
+import { inGerman, tr } from './i18n.js';
+import { planDisclaimer } from './disclaimer.js';
 import { applyMix, compareRations, effectiveNutrients, EVENT_TYPES, matchComponent, MINERAL_ENTRIES, componentEntry, pastureOf, PLAN_GOALS, planMix, rationGroupIds, rationResult, usualMaxPercent, validateFeed } from '../core/index.js';
 import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -95,16 +96,16 @@ export function setMixEntry(form, index, entry) {
 /** @param {MixDraft} d @returns {string[]} */
 function check(d) {
   const problems = [];
-  if (!d.replaces.length) problems.push('Bitte wählen, welches Futter ersetzt wird.');
-  if (!d.rows.length) problems.push('Bitte mindestens ein Futtermittel auswählen.');
+  if (!d.replaces.length) problems.push(tr('Bitte wählen, welches Futter ersetzt wird.'));
+  if (!d.rows.length) problems.push(tr('Bitte mindestens ein Futtermittel auswählen.'));
   const set = (/** @type {number|undefined} */ x) => typeof x === 'number' && !Number.isNaN(x);
   for (const r of d.rows) {
-    if (priced(r) && Number(r.priceDt) < 0) problems.push(`${r.entry.name}: Der Preis darf nicht negativ sein.`);
-    if ([r.minPercent, r.maxPercent].some((x) => set(x) && (Number(x) < 0 || Number(x) > 100))) problems.push(`${r.entry.name}: Anteile müssen zwischen 0 und 100 % liegen.`);
-    else if (set(r.minPercent) && set(r.maxPercent) && Number(r.minPercent) > Number(r.maxPercent)) problems.push(`${r.entry.name}: Der Mindestanteil ist größer als der Höchstanteil.`);
+    if (priced(r) && Number(r.priceDt) < 0) problems.push(tr('{name}: Der Preis darf nicht negativ sein.', { name: r.entry.name }));
+    if ([r.minPercent, r.maxPercent].some((x) => set(x) && (Number(x) < 0 || Number(x) > 100))) problems.push(tr('{name}: Anteile müssen zwischen 0 und 100 % liegen.', { name: r.entry.name }));
+    else if (set(r.minPercent) && set(r.maxPercent) && Number(r.minPercent) > Number(r.maxPercent)) problems.push(tr('{name}: Der Mindestanteil ist größer als der Höchstanteil.', { name: r.entry.name }));
   }
-  if (d.rows.reduce((s, r) => s + (set(r.minPercent) ? Number(r.minPercent) : 0), 0) > 100) problems.push('Die Mindestanteile ergeben zusammen mehr als 100 %.');
-  if (d.surchargeDt !== undefined && Number(d.surchargeDt) < 0) problems.push('Der Aufschlag darf nicht negativ sein.');
+  if (d.rows.reduce((s, r) => s + (set(r.minPercent) ? Number(r.minPercent) : 0), 0) > 100) problems.push(tr('Die Mindestanteile ergeben zusammen mehr als 100 %.'));
+  if (d.surchargeDt !== undefined && Number(d.surchargeDt) < 0) problems.push(tr('Der Aufschlag darf nicht negativ sein.'));
   return problems;
 }
 const optional = (/** @type {number|undefined} */ x) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
@@ -121,8 +122,8 @@ function compute(d, goal) {
   const nutrientsOfEntry = (/** @type {MixRow['entry']} */ e) => effectiveNutrients({ source: 'table', table: '', entryId: e.id, name: e.name, values: e.values }, undefined);
   const plan = planMix({
     positions, replaces: d.replaces, cow, milkCt, goal, limits: r.group.feedLimits, daily: d.daily ? foodLimits() : [], feeds: r.feeds,
-    ...(pastureDmKg > 0 ? { pasture: { key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } } : {}),
-    mixes: [{ id: 'mix', name: 'Mischfutter', surchargeEurPerKg: (optional(d.surchargeDt) ?? 0) / 100, components: d.rows.map((x) => ({ id: x.entry.id, name: x.entry.name, dmFraction: x.entry.dmFraction ?? 0.88, nutrients: nutrientsOfEntry(x.entry),
+    ...(pastureDmKg > 0 ? { pasture: { key: '@pasture', name: tr('Weide'), dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') } } : {}),
+    mixes: [{ id: 'mix', name: tr('Mischfutter'), surchargeEurPerKg: (optional(d.surchargeDt) ?? 0) / 100, components: d.rows.map((x) => ({ id: x.entry.id, name: x.entry.name, dmFraction: x.entry.dmFraction ?? 0.88, nutrients: nutrientsOfEntry(x.entry),
       eurPerKg: priced(x) ? Number(x.priceDt) / 100 : isMineral(x) ? 0 : null, minPercent: optional(x.minPercent), maxPercent: optional(x.maxPercent) })) }],
   });
   if (!('recipes' in plan)) return { result: { ...plan, goal } };
@@ -135,7 +136,7 @@ function compute(d, goal) {
   const costs = r.costs.filter((_, i) => !(i < trough.length && gone.has(trough[i].feedId ?? '')));
   const kept = positions.filter((p) => !(p.place === 'mix' && gone.has(p.id))).flatMap((p) => p.parts);
   const label = 'Neues Mischfutter';
-  const parts = [...kept, { key: '@mix', name: label, dmKg: recipe.dmKg, nutrients }, ...(pastureDmKg > 0 ? [{ key: '@pasture', name: 'Weide', dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') }] : [])];
+  const parts = [...kept, { key: '@mix', name: label, dmKg: recipe.dmKg, nutrients }, ...(pastureDmKg > 0 ? [{ key: '@pasture', name: tr('Weide'), dmKg: pastureDmKg, nutrients: nutrientsOf('@pasture') }] : [])];
   const result = rationResult({ parts, costs: [...costs, { key: '@mix', name: label, dmKg: recipe.dmKg, eur: recipe.eurPerKg === null ? null : recipe.eurPerKg * recipe.fmKg }], cow, lactating: true, milkCt });
   const before = resultOf(r, cow);
   if (!result || !before || !nutrients) return { result: { status: 'none', goal } };
@@ -151,14 +152,14 @@ function notesFor(d, components, draft) {
   const out = [];
   const had = compositionOf(d.replaces);
   const has = (/** @type {RegExp} */ re, /** @type {any[]} */ list) => list.some((c) => re.test(c.entry?.name ?? c.name));
-  const lost = [['Futterkalk', /calciumcarbonat|futterkalk/i], ['Magnesiumoxid', /magnesiumoxid/i], ['Viehsalz', /natriumchlorid|viehsalz/i]].filter(([, re]) => has(/** @type {RegExp} */ (re), had) && !has(/** @type {RegExp} */ (re), components)).map(([name]) => name);
-  if (lost.length) out.push(`Ohne ${lost.join(' und ')}: Nach dieser Rechnung reicht, was im übrigen Futter steckt. Lass vorher die Mineralstoffe der Silage untersuchen.`);
+  const lost = [[tr('Futterkalk'), /calciumcarbonat|futterkalk/i], [tr('Magnesiumoxid'), /magnesiumoxid/i], [tr('Viehsalz'), /natriumchlorid|viehsalz/i]].filter(([, re]) => has(/** @type {RegExp} */ (re), had) && !has(/** @type {RegExp} */ (re), components)).map(([name]) => name);
+  if (lost.length) out.push(`${tr('Ohne {list}: Nach dieser Rechnung reicht, was im übrigen Futter steckt. Lass vorher die Mineralstoffe der Silage untersuchen.', { list: lost.join(tr(' und ')) })}`);
   const additives = d.replaces.some((id) => currentNutrientsOf(id)?.own?.analysis.additives);
-  out.push(`${additives ? 'Das bisherige Mischfutter enthält zugesetzte Spurenelemente. ' : ''}Spurenelemente und Vitamine sind im Rezept nicht enthalten. Kläre, ob sie über Mineralfutter kommen.`);
-  if (has(/^(raps|soja).*(sehr stabil|hoch pansenstabil)/i, components)) out.push('Sehr stabiles Eiweiß ist angenommen. In Versuchen lag geschütztes Rapsschrot oft nur wenig über normalem. Lass dir den Wert vom Händler nachweisen.');
+  out.push(`${additives ? `${tr('Das bisherige Mischfutter enthält zugesetzte Spurenelemente.')} ` : ''}${tr('Spurenelemente und Vitamine sind im Rezept nicht enthalten. Kläre, ob sie über Mineralfutter kommen.')}`);
+  if (has(/^(raps|soja).*(sehr stabil|hoch pansenstabil)/i, components)) out.push(tr('Sehr stabiles Eiweiß ist angenommen. In Versuchen lag geschütztes Rapsschrot oft nur wenig über normalem. Lass dir den Wert vom Händler nachweisen.'));
   const free = components.flatMap((c) => { const x = d.rows.find((r) => r.entry.id === c.entry.id); return x && isMineral(x) && !priced(x) ? [x.entry.name] : []; });
-  if (free.length && components.length > free.length && d.rows.some(priced)) out.push(`Ohne Preis gerechnet: ${free.join(', ')}.`);
-  if (rationGroupIds(draft).length > 1) out.push('Andere Gruppen bekommen dieselbe Mischung. Das Rezept ist nur für die Hauptgruppe gerechnet.');
+  if (free.length && components.length > free.length && d.rows.some(priced)) out.push(tr('Ohne Preis gerechnet: {list}.', { list: free.join(', ') }));
+  if (rationGroupIds(draft).length > 1) out.push(tr('Andere Gruppen bekommen dieselbe Mischung. Das Rezept ist nur für die Hauptgruppe gerechnet.'));
   return out;
 }
 
@@ -197,18 +198,18 @@ export function mixResultInfo(_v) {
   return { milkCt: price.ctPerKg, provisional: price.provisional, milkFactor: group ? herdData(group).milkFactor : 1, problems: _v.problems, draft: _v.draft };
 }
 
-/** Rezept als Text weitergeben, ohne Daten des Betriebs */
+/** Rezept als Text weitergeben, ohne Daten des Betriebs. Bleibt deutsch: Es geht an den Händler oder die Beratung */
 export async function shareMix() {
   const r = /** @type {any} */ (state.view)?.result;
   if (!r?.recipe) return;
   const num = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }).format(x);
-  const text = `Mischfutter für Milchkühe, Anteile in % der Frischmasse:\n${r.recipe.components.map((/** @type {any} */ c) => `${num(c.percent)} % ${c.name}`).join('\n')}\n\nGerechnet mit Tabellenwerten: ${num((r.values.cp * r.dmFraction) / 10)} % Rohprotein, ${num(r.values.me * r.dmFraction)} MJ ME je kg. Ohne zugesetzte Spurenelemente und Vitamine.\n\n${PLAN_DISCLAIMER}`;
+  const text = `Mischfutter für Milchkühe, Anteile in % der Frischmasse:\n${r.recipe.components.map((/** @type {any} */ c) => `${num(c.percent)} % ${c.name}`).join('\n')}\n\nGerechnet mit Tabellenwerten: ${num((r.values.cp * r.dmFraction) / 10)} % Rohprotein, ${num(r.values.me * r.dmFraction)} MJ ME je kg. Ohne zugesetzte Spurenelemente und Vitamine.\n\n${inGerman(planDisclaimer)}`;
   try {
-    if (navigator.share) return void await navigator.share({ title: 'Mischfutter-Rezept', text });
+    if (navigator.share) return void await navigator.share({ title: tr('Mischfutter-Rezept'), text });
     await navigator.clipboard.writeText(text);
-    update(() => { state.message = 'Rezept kopiert.'; });
+    update(() => { state.message = tr('Rezept kopiert.'); });
   } catch (err) {
-    if (/** @type {any} */ (err)?.name !== 'AbortError') update(() => { state.message = 'Teilen hat nicht geklappt.'; });
+    if (/** @type {any} */ (err)?.name !== 'AbortError') update(() => { state.message = tr('Teilen hat nicht geklappt.'); });
   }
 }
 
@@ -240,9 +241,9 @@ export async function applyOpenMix() {
     await reloadEvents();
     form.draft = next;
     form.tab = 'feed';
-    state.message = `„${feed.name}“ ist angelegt und in der Ration eingesetzt. Die Ration ist noch nicht gespeichert: Prüfe die Mengen und tippe auf „Speichern“.`;
+    state.message = tr('„{name}“ ist angelegt und in der Ration eingesetzt. Die Ration ist noch nicht gespeichert: Prüfe die Mengen und tippe auf „Speichern“.', { name: feed.name });
     goBackTimes(openViews().length - 1 - openViews().indexOf(form));
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
   } finally { saving = false; }
 }

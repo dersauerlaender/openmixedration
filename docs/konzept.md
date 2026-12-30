@@ -1372,7 +1372,8 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
   „Futter vorlegen“, Verwurf und TS-Messung, dazu die Liste der Fütterungen, ihre Einzelheiten, Korrigieren, Nachtragen und Stornieren sowie das Protokoll,
   dazu das Lager mit Chargen, Silos, Reichweite, Vorratszielen und Verbrauch eintragen, die Auswertungen mit
   Diagrammen, Milch und Wetter, die Einstellungen mit Abgleich und Suche, die Stammdaten und die Ersteinrichtung.
-  Es fehlen Rationen und Nährstoffe. Versionshinweise, die festen Hauptkategorien und die Namen aus den Vorlagen bleiben deutsch.
+  Seit 0.200.0 auch Rationen, Nährstoffe, Mischfutter und Vorschläge. Deutsch bleiben Versionshinweise, die festen Hauptkategorien, die Namen
+  aus den Vorlagen und das Rationsblatt als PDF: Es ist für Beratung und Unterlagen, und seine Schrift kennt nur westeuropäische Zeichen.
 - Polnisch und Rumänisch haben denselben Umfang. Alle drei Sprachen hat noch niemand gegengelesen, der sie spricht und füttert. Die App kennzeichnet
   sie bei der Auswahl als ungeprüft.
 - Zahlen stehen in jeder Sprache mit Komma und Tausenderpunkt, passend zum Ziffernblock. „2.500“ darf nie als 2,5 gelesen werden.

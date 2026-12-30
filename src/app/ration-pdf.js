@@ -3,11 +3,11 @@
 import { PDF_DISCLAIMER } from './disclaimer.js';
 import { healthIndex, perMilkedCow, POINTS_AT_LIMIT } from '../core/index.js';
 import { formatDate, formatEuro, formatPercent } from './format.js';
-import { AREA_NAMES, areaJudgement, areaReason, HEALTH_NOTE, shownPoints, untestedNote } from './health-view.js';
+import { AREA_NAMES, areaJudgement, areaReason, healthNote, shownPoints, untestedNote } from './health-view.js';
 import { herdNote, uncorrectedNote } from './intake-milk-view.js';
-import { analysisTitle, entryTitle, FEED_VALUE_ROWS } from './nutrient-view.js';
+import { analysisTitle, entryTitle, feedValueRows } from './nutrient-view.js';
 import { createPdf } from './pdf-write.js';
-import { equalShareNote, LAB_ADVICE, nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
+import { equalShareNote, labAdvice, nutrientRows, TRACE_NAMES } from './ration-nutrition.js';
 
 const n = (/** @type {number} */ x, /** @type {number} */ d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 const plain = (/** @type {number} */ x) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(x);
@@ -45,7 +45,7 @@ export function sourceText(e) {
   const table = e.table ? `${e.table.table}, Eintrag „${entryTitle(e.table)}“` : '';
   if (!e.own) return table;
   const a = e.own.analysis;
-  const used = new Set(FEED_VALUE_ROWS.map(([, key]) => markOf(e, key)));
+  const used = new Set(feedValueRows().map(([, key]) => markOf(e, key)));
   const parts = [`${analysisTitle(a)}${a.batchId ? ' für die Charge, die als Nächstes gefüttert wird' : ''}`];
   if (used.has('mix') && a.components?.length) parts.push(`Zusammensetzung laut Lieferschein: ${a.components.map((c) => `${plain(c.percent)} % ${c.name}${c.entry ? '' : ' (ohne Werte)'}`).join(', ')}; Werte der Bestandteile aus der Futterwerttabelle`);
   if (used.has('table') && table) parts.push(`Ergänzt aus ${table}`);
@@ -63,7 +63,7 @@ function feedPages(doc, list) {
   const marks = new Set();
   for (let i = 0; i < known.length; i += FEEDS_PER_TABLE) {
     const some = known.slice(i, i + FEEDS_PER_TABLE);
-    const rows = FEED_VALUE_ROWS.filter(([, key]) => some.some((p) => p.nutrients?.values[key] !== undefined));
+    const rows = feedValueRows().filter(([, key]) => some.some((p) => p.nutrients?.values[key] !== undefined));
     doc.table([{ width: 28 }, ...some.map(() => ({ width: 72 / Math.max(3, some.length), right: true }))], ['', ...some.map((p) => p.name)], rows.map(([label, key, unit, digits]) => ({ cells: [`${label}, ${unit.replace(' ', '\u00a0')}`, ...some.map((p) => {
       const e = /** @type {NonNullable<typeof p.nutrients>} */ (p.nutrients);
       const x = e.values[key];
@@ -147,7 +147,7 @@ export function rationPdf(d) {
       ...health.areas.map((x) => ({ cells: [AREA_NAMES[x.key], x.points === null ? '–' : { text: String(shownPoints(x.points)), warn: x.points < POINTS_AT_LIMIT }, areaJudgement(x) ? { text: areaReason(x), sub: areaJudgement(x) } : areaReason(x)] })),
       { cells: ['Gesundheitsindex', health.score === null ? '–' : String(shownPoints(health.score)), health.complete ? 'von 100' : 'von 100, unvollständig, weil Werte fehlen'], total: true }]);
     if (health.untested.length) doc.text(untestedNote(health), { size: 9, bold: true, gap: 1 });
-    doc.text(`70 Punkte heißt: genau am Richtwert. ${HEALTH_NOTE}`, { size: 9, gap: 1 });
+    doc.text(`70 Punkte heißt: genau am Richtwert. ${healthNote()}`, { size: 9, gap: 1 });
   }
 
   // ---------- Nährstoffe ----------
@@ -177,7 +177,7 @@ export function rationPdf(d) {
   for (const s of shares.filter((x) => x.over)) doc.text(`${s.name}: ${n(s.percent, 1)} % der Ration, laut Hersteller höchstens ${plain(s.max)} %.`, { warn: true, bold: true, size: 9 });
   for (const s of amounts.filter((x) => x.over)) doc.text(`${s.name}: ${n(s.fmKg, 2)} kg FM je Tier und Tag, laut Hersteller höchstens ${plain(s.max)} kg.`, { warn: true, bold: true, size: 9 });
 
-  if (trace.length || (r && Object.keys(r.perKg).length)) doc.text(LAB_ADVICE, { size: 9, gap: 1 });
+  if (trace.length || (r && Object.keys(r.perKg).length)) doc.text(labAdvice(), { size: 9, gap: 1 });
 
   // ---------- Grundlage ----------
   doc.heading('So wurde gerechnet');
