@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.198.0';
+const VERSION = 'omr-shell-0.198.1';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': '616e23bf72a1e31b',
+  'src/app/version.js': 'c4ede1ab3f7362e8',
   'src/app/shell.js': 'b3550c8925c8b912',
   'src/core/stock.js': 'c96023fb6880611b',
   'src/app/stock-view.js': '5f67327a0d21ca47',
@@ -61,8 +61,8 @@ const HASHES = {
   'src/app/dm-view.js': '2b9662598bd0ce90',
   'src/core/journal.js': '78eb94f6274bf4ab',
   'src/app/journal-view.js': 'dfb756e254f32dfd',
-  'src/core/unloading.js': '3c58681d2a7544ae',
-  'src/app/unload-view.js': '496148d7ee3affbe',
+  'src/core/unloading.js': '6655eabeb672ba4c',
+  'src/app/unload-view.js': 'e480103e42b04c99',
   'src/app/bar.js': '8fe80a315b8508cd',
   'src/core/wagon.js': 'a9b6a49d83a8ee12',
   'src/app/wagon-view.js': 'c97b8818704bd25d',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': '0b6c6d464b573a18',
   'src/app/analysis-actions.js': '9612c9983ce81b19',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '56e8a9ce94d583b2',
+  'src/app/changelog.js': 'a0c293eb0dda11c8',
   'src/app/changelog-view.js': '6598248b4ddf494a',
   'src/app/range-view.js': '9f7b8692fb9bf923',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -146,7 +146,7 @@ const HASHES = {
   'src/core/rationoverview.js': 'df0b0a85a9f9414c',
   'src/core/weatherdays.js': '167fab250c2097a9',
   'src/app/feeding-start.js': 'f91b44e538aa56e5',
-  'src/app/loading-screen.js': 'cced233d345d9fbc',
+  'src/app/loading-screen.js': 'd83b2db6804747d3',
   'src/app/loading-actions.js': '47826264de5e4ce0',
   'src/core/clockchange.js': '2910e26144013d2f',
   'src/app/clock-view.js': 'd6300169b0f31678',

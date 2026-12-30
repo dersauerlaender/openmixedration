@@ -55,11 +55,11 @@ function renderUnloadPhase() {
     const dmFraction = sum.total.actualFmKg > 0 ? sum.total.actualDmKg / sum.total.actualFmKg : 0;
     const share = u.readings.length ? unloadedShare(evAll, a.groups?.[0]?.groupId ?? '') ?? undefined : undefined;
     const loadSummary = renderSummary(evaluate(a).e, loadTargets(a), { buttons: false, share, title: tr('Beladen') });
-    return nav + msg + loadSummary + renderUnloadSummary(ev, { groups: info, dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
+    return nav + msg + loadSummary + renderUnloadSummary(ev, { groups: info, scaleStep: scaleStep(), dmFraction, hours: a.setup.hours, open: !!current, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })) });
   }
   document.body.classList.add('with-dock');
   const { body, dock } = renderUnload(ev, { names, shownId, input: a.ui.input, editingId: a.ui.editingUnloadId, dismissedId: a.ui.dismissedUnloadId,
-    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId), simple: simpleViewPref(), wrongWay: a.ui.wrongWay });
+    scaleMode: u.scaleMode, readings: u.readings, amounts: unloadAmounts(u), bar, scaleStep: scaleStep(), reserves: reserves.map((g) => ({ name: names[g.groupId] ?? '', fmKg: g.targetFmKg })), lastOpen: !!shownId && isLastOpenUnloadGroup(u, shownId), simple: simpleViewPref(), wrongWay: a.ui.wrongWay });
   return nav + msg + body + dock;
 }
 

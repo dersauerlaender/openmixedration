@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.198.1', date: '2026-12-30', items: [
+    'Entladen: Die Abweichung in Prozent bezieht sich jetzt auf das angezeigte, auf die Waage gerundete Ziel. Zeigt die App 70 kg an und du entlädst 70 kg, steht dort keine Abweichung mehr, auch wenn genau 72 kg gerechnet waren.',
+    'Entladen: Ziel und Rest werden jetzt auf die eingestellte Stufe der Waage gerundet. Bisher waren es immer 5 kg.',
+  ] },
   { version: '0.198.0', date: '2026-12-30', items: [
     'Englisch, Polnisch und Rumänisch: Auswertung, Diagramme, Milch und Wetter sind jetzt übersetzt.',
   ] },

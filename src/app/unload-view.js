@@ -10,8 +10,8 @@ const SCALE_STEP = 5;
 
 /** Große Zahl; lange Werte werden kleiner gesetzt (CSS über --chars), damit sie in die Karte passen @param {string} text */
 const goalValue = (text) => `<span class="goal-value" style="--chars:${text.length}">${text}</span>`;
-/** Weicht das angepasste Soll in der Anzeige vom Plan ab? @param {{targetFmKg:number, plannedFmKg:number}} g */
-const changed = (g) => formatTarget(g.targetFmKg, SCALE_STEP) !== formatTarget(g.plannedFmKg, SCALE_STEP);
+/** Weicht das angepasste Soll in der Anzeige vom Plan ab? @param {{targetFmKg:number, plannedFmKg:number}} g @param {number} scaleStep */
+const changed = (g, scaleStep) => formatTarget(g.targetFmKg, scaleStep) !== formatTarget(g.plannedFmKg, scaleStep);
 
 /**
  * Entladeschritt, aufgebaut wie ein Ladeschritt: Kopf mit Nummer und „Danach“, Gruppe, Ziel, Zeitstrahl,
@@ -19,7 +19,7 @@ const changed = (g) => formatTarget(g.targetFmKg, SCALE_STEP) !== formatTarget(g
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
  * @param {{names: Record<string, string>, shownId: string, input: string, editingId?: string, dismissedId?: string,
  *   scaleMode: 'cumulative'|'perStep', readings: {id:string, groupId:string, value:number}[], amounts: Map<string, number>,
- *   bar: (v: any) => string, lastOpen?: boolean, simple?: boolean, wrongWay?: number, reserves?: {name:string, fmKg:number}[]}} info
+ *   bar: (v: any) => string, scaleStep:number, lastOpen?: boolean, simple?: boolean, wrongWay?: number, reserves?: {name:string, fmKg:number}[]}} info
  */
 export function renderUnload(ev, info) {
   const i = Math.max(0, ev.groups.findIndex((x) => x.groupId === info.shownId));
@@ -44,21 +44,21 @@ export function renderUnload(ev, info) {
         ${simple ? '' : `<span class="step-next">${next ? tr('Danach: {name}', { name: esc(name(next.groupId)) }) : tr('Danach: Übersicht')}</span>`}
         <button class="link view-toggle" data-action="toggle-simple-view">${simple ? tr('Details') : tr('Einfach')}</button>
       </div>
-      ${simple ? '' : `<div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">${tr('Im Wagen {kg}', { kg: formatReading(Math.max(0, ev.wagonFmKg), SCALE_STEP) })}</span></div>`}
+      ${simple ? '' : `<div class="feed-row"><h2 class="feed">${esc(name(g.groupId))}</h2><span class="ts-btn static">${tr('Im Wagen {kg}', { kg: formatReading(Math.max(0, ev.wagonFmKg), info.scaleStep) })}</span></div>`}
       ${simple ? (() => {
         const over = g.unloadedFmKg - g.targetFmKg;
-        return over > SCALE_STEP / 2 // darunter gilt das Soll als erreicht (classify im Kern)
-          ? `<div class="goal shortfall warn" style="--label:${tr('Zu viel').length}"><span class="label">${tr('Zu viel')}</span>${goalValue(`+${formatReading(over, SCALE_STEP)}`)}</div>`
-          : `<div class="goal shortfall" style="--label:${tr('Fehlt:').length}"><span class="label">${tr('Fehlt:')}</span>${goalValue(formatReading(g.remainingTargetFmKg, SCALE_STEP))}</div>`;
+        return over > info.scaleStep / 2 // darunter gilt das Soll als erreicht (classify im Kern)
+          ? `<div class="goal shortfall warn" style="--label:${tr('Zu viel').length}"><span class="label">${tr('Zu viel')}</span>${goalValue(`+${formatReading(over, info.scaleStep)}`)}</div>`
+          : `<div class="goal shortfall" style="--label:${tr('Fehlt:').length}"><span class="label">${tr('Fehlt:')}</span>${goalValue(formatReading(g.remainingTargetFmKg, info.scaleStep))}</div>`;
       })() : ''}
-      <div class="goal" style="--label:${goalLabel.length}"><span class="label">${goalLabel}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), SCALE_STEP))}</div>
+      <div class="goal" style="--label:${goalLabel.length}"><span class="label">${goalLabel}</span>${goalValue(formatReading(Math.max(0, g.unloadUntil), info.scaleStep))}</div>
       ${simple ? '' : info.bar({ ist: g.unloadedFmKg, soll: g.targetFmKg, rest: g.remainingTargetFmKg, unit: 'FM' })}
-      ${!simple && !g.done && changed(g) ? `<p class="muted small">${tr('Soll angepasst (Plan {kg}):', { kg: formatTarget(g.plannedFmKg, SCALE_STEP) })} ${g.targetFmKg < g.plannedFmKg ? tr('Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.') : tr('Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.')}</p>` : ''}
+      ${!simple && !g.done && changed(g, info.scaleStep) ? `<p class="muted small">${tr('Soll angepasst (Plan {kg}):', { kg: formatTarget(g.plannedFmKg, info.scaleStep) })} ${g.targetFmKg < g.plannedFmKg ? tr('Vorige Gruppen haben mehr bekommen, das Soll sinkt anteilig.') : tr('Vorige Gruppen haben weniger bekommen, das Soll steigt anteilig.')}</p>` : ''}
       ${(() => {
         const reserve = (info.reserves ?? []).reduce((x, r) => x + r.fmKg, 0);
         const rest = ev.wagonFmKg - reserve;
-        const note = !simple && reserve > 0 ? `<p class="muted small">${tr('Im Wagen bleiben {kg} für {name}.', { kg: formatTarget(reserve, SCALE_STEP), name: esc((info.reserves ?? []).map((r) => r.name).join(', ')) })}</p>` : '';
-        return note + (info.lastOpen && !g.done && rest > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">${reserve > 0 ? tr('Bis auf die Reserve leer') : tr('Komplett leer')} · ${formatTarget(rest, SCALE_STEP)}</button>` : '');
+        const note = !simple && reserve > 0 ? `<p class="muted small">${tr('Im Wagen bleiben {kg} für {name}.', { kg: formatTarget(reserve, info.scaleStep), name: esc((info.reserves ?? []).map((r) => r.name).join(', ')) })}</p>` : '';
+        return note + (info.lastOpen && !g.done && rest > 0.05 ? `<button class="primary big empty-wagon" data-action="empty-wagon">${reserve > 0 ? tr('Bis auf die Reserve leer') : tr('Komplett leer')} · ${formatTarget(rest, info.scaleStep)}</button>` : '');
       })()}
       ${lastHtml}
       ${simple ? '' : olderHtml}
@@ -118,20 +118,20 @@ function unloadOverlay(g) {
 /**
  * Abschluss nach dem Entladen: je Gruppe Soll, Ist, TM je Tier; Rest im Wagen.
  * @param {ReturnType<typeof import('../core/unloading.js').evaluateUnloading>} ev
- * @param {{groups: Record<string, {groupName:string, animalCount:number}>, dmFraction:number, hours:number, open?:boolean, reserves?: {name:string, fmKg:number}[]}} info dmFraction = TM-Anteil der Mischung
+ * @param {{groups: Record<string, {groupName:string, animalCount:number}>, dmFraction:number, hours:number, scaleStep:number, open?:boolean, reserves?: {name:string, fmKg:number}[]}} info dmFraction = TM-Anteil der Mischung
  */
 export function renderUnloadSummary(ev, info) {
   const rows = ev.groups.map((g) => {
     const gi = info.groups[g.groupId];
     const dm = perAnimalDay(g.unloadedFmKg * info.dmFraction, { animalCount: gi?.animalCount ?? 0, hours: info.hours });
-    return `<tr><td>${esc(gi?.groupName ?? g.groupId)}<br><span class="muted small">${tr('Soll {kg}', { kg: formatTarget(g.targetFmKg, SCALE_STEP) })}${changed(g) ? ` (${tr('Plan {kg}', { kg: formatTarget(g.plannedFmKg, SCALE_STEP) })})` : ''}</span></td>
+    return `<tr><td>${esc(gi?.groupName ?? g.groupId)}<br><span class="muted small">${tr('Soll {kg}', { kg: formatTarget(g.targetFmKg, info.scaleStep) })}${changed(g, info.scaleStep) ? ` (${tr('Plan {kg}', { kg: formatTarget(g.plannedFmKg, info.scaleStep) })})` : ''}</span></td>
       <td class="num">${formatKg(g.unloadedFmKg)}<br>${devBadge(g.deviation)}</td><td class="num">${dm === null ? '–' : formatKg(dm)}</td></tr>`;
   }).join('');
   return `
     <section class="card">
       <h2>${tr('Entladen')}</h2>
       <table class="summary"><thead><tr><th>${tr('Gruppe')}</th><th class="num">${tr('Ist FM')}</th><th class="num">${tr('TM/Tier')}</th></tr></thead><tbody>${rows}</tbody></table>
-      ${(info.reserves ?? []).map((r) => `<p class="muted">${tr('Reserve für {name}: {kg} (bleibt im Wagen)', { name: esc(r.name), kg: formatTarget(r.fmKg, SCALE_STEP) })}</p>`).join('')}
+      ${(info.reserves ?? []).map((r) => `<p class="muted">${tr('Reserve für {name}: {kg} (bleibt im Wagen)', { name: esc(r.name), kg: formatTarget(r.fmKg, info.scaleStep) })}</p>`).join('')}
       ${ev.wagonFmKg > 0.5 ? `<p class="message">${tr('Im Wagen bleiben {kg} als Restbeladung.', { kg: `<strong>${formatKg(ev.wagonFmKg)}</strong>` })}</p>` : `<p class="muted">${tr('Der Wagen ist leer.')}</p>`}
     </section>
     <div class="action-bar"><button class="primary big" data-action="finish">${tr('Fütterung speichern')}</button>

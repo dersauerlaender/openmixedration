@@ -293,3 +293,34 @@ test('Entladen: mehr entladen als da ist gibt kein negatives Soll', () => {
   const s = doUnload(mkUnload([{ groupId: 'a', targetFmKg: 100 }, { groupId: 'b', targetFmKg: 100 }], 150), 'a', 200, 1);
   assert.equal(tgt(s, 'b'), 0);
 });
+
+test('evaluateUnloading: Abweichung gegen das angezeigte, auf den Waagenschritt gerundete Ziel', () => {
+  const run = (scaleMode, startReading, target, value, step = 5) => evaluateUnloading(addUnloadReading(startUnloading({ scaleMode, startReading, loadedFmKg: 1000,
+    groups: [{ groupId: 'a', targetFmKg: target }, { groupId: 'b', targetFmKg: 1000 - target }] }), { id: '1', groupId: 'a', value, at: 'T1' }), 0.05, step).groups[0];
+  // Soll 72 kg, angezeigt 70 kg: 70 entladen ist genau richtig
+  for (const g of [run('cumulative', 1000, 72, 930), run('perStep', 0, 72, 70)]) {
+    assert.equal(g.deviation, 0);
+    assert.equal(g.suggestion, 'nextOrCorrect');
+    assert.equal(g.targetFmKg, 72); // intern bleibt das genaue Soll
+  }
+  // 75 statt der angezeigten 70 kg: Prozent und Vorschlag passen zusammen
+  const over = run('cumulative', 1000, 72, 925);
+  close(over.deviation, 75 / 70 - 1);
+  assert.equal(over.suggestion, 'overload');
+  close(run('perStep', 0, 72, 65).deviation, 65 / 70 - 1);
+  // Genau eingegebenes Soll ist keine Abweichung
+  assert.equal(run('perStep', 0, 72, 72).deviation, 0);
+  // Krummer Anfangsstand: „Entladen bis“ 931 wird als 930 angezeigt, entladen sind 73 kg
+  assert.equal(run('cumulative', 1003, 72, 930).deviation, 0);
+  // Ziel kleiner als der halbe Schritt: genaues Soll
+  close(run('perStep', 0, 2, 5).deviation, 1.5);
+  // Ohne Waagenschritt genau
+  close(run('perStep', 0, 72, 70, 0).deviation, 70 / 72 - 1);
+});
+
+test('evaluateUnloading: letzte Gruppe bekommt den ganzen Rest, komplett leer ist keine Abweichung', () => {
+  let s = startUnloading({ scaleMode: 'cumulative', startReading: 143, loadedFmKg: 143, groups: [{ groupId: 'a', targetFmKg: 72 }, { groupId: 'b', targetFmKg: 71 }] });
+  s = completeUnloadGroup(addUnloadReading(s, { id: '1', groupId: 'a', value: 70, at: 'T1' }), 'a', 'T2');
+  s = addUnloadReading(s, { id: '2', groupId: 'b', value: 0, at: 'T3' });
+  assert.deepEqual(evaluateUnloading(s, 0.05, 5).groups.map((g) => g.deviation), [0, 0]);
+});

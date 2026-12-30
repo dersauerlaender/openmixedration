@@ -799,6 +799,9 @@ kg FM des gewählten Futtermittels (Stand 23.12.2026).
 - Eine Abweichung bis zum halben Anzeigeschritt der Waage (bei 5-kg-Schritten 2,5 kg) gilt als erreicht, unter wie über
   Soll (darüber seit 26.12.2026), beim Laden wie beim Entladen; die Waage kann sie nicht anzeigen. Dann auch kein Ausgleich. Ausgenommen sind Feinwaage-Mengen und
   Kategorie-Positionen in TM (Stand 29.11.2026).
+- Beim Entladen beziehen sich Abweichung und Vorschlag auf das angezeigte, auf den Waagenschritt gerundete Ziel: Werden bei
+  einem Soll von 72 kg 70 kg angezeigt und 70 kg entladen, ist die Abweichung 0 %, bei 75 kg +7,1 %. Bis zum halben
+  Waagenschritt daneben ist sie 0 %. Intern bleibt das genaue Soll (Stand 30.12.2026).
 
 ## TS-Messung, Lager und Auswertungen
 
