@@ -11,11 +11,12 @@ import { iofcByDay, iofcGroupsOfDay } from './milk.js';
 import { milkFromIntake } from './intakemilk.js';
 import { milkContentsByDay } from './milkcontents.js';
 import { weatherDays } from './weatherdays.js';
+import { feedingMixIndex } from './mixindex.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
  * weather: Wetter des Tages, unabhängig von der Gruppe. milk: Milch und Marge; needsNutrients: nur mit hinterlegten Nährstoffen sinnvoll.
- * @type {readonly {key:string, label:string, unit:'kg'|'%'|'share'|'min'|'Tiere'|'Schaufeln'|'€'|'mm'|'°C'|'THI'|'h', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean, weather?:boolean, milk?:boolean, needsNutrients?:boolean}[]}
+ * @type {readonly {key:string, label:string, unit:'kg'|'%'|'share'|'min'|'Tiere'|'Schaufeln'|'€'|'mm'|'°C'|'THI'|'h'|'Index', agg:'sum'|'mean'|'ratio'|'animalDay'|'last'|'weighted'|'max', needsFeed?:boolean, daily?:boolean, weather?:boolean, milk?:boolean, needsNutrients?:boolean}[]}
  */
 export const ANALYSIS_METRICS = Object.freeze([
   { key: 'dmPerAnimalDay', label: 'TM je Tier und Tag (vorgelegt)', unit: 'kg', agg: 'animalDay' },
@@ -25,6 +26,7 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'deviationFm', label: 'Abweichung FM gesamt', unit: 'share', agg: 'ratio' },
   { key: 'deviationDm', label: 'Abweichung TM gesamt', unit: 'share', agg: 'ratio' },
   { key: 'loadAccuracy', label: 'Beladegenauigkeit (mittlere Abweichung je Futtermittel, Betrag)', unit: 'share', agg: 'mean' },
+  { key: 'mixIndex', label: 'Mischindex', unit: 'Index', agg: 'mean' },
   { key: 'loadMinutes', label: 'Beladedauer', unit: 'min', agg: 'mean' },
   { key: 'totalMinutes', label: 'Dauer bis zum Speichern', unit: 'min', agg: 'mean' },
   { key: 'animalCount', label: 'Tierzahl', unit: 'Tiere', agg: 'mean' },
@@ -60,7 +62,7 @@ export const ANALYSIS_METRICS = Object.freeze([
   { key: 'thiHours', label: 'Stunden mit THI ab 68', unit: 'h', agg: 'sum', daily: true, weather: true },
 ]);
 
-const UNIT_LABELS = { kg: 'kg', '%': '%', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€', mm: 'mm', '°C': '°C', THI: 'THI', h: 'h' };
+const UNIT_LABELS = { kg: 'kg', '%': '%', share: '%', min: 'min', Tiere: 'Tiere', Schaufeln: 'Schaufeln', '€': '€', mm: 'mm', '°C': '°C', THI: 'THI', h: 'h', Index: 'Index' };
 const metricOf = (/** @type {string} */ key) => ANALYSIS_METRICS.find((m) => m.key === key);
 
 /** @typedef {{metric:string, feedId?:string}} SeriesSpec */
@@ -125,6 +127,7 @@ function feedingValue(metric, f, ctx) {
       const ds = items.filter((i) => Number.isFinite(i.deviation) && (i.targetFmKg ?? i.targetDmKg ?? 0) > 0).map((i) => Math.abs(i.deviation));
       return { value: ds.length ? ds.reduce((s, x) => s + x, 0) / ds.length : null };
     }
+    case 'mixIndex': return { value: feedingMixIndex(p)?.index ?? null };
     case 'loadMinutes': {
       const ats = (p.steps ?? []).filter((/** @type {any} */ s) => s.kind === 'load').flatMap((/** @type {any} */ s) => (s.readings ?? []).map((/** @type {any} */ r) => r.at)).filter(Boolean).sort();
       return { value: minutesBetween(p.startedAt, ats.at(-1)) };

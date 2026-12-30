@@ -111,6 +111,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.click('[data-action=open-setup][data-id=g-kuehe]');
     await page.waitFor("document.querySelector('[data-action=start]')", 'Seite Neue Beladung');
     assert.match(await page.text('[data-action=hours].on'), /24 h/);
+    assert.ok(await page.has('p', 'Mischindex höchstens'));
 
     // Jungrinder mitfüttern und starten
     await page.click('input[data-cogroup="g-jung"]');
@@ -195,6 +196,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     assert.match(await page.text('.hero'), /wie entladen/);
 
     // Speichern über die feste Leiste
+    assert.ok(await page.has('.totals-row', 'höchstens möglich'), 'Mischindex in der Übersicht');
     await page.click('.action-bar [data-action=finish]');
     await page.waitFor("document.body.innerText.includes('Fütterung gespeichert.')", 'Meldung nach dem Speichern');
 
@@ -301,6 +303,7 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
 
     // Verlauf, Fütterung öffnen, Storno-Rückfrage abbrechen
     await page.click('[data-action=open-feeding]');
+    await page.waitFor("document.querySelector('.totals')?.parentElement.innerText.includes('Mischindex')", 'Mischindex in der gespeicherten Fütterung');
     await page.waitFor("document.body.innerText.includes('Jungrinder')", 'Fütterungsdetail mit Gruppen');
     await page.click('.more-actions summary'); // Stornieren steht unter „Weitere Aktionen“
     await page.click('button', 'Fütterung stornieren');

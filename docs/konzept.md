@@ -1090,7 +1090,7 @@ Beladestatistik (Schaufeln, Schaufelgrößen, Zeiten).
 **Freie Analyse** (Stand 29.11.2026, Verlauf → Diagramme; der Reiter hieß bis 28.12.2026 „Analyse“): bis zu drei Werte, je Tag oder je Fütterung, für einen
 Zeitraum und eine Hauptgruppe (Fütterungen mit Mischwagen; Ballen nach Bedarf zählen nicht). Werte: TM je Tier und
 Tag vorgelegt bzw. gefressen (nach Futterresten, erst bekannt nach der nächsten Fütterung der Gruppe), FM und TM
-gesamt, Abweichung FM/TM, Beladegenauigkeit (mittlerer Betrag der Abweichung je Futtermittel), Beladedauer (Start
+gesamt, Abweichung FM/TM, Beladegenauigkeit (mittlerer Betrag der Abweichung je Futtermittel), Mischindex, Beladedauer (Start
 bis letzte Schaufel), Dauer bis zum Speichern, Tierzahl, Futterreste, je Futtermittel FM, Abweichung, TS-Gehalt,
 Bestand am Tagesende bzw. nach der Fütterung (in TM sowie in FM beim aktuellen TS) und Schaufelwerte (volle Schaufel Ø, schwerste Schaufel, Zeit je Schaufel Ø,
 Anzahl; je Tag: volle Schaufel und Zeit über alle Schaufeln des Tages gewichtet, schwerste als Höchstwert, Anzahl als
@@ -1131,6 +1131,16 @@ Zeitschritts; Abstände über 20 Minuten sind Pause und zählen nicht.
 - Mischgenauigkeit: Mittel der Beträge der Abweichungen je Fütterung (gesamt FM und TM) und je Futtermittel. Fütterungen mit freier
   Kategorie werden in TM bewertet (Stand 23.12.2026): Ihre FM-Abweichung steht ohne Farbe da und zählt nicht in Mittel und Höchstwert
   FM; in der Verteilung nach Farbstufen zählt ihre TM-Abweichung.
+- **Mischindex** (Stand 30.12.2026, vom Nutzer festgelegt, `core/mixindex.js`): 100 × kleinstes (Ist ÷ Plan) ÷ größtes (Ist ÷ Plan) über alle
+  Positionen. 100 heißt genau im geplanten Verhältnis geladen; die Gesamtmenge zählt nicht (alles 1 % zu viel = 100). Ein Futtermittel 10 %
+  zu wenig ergibt 90, ein fehlendes 0, ein doppeltes 50. Zu viel zählt so streng wie zu wenig, kleine Mengen wie große. Feste Futtermittel in FM, eine freie
+  Kategorie als ein Futtermittel in TM. Immer mit den genauen Mengen, nie mit dem gerundeten Ziel. Nach einem angenommenen Ausgleich gilt der
+  Plan davor. Mit weniger als zwei Positionen gibt es keinen Index, auch nicht für Ballen nach Bedarf.
+  **Höchstens möglich:** derselbe Index, wenn jedes Futtermittel genau bis zum angezeigten, auf die Stufe der Waage gerundeten Stand geladen wird;
+  Feinwaage-Mengen gelten als genau. Wurde zufällig genauer getroffen, gilt der erreichte Wert.
+  Angezeigt vor dem Laden (nur der mögliche), in der Übersicht nach dem Laden und in der gespeicherten Fütterung mit dem knappsten und reichlichsten
+  Futtermittel, als Mittel in der Auswertung und als Wert in den Diagrammen. Gespeichert werden nur Waagenstufe und Feinwaage-Grenze, nicht der
+  Index; Fütterungen vor 0.201.0 und nachgetragene haben keinen möglichen Index. Eine Nachkommastelle, abgerundet.
 - Farbstufen der Abweichung, immer zusammen mit dem Prozentwert: unter 1 % dunkelgrün, bis 3 % hellgrün,
   bis 5 % gelb, bis 7 % orange, darüber rot. Sie gelten auch in Historie, Detail und Zusammenfassung.
 - Verluste: Verwurf nach Grund und Futtermittel, Inventurdifferenzen (gezählt minus berechnet) im Zeitraum.

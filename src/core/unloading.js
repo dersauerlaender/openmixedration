@@ -263,6 +263,8 @@ export function feedingGroupShares(p) {
  */
 export function carryOverGroups(original, replacement) {
   const out = { ...replacement };
+  // Waage der ursprünglichen Beladung, für den möglichen Mischindex
+  for (const k of ['scaleStepKg', 'fineScaleLimitKg']) if (original[k] !== undefined) out[k] = original[k];
   if (original.groups?.length) out.groups = original.groups;
   if (original.unloads?.length) {
     out.unloads = original.unloads;

@@ -1,6 +1,7 @@
 // Auswertung: Zeitraum, Mengen in FM und TM, vorgelegte TM je Tier, Mischgenauigkeit, Verluste.
 // Nur Darstellung; gerechnet wird im Kern (feedingReport).
 
+import { formatIndex } from './mix-index-view.js';
 import { dateLocale, tr, trMessage } from './i18n.js';
 import { esc } from './home.js';
 import { resultRow } from './form.js';
@@ -268,6 +269,7 @@ export function renderReport(r, ui) {
     <section class="card">
       <h2>${tr('Mischgenauigkeit')}</h2>
       <div class="tiles">
+        ${a.meanMixIndex === null ? '' : `<div class="tile"><span class="label">${tr('Ø Mischindex')}</span><strong>${formatIndex(a.meanMixIndex)}</strong></div>`}
         <div class="tile"><span class="label">${tr('Ø Abweichung FM')}</span><strong>${devBadge(a.meanAbsDeviationFm, false)}</strong></div>
         <div class="tile"><span class="label">${tr('Ø Abweichung TM')}</span><strong>${devBadge(a.meanAbsDeviationDm, false)}</strong></div>
         <div class="tile"><span class="label">${tr('größte FM')}</span><strong>${devBadge(a.maxAbsDeviationFm, false)}</strong></div>
@@ -279,7 +281,7 @@ export function renderReport(r, ui) {
         <tbody>${Object.entries(a.byFeed).sort(([, x], [, y]) => y.meanAbsDeviation - x.meanAbsDeviation)
           .map(([feedId, d]) => `<tr><td>${esc(r.byFeed[feedId]?.name ?? feedId)}</td><td class="num">${devBadge(d.meanAbsDeviation, false)}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="muted small help-text">${tr('Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %. Fütterungen mit freier Kategorie (z. B. Grassilage) werden in TM bewertet und zählen nicht bei der Abweichung FM.')}</p>
+      <p class="muted small help-text">${tr('Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %. Fütterungen mit freier Kategorie (z. B. Grassilage) werden in TM bewertet und zählen nicht bei der Abweichung FM.')} ${tr('Mischindex: das am knappsten geladene Futtermittel im Verhältnis zum reichlichsten. 100 heißt genau wie geplant gemischt, auch wenn insgesamt mehr oder weniger geladen wurde. Fehlt ein Futtermittel, ist er 0.')}</p>
     </section>` : '';
 
   // Verluste

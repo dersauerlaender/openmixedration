@@ -6,7 +6,8 @@ import { renderTransition } from './transition-view.js';
 import { formatKg, formatPercent, devBadge, fmDevBadge, formatEuro, formatStock } from './format.js';
 import { holdSentence, holdBasisText, holdGroupsText } from './hold-text.js';
 import { dateLocale, tr } from './i18n.js';
-import { loadedFeeds, perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
+import { renderMixIndex } from './mix-index-view.js';
+import { feedingMixIndex, loadedFeeds, perAnimalDay, feedingGroupShares, mainGroupDmPerAnimalDay, mixDmFraction } from '../core/index.js';
 
 /** Dauer einer Fütterung; bei Ballen nach Bedarf erst mit der nächsten Vorlage bekannt @param {any} p */
 const hoursText = (p) => (p.hours === null ? tr('Dauer offen')
@@ -177,6 +178,7 @@ export function renderFeedingDetail(entry, ui = {}) {
         <div class="totals-row"><span class="label">${tr('Gesamt TM')}</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">${tr('Soll {kg}', { kg: formatKg(t.targetDmKg) })} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
+      ${renderMixIndex(feedingMixIndex(p), (id) => { const i = p.items.find((/** @type {any} */ x) => x.itemId === id); return i ? name(i) : id; })}
       ${cost ? renderFeedingCost(cost, p, shares) : ''}
       ${ui.holdEstimate && !voided ? renderHoldEstimate(ui.holdEstimate, p) : ''}
       ${ui.mixDm ? renderMixDm(ui.mixDm, event.id, !!voided) : ''}

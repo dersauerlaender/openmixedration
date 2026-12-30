@@ -70,3 +70,4 @@ export * from './intakemilk.js';
 export * from './labreport.js';
 export * from './filekind.js';
 export * from './milkcontents.js';
+export * from './mixindex.js';

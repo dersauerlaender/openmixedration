@@ -3,6 +3,11 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.201.0', date: '2026-12-30', items: [
+    'Neu: der Mischindex. 100 heißt, das Verhältnis der Futtermittel stimmt genau, auch wenn insgesamt mehr oder weniger geladen wurde. Ist ein Futtermittel 10 % zu knapp, sind es 90, fehlt eines ganz, ist er 0. Er rechnet immer mit den genauen Mengen.',
+    'Vor dem Beladen siehst du, welcher Mischindex mit den Stufen deiner Waage höchstens möglich ist. Danach stehen der erreichte Wert sowie das knappste und das reichlichste Futtermittel in der Übersicht und in der gespeicherten Fütterung, auch bei alten Fütterungen.',
+    'Auswertung und Diagramme: Mischindex im Mittel und als Verlauf.',
+  ] },
   { version: '0.200.1', date: '2026-12-30', items: [
     'Polnisch, Rumänisch und Englisch: Unsichere Fachbegriffe in ganzen Sätzen gegengeprüft und verbessert, zum Beispiel beständige Stärke, Feinwaage, Mischration, Siloschlauch und Höchstpreis frei Hof.',
   ] },

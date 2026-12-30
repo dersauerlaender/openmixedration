@@ -1,6 +1,7 @@
 // Auswertungen über einen Zeitraum: verfütterte Mengen in FM und TM, vorgelegte TM je Tier und Tag,
 // Mischgenauigkeit und Verluste. Alles aus Ereignissen; die Fütterungen tragen ihren TS-Gehalt selbst.
 
+import { feedingMixIndex } from './mixindex.js';
 import { feedingConsumption, computeStock, voidedIds, localDate } from './stock.js';
 import { feedingsWithWagon } from './wagon.js';
 import { withEffectiveGroups } from './bales.js';
@@ -105,6 +106,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
   /** @type {number[]} */ const devFm = [];
   /** @type {number[]} */ const devDm = [];
   /** @type {Record<string, number[]>} */ const devByFeed = {};
+  /** @type {number[]} */ const mixIndexes = [];
   const severityCounts = { excellent: 0, good: 0, fair: 0, poor: 0, bad: 0, none: 0 };
   // Futterreste im Trog: Aufnahme = Vorlage + im Trog gelassene der vorigen − Reste bei der nächsten (nur Hauptgruppe)
   const intakeOf = feedingIntake(events);
@@ -180,6 +182,8 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
     }
 
     const t = p.totals ?? {};
+    const mix = feedingMixIndex(p);
+    if (mix) mixIndexes.push(mix.index);
     // Mit freier Kategorie zählt die Abweichung in TM, sonst in FM
     const inDm = ratedInDm(p.items);
     if (!inDm && Number.isFinite(t.deviationFm)) devFm.push(Math.abs(t.deviationFm));
@@ -277,6 +281,7 @@ export function feedingReport(events, { from, to, groupId, feeds = {}, grades, a
     days: Object.entries(byDay).map(([date, { closedDmKg, ...v }]) => ({ date, ...v, dmPerAnimalDay: v.animalDays > EPS ? closedDmKg / v.animalDays : null })),
     animalDays: totalAnimalDays,
     accuracy: {
+      meanMixIndex: mean(mixIndexes),
       meanAbsDeviationFm: mean(devFm),
       meanAbsDeviationDm: mean(devDm),
       maxAbsDeviationFm: devFm.length ? Math.max(...devFm) : null,

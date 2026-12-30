@@ -19,7 +19,7 @@ export function formatValue(v, unit) {
   if (unit === '€') return `${new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} €`;
   if (unit === 'mm' || unit === '°C' || unit === 'h') return `${nf(1).format(v)} ${unit}`;
   if (unit === '%') return `${nf(2).format(v)} %`;
-  if (unit === 'THI') return nf(1).format(v);
+  if (unit === 'THI' || unit === 'Index') return nf(1).format(v);
   return nf(0).format(v);
 }
 /** Achsenwert mit so vielen Nachkommastellen, wie der Schritt braucht @param {number} v @param {string} unit @param {number} step */

@@ -3,11 +3,12 @@
 
 import {
   compensationOffer, currentUnloadGroupId, dmEstimate, evaluateLoading, evaluateUnloading, feedsInOpenSteps, fifoBatch, groupTargets,
-  isLastOpenUnloadGroup, loadingTargets, openBatches, perAnimalDay, readingAmounts, restGroupOf, restLots, summarizeLoading, timerProgress,
+  isLastOpenUnloadGroup, loadItemIds, loadingTargets, mixIndex, possibleMixIndex, withPossible, openBatches, perAnimalDay, readingAmounts, restGroupOf, restLots, summarizeLoading, timerProgress,
   toleranceAbove, unloadAmounts, unloadedShare,
 } from '../core/index.js';
 import { currentStock, feeds, limits, now, ration, scaleStep, state } from './runtime.js';
 import { esc } from './home.js';
+import { renderMixIndex } from './mix-index-view.js';
 import { renderUnload, renderUnloadSummary, wrongWayOverlay } from './unload-view.js';
 import { bar } from './bar.js';
 import { simpleViewPref } from './settings.js';
@@ -491,6 +492,14 @@ function renderUnloadQuestion(e, targets) {
     </section>`;
 }
 
+/** Mischindex der fertigen Beladung mit dem möglichen @param {ReturnType<typeof summarizeLoading>} sum @param {any} targets @param {Active|undefined} a */
+function summaryMixIndex(sum, targets, a) {
+  const reached = mixIndex(/** @type {any} */ (sum.items), targets.adjustment);
+  if (!reached || !a) return reached;
+  return withPossible(reached, possibleMixIndex(targetsFor(a.setup, a.groups).items, loadItemIds(ration), {
+    scaleMode: a.setup.scaleMode, startReading: a.setup.startReading, scaleStepKg: scaleStep(), fineScaleLimitKg: a.session.fineScaleLimitKg }));
+}
+
 /**
  * @param {any} e @param {any} targets
  * @param {{buttons?: boolean, share?: number, title?: string}} [opts] buttons: false für die gemeinsame Übersicht nach dem Entladen
@@ -532,6 +541,7 @@ function renderSummary(e, targets, opts = {}) {
         <div class="totals-row"><span class="label">${tr('Gesamt TM')}</span><span class="num">${formatKg(t.actualDmKg)}</span><strong>${devBadge(t.deviationDm)}</strong>
           <span class="sub">${tr('Soll {kg}', { kg: formatKg(t.targetDmKg) })} · ${signedKg(t.deviationDmKg)}</span></div>
       </div>
+      ${open ? '' : renderMixIndex(summaryMixIndex(sum, targets, act), itemLabel)}
       ${opts.buttons !== false && open ? `<p class="message">${tr('Es sind noch Schritte offen.')}</p>` : ''}
     </section>
     ${opts.buttons === false ? '' : `<div class="action-bar">${open

@@ -2,8 +2,8 @@
 // Futtermitteln gerade gearbeitet wird (syncContext). Rechnet nichts selbst, sondern ruft den Rechenkern auf.
 
 import {
-  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, inLoadOrder, isBaleRation, largeManualChange,
-  mainGroupDmPerAnimalDay, moveInOrder, orderGroups, perAnimalDay, reserveTarget, restConsumers, restFeedId, scaleBase, sessionFeeds, startLoading,
+  EVENT_TYPES, activeEntities, addReading, allowanceSuggestion, canFeedAlone, clockChangeHours, clockChangeOf, feedingTargets, groupTargets, inLoadOrder, isBaleRation, largeManualChange, loadItemIds,
+  mainGroupDmPerAnimalDay, moveInOrder, orderGroups, perAnimalDay, possibleMixIndex, reserveTarget, restConsumers, restFeedId, scaleBase, sessionFeeds, startLoading,
   thresholdsOf, troughQuestion, wagonContents,
 } from '../core/index.js';
 import {
@@ -15,6 +15,7 @@ import { allowanceDetails, allowanceFor, animalCountFor, applyGroupDefaults, coG
 import { uuidv7 } from './ids.js';
 import { keepScreenOn } from './wakelock.js';
 import { esc } from './home.js';
+import { renderPossibleMixIndex } from './mix-index-view.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { hoursMinutes, renderClockNote } from './clock-view.js';
 import { largeChangeHint, renderAllowancePage } from './trough-view.js';
@@ -380,6 +381,7 @@ export function renderSetup() {
             <td class="num">${perAnimal(t.totalDmKg)}${lastDm !== null ? `<br><span class="hint">${tr('zuletzt {value}', { value: formatKg(lastDm) })}</span>` : ''}</td></tr>
         </tbody>
       </table>
+      ${renderPossibleMixIndex(possibleMixIndex(t.items, loadItemIds(ration), { scaleMode: s.scaleMode, startReading: s.startReading, scaleStepKg: limits().scaleStepKg, fineScaleLimitKg: limits().fineScaleLimitKg }), limits().scaleStepKg, itemLabel)}
       <p class="muted small">${perGroup ? tr('TM je Tier und Tag für {name}, wie vorgelegt (mit Restfutter-Zuschlag).', { name: esc(sg[0].groupName) }) : tr('TM je Tier und Tag, wie vorgelegt (mit Restfutter-Zuschlag).')}${perGroup ? ` ${tr('FM gesamt für alle Gruppen: {list}.', { list: perGroup.groups.map((g) => `${esc(state.master.feedGroup[g.groupId]?.name ?? '')} ${formatTarget(g.targetFmKg, scaleStep())}`).join(', ') })}` : ''}</p>
       <div class="field">
         <span class="label">${tr('Waage')}</span>

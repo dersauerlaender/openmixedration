@@ -193,6 +193,9 @@ export function buildFeedingCompletedPayload(input) {
     hours: setup.hours,
     scaleMode: setup.scaleMode,
     startReading: setup.startReading ?? 0,
+    // Stufe der Waage und Feinwaage-Grenze, für den möglichen Mischindex
+    scaleStepKg: session.scaleStep,
+    fineScaleLimitKg: session.scaleStep ? session.fineScaleLimitKg : undefined,
     feeds,
     // shownDeviation ist nur Anzeige beim Beladen; gespeichert wird genau gerechnet
     items: summary.items.map(({ shownDeviation: _shown, ...i }) => ({ ...i, feedId: /** @type {any} */ (ration.items.find((x) => x.id === i.itemId))?.feedId })),
