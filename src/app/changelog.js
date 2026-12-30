@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.201.3', date: '2026-12-30', items: [
+    'Auswertung: Mischgenauigkeit und Beladestatistik sind jetzt eine Karte. Je Futtermittel siehst du die Abweichung mit Vorzeichen, als Betrag in Farbe und den Anteil bis 3 %, dazu die Beladedauer.',
+    'Mit gewählter Gruppe zählen je Futtermittel und bei den Schaufeln jetzt auch Fütterungen, bei denen die Gruppe nur mitgefüttert wurde.',
+  ] },
   { version: '0.201.2', date: '2026-12-30', items: [
     'Beladestatistik und Schaufeln stehen jetzt in der Auswertung, am Handy als Zeilen zum Aufklappen. Unter Diagramme sind nur noch die Diagramme.',
   ] },

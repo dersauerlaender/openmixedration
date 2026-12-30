@@ -1111,9 +1111,9 @@ Milchpreis kein Wert, beim IOFC auch an unvollständigen Tagen (siehe „Milch u
 Auf Wunsch (Schalter) stehen zwei Einheiten in einem Feld mit Achse links und rechts; die Werte der rechten Achse
 sind gestrichelt. **Ansichten:** Einstellungen lassen sich unter einem Namen speichern (Stammdaten `analysisView`,
 kommen per Abgleich auf alle Geräte); eine Schnellwahl wie „30 Tage“ bleibt relativ zum Tag des Öffnens.
-**Beladestatistik** (Verlauf → Auswertung, bis 30.12.2026 unter den Diagrammen): je Futtermittel Anzahl, mittlere Abweichung mit Vorzeichen und als Betrag, Anteil der
+**Beladestatistik** (Verlauf → Auswertung, seit 30.12.2026 Teil der Karte „Mischgenauigkeit“; mit Gruppe zählen auch Fütterungen, bei denen sie mitgefüttert wurde, ebenso bei den Schaufeln): je Futtermittel Anzahl, mittlere Abweichung mit Vorzeichen und als Betrag, Anteil der
 Beladungen höchstens 3 % daneben; mittlere Beladedauer.
-**Schaufeln** (Verlauf → Auswertung, unter der Beladestatistik): je Futtermittel Anzahl der Schaufeln und je Beladung,
+**Schaufeln** (Verlauf → Auswertung, unter der Mischgenauigkeit): je Futtermittel Anzahl der Schaufeln und je Beladung,
 mittleres Gewicht als volle Schaufel und über alle, höchstes Gewicht, Zeit je Schaufel und kg je Minute. Eine Schaufel
 ist eine Waagen-Eingabe mit Zunahme (Feinwaage zählt nicht). Die letzte Schaufel eines Schritts unter der Hälfte der
 größten gilt als Nachlegen. Die Zeit läuft ab der vorigen Eingabe, dem Start oder der Bestätigung eines Anweisungs- oder

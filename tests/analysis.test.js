@@ -1,7 +1,7 @@
 // Freie Analyse: Werte je Fütterung oder je Tag, Achsen nach Einheit, CSV; Beladestatistik je Futtermittel
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEvent, EVENT_TYPES, ANALYSIS_METRICS, analysisSeries, validateAnalysis, analysisCsv, loadingStats, scoopStats } from '../src/core/index.js';
+import { makeEvent, EVENT_TYPES, ANALYSIS_METRICS, analysisSeries, validateAnalysis, analysisCsv, loadingStats, scoopStats, feedingReport } from '../src/core/index.js';
 
 const close = (actual, expected, eps = 1e-6) => assert.ok(Math.abs(actual - expected) <= eps, `erwartet ${expected}, erhalten ${actual}`);
 let n = 0;
@@ -97,6 +97,18 @@ test('loadingStats: je Futtermittel Anzahl, mittlere Abweichung, Betrag und Ante
   close(gras?.withinShare ?? 0, 1);
   assert.equal(s.feedings, 3);
   close(s.meanLoadMinutes ?? 0, (20 + 30 + 20) / 3);
+});
+
+test('loadingStats und scoopStats: Gruppe zählt auch, wenn sie nur mitgefüttert wurde, wie in der Auswertung', () => {
+  const both = feeding('2026-11-24T07:00:00.000Z');
+  both.payload.groups = [{ groupId: 'kuehe', animalCount: 40, targetFmKg: 3000 }, { groupId: 'rinder', animalCount: 10, targetFmKg: 300 }];
+  const span = { from: '2026-11-24', to: '2026-11-24' };
+  for (const groupId of ['kuehe', 'rinder']) {
+    assert.equal(loadingStats([both], { ...span, groupId }).feedings, 1, groupId);
+    assert.equal(scoopStats([both], { ...span, groupId }).feedings, 1, groupId);
+    assert.equal(feedingReport([both], { ...span, groupId }).feedingCount, 1, groupId);
+  }
+  assert.equal(loadingStats([both], { ...span, groupId: 'jung' }).feedings, 0);
 });
 
 import { analysisViewConfig, validateAnalysisView, applyAnalysisView } from '../src/core/index.js';

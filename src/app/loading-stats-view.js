@@ -1,8 +1,8 @@
-// Karten „Beladestatistik“ und „Schaufeln“ der Auswertung. Nur Darstellung; gerechnet wird im Kern (loadingStats, scoopStats)
+// Auswertung: Genauigkeit je Futtermittel (in „Mischgenauigkeit“) und Karte „Schaufeln“. Nur Darstellung; gerechnet wird im Kern (loadingStats, scoopStats)
 
 import { tr } from './i18n.js';
 import { esc } from './home.js';
-import { formatPercent } from './format.js';
+import { devBadge, formatPercent } from './format.js';
 
 const nf = (/** @type {number} */ d) => new Intl.NumberFormat('de-DE', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 
@@ -25,15 +25,11 @@ export function renderScoopStats(s) {
   </section>`;
 }
 
-/** @param {ReturnType<typeof import('../core/analysis.js').loadingStats>} s */
-export function renderLoadingStats(s) {
-  if (!s.feedings) return '';
+/** Genauigkeit je Futtermittel und Beladedauer, Teil der Karte „Mischgenauigkeit“ @param {ReturnType<typeof import('../core/analysis.js').loadingStats>} s */
+export function renderFeedAccuracy(s) {
+  if (!s.feeds.length) return '';
   const rows = s.feeds.map((f) => `<tr><td>${esc(f.name)}<br><span class="muted small">${tr('{count}× geladen', { count: f.count })}</span></td>
-      <td class="num">${formatPercent(f.meanDeviation, true)}</td><td class="num">${formatPercent(f.meanAbsDeviation)}</td><td class="num">${formatPercent(f.withinShare)}</td></tr>`).join('');
-  return `<section class="card">
-    <h2>${tr('Beladestatistik')}</h2>
-    <p class="muted small">${tr('{count} Fütterungen mit Mischwagen im Zeitraum', { count: s.feedings })}${s.meanLoadMinutes !== null ? ` · ${tr('Beladedauer im Mittel {value} min', { value: nf(0).format(s.meanLoadMinutes) })}` : ''}.</p>
-    <table class="summary compact"><thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('Ø Abw.')}</th><th class="num">${tr('Ø Betrag')}</th><th class="num">${tr('bis 3 %')}</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="muted small">${tr('Ø Abw. mit Vorzeichen zeigt, ob eher zu viel oder zu wenig geladen wird; Ø Betrag, wie genau. „bis 3 %“: Anteil der Beladungen höchstens 3 % daneben.')}</p>
-  </section>`;
+      <td class="num">${formatPercent(f.meanDeviation, true)}</td><td class="num">${devBadge(f.meanAbsDeviation, false)}</td><td class="num">${formatPercent(f.withinShare)}</td></tr>`).join('');
+  return `<p class="muted small">${tr('{count} Fütterungen mit Mischwagen im Zeitraum', { count: s.feedings })}${s.meanLoadMinutes !== null ? ` · ${tr('Beladedauer im Mittel {value} min', { value: nf(0).format(s.meanLoadMinutes) })}` : ''}.</p>
+    <table class="summary compact"><thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('Ø Abw.')}</th><th class="num">${tr('Ø Betrag')}</th><th class="num">${tr('bis 3 %')}</th></tr></thead><tbody>${rows}</tbody></table>`;
 }

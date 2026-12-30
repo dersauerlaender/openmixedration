@@ -12,6 +12,8 @@ import { milkFromIntake } from './intakemilk.js';
 import { milkContentsByDay } from './milkcontents.js';
 import { weatherDays } from './weatherdays.js';
 import { feedingMixIndex } from './mixindex.js';
+import { feedingsWithWagon } from './wagon.js';
+import { feedingGroupShares } from './unloading.js';
 
 /**
  * Wählbare Werte. unit: Einheit der Achse ('share' = Anteil 0–1, angezeigt in %). agg: Zusammenfassung je Tag.
@@ -316,15 +318,21 @@ export function analysisCsv(r) {
 }
 
 /**
+ * Fütterungen mit Mischwagen im Zeitraum; mit Gruppe wie in `feedingReport` alle, an denen sie beteiligt war, auch mitgefüttert.
+ * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string}} options
+ */
+const loadedFeedings = (events, { from, to, groupId }) => feedingsWithWagon(events).filter((f) => {
+  const d = localDate(Date.parse(f.occurredAt));
+  return d >= from && d <= to && !f.payload.openEnded && (!groupId || feedingGroupShares(f.payload).some((/** @type {any} */ g) => g.groupId === groupId));
+});
+
+/**
  * Beladestatistik eines Zeitraums: je Futtermittel Anzahl der Beladungen, mittlere Abweichung (mit Vorzeichen und
  * als Betrag) und Anteil höchstens 3 % daneben (Stufen „sehr gut“ und „gut“); dazu die mittlere Beladedauer.
  * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string, grades?:any}} options
  */
 export function loadingStats(events, { from, to, groupId, grades }) {
-  const feedings = effectiveFeedings(events).filter((f) => {
-    const d = localDate(Date.parse(f.occurredAt));
-    return d >= from && d <= to && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded;
-  });
+  const feedings = loadedFeedings(events, { from, to, groupId });
   /** @type {Map<string, {feedId:string, name:string, deviations:number[], targetFmKg:number, actualFmKg:number}>} */
   const byFeed = new Map();
   for (const f of feedings) {
@@ -364,10 +372,7 @@ export const SCOOP_PAUSE_SECONDS = 20 * 60;
  * @param {import('./events.js').OmrEvent[]} events @param {{from:string, to:string, groupId?:string}} options
  */
 export function scoopStats(events, { from, to, groupId }) {
-  const feedings = effectiveFeedings(events).filter((f) => {
-    const d = localDate(Date.parse(f.occurredAt));
-    return d >= from && d <= to && (!groupId || f.payload.groupId === groupId) && !f.payload.openEnded && !f.payload.baleFeeding;
-  });
+  const feedings = loadedFeedings(events, { from, to, groupId }).filter((f) => !f.payload.baleFeeding);
   /** @type {Map<string, {feedId:string, name:string, kgs:number[], full:number[], topUps:number, loadings:number, seconds:number[], timedKg:number}>} */
   const byFeed = new Map();
   let scoops = 0;

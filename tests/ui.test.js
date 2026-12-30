@@ -320,8 +320,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
 
     // Übrige Bereiche öffnen sich ohne Fehler
     await page.click('[data-action=history-mode][data-value=report]');
-    // Beladestatistik und Schaufeln stehen in der Auswertung als Ergebniszeilen
-    await page.waitFor(`document.querySelector('[data-more="report:loading"] table') && document.querySelector('[data-more="report:scoops"] table')`, 'Beladestatistik und Schaufeln in der Auswertung');
+    // Genauigkeit je Futtermittel und Schaufeln stehen in der Auswertung als Ergebniszeilen
+    await page.waitFor(`document.querySelector('[data-more="report:accuracy"] table') && document.querySelector('[data-more="report:scoops"] table')`, 'Mischgenauigkeit und Schaufeln in der Auswertung');
     await page.click('[data-action=history-mode][data-value=journal]');
     await fill('[data-journal=q]', 'Testgerät');
     await page.waitFor("/[0-9]+ Einträge/.test(document.body.innerText) && !document.body.innerText.includes('Fütterung ·')", 'Protokoll nach der Suche gefiltert');

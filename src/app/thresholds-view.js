@@ -56,7 +56,7 @@ export function renderThresholds(d, problems, part = 'feeding') {
     ${slider('refusalControl.maxStep', tr('Größte Änderung je Fütterung'), d.refusalControl.maxStep, { min: 0.5, max: 10, step: 0.5, unit: 'pp' })}
     ${slider('refusalControl.suggestAbove', tr('Ration anpassen vorschlagen ab'), d.refusalControl.suggestAbove, { min: 1, max: 20, step: 0.5, unit: 'pp', hint: tr('Abweichung des angepassten Zuschlags vom Ziel.') })}
     ${slider('refusalControl.suggestAfter', tr('bei so vielen Fütterungen in Folge'), d.refusalControl.suggestAfter, { min: 1, max: 10, step: 1, unit: 'count' })}`, 'threshold-refusal'),
-    resultRow(tr('Bewertung der Abweichung'), tr('Sehr gut unter {percent}, schlecht ab {percent2}', { percent: pct(d.grades.excellent), percent2: pct(d.grades.fair) }), `    <p class="muted small">${tr('Farben in Verlauf, Auswertung und Beladestatistik.')}</p>
+    resultRow(tr('Bewertung der Abweichung'), tr('Sehr gut unter {percent}, schlecht ab {percent2}', { percent: pct(d.grades.excellent), percent2: pct(d.grades.fair) }), `    <p class="muted small">${tr('Farben in Verlauf und Auswertung.')}</p>
     ${slider('grades.excellent', tr('Sehr gut unter'), d.grades.excellent, { min: 0, max: 10, step: 0.5, unit: '%' })}
     ${slider('grades.good', tr('Gut bis'), d.grades.good, { min: 0, max: 15, step: 0.5, unit: '%' })}
     ${slider('grades.fair', tr('Mittel bis'), d.grades.fair, { min: 0, max: 20, step: 0.5, unit: '%' })}

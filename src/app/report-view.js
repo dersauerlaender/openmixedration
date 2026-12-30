@@ -5,7 +5,7 @@ import { formatIndex } from './mix-index-view.js';
 import { dateLocale, tr, trMessage } from './i18n.js';
 import { esc } from './home.js';
 import { resultRow } from './form.js';
-import { renderLoadingStats, renderScoopStats } from './loading-stats-view.js';
+import { renderFeedAccuracy, renderScoopStats } from './loading-stats-view.js';
 import { iofcTable, iofcSeries } from '../core/index.js';
 import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEuroPerT, formatKg } from './format.js';
 
@@ -277,17 +277,10 @@ export function renderReport(r, ui) {
       </div>
       <p class="label">${tr('Fütterungen nach Abweichung gesamt FM (mit freier Kategorie: TM)')}</p>
       <div class="sev-dist">${['excellent', 'good', 'fair', 'poor', 'bad'].map((k) => `<span class="sev sev-${k}">${severityText()[k]}: ${counts[k] ?? 0}</span>`).join('')}</div>
-      <table class="summary">
-        <thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('Ø Abweichung')}</th></tr></thead>
-        <tbody>${Object.entries(a.byFeed).sort(([, x], [, y]) => y.meanAbsDeviation - x.meanAbsDeviation)
-          .map(([feedId, d]) => `<tr><td>${esc(r.byFeed[feedId]?.name ?? feedId)}</td><td class="num">${devBadge(d.meanAbsDeviation, false)}</td></tr>`).join('')}</tbody>
-      </table>
-      <p class="muted small help-text">${tr('Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %. Fütterungen mit freier Kategorie (z. B. Grassilage) werden in TM bewertet und zählen nicht bei der Abweichung FM.')} ${tr('Mischindex: das am knappsten geladene Futtermittel im Verhältnis zum reichlichsten. 100 heißt genau wie geplant gemischt, auch wenn insgesamt mehr oder weniger geladen wurde. Fehlt ein Futtermittel, ist er 0.')}</p>
+      ${ui.loading ? renderFeedAccuracy(ui.loading) : ''}
+      <p class="muted small help-text">${tr('Ø Abw. mit Vorzeichen zeigt, ob eher zu viel oder zu wenig geladen wird; Ø Betrag, wie genau. „bis 3 %“: Anteil der Beladungen höchstens 3 % daneben.')} ${tr('Mittel der Beträge: +2 % und −2 % ergeben 2 %, nicht 0 %. Fütterungen mit freier Kategorie (z. B. Grassilage) werden in TM bewertet und zählen nicht bei der Abweichung FM.')} ${tr('Mischindex: das am knappsten geladene Futtermittel im Verhältnis zum reichlichsten. 100 heißt genau wie geplant gemischt, auch wenn insgesamt mehr oder weniger geladen wurde. Fehlt ein Futtermittel, ist er 0.')}</p>
     </section>` : '';
 
-  // Beladung: Genauigkeit und Schaufeln je Futtermittel
-  const loading = ui.loading ? renderLoadingStats(ui.loading) : '';
-  const loadMinutes = ui.loading?.meanLoadMinutes ?? null;
   const scoops = ui.scoops ? renderScoopStats(ui.scoops) : '';
 
   // Verluste
@@ -308,7 +301,7 @@ export function renderReport(r, ui) {
     </section>` : '';
 
   // PC: links der Verlauf und der IOFC, rechts die Aufstellungen je Futtermittel
-  if (ui.wide) return `${controls}${overview}<div class="cols report-cols"><div>${chart}${intakeMilk}${iofcCard}${accuracy}</div><div>${feedTable}${costCard}${extrasCard}${loading}${scoops}${weather}${losses}</div></div>`;
+  if (ui.wide) return `${controls}${overview}<div class="cols report-cols"><div>${chart}${intakeMilk}${iofcCard}${accuracy}</div><div>${feedTable}${costCard}${extrasCard}${scoops}${weather}${losses}</div></div>`;
   const ioPerCow = ioRows.find((x) => x.key === 'iofc')?.perCow ?? null;
   const ioResult = !ioHasMilk ? tr('Milch fehlt') : ioG?.iofcEur === null ? tr('Milchpreis fehlt') : `${tr('{amount} je Kuh und Tag', { amount: ioPerCow === null ? '–' : formatEuro(ioPerCow) })}${ioG?.carried || ioG?.priceProvisional ? `, ${tr('vorläufig')}` : ''}`;
   const costResult = !c || noPrices ? tr('Preise fehlen') : `${costFrom(formatEuro(c.totalEur))}${c.perAnimalDayEur === null ? '' : ` · ${tr('{amount} je Tier und Tag', { amount: costFrom(formatEuro(c.perAnimalDayEur)) })}`}`;
@@ -320,7 +313,6 @@ export function renderReport(r, ui) {
     folded(feedTable, 'feeds', tr('{count} Futtermittel, {amount}', { count: feeds.length, amount: formatStock(r.totals.fmKg) })),
     folded(extrasCard, 'extras', x ? tr('mit Mischration {value} TM je Tier', { value: kgPerAnimal(x.totalDmPerAnimalDay) }) : ''),
     folded(accuracy, 'accuracy', a.meanAbsDeviationDm === null || a.meanAbsDeviationDm === undefined ? '' : tr('Ø Abweichung TM {percent}', { percent: formatPercent(a.meanAbsDeviationDm) })),
-    folded(loading, 'loading', loadMinutes === null ? '' : tr('Beladedauer im Mittel {value} min', { value: N0.format(loadMinutes) })),
     folded(scoops, 'scoops', tr('{count} Schaufeln', { count: ui.scoops?.scoops ?? 0 })),
     folded(weather, 'weather'),
     folded(losses, 'losses', tr('Verwurf {amount}, Inventur {diff}', { amount: formatStock(l.discardFmKg), diff: `${l.inventoryDiffFmKg > 0 ? '+' : ''}${formatStock(l.inventoryDiffFmKg)}` })),
