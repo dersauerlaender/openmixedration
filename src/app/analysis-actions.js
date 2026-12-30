@@ -1,7 +1,7 @@
 // Freie Analyse: Zustand, Rechnung über den Kern, CSV-Download
 
 import { tr } from './i18n.js';
-import { weatherDays, weatherSummary, ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, loadingStats, scoopStats, activeEntities, periodPreset, effectiveFeedings, thresholdsOf, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
+import { weatherDays, weatherSummary, ANALYSIS_METRICS, analysisSeries, analysisCsv, validateAnalysis, activeEntities, periodPreset, effectiveFeedings, analysisViewConfig, applyAnalysisView, validateAnalysisView } from '../core/index.js';
 import { saveMasterData } from './masterdata-actions.js';
 import { textDialog, confirmDialog } from './dialog.js';
 import { uuidv7 } from './ids.js';
@@ -34,8 +34,6 @@ export function renderAnalysisTab() {
   return renderAnalysis(a, {
     result, problems, metrics: ANALYSIS_METRICS.filter((m) => (!m.weather || hasWeather) && (!m.needsNutrients || feedsWithNutrients() > 0) || a.series.some((s) => s.metric === m.key)), groups, wide: isWide(),
     feeds: activeEntities(state.master.feed).sort((x, y) => x.name.localeCompare(y.name, 'de')),
-    scoops: scoopStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined }),
-    stats: loadingStats(state.events, { from: a.from, to: a.to, groupId: a.groupId || undefined, grades: thresholdsOf(state.master).grades }),
     weatherSources: showsWeather ? weatherSummary(weather, a.from, a.to)?.sources ?? [] : [],
     views: activeEntities(/** @type {any} */ (state.master).analysisView ?? {}),
   });

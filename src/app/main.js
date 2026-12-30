@@ -21,6 +21,8 @@ import {
   feedsInCategory,
   chooseBatch,
   feedingReport,
+  loadingStats,
+  scoopStats,
   periodPreset,
   groupFeedingStatus,
   troughLevels,
@@ -1784,7 +1786,10 @@ function renderTab() {
     const feedNames = Object.fromEntries(Object.values(state.master.feed).map((f) => [f.id, f.name]));
     const today = todayLocal();
     const iofcResult = derived('iofc', `${rp.from}|${rp.to}|${today}|${asOf}`, () => iofc(state.events, { ...period, groups: state.master.feedGroup, today }));
-    return updateBar + tabs + renderReport(report, { preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcEcm: iofcEcmPref(), iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp), intakeMilkHtml: intakeMilkHtml(rp) });
+    const span = { from: rp.from, to: rp.to, groupId: rp.groupId || undefined };
+    const loading = derived('loadingStats', `${rp.from}|${rp.to}|${rp.groupId}`, () => loadingStats(state.events, { ...span, grades: limits().grades }));
+    const scoops = derived('scoopStats', `${rp.from}|${rp.to}|${rp.groupId}`, () => scoopStats(state.events, span));
+    return updateBar + tabs + renderReport(report, { loading, scoops, preset: rp.preset, groups: activeEntities(state.master.feedGroup), selectedDay: rp.selectedDay, feedNames, iofc: iofcResult, iofcEcm: iofcEcmPref(), iofcGroup: rp.iofcGroup, iofcFeeds: rp.iofcFeeds, wide: isWide(), weatherHtml: weatherReportHtml(rp), intakeMilkHtml: intakeMilkHtml(rp) });
   }
   if (state.tab === 'stock') {
     const stock = currentStock();

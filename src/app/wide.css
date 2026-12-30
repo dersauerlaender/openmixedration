@@ -57,7 +57,6 @@ body.wide table.iofc th { font-size: 13px; }
 
 /* Analyse: Einstellungen links, sie bleiben beim Blättern stehen */
 body.wide .analysis-cols { grid-template-columns: 340px minmax(0, 1fr); }
-body.wide .analysis-cols .analysis-cols, body.wide .analysis-cols .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 body.wide .an-tick { font-size: 12px; }
 body.wide .an-hit:hover { fill: color-mix(in srgb, var(--accent) 10%, transparent); }
 body.wide .an-legend { flex-direction: row; flex-wrap: wrap; gap: 4px 20px; }
@@ -103,6 +102,5 @@ body.wide .ration-wide .form-actions button.big, body.wide .ration-wide .form-ac
   body.wide .analysis-cols { grid-template-columns: 310px minmax(0, 1fr); }
   body.wide .analysis-cols input[type=date] { font-size: 15px; padding-inline: 6px; }
   body.wide .iofc-chart .spark-tick { font-size: 12px; }
-  body.wide .analysis-cols .analysis-cols, body.wide .analysis-cols .cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
   body.wide .an-tick { font-size: 15px; }
 }

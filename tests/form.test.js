@@ -334,7 +334,7 @@ test('Diagramme am Handy: Das Diagramm steht vor den Einstellungen, gespeicherte
   const { renderAnalysis } = await import('../src/app/analysis-view.js');
   const a = { from: '2026-12-01', to: '2026-12-02', preset: '7d', groupId: '', granularity: 'day', chart: 'line', series: [{ metric: 'fm' }] };
   const result = { granularity: 'day', x: [{ key: '2026-12-01', date: '2026-12-01' }, { key: '2026-12-02', date: '2026-12-02' }], series: [{ label: 'FM', unit: 'kg', values: [1, 2] }] };
-  const info = (/** @type {any[]} */ views, /** @type {any} */ r) => /** @type {any} */ ({ metrics: [{ key: 'fm', label: 'FM' }], feeds: [], groups: [], views, problems: [], result: r, stats: { feedings: 0, count: 0 } });
+  const info = (/** @type {any[]} */ views, /** @type {any} */ r) => /** @type {any} */ ({ metrics: [{ key: 'fm', label: 'FM' }], feeds: [], groups: [], views, problems: [], result: r });
   const at = (/** @type {string} */ html, /** @type {string} */ h) => html.indexOf(`<h2>${h}</h2>`);
   const none = renderAnalysis(/** @type {any} */ (a), info([], result));
   assert.ok(at(none, 'Verlauf') >= 0 && at(none, 'Verlauf') < at(none, 'Werte') && at(none, 'Werte') < at(none, 'Ansichten'));

@@ -280,11 +280,11 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
     await page.waitFor("document.body.innerText.includes('Reichweite je Futtermittel')", 'Standard wiederhergestellt');
     assert.equal((await page.evaluate(heads))[0], 'Reichweite je Futtermittel');
 
-    // Freie Analyse: Diagramm und Beladestatistik der Fütterung von heute, zweiter Wert mit eigener Einheit
+    // Freie Analyse: Diagramm der Fütterung von heute, zweiter Wert mit eigener Einheit
     await page.click('[data-tab=history]');
     await page.click('[data-action=history-mode][data-value=analysis]');
     await page.waitFor("document.querySelector('.an-chart')", 'Diagramm der Analyse');
-    assert.ok(await page.has('h2', 'Beladestatistik'));
+    assert.equal(await page.has('h2', 'Beladestatistik'), false);
     await page.click('[data-action=analysis-add]');
     await page.evaluate(`(() => { const s = document.querySelector('[data-analysis-series="1"][data-field=metric]'); s.value = 'deviationDm'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await page.waitFor("document.body.innerText.includes('Je Einheit ein eigenes Feld')", 'zweites Feld für Prozent');
@@ -320,6 +320,8 @@ test('Klicktest: Sicherung einlesen, beladen, neu laden, entladen, speichern, Ve
 
     // Übrige Bereiche öffnen sich ohne Fehler
     await page.click('[data-action=history-mode][data-value=report]');
+    // Beladestatistik und Schaufeln stehen in der Auswertung als Ergebniszeilen
+    await page.waitFor(`document.querySelector('[data-more="report:loading"] table') && document.querySelector('[data-more="report:scoops"] table')`, 'Beladestatistik und Schaufeln in der Auswertung');
     await page.click('[data-action=history-mode][data-value=journal]');
     await fill('[data-journal=q]', 'Testgerät');
     await page.waitFor("/[0-9]+ Einträge/.test(document.body.innerText) && !document.body.innerText.includes('Fütterung ·')", 'Protokoll nach der Suche gefiltert');

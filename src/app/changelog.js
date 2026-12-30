@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.201.2', date: '2026-12-30', items: [
+    'Beladestatistik und Schaufeln stehen jetzt in der Auswertung, am Handy als Zeilen zum Aufklappen. Unter Diagramme sind nur noch die Diagramme.',
+  ] },
   { version: '0.201.1', date: '2026-12-30', items: [
     'Übersetzung prüfen: Die unsichersten Begriffe stehen jetzt ganz oben, mit kurzer Erklärung. Du musst nicht alles prüfen, auch ein einzelner verbesserter Begriff lässt sich senden.',
   ] },
