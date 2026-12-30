@@ -25,13 +25,16 @@ jobs:
           Copy-Item server "$env:RUNNER_TEMP/Mein Server" -Recurse
           Copy-Item src/core/qr.js "$env:RUNNER_TEMP/Mein Server"
           Set-Location "$env:RUNNER_TEMP/Mein Server"
-          Set-Content in.txt "J`r`n"
-          $p = Start-Process cmd -ArgumentList '/c', 'start-windows.bat' -RedirectStandardInput in.txt -RedirectStandardOutput out.txt -RedirectStandardError err.txt -PassThru -NoNewWindow
-          $answer = $null
-          for ($i = 0; $i -lt 300 -and -not $answer; $i++) { Start-Sleep 2; try { $answer = Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch {}; if ($p.HasExited) { break } }
-          Get-Content out.txt | Select-String -NotMatch 'Einladungscode'; Get-Content err.txt
+          $wait = { param($n) for ($i = 0; $i -lt $n; $i++) { try { return Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch { Start-Sleep 2 } } }
+          $down = { for ($i = 0; $i -lt 20; $i++) { try { Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 2 | Out-Null; Start-Sleep 1 } catch { return } }; throw 'Server läuft noch' }
+          $tray = { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*tray.ps1*' }) }
+          $relay = { @(Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like '*relay.php*' }) }
+          cmd /c start-windows.bat
+          $answer = & $wait 200
           if ($answer.service -ne 'openmixedration-relay') { throw 'Server antwortet nicht' }
-          $invite = (Select-String -Path out.txt -Pattern 'Einladungscode: (\S+)').Matches[0].Groups[1].Value
+          if ((& $tray).Count -ne 1) { throw 'Symbol läuft nicht' }
+          $php = (& $relay)[0].ExecutablePath
+          $invite = & $php -r 'echo (require "config.php")["inviteCode"];'
           $access = @{ farmId = 'a' * 32; deviceId = 'x'; deviceKey = 'c' * 64 }
           $call = { param($b) Invoke-RestMethod http://127.0.0.1:8787/ -Method Post -Body (($access + $b) | ConvertTo-Json -Depth 4) }
           & $call @{ action = 'create'; invite = $invite; joinKey = 'b' * 64 } | Out-Host
@@ -39,26 +42,38 @@ jobs:
           $got = & $call @{ action = 'fetch'; after = 0 }
           if ($sent.seq -ne 1 -or $got.packets[0].data -ne 'QUJD') { throw 'Pakete kommen nicht an' }
           $page = (Invoke-WebRequest http://localhost:8787/start).Content
-          $ip = (Select-String -Path out.txt -Pattern 'http://(\d+\.\d+\.\d+\.\d+):8787').Matches[0].Groups[1].Value
-          if (-not $page.Contains($invite) -or -not $page.Contains("http://${ip}:8787/") -or -not $page.Contains('function qrSvg')) { throw 'Startseite unvollständig' }
+          $ip = [regex]::Match($page, 'http://(\d+\.\d+\.\d+\.\d+):8787').Groups[1].Value
+          if (-not $ip) { throw 'Adresse fehlt' }
+          if (-not $page.Contains($invite) -or -not $page.Contains('function qrSvg')) { throw 'Startseite unvollständig' }
           $lan = Invoke-WebRequest "http://${ip}:8787/start" -SkipHttpErrorCheck
           if ($lan.StatusCode -ne 404 -or $lan.Content.Contains($invite)) { throw 'Startseite im Netz sichtbar' }
-          if (-not (Select-String -Path out.txt -Pattern 'http://\d+\.\d+\.\d+\.\d+:8787')) { throw 'Adresse fehlt' }
-          taskkill /T /F /PID $p.Id | Out-Null
+
+          # Noch einmal öffnen startet keinen zweiten Server
+          cmd /c start-windows.bat auto; Start-Sleep 8
+          if ((& $tray).Count -ne 1 -or (& $relay).Count -ne 1) { throw 'Doppelt gestartet' }
+          # Server abgestürzt: das Symbol startet ihn neu
+          $old = (& $relay)[0].ProcessId
+          Stop-Process -Id $old -Force; Start-Sleep 6
+          if (-not (& $wait 15) -or (& $relay)[0].ProcessId -eq $old) { throw 'Kein Neustart nach Absturz' }
+          # Symbol abgestürzt: Der übrige Server wird beim nächsten Start ersetzt
+          $old = (& $relay)[0].ProcessId
+          Stop-Process -Id (& $tray)[0].ProcessId -Force
+          cmd /c start-windows.bat auto; Start-Sleep 8
+          if (-not (& $wait 15) -or (& $relay).Count -ne 1 -or (& $relay)[0].ProcessId -eq $old) { throw 'Übriger Server nicht ersetzt' }
+          Stop-Process -Id (& $tray)[0].ProcessId -Force
+          Stop-Process -Id (& $relay)[0].ProcessId -Force
+          & $down
 
           # Automatischer Start: einschalten, wie nach der Anmeldung starten, wieder ausschalten
           $link = "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Startup/OpenMixedRation Server.lnk"
-          $toggle = { Start-Process cmd -ArgumentList '/c', 'autostart-windows.bat' -RedirectStandardInput in.txt -RedirectStandardOutput auto.txt -Wait -NoNewWindow; Get-Content auto.txt }
-          & $toggle
-          if (-not (Test-Path $link)) { throw 'Autostart nicht eingerichtet' }
-          for ($i = 0; $i -lt 20; $i++) { try { Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 2 | Out-Null; Start-Sleep 1 } catch { break } }
+          $auto = { param($on) powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tray.ps1 -Load; Set-Autostart `$$on; Test-Autostart" }
+          if ((& $auto $true) -ne 'True' -or -not (Test-Path $link)) { throw 'Autostart nicht eingerichtet' }
           Start-Process $link
-          $answer = $null
-          for ($i = 0; $i -lt 60 -and -not $answer; $i++) { Start-Sleep 2; try { $answer = Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch {} }
+          $answer = & $wait 60
           if ($answer.service -ne 'openmixedration-relay') { throw 'Server startet nicht über den Autostart' }
           $again = & $call @{ action = 'fetch'; after = 0 }
           if ($again.packets[0].data -ne 'QUJD') { throw 'Daten nach dem Neustart weg' }
-          & $toggle
-          if (Test-Path $link) { throw 'Autostart nicht ausgeschaltet' }
+          if ((& $auto $false) -ne 'False' -or (Test-Path $link)) { throw 'Autostart nicht ausgeschaltet' }
+          & $tray | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
           Get-Process php -ErrorAction SilentlyContinue | Stop-Process -Force
           exit 0

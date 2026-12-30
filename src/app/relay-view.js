@@ -49,9 +49,9 @@ export function renderRelayCard(info) {
         <ol>
           <li>${tr('Diese App am PC öffnen, z. B. am Stall-PC, und hier herunterladen.')}</li>
           <li>${tr('Rechtsklick auf die ZIP-Datei → „Alle extrahieren“, dann im neuen Ordner „start-windows.bat“ öffnen. Warnt Windows vor einer unbekannten App: „Weitere Informationen“ → „Trotzdem ausführen“.')}</li>
-          <li>${tr('Fehlt PHP, bietet das Fenster die Installation an. Fragt die Firewall, nur „Private Netzwerke“ erlauben.')}</li>
+          <li>${tr('Fehlt PHP, bietet der Server die Installation an. Fragt die Firewall, nur „Private Netzwerke“ erlauben.')}</li>
           <li>${tr('Im Browser öffnet sich die Startseite. Dort „Diesen PC einrichten“ wählen. Danach zeigt die App am PC den QR-Code für die Handys.')}</li>
-          <li>${tr('Das schwarze Fenster muss offen bleiben und der PC an sein. Damit der Server nach jeder Windows-Anmeldung von selbst startet, einmal „autostart-windows.bat“ öffnen.')}</li>
+          <li>${tr('Der Server läuft als Symbol neben der Uhr, eventuell hinter dem Pfeil: grün heißt läuft, rot heißt läuft nicht. Ein Klick darauf öffnet das Menü. Dort „Mit Windows starten“ wählen, dann startet er nach jeder Windows-Anmeldung von selbst. Der PC muss an sein.')}</li>
         </ol>
         <a class="button secondary big" href="server/openmixedration-server.zip" download>${tr('Server herunterladen')}</a>
       </details>

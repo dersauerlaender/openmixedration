@@ -54,7 +54,7 @@ function showStartPage(array $config, PDO $db, array $hints): void {
   <p class="muted">Mit der App (Einstellungen → Automatischer Abgleich → „QR-Code scannen“) oder der Kamera scannen. Nur für das erste Gerät.</p>
   <p class="muted">Von Hand: Adresse <code><?= $e((string)$address) ?></code>, Einladungscode <code><?= $e((string)$config['inviteCode']) ?></code></p></section>
 <?php if ($farms > 0) { ?></details><?php } } ?>
-<p class="muted">Diese Seite ist nur an diesem PC sichtbar. Das schwarze Fenster muss offen bleiben.</p>
+<p class="muted">Diese Seite ist nur an diesem PC sichtbar. Unter Windows zeigt ein Symbol neben der Uhr, ob der Server läuft, eventuell hinter dem Pfeil. Dort lässt er sich auch beenden.</p>
 </main><script type="module" nonce="<?= $nonce ?>"><?= $script ?></script></body></html>
 <?php
 }

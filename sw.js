@@ -13,7 +13,7 @@
 // werden nachgeprüft; liefert der Server noch eine alte Fassung (GitHub Pages braucht nach dem Veröffentlichen ein
 // paar Minuten), schlägt das Update fehl und die bisherige Version bleibt.
 
-const VERSION = 'omr-shell-0.201.3';
+const VERSION = 'omr-shell-0.202.0';
 
 // Posteingang für Dateien aus dem Teilen-Menü (Android: WhatsApp → Teilen → OpenMixedRation)
 const INBOX = 'omr-share-inbox';
@@ -45,7 +45,7 @@ const HASHES = {
   'src/core/backup.js': 'e60e6eacb43ed6d2',
   'src/core/masterdata.js': '31f111cee95baf9e',
   'src/core/rationedit.js': 'd2d2388a546705bf',
-  'src/app/version.js': 'f4417ff356c1c91e',
+  'src/app/version.js': 'e83646b3e91b4cf4',
   'src/app/shell.js': '672276c7a32817cc',
   'src/core/stock.js': 'c96023fb6880611b',
   'src/app/stock-view.js': '5f67327a0d21ca47',
@@ -102,7 +102,7 @@ const HASHES = {
   'src/app/analysis-view.js': 'b2c4422fc0630f54',
   'src/app/analysis-actions.js': '2860c38e5a059583',
   'src/core/balerations.js': '266ba5c352ed13ac',
-  'src/app/changelog.js': '64e0729fc1be01e9',
+  'src/app/changelog.js': 'be6782d818a562e3',
   'src/app/changelog-view.js': '6598248b4ddf494a',
   'src/app/range-view.js': '9f7b8692fb9bf923',
   'src/core/thresholds.js': 'b825473806c7036c',
@@ -137,7 +137,7 @@ const HASHES = {
   'src/core/relaycode.js': '301fd425fc0d5029',
   'src/app/relay-client.js': '36c1ba204937257b',
   'src/app/relay-actions.js': '619abc3206b62f75',
-  'src/app/relay-view.js': '894accf891ed9e46',
+  'src/app/relay-view.js': '644de01d6067e18c',
   'src/core/qr.js': '8d3c694bae921d65',
   'src/app/qr-scan.js': 'c8b9c928ae32d5c1',
   'src/app/wide.js': '77541f48d945115a',
@@ -221,9 +221,9 @@ const HASHES = {
   'src/app/fonts/atkinson-next-symbols.woff2': '2a64a0534b517002',
   'src/app/fonts/OFL.txt': 'aca6a428580965d2',
   'src/app/i18n.js': '9ce1b75f86db80a0',
-  'src/app/lang/en.json': 'f3982aff63d5b4e6',
-  'src/app/lang/pl.json': '68a1dcf859d2421c',
-  'src/app/lang/ro.json': 'ea26c193fb694e23',
+  'src/app/lang/en.json': '30cdd23a79a4d8b0',
+  'src/app/lang/pl.json': '021eea0a1b01d28d',
+  'src/app/lang/ro.json': 'af508c695a03807f',
   'src/app/translation-view.js': '4b1feb4c2fb5fb46',
   'src/app/translation-actions.js': 'f6edf3774e85eff6',
   'src/app/health-info.js': 'e057d59a3de32768',

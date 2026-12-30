@@ -258,7 +258,7 @@ function localHints(): array {
   if (PHP_SAPI !== 'cli-server') return [];
   $name = (string)gethostname();
   $ips = array_values(array_filter(@gethostbynamel($name) ?: [], fn ($ip) => preg_match('/\A(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./', $ip) === 1));
-  // Mehrere Netzwerkkarten: die mit Internetzugang zuerst (ermittelt start-windows.bat)
+  // Mehrere Netzwerkkarten: die mit Internetzugang zuerst (ermittelt tray.ps1)
   $main = getenv('OMR_RELAY_LAN_IP') ?: '';
   if (in_array($main, $ips, true) || ($ips === [] && filter_var($main, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))) $ips = array_values(array_unique([$main, ...$ips]));
   return ['hints' => ['name' => $name, 'ips' => array_slice($ips, 0, 4)]];
