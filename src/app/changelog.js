@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.200.1', date: '2026-12-30', items: [
+    'Polnisch, Rumänisch und Englisch: Unsichere Fachbegriffe in ganzen Sätzen gegengeprüft und verbessert, zum Beispiel beständige Stärke, Feinwaage, Mischration, Siloschlauch und Höchstpreis frei Hof.',
+  ] },
   { version: '0.200.0', date: '2026-12-30', items: [
     'Englisch, Polnisch und Rumänisch: Rationen, Nährstoffe, Mischfutter und Vorschläge sind jetzt übersetzt. Deutsch bleiben die Versionshinweise, das Rationsblatt als PDF und die Namen von Futter und Gruppen.',
   ] },
