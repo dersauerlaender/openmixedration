@@ -1362,12 +1362,12 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 
 /** Titel der aktuellen Ansicht für die obere Leiste */
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
-const viewTitle = () => (state.view?.kind === 'manual' && /** @type {any} */ (state.view).draft.correctionOf ? 'Korrigieren' : '') || (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
+const viewTitle = () => (state.view?.kind === 'manual' && /** @type {any} */ (state.view).draft.correctionOf ? tr('Korrigieren') : '') || (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
 /** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
-const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern') });
+const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern'), manual: tr('Nachtragen'), feeding: tr('Fütterung') });
 /** Titel des Bereichs in den Einstellungen */
 const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', manual: 'Nachtragen', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', feeding: 'Fütterung', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', entry: 'Eintrag', wipe: 'Alle Daten löschen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
 
 function messageHtml() {
   if (!state.message) return '';
@@ -1502,7 +1502,7 @@ function renderView() {
     // Laufende Ballen-Vorlage: wie lange hält sie, nach dem Verbrauch der letzten abgeschlossenen
     const holdEstimate = entry && !entry.voided && entry.payload.openEnded && entry.payload.hours === null ? baleHoldEstimate(state.events, entry.event.id, new Date().toISOString()) : null;
     return entry ? renderFeedingDetail(entry, { categoryNames: Object.fromEntries((state.master.ration[entry.payload.rationId]?.items ?? []).filter((i) => i.kind === 'category').map((i) => [i.id, state.master.feedCategory[/** @type {any} */ (i).categoryId]?.name ?? ''])), showOriginal: v.showOriginal, canCorrect: !!state.master.ration[entry.payload.rationId], device: deviceName(state.master, entry.event.deviceId, state.deviceId), mixDm, holdEstimate: holdEstimate ?? undefined,
-      cost: entry && !entry.voided ? feedingCost(state.events, entry.event.id, { feeds: state.master.feed, storages: state.master.storage, ...stockNow() }) : null }) : '<p class="muted">Nicht gefunden.</p>';
+      cost: entry && !entry.voided ? feedingCost(state.events, entry.event.id, { feeds: state.master.feed, storages: state.master.storage, ...stockNow() }) : null }) : `<p class="muted">${tr('Nicht gefunden.')}</p>`;
   }
   if (v?.kind === 'manual') {
     const ctx = manualContext(v.draft);
@@ -1536,7 +1536,7 @@ function renderView() {
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {
     const event = state.events.find((e) => e.id === v.id);
-    if (!event) return '<p class="muted">Nicht gefunden.</p>';
+    if (!event) return `<p class="muted">${tr('Nicht gefunden.')}</p>`;
     const category = journalEntries(state.events).find((x) => x.event.id === v.id)?.category ?? '';
     const voidedBy = state.events.find((e) => e.type === EVENT_TYPES.entryVoided && e.payload.eventId === v.id);
     return renderEntry(event, { master: state.master, byId: new Map(state.events.map((e) => [e.id, e])), ownDeviceId: state.deviceId, category, canVoid: canVoidEntry(event, state.events), voidedBy });
@@ -1765,11 +1765,11 @@ function renderTab() {
   const updateBar = state.update?.newer ? renderUpdateBar(state.update, !!state.active) : '';
   if (state.tab === 'history') {
     const tabs = `<div class="tabs" role="tablist">
-      <button role="tab" data-action="history-mode" data-value="list" class="${state.historyMode === 'list' ? 'on' : ''}" aria-selected="${state.historyMode === 'list'}">Fütterungen</button>
-      <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">Auswertung</button>
-      <button role="tab" data-action="history-mode" data-value="analysis" class="${state.historyMode === 'analysis' ? 'on' : ''}" aria-selected="${state.historyMode === 'analysis'}">Diagramme</button>
-      <button role="tab" data-action="history-mode" data-value="journal" class="${state.historyMode === 'journal' ? 'on' : ''}" aria-selected="${state.historyMode === 'journal'}">Protokoll</button></div>`;
-    if (state.historyMode === 'list') return updateBar + tabs + renderHistory(history, { title: 'Fütterungen' });
+      <button role="tab" data-action="history-mode" data-value="list" class="${state.historyMode === 'list' ? 'on' : ''}" aria-selected="${state.historyMode === 'list'}">${tr('Fütterungen')}</button>
+      <button role="tab" data-action="history-mode" data-value="report" class="${state.historyMode === 'report' ? 'on' : ''}" aria-selected="${state.historyMode === 'report'}">${tr('Auswertung')}</button>
+      <button role="tab" data-action="history-mode" data-value="analysis" class="${state.historyMode === 'analysis' ? 'on' : ''}" aria-selected="${state.historyMode === 'analysis'}">${tr('Diagramme')}</button>
+      <button role="tab" data-action="history-mode" data-value="journal" class="${state.historyMode === 'journal' ? 'on' : ''}" aria-selected="${state.historyMode === 'journal'}">${tr('Protokoll')}</button></div>`;
+    if (state.historyMode === 'list') return updateBar + tabs + renderHistory(history, { title: tr('Fütterungen') });
     if (state.historyMode === 'journal') return updateBar + tabs + renderJournalTab();
     if (state.historyMode === 'analysis') return updateBar + tabs + renderAnalysisTab();
     const rp = state.report;
@@ -1850,7 +1850,7 @@ function fabActions() {
     return [backup, { icon: '🏚', label: tr('Lagerort anlegen'), action: 'new-storage' }, ...stockActions, ...supplement, ...bales, ...silos, ...dm];
   }
   if (state.tab === 'feed') return [backup, ...stockActions, ...manual, ...dm, ...bales];
-  if (state.tab === 'history') return [{ icon: '📥', label: 'Sicherung einlesen', action: 'backup-load' }, backup, ...manual];
+  if (state.tab === 'history') return [{ icon: '📥', label: tr('Sicherung einlesen'), action: 'backup-load' }, backup, ...manual];
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
     return [
@@ -2043,8 +2043,8 @@ function render() {
   // Obere Leiste: Zurück auf Unterseiten (in der Ration auch Teilen), Abbrechen während der Beladung, sonst Einstellungen
   const tabInfo = TABS.find((t) => t.key === state.tab);
   titleEl.innerHTML = sub
-    ? `<button class="topbar-icon" data-action="back" aria-label="Zurück">‹</button><span>${esc(viewTitle())}</span>`
-    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? tr('Entladen') : tr('Beladung')) : esc(wide ? wideLabel(wideKey(state)) : tabInfo?.title ?? '')}</span>`;
+    ? `<button class="topbar-icon" data-action="back" aria-label="${tr('Zurück')}">‹</button><span>${esc(viewTitle())}</span>`
+    : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? tr('Entladen') : tr('Beladung')) : esc(wide ? wideLabel(wideKey(state)) : trMessage(tabInfo?.title ?? ''))}</span>`;
   if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
  topbarActions.innerHTML = sub ? rationTopbarActions(state.view) : loading
     ? `${activeEntities(state.master.storage).length ? `<button class="topbar-btn" data-action="new-discard" aria-label="${tr('Verwurf erfassen')}">${tr('Verwurf')}</button>` : ''}<button class="topbar-btn" data-action="cancel">${tr('Abbrechen')}</button>`

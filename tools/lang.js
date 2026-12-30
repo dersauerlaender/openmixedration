@@ -7,7 +7,7 @@ const root = new URL('../', import.meta.url);
 const read = (/** @type {string} */ f) => readFileSync(new URL(f, root), 'utf8');
 
 /** Dateien, deren feste Meldungen und Prüfhinweise erst bei der Anzeige übersetzt werden (`trMessage`) */
-const MESSAGE_FILES = ['src/core/loading.js', 'src/core/unloading.js', 'src/core/trough.js', 'src/core/wagon.js', 'src/core/bales.js', 'src/core/stock.js', 'src/core/dm.js', 'src/core/mixdm.js', 'src/app/loading-actions.js', 'src/app/feeding-start.js', 'src/app/wagon-actions.js', 'src/app/bale-actions.js'];
+const MESSAGE_FILES = ['src/core/loading.js', 'src/core/unloading.js', 'src/core/trough.js', 'src/core/wagon.js', 'src/core/bales.js', 'src/core/stock.js', 'src/core/dm.js', 'src/core/mixdm.js', 'src/app/loading-actions.js', 'src/app/feeding-start.js', 'src/app/wagon-actions.js', 'src/app/bale-actions.js', 'src/core/manual.js', 'src/app/manual-actions.js', 'src/app/feeding-actions.js'];
 
 const unquote = (/** @type {string} */ s) => s.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
 

@@ -2,6 +2,7 @@
 // Muster siehe konzepte/ui-muster.md: eine Hauptaktion unten, links „Abbrechen“; Optionales unter „Weitere Angaben“;
 // bei Seitenaktionen die häufigsten sichtbar, der Rest unter „Weitere Aktionen“.
 import { esc } from './home.js';
+import { tr } from './i18n.js';
 
 /** Vom Nutzer geöffnete „Weitere Angaben“ je Schlüssel, damit die Gruppe bei jedem Neuzeichnen offen bleibt */
 const openKeys = new Set();
@@ -22,7 +23,7 @@ const dataAttrs = (data = {}) => Object.entries(data).map(([k, v]) => ` data-${e
  * @param {{ok:string, okAction:string, okData?:object, cancel?:string, cancelAction?:string, cancelData?:object, danger?:boolean, disabled?:boolean, fixed?:boolean}} o
  */
 export function actionBar(o) {
-  const cancel = o.cancel === undefined && !o.cancelAction ? '' : `<button class="secondary big" data-action="${esc(o.cancelAction ?? 'back')}"${dataAttrs(o.cancelData)}>${esc(o.cancel ?? 'Abbrechen')}</button>`;
+  const cancel = o.cancel === undefined && !o.cancelAction ? '' : `<button class="secondary big" data-action="${esc(o.cancelAction ?? 'back')}"${dataAttrs(o.cancelData)}>${esc(o.cancel ?? tr('Abbrechen'))}</button>`;
   const ok = `<button class="primary big${o.danger ? ' danger' : ''}" data-action="${esc(o.okAction)}"${dataAttrs(o.okData)}${o.disabled ? ' disabled' : ''}>${esc(o.ok)}</button>`;
   return `<div class="form-actions${o.fixed ? ' action-bar' : ''}">${cancel}${ok}</div>`;
 }
@@ -35,7 +36,7 @@ export function actionBar(o) {
  */
 export function moreFields(inner, o = {}) {
   if (!inner || !inner.trim()) return '';
-  return `<details class="extras more-fields"${o.key ? ` data-more="${esc(o.key)}"` : ''}${o.open || (o.key && openKeys.has(o.key)) ? ' open' : ''}><summary>${esc(o.title ?? 'Weitere Angaben')}</summary>${inner}</details>`;
+  return `<details class="extras more-fields"${o.key ? ` data-more="${esc(o.key)}"` : ''}${o.open || (o.key && openKeys.has(o.key)) ? ' open' : ''}><summary>${esc(o.title ?? tr('Weitere Angaben'))}</summary>${inner}</details>`;
 }
 
 /**
@@ -55,7 +56,7 @@ export function pageActions(o) {
   const main = o.main.length ? `<div class="actions-row page-actions">${o.main.slice(0, 3).map(btn).join('')}</div>` : '';
   const rest = [...o.main.slice(3), ...(o.more ?? [])];
   const more = rest.length
-    ? `<details class="extras more-actions"><summary>Weitere Aktionen</summary><div class="actions-row page-actions">${rest.map(btn).join('')}</div></details>`
+    ? `<details class="extras more-actions"><summary>${tr('Weitere Aktionen')}</summary><div class="actions-row page-actions">${rest.map(btn).join('')}</div></details>`
     : '';
   return main + more;
 }
@@ -67,19 +68,19 @@ export function pageActions(o) {
  */
 export function wizardFrame(o) {
   const last = o.no === o.count;
-  const bar = last ? actionBar({ cancel: 'Zurück', ok: o.save.ok, okAction: o.save.action, fixed: true })
-    : actionBar({ cancel: o.no === 1 && !o.fromReview ? 'Abbrechen' : 'Zurück', ok: o.fromReview ? 'Fertig' : 'Weiter', okAction: o.next, fixed: true });
+  const bar = last ? actionBar({ cancel: tr('Zurück'), ok: o.save.ok, okAction: o.save.action, fixed: true })
+    : actionBar({ cancel: o.no === 1 && !o.fromReview ? tr('Abbrechen') : tr('Zurück'), ok: o.fromReview ? tr('Fertig') : tr('Weiter'), okAction: o.next, fixed: true });
   return `<section class="card ${o.cls ? `${o.cls} ` : ''}wizard">
-      <p class="wizard-step">${o.fromReview ? 'Ändern' : `Schritt ${o.no} von ${o.count}`}</p>
+      <p class="wizard-step">${o.fromReview ? tr('Ändern') : tr('Schritt {no} von {count}', { no: o.no, count: o.count })}</p>
       <div class="wizard-bar" aria-hidden="true"><span style="width:${Math.round((o.no / o.count) * 100)}%"></span></div>
       <h2>${esc(o.title)}</h2>
-      ${o.problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${o.problems.map(esc).join('<br>')}</div>` : ''}
+      ${o.problems?.length ? `<div class="message"><strong>${tr('Bitte prüfen:')}</strong><br>${o.problems.map(esc).join('<br>')}</div>` : ''}
       ${o.body}
-      ${o.asForm ? `<button class="link" data-action="${o.asForm}">Alles auf einer Seite</button>` : ''}
+      ${o.asForm ? `<button class="link" data-action="${o.asForm}">${tr('Alles auf einer Seite')}</button>` : ''}
     </section>
     ${bar}`;
 }
 
 /** Abschnitt der Prüfseite mit „Ändern“ @param {string} title @param {string} html @param {string} action @param {string} step */
 export const reviewBlock = (title, html, action, step) => `<div class="review-block"><div class="review-head"><h3>${esc(title)}</h3>
-      <button class="secondary" data-action="${action}" data-step="${step}" aria-label="${esc(title)} ändern">Ändern</button></div>${html}</div>`;
+      <button class="secondary" data-action="${action}" data-step="${step}" aria-label="${tr('{name} ändern', { name: esc(title) })}">${tr('Ändern')}</button></div>${html}</div>`;

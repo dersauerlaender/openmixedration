@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.195.0', date: '2026-12-30', items: [
+    'Englisch, Polnisch und Rumänisch: Jetzt sind auch die Liste der Fütterungen im Verlauf, die Einzelheiten einer Fütterung sowie Korrigieren, Nachtragen und Stornieren übersetzt.',
+  ] },
   { version: '0.194.0', date: '2026-12-29', items: [
     'Gesundheitsindex: Unter „So entsteht der Index“ kannst du jetzt nachlesen, wie er gerechnet wird: Schritte, Punkte je Wert, deine Ration nachgerechnet, was Fachstellen belegen, was wir selbst festgelegt haben, Grenzen und Quellen. Zu finden bei der Bewertung der Ration und bei den Nährstoff-Richtwerten.',
   ] },

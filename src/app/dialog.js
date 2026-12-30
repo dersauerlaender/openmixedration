@@ -2,7 +2,7 @@
 // Vollbild der installierten App nicht als fremdes Fenster. Nur Darstellung; die Entscheidung trifft der Aufrufer.
 
 import { esc } from './home.js';
-import { tr } from './i18n.js';
+import { currentLanguage, tr } from './i18n.js';
 
 /**
  * Rückfrage anzeigen. Ohne Eingabefeld: true/false. Mit Eingabefeld: der Text oder null bei Abbrechen.
@@ -54,5 +54,6 @@ export const choiceDialog = (text, first, second) => ask({ text, ok: first, canc
 
 /** Storno mit optionalem Grund; null = abgebrochen @param {string} text @returns {Promise<string|null>} */
 /** Text abfragen (z. B. Name); null bei Abbrechen @param {string} text @param {{label:string, placeholder?:string, ok?:string}} o */
-export const textDialog = (text, o) => ask({ text, ok: o.ok ?? 'Speichern', cancel: 'Abbrechen', input: { label: o.label, placeholder: o.placeholder } });
-export const voidReasonDialog = (text) => ask({ text, ok: 'Stornieren', danger: true, input: { label: 'Grund (optional)', placeholder: 'z. B. doppelt erfasst' } });
+export const textDialog = (text, o) => ask({ text, ok: o.ok ?? tr('Speichern'), input: { label: o.label, placeholder: o.placeholder } });
+// Andere Sprachen haben für „Abbrechen“ und „Stornieren“ oft dasselbe Wort, dort steht links „Zurück“
+export const voidReasonDialog = (text) => ask({ text, ok: tr('Stornieren'), cancel: currentLanguage() === 'de' ? undefined : tr('Zurück'), danger: true, input: { label: tr('Grund (optional)'), placeholder: tr('z. B. doppelt erfasst') } });
