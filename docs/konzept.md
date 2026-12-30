@@ -1389,8 +1389,9 @@ Browser brauchen dort HTTPS. FTP ist aus dem Browser nicht möglich; WebDAV nur 
 - Zahlen stehen in jeder Sprache mit Komma und Tausenderpunkt, passend zum Ziffernblock. „2.500“ darf nie als 2,5 gelesen werden.
 - Namen und Anweisungen, die der Betrieb selbst eingibt, übersetzt die App nicht.
 - Übersetzt wird in einer Datei je Sprache, siehe `docs/uebersetzen.md`.
-- Wer die App in einer anderen Sprache nutzt, kann die Texte am Gerät prüfen: „Passt“ oder „Verbessern“, zuerst die wichtigsten beim Füttern, alle
-  übrigen über die Suche. Bei ungeprüften Sprachen lädt eine Karte auf der Startseite dazu ein. Vorschläge bleiben auf dem Gerät und gelten dort
+- Wer die App in einer anderen Sprache nutzt, kann die Texte am Gerät prüfen: „Passt“ oder „Verbessern“. Zuerst kommen die Begriffe, bei denen
+  die Übersetzung am unsichersten ist (Futterreste, Ration, FM, TM, Mischration, Mischfutter), mit kurzer Erklärung, danach die wichtigsten Texte beim
+  Füttern, alle übrigen über die Suche. Niemand muss alles prüfen: Auch ein einzelner Begriff lässt sich verbessern und senden, der Rest bleibt unberührt. Bei ungeprüften Sprachen lädt eine Karte auf der Startseite dazu ein. Vorschläge bleiben auf dem Gerät und gelten dort
   nicht sofort, damit ein Irrtum nicht zu einer Fehlbeladung führt. Verschickt wird nur, was der Nutzer selbst teilt: Texte der App, Sprache und
   Version, keine Betriebsdaten.
 

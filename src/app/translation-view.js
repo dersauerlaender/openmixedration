@@ -10,12 +10,23 @@ const MAX_URL = 7000;
 /** So viele Treffer der Suche auf einmal */
 const MAX_HITS = 40;
 
+/** Begriffe, bei denen auch die Gegenprobe mit DeepL unsicher blieb; sie stehen in vielen Texten und kommen deshalb zuerst, mit Erklärung in der eingestellten Sprache */
+export const UNSURE_TEXTS = {
+  get Futterreste() { return tr('Was die Tiere übrig lassen.'); },
+  get Ration() { return tr('Welche Futter ein Tier am Tag bekommt und wie viel davon.'); },
+  get FM() { return tr('Kurz für Frischmasse: Gewicht des Futters, wie es ist, mit Wasser.'); },
+  get TM() { return tr('Kurz für Trockenmasse: Gewicht des Futters ohne Wasser.'); },
+  get Mischration() { return tr('Alles Futter zusammen aus dem Mischwagen.'); },
+  get Mischfutter() { return tr('Fertig gemischtes Kraftfutter, zum Beispiel vom Händler.'); },
+};
+
 /** Texte, bei denen ein Fehler zu einer Fehlbeladung führen kann oder die man bei jeder Fütterung sieht; damit fängt die Prüfung an */
 export const CORE_TEXTS = [
+  ...Object.keys(UNSURE_TEXTS),
   'Beladung starten', 'Laden bis', 'Laden bis höchstens', 'Waage bis', 'Fehlt:', 'Noch', 'Fast am Ziel', 'Danach: {name}', 'max. erreicht', 'min. fehlt', 'über max.',
   'Schritt abschließen', 'Feinwaage', '↶ Letzte löschen', 'Eingabe korrigieren', 'Die Waage zeigt weniger als vorher. Bitte die Eingabe prüfen.',
   '{name}: {percent} zu viel geladen', '{name}: {percent} zu wenig geladen', 'Beladung abbrechen? Die Eingaben dieser Beladung gehen verloren.',
-  'Entladen', 'Entladen bis', 'Komplett leer', 'Rest im Wagen', 'Fütterung speichern', 'Futterreste', 'Zuschlag', 'Futter vorlegen', 'Verwurf erfassen', 'TS messen',
+  'Entladen', 'Entladen bis', 'Komplett leer', 'Rest im Wagen', 'Fütterung speichern', 'Zuschlag', 'Futter vorlegen', 'Verwurf erfassen', 'TS messen',
 ];
 
 /** Geprüfte Texte und Vorschläge einer Sprache: deutscher Text → bestätigte Übersetzung bzw. Vorschlag @typedef {{ok:Record<string, string>, fix:Record<string, string>}} TranslationCheck */
@@ -75,11 +86,16 @@ export function renderTranslationList(texts, check, q) {
   const { ok, fix } = currentCheck(check, texts);
   const rows = findTexts(texts, q);
   if (!rows.length) return `<p class="muted">${tr('Nichts gefunden.')}</p>`;
-  return rows.map((german) => {
+  const hints = /** @type {Record<string, string>} */ (UNSURE_TEXTS);
+  const unsure = (/** @type {string} */ german) => Object.hasOwn(hints, german);
+  // Ohne Suche stehen die unsicheren Begriffe oben, mit eigener Überschrift
+  const head = (/** @type {string} */ german, /** @type {number} */ i) => (q.trim() ? '' : i === 0 && unsure(german) ? `<h3>${tr('Hier sind wir am unsichersten')}</h3>` : i > 0 && unsure(rows[i - 1]) && !unsure(german) ? `<h3>${tr('Danach die wichtigsten Texte beim Füttern')}</h3>` : '');
+  return rows.map((german, i) => {
     const good = Object.hasOwn(ok, german);
     const better = Object.hasOwn(fix, german);
-    return `<section class="card">
-      <p class="muted small" lang="de">${esc(german)}</p>
+    return `${head(german, i)}<section class="card">
+      <p class="muted small" lang="de">${esc(german)}</p>${unsure(german) ? `
+      <p class="small">${hints[german]}</p>` : ''}
       <p><b>${esc(better ? fix[german] : texts[german] || '–')}</b></p>
       ${better ? `<p class="muted small">${tr('Bisher: {text}', { text: esc(texts[german] || '–') })}</p>` : ''}
       <div class="segmented">${texts[german] ? `<button data-action="translation-ok" data-text="${esc(german)}" class="${good ? 'on' : ''}" aria-pressed="${good}">✓ ${tr('Passt')}</button>` : ''}<button data-action="translation-edit" data-text="${esc(german)}" class="${better ? 'on' : ''}">✏️ ${tr('Verbessern')}</button></div>
@@ -96,6 +112,7 @@ export function renderTranslation({ lang, texts, check, q, version }) {
   const url = any ? issueUrl(lang, translationReport({ lang, texts, check, version })) : null;
   return `<section class="card">
       <p>${tr('Stimmt der Text, tippe auf „Passt“. Sonst tippe auf „Verbessern“.')}</p>
+      <p>${tr('Du musst nicht alles prüfen: Schon ein einziger Begriff hilft. Was du nicht antippst, bleibt, wie es ist.')}</p>
       <label class="input"><span class="label">${tr('Alle Texte durchsuchen')}</span><input type="search" data-translation-search value="${esc(q)}" autocomplete="off"></label>
       <p class="muted small">${tr('Die wichtigsten Texte beim Füttern')}: ${tr('{count} von {total} geprüft', { count: done, total: core.length })}</p>
     </section>
