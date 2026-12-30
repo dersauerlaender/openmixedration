@@ -36,10 +36,10 @@ function Install-Php {
   if (Get-Command winget.exe -ErrorAction SilentlyContinue) {
     # OMR_WINGET_ARGS setzt nur der automatische Test
     if (-not $env:OMR_WINGET_ARGS) {
-      $answer = Show-Message "Der Server braucht das kostenlose Programm PHP. Es ist auf diesem PC noch nicht vorhanden.`n`nJetzt über den Windows-Paketmanager installieren? Dafür öffnet sich kurz ein Fenster." 'Question' 'YesNo'
+      $answer = Show-Message "Der Server braucht das kostenlose Programm PHP. Es ist auf diesem PC noch nicht vorhanden.`n`nJetzt über den Windows-Paketmanager winget installieren? Das dauert ein bis zwei Minuten, dabei ist ein Fenster offen. Mit `"Ja`" stimmst du den Bedingungen von winget und PHP zu." 'Question' 'YesNo'
       if ($answer -ne 'Yes') { return }
     }
-    Start-Process winget.exe -ArgumentList "install --id PHP.PHP.8.4 --exact $env:OMR_WINGET_ARGS" -Wait
+    Start-Process winget.exe -ArgumentList "install --id PHP.PHP.8.4 --exact --accept-source-agreements --accept-package-agreements $env:OMR_WINGET_ARGS" -Wait
     $php = Find-Php
     if ($php) { return $php }
   }
@@ -169,7 +169,7 @@ function Watch-Server {
     $script:Fails++
     if ($script:Fails -ge $MaxFails) {
       $script:NextTry = [DateTime]::Now.AddMinutes(5)
-      Set-State 'error' 'läuft nicht' 'Der Server startet nicht. Rechtsklick auf das Symbol und „Neu starten“ wählen. Hilft das nicht, den PC neu starten.'
+      Set-State 'error' 'läuft nicht' 'Der Server startet nicht. Rechtsklick auf das Symbol und "Neu starten" wählen. Hilft das nicht, den PC neu starten.'
     } else { Start-Server }
     return
   }

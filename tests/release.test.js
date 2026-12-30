@@ -66,6 +66,8 @@ test('Server zum Herunterladen: wird bei der Auslieferung gepackt, in der App ve
   for (const f of ['relay.php', 'setup-local.php', 'start-windows.bat', 'tray.ps1', 'README.md']) assert.ok(existsSync(new URL(`../server/${f}`, import.meta.url)), f);
   for (const f of ['start-windows.bat', 'tray.ps1']) assert.ok(!/[^\r]\n/.test(read(`server/${f}`)), `${f} braucht Windows-Zeilenenden`);
   assert.deepEqual([...readFileSync(new URL('../server/tray.ps1', import.meta.url)).subarray(0, 3)], [0xef, 0xbb, 0xbf], 'tray.ps1 braucht UTF-8 mit BOM');
+  // PowerShell beendet Texte auch an typografischen Anführungszeichen
+  assert.ok(!read('server/tray.ps1').split('\n').some((l) => !l.trim().startsWith('#') && /[„“”]/.test(l)), 'tray.ps1: nur gerade Anführungszeichen');
 });
 
 test('Lizenz: Text liegt der Seite und dem Server bei, fremder Code behält seinen Hinweis', () => {

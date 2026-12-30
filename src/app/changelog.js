@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.202.1', date: '2026-12-30', items: [
+    'Server auf dem Windows-PC: Fehlt PHP, genügt für die Installation jetzt ein Klick auf „Ja“. Vorher musste man in einem schwarzen Fenster noch eine Zustimmung eintippen.',
+  ] },
   { version: '0.202.0', date: '2026-12-30', items: [
     'Server auf dem Windows-PC: Er läuft jetzt als Symbol neben der Uhr, das schwarze Fenster entfällt. Grün heißt läuft, rot heißt läuft nicht. Im Menü: Startseite mit QR-Code, Adresse kopieren, neu starten, mit Windows starten und beenden. Fällt der Server aus, startet er von selbst neu.',
     'Umstieg: das schwarze Fenster schließen, den Server neu herunterladen, die Dateien im alten Ordner überschreiben und „start-windows.bat“ öffnen. Einstellungen, verbundene Geräte und ein eingerichteter Autostart bleiben.',

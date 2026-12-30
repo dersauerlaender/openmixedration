@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v5
       - shell: pwsh
         env:
-          OMR_WINGET_ARGS: --accept-source-agreements --accept-package-agreements --disable-interactivity
+          OMR_WINGET_ARGS: --disable-interactivity
         run: |
           # vorinstalliertes PHP des Testrechners ausblenden
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'php.exe')) }) -join ';'
