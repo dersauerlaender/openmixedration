@@ -143,6 +143,8 @@ try {
     if (-not $quiet) { Show-Message "Dein bisheriger Server ist übernommen, die Geräte bleiben verbunden.`n`nKünftig aktualisiert er sich selbst. Die heruntergeladene Datei und ihren Ordner brauchst du nicht mehr." 'Information' | Out-Null }
   }
 } catch {
+  New-Item -ItemType Directory -Force $InstallDir | Out-Null
+  "$([DateTime]::Now.ToString('s')) $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)" | Set-Content -LiteralPath (Join-Path $InstallDir 'setup-error.txt') -Encoding UTF8
   Show-Message "Der Server konnte nicht installiert werden.`n`n$($_.Exception.Message)" 'Error' | Out-Null
 } finally {
   $setupMutex.ReleaseMutex()

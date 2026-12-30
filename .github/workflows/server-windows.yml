@@ -33,8 +33,9 @@ jobs:
           New-Item -ItemType Directory $work, "$work/web" | Out-Null
 
           $wait = { param($n) for ($i = 0; $i -lt $n; $i++) { try { return Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch { Start-Sleep 2 } } }
-          $alive = { param($n, $text) if ((& $wait $n).service -ne 'openmixedration-relay') { Get-ChildItem $home2 -Recurse -Name; Get-CimInstance Win32_Process | Where-Object Name -in 'php.exe', 'powershell.exe', 'cmd.exe' | ForEach-Object CommandLine; throw $text } }
-          $until = { param($seconds, $test, $text) for ($i = 0; $i -lt $seconds; $i++) { if (& $test) { return }; Start-Sleep 1 }; throw $text }
+          $alive = { param($n, $text) if ((& $wait $n).service -ne 'openmixedration-relay') { & $show; throw $text } }
+          $show = { Get-Content "$home2/setup-error.txt" -ErrorAction SilentlyContinue | Out-Host; Get-ChildItem $home2, "$work/Alter Server" -Recurse -Name -ErrorAction SilentlyContinue | Out-Host; Get-CimInstance Win32_Process | Where-Object Name -in 'php.exe', 'powershell.exe', 'cmd.exe' | ForEach-Object CommandLine | Out-Host }
+          $until = { param($seconds, $test, $text) for ($i = 0; $i -lt $seconds; $i++) { if (& $test) { return }; Start-Sleep 1 }; & $show; throw $text }
           $tray = { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*tray.ps1*' }) }
           $setup = { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*setup.ps1*' }) }
           $relay = { @(Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like '*8787*' }) }
