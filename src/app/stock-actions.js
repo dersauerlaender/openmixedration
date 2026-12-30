@@ -80,11 +80,11 @@ export async function saveBatch() {
     // Liegt schon etwas mit Maßen im Silo, wird es mit der neuen Charge länger oder höher: Maße anpassen?
     const hadDims = isSiloKind(st?.kind) && !!currentSiloGeometry({ events: state.events, stock: currentStock(), storage: st })?.geometry;
     await recordEvent(EVENT_TYPES.batchStored, payload, occurredOn(date));
-    state.message = `${state.master.feed[batch.feedId].name} eingelagert.`;
+    state.message = tr('{name} eingelagert.', { name: state.master.feed[batch.feedId].name });
     goBackTimes(wizardDepth());
     if (hadDims) afterPop(() => openSiloDims(batch.storageId, { prompt: true }));
   } catch (err) {
-    update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Einlagern fehlgeschlagen: {error}', { error: String(err) }); });
   }
 }
 
@@ -99,11 +99,11 @@ export async function confirmWithdrawal() {
     const hadDims = isSiloKind(before.kind) && !!currentSiloGeometry({ events: state.events, stock: currentStock(), storage: /** @type {any} */ (before) })?.geometry;
     await saveMasterData('storage', before, { ...rest, withdrawal: v.draft.choice });
     await recordEvent(EVENT_TYPES.batchStored, v.pending.payload, v.pending.occurredAt);
-    state.message = `${state.master.feed[v.pending.payload.feedId]?.name ?? ''} eingelagert.`;
+    state.message = tr('{name} eingelagert.', { name: state.master.feed[v.pending.payload.feedId]?.name ?? '' });
     goBackTimes(1 + (v.formViews ?? 1));
     if (hadDims) afterPop(() => openSiloDims(v.storageId, { prompt: true }));
   } catch (err) {
-    update(() => { state.message = `Einlagern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Einlagern fehlgeschlagen: {error}', { error: String(err) }); });
   }
 }
 
@@ -114,18 +114,18 @@ export async function recordInventory(fmKg, count) {
   // Ballen-Charge leer melden: auch die Anzahl auf 0
   if (count === undefined && fmKg === 0 && baleStats()[v.id]) count = 0;
   await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: v.id, fmKg, ...(count === undefined ? {} : { count }) });
-  update(() => { v.mode = undefined; v.problems = []; state.message = fmKg === 0 ? 'Charge als leer gemeldet.' : 'Inventur gespeichert.'; });
+  update(() => { v.mode = undefined; v.problems = []; state.message = fmKg === 0 ? tr('Charge als leer gemeldet.') : tr('Inventur gespeichert.'); });
 }
 
 export async function saveStoredDate() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'batch') return;
   const date = /** @type {HTMLInputElement} */ (document.getElementById('stored-date'))?.value ?? '';
-  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(date)) return update(() => { v.problems = ['Bitte Datum und Uhrzeit wählen.']; });
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(date)) return update(() => { v.problems = [tr('Bitte Datum und Uhrzeit wählen.')]; });
   const storedAt = new Date(date.length > 10 ? `${date}:00` : `${date}T00:00:00`).toISOString();
-  if (storedAt > now()) return update(() => { v.problems = ['Das Datum liegt in der Zukunft.']; });
+  if (storedAt > now()) return update(() => { v.problems = [tr('Das Datum liegt in der Zukunft.')]; });
   await recordEvent(EVENT_TYPES.batchCorrected, { batchId: v.id, storedAt });
-  update(() => { v.mode = undefined; v.problems = []; state.message = 'Einlagerungsdatum geändert.'; });
+  update(() => { v.mode = undefined; v.problems = []; state.message = tr('Einlagerungsdatum geändert.'); });
 }
 
 export async function saveMove() {
@@ -134,12 +134,12 @@ export async function saveMove() {
   const b = currentStock().batches[v.id];
   const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('move-kg'))?.value ?? '');
   const problems = [];
-  if (!v.moveTo) problems.push('Bitte das Lager wählen, in das umgelagert wird.');
-  if (!(kg > 0)) problems.push('Bitte eine Menge größer 0 eingeben.');
-  else if (b && kg > b.remainingFmKg + 0.5) problems.push(`In der Charge sind nur ${formatKg(b.remainingFmKg)}.`);
+  if (!v.moveTo) problems.push(tr('Bitte das Lager wählen, in das umgelagert wird.'));
+  if (!(kg > 0)) problems.push(tr('Bitte eine Menge größer 0 eingeben.'));
+  else if (b && kg > b.remainingFmKg + 0.5) problems.push(tr('In der Charge sind nur {kg}.', { kg: formatKg(b.remainingFmKg) }));
   if (problems.length) return update(() => { v.problems = problems; });
   await recordEvent(EVENT_TYPES.batchMoved, { batchId: v.id, toStorageId: v.moveTo, fmKg: Math.min(kg, b?.remainingFmKg ?? kg) });
-  update(() => { v.mode = undefined; v.problems = []; state.message = `${formatKg(kg)} nach ${state.master.storage[v.moveTo]?.name ?? ''} umgelagert.`; });
+  update(() => { v.mode = undefined; v.problems = []; state.message = tr('{kg} nach {name} umgelagert.', { kg: formatKg(kg), name: state.master.storage[v.moveTo]?.name ?? '' }); });
 }
 
 export async function saveInventory() {
@@ -148,11 +148,11 @@ export async function saveInventory() {
   const countEl = /** @type {HTMLInputElement|null} */ (document.getElementById('inv-count'));
   if (countEl) {
     const count = parseInput(countEl.value);
-    if (!(count >= 0) || !Number.isInteger(count)) return update(() => { v.problems = ['Bitte die gezählten Ballen als ganze Zahl eingeben.']; });
+    if (!(count >= 0) || !Number.isInteger(count)) return update(() => { v.problems = [tr('Bitte die gezählten Ballen als ganze Zahl eingeben.')]; });
     return recordInventory(count * (baleStats()[v.id]?.kgPerBale ?? 0), count);
   }
   const kg = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('inv-kg'))?.value ?? '');
-  if (!(kg >= 0)) return update(() => { v.problems = ['Bitte den gezählten Bestand in kg eingeben.']; });
+  if (!(kg >= 0)) return update(() => { v.problems = [tr('Bitte den gezählten Bestand in kg eingeben.')]; });
   await recordInventory(kg);
 }
 
@@ -160,20 +160,20 @@ export async function savePrice() {
   const v = state.view;
   if (v?.kind !== 'batch') return;
   const price = parseInput(/** @type {HTMLInputElement} */ (document.getElementById('price-eur'))?.value ?? '');
-  if (!(price >= 0)) return update(() => { v.problems = ['Bitte einen Preis in €/t eingeben.']; });
+  if (!(price >= 0)) return update(() => { v.problems = [tr('Bitte einen Preis in €/t eingeben.')]; });
   const provisional = /** @type {HTMLInputElement} */ (document.getElementById('price-prov'))?.checked ?? false;
   const basis = v.priceBasis ?? (currentStock().batches[v.id]?.pricePerTDm !== undefined ? 'dm' : 'fm');
   await recordEvent(EVENT_TYPES.batchPriceChanged, { batchId: v.id, ...(basis === 'dm' ? { pricePerTDm: price } : { pricePerT: price }), provisional });
-  update(() => { v.mode = undefined; state.message = 'Preis gespeichert.'; });
+  update(() => { v.mode = undefined; state.message = tr('Preis gespeichert.'); });
 }
 
 export async function voidBatch() {
   const v = state.view;
   if (v?.kind !== 'batch') return;
-  const reason = await voidReasonDialog('Einlagerung stornieren?');
+  const reason = await voidReasonDialog(tr('Einlagerung stornieren?'));
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId: v.id, reason: reason.trim() || undefined });
-  state.message = 'Einlagerung storniert.';
+  state.message = tr('Einlagerung storniert.');
   goBack();
 }
 
@@ -205,7 +205,7 @@ export async function saveStorage() {
     geometry: before?.geometry };
   const problems = validateStorage(after, state.master.storage);
   if (problems.length) return update(() => { v.problems = problems; });
-  await commitMasterData('storage', before, after, { kind: 'storages' }, `„${after.name}“ gespeichert.`);
+  await commitMasterData('storage', before, after, { kind: 'storages' }, tr('„{name}“ gespeichert.', { name: after.name }));
 }
 
 /** Gespeicherte Messungen und Lagerdichte aus dem Verbrauch eines Silos @param {string} storageId */
@@ -250,7 +250,7 @@ async function recordSiloMeasurement(/** @type {any} */ v) {
 export async function saveSiloMeasurement() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'silo-check' || !(await recordSiloMeasurement(v))) return;
-  update(() => { state.message = `Messung gespeichert: ${String(v.draft.remainingLengthM).replace('.', ',')} m Restlänge.`; });
+  update(() => { state.message = tr('Messung gespeichert: {value} m Restlänge.', { value: String(v.draft.remainingLengthM).replace('.', ',') }); });
 }
 
 /** Restmenge aus der Restlänge als Inventur der einzigen Charge im Silo übernehmen (speichert auch die Messung) */
@@ -258,7 +258,7 @@ export async function saveSiloInventory() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'silo-check') return;
   const c = siloCheckOf(v);
-  if (!c || c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = ['Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.']; });
+  if (!c || c.estimatedFmKg === null || c.batchIds.length !== 1) return update(() => { v.problems = [tr('Inventur geht nur mit einer Charge im Silo und berechneter Restmenge.')]; });
   if (!(await recordSiloMeasurement(v))) return;
   await recordEvent(EVENT_TYPES.inventoryCounted, { batchId: c.batchIds[0], fmKg: Math.round(c.estimatedFmKg), ...(c.estimatedDmKg !== null ? { dmKg: Math.round(c.estimatedDmKg) } : {}), note: siloInventoryNote(v.draft.remainingLengthM) }, occurredOn(v.draft.date));
   state.message = `Inventur gespeichert: ${Math.round(c.estimatedFmKg / 100) / 10} t laut Restlänge.`.replace('.', ',');
@@ -270,8 +270,8 @@ export async function archiveStorage(archived) {
   const v = state.view;
   if (v?.kind !== 'storage' || !v.id) return;
   const before = state.master.storage[v.id];
-  if (archived && !(await confirmDialog(`„${before.name}“ archivieren? Er erscheint nicht mehr zur Auswahl, alte Einlagerungen bleiben erhalten.`, { ok: 'Archivieren', danger: true }))) return;
-  await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+  if (archived && !(await confirmDialog(tr('„{name}“ archivieren? Er erscheint nicht mehr zur Auswahl, alte Einlagerungen bleiben erhalten.', { name: before.name }), { ok: tr('Archivieren'), danger: true }))) return;
+  await commitMasterData('storage', before, { ...before, archived: archived || undefined }, { kind: 'storages' }, archived ? tr('„{name}“ archiviert.', { name: before.name }) : tr('„{name}“ wiederhergestellt.', { name: before.name }));
 }
 
 /** Entwurf für die Silomaße: gültige Maße des Silostocks oder ein neuer Entwurf passend zur Lagerart @param {string} storageId */
@@ -310,8 +310,8 @@ export function siloDimsVolume(v) {
 export function siloDimsProblems(v) {
   /** @type {{section:string, text:string}[]} */
   const problems = siloGeometryProblems(cleanSiloGeometry(v.draft.geometry));
-  if (!siloStock(currentStock(), v.id)) problems.push({ section: 'cut', text: 'Im Lagerort liegt nichts. Die Maße lassen sich eintragen, sobald etwas eingelagert ist.' });
-  if (!v.draft.date || v.draft.date > todayLocal()) problems.push({ section: 'cut', text: 'Das Datum darf nicht in der Zukunft liegen.' });
+  if (!siloStock(currentStock(), v.id)) problems.push({ section: 'cut', text: tr('Im Lagerort liegt nichts. Die Maße lassen sich eintragen, sobald etwas eingelagert ist.') });
+  if (!v.draft.date || v.draft.date > todayLocal()) problems.push({ section: 'cut', text: tr('Das Datum darf nicht in der Zukunft liegen.') });
   return problems;
 }
 
@@ -323,7 +323,7 @@ export async function saveSiloDims() {
   const problems = siloDimsProblems(v).map((p) => p.text);
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.siloDimensioned, { storageId: v.id, geometry }, occurredOn(v.draft.date));
-  state.message = 'Silomaße gespeichert.';
+  state.message = tr('Silomaße gespeichert.');
   goBackTimes(wizardDepth());
 }
 
@@ -370,17 +370,17 @@ export async function saveLevel() {
   else if (d.mode === 'fraction') payload.openFraction = d.fraction;
   else payload.fmKg = d.fmKg;
   const problems = validateLevel(payload, feed);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push('Bitte Datum und Uhrzeit angeben.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || !/^\d{2}:\d{2}$/.test(d.time ?? '')) problems.push(tr('Bitte Datum und Uhrzeit angeben.'));
   const at = problems.length ? '' : new Date(`${d.date}T${d.time}:00`).toISOString();
-  if (at && at > now()) problems.push('Der Zeitpunkt liegt in der Zukunft.');
-  if (d.mode === 'open' && d.batchId && (baleStats()[d.batchId]?.remainingCount ?? 0) < 1) problems.push('Von dieser Charge sind keine geschlossenen Ballen mehr da.');
+  if (at && at > now()) problems.push(tr('Der Zeitpunkt liegt in der Zukunft.'));
+  if (d.mode === 'open' && d.batchId && (baleStats()[d.batchId]?.remainingCount ?? 0) < 1) problems.push(tr('Von dieser Charge sind keine geschlossenen Ballen mehr da.'));
   if (d.mode === 'fraction') {
     const last = levelPoints(state.events, d.feedId).at(-1);
-    if (!last || last.kind === 'amount' || !(last.openFraction > 0)) problems.push('Es ist kein Ballen offen. Bitte zuerst „Neu geöffnet“ eintragen.');
+    if (!last || last.kind === 'amount' || !(last.openFraction > 0)) problems.push(tr('Es ist kein Ballen offen. Bitte zuerst „Neu geöffnet“ eintragen.'));
   }
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   await recordEvent(EVENT_TYPES.feedLevelRecorded, payload, at);
-  state.message = `Stand gespeichert: ${feed.name}.`;
+  state.message = tr('Stand gespeichert: {name}.', { name: feed.name });
   goBack();
 }
 
@@ -391,5 +391,5 @@ export async function adoptEstimate(feedId) {
   if (!feed?.consumption || !last) return;
   const perDayFmKg = Math.round(last.restPerDayFmKg * 10) / 10;
   await saveMasterData('feed', feed, { ...feed, consumption: { ...feed.consumption, perDayFmKg } });
-  update(() => { state.message = `Startschätzung für ${feed.name}: ${perDayFmKg} kg FM je Tag.`; });
+  update(() => { state.message = tr('Startschätzung für {name}: {value} kg FM je Tag.', { name: feed.name, value: perDayFmKg }); });
 }

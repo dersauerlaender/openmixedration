@@ -5,7 +5,7 @@ import { DM_SOURCE_TEXT, GROUP_TEMPLATES, MAIN_CATEGORIES, sameDm, templatesByCa
 import { moreFields, reviewBlock, wizardFrame } from './form.js';
 import { esc } from './home.js';
 import { entryFacts, entryTitle, tableHelpBody } from './nutrient-view.js';
-import { STORAGE_KINDS, WITHDRAWAL_MODES } from './stock-view.js';
+import { storageKinds, withdrawalModes } from './stock-view.js';
 
 /** @typedef {'animals'|'technique'|'feeds'|'nutrients'|'rations'|'stock'|'done'} SetupStep */
 /** „nutrients“ gehört zum Futter-Schritt und kommt nur mit eingelesener Futterwerttabelle @type {SetupStep[]} */
@@ -13,7 +13,7 @@ export const SETUP_STEPS = ['animals', 'technique', 'feeds', 'rations', 'stock',
 const TITLES = { animals: 'Welche Tiere fütterst du?', technique: 'Womit fütterst du?', feeds: 'Welche Futter setzt du ein?', nutrients: 'Nährstoffe zuordnen', rations: 'Was bekommen die Gruppen?', stock: 'Was liegt heute noch da?', done: 'Alles eingerichtet' };
 const PART_LABELS = { animals: 'Tiere', technique: 'Technik', feeds: 'Futter', rations: 'Rationen', stock: 'Lager' };
 /** Arten für neue Lagerorte; das Zwischenlager entsteht beim Füttern */
-const NEW_KINDS = STORAGE_KINDS.filter((k) => k.key !== 'temporary');
+const newKinds = () => storageKinds().filter((k) => k.key !== 'temporary');
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 const pick = (/** @type {string} */ list, /** @type {{key:string, name:string}} */ t, /** @type {boolean} */ on) => `<button data-action="setup-pick" data-list="${list}" data-key="${esc(t.key)}" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(t.name)}</button>`;
@@ -107,10 +107,10 @@ function stock(d, info, edit) {
   const seg = (/** @type {string} */ action, /** @type {string} */ id, /** @type {any} */ value, /** @type {string[][]} */ options) => `<div class="picks">${options.map(([v, label]) => `<button data-action="${action}" data-store="${esc(id)}" data-value="${esc(v)}" class="${v === value ? 'on' : ''}" aria-pressed="${v === value}">${esc(label)}</button>`).join('')}</div>`;
   const question = (/** @type {{storeId:string, feedIds:string[]}} */ m) => {
     const s = store(m.storeId);
-    const mode = WITHDRAWAL_MODES.find((x) => x.key === s.withdrawal);
+    const mode = withdrawalModes().find((x) => x.key === s.withdrawal);
     const old = m.feedIds.some((id) => info.booked[id]);
     return `<div class="setup-groups"><span class="label">${esc(s.name)}: ${m.feedIds.map((id) => esc(info.feedNames[id] ?? '?')).join(' und ')}. Wie entnimmst du?</span>
-      ${seg('setup-withdrawal', s.id, s.withdrawal, WITHDRAWAL_MODES.map((x) => [x.key, x.label]))}
+      ${seg('setup-withdrawal', s.id, s.withdrawal, withdrawalModes().map((x) => [x.key, x.label]))}
       ${mode ? `<p class="muted small">${esc(mode.text)}</p>` : ''}
       ${s.withdrawal === 'sequential' && !old ? `<span class="label">Was kommt zuerst dran?</span>${seg('setup-first', s.id, s.firstFeedId, m.feedIds.map((id) => [id, info.feedNames[id] ?? '?']))}` : ''}</div>`;
   };
@@ -123,7 +123,7 @@ function stock(d, info, edit) {
     return `<div class="setup-row${store(row.storeId)?.kind === 'bales' ? ' bales' : ''}"><strong class="setup-name">${esc(name)}</strong>
       <label class="input grow"><span class="label">Ort</span><select data-setup-store="${i}">
         ${stores.map((/** @type {any} */ s) => `<option value="${esc(s.id)}" ${s.id === row.storeId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
-        <optgroup label="Neuer Ort">${NEW_KINDS.map((k) => `<option value="new:${k.key}">＋ ${esc(k.label)}</option>`).join('')}</optgroup></select></label>
+        <optgroup label="Neuer Ort">${newKinds().map((k) => `<option value="new:${k.key}">＋ ${esc(k.label)}</option>`).join('')}</optgroup></select></label>
       ${store(row.storeId)?.kind === 'bales' ? field(i, 'count', 'Ballen', 'numeric') + field(i, 'kgPerBale', 'kg je Ballen', 'decimal') : field(i, 'tonnes', 'Menge (t)', 'decimal')}
       </div>${ask ? question(ask) : ''}`;
   };
@@ -131,7 +131,7 @@ function stock(d, info, edit) {
   return `<p class="muted small">Nur eintragen, was du weißt, geschätzt reicht. Leere Zeilen bleiben ohne Bestand und lassen sich später im Lager nachtragen.</p>
     ${edit ? '' : '<button class="secondary" data-action="setup-stock-skip">Lager später eintragen</button>'}
     ${rows.map(line).join('')}
-    ${moreFields(fresh.map((/** @type {any} */ { s, i }) => `<label class="input"><span class="label">${esc(STORAGE_KINDS.find((k) => k.key === s.kind)?.label ?? 'Lager')}</span><input data-bind="stock.stores.${i}.name" data-rerender type="text" value="${esc(s.name)}"></label>`).join(''), { title: 'Orte umbenennen', key: 'setup-stores' })}`;
+    ${moreFields(fresh.map((/** @type {any} */ { s, i }) => `<label class="input"><span class="label">${esc(storageKinds().find((k) => k.key === s.kind)?.label ?? 'Lager')}</span><input data-bind="stock.stores.${i}.name" data-rerender type="text" value="${esc(s.name)}"></label>`).join(''), { title: 'Orte umbenennen', key: 'setup-stores' })}`;
 }
 
 /** @param {SetupInfo} info */

@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { LANGUAGES, UNCHECKED, setTexts, tr } from '../src/app/i18n.js';
+import { LANGUAGES, UNCHECKED, isTextOf, setTexts, tr, trMessage } from '../src/app/i18n.js';
 import { dynamicCalls, usedTexts } from '../tools/lang.js';
 
 const read = (/** @type {string} */ p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -23,6 +23,21 @@ test('tr: Platzhalter dürfen in der Übersetzung woanders stehen, Werte werden 
   setTexts({ '{no}. Schaufel {kg}': 'Scoop {no}: {kg}' });
   assert.equal(tr('{no}. Schaufel {kg}', { no: 2, kg: '+5 kg' }), 'Scoop 2: +5 kg');
   assert.equal(tr('Danach: {name}', { name: '{kg} $& Heu' }), 'Danach: {kg} $& Heu');
+});
+
+test('trMessage: Meldungen mit Werten über nummerierte Platzhalter, unbekannte bleiben deutsch', () => {
+  setTexts({ 'Schritt {1}: Die Menge darf nicht negativ sein.': 'Step {1}: The amount must not be negative.', '{1} bis {2} (ohne Punkt)': '{2} until {1}', 'Bitte einen Namen eingeben.': 'Please enter a name.' }, 'en');
+  assert.equal(trMessage('Schritt 3: Die Menge darf nicht negativ sein.'), 'Step 3: The amount must not be negative.');
+  assert.equal(trMessage('a bis b (ohne Punkt)'), 'b until a');
+  assert.equal(trMessage('Bitte einen Namen eingeben.'), 'Please enter a name.');
+  assert.equal(trMessage('Unbekannt'), 'Unbekannt');
+});
+
+test('isTextOf: Erfolgsmeldung auch übersetzt erkannt', () => {
+  setTexts({ '{name} eingelagert.': '{name} stored.', 'Einlagern fehlgeschlagen: {error}': 'Storing failed: {error}' }, 'en');
+  assert.equal(isTextOf('Gras (1.) stored.', /eingelagert\.$/), true);
+  assert.equal(isTextOf('Storing failed: x', /eingelagert\.$/), false);
+  assert.equal(isTextOf('Gras stored!', /eingelagert\.$/), false);
 });
 
 test('Alle Aufrufe von tr nennen ihren Text fest, sonst fehlt er in den Sprachdateien', () => {

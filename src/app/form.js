@@ -2,7 +2,7 @@
 // Muster siehe konzepte/ui-muster.md: eine Hauptaktion unten, links „Abbrechen“; Optionales unter „Weitere Angaben“;
 // bei Seitenaktionen die häufigsten sichtbar, der Rest unter „Weitere Aktionen“.
 import { esc } from './home.js';
-import { tr } from './i18n.js';
+import { tr, trMessage } from './i18n.js';
 
 /** Vom Nutzer geöffnete „Weitere Angaben“ je Schlüssel, damit die Gruppe bei jedem Neuzeichnen offen bleibt */
 const openKeys = new Set();
@@ -74,7 +74,7 @@ export function wizardFrame(o) {
       <p class="wizard-step">${o.fromReview ? tr('Ändern') : tr('Schritt {no} von {count}', { no: o.no, count: o.count })}</p>
       <div class="wizard-bar" aria-hidden="true"><span style="width:${Math.round((o.no / o.count) * 100)}%"></span></div>
       <h2>${esc(o.title)}</h2>
-      ${o.problems?.length ? `<div class="message"><strong>${tr('Bitte prüfen:')}</strong><br>${o.problems.map(esc).join('<br>')}</div>` : ''}
+      ${o.problems?.length ? `<div class="message"><strong>${tr('Bitte prüfen:')}</strong><br>${o.problems.map((/** @type {string} */ x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
       ${o.body}
       ${o.asForm ? `<button class="link" data-action="${o.asForm}">${tr('Alles auf einer Seite')}</button>` : ''}
     </section>

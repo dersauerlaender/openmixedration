@@ -71,5 +71,26 @@ export function tr(german, values) {
   return values ? text.replace(/\{(\w+)\}/g, (all, name) => (Object.hasOwn(values, name) ? String(values[name]) : all)) : text;
 }
 
-/** Meldung oder Prüfhinweis aus dem Rechenkern oder einer Aktion bei der Anzeige übersetzen; unbekannte bleiben deutsch @param {string} text */
-export const trMessage = (text) => tr(text);
+const escapeRegExp = (/** @type {string} */ s) => s.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+
+/**
+ * Meldung oder Prüfhinweis aus dem Rechenkern oder einer Aktion bei der Anzeige übersetzen; unbekannte bleiben deutsch.
+ * Meldungen mit Werten stehen in den Sprachdateien mit nummerierten Platzhaltern: „Schritt {1}: Die Menge darf nicht negativ sein.“
+ * @param {string} text
+ */
+export function trMessage(text) {
+  if (Object.hasOwn(texts, text) || current === 'de') return tr(text);
+  for (const key of Object.keys(texts)) {
+    if (!texts[key] || !key.includes('{1}')) continue;
+    const m = new RegExp(`^${escapeRegExp(key).replace(/\{\d\}/g, '(.*)')}$`, 's').exec(text);
+    if (m) return tr(key, Object.fromEntries([...key.matchAll(/\{(\d)\}/g)].map((h, i) => [h[1], m[i + 1]])));
+  }
+  return text;
+}
+
+/**
+ * Ist `message` die Übersetzung eines deutschen Textes, auf den `german` passt? Für Meldungen, die schon übersetzt gespeichert sind.
+ * @param {string} message @param {RegExp} german
+ */
+export const isTextOf = (message, german) => Object.entries(texts).some(([de, text]) => text && german.test(de)
+  && new RegExp(`^${escapeRegExp(text).replace(/\{\w+\}/g, '.*')}$`, 's').test(message));

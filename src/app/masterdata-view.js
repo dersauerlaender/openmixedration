@@ -1,5 +1,6 @@
 // Stammdaten-Ansichten: Futtermittel und Futtergruppen. Nur Darstellung; Prüfen und Speichern im Kern bzw. in main.js.
 
+import { trMessage } from './i18n.js';
 import { archivedEntities, activeEntities, categoryPath, isMainCategory, mainCategoryId, ownCategoryPath, sortedCategories } from '../core/index.js';
 import { esc } from './home.js';
 import { formatPercent } from './format.js';
@@ -17,7 +18,7 @@ export const archiveButton = (/** @type {string} */ action, /** @type {boolean|u
 const inputNumber = (x, digits = 1) => (x === undefined || !Number.isFinite(x) ? '' : String(Math.round(x * 10 ** digits) / 10 ** digits).replace('.', ','));
 
 /** @param {string[]} problems */
-const problemList = (problems) => (problems?.length ? `<div class="message">${problems.map(esc).join('<br>')}</div>` : '');
+const problemList = (problems) => (problems?.length ? `<div class="message">${problems.map((/** @type {string} */ x) => esc(trMessage(x))).join('<br>')}</div>` : '');
 
 /** Übersicht im Bereich Stammdaten @param {MasterData} master @param {number} withNutrients Futtermittel mit Nährstoffen */
 export function renderMasterMenu(master, withNutrients) {

@@ -10,13 +10,8 @@ import { formatKg, formatKgRange, formatTarget, devBadge, fmDevBadge } from './f
 
 /** @param {number|undefined} x */
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 1000) / 1000).replace('.', ',') : '');
-/** „Schritt 2: …“ nennt den Schritt vorn, der Rest ist eine feste Meldung @param {string} text */
-const problemText = (text) => {
-  const m = /^Schritt (\d+): Die Menge darf nicht negativ sein\.$/.exec(text);
-  return m ? `${tr('Schritt {no}', { no: m[1] })}: ${tr('Die Menge darf nicht negativ sein.')}` : trMessage(text);
-};
 /** @param {string[]} problems */
-const problemList = (problems) => (problems?.length ? `<div class="message"><strong>${tr('Bitte prüfen:')}</strong><br>${problems.map((x) => esc(problemText(x))).join('<br>')}</div>` : '');
+const problemList = (problems) => (problems?.length ? `<div class="message"><strong>${tr('Bitte prüfen:')}</strong><br>${problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : '');
 
 /** Soll eines Schritts als Text @param {any} t Eintrag aus stepTargets */
 export function stepTargetText(t) {

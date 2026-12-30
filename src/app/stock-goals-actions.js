@@ -1,5 +1,6 @@
 // Vorratsziele öffnen und speichern. Gespeichert wird am Futtermittel (`lastUntil`), bei austauschbaren an jedem davon.
 
+import { tr } from './i18n.js';
 import { appointmentState, combineRanges, feedRanges, goalState, stockGoal } from '../core/index.js';
 import { shiftDate } from '../core/transition.js';
 import { baleStats } from './bale-actions.js';
@@ -31,7 +32,7 @@ export async function saveStockGoals() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'stock-goals') return;
   const today = todayLocal();
-  const problems = v.draft.rows.filter((/** @type {any} */ r) => r.until && r.until <= today).map((/** @type {any} */ r) => `${r.name}: Das Datum muss nach heute liegen.`);
+  const problems = v.draft.rows.filter((/** @type {any} */ r) => r.until && r.until <= today).map((/** @type {any} */ r) => tr('{name}: Das Datum muss nach heute liegen.', { name: r.name }));
   if (problems.length) return update(() => { v.problems = problems; window.scrollTo(0, 0); });
   try {
     for (const r of v.draft.rows) for (const id of r.feedIds) {
@@ -39,11 +40,11 @@ export async function saveStockGoals() {
       if ((before.lastUntil ?? '') !== r.until) await saveMasterData('feed', before, { ...before, lastUntil: r.until || undefined });
     }
     await reloadEvents();
-    state.message = 'Vorratsziele gespeichert.';
+    state.message = tr('Vorratsziele gespeichert.');
     // Offener Vorschlag: mit den neuen Zielen rechnen
     recomputePlan();
     goBack();
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {error}', { error: err instanceof Error ? err.message : String(err) }); });
   }
 }

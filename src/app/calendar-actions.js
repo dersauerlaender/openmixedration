@@ -1,5 +1,6 @@
 // Kalendertermin „Futter leer“ erstellen, verschieben und vergessen. Gemerkt am Futtermittel (`emptyAppointment`).
 
+import { tr } from './i18n.js';
 import { appointmentState, calendarFile, nextAppointment } from '../core/index.js';
 import { formatDate, formatStock } from './format.js';
 import { uuidv7 } from './ids.js';
@@ -15,7 +16,7 @@ async function remember(r, appointment) {
   await reloadEvents();
 }
 
-const failed = (/** @type {unknown} */ err) => update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+const failed = (/** @type {unknown} */ err) => update(() => { state.message = tr('Speichern fehlgeschlagen: {error}', { error: err instanceof Error ? err.message : String(err) }); });
 
 /** @param {any} r Reichweite der offenen Seite */
 export async function saveAppointment(r) {
@@ -24,8 +25,8 @@ export async function saveAppointment(r) {
   const known = appointmentState(r, state.master.feed, todayLocal());
   const appointment = nextAppointment(known && { date: known.date, uid: known.uid, sequence: known.sequence }, r.emptyOn, uuidv7());
   const createdAt = now();
-  const text = calendarFile({ appointment, title: `Futter leer: ${name}`, createdAt,
-    description: `Stand ${formatDate(createdAt)}: ${formatStock(r.remainingFmKg)} im Lager, ${formatStock(r.perDayFmKg)} je Tag. Aus OpenMixedRation.` });
+  const text = calendarFile({ appointment, title: tr('Futter leer: {name}', { name }), createdAt,
+    description: tr('Stand {date}: {amount} im Lager, {amount2} je Tag. Aus OpenMixedRation.', { date: formatDate(createdAt), amount: formatStock(r.remainingFmKg), amount2: formatStock(r.perDayFmKg) }) });
   try {
     await remember(r, appointment);
   } catch (err) { return failed(err); }
@@ -34,7 +35,7 @@ export async function saveAppointment(r) {
   const link = Object.assign(document.createElement('a'), { href: url, download: `futter-leer-${appointment.date}.ics` });
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  update(() => { state.message = 'Kalenderdatei unter Downloads gespeichert. Öffne sie, um den Termin zu übernehmen.'; });
+  update(() => { state.message = tr('Kalenderdatei unter Downloads gespeichert. Öffne sie, um den Termin zu übernehmen.'); });
 }
 
 /** @param {any} r */
@@ -42,6 +43,6 @@ export async function forgetAppointment(r) {
   if (!r) return;
   try {
     await remember(r, undefined);
-    update(() => { state.message = 'Termin wird nicht mehr verglichen. Im Kalender bleibt er stehen.'; });
+    update(() => { state.message = tr('Termin wird nicht mehr verglichen. Im Kalender bleibt er stehen.'); });
   } catch (err) { failed(err); }
 }

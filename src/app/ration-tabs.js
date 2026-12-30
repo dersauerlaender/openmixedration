@@ -4,7 +4,7 @@ import { activeEntities, applyPasture, feedingTargets, rationCoGroups, rationGro
 import { actionBar, moreFields, resultRow } from './form.js';
 import { formatTarget } from './format.js';
 import { esc } from './home.js';
-import { dayTotalText, MODE_LABELS, renderRationExtras } from './supplement-view.js';
+import { dayTotalText, modeLabels, renderRationExtras } from './supplement-view.js';
 import { AMOUNT_UNITS, amountText, dragGrip, problemList, rationBaseFields, rationDurationFields, rationItemFields, rationModeSwitch, rationPageActions, rationSequenceFields, renderCoGroupFields, renderExclusions, renderRationPreview, unitKey } from './ration-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
@@ -107,7 +107,7 @@ export function renderRationTabs(draft, info) {
   const supplementRow = (/** @type {any} */ s, /** @type {number} */ i, /** @type {string} */ full) => {
     const name = master.feed[s.feedId]?.name;
     if (s.id === openRow || !name) return opened(full);
-    const where = s.mode === 'station' ? s.stationName || 'Station' : /** @type {Record<string, string>} */ (MODE_LABELS)[s.mode];
+    const where = s.mode === 'station' ? s.stationName || 'Station' : /** @type {Record<string, string>} */ (modeLabels())[s.mode];
     return `<div class="feed-line">${nameButton(s.id ?? '', name, esc([where, several ? master.feedGroup[s.groupId]?.name : ''].filter(Boolean).join(' · ')))}
         ${amount(`supplements.${i}.amount.value`, s.amount?.value, name)}<span class="unit">kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier</span></div>`;
   };

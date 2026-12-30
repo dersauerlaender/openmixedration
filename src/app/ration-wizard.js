@@ -5,7 +5,7 @@ import { activeEntities, isBaleRation, categoryPath, rationCoGroups, rationSuppl
 import { formatKg, formatPercent } from './format.js';
 import { esc } from './home.js';
 import { reviewBlock, wizardFrame } from './form.js';
-import { MODE_LABELS, renderRationExtras, renderStationFields } from './supplement-view.js';
+import { modeLabels, renderRationExtras, renderStationFields } from './supplement-view.js';
 import { rationModeSwitch, rationBaseFields, rationItemFields, rationSequenceFields, rationDurationFields, rationMoreFields, rationBaleFields, renderRationPreview } from './ration-view.js';
 
 /** @typedef {import('../core/types.js').Ration} Ration */
@@ -86,7 +86,7 @@ function stepText(step, draft, master) {
 /** Zusätzliches als Zeilen; bei Gruppen mit Weidegang auch, dass noch keine Weide eingetragen ist @param {any} draft @param {MasterData} master @param {boolean} [pastureGroup] */
 function extraLines(draft, master, pastureGroup) {
   return [
-    ...rationSupplements(draft).map((s) => `${master.feed[s.feedId]?.name ?? '?'}: ${/** @type {any} */ (s.amount)?.value > 0 ? `${n1(/** @type {any} */ (s.amount).value)} kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier und Tag` : 'Menge fehlt'}, ${s.mode === 'station' ? s.stationName || MODE_LABELS.station : MODE_LABELS.manual} (${master.feedGroup[s.groupId]?.name ?? '?'})`),
+    ...rationSupplements(draft).map((s) => `${master.feed[s.feedId]?.name ?? '?'}: ${/** @type {any} */ (s.amount)?.value > 0 ? `${n1(/** @type {any} */ (s.amount).value)} kg ${s.amount?.basis === 'dm' ? 'TM' : 'FM'} je Tier und Tag` : 'Menge fehlt'}, ${s.mode === 'station' ? s.stationName || modeLabels().station : modeLabels().manual} (${master.feedGroup[s.groupId]?.name ?? '?'})`),
     ...rationPasture(draft).map((p) => `Weide ${master.feedGroup[p.groupId]?.name ?? '?'}: ${n1(p.hoursPerDay, 1)} h am Tag, ${n1(p.dmKgPerAnimal)} kg TM je Tier`),
     ...(rationCoGroups(draft).length ? [`Mitgefüttert: ${rationCoGroups(draft).map((c) => master.feedGroup[c.groupId]?.name ?? '?').join(', ')}`] : []),
     ...(pastureGroup && !rationPasture(draft).length ? ['Gruppe mit Weidegang, zurzeit keine Weide eingetragen'] : []),

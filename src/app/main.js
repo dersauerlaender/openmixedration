@@ -128,7 +128,7 @@ import { buildDemoEvents } from './demo-data.js';
 import { currentWeatherHints, weatherStatus, weatherSettings, saveWeatherSettings, locateForWeather, testWeather } from './weather-actions.js';
 import { syncUseNotice } from './use-notice.js';
 import { renderWeatherReport, renderWeatherCard, renderWeatherSettings, renderWeatherHints } from './weather-view.js';
-import { currentLanguage, currentTexts, dateLocale, loadLanguage, setLanguage, tr, trMessage } from './i18n.js';
+import { currentLanguage, currentTexts, dateLocale, loadLanguage, setLanguage, isTextOf, tr, trMessage } from './i18n.js';
 import { DATA_MODE, DB_NAME, localKey, themePref, setThemePref, applyTheme, setDataMode, simpleViewPref, setSimpleViewPref, iofcEcmPref, setIofcEcm } from './settings.js';
 import { confirmDialog } from './dialog.js';
 import { formatKg, formatPercent, parseInput, formatStock, setSeverityGrades } from './format.js';
@@ -517,7 +517,7 @@ function handle(el) {
     case 'move-to': return update(() => { const v = state.view; if (v?.kind === 'batch') /** @type {any} */ (v).moveTo = el.dataset.id; });
     case 'save-move': return saveMove();
     case 'save-stored-date': return saveStoredDate();
-    case 'batch-empty': return confirmDialog('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.', { ok: 'Als leer melden', danger: true })
+    case 'batch-empty': return confirmDialog(tr('Charge als leer melden? Der Bestand wird auf 0 gesetzt, die Differenz als Inventurdifferenz geführt.'), { ok: tr('Als leer melden'), danger: true })
       .then((ok) => (ok ? recordInventory(0) : undefined));
     case 'open-milk': return openMilk();
     case 'milk-mode': return update(() => { const v = state.view; if (v?.kind === 'milk') v.draft.mode = el.dataset.value; });
@@ -1364,14 +1364,18 @@ document.getElementById('robot-file')?.addEventListener('change', (ev) => {
 /** Titel oben; bei einer Ration ihr Name, weil er in den Bereichen sonst fehlt */
 const viewTitle = () => (state.view?.kind === 'manual' && /** @type {any} */ (state.view).draft.correctionOf ? tr('Korrigieren') : '') || (state.view?.kind === 'ration' && !isWide() && !(/** @type {any} */ (state.view).step) && /** @type {any} */ (state.view).draft.name) || settingsPage() || (feedingTitles()[state.view?.kind ?? ''] ?? VIEW_TITLES[/** @type {keyof typeof VIEW_TITLES} */ (state.view?.kind)] ?? '');
 /** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
-const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern'), entry: tr('Eintrag'), manual: tr('Nachtragen'), feeding: tr('Fütterung') });
+const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern'), entry: tr('Eintrag'), 'stock-goals': tr('Vorratsziele'), level: tr('Stand'), 'silo-dims': tr('Silomaße'), 'silo-check': tr('Restlänge'), withdrawal: tr('Entnahme'), storages: tr('Lagerorte'), storage: tr('Lagerort'), 'batch-new': tr('Einlagern'), batch: tr('Charge'), 'range-detail': tr('Reichweite'), 'supplement-reading': tr('Verbrauch'), manual: tr('Nachtragen'), feeding: tr('Fütterung') });
 /** Titel des Bereichs in den Einstellungen */
 const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'stock-goals': 'Vorratsziele', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', 'supplement-reading': 'Verbrauch', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', level: 'Stand', archive: 'Archiv', 'silo-dims': 'Silomaße', wipe: 'Alle Daten löschen', 'silo-check': 'Restlänge', withdrawal: 'Entnahme', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', storages: 'Lagerorte', storage: 'Lagerort', 'batch-new': 'Einlagern', batch: 'Charge', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte', 'range-detail': 'Reichweite' };
+const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', milk: 'Milch', 'robot-import': 'Roboter-Tabelle', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', archive: 'Archiv', wipe: 'Alle Daten löschen', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', weather: 'Wetter', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte' };
+
+/** Meldungen, die einen Erfolg melden (grün) */
+const OK_MESSAGE = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/;
 
 function messageHtml() {
   if (!state.message) return '';
-  const ok = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/.test(state.message) || state.message === state.okMessage;
+  // Schon übersetzte Meldungen: gilt als Erfolg, wenn ihr deutscher Ausgangstext einer ist
+  const ok = OK_MESSAGE.test(state.message) || state.message === state.okMessage || isTextOf(state.message, OK_MESSAGE);
   return `<p class="message ${ok ? 'ok' : ''}">${esc(trMessage(state.message))}</p>`;
 }
 
@@ -1846,7 +1850,7 @@ function fabActions() {
   if (state.tab === 'stock') {
     // Silos mit Maßen direkt messen; bei vielen bliebe vom Menü nichts übrig, dann führt die Karte „Silos“ hin
     const measured = state.fabOpen ? Object.keys(siloStatuses()) : [];
-    const silos = measured.length <= 2 ? measured.map((id) => ({ icon: '📏', label: `Restlänge ${state.master.storage[id].name}`, action: 'silo-check', data: { id } })) : [];
+    const silos = measured.length <= 2 ? measured.map((id) => ({ icon: '📏', label: tr('Restlänge {name}', { name: state.master.storage[id].name }), action: 'silo-check', data: { id } })) : [];
     return [backup, { icon: '🏚', label: tr('Lagerort anlegen'), action: 'new-storage' }, ...stockActions, ...supplement, ...bales, ...silos, ...dm];
   }
   if (state.tab === 'feed') return [backup, ...stockActions, ...manual, ...dm, ...bales];
