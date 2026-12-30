@@ -114,11 +114,13 @@ test('Klicktest: Abgleich einrichten, zweites Gerät per Betriebscode verbinden,
     });
     await new Promise((r) => impostor.listen(relayPort, '127.0.0.3', () => r(undefined)));
     relay = startRelay('127.0.0.9');
+    for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.9:${relayPort}/`); break; } catch { await sleep(100); } }
     await a.click('[data-action=relay-sync]');
     await a.waitFor("document.querySelector('[data-action=relay-search]:not([disabled])')", 'Knopf Server suchen');
     await setAnimals(a, 43);
     await a.click('[data-action=relay-search]');
-    await a.waitFor("document.querySelector('.message')?.innerText.includes('1 gesendet')", 'Server an neuer Adresse gefunden');
+    // Bekannte Adressen dürfen je 5 s brauchen, danach kommt das übrige Netz (findRelay)
+    await a.waitFor("document.querySelector('.message')?.innerText.includes('1 gesendet')", 'Server an neuer Adresse gefunden', 20000);
     assert.equal(await a.evaluate("import('/src/app/relay-actions.js').then(({ relay }) => relay.config.url)"), `http://127.0.0.9:${relayPort}/`);
     const deviceKey = await a.evaluate("import('/src/app/relay-actions.js').then(({ relay }) => relay.config.deviceKey)");
     assert.ok(seen.some((x) => x.includes('hello')) && seen.every((x) => !x.includes(deviceKey) && !x.includes('deviceKey')));
