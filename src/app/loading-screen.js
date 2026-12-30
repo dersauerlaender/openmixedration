@@ -502,7 +502,7 @@ function renderSummary(e, targets, opts = {}) {
   const rows = sum.items
     .map((i) => `<tr><td>${esc(itemLabel(i.itemId))}<br><span class="muted small">${tr('Soll {kg}', { kg: i.basis === 'dm' ? tr('{kg} TM', { kg: formatKg(i.targetDmKg) }) : formatKg(i.targetFmKg) })}</span></td>
         <td class="num">${formatKg(i.actualFmKg)}</td>
-        <td class="num">${i.basis === 'dm' ? tr('{kg} TM', { kg: signedKg(i.deviationDmKg) }) : signedKg(i.deviationFmKg)}<br>${devBadge(i.deviation)}</td></tr>`)
+        <td class="num">${i.basis === 'dm' ? tr('{kg} TM', { kg: signedKg(i.deviationDmKg) }) : signedKg(i.deviationFmKg)}<br>${devBadge(i.shownDeviation)}</td></tr>`)
     .join('');
   const t = sum.total;
   const open = e.currentStepId !== undefined;
@@ -520,6 +520,7 @@ function renderSummary(e, targets, opts = {}) {
         <thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('Ist FM')}</th><th class="num">${tr('Abweichung')}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${sum.items.some((i) => i.shownDeviation !== i.deviation) ? `<p class="muted small">${tr('Prozent je Futtermittel: gegen das auf die Waage gerundete Ziel. Gesamt genau gerechnet.')}</p>` : ''}
       ${opts.buttons !== false ? compensationBox(targets) : ''}
       ${act?.carriedOver?.length ? `<p class="muted small">${tr('Dazu {list}, nicht in den Zahlen oben.', { list: act.carriedOver.map((c) => tr('{kg} Rest aus dem Wagen ({name})', { kg: formatKg(c.fmKg), name: esc(c.rationName ?? tr('Mischung')) })).join(', ') })}</p>` : ''}
       ${[...(act?.trough ? [{ ...act.trough, groupName: act.groupName }] : []), ...(act?.coTroughs ?? [])].filter((/** @type {any} */ t) => t.fmKg > 0).map((/** @type {any} */ t) => `<p class="muted small">${tr('Futterreste {name}: {kg} {how}, {where}.', { name: esc(t.groupName ?? ''), kg: formatKg(t.fmKg), how: t.weighed ? tr('gewogen') : tr('geschätzt'), where: t.action === 'leave' ? tr('im Trog gelassen; das Soll ist anteilig gekürzt') : t.action === 'store' ? tr('ins Zwischenlager') : t.action === 'transfer' ? tr('an {name}', { name: esc(state.master.feedGroup[t.targetGroupId]?.name ?? tr('andere Gruppe')) }) : tr('verworfen') })}</p>`).join('')}

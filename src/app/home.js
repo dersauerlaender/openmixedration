@@ -168,6 +168,7 @@ export function renderFeedingDetail(entry, ui = {}) {
         <thead><tr><th>${tr('Futtermittel')}</th><th class="num">${tr('Ist FM')}</th><th class="num">${tr('Abweichung')}</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${!event.payload.manual && p.items.some((i) => i.basis !== 'dm' && Math.abs(i.deviation ?? 0) >= 0.0005) ? `<p class="muted small">${tr('Prozent genau gerechnet, ohne Waagenrundung.')}</p>` : ''}
       <div class="hero"><span class="label">${tr('TM je Tier und Tag')}</span><strong>${esc(dmPerAnimal(p, false) || '–')}</strong>
         <span class="muted small">${shares.length > 1 ? `${esc(shares.find((g) => g.groupId === p.groupId)?.groupName ?? '')} · ` : ''}${tr('Soll {kg}', { kg: esc(formatKg(perAnimalDay(t.targetDmKg * ((p.groups?.[0]?.targetFmKg ?? t.targetFmKg) / (t.targetFmKg || 1)), p) ?? 0)) })} · ${tr('vorgelegt, mit Restfutter-Zuschlag')}</span></div>
       <div class="totals">

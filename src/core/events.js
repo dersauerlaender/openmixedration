@@ -194,7 +194,8 @@ export function buildFeedingCompletedPayload(input) {
     scaleMode: setup.scaleMode,
     startReading: setup.startReading ?? 0,
     feeds,
-    items: summary.items.map((i) => ({ ...i, feedId: /** @type {any} */ (ration.items.find((x) => x.id === i.itemId))?.feedId })),
+    // shownDeviation ist nur Anzeige beim Beladen; gespeichert wird genau gerechnet
+    items: summary.items.map(({ shownDeviation: _shown, ...i }) => ({ ...i, feedId: /** @type {any} */ (ration.items.find((x) => x.id === i.itemId))?.feedId })),
     steps,
     dmChanges: dmChanges.length ? dmChanges : undefined,
     batches: session.batchChoice && Object.keys(session.batchChoice).length ? session.batchChoice : undefined,

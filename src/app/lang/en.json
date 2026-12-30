@@ -524,6 +524,8 @@
   "Kosten": "Costs",
   "{count} Entlade-Eingaben": "{count} unloading entries",
   "{kg} blieben im Wagen": "{kg} stayed in the wagon",
+  "Prozent je Futtermittel: gegen das auf die Waage gerundete Ziel. Gesamt genau gerechnet.": "Percent per feed: against the target rounded to the scale. Totals are calculated exactly.",
+  "Prozent genau gerechnet, ohne Waagenrundung.": "Percentages calculated exactly, without scale rounding.",
   "Ohne erfasstes Entladen nach dem Soll der Gruppen verteilt.": "Unloading was not recorded, so the amount is split by the targets of the groups.",
   "{percent} Restfutter": "{percent} refusals",
   "{count} Eingaben": "{count} entries",

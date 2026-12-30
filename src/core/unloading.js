@@ -5,7 +5,7 @@
 
 import { reduceTargets } from './trough.js';
 import { feedingTargets } from './ration.js';
-import { classify } from './loading.js';
+import { classify, reachableTarget, deviationFromGoal } from './loading.js';
 import { rationCoGroups, activeRation } from './masterdata.js';
 
 const EPS = 1e-9;
@@ -186,21 +186,6 @@ function unloadTargets(s, amounts) {
 }
 
 /**
- * Menge, die entladen ist, wenn die Waage den angezeigten (auf den Waagenschritt gerundeten) Stand „Entladen bis“ erreicht.
- * Genauer kann man nicht entladen, deshalb werden Abweichung und Vorschlag daran gemessen. Ohne Waagenschritt oder bei
- * einem Soll unter dem halben Schritt das genaue Soll.
- * @param {number} targetFmKg @param {number} unloadedFmKg @param {number} reading Waagenstand nach der letzten Eingabe der Gruppe
- * @param {boolean} cumulative @param {number} scaleStep
- */
-function reachableTarget(targetFmKg, unloadedFmKg, reading, cumulative, scaleStep) {
-  if (!(scaleStep > 0)) return targetFmKg;
-  const open = targetFmKg - unloadedFmKg;
-  const until = Math.round((cumulative ? reading - open : reading + open) / scaleStep) * scaleStep;
-  const goal = unloadedFmKg + (cumulative ? reading - until : until - reading);
-  return goal > EPS ? goal : targetFmKg;
-}
-
-/**
  * Stand des Entladens je Gruppe mit Vorschlag (wie beim Laden, Rest unter dem halben Waagenschritt gilt als erreicht).
  * Abweichung und Vorschlag beziehen sich auf das angezeigte Ziel (siehe reachableTarget); bis zum halben Schritt daneben ist die Abweichung 0.
  * targetFmKg ist das angepasste Soll (siehe unloadTargets), plannedFmKg das ursprüngliche.
@@ -219,13 +204,13 @@ export function evaluateUnloading(s, tolerance = 0.05, scaleStep = 0) {
     const targetFmKg = targets.get(g.groupId) ?? g.targetFmKg * scale;
     const open = targetFmKg - unloaded;
     const lastReading = [...s.readings].reverse().find((r) => r.groupId === g.groupId);
-    const goal = reachableTarget(targetFmKg, unloaded, lastReading?.value ?? currentScale, s.scaleMode === 'cumulative', scaleStep);
+    const goal = reachableTarget(targetFmKg, unloaded, lastReading?.value ?? currentScale, scaleStep, s.scaleMode === 'cumulative' ? -1 : 1);
     return {
       groupId: g.groupId, done: !!s.done?.[g.groupId], ...(g.reserve ? { reserve: true } : {}), targetFmKg, plannedFmKg: g.targetFmKg * scale, unloadedFmKg: unloaded, remainingTargetFmKg: Math.max(0, open), readingIds: ids,
       // Einfache Waage: Stand, bei dem das Soll der Gruppe erreicht ist; Additionswaage: Anzeige seit dem Nullstellen
       unloadUntil: s.scaleMode === 'cumulative' ? currentScale - open : (lastReading?.value ?? 0) + open,
       suggestion: ids.length ? classify(unloaded, { min: goal, max: goal }, tolerance, scaleStep) : undefined,
-      deviation: !(targetFmKg > EPS) ? null : scaleStep > 0 && goal >= scaleStep / 2 && Math.abs(unloaded - goal) <= scaleStep / 2 + EPS ? 0 : unloaded / goal - 1,
+      deviation: targetFmKg > EPS ? deviationFromGoal(unloaded, goal, scaleStep) : null,
     };
   });
   return { groups, unloadedFmKg, wagonFmKg: s.loadedFmKg - unloadedFmKg, currentScale };

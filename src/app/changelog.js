@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.199.1', date: '2026-12-30', items: [
+    'Beladen: Die Abweichung in Prozent bezieht sich jetzt wie beim Entladen auf das angezeigte, auf die Waage gerundete Ziel, auch je Futtermittel in der Übersicht danach. Die Gesamtsumme, die gespeicherte Fütterung und die Auswertung rechnen weiter genau.',
+  ] },
   { version: '0.199.0', date: '2026-12-30', items: [
     'Englisch, Polnisch und Rumänisch: Einstellungen, Abgleich, Stammdaten und Ersteinrichtung sind jetzt übersetzt.',
   ] },

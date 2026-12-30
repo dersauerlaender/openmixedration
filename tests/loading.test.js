@@ -495,3 +495,41 @@ test('Knapp unter der Untergrenze: noch nicht im Zielbereich', () => {
   assert.equal(s.suggestion, 'completeOrTopUp');
   assert.equal(s.inRange, false);
 });
+
+test('Abweichung beim Laden gegen das angezeigte, auf den Waagenschritt gerundete Ziel; gespeichert wird genau', async () => {
+  const { buildFeedingCompletedPayload } = await import('../src/core/index.js');
+  const ids = Object.keys(feeds);
+  const item = (/** @type {string} */ itemId, /** @type {string} */ feedId, /** @type {number} */ kg) => ({ id: itemId, kind: 'feed', feedId, amount: { value: kg, basis: 'fm', per: 'animal' } });
+  /** @type {any} */
+  const ration = { ...lactatingRation(), items: [item('a', ids[0], 72), item('f', ids[1], 3.55), item('b', ids[2], 200)],
+    sequence: { steps: ['a', 'f', 'b'].map((x) => ({ id: `s-${x}`, kind: 'load', itemId: x, quantity: { type: 'fixed' } })) } };
+  const targets = feedingTargets(ration, feeds, { animalCount: 1, refusalAllowance: 0 });
+  const load = (/** @type {number} */ kg, startReading = 0, scaleStep = 5) => addReading(startLoading({ scaleMode: 'cumulative', scaleStep, startReading }), ration, { id: id(), value: startReading + kg, at: at() });
+  const first = (/** @type {any} */ s) => step(evaluateLoading(s, ration, feeds, targets), 's-a');
+
+  assert.equal(first(load(70)).deviation, 0);
+  assert.equal(first(load(70)).suggestion, 'nextOrCorrect');
+  close(first(load(75)).deviation, 75 / 70 - 1);
+  assert.equal(first(load(75)).suggestion, 'overload');
+  close(first(load(65)).deviation, 65 / 70 - 1);
+  close(first(load(70, 0, 0)).deviation, 70 / 72 - 1); // ohne Waagenschritt genau
+  assert.equal(first(load(73, 2)).deviation, 0); // krummer Anfangsstand: „Laden bis“ 74 wird als 75 angezeigt
+
+  // Spätere Schritte, auch direkt eingegebene Feinwaage-Mengen, ändern die Abweichung des ersten nicht
+  let s = completeStep(load(75), ration, 's-a', at());
+  s = completeStep(addReading(s, ration, { id: id(), kind: 'direct', value: 3.4, at: at() }), ration, 's-f', at());
+  s = completeStep(addReading(s, ration, { id: id(), value: 280, at: at() }), ration, 's-b', at());
+  const e = evaluateLoading(s, ration, feeds, targets);
+  close(step(e, 's-a').deviation, 75 / 70 - 1);
+  close(step(e, 's-f').deviation, 3.4 / 3.55 - 1); // Feinwaage genau
+
+  const sum = summarizeLoading(e, targets);
+  const a = /** @type {any} */ (sum.items.find((i) => i.itemId === 'a'));
+  close(a.shownDeviation, 75 / 70 - 1);
+  close(a.deviation, 75 / 72 - 1);
+  close(sum.total.deviationFm, 280 / 275.55 - 1);
+  const p = buildFeedingCompletedPayload({ ration, feedsById: feeds, groupName: 'L', setup: { animalCount: 1, refusalAllowance: 0, hours: 24, scaleMode: 'cumulative' }, session: s, startedAt: at(), completedAt: at() });
+  const saved = p.items.find((/** @type {any} */ i) => i.itemId === 'a');
+  close(saved.deviation, 75 / 72 - 1);
+  assert.ok(!('shownDeviation' in saved)); // reine Anzeige, gehört nicht ins Ereignis
+});

@@ -524,6 +524,8 @@
   "Kosten": "Koszty",
   "{count} Entlade-Eingaben": "wpisy rozładunku: {count}",
   "{kg} blieben im Wagen": "w wozie zostało {kg}",
+  "Prozent je Futtermittel: gegen das auf die Waage gerundete Ziel. Gesamt genau gerechnet.": "Procent dla każdej paszy: względem celu zaokrąglonego do skoku wagi. Suma obliczona dokładnie.",
+  "Prozent genau gerechnet, ohne Waagenrundung.": "Procenty obliczone dokładnie, bez zaokrąglenia wagi.",
   "Ohne erfasstes Entladen nach dem Soll der Gruppen verteilt.": "Rozładunku nie zapisano, ilość podzielono według celów grup.",
   "{percent} Restfutter": "{percent} niedojadów",
   "{count} Eingaben": "wpisy: {count}",

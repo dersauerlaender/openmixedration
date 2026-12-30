@@ -381,6 +381,35 @@ export function scaleBase(session, stepId) {
 }
 
 /**
+ * Menge, die geladen bzw. entladen ist, wenn die Waage den angezeigten (auf den Waagenschritt gerundeten) Stand „Laden bis“
+ * bzw. „Entladen bis“ erreicht. Genauer geht es nicht, deshalb werden Abweichung und Vorschlag daran gemessen. Ohne
+ * Waagenschritt oder bei einem Soll unter dem halben Schritt das genaue Soll.
+ * @param {number} targetFmKg @param {number} actualFmKg @param {number} reading Waagenstand nach der letzten Eingabe dazu
+ * @param {number} scaleStep @param {1|-1} [direction] -1, wenn der Waagenstand dabei sinkt (Entladen mit einfacher Waage)
+ */
+export function reachableTarget(targetFmKg, actualFmKg, reading, scaleStep, direction = 1) {
+  if (!(scaleStep > 0)) return targetFmKg;
+  const until = Math.round((reading + direction * (targetFmKg - actualFmKg)) / scaleStep) * scaleStep;
+  const goal = actualFmKg + direction * (until - reading);
+  return goal > 1e-9 ? goal : targetFmKg;
+}
+
+/**
+ * Abweichung vom erreichbaren Ziel; bis zum halben Waagenschritt daneben 0.
+ * @param {number} actual @param {number} goal @param {number} scaleStep
+ */
+export function deviationFromGoal(actual, goal, scaleStep) {
+  if (scaleStep > 0 && goal >= scaleStep / 2 && Math.abs(actual - goal) <= scaleStep / 2 + 1e-9) return 0;
+  return actual / goal - 1;
+}
+
+/** Waagenstand direkt nach der letzten Eingabe eines Schritts (spätere Schritte ändern ihn nicht) @param {LoadingSession} session @param {string} stepId */
+function scaleAfterStep(session, stepId) {
+  const last = session.readings.findLastIndex((r) => r.stepId === stepId);
+  return scaleBase(last < 0 ? session : { ...session, readings: session.readings.slice(0, last + 1) }, stepId);
+}
+
+/**
  * Lage eines Ist-Werts zum Soll und der passende Vorschlag (siehe Konzept, Vorschläge nach jeder Eingabe).
  * Bei einem Bereich gilt der Bereich als Soll.
  * - 'continue':        mehr als Toleranz unter Soll → weiterladen
@@ -534,11 +563,13 @@ export function evaluateLoading(session, ration, feedsById, targets) {
 
     // Waagenschritt nur bei FM-Zielen, die die Waage anzeigt (nicht Feinwaage, nicht Kategorie in TM)
     const stepKg = item?.kind === 'category' || fineScale ? 0 : session.scaleStep ?? 0;
-    const suggestion = readings.length ? classify(actualForBounds, bounds, session.tolerance, stepKg) : 'continue';
+    // Festes Ziel: gemessen am angezeigten, auf den Waagenschritt gerundeten Ziel; bounds bleibt das genaue Soll
+    const goal = stepKg > 0 && target.type !== 'range' && bounds.max > 0 ? reachableTarget(bounds.max, actualFmKg, scaleAfterStep(session, step.id), stepKg) : undefined;
+    const suggestion = readings.length ? classify(actualForBounds, goal === undefined ? bounds : { min: goal, max: goal }, session.tolerance, stepKg) : 'continue';
     // Bei einem Bereich (z. B. 500–700 kg): Liegt das Ist schon darin?
     const inRange = bounds.max > bounds.min && actualForBounds >= bounds.min - 1e-9 && actualForBounds <= bounds.max + 1e-9;
     const reference = bounds.max > 0 ? (actualForBounds < bounds.min ? bounds.min : actualForBounds > bounds.max ? bounds.max : actualForBounds) : 0;
-    const deviation = reference > 0 ? actualForBounds / reference - 1 : null;
+    const deviation = goal !== undefined ? deviationFromGoal(actualForBounds, goal, stepKg) : reference > 0 ? actualForBounds / reference - 1 : null;
 
     // Umbuchen anbieten, wenn der Schritt vor der letzten Schaufel schon im Zielbereich war.
     let canReassign = false;
@@ -602,6 +633,8 @@ export function evaluateLoading(session, ration, feedsById, targets) {
  * Übersicht einer Beladung je Rationsposition und gesamt.
  * Je Futtermittel sind die prozentualen Abweichungen in FM und TM gleich (gleicher TS-Gehalt);
  * deshalb gibt es je Position die Abweichung in kg FM und Prozent, und nur für die Summe zusätzlich in TM.
+ * `deviation` ist genau gerechnet und wird gespeichert; `shownDeviation` (nur Anzeige beim Beladen) misst feste Futtermittel am
+ * auf den Waagenschritt gerundeten Ziel wie der Ladeschritt.
  * @param {ReturnType<typeof evaluateLoading>} evaluation
  * @param {ReturnType<typeof import('./ration.js').feedingTargets>} targets
  */
@@ -613,13 +646,18 @@ export function summarizeLoading(evaluation, targets) {
     const actualDmKg = steps.reduce((sum, s) => sum + /** @type {any} */ (s).actualDmKg, 0);
     // Kategorie-Positionen werden in TM bewertet (ihr FM-Ziel beruht nur auf einem mittleren TS-Gehalt)
     const basis = t.kind === 'category' ? 'dm' : 'fm';
+    const deviation = basis === 'dm' ? rel(actualDmKg, t.dmKg) : rel(actualFmKg, t.fmKg);
+    // Nur wenn ein Schritt das ganze Futtermittel lädt; bei mehreren Schritten oder Bereich zählt das genaue Soll
+    const only = steps.length === 1 ? /** @type {any} */ (steps[0]) : undefined;
+    const rounded = basis === 'fm' && only && only.target.type !== 'range' && Math.abs((only.target.fmKg ?? 0) - t.fmKg) < 1e-6;
     return {
       itemId: t.itemId,
       basis,
       targetFmKg: t.fmKg,
       actualFmKg,
       deviationFmKg: actualFmKg - t.fmKg,
-      deviation: basis === 'dm' ? rel(actualDmKg, t.dmKg) : rel(actualFmKg, t.fmKg),
+      deviation,
+      shownDeviation: rounded ? only.deviation : deviation,
       targetDmKg: t.dmKg,
       actualDmKg,
       deviationDmKg: actualDmKg - t.dmKg,

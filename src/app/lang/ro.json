@@ -524,6 +524,8 @@
   "Kosten": "Costuri",
   "{count} Entlade-Eingaben": "înregistrări de descărcare: {count}",
   "{kg} blieben im Wagen": "{kg} au rămas în remorcă",
+  "Prozent je Futtermittel: gegen das auf die Waage gerundete Ziel. Gesamt genau gerechnet.": "Procent pe furaj: față de ținta rotunjită la treapta cântarului. Totalul este calculat exact.",
+  "Prozent genau gerechnet, ohne Waagenrundung.": "Procente calculate exact, fără rotunjirea cântarului.",
   "Ohne erfasstes Entladen nach dem Soll der Gruppen verteilt.": "Descărcarea nu a fost înregistrată, cantitatea este împărțită după țintele grupelor.",
   "{percent} Restfutter": "{percent} resturi",
   "{count} Eingaben": "înregistrări: {count}",
