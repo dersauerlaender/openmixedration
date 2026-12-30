@@ -2,20 +2,22 @@
 
 import { actionBar, moreFields, pageActions } from './form.js';
 import { esc } from './home.js';
-import { tr } from './i18n.js';
+import { dateLocale, tr } from './i18n.js';
 import { formatKg, formatDate } from './format.js';
 import { FEED_SUM_COLUMN, MILK_SOURCES } from '../core/index.js';
 
 /** @typedef {import('../core/masterdata.js').MasterData} MasterData */
 
+/** Quelle einer Milchmenge in Worten @param {string} key */
+export const milkSourceName = (key) => (key === 'tanker' ? tr('Milchwagen') : key === 'robot' ? tr('Roboter, geschätzt') : tr('andere Quelle'));
 /** @param {string} month YYYY-MM */
-export const monthLabel = (month) => new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`));
+export const monthLabel = (month) => new Intl.DateTimeFormat(dateLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-15T12:00:00Z`));
 /** @param {number} ct */
 export const formatCt = (ct) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(ct)} ct/kg`;
 
 const num = (/** @type {any} */ x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
 /** @param {{fatPercent:number, proteinPercent:number}} c */
-export const formatContents = (c) => { const f = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return `${f.format(c.fatPercent)}\u00a0% Fett, ${f.format(c.proteinPercent)}\u00a0% Eiweiß`; };
+export const formatContents = (c) => { const f = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return tr('{fat} Fett, {protein} Eiweiß', { fat: `${f.format(c.fatPercent)}\u00a0%`, protein: `${f.format(c.proteinPercent)}\u00a0%` }); };
 const problemList = (/** @type {string[]} */ problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
 
 /** @param {number} x Anteil */

@@ -1,6 +1,7 @@
 // Auswertung: Zeitraum, Mengen in FM und TM, vorgelegte TM je Tier, Mischgenauigkeit, Verluste.
 // Nur Darstellung; gerechnet wird im Kern (feedingReport).
 
+import { tr } from './i18n.js';
 import { esc } from './home.js';
 import { resultRow } from './form.js';
 import { iofcTable, iofcSeries } from '../core/index.js';
@@ -8,12 +9,13 @@ import { formatStock, formatPercent, formatDate, devBadge, formatEuro, formatEur
 
 /** @typedef {ReturnType<typeof import('../core/reports.js').feedingReport>} Report */
 
-export const PRESETS = /** @type {const} */ ([
-  { key: '7d', label: '7 Tage' },
-  { key: '30d', label: '30 Tage' },
-  { key: 'month', label: 'Monat' },
-  { key: 'lastMonth', label: 'Vormonat' },
-  { key: 'year', label: 'Jahr' },
+/** Zeiträume zur Auswahl */
+export const presets = () => ([
+  { key: '7d', label: tr('7 Tage') },
+  { key: '30d', label: tr('30 Tage') },
+  { key: 'month', label: tr('Monat') },
+  { key: 'lastMonth', label: tr('Vormonat') },
+  { key: 'year', label: tr('Jahr') },
 ]);
 
 const SEVERITY_TEXT = { excellent: 'unter 1 %', good: '1–3 %', fair: '3–5 %', poor: '5–7 %', bad: 'über 7 %', none: 'ohne Soll' };
@@ -38,7 +40,7 @@ function folded(html, key, result = '', warn = false) {
 export function renderReport(r, ui) {
   const controls = `
     <section class="card filters report-filters">
-      <div class="chip-row">${PRESETS.map((p) => `<button data-action="report-preset" data-value="${p.key}" class="${ui.preset === p.key ? 'on' : ''}">${p.label}</button>`).join('')}</div>
+      <div class="chip-row">${presets().map((p) => `<button data-action="report-preset" data-value="${p.key}" class="${ui.preset === p.key ? 'on' : ''}">${p.label}</button>`).join('')}</div>
       <div class="two">
         <label class="input"><span class="label">von</span><input type="date" data-report="from" value="${esc(r.from)}"></label>
         <label class="input"><span class="label">bis</span><input type="date" data-report="to" value="${esc(r.to)}"></label>

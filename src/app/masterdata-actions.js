@@ -5,6 +5,7 @@ import { feedTypeForCategory, loadingDmEstimate, masterDataChange, makeEvent, EV
 import { state, now, reloadEvents, update, goBackTimes, recordEvent, currentStock, masterAtOpen } from './runtime.js';
 import { parseInput } from './format.js';
 import { voidReasonDialog, confirmDialog } from './dialog.js';
+import { tr } from './i18n.js';
 import { uuidv7 } from './ids.js';
 import * as store from './store.js';
 
@@ -108,10 +109,10 @@ export async function voidEntry() {
   if (v?.kind !== 'entry') return;
   const event = state.events.find((e) => e.id === v.id);
   if (!event || !canVoidEntry(event, state.events)) return;
-  const reason = await voidReasonDialog('Diesen Eintrag stornieren?');
+  const reason = await voidReasonDialog(tr('Diesen Eintrag stornieren?'));
   if (reason === null) return;
   await recordEvent(EVENT_TYPES.entryVoided, { eventId: event.id, reason: reason.trim() || undefined });
-  update(() => { state.message = 'Eintrag storniert.'; });
+  update(() => { state.message = tr('Eintrag storniert.'); });
 }
 
 /** Futtermittel oder Gruppe im Formular archivieren oder wiederherstellen @param {'feed'|'feedGroup'} entity @param {boolean} archived */

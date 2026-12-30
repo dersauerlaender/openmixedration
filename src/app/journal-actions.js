@@ -2,7 +2,7 @@
 
 import { filterJournal, journalEntries, periodPreset } from '../core/index.js';
 import { renderJournal, renderJournalList } from './journal-view.js';
-import { PRESETS } from './report-view.js';
+import { presets } from './report-view.js';
 import { deviceName } from './sync-view.js';
 import { state, todayLocal } from './runtime.js';
 
@@ -20,6 +20,6 @@ export function journalListHtml() {
 export function renderJournalTab() {
   const ids = [...new Set(state.events.map((e) => e.deviceId))];
   const devices = ids.map((id) => ({ id, name: deviceName(state.master, id, state.deviceId) }));
-  return renderJournal(state.journal, { devices, presets: PRESETS, list: journalListHtml(), count: journalFiltered().length });
+  return renderJournal(state.journal, { devices, presets: presets(), list: journalListHtml(), count: journalFiltered().length });
 }
 

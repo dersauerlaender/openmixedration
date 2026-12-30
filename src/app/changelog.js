@@ -3,6 +3,9 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.196.0', date: '2026-12-30', items: [
+    'Englisch, Polnisch und Rumänisch: Das Protokoll im Verlauf ist jetzt übersetzt, mit Filtern, Einträgen und Storno.',
+  ] },
   { version: '0.195.0', date: '2026-12-30', items: [
     'Englisch, Polnisch und Rumänisch: Jetzt sind auch die Liste der Fütterungen im Verlauf, die Einzelheiten einer Fütterung sowie Korrigieren, Nachtragen und Stornieren übersetzt.',
   ] },

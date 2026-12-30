@@ -2,7 +2,7 @@
 
 import { renderWeatherCredit } from './weather-view.js';
 import { esc } from './home.js';
-import { PRESETS } from './report-view.js';
+import { presets } from './report-view.js';
 import { formatPercent } from './format.js';
 
 /** Farben je Platz (fest, nicht nach Rang), geprüft auf Farbsehschwächen; Werte in style.css als --series-1…3 */
@@ -150,7 +150,7 @@ export function renderAnalysis(a, info) {
         <button class="secondary" data-action="analysis-view-save-new">Als neue Ansicht speichern</button></div>
     </section>`;
   const settings = `<section class="card filters">
-      <div class="chip-row">${PRESETS.map((p) => chip('analysis-preset', p.key, p.label, a.preset === p.key)).join('')}</div>
+      <div class="chip-row">${presets().map((p) => chip('analysis-preset', p.key, p.label, a.preset === p.key)).join('')}</div>
       <div class="two">
         <label class="input"><span class="label">von</span><input type="date" data-analysis="from" value="${esc(a.from)}"></label>
         <label class="input"><span class="label">bis</span><input type="date" data-analysis="to" value="${esc(a.to)}"></label>
