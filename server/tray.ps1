@@ -28,6 +28,12 @@ function Show-Message([string]$text, [string]$icon = 'Warning', [string]$buttons
   try { [Windows.Forms.MessageBox]::Show($owner, $text, $Title, $buttons, $icon) } finally { $owner.Dispose() }
 }
 
+# Nicht Get-FileHash: fehlt, wenn der Aufruf aus einer neueren PowerShell kommt
+function Get-Sha256([byte[]]$bytes) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') } finally { $sha.Dispose() }
+}
+
 function Read-Version([string]$folder) {
   $file = Join-Path $folder 'version.json'
   if (Test-Path -LiteralPath $file) { try { Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
@@ -261,8 +267,7 @@ function Watch-Update {
 
 # Entpackt und prüft das Update, bevor am laufenden Server etwas geändert wird
 function Expand-Update([byte[]]$zip, $new) {
-  $sha = [Security.Cryptography.SHA256]::Create()
-  if ([BitConverter]::ToString($sha.ComputeHash($zip)).Replace('-', '') -ne $new.sha256) { throw 'Die heruntergeladene Datei ist unvollständig.' }
+  if ((Get-Sha256 $zip) -ne $new.sha256) { throw 'Die heruntergeladene Datei ist unvollständig.' }
   $target = Join-Path $InstallDir 'update'
   if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
   New-Item -ItemType Directory $target | Out-Null

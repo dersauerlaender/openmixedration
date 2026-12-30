@@ -56,7 +56,7 @@ function Find-OldServer($running) {
 function Copy-Checked([string]$from, [string]$to) {
   New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
   Copy-Item -LiteralPath $from -Destination $to -Force
-  if ((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash) { throw "Die Datei $(Split-Path $from -Leaf) ließ sich nicht richtig kopieren." }
+  if ((Get-Sha256 ([IO.File]::ReadAllBytes($from))) -ne (Get-Sha256 ([IO.File]::ReadAllBytes($to)))) { throw "Die Datei $(Split-Path $from -Leaf) ließ sich nicht richtig kopieren." }
 }
 
 # Übernimmt Daten und zuletzt den Zugang; erst mit config.php gilt der Umzug als erledigt. Gibt die übernommenen Dateien zurück.
