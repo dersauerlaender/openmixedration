@@ -421,8 +421,8 @@ export function renderBatchDetail(b, master, ui) {
         <tbody>
           ${row(tr('Eingelagert'), formatStock(b.storedFmKg) + (b.count ? ` · ${tr('{count} Stück', { count: b.count })}` : '') + tmOf(b.storedDmKg))}
           ${ui.bales ? row(tr('Ballen übrig'), `${tr('{count} von {total}', { count: ui.bales.remainingCount, total: ui.bales.storedCount })} ${(() => { const t = [[ui.bales.fedCount, tr('verfüttert')], [ui.bales.openedCount, tr('geöffnet')], [ui.bales.discardedCount, tr('verworfen')]].filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`); if (ui.bales.inventoryCountDiff) t.push(tr('Inventur {count}', { count: `${ui.bales.inventoryCountDiff > 0 ? '+' : ''}${ui.bales.inventoryCountDiff}` })); return t.length ? `(${t.join(', ')})` : ''; })()}`) : ''}
-          ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row(tr('nach Bestand'), tr('≈ {count} Ballen (nicht gezählte Beladungen)', { count: Math.round(b.remainingFmKg / ui.bales.kgPerBale) })) : ''}
-          ${ui.bales ? row(tr('Ballengewicht'), `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? tr('(gewogen, {count} Ballen)', { count: ui.bales.weighedBales }) : `(${tr('aus der Einlagerung')})`}`) : ''}
+          ${ui.bales && ui.bales.kgPerBale > 0 && Math.abs(b.remainingFmKg / ui.bales.kgPerBale - ui.bales.remainingCount) >= 1 ? row(tr('nach Bestand'), tr('≈ {count} Ballen (kg ÷ Ballengewicht)', { count: Math.round(b.remainingFmKg / ui.bales.kgPerBale) })) : ''}
+          ${ui.bales ? row(tr('Ballengewicht'), `≈ ${formatStock(ui.bales.kgPerBale)} ${ui.bales.basis === 'weighed' ? tr('(gewogen, {count} Ballen)', { count: ui.bales.weighedBales }) : `(${ui.bales.basis === 'set' ? tr('von Hand gesetzt') : tr('aus der Einlagerung')})`}`) : ''}
           ${row(tr('Gefüttert'), formatStock(b.fedFmKg) + tmOf(b.fedDmKg))}
           ${b.usedFmKg > 0.5 ? row(tr('Ohne Futteraufnahme'), formatStock(b.usedFmKg) + tmOf(b.usedDmKg)) : ''}
           ${row(tr('Verwurf'), formatStock(b.discardedFmKg) + tmOf(b.discardedDmKg))}

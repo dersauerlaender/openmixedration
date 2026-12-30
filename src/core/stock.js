@@ -130,6 +130,32 @@ export function correctedStoredAt(events) {
   return out;
 }
 
+/**
+ * Eingelagerte Menge von Ballen-Chargen mit geschätztem Gewicht, für die später ein Ballengewicht gesetzt wurde: schon
+ * vorgelegte Ballen mit ihrem gebuchten Gewicht, alle übrigen mit dem gesetzten. Beim Einlagern gewogene bleiben.
+ * @param {OmrEvent[]} events @param {ReturnType<typeof effectiveFeedings>} feedings @param {Set<string>} voided
+ * @returns {Map<string, number>} kg FM je Charge
+ */
+function storedByBaleWeight(events, feedings, voided) {
+  /** @type {Map<string, number>} */
+  const weights = new Map();
+  for (const e of events) if (e.type === 'batch.baleWeightSet' && !voided.has(e.id) && e.payload.kgPerBale > 0) weights.set(e.payload.batchId, e.payload.kgPerBale);
+  /** @type {Map<string, number>} */
+  const out = new Map();
+  if (!weights.size) return out;
+  for (const e of events) {
+    const kg = weights.get(e.id);
+    if (e.type === 'batch.stored' && kg && e.payload.count > 0 && e.payload.balesWeighed !== true) out.set(e.id, e.payload.count * kg);
+  }
+  for (const f of feedings) {
+    for (const b of f.payload.bales ?? []) {
+      const sum = out.get(b.batchId);
+      if (sum !== undefined && b.kgPerBale > 0) out.set(b.batchId, sum + b.count * (b.kgPerBale - /** @type {number} */ (weights.get(b.batchId))));
+    }
+  }
+  return out;
+}
+
 /** @typedef {{feeds: Record<string, Feed & {archived?:boolean}>, storages: Record<string, {id:string, name:string}>, asOf: string, rangeDays?: number}} StockOptions */
 
 /**
@@ -142,14 +168,17 @@ export const computeStock = (events, options) => bookStock(prepareStock(events),
 function prepareStock(events) {
   const voided = voidedIds(events);
   // Fütterungen in ihrer gültigen (ggf. korrigierten) Fassung
-  const effective = new Map(effectiveFeedings(events).map((f) => [f.id, f]));
+  const feedings = effectiveFeedings(events);
+  const effective = new Map(feedings.map((f) => [f.id, f]));
+  const storedFm = storedByBaleWeight(events, feedings, voided);
   // Zurückdatierte Einlagerungen gelten ab dem korrigierten Zeitpunkt
   const storedAt = correctedStoredAt(events);
   const movements = events
     .filter((e) => ['batch.stored', 'batch.priceChanged', 'batch.moved', 'feeding.completed', 'discard.recorded', 'inventory.counted'].includes(e.type))
     .filter((e) => !voided.has(e.id))
     .map((e) => { const f = e.type === 'feeding.completed' ? effective.get(e.id) : undefined; return f ? { ...e, occurredAt: f.occurredAt, payload: f.payload } : e; })
-    .map((e) => (e.type === 'batch.stored' && storedAt.has(e.id) ? { ...e, occurredAt: /** @type {string} */ (storedAt.get(e.id)) } : e));
+    .map((e) => (e.type === 'batch.stored' && storedAt.has(e.id) ? { ...e, occurredAt: /** @type {string} */ (storedAt.get(e.id)) } : e))
+    .map((e) => (storedFm.has(e.id) ? { ...e, payload: { ...e.payload, fmKg: storedFm.get(e.id) } } : e));
   /** @type {Map<string, ReturnType<typeof levelPoints>>} */
   const levels = new Map();
   return {

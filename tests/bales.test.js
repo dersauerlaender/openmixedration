@@ -478,3 +478,32 @@ test('Anzahl beim Vorlegen: erster Tipp ein ganzer Ballen, danach halbe Schritte
   assert.equal(stepBaleCount(0, 1, 0.5), 0.5);
   assert.equal(stepBaleCount(0, 1, 7), 1);
 });
+
+test('Geschätztes Ballengewicht nachträglich gesetzt: die eingelagerte Menge folgt dem neuen Gewicht', () => {
+  const batch = (extra = {}) => ev(EVENT_TYPES.batchStored, { feedId: 'g4', storageId: 'ballen', fmKg: 6750, count: 9, ...extra }, at(1));
+  const feed = (b, d, count, kgPerBale) => ev(EVENT_TYPES.feedingCompleted, buildBaleFeedingPayload({ groups: [{ groupId: 'g', animalCount: 10 }], completedAt: at(d), newId: id,
+    lines: [{ batchId: b.id, feedId: 'g4', name: '', dmFraction: 0.45, count, kgPerBale }] }), at(d));
+  const weight = (b, d, kgPerBale) => ev(EVENT_TYPES.batchBaleWeightSet, { batchId: b.id, kgPerBale }, at(d));
+  const stock = (list) => computeStock(list, { feeds, storages: { ballen: { id: 'ballen', name: 'Ballen', kind: 'bales' } }, asOf: at(20) });
+
+  // Gewicht mit der ersten Vorlage gesetzt: 9 × 600 eingelagert, 7 verfüttert, 2 × 600 übrig
+  const b = batch({ balesWeighed: false });
+  const list = [b, weight(b, 2, 600), ...[2, 3, 4, 5, 6, 7, 8].map((d) => feed(b, d, 1, 600))];
+  close(stock(list).batches[b.id].storedFmKg, 5400);
+  close(stock(list).batches[b.id].remainingFmKg, 1200);
+
+  // Erst spät gesetzt: Schon Verfüttertes behält sein Gewicht, die übrigen Ballen zählen mit dem neuen
+  const late = batch();
+  const s = stock([late, feed(late, 2, 8, 750), weight(late, 3, 600)]);
+  close(s.batches[late.id].remainingFmKg, 600);
+  assert.equal(s.warnings.length, 0);
+
+  // Beim Einlagern gewogen: die Menge bleibt
+  const weighed = batch({ balesWeighed: true });
+  close(stock([weighed, weight(weighed, 2, 600)]).batches[weighed.id].storedFmKg, 6750);
+
+  // Eine Inventur nach dem Setzen bleibt, wie sie gezählt wurde
+  const counted = batch();
+  const inv = ev(EVENT_TYPES.inventoryCounted, { batchId: counted.id, fmKg: 3000, count: 4 }, at(4));
+  close(stock([counted, inv, weight(counted, 5, 600)]).batches[counted.id].remainingFmKg, 3000);
+});

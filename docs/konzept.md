@@ -610,6 +610,9 @@ unbekannt“. Oben steht der Trog, der zuerst leer ist, ohne Schätzung am Ende 
 - Ballengewicht je Charge: aus gezählten gewogenen Beladungen, sonst eingelagerte Menge / Anzahl. Übrige Ballen =
   eingelagert − verfüttert − verworfen; nicht gezählte Beladungen zeigt die Charge zusätzlich als Schätzung nach
   Bestand.
+- **Geschätztes Gewicht nachträglich gesetzt** (Stand 30.12.2026): War das Gewicht beim Einlagern nicht gewogen, gilt ein
+  später gesetztes Ballengewicht rückwirkend für die eingelagerte Menge. Schon vorgelegte Ballen behalten ihr gebuchtes
+  Gewicht, alle übrigen zählen mit dem neuen. Gewogene Einlagerungen und Inventuren bleiben unverändert.
 - Futtermittel mit „Verbrauch ohne Futteraufnahme“ werden nach einer Beladung nicht gezählt.
 
 **Verbrauch ohne Futteraufnahme** (Stand 10.12.2026): für Heu, Einstreustroh, Lockfutter, die ad libitum oder von

@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.203.1', date: '2026-12-30', items: [
+    'Ballen: Änderst du beim Vorlegen ein geschätztes Ballengewicht, rechnet der Bestand der Charge jetzt mit. Vorher blieb die eingelagerte Menge beim alten Gewicht stehen und 2 Ballen zu 600 kg konnten als über 2.000 kg im Lager stehen. Beim Einlagern gewogene Ballen und Inventuren bleiben, wie sie sind.',
+    'In der Charge steht jetzt „von Hand gesetzt“, wenn du das Ballengewicht selbst eingetragen hast.',
+  ] },
   { version: '0.203.0', date: '2026-12-30', items: [
     'Der Server auf dem Windows-PC aktualisiert sich jetzt selbst, einmal am Tag oder über „Jetzt nach Updates suchen“ im Menü des Symbols. Startet eine neue Fassung nicht, kommt die vorige zurück. Abschalten geht im selben Menü.',
     'Einmalig für bestehende Server: neu herunterladen (Einstellungen → Automatischer Abgleich → „Server auf dem Windows-PC aktualisieren“), entpacken und „start-windows.bat“ öffnen. Der neue Server beendet den alten, auch mit schwarzem Fenster, und übernimmt alles. Die Geräte bleiben verbunden, von Hand löschen oder kopieren musst du nichts.',
