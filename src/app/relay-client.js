@@ -1,5 +1,6 @@
 // Verbindung zum Vermittlungsserver (server/relay.php). Übertragen werden nur verschlüsselte Pakete und der Zugang dieses Geräts.
 
+import { tr } from './i18n.js';
 import { helloProof } from '../core/index.js';
 
 const TIMEOUT_MS = 20_000;
@@ -11,15 +12,15 @@ export class RelayRequestError extends Error {
 }
 
 const TEXTS = {
-  badInvite: 'Der Einladungscode stimmt nicht.',
-  unknownFarm: 'Zu diesem Betriebscode gibt es auf dem Server keinen Betrieb.',
-  notConnected: 'Der Server kennt dieses Gerät nicht mehr.',
-  farmRenewed: 'Dieser Betriebscode gilt nicht mehr. Bitte dieses Gerät mit dem neuen verbinden.',
-  notCurrent: 'Gerade sind neue Einträge angekommen. Bitte noch einmal versuchen.',
-  tooManyDevices: 'Für diesen Betrieb sind schon zu viele Geräte verbunden.',
-  full: 'Der Server nimmt keine weiteren Betriebe auf.',
-  farmFull: 'Der Speicherplatz auf dem Server ist voll.',
-  tooMany: 'Für heute sind auf dem Server zu viele Einträge angekommen. Morgen geht es weiter.',
+  get badInvite() { return tr('Der Einladungscode stimmt nicht.'); },
+  get unknownFarm() { return tr('Zu diesem Betriebscode gibt es auf dem Server keinen Betrieb.'); },
+  get notConnected() { return tr('Der Server kennt dieses Gerät nicht mehr.'); },
+  get farmRenewed() { return tr('Dieser Betriebscode gilt nicht mehr. Bitte dieses Gerät mit dem neuen verbinden.'); },
+  get notCurrent() { return tr('Gerade sind neue Einträge angekommen. Bitte noch einmal versuchen.'); },
+  get tooManyDevices() { return tr('Für diesen Betrieb sind schon zu viele Geräte verbunden.'); },
+  get full() { return tr('Der Server nimmt keine weiteren Betriebe auf.'); },
+  get farmFull() { return tr('Der Speicherplatz auf dem Server ist voll.'); },
+  get tooMany() { return tr('Für heute sind auf dem Server zu viele Einträge angekommen. Morgen geht es weiter.'); },
 };
 
 /**
@@ -32,13 +33,13 @@ export async function relayCall(url, body) {
     res = await fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' }, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch {
     throw new RelayRequestError('unreachable', url.startsWith('http:')
-      ? 'Der Server ist nicht erreichbar. Läuft er, ist dieses Gerät im selben WLAN und darf die App auf das lokale Netz zugreifen?'
-      : 'Der Server ist nicht erreichbar.');
+      ? tr('Der Server ist nicht erreichbar. Läuft er, ist dieses Gerät im selben WLAN und darf die App auf das lokale Netz zugreifen?')
+      : tr('Der Server ist nicht erreichbar.'));
   }
   const data = await res.json().catch(() => null);
   if (res.ok && data && typeof data === 'object') return data;
   const kind = typeof data?.error === 'string' ? data.error : 'server';
-  throw new RelayRequestError(kind, TEXTS[/** @type {keyof typeof TEXTS} */ (kind)] ?? 'Unter dieser Adresse antwortet kein passender Server oder er hat gerade ein Problem.');
+  throw new RelayRequestError(kind, TEXTS[/** @type {keyof typeof TEXTS} */ (kind)] ?? tr('Unter dieser Adresse antwortet kein passender Server oder er hat gerade ein Problem.'));
 }
 
 /**

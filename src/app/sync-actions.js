@@ -1,6 +1,7 @@
 // Abgleich und Sicherung: Stand senden (Sicherung als Datei teilen), Stand empfangen und zusammenführen,
 // Gerätename und Stammdaten-Konflikte. Zusammengeführt wird im Kern.
 
+import { tr } from './i18n.js';
 import { assertUsable, createBackup, EVENT_TYPES, masterDataConflicts, mergeEvents, parseBackup, summarizeImport } from '../core/index.js';
 import { deviceName } from './sync-view.js';
 import { DATA_MODE } from './settings.js';
@@ -10,20 +11,20 @@ import * as store from './store.js';
 
 export async function saveDeviceName() {
   const name = /** @type {HTMLInputElement|null} */ (document.getElementById('device-name'))?.value.trim() ?? '';
-  if (!name) return update(() => { state.message = 'Bitte einen Namen für dieses Gerät eingeben.'; });
+  if (!name) return update(() => { state.message = tr('Bitte einen Namen für dieses Gerät eingeben.'); });
   const before = state.master.device[state.deviceId];
   const changed = await saveMasterData('device', before, { ...(before ?? {}), id: state.deviceId, name });
   await reloadEvents();
-  update(() => { state.message = changed ? `Gerätename „${name}“ gespeichert.` : 'Keine Änderung.'; });
+  update(() => { state.message = changed ? tr('Gerätename „{name}“ gespeichert.', { name }) : tr('Keine Änderung.'); });
 }
 
 /** Zwei Fütterungen sind nicht doppelt erfasst: auf keinem Gerät mehr danach fragen @param {string[]} feedingIds */
 export async function keepBothFeedings(feedingIds) {
   try {
     await recordEvent(EVENT_TYPES.duplicateConfirmed, { feedingIds });
-    update(() => { state.message = 'Beide Fütterungen bleiben.'; });
+    update(() => { state.message = tr('Beide Fütterungen bleiben.'); });
   } catch (err) {
-    update(() => { state.message = `Konnte nicht gespeichert werden: ${err}`; });
+    update(() => { state.message = tr('Konnte nicht gespeichert werden: {value}', { value: err }); });
   }
 }
 
@@ -45,11 +46,11 @@ export async function resolveConflict(key, chosenEventId) {
     }
     await recordEvent(EVENT_TYPES.conflictResolved, { eventIds: c.changes.map((x) => x.eventId) });
     const left = masterDataConflicts(state.events).length;
-    state.message = left ? `Erledigt. Noch ${left} offen.` : 'Alle Konflikte erledigt.';
+    state.message = left ? tr('Erledigt. Noch {value} offen.', { value: left }) : tr('Alle Konflikte erledigt.');
     if (!left) goBack();
     else render();
   } catch (err) {
-    update(() => { state.message = `Konnte nicht gespeichert werden: ${err}`; });
+    update(() => { state.message = tr('Konnte nicht gespeichert werden: {value}', { value: err }); });
   }
 }
 
@@ -74,7 +75,7 @@ export async function saveBackup() {
   let downloaded = false;
   try {
     if (navigator.canShare?.({ files: [shareFile] })) {
-      await navigator.share({ files: [shareFile], title: 'OpenMixedRation Sicherung' });
+      await navigator.share({ files: [shareFile], title: tr('OpenMixedRation Sicherung') });
     } else {
       download();
       downloaded = true;
@@ -83,14 +84,14 @@ export async function saveBackup() {
     if (err instanceof DOMException && err.name === 'AbortError') return; // Teilen abgebrochen
     // Teilen nicht erlaubt: stattdessen als Download speichern
     try { download(); downloaded = true; } catch (err2) {
-      update(() => { state.message = `Sicherung fehlgeschlagen: ${err2}`; });
+      update(() => { state.message = tr('Sicherung fehlgeschlagen: {value}', { value: err2 }); });
       return;
     }
   }
   state.lastBackupAt = createdAt;
   try { localStorage.setItem(BACKUP_KEY, createdAt); } catch { /* egal */ }
   store.set(BACKUP_KEY, createdAt).catch(() => {});
-  update(() => { state.message = `Sicherung mit ${backup.eventCount} ${backup.eventCount === 1 ? 'Eintrag' : 'Einträgen'} ${downloaded ? 'unter Downloads gespeichert' : 'gespeichert'}.`; });
+  update(() => { state.message = downloaded ? (backup.eventCount === 1 ? tr('Sicherung mit 1 Eintrag unter Downloads gespeichert.') : tr('Sicherung mit {count} Einträgen unter Downloads gespeichert.', { count: backup.eventCount })) : (backup.eventCount === 1 ? tr('Sicherung mit 1 Eintrag gespeichert.') : tr('Sicherung mit {count} Einträgen gespeichert.', { count: backup.eventCount })); });
 }
 
 /** @param {File} file */
@@ -105,16 +106,16 @@ export async function loadBackup(file) {
     await reloadEvents();
     const s = summarizeImport(result.added);
     const kinds = [
-      s.byKind.feeding ? `${s.byKind.feeding} zu Fütterungen` : '', s.byKind.stock ? `${s.byKind.stock} zum Lager` : '',
-      s.byKind.masterData ? `${s.byKind.masterData} Stammdaten` : '', s.byKind.other ? `${s.byKind.other} sonstige` : '',
+      s.byKind.feeding ? tr('{name} zu Fütterungen', { name: s.byKind.feeding }) : '', s.byKind.stock ? tr('{value} zum Lager', { value: s.byKind.stock }) : '',
+      s.byKind.masterData ? tr('{value} Stammdaten', { value: s.byKind.masterData }) : '', s.byKind.other ? tr('{value} sonstige', { value: s.byKind.other }) : '',
     ].filter(Boolean);
     const from = Object.keys(s.byDevice).filter((d) => d !== state.deviceId).map((d) => deviceName(state.master, d));
     let text = s.total
-      ? `Stand empfangen: ${s.total} neu (${kinds.join(', ')})${from.length ? ` von ${from.join(', ')}` : ''}. ${result.duplicates} schon vorhanden.`
-      : `Stand empfangen: nichts Neues, ${result.duplicates} Einträge schon vorhanden.`;
-    if (result.conflicts.length) text += ` ${result.conflicts.length} abweichende Einträge mit gleicher ID nicht übernommen.`;
+      ? `${tr('Stand empfangen: {count} neu ({kinds})', { count: s.total, kinds: kinds.join(', ') })}${from.length ? ` ${tr('von {list}', { list: from.join(', ') })}` : ''}. ${tr('{count} schon vorhanden.', { count: result.duplicates })}`
+      : tr('Stand empfangen: nichts Neues, {value} Einträge schon vorhanden.', { value: result.duplicates });
+    if (result.conflicts.length) text += ` ${tr('{count} abweichende Einträge mit gleicher ID nicht übernommen.', { count: result.conflicts.length })}`;
     const newConflicts = masterDataConflicts(state.events).filter((c) => !conflictsBefore.has(c.key)).length;
-    if (newConflicts) text += ` ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen.`;
+    if (newConflicts) text += ` ${newConflicts === 1 ? tr('1 Konflikt bei Stammdaten, bitte prüfen.') : tr('{count} Konflikte bei Stammdaten, bitte prüfen.', { count: newConflicts })}`;
     update(() => { state.message = text; });
   } catch (err) {
     update(() => { state.message = err instanceof Error ? err.message : String(err); });

@@ -85,7 +85,10 @@ export function trMessage(text) {
     const m = new RegExp(`^${escapeRegExp(key).replace(/\{\d\}/g, '(.*)')}$`, 's').exec(text);
     if (m) return tr(key, Object.fromEntries([...key.matchAll(/\{(\d)\}/g)].map((h, i) => [h[1], m[i + 1]])));
   }
-  return text;
+  // „Gras 1. Schnitt: Meldung“: Der eigene Name davor bleibt, wie er ist
+  const at = text.indexOf(': ');
+  if (at < 0) return text;
+  return text.slice(0, at + 2) + trMessage(text.slice(at + 2));
 }
 
 /**

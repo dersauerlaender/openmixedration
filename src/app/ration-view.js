@@ -1,6 +1,7 @@
 // Rationen: Liste und Editor. Nur Darstellung. Eingaben werden über data-bind in den Entwurf geschrieben
 // (siehe main.js), Prüfen und Rechnen übernimmt der Kern.
 
+import { trMessage } from './i18n.js';
 import { applyPasture, transitionState, entryAnimalCount, canCompensateAt, activeEntities, feedingTargets, inLoadOrder, rationStatus, feedsInCategory, sortedCategories, rationGroupIds, rationCoGroups, coGroupFmForGroup } from '../core/index.js';
 import { formatKg } from './format.js';
 import { esc } from './home.js';
@@ -37,7 +38,7 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? String(Math.ro
 export const amountText = (x) => num(x);
 
 /** @param {string[]} problems */
-export const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map(esc).join('<br>')}</div>` : '');
+export const problemList = (problems) => (problems?.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : '');
 
 // ---------- Liste ----------
 

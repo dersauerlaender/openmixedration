@@ -1,6 +1,7 @@
 // Suche in den Einstellungen: feste Liste mit Alltagswörtern und dem Ziel je Einstellung. Sucht nur in dieser Liste, nicht in Betriebsdaten.
 
 import { FOOD_LIMITS } from '../core/index.js';
+import { trMessage } from './i18n.js';
 
 /**
  * Ziel: `path` = Schieber, `more` = aufzuklappendes Thema, `h2` = Überschrift der Karte in einem Bereich, `action` = eigene Seite, `view` = Seite der Stammdaten
@@ -25,7 +26,7 @@ export const SETTINGS_SEARCH = [
   feeding('refusal-suggest', 'Ration anpassen vorschlagen ab', 'Restfutter-Regelung', 'Reste Futterreste Zuschlag Vorschlag', { more: 'threshold-refusal', path: 'refusalControl.suggestAbove' }),
   feeding('refusal-suggest-after', 'Ration anpassen nach so vielen Fütterungen', 'Restfutter-Regelung', 'Reste Futterreste Zuschlag Vorschlag in Folge', { more: 'threshold-refusal', path: 'refusalControl.suggestAfter' }),
   feeding('grades', 'Farben im Verlauf und in der Auswertung', 'Bewertung', 'Abweichung Ampel rot gelb grün orange sehr gut mittel schlecht Mischgenauigkeit', { more: 'threshold-grades' }),
-  farm('food-limits', 'Höchstmengen je Futter', `maximal Grenze Obergrenze Vorschlag Milchkuh ${FOOD_LIMITS.map((l) => l.name).join(' ')}`, { action: 'food-limits-open' }),
+  farm('food-limits', 'Höchstmengen je Futter', 'maximal Grenze Obergrenze Vorschlag Milchkuh Futterarten', { action: 'food-limits-open' }),
   farm('nutrient-guide', 'Nährstoff-Richtwerte', 'Faser NDF Struktur Stärke Zucker Fett Eiweiß Mineralstoffe Kalzium Phosphor Magnesium Natrium Spurenelemente Trockensteher Bewertung Ration', { action: 'nutrient-guide-open' }),
   farm('allowance', 'Restfutter-Zuschlag für neue Rationen', 'Reste Futterreste Prozent mehr laden Vorgabe', { more: 'threshold-ration', path: 'refusalAllowance' }),
   farm('dm-diff', 'Erinnerung zum TS-Messen', 'Trockensubstanz Trockenmasse Mischung Probe Abweichung', { more: 'threshold-mixDm', path: 'mixDm.diff' }),
@@ -54,7 +55,13 @@ export const SETTINGS_SEARCH = [
 ];
 
 /** Umlaute und Groß/Klein angleichen @param {string} s */
-const fold = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+const fold = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Eintrag in der eingestellten Sprache; die deutschen Suchwörter gelten weiter @param {SearchEntry} e @returns {SearchEntry} */
+const translated = (e) => {
+  const names = e.id === 'food-limits' ? FOOD_LIMITS.map((l) => l.name) : [];
+  return { ...e, title: trMessage(e.title), where: e.where.split(' › ').map(trMessage).join(' › '), words: [e.words, ...names].flatMap((w) => [w, trMessage(w)]).join(' ') };
+};
 /** Passt das eingegebene Wort? Auch mit Endung: „Toleranzen“ findet „Toleranz“ @param {string} token @param {string} text */
 const matches = (token, text) => text.includes(token) || (token.length > 5 && text.split(/[^a-z0-9]+/).some((w) => w.length >= 5 && token.startsWith(w)));
 
@@ -65,7 +72,7 @@ const matches = (token, text) => text.includes(token) || (token.length > 5 && te
 export function searchSettings(q, demo = false) {
   const tokens = fold(q).split(/[^a-z0-9]+/).filter(Boolean);
   if (!tokens.length) return [];
-  return SETTINGS_SEARCH.filter((e) => !(demo && e.to.real) && tokens.every((t) => matches(t, fold(`${e.title} ${e.where} ${e.words}`))))
+  return SETTINGS_SEARCH.map(translated).filter((e) => !(demo && e.to.real) && tokens.every((t) => matches(t, fold(`${e.title} ${e.where} ${e.words}`))))
     .map((e) => ({ e, hits: tokens.filter((t) => matches(t, fold(e.title))).length }))
     .sort((a, b) => b.hits - a.hits).map((x) => x.e);
 }

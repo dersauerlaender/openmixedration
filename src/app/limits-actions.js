@@ -1,5 +1,6 @@
 // Mindest- und Höchstmengen je Futtermittel einer Gruppe: öffnen, ändern, speichern. Gespeichert wird an der Gruppe.
 
+import { tr } from './i18n.js';
 import { activeEntities, changeLimitUnit, cleanLimits, feedAmounts, PASTURE_ID, validateLimits } from '../core/index.js';
 import { foodLimits } from './food-limits-actions.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -48,9 +49,9 @@ export async function saveFeedLimits() {
   try {
     await saveMasterData('feedGroup', before, { ...before, feedLimits });
     await reloadEvents();
-    state.message = `Grenzen für „${before.name}“ gespeichert.`;
+    state.message = tr('Grenzen für „{name}“ gespeichert.', { name: before.name });
     goBack();
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
   }
 }

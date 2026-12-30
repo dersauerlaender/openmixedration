@@ -25,7 +25,7 @@ export function keepDmInMasterData(feedId, dmFraction, batch) {
   (estimate ? store.addEvent(makeEvent({ id: uuidv7(), type: EVENT_TYPES.dmMeasured, deviceId: state.deviceId, occurredAt: estimate.validFrom, recordedAt: at, payload: estimate })) : Promise.resolve())
     .then(() => saveMasterData('feed', before, { ...before, dmFraction }))
     .then(reloadEvents)
-    .catch((err) => update(() => { state.message = `TS-Gehalt konnte nicht dauerhaft gespeichert werden: ${err}`; }));
+    .catch((err) => update(() => { state.message = tr('TS-Gehalt konnte nicht dauerhaft gespeichert werden: {value}', { value: err }); }));
 }
 
 /**
@@ -66,7 +66,7 @@ export async function saveFeed() {
   const problems = validateFeed(after, state.master.feed);
   // Den eingegebenen Wert stehen lassen, damit man ihn korrigieren kann
   if (problems.length) return update(() => { state.view = { ...v, draft: { ...after, dmFraction: Number.isFinite(percent) ? percent / 100 : undefined }, problems }; });
-  await commitMasterData('feed', before, after, { kind: 'feeds' }, `„${after.name}“ gespeichert.`);
+  await commitMasterData('feed', before, after, { kind: 'feeds' }, tr('„{name}“ gespeichert.', { name: after.name }));
 }
 
 export async function saveGroup() {
@@ -87,7 +87,7 @@ export async function saveGroup() {
   const setup = masterAtOpen(v, 'setting', 'farmSetup');
   const nextSetup = withGroupTechnique(setup, { ...state.master, feedGroup: { ...state.master.feedGroup, [after.id]: after } }, after.id, technique);
   if (nextSetup !== setup) await saveMasterData('setting', setup, nextSetup);
-  await commitMasterData('feedGroup', before, after, { kind: 'groups' }, `„${after.name}“ gespeichert.`);
+  await commitMasterData('feedGroup', before, after, { kind: 'groups' }, tr('„{name}“ gespeichert.', { name: after.name }));
 }
 
 /** Archivieren oder wiederherstellen aus dem Archiv @param {import('../core/masterdata.js').MasterDataEntity} entity @param {string} id @param {boolean} archived */
@@ -97,9 +97,9 @@ export async function setArchived(entity, id, archived) {
   try {
     await saveMasterData(entity, before, { ...before, archived: archived || undefined });
     await reloadEvents();
-    update(() => { state.message = `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`; });
+    update(() => { state.message = archived ? tr('„{name}“ archiviert.', { name: before.name }) : tr('„{name}“ wiederhergestellt.', { name: before.name }); });
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err }); });
   }
 }
 
@@ -122,9 +122,9 @@ export async function archive(entity, archived) {
   const before = state.master[entity][v.id];
   if (entity === 'feed' && archived && rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).length) return;
   if (entity === 'feed' && archived && Object.values(currentStock().batches).some((b) => b.feedId === v.id && b.remainingFmKg > 0.5)) return;
-  if (archived && !(await confirmDialog(`„${before.name}“ archivieren? Es erscheint nicht mehr zur Auswahl, alte Fütterungen und Auswertungen bleiben erhalten. Unter Archiv lässt es sich wiederherstellen.`, { ok: 'Archivieren', danger: true }))) return;
+  if (archived && !(await confirmDialog(tr('„{name}“ archivieren? Es erscheint nicht mehr zur Auswahl, alte Fütterungen und Auswertungen bleiben erhalten. Unter Archiv lässt es sich wiederherstellen.', { name: before.name }), { ok: tr('Archivieren'), danger: true }))) return;
   const after = { ...before, archived: archived || undefined };
-  await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, `„${before.name}“ ${archived ? 'archiviert' : 'wiederhergestellt'}.`);
+  await commitMasterData(entity, before, after, { kind: entity === 'feed' ? 'feeds' : 'groups' }, archived ? tr('„{name}“ archiviert.', { name: before.name }) : tr('„{name}“ wiederhergestellt.', { name: before.name }));
 }
 
 /** Nach „＋ Neu …“ aus einem Auswahlfeld: das neue Objekt dort auswählen @type {{field:string, id:string}|null} */
@@ -152,9 +152,9 @@ export async function commitMasterData(entity, before, after, nextView, okText, 
     const changed = await saveMasterData(entity, before, after);
     if (pendingSelect && !before) pendingSelect.id = after.id;
     await reloadEvents();
-    state.message = changed ? okText : 'Keine Änderung.';
+    state.message = changed ? okText : tr('Keine Änderung.');
     goBackTimes(depth);
   } catch (err) {
-    update(() => { state.message = `Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+    update(() => { state.message = tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
   }
 }

@@ -233,7 +233,7 @@ function persist() {
     // z. B. privater Modus: dann nur IndexedDB
   }
   Promise.all([store.set(ACTIVE_KEY, record), store.set(SETUP_KEY, state.setup)]).catch((err) => {
-    state.message = `Speichern fehlgeschlagen: ${err}`;
+    state.message = tr('Speichern fehlgeschlagen: {value}', { value: err });
     render();
   });
 }
@@ -301,10 +301,10 @@ function handle(el) {
     case 'setup-home': return leaveSetup(false);
     case 'setup-feed': return leaveSetup(true);
     case 'fab-toggle': return update(() => { state.fabOpen = !state.fabOpen; });
-    case 'usage-toggle': return update(() => { setUsageEnabled(el.dataset.value === '1'); state.message = el.dataset.value === '1' ? 'Nutzungsprotokoll eingeschaltet. Es bleibt auf diesem Gerät.' : 'Nutzungsprotokoll ausgeschaltet.'; });
+    case 'usage-toggle': return update(() => { setUsageEnabled(el.dataset.value === '1'); state.message = el.dataset.value === '1' ? tr('Nutzungsprotokoll eingeschaltet. Es bleibt auf diesem Gerät.') : tr('Nutzungsprotokoll ausgeschaltet.'); });
     case 'usage-export': return exportUsage();
-    case 'usage-clear': return confirmDialog('Nutzungsprotokoll löschen? Die Fütterungsdaten bleiben unverändert.', { ok: 'Protokoll löschen', danger: true })
-      .then(async (ok) => { if (!ok) return; await clearUsage(); usageCountShown = 0; update(() => { state.message = 'Nutzungsprotokoll gelöscht.'; }); });
+    case 'usage-clear': return confirmDialog(tr('Nutzungsprotokoll löschen? Die Fütterungsdaten bleiben unverändert.'), { ok: tr('Protokoll löschen'), danger: true })
+      .then(async (ok) => { if (!ok) return; await clearUsage(); usageCountShown = 0; update(() => { state.message = tr('Nutzungsprotokoll gelöscht.'); }); });
     case 'toggle-help': return update(() => { const k = `${helpKey()}#${el.dataset.help}`; if (helpOpen.has(k)) helpOpen.delete(k); else helpOpen.add(k); });
     case 'fab-close': return update(() => { state.fabOpen = false; });
     case 'open-settings': return update(() => openView({ kind: 'settings', ...(el.dataset.section ? { section: el.dataset.section } : {}) }));
@@ -318,7 +318,7 @@ function handle(el) {
     case 'thresholds-open': return openThresholds(el.dataset.value === 'farm' ? 'farm' : 'feeding');
     case 'threshold-scale': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleMode = el.dataset.value; });
     case 'threshold-step': return update(() => { if (state.view?.kind === 'thresholds') state.view.draft.scaleStepKg = Number(el.dataset.value); });
-    case 'threshold-defaults': return confirmDialog('Die Werte dieser Seite auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.', { ok: 'Zurücksetzen' })
+    case 'threshold-defaults': return confirmDialog(tr('Die Werte dieser Seite auf die Vorgaben zurücksetzen? Gilt erst nach „Speichern“.'), { ok: tr('Zurücksetzen') })
       .then((ok) => { if (ok) update(() => { const v = /** @type {any} */ (state.view); if (v?.kind === 'thresholds') Object.assign(v.draft, thresholdDefaults(v.part)); }); });
     case 'threshold-save': return saveThresholds();
     case 'nutrient-guide-open': return openNutrientGuide();
@@ -347,10 +347,10 @@ function handle(el) {
     case 'install': return promptInstall().then((text) => update(() => { state.message = text; }));
     case 'check-update': return runUpdateCheck(true);
     case 'apply-update':
-      if (state.active) return update(() => { state.message = 'Das Update geht erst, wenn keine Fütterung läuft.'; });
+      if (state.active) return update(() => { state.message = tr('Das Update geht erst, wenn keine Fütterung läuft.'); });
       return applyUpdate(state.update?.assets ?? []).catch((err) => {
         document.getElementById('update-overlay')?.remove();
-        update(() => { state.message = `Update fehlgeschlagen: ${err instanceof Error ? err.message : err}`; });
+        update(() => { state.message = tr('Update fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err }); });
       });
     case 'back': return userBack();
     case 'journal-cat': return update(() => {
@@ -431,7 +431,7 @@ function handle(el) {
     case 'data-mode': {
       const mode = /** @type {'real'|'demo'} */ (el.dataset.value);
       if (mode === DATA_MODE) return;
-      if (state.active) return update(() => { state.message = 'Bitte zuerst die laufende Beladung beenden oder abbrechen.'; });
+      if (state.active) return update(() => { state.message = tr('Bitte zuerst die laufende Beladung beenden oder abbrechen.'); });
       setDataMode(mode);
       location.replace(location.pathname);
       return;
@@ -439,7 +439,7 @@ function handle(el) {
     case 'wipe-open': return update(() => openView({ kind: 'wipe', draft: { confirm: '' }, problems: [] }));
     case 'wipe-confirm': return wipeAllData();
     case 'demo-reset':
-      return confirmDialog('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.', { ok: 'Zurücksetzen', danger: true })
+      return confirmDialog(tr('Demo-Daten zurücksetzen? Alle Änderungen im Demo-Modus gehen verloren. Echte Daten bleiben unberührt.'), { ok: tr('Zurücksetzen'), danger: true })
         .then((ok) => (ok ? resetDemo() : undefined));
     case 'analysis-preset': return update(() => { Object.assign(state.analysis, { preset: el.dataset.value, selected: undefined }, periodPreset(/** @type {any} */ (el.dataset.value), todayLocal())); });
     case 'analysis-gran': return update(() => { state.analysis.granularity = /** @type {any} */ (el.dataset.value); state.analysis.selected = undefined; });
@@ -994,7 +994,7 @@ app.addEventListener('input', (ev) => {
   const g = d.coGroups.find((/** @type {any} */ x) => x.groupId === id);
   const animals = g.referenceAnimalCount;
   const hint = document.getElementById(`cg-hint-${id}`);
-  if (hint && g.inputFmKg !== undefined && animals > 0) hint.textContent = `≈ ${formatKg(g.inputFmKg / animals)} FM je Tier und Tag`;
+  if (hint && g.inputFmKg !== undefined && animals > 0) hint.textContent = tr('≈ {kg} FM je Tier und Tag', { kg: formatKg(g.inputFmKg / animals) });
 });
 
 // Auswahlfeld „＋ Neu …“: Futtermittel oder Lagerort anlegen, danach zurück und gleich ausgewählt
@@ -1243,7 +1243,7 @@ app.addEventListener('input', (ev) => {
     if (v.kind === 'silo-dims') {
       const box = document.getElementById('silo-dims-result');
       const volume = siloDimsVolume(v);
-      if (box) box.textContent = volume === null ? '' : `Volumen des ganzen Silostocks ca. ${Math.round(volume).toLocaleString('de-DE')} m³.`;
+      if (box) box.textContent = volume === null ? '' : tr('Volumen des ganzen Silostocks ca. {value} m³.', { value: Math.round(volume).toLocaleString('de-DE') });
     }
     if (v.kind === 'silo-check') {
       const box = document.getElementById('silo-result');
@@ -1366,8 +1366,8 @@ const viewTitle = () => (state.view?.kind === 'manual' && /** @type {any} */ (st
 /** Titel der Seiten rund um das Füttern, schon übersetzbar; die übrigen stehen fest in VIEW_TITLES @returns {Record<string, string>} */
 const feedingTitles = () => ({ setup: tr('Neue Beladung'), trough: tr('Futterreste'), allowance: tr('Zuschlag'), 'wagon-start': tr('Rest im Wagen'), wagon: tr('Rest im Wagen'), bales: tr('Futter vorlegen'), 'bale-count': tr('Ballen'), discard: tr('Verwurf'), dm: tr('TS-Messung'), translation: tr('Übersetzung prüfen'), 'translation-edit': tr('Verbessern'), entry: tr('Eintrag'), 'stock-goals': tr('Vorratsziele'), level: tr('Stand'), 'silo-dims': tr('Silomaße'), 'silo-check': tr('Restlänge'), withdrawal: tr('Entnahme'), storages: tr('Lagerorte'), storage: tr('Lagerort'), 'batch-new': tr('Einlagern'), batch: tr('Charge'), 'range-detail': tr('Reichweite'), milk: tr('Milch'), 'robot-import': tr('Roboter-Tabelle'), weather: tr('Wetter'), 'supplement-reading': tr('Verbrauch'), manual: tr('Nachtragen'), feeding: tr('Fütterung') });
 /** Titel des Bereichs in den Einstellungen */
-const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? 'Zuschlag, TS, Lagerdichte' : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
-const VIEW_TITLES = { 'farm-setup': 'Einrichtung', 'ration-plan': 'Vorschlag', 'new-feeds': 'Futter ersetzen oder prüfen', 'new-feed': 'Ersatz', 'feed-check': 'Futter prüfen', 'ration-mix': 'Mischfutter', 'ration-mix-result': 'Rezept', 'feed-limits': 'Mindest- und Höchstmengen', relay: 'Abgleich', 'relay-code': 'Betriebscode', pasture: 'Weide', arrange: 'Kacheln anordnen', shared: 'Geteilte Datei', 'report-feed': 'Bericht zuordnen', archive: 'Archiv', wipe: 'Alle Daten löschen', conflicts: 'Konflikte', categories: 'Kategorien', category: 'Kategorie', feeds: 'Futtermittel', feed: 'Futtermittel', nutrients: 'Nährstoffe', 'nutrient-feed': 'Nährstoffe', 'nutrient-pick': 'Eintrag wählen', 'nutrient-entry': 'Futterwerte', 'nutrient-own': 'Eigene Werte', groups: 'Gruppen', group: 'Gruppe', rations: 'Rationen', ration: 'Ration', settings: 'Einstellungen', 'clock-change': 'Zeitumstellung', changelog: 'Versionshinweise', thresholds: 'Grenzwerte', 'food-limits': 'Höchstmengen je Futter', 'nutrient-guide': 'Nährstoff-Richtwerte' };
+const settingsPage = () => { const v = /** @type {any} */ (state.view); return v?.kind === 'thresholds' ? (v.part === 'farm' ? tr('Zuschlag, TS, Lagerdichte') : settingsTitle('feeding')) : v?.kind === 'settings' && v.section ? settingsTitle(v.section) : ''; };
+const VIEW_TITLES = { get 'farm-setup'() { return tr('Einrichtung'); }, get 'ration-plan'() { return tr('Vorschlag'); }, get 'new-feeds'() { return tr('Futter ersetzen oder prüfen'); }, get 'new-feed'() { return tr('Ersatz'); }, get 'feed-check'() { return tr('Futter prüfen'); }, get 'ration-mix'() { return tr('Mischfutter'); }, get 'ration-mix-result'() { return tr('Rezept'); }, get 'feed-limits'() { return tr('Mindest- und Höchstmengen'); }, get relay() { return tr('Abgleich'); }, get 'relay-code'() { return tr('Betriebscode'); }, get pasture() { return tr('Weide'); }, get arrange() { return tr('Kacheln anordnen'); }, get shared() { return tr('Geteilte Datei'); }, get 'report-feed'() { return tr('Bericht zuordnen'); }, get archive() { return tr('Archiv'); }, get wipe() { return tr('Alle Daten löschen'); }, get conflicts() { return tr('Konflikte'); }, get categories() { return tr('Kategorien'); }, get category() { return tr('Kategorie'); }, get feeds() { return tr('Futtermittel'); }, get feed() { return tr('Futtermittel'); }, get nutrients() { return tr('Nährstoffe'); }, get 'nutrient-feed'() { return tr('Nährstoffe'); }, get 'nutrient-pick'() { return tr('Eintrag wählen'); }, get 'nutrient-entry'() { return tr('Futterwerte'); }, get 'nutrient-own'() { return tr('Eigene Werte'); }, get groups() { return tr('Gruppen'); }, get group() { return tr('Gruppe'); }, get rations() { return tr('Rationen'); }, get ration() { return tr('Ration'); }, get settings() { return tr('Einstellungen'); }, get 'clock-change'() { return tr('Zeitumstellung'); }, get changelog() { return tr('Versionshinweise'); }, get thresholds() { return tr('Grenzwerte'); }, get 'food-limits'() { return tr('Höchstmengen je Futter'); }, get 'nutrient-guide'() { return tr('Nährstoff-Richtwerte'); } };
 
 /** Meldungen, die einen Erfolg melden (grün) */
 const OK_MESSAGE = /^(Fütterung gespeichert|Fütterung storniert|Sicherung|Beispieldaten übernommen|Installiert|Du hast die neueste|Verwurf von|Charge als leer|Inventur gespeichert|Preis gespeichert|Einlagerung storniert|Korrektur gespeichert|Fütterung nachgetragen|Stand empfangen|Gerätename|Alle Konflikte erledigt|Futterwerttabelle gespeichert|Nährstoffe von .+ entfernt|TS-Messung gespeichert|Ordnerabgleich: |Ballen gezählt|Ordnerabgleich beendet|Abgleich fertig|Automatischer Abgleich beendet|Betriebscode kopiert)|(gespeichert|archiviert|wiederhergestellt|eingelagert)\.$/;
@@ -1412,8 +1412,8 @@ function settingsInfo(v) {
   const syncCard = renderSyncCard({ master: state.master, deviceId: state.deviceId, backup: backupInfo(), eventCount: state.events.length, conflicts, storageText, folder: folderInfo(), relayCard: renderRelayCard(relayInfo()) });
   if (v.section === 'app') { refreshSizes(); refreshUsageCount(); }
   const sizeText = sizeInfo
-    ? `App-Dateien ${sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes)} · Daten ${formatBytes(sizeInfo.dataBytes)} (${state.events.length} Einträge)${sizeInfo.originBytes ? ` · belegt insgesamt ${formatBytes(sizeInfo.originBytes)} für alle Apps unter dieser Adresse` : ''}`
-    : 'Wird berechnet …';
+    ? `${tr('App-Dateien {value}', { value: sizeInfo.appBytes === null ? '–' : formatBytes(sizeInfo.appBytes) })} · ${tr('Daten {value} ({count} Einträge)', { value: formatBytes(sizeInfo.dataBytes), count: state.events.length })}${sizeInfo.originBytes ? ` · ${tr('belegt insgesamt {value} für alle Apps unter dieser Adresse', { value: formatBytes(sizeInfo.originBytes) })}` : ''}`
+    : tr('Wird berechnet …');
   return { sizeText, backup: backupInfo(), eventCount: state.events.length, update: state.update, updateText: state.updateText, theme: themePref(), dataMode: DATA_MODE, syncCard, weatherCard: renderWeatherCard(weather), weatherOn: !!weather.settings.enabled,
     foodCard: renderFoodLimitsCard(), guideCard: renderGuideCard(), clockCard: renderClockCard(clockChangeOf(state.master), nextClockChange(todayLocal())), limits: limits(), conflicts, relay: relayInfo(), loading: !!state.active, usage: { enabled: usageEnabled(), count: usageCountShown } };
 }
@@ -1454,7 +1454,7 @@ function openSettingsHit(id) {
     if (state.view !== opened) return;
     if (Date.now() < until) setTimeout(mark, 100);
     const place = to.path ? document.querySelector(`[data-threshold="${to.path}"]`)?.closest('label') : to.more ? document.querySelector(`[data-more="${to.more}"]`)
-      : [...document.querySelectorAll('.card h2')].find((h) => h.firstChild?.textContent?.trim() === to.h2)?.closest('.card');
+      : [...document.querySelectorAll('.card h2')].find((h) => h.firstChild?.textContent?.trim() === trMessage(to.h2 ?? ''))?.closest('.card');
     if (!place || place.classList.contains('found')) return;
     place.classList.add('found');
     if (!scrolled) place.scrollIntoView({ block: 'center' });
@@ -1488,7 +1488,7 @@ async function saveThresholds() {
   }
   if (v.part === 'feeding') setScaleMode(v.draft.scaleMode);
   await reloadEvents();
-  update(() => { state.message = 'Gespeichert.'; goBack(); });
+  update(() => { state.message = tr('Gespeichert.'); goBack(); });
 }
 
 /** Fütterungen für Verlauf und Startseite, neueste zuerst */
@@ -1518,7 +1518,7 @@ function renderView() {
   if (v?.kind === 'feed') {
     const usedIn = v.id ? rationsUsingFeed(state.master.ration, v.id, state.master.feedGroup).map((r) => r.name) : [];
     const withStock = v.id ? Object.values(currentStock().batches).filter((b) => b.feedId === v.id && b.remainingFmKg > 0.5) : [];
-    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, 'Das Futtermittel'), categories: state.master.feedCategory, rangeGroups: [...new Set(Object.values(state.master.feed).map((f) => String(/** @type {any} */ (f).rangeGroup ?? '').trim()).filter(Boolean))].sort(), dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined, nutrientRow: v.id ? renderNutrientRow(v.id, currentNutrientsOf(v.id)) : undefined });
+    return renderFeedForm(v.draft, { isNew: !v.id, problems: v.problems, usedIn, stockBlock: renderStockBlock(withStock, state.master, tr('Das Futtermittel')), categories: state.master.feedCategory, rangeGroups: [...new Set(Object.values(state.master.feed).map((f) => String(/** @type {any} */ (f).rangeGroup ?? '').trim()).filter(Boolean))].sort(), dmHistory: v.id ? renderDmHistory(dmHistory(state.events, v.id), v.id) : undefined, nutrientRow: v.id ? renderNutrientRow(v.id, currentNutrientsOf(v.id)) : undefined });
   }
   if (v?.kind === 'nutrients') {
     const usedIds = new Set(Object.keys(state.master.feed).filter((id) => rationsUsingFeed(state.master.ration, id, state.master.feedGroup).length));
@@ -1531,11 +1531,11 @@ function renderView() {
   if (v?.kind === 'nutrient-own') return renderAnalysisForm(v.draft, analysisFormInfo(v));
   if (v?.kind === 'nutrient-pick' || v?.kind === 'nutrient-entry') {
     const table = feedTable();
-    if (table === undefined) return '<p class="muted">Lädt …</p>';
+    if (table === undefined) return `<p class="muted">${tr('Lädt …')}</p>`;
     const entry = v.kind === 'nutrient-entry' ? table?.entries.find((e) => e.id === v.entryId) : undefined;
     if (entry) return renderEntryPreview(feedOf(v.id), entry, v.draft);
     const component = v.kind === 'nutrient-pick' ? v.component : undefined;
-    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || (component.mix ? 'Futtermittel wählen' : 'Neuer Bestandteil') : feedOf(v.id).name, v.q, entryListHtml(v), !!component, v.setup, component?.mix) : renderTableHelp();
+    return table && v.kind === 'nutrient-pick' ? renderEntryPicker(component ? component.name || (component.mix ? tr('Futtermittel wählen') : tr('Neuer Bestandteil')) : feedOf(v.id).name, v.q, entryListHtml(v), !!component, v.setup, component?.mix) : renderTableHelp();
   }
   if (v?.kind === 'archive') return renderArchive(state.master);
   if (v?.kind === 'entry') {
@@ -1638,18 +1638,18 @@ function renderView() {
   if (v?.kind === 'rations') {
     const { feed } = masterForRations();
     // Am PC steht je Ration gleich dabei, was sie bringt
-    return renderRationList(state.master, todayLocal(), isWide() ? (r) => { const o = isBaleRation(r) ? null : rationOverview(r, feed, {}); return o ? `${formatKg(o.dmKg + o.supplementDmKg)} TM je Tier · ` : ''; } : undefined);
+    return renderRationList(state.master, todayLocal(), isWide() ? (r) => { const o = isBaleRation(r) ? null : rationOverview(r, feed, {}); return o ? `${tr('{kg} TM je Tier', { kg: formatKg(o.dmKg + o.supplementDmKg) })} · ` : ''; } : undefined);
   }
   if (v?.kind === 'ration') {
     const saved = v.id ? state.master.ration[v.id] : undefined;
     const t = saved && !saved.archived ? transitionState(state.master.ration, saved, todayLocal()) : null;
-    const status = saved ? { active: 'Gilt heute.', future: 'Gilt ab dem Startdatum.', past: 'Abgelöst durch eine neuere Ration.', archived: 'Archiviert.' }[rationStatus(state.master.ration, saved, todayLocal())] + (t ? ` ${transitionText(t)}.` : '') : undefined;
+    const status = saved ? { active: tr('Gilt heute.'), future: tr('Gilt ab dem Startdatum.'), past: tr('Abgelöst durch eine neuere Ration.'), archived: tr('Archiviert.') }[rationStatus(state.master.ration, saved, todayLocal())] + (t ? ` ${transitionText(t)}.` : '') : undefined;
     if (v.step) {
       return renderRationWizard(v.draft, { step: v.step, fromReview: v.fromReview, sourceId: v.flow?.sourceId ?? '', problems: v.problems, master: masterForRations(),
         batches: exclusionCandidates(v.draft), entryAnimals: v.entryAnimals, replaced: replacedRation(state.master.ration, v.draft), transitionFrom: previousRation(state.master.ration, v.draft)?.name, nutritionHtml: ['items', 'review'].includes(v.step) ? rationNutritionHtml(v.draft) : undefined,
         station: stationInItems(v.draft), pastureGroup: hasPasture(v.draft) });
     }
-    const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">Schritt für Schritt anlegen</button>` : '';
+    const sourceHtml = v.flow ? `<div class="form">${rationSourceField(v.draft, state.master, v.flow.sourceId)}</div><button class="link" data-action="ration-as-wizard">${tr('Schritt für Schritt anlegen')}</button>` : '';
     // Handy: Bereiche statt einer langen Seite; eine neue Ration beginnt mit Name und Gruppe
     const tab = isWide() || v.fullPasture || isBaleRation(v.draft) ? undefined : v.tab ?? (v.id ? 'feed' : 'base');
     if (tab) return renderRationTabs(v.draft, { tab, openRow: v.openRow, figuresHtml: renderRationFigures(rationFigures(v.draft)), transitionFrom: previousRation(state.master.ration, v.draft)?.name, isNew: !v.id, problems: v.problems, master: masterForRations(), status, batches: exclusionCandidates(v.draft), sourceHtml, entryAnimals: v.entryAnimals, nutritionHtml: tab === 'rating' ? rationNutritionHtml(v.draft, true) : undefined, setupNote: openViews().some((x) => x.kind === 'setup') ? setupDifference(state.setup) : '' });
@@ -1659,7 +1659,7 @@ function renderView() {
   if (v?.kind === 'storages') return renderStorageList(state.master, currentStock());
   if (v?.kind === 'storage') {
     const hasStock = !!v.id && (currentStock().storages[v.id]?.remainingFmKg ?? 0) > 0.5;
-    const stockBlock = hasStock ? renderStockBlock(Object.values(currentStock().batches).filter((b) => b.storageId === v.id && b.remainingFmKg > 0.5), state.master, 'Der Lagerort') : '';
+    const stockBlock = hasStock ? renderStockBlock(Object.values(currentStock().batches).filter((b) => b.storageId === v.id && b.remainingFmKg > 0.5), state.master, tr('Der Lagerort')) : '';
     return renderStorageForm(v.draft, { isNew: !v.id, problems: v.problems, hasStock, stockBlock });
   }
   if (v?.kind === 'batch-new') {
@@ -1672,7 +1672,7 @@ function renderView() {
   }
   if (v?.kind === 'batch') {
     const b = currentStock().batches[v.id];
-    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary'), nutrientRow: renderNutrientRow(b.feedId, nutrientsOf(b.feedId, b.id), b.id) }) : '<p class="muted">Die Charge gibt es nicht mehr (storniert).</p>';
+    return b ? renderBatchDetail(b, state.master, { ...v, bales: baleStats()[b.id], storages: activeEntities(state.master.storage).filter((st) => st.kind !== 'temporary'), nutrientRow: renderNutrientRow(b.feedId, nutrientsOf(b.feedId, b.id), b.id) }) : `<p class="muted">${tr('Die Charge gibt es nicht mehr (storniert).')}</p>`;
   }
   if (v?.kind === 'discard') return renderDiscardForm(v.draft, { stock: currentStock(), master: state.master, problems: v.problems });
   if (v?.kind === 'level') {
@@ -1689,7 +1689,7 @@ function renderView() {
   if (v?.kind === 'food-limits') return renderFoodLimits(v.draft, v.problems);
   if (v?.kind === 'range-detail') {
     const r = rangeForView(v);
-    if (!r) return '<section class="card"><p class="muted">Für dieses Futtermittel gibt es gerade keine Reichweite.</p></section>';
+    if (!r) return `<section class="card"><p class="muted">${tr('Für dieses Futtermittel gibt es gerade keine Reichweite.')}</p></section>`;
     const simResult = simResultHtml(v, r);
     // Einzelne austauschbare Futtermittel: Der Termin gehört zur gemeinsamen Reichweite
     const calendar = r.alone ? undefined : { emptyOn: r.emptyOn, today: todayLocal(), appointment: appointmentState(r, state.master.feed, todayLocal()) };
@@ -1858,10 +1858,10 @@ function fabActions() {
   if (state.tab === 'master') {
     const group = state.setup.groupId ?? activeEntities(state.master.feedGroup)[0]?.id;
     return [
-      { icon: '🌾', label: 'Futtermittel anlegen', action: 'new-feed' },
-      { icon: '🐄', label: 'Gruppe anlegen', action: 'new-group' },
-      { icon: '🏚', label: 'Lagerort anlegen', action: 'new-storage' },
-      ...(group ? [{ icon: '📝', label: 'Ration anlegen', action: 'new-ration', data: { group } }] : []),
+      { icon: '🌾', label: tr('Futtermittel anlegen'), action: 'new-feed' },
+      { icon: '🐄', label: tr('Gruppe anlegen'), action: 'new-group' },
+      { icon: '🏚', label: tr('Lagerort anlegen'), action: 'new-storage' },
+      ...(group ? [{ icon: '📝', label: tr('Ration anlegen'), action: 'new-ration', data: { group } }] : []),
     ];
   }
   return [];
@@ -1946,13 +1946,13 @@ let storageText = '';
 let lastUpdateCheck = 0;
 async function runUpdateCheck(manual) {
   lastUpdateCheck = Date.now();
-  if (manual) { state.update = null; state.updateText = 'Suche nach Updates …'; render(); }
+  if (manual) { state.update = null; state.updateText = tr('Suche nach Updates …'); render(); }
   try {
     state.update = await checkForUpdate();
-    state.updateText = state.update.newer ? `Version ${state.update.version} ist verfügbar. Oben auf „Aktualisieren“ tippen.` : `Du hast die neueste Version (${state.update.version}).`;
+    state.updateText = state.update.newer ? tr('Version {date} ist verfügbar. Oben auf „Aktualisieren“ tippen.', { date: state.update.version }) : tr('Du hast die neueste Version ({date}).', { date: state.update.version });
   } catch (err) {
     if (!manual) return;
-    state.updateText = `Updatesuche fehlgeschlagen: ${err instanceof Error ? err.message : err}`;
+    state.updateText = tr('Updatesuche fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err });
   }
   if (manual) render(); else renderQuietly();
 }
@@ -1969,7 +1969,7 @@ app.addEventListener('change', (ev) => {
   if (input.dataset.input !== 'hours') return;
   const h = parseInput(input.value);
   if (!(h > 0 && h <= 240)) {
-    state.message = 'Bitte eine Stundenzahl zwischen 0 und 240 eingeben';
+    state.message = tr('Bitte eine Stundenzahl zwischen 0 und 240 eingeben');
     return redrawAfterInput();
   }
   Object.assign(state.setup, { hours: h, hoursExact: true });
@@ -2049,10 +2049,10 @@ function render() {
   titleEl.innerHTML = sub
     ? `<button class="topbar-icon" data-action="back" aria-label="${tr('Zurück')}">‹</button><span>${esc(viewTitle())}</span>`
     : `<span>${loading ? (state.active?.phase === 'unload' || state.active?.phase === 'unloadDone' ? tr('Entladen') : tr('Beladung')) : esc(wide ? wideLabel(wideKey(state)) : trMessage(tabInfo?.title ?? ''))}</span>`;
-  if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', '<span class="demo-badge" title="Demo-Daten, getrennt von den echten Daten">DEMO</span>');
+  if (DATA_MODE === 'demo') titleEl.insertAdjacentHTML('beforeend', `<span class="demo-badge" title="${tr('Demo-Daten, getrennt von den echten Daten')}">DEMO</span>`);
  topbarActions.innerHTML = sub ? rationTopbarActions(state.view) : loading
     ? `${activeEntities(state.master.storage).length ? `<button class="topbar-btn" data-action="new-discard" aria-label="${tr('Verwurf erfassen')}">${tr('Verwurf')}</button>` : ''}<button class="topbar-btn" data-action="cancel">${tr('Abbrechen')}</button>`
-    : '<button class="topbar-icon" data-action="open-settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>';
+    : `<button class="topbar-icon" data-action="open-settings" aria-label="${tr('Einstellungen')}" title="${tr('Einstellungen')}">⚙</button>`;
 
   // Navigationsleiste und ＋-Knopf nur in den Hauptbereichen; die Seitenleiste am PC auch auf Unterseiten
   navEl.hidden = loading || (sub && !wide);
@@ -2098,7 +2098,8 @@ function migrateSetup(setup) {
 async function wipeAllData() {
   const v = state.view;
   if (v?.kind !== 'wipe') return;
-  if ((v.draft.confirm ?? '').trim().toUpperCase() !== 'LÖSCHEN') return update(() => { v.problems = ['Bitte zur Bestätigung LÖSCHEN eintippen.']; });
+  const plain = (/** @type {string} */ s) => s.trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!['LÖSCHEN', tr('LÖSCHEN')].map(plain).includes(plain(v.draft.confirm ?? ''))) return update(() => { v.problems = [tr('Bitte zur Bestätigung {word} eintippen.', { word: tr('LÖSCHEN') })]; });
   try {
     // Ordnerabgleich trennen, sonst kämen die Daten aus dem Ordner sofort zurück
     folder.handle = null;
@@ -2111,7 +2112,7 @@ async function wipeAllData() {
     await store.deleteThisDatabase({ allData: true });
     location.replace(location.pathname);
   } catch (err) {
-    update(() => { v.problems = [`Löschen fehlgeschlagen: ${err}`]; });
+    update(() => { v.problems = [tr('Löschen fehlgeschlagen: {value}', { value: err })]; });
   }
 }
 
@@ -2133,13 +2134,13 @@ async function exportUsage() {
   const name = `openmixedration-${DATA_MODE === 'demo' ? 'demo-' : ''}nutzung-${createdAt.slice(0, 10)}.omr-usage.txt`;
   const file = new File([text], name, { type: 'text/plain' });
   try {
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'OpenMixedRation Nutzungsprotokoll' }); return; }
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: tr('OpenMixedRation Nutzungsprotokoll') }); return; }
   } catch (err) { if (err instanceof DOMException && err.name === 'AbortError') return; }
   const url = URL.createObjectURL(file);
   const link = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  update(() => { state.message = 'Nutzungsprotokoll unter Downloads gespeichert.'; });
+  update(() => { state.message = tr('Nutzungsprotokoll unter Downloads gespeichert.'); });
 }
 
 async function refreshSizes() {
@@ -2211,7 +2212,7 @@ async function init() {
     if (DATA_MODE === 'demo' && !state.events.length) await seedDemoDatabase();
     state.lastBackupAt = readLocalString(BACKUP_KEY) ?? (await store.get(BACKUP_KEY));
   } catch (err) {
-    state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
+    state.message = tr('Gespeicherte Daten konnten nicht gelesen werden: {value}', { value: err });
   }
   let setup = readLocal(SETUP_KEY);
   state.setupByGroup = readLocal(SETUP_BY_GROUP_KEY) ?? {};
@@ -2224,7 +2225,7 @@ async function init() {
     if (stored?.rev) candidates.push(stored);
     setup ??= storedSetup;
   } catch (err) {
-    state.message = `Gespeicherte Daten konnten nicht gelesen werden: ${err}`;
+    state.message = tr('Gespeicherte Daten konnten nicht gelesen werden: {value}', { value: err });
   }
   const newest = candidates.sort((x, y) => y.rev - x.rev)[0];
   if (setup) state.setup = { ...state.setup, ...migrateSetup(setup) };
@@ -2244,10 +2245,10 @@ async function init() {
   await languageLoaded;
   startScreen?.done();
   render();
-  await processShareInbox().catch((err) => update(() => { state.message = `Geteilte Datei konnte nicht gelesen werden: ${err}`; }));
+  await processShareInbox().catch((err) => update(() => { state.message = tr('Geteilte Datei konnte nicht gelesen werden: {value}', { value: err }); }));
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   navigator.storage?.persisted?.().then((p) => {
-    storageText = p ? 'Der Browser hält die Daten dauerhaft vor.' : 'Der Browser hat dauerhaften Speicher noch nicht bestätigt. Installieren hilft, und regelmäßig sichern.';
+    storageText = p ? tr('Der Browser hält die Daten dauerhaft vor.') : tr('Der Browser hat dauerhaften Speicher noch nicht bestätigt. Installieren hilft, und regelmäßig sichern.');
   }).catch(() => {});
   initInstall(() => renderQuietly());
   initFolderSync();

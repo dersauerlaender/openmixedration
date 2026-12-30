@@ -1,6 +1,7 @@
 // QR-Code mit der Kamera lesen. Das Bild wird nur auf dem Gerät ausgewertet (BarcodeDetector des Browsers), nie gespeichert oder gesendet.
 // Liegt wie eine Rückfrage über der App, damit das Neuzeichnen die Kamera nicht unterbricht.
 
+import { tr } from './i18n.js';
 import { esc } from './home.js';
 
 /** @type {boolean|null} */
@@ -29,8 +30,8 @@ export async function scanQr(o) {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
   } catch (err) {
     const name = /** @type {any} */ (err)?.name;
-    throw new Error(name === 'NotAllowedError' ? 'Die Kamera ist für diese App nicht erlaubt. Bitte in den Einstellungen des Browsers erlauben oder die Angaben von Hand eingeben.'
-      : name === 'NotFoundError' ? 'Dieses Gerät hat keine Kamera.' : 'Die Kamera lässt sich gerade nicht öffnen.');
+    throw new Error(name === 'NotAllowedError' ? tr('Die Kamera ist für diese App nicht erlaubt. Bitte in den Einstellungen des Browsers erlauben oder die Angaben von Hand eingeben.')
+      : name === 'NotFoundError' ? tr('Dieses Gerät hat keine Kamera.') : tr('Die Kamera lässt sich gerade nicht öffnen.'));
   }
   const detector = new /** @type {any} */ (window).BarcodeDetector({ formats: ['qr_code'] });
   const wrap = document.createElement('div');
@@ -38,8 +39,8 @@ export async function scanQr(o) {
   wrap.innerHTML = `<div class="dialog scan" role="dialog" aria-modal="true" aria-labelledby="scan-title">
     <p id="scan-title">${esc(o.title)}</p>
     <video playsinline muted></video>
-    <p class="muted small" role="status" data-scan-hint>QR-Code ins Bild halten.</p>
-    <div class="dialog-actions"><button class="secondary big" data-dialog="cancel">Abbrechen</button></div></div>`;
+    <p class="muted small" role="status" data-scan-hint>${tr('QR-Code ins Bild halten.')}</p>
+    <div class="dialog-actions"><button class="secondary big" data-dialog="cancel">${tr('Abbrechen')}</button></div></div>`;
   const video = /** @type {HTMLVideoElement} */ (wrap.querySelector('video'));
   const hint = /** @type {HTMLElement} */ (wrap.querySelector('[data-scan-hint]'));
   document.body.append(wrap);

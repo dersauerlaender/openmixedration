@@ -1,5 +1,6 @@
 // Futter ersetzen oder prüfen: Liste mit Höchstpreis, Seite zum Einsetzen, passende Menge eines Futters. Nur Darstellung.
 
+import { trMessage } from './i18n.js';
 import { renderDisclaimer } from './disclaimer.js';
 import { actionBar, moreFields } from './form.js';
 import { formatDate } from './format.js';
@@ -101,7 +102,7 @@ const compareHtml = (/** @type {any} */ view) => intakeBasis(view.intake) + rend
 /** Preis und bei neuem Futter der Name @param {any} v @param {boolean} [name] */
 const newFeedFields = ({ view, draft }, name = true) => `<div class="form">${name ? `<label class="input"><span class="label">Name</span><input data-bind="name" type="text" value="${esc(draft.name)}" autocomplete="off"></label>` : ''}
         <label class="input"><span class="label">Preis frei Hof${view.priceDate ? ` (vom ${formatDate(view.priceDate)})` : ''}</span><span class="with-unit"><input data-bind="priceDt" data-type="number" data-rerender type="text" inputmode="decimal" value="${amountText(draft.priceDt)}" placeholder="–"><span class="unit">€/dt</span></span></label></div>`;
-const problemsHtml = (/** @type {string[]} */ problems) => (problems.length ? `<div class="message">${problems.map(esc).join('<br>')}</div>` : '');
+const problemsHtml = (/** @type {string[]} */ problems) => (problems.length ? `<div class="message">${problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : '');
 
 /** Tausch ansehen und einsetzen @param {any} v */
 export function renderNewFeed(v) {

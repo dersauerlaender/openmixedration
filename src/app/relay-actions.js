@@ -2,6 +2,7 @@
 // und die Verschlüsselung macht der Kern. Betriebscode und Zugang liegen nur in der Datenbank dieses Geräts (kv), nie in
 // Ereignissen, Sicherung, Nutzungsprotokoll oder Fehlermeldungen.
 
+import { tr } from './i18n.js';
 import { activeEntities, deriveFarmKeys, emptyRelayState, formatFarmCode, fromBase64, masterDataConflicts, parseFarmCode, parseRelayText, pendingEvents, qrSvg, relayAddress, relayJoinText, relayNotice, relaySearchDue, relaySearchList, runRelaySync, sharedRelayUrl, toBase64 } from '../core/index.js';
 import { findRelay, localNetworkPermission, relayCall } from './relay-client.js';
 import { canScanQr, detectQrSupport, scanQr } from './qr-scan.js';
@@ -76,7 +77,7 @@ export async function runRelay(manual) {
       if (await adoptRenewed()) {
         again = true;
         changed = true;
-        state.message = 'Der neue Betriebscode gilt jetzt. Er steht unter Einstellungen → Abgleich und Sicherung → Betriebscode.';
+        state.message = tr('Der neue Betriebscode gilt jetzt. Er steht unter Einstellungen → Abgleich und Sicherung → Betriebscode.');
         return;
       }
       await call({ action: 'join', joinKey: keys.joinKey });
@@ -88,14 +89,14 @@ export async function runRelay(manual) {
     if (changed) await reloadEvents();
     if (manual) {
       const newConflicts = masterDataConflicts(state.events).length - conflictsBefore;
-      state.message = `Abgleich fertig: ${result.added.length} empfangen, ${result.sent} gesendet.${newConflicts > 0 ? ` ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen.` : ''}`;
+      state.message = `${tr('Abgleich fertig: {received} empfangen, {sent} gesendet.', { received: result.added.length, sent: result.sent })}${newConflicts > 0 ? ` ${newConflicts === 1 ? tr('1 Konflikt bei Stammdaten, bitte prüfen.') : tr('{count} Konflikte bei Stammdaten, bitte prüfen.', { count: newConflicts })}` : ''}`;
     }
   } catch (err) {
     if (relay.config === config) {
       const e = /** @type {any} */ (err);
       relay.status = { ...relay.status, error: e instanceof Error ? e.message : String(e), errorKind: e.kind, failures: e.kind === 'unreachable' ? (relay.status.failures ?? 0) + 1 : 0 };
       if (changed) await reloadEvents().catch(() => {});
-      if (manual) state.message = `Abgleich nicht möglich: ${relay.status.error}`;
+      if (manual) state.message = tr('Abgleich nicht möglich: {value}', { value: relay.status.error });
     }
   } finally {
     relay.running = false;
@@ -136,7 +137,7 @@ export async function searchRelay(manual) {
     relay.searching = false;
   }
   if (found.url) return runRelay(manual);
-  if (manual) update(() => { state.message = found.outdated ? 'Ein Server wurde gefunden, aber seine Fassung ist zu alt für die Suche. Bitte den Server neu herunterladen.' : 'Kein Server gefunden. Ist der PC an, läuft dort das Server-Fenster und ist dieses Gerät im selben WLAN?'; });
+  if (manual) update(() => { state.message = found.outdated ? tr('Ein Server wurde gefunden, aber seine Fassung ist zu alt für die Suche. Bitte den Server neu herunterladen.') : tr('Kein Server gefunden. Ist der PC an, läuft dort das Server-Fenster und ist dieses Gerät im selben WLAN?'); });
   else if (state.view?.kind === 'settings') renderQuietly();
 }
 
@@ -153,7 +154,7 @@ export function openRelaySetup(mode, given) {
 /** QR-Code vom Server oder von einem verbundenen Gerät scannen und das Formular damit füllen */
 export async function scanRelayCode() {
   try {
-    const found = await scanQr({ title: 'QR-Code für den Abgleich scannen', read: parseRelayText, wrong: 'Das ist kein QR-Code für den Abgleich.' });
+    const found = await scanQr({ title: tr('QR-Code für den Abgleich scannen'), read: parseRelayText, wrong: tr('Das ist kein QR-Code für den Abgleich.') });
     if (found) { const { mode, ...given } = found; openRelaySetup(mode, given); }
   } catch (err) {
     update(() => { state.message = err instanceof Error ? err.message : String(err); });
@@ -166,10 +167,10 @@ function openFromLink() {
   const found = parseRelayText(location.hash);
   history.replaceState(history.state, '', location.pathname + location.search);
   const refuse = (/** @type {string} */ text) => update(() => { state.message = text; });
-  if (DATA_MODE === 'demo') return refuse('Der Abgleich geht nicht im Demo-Modus. Bitte in den Einstellungen auf „Echte Daten“ umschalten und den Link noch einmal öffnen.');
-  if (!found) return refuse('Der Link zum Einrichten ist unvollständig.');
-  if (relay.config && relay.status.errorKind !== 'unknownFarm') return refuse('Dieses Gerät ist schon mit einem Server verbunden.');
-  if (state.active) return refuse('Bitte zuerst die laufende Fütterung abschließen und dann den Link noch einmal öffnen.');
+  if (DATA_MODE === 'demo') return refuse(tr('Der Abgleich geht nicht im Demo-Modus. Bitte in den Einstellungen auf „Echte Daten“ umschalten und den Link noch einmal öffnen.'));
+  if (!found) return refuse(tr('Der Link zum Einrichten ist unvollständig.'));
+  if (relay.config && relay.status.errorKind !== 'unknownFarm') return refuse(tr('Dieses Gerät ist schon mit einem Server verbunden.'));
+  if (state.active) return refuse(tr('Bitte zuerst die laufende Fütterung abschließen und dann den Link noch einmal öffnen.'));
   const { mode, ...given } = found;
   openRelaySetup(mode, given);
 }
@@ -188,10 +189,10 @@ export async function connectRelay() {
     secret = toBase64(code.secret);
     if (state.events.length) {
       const groups = activeEntities(state.master.feedGroup).map((g) => g.name);
-      const ok = await confirmDialog(`Auf diesem Gerät sind schon ${state.events.length} Einträge${groups.length ? ` (Gruppen: ${groups.join(', ')})` : ''}. Sie werden mit den Daten des anderen Geräts zusammengeführt, das lässt sich nicht rückgängig machen. Gehören beide zum selben Betrieb?`, { ok: 'Ja, zusammenführen' });
+      const ok = await confirmDialog(`${tr('Auf diesem Gerät sind schon {count} Einträge', { count: state.events.length })}${groups.length ? ` ${tr('(Gruppen: {name})', { name: groups.join(', ') })}` : ''}${tr('. Sie werden mit den Daten des anderen Geräts zusammengeführt, das lässt sich nicht rückgängig machen. Gehören beide zum selben Betrieb?')}`, { ok: tr('Ja, zusammenführen') });
       if (!ok) return;
     }
-  } else if (!String(v.draft.invite ?? '').trim()) return fail('Bitte den Einladungscode eingeben. Er steht im Fenster des Servers.');
+  } else if (!String(v.draft.invite ?? '').trim()) return fail(tr('Bitte den Einladungscode eingeben. Er steht im Fenster des Servers.'));
   update(() => { v.busy = true; v.problems = []; });
   try {
     const keys = await deriveFarmKeys(fromBase64(secret));
@@ -223,17 +224,17 @@ export function showJoinQr() {
   const c = relay.config;
   if (v?.kind !== 'relay-code' || !c) return;
   const url = sharedRelayUrl(c.url, c.hints);
-  if (!url) return update(() => { state.message = 'Die Adresse dieses PCs im WLAN ist noch nicht bekannt. Bitte einmal abgleichen und noch einmal versuchen.'; });
-  update(() => { v.qr = qrSvg(relayJoinText(url, farmCode()), 'QR-Code zum Verbinden'); });
+  if (!url) return update(() => { state.message = tr('Die Adresse dieses PCs im WLAN ist noch nicht bekannt. Bitte einmal abgleichen und noch einmal versuchen.'); });
+  update(() => { v.qr = qrSvg(relayJoinText(url, farmCode()), tr('QR-Code zum Verbinden')); });
   setTimeout(() => { if (v.qr) { v.qr = undefined; if (state.view === v) render(); } }, QR_VISIBLE_MS);
 }
 
 export async function copyFarmCode() {
   try {
     await navigator.clipboard.writeText(farmCode());
-    update(() => { state.message = 'Betriebscode kopiert. Nur an Geräte deines Betriebs weitergeben.'; });
+    update(() => { state.message = tr('Betriebscode kopiert. Nur an Geräte deines Betriebs weitergeben.'); });
   } catch {
-    update(() => { state.message = 'Kopieren ging nicht. Bitte den Code abschreiben.'; });
+    update(() => { state.message = tr('Kopieren ging nicht. Bitte den Code abschreiben.'); });
   }
 }
 
@@ -265,14 +266,14 @@ async function syncNow(nextSecret) {
   while (relay.running || relay.searching) await new Promise((r) => setTimeout(r, 200));
   await runRelay(true);
   if (relay.config?.secret === nextSecret) return;
-  if (!relay.status.lastOkAt || relay.status.error) throw new Error(relay.status.error ?? 'Der Abgleich hat nicht geklappt.');
-  if (relay.status.newerFormat) throw new Error('Ein anderes Gerät hat eine neuere App-Version. Bitte zuerst diese App aktualisieren.');
+  if (!relay.status.lastOkAt || relay.status.error) throw new Error(relay.status.error ?? tr('Der Abgleich hat nicht geklappt.'));
+  if (relay.status.newerFormat) throw new Error(tr('Ein anderes Gerät hat eine neuere App-Version. Bitte zuerst diese App aktualisieren.'));
 }
 
 /** Gerät verloren: neuer Betriebscode, alle anderen Geräte verlieren ihren Zugang. Vorher holt dieses Gerät alles vom Server */
 export async function renewFarmCode() {
   if (!relay.config) return;
-  if (!(await confirmDialog('Neuen Betriebscode erzeugen? Alle anderen Geräte verlieren den Zugang, auch das verlorene. Die übrigen verbindest du danach mit dem neuen Code neu. Was auf dem verlorenen Gerät schon gespeichert ist, bleibt dort lesbar. Nutzt du auch den Ordnerabgleich, entferne das Gerät dort ebenfalls, z. B. in Syncthing.', { ok: 'Neuer Code' }))) return;
+  if (!(await confirmDialog(tr('Neuen Betriebscode erzeugen? Alle anderen Geräte verlieren den Zugang, auch das verlorene. Die übrigen verbindest du danach mit dem neuen Code neu. Was auf dem verlorenen Gerät schon gespeichert ist, bleibt dort lesbar. Nutzt du auch den Ordnerabgleich, entferne das Gerät dort ebenfalls, z. B. in Syncthing.'), { ok: tr('Neuer Code') }))) return;
   try {
     // Zuerst merken: Kommt die Antwort des Servers nicht an, geht der neue Code nicht verloren
     const next = (await store.get(RENEW_KEY)) ?? { secret: toBase64(randomBytes(16)), deviceKey: toHex(randomBytes(32)) };
@@ -289,15 +290,15 @@ export async function renewFarmCode() {
         const kind = /** @type {any} */ (err).kind;
         // Eigene Einträge gerade erst gesendet oder andere dazugekommen: noch einmal holen
         if (kind === 'notCurrent' && round < 3) continue;
-        if (kind === 'badRequest') throw new Error('Der Server ist zu alt dafür. Bitte den Server neu herunterladen, die Daten bleiben.');
+        if (kind === 'badRequest') throw new Error(tr('Der Server ist zu alt dafür. Bitte den Server neu herunterladen, die Daten bleiben.'));
         throw err;
       }
-      if (!(await adoptRenewed())) throw new Error('Der Server ist nicht erreichbar. Bitte noch einmal abgleichen.');
+      if (!(await adoptRenewed())) throw new Error(tr('Der Server ist nicht erreichbar. Bitte noch einmal abgleichen.'));
     }
     update(() => openView(/** @type {any} */ ({ kind: 'relay-code', fresh: true, renewed: true })));
     await runRelay(true);
   } catch (err) {
-    update(() => { state.message = `Kein neuer Betriebscode: ${err instanceof Error ? err.message : String(err)}`; });
+    update(() => { state.message = tr('Kein neuer Betriebscode: {value}', { value: err instanceof Error ? err.message : String(err) }); });
   }
 }
 
@@ -305,23 +306,23 @@ export async function renewFarmCode() {
 export async function deleteRelayData() {
   const config = relay.config;
   if (!config) return;
-  if (!(await confirmDialog('Alle Daten deines Betriebs auf dem Server löschen? Der Abgleich endet damit auf allen Geräten. Die Daten auf den Geräten bleiben.', { ok: 'Löschen', danger: true }))) return;
+  if (!(await confirmDialog(tr('Alle Daten deines Betriebs auf dem Server löschen? Der Abgleich endet damit auf allen Geräten. Die Daten auf den Geräten bleiben.'), { ok: tr('Löschen'), danger: true }))) return;
   try {
     const keys = await deriveFarmKeys(fromBase64(config.secret));
     await relayCall(config.url, { action: 'delete', ...access(config, keys.farmId), joinKey: keys.joinKey });
     await forget();
-    update(() => { state.message = 'Auf dem Server gelöscht, der Abgleich ist beendet.'; });
+    update(() => { state.message = tr('Auf dem Server gelöscht, der Abgleich ist beendet.'); });
   } catch (err) {
-    update(() => { state.message = `Nicht gelöscht: ${err instanceof Error ? err.message : String(err)}`; });
+    update(() => { state.message = tr('Nicht gelöscht: {value}', { value: err instanceof Error ? err.message : String(err) }); });
   }
 }
 
 export async function disconnectRelay() {
   const config = relay.config;
   if (!config) return;
-  if (!(await confirmDialog('Automatischen Abgleich auf diesem Gerät beenden? Die Daten auf diesem Gerät und auf den anderen Geräten bleiben. Zum erneuten Verbinden brauchst du den Betriebscode.', { ok: 'Beenden' }))) return;
+  if (!(await confirmDialog(tr('Automatischen Abgleich auf diesem Gerät beenden? Die Daten auf diesem Gerät und auf den anderen Geräten bleiben. Zum erneuten Verbinden brauchst du den Betriebscode.'), { ok: tr('Beenden') }))) return;
   await forget();
-  update(() => { state.message = 'Automatischer Abgleich beendet.'; });
+  update(() => { state.message = tr('Automatischer Abgleich beendet.'); });
   // Zugang auf dem Server entfernen, wenn er gerade erreichbar ist
   deriveFarmKeys(fromBase64(config.secret)).then((keys) => relayCall(config.url, { action: 'leave', ...access(config, keys.farmId) })).catch(() => {});
 }

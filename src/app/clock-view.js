@@ -21,9 +21,9 @@ export function hoursMinutes(hours) {
 /** Karte in den Einstellungen @param {ClockChangeSettings} s @param {ClockChange|undefined} next */
 export function renderClockCard(s, next) {
   return `<section class="card">
-      <h2>Zeitumstellung</h2>
-      <p class="small">${s.gentle ? `Sanft über ${s.gentleDays} Tage, ${s.gentleWhen === 'before' ? 'davor' : 'danach'}` : 'Gleich zur gewohnten Uhrzeit'}${next ? ` · nächste ${esc(dateText(next.date))}` : ''}</p>
-      <button class="secondary big" data-action="clock-open">Einstellen</button>
+      <h2>${tr('Zeitumstellung')}</h2>
+      <p class="small">${s.gentle ? s.gentleWhen === 'before' ? tr('Sanft über {days} Tage, davor', { days: s.gentleDays }) : tr('Sanft über {days} Tage, danach', { days: s.gentleDays }) : tr('Gleich zur gewohnten Uhrzeit')}${next ? ` · ${tr('nächste {date}', { date: esc(dateText(next.date)) })}` : ''}</p>
+      <button class="secondary big" data-action="clock-open">${tr('Einstellen')}</button>
     </section>`;
 }
 
@@ -32,22 +32,22 @@ export function renderClockSettings(d, next) {
   const seg = (/** @type {string} */ field, /** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button data-action="clock-set" data-field="${field}" data-value="${value}" class="${on ? 'on' : ''}">${label}</button>`;
   const plan = next ? clockChangePlan(next, d, EXAMPLE_MIN) : [];
   return `<section class="card form">
-      <p class="muted small">Die App passt „Fütterung für“ an, damit du nach der Umstellung wieder zur gewohnten Uhrzeit fütterst. Die Menge ändert sich mit.</p>
-      <div class="segmented">${seg('gentle', '0', 'Gleich', !d.gentle)}${seg('gentle', '1', 'Sanft', d.gentle)}</div>
+      <p class="muted small">${tr('Die App passt „Fütterung für“ an, damit du nach der Umstellung wieder zur gewohnten Uhrzeit fütterst. Die Menge ändert sich mit.')}</p>
+      <div class="segmented">${seg('gentle', '0', tr('Gleich'), !d.gentle)}${seg('gentle', '1', tr('Sanft'), d.gentle)}</div>
       ${d.gentle ? `
       <div class="field stepper">
-        <span class="label">Tage</span>
-        <button data-action="clock-days" data-value="-1" aria-label="Tage verringern" ${d.gentleDays <= GENTLE_DAYS_MIN ? 'disabled' : ''}>−</button>
+        <span class="label">${tr('Tage')}</span>
+        <button data-action="clock-days" data-value="-1" aria-label="${tr('Tage verringern')}" ${d.gentleDays <= GENTLE_DAYS_MIN ? 'disabled' : ''}>−</button>
         <output>${d.gentleDays}</output>
-        <button data-action="clock-days" data-value="1" aria-label="Tage erhöhen" ${d.gentleDays >= GENTLE_DAYS_MAX ? 'disabled' : ''}>+</button>
+        <button data-action="clock-days" data-value="1" aria-label="${tr('Tage erhöhen')}" ${d.gentleDays >= GENTLE_DAYS_MAX ? 'disabled' : ''}>+</button>
       </div>
-      <div class="field"><span class="label">Wann</span>
-        <div class="segmented">${seg('gentleWhen', 'before', 'Tage davor', d.gentleWhen === 'before')}${seg('gentleWhen', 'after', 'Ab der Umstellung', d.gentleWhen === 'after')}</div></div>` : ''}
-      ${next ? `<h3>Nächste: ${esc(dateText(next.date))}${next.date.slice(0, 4)}</h3>
-      <p class="muted small">${next.shiftMin < 0 ? 'Die Uhr geht eine Stunde vor.' : 'Die Uhr geht eine Stunde zurück.'} Beispiel, wenn du sonst um ${clock(EXAMPLE_MIN)} Uhr fütterst:</p>
-      <table class="summary compact clock-plan"><tbody>${plan.map((x) => `<tr><td>${esc(dateText(x.date))}${x.date === next.date ? ' <span class="muted small">Umstellung</span>' : ''}</td><td class="num">${clock(x.clockMin)} Uhr</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="muted small help-text">Gilt für alle Gruppen mit Mischwagen und alle Geräte. Gibst du die Stunden beim Start frei ein, gelten sie genau so. Beim Nachtragen trägst du die Stunden selbst ein.</p>
-      ${actionBar({ ok: 'Speichern', okAction: 'clock-save', cancel: 'Abbrechen' })}
+      <div class="field"><span class="label">${tr('Wann')}</span>
+        <div class="segmented">${seg('gentleWhen', 'before', tr('Tage davor'), d.gentleWhen === 'before')}${seg('gentleWhen', 'after', tr('Ab der Umstellung'), d.gentleWhen === 'after')}</div></div>` : ''}
+      ${next ? `<h3>${tr('Nächste: {date}{date2}', { date: esc(dateText(next.date)), date2: next.date.slice(0, 4) })}</h3>
+      <p class="muted small">${next.shiftMin < 0 ? tr('Die Uhr geht eine Stunde vor.') : tr('Die Uhr geht eine Stunde zurück.')} ${tr('Beispiel, wenn du sonst um {time} Uhr fütterst:', { time: clock(EXAMPLE_MIN) })}</p>
+      <table class="summary compact clock-plan"><tbody>${plan.map((x) => `<tr><td>${esc(dateText(x.date))}${x.date === next.date ? ` <span class="muted small">${tr('Umstellung')}</span>` : ''}</td><td class="num">${tr('{time} Uhr', { time: clock(x.clockMin) })}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="muted small help-text">${tr('Gilt für alle Gruppen mit Mischwagen und alle Geräte. Gibst du die Stunden beim Start frei ein, gelten sie genau so. Beim Nachtragen trägst du die Stunden selbst ein.')}</p>
+      ${actionBar({ ok: tr('Speichern'), okAction: 'clock-save', cancel: tr('Abbrechen') })}
     </section>`;
 }
 

@@ -1,5 +1,6 @@
 // Mischfutter-Empfehlung: Auswahl der erlaubten Futtermittel und Seite mit dem Rezept. Nur Darstellung.
 
+import { trMessage } from './i18n.js';
 import { renderDisclaimer } from './disclaimer.js';
 import { PLAN_GOALS } from '../core/index.js';
 import { limitText } from './food-limits-view.js';
@@ -40,7 +41,7 @@ export function renderMixForm(d, info) {
   const minimum = d.rows.map((r, i) => `<div class="value-row"><span class="component">${esc(r.entry.name)}</span><span class="with-unit"><input data-bind="rows.${i}.minPercent" data-type="number" type="text" inputmode="decimal" value="${amountText(r.minPercent)}" placeholder="–" aria-label="Mindestanteil ${esc(r.entry.name)}"><span class="unit">%</span></span></div>`).join('');
   const usual = info.foodLimits.filter((l) => d.rows.some((r) => l.re.test(r.entry.name)) && limitText(l) !== 'keine Grenze');
   return `<section class="card mix-form"><h2>Mischfutter empfehlen</h2>
-      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
       <h3>Ersetzt am Trog</h3>
       <div class="segmented feeds stacked">${info.options.map((o) => `<button class="secondary${d.replaces.includes(o.id) ? ' on' : ''}" data-action="mix-replace" data-id="${esc(o.id)}" aria-pressed="${d.replaces.includes(o.id)}">${esc(o.name)}<small>${n(o.dmKg, 2)} kg TM je Tier</small></button>`).join('')}</div>
       ${info.intake ? `<div class="form">${intakeSelect(info.intake)}</div>` : ''}
@@ -93,7 +94,7 @@ export function renderMixResult(r, info) {
       ${why.length ? `<p class="small"><strong>Weiter geht es nicht wegen:</strong></p><ul class="small plan-why">${why.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
       <p class="muted small help-text">Gerechnet wird mit mittleren Tabellenwerten. Sprich das Rezept mit deinem Händler oder Berater durch und stelle langsam um.</p>
       <h3>In die Ration übernehmen</h3>
-      ${info.problems?.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
+      ${info.problems?.length ? `<div class="message">${info.problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
       <div class="form"><label class="input"><span class="label">Name des neuen Futtermittels</span><input data-bind="name" type="text" value="${esc(info.draft?.name ?? '')}" autocomplete="off"></label></div>
       <p class="muted small">Legt das Futtermittel mit dieser Zusammensetzung an und setzt es im Entwurf für ${r.replaced.map(esc).join(', ')} ein. Die Ration speicherst du danach selbst.</p>
       ${renderDisclaimer()}

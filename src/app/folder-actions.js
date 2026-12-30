@@ -2,6 +2,7 @@
 // kurz nach jeder Änderung und alle zwei Minuten, solange die App offen ist. Der Ordner-Zugriff wird in IndexedDB
 // gemerkt. Zusammenführen übernimmt der Kern.
 
+import { tr } from './i18n.js';
 import { masterDataConflicts } from '../core/index.js';
 import { folderPermission, folderSyncSupported, pickFolder, syncWithFolder } from './folder-sync.js';
 import { DATA_MODE, localKey } from './settings.js';
@@ -33,7 +34,7 @@ export async function runFolderSync(manual) {
   folder.running = true;
   try {
     folder.permission = await folderPermission(folder.handle, manual);
-    if (folder.permission !== 'granted') { if (manual) state.message = 'Ohne Zugriff auf den Ordner kein Abgleich.'; return; }
+    if (folder.permission !== 'granted') { if (manual) state.message = tr('Ohne Zugriff auf den Ordner kein Abgleich.'); return; }
     const conflictsBefore = masterDataConflicts(state.events).length;
     const run = await syncWithFolder(folder.handle, { deviceId: state.deviceId, events: storedEvents(), now: now() });
     for (const e of run.plan.toAdd) await store.addEvent(e);
@@ -46,19 +47,19 @@ export async function runFolderSync(manual) {
     const errors = run.plan.files.filter((f) => f.error);
     const fromOthers = run.plan.files.filter((f) => f.deviceId && f.deviceId !== state.deviceId).length;
     const newConflicts = masterDataConflicts(state.events).length - conflictsBefore;
-    folder.lastText = `${run.plan.toAdd.length ? `${run.plan.toAdd.length} neu übernommen` : 'nichts Neues'} · ${fromOthers} ${fromOthers === 1 ? 'anderes Gerät' : 'andere Geräte'} im Ordner`
-      + `${errors.length ? ` · ${errors.length} ${errors.length === 1 ? 'Datei' : 'Dateien'} übersprungen: ${errors.map((f) => f.error).join(' ')}` : ''}`
-      + `${run.plan.conflicts ? ` · ${run.plan.conflicts} abweichende Einträge nicht übernommen` : ''}`
-      + `${newConflicts > 0 ? ` · ${newConflicts} ${newConflicts === 1 ? 'Konflikt' : 'Konflikte'} bei Stammdaten, bitte prüfen` : ''}`;
+    folder.lastText = `${run.plan.toAdd.length ? tr('{count} neu übernommen', { count: run.plan.toAdd.length }) : tr('nichts Neues')} · ${fromOthers === 1 ? tr('1 anderes Gerät im Ordner') : tr('{count} andere Geräte im Ordner', { count: fromOthers })}`
+      + `${errors.length ? ` · ${errors.length === 1 ? tr('1 Datei übersprungen:') : tr('{count} Dateien übersprungen:', { count: errors.length })} ${errors.map((f) => f.error).join(' ')}` : ''}`
+      + `${run.plan.conflicts ? ` · ${tr('{value} abweichende Einträge nicht übernommen', { value: run.plan.conflicts })}` : ''}`
+      + `${newConflicts > 0 ? ` · ${newConflicts === 1 ? tr('1 Konflikt bei Stammdaten, bitte prüfen') : tr('{count} Konflikte bei Stammdaten, bitte prüfen', { count: newConflicts })}` : ''}`;
     // Die Datei im Ordner ist zugleich eine vollständige Sicherung
     state.lastBackupAt = at;
     try { localStorage.setItem(BACKUP_KEY, at); } catch { /* egal */ }
     store.set(BACKUP_KEY, at).catch(() => {});
     store.set(FOLDER_STATUS_KEY, { lastAt: folder.lastAt, lastText: folder.lastText }).catch(() => {});
-    if (manual) state.message = `Ordnerabgleich: ${folder.lastText}.`;
+    if (manual) state.message = tr('Ordnerabgleich: {value}.', { value: folder.lastText });
   } catch (err) {
     folder.error = err instanceof Error ? err.message : String(err);
-    if (manual) state.message = `Ordnerabgleich fehlgeschlagen: ${folder.error}`;
+    if (manual) state.message = tr('Ordnerabgleich fehlgeschlagen: {value}', { value: folder.error });
   } finally {
     folder.running = false;
     if (manual) render(); else renderQuietly();
@@ -76,16 +77,16 @@ export async function chooseSyncFolder() {
     await runFolderSync(true);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') return;
-    update(() => { state.message = `Ordner konnte nicht gewählt werden: ${err}`; });
+    update(() => { state.message = tr('Ordner konnte nicht gewählt werden: {value}', { value: err }); });
   }
 }
 
 export async function disconnectSyncFolder() {
-  if (!(await confirmDialog('Ordnerabgleich beenden? Die Dateien im Ordner bleiben liegen, die Daten auf diesem Gerät auch.', { ok: 'Beenden' }))) return;
+  if (!(await confirmDialog(tr('Ordnerabgleich beenden? Die Dateien im Ordner bleiben liegen, die Daten auf diesem Gerät auch.'), { ok: tr('Beenden') }))) return;
   folder.handle = null; folder.permission = null; folder.lastAt = undefined; folder.lastText = undefined;
   await store.set(FOLDER_KEY, undefined);
   await store.set(FOLDER_STATUS_KEY, undefined);
-  update(() => { state.message = 'Ordnerabgleich beendet.'; });
+  update(() => { state.message = tr('Ordnerabgleich beendet.'); });
 }
 
 export async function initFolderSync() {

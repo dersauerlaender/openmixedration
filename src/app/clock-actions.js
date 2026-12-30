@@ -1,5 +1,6 @@
 // Zeitumstellung: Einstellung für alle Geräte (Stammdaten setting/clockChange)
 
+import { tr } from './i18n.js';
 import { clockChangeHint, clockChangeOf, GENTLE_DAYS_MAX, GENTLE_DAYS_MIN, normalizeClockChange } from '../core/index.js';
 import { renderClockHint } from './clock-view.js';
 import { saveMasterData } from './masterdata-actions.js';
@@ -42,9 +43,9 @@ export async function saveClockChange() {
   const v = /** @type {any} */ (state.view);
   if (v?.kind !== 'clock-change') return;
   const before = masterAtOpen(v, 'setting', 'clockChange');
-  await saveMasterData('setting', before, { ...(before ?? {}), id: 'clockChange', name: 'Zeitumstellung', ...normalizeClockChange(v.draft) });
+  await saveMasterData('setting', before, { ...(before ?? {}), id: 'clockChange', name: tr('Zeitumstellung'), ...normalizeClockChange(v.draft) });
   await reloadEvents();
   // Nur erledigt, wenn gerade erinnert wird: Wer lange vorher einstellt, soll den Hinweis trotzdem noch bekommen
   markSeen(clockChangeHint(todayLocal(), clockChangeOf(state.master))?.change.date);
-  update(() => { state.message = 'Zeitumstellung gespeichert.'; goBack(); });
+  update(() => { state.message = tr('Zeitumstellung gespeichert.'); goBack(); });
 }

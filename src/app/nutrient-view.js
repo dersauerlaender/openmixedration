@@ -1,5 +1,6 @@
 // Nährstoffe je Futtermittel und Futterwerttabelle. Nur Darstellung.
 
+import { trMessage } from './i18n.js';
 import { activeEntities, analysisKeys, cleanComponents, DLG_TABLE_NAME, MIN_KNOWN_PERCENT, mixValues, PASTURE_FEED, TRACE_KEYS, valuesFromInput } from '../core/index.js';
 import { actionBar, moreFields, pageActions } from './form.js';
 import { formatDate, formatPercent, makerText } from './format.js';
@@ -225,7 +226,7 @@ export function renderAnalysisForm(d, info) {
         <label class="value-row"><span>Höchstens je Tier und Tag</span><span class="with-unit"><input data-bind="maxFmKg" data-type="number" type="text" inputmode="decimal" value="${inputText(d.maxFmKg)}" placeholder="–"> <span class="unit">kg FM</span></span></label>
         <p class="muted small help-text">Steht im Fütterungshinweis, zum Beispiel „nur bis 20 % der Ration“ oder „max. 5 kg je Tier und Tag“. 200 g sind 0,2 kg. Meint der Hinweis Kälber oder Jungvieh, trage ihn hier nicht ein.</p>` : '';
   return `<section class="card"><h2>${esc(info.feed.name)}</h2>
-      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
       <div class="form">
         <div class="segmented">${seg('lab', 'Laborbericht')}${seg('label', 'Lieferschein, Sack')}</div>
         ${info.isNew ? '<button class="secondary" data-action="report-load">Aus PDF einlesen</button>' : ''}

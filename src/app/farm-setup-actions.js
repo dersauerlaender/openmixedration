@@ -1,6 +1,7 @@
 // Ablauf des Einrichtungs-Assistenten: Vorlagen wählen, jeden Schritt beim „Weiter“ als Stammdaten speichern. Jeder Schritt ist eine
 // Ansicht, alle zeigen denselben Entwurf (runtime.js, isWizardView). Der Fortschritt kommt aus den Daten (setupProgress im Kern).
 
+import { tr } from './i18n.js';
 import {
   activeEntities, activeRation, DM_SOURCE_TEXT, dmStatus, EVENT_TYPES, farmSetupOf, FEED_TEMPLATES, GROUP_TEMPLATES, makeEvent, masterDataChange, newSetupStore, normalizeThresholds,
   ownCategoryPath, rationsUsingFeed, refreshDmSuggestions, setupFeeds, setupGroups, setupMixedStores, setupNutrientRows, setupNutrients, setupStock, setupStockLines, suggestDm, validateFarmTechnique,
@@ -71,7 +72,7 @@ const current = () => (/** @type {any} */ (state.view)?.kind === 'farm-setup' ? 
 function inUse(list, row) {
   if (!row.saved) return '';
   const used = list === 'feeds' ? rationsUsingFeed(state.master.ration, row.id, state.master.feedGroup).length : activeRation(state.master.ration, row.id, todayLocal());
-  return used ? `„${row.name}“ gehört zu einer Ration und bleibt deshalb angelegt.` : '';
+  return used ? tr('„{name}“ gehört zu einer Ration und bleibt deshalb angelegt.', { name: row.name }) : '';
 }
 
 /** Zeile entfernen: neue ganz, gespeicherte werden beim „Weiter“ archiviert @param {any} v @param {'animals'|'feeds'} list @param {any} row */
@@ -182,7 +183,7 @@ function bookedStock() {
     x.kg += b.remainingFmKg;
     x.places.add(state.master.storage[b.storageId]?.name ?? '?');
   }
-  return Object.fromEntries(Object.entries(by).map(([id, x]) => [id, `${formatStock(x.kg)} in ${[...x.places].join(', ')}`]));
+  return Object.fromEntries(Object.entries(by).map(([id, x]) => [id, tr('{amount} in {list}', { amount: formatStock(x.kg), list: [...x.places].join(', ') })]));
 }
 
 /** Angaben aus den gespeicherten Daten für die Anzeige @param {any} v @returns {import('./farm-setup-view.js').SetupInfo} */
@@ -197,16 +198,16 @@ export function setupInfo(v) {
   const groups = activeEntities(master.feedGroup);
   const feeds = activeEntities(master.feed);
   const setup = farmSetupOf(master);
-  const names = (/** @type {string[]} */ ids) => ids.map((id) => master.feedGroup[id]?.name).join(', ') || 'keine Gruppe';
+  const names = (/** @type {string[]} */ ids) => ids.map((id) => master.feedGroup[id]?.name).join(', ') || tr('keine Gruppe');
   const withRation = groups.filter((g) => rationOfGroup(g.id)).length;
   const inStock = feeds.filter((f) => booked[f.id]).length;
   return { rations, booked, feedNames, mixed, tableSize, nutrientRows: [], firstGroup: firstFeedingGroup()?.id ?? '', summary: [
     { key: 'animals', text: groups.map((g) => `${g.name}: ${g.animalCount}`).join(', ') },
-    { key: 'technique', text: `Waage in Stufen von ${limits().scaleStepKg} kg. Station: ${names(setup.stationGroupIds)}. Weidegang: ${names(setup.pastureGroupIds)}.` },
+    { key: 'technique', text: tr('Waage in Stufen von {value} kg. Station: {name}. Weidegang: {name2}.', { value: limits().scaleStepKg, name: names(setup.stationGroupIds), name2: names(setup.pastureGroupIds) }) },
     { key: 'feeds', text: feeds.map((f) => f.name).join(', ') },
-    ...(tableSize ? [{ key: 'nutrients', label: 'Nährstoffe', text: `${feeds.filter((f) => /** @type {any} */ (f).nutrients).length} von ${feeds.length} Futtermitteln mit Tabelleneintrag` }] : []),
-    { key: 'rations', text: `${withRation} von ${groups.length} Gruppen mit Ration` },
-    { key: 'stock', text: inStock ? `${inStock} von ${feeds.length} Futtermitteln mit Bestand` : 'Noch nichts eingetragen' },
+    ...(tableSize ? [{ key: 'nutrients', label: tr('Nährstoffe'), text: tr('{count} von {total} Futtermitteln mit Tabelleneintrag', { count: feeds.filter((f) => /** @type {any} */ (f).nutrients).length, total: feeds.length }) }] : []),
+    { key: 'rations', text: tr('{value} von {name} Gruppen mit Ration', { value: withRation, name: groups.length }) },
+    { key: 'stock', text: inStock ? tr('{value} von {name} Futtermitteln mit Bestand', { value: inStock, name: feeds.length }) : tr('Noch nichts eingetragen') },
   ] };
 }
 
@@ -250,7 +251,7 @@ export function leaveSetup(feed) {
 export async function hideStockReminder() {
   const before = state.master.setting?.farmSetup;
   if (before) await saveMasterData('setting', before, { ...before, stockLater: true });
-  update(() => { state.message = 'Ausgeblendet. Einlagern kannst du jederzeit im Lager.'; });
+  update(() => { state.message = tr('Ausgeblendet. Einlagern kannst du jederzeit im Lager.'); });
 }
 
 /** Gleich in das Feld springen, das als Nächstes ausgefüllt wird @param {string} bind */
@@ -273,7 +274,7 @@ function changesOf(v) {
     const { after, problems } = setupGroups(kept('animals'), without('animals', master.feedGroup));
     return { problems, estimates: [], changes: [...archived('animals', 'feedGroup'), ...after.map((g) => ({ entity: 'feedGroup', before: master.feedGroup[g.id], after: g }))] };
   }
-  if (v.step === 'rations') return { problems: Object.keys(setupRations(v)).length ? [] : ['Bitte mindestens eine Ration anlegen. Mit „Zurück“ kannst du die Einrichtung auch später fortsetzen.'], changes: [], estimates: [] };
+  if (v.step === 'rations') return { problems: Object.keys(setupRations(v)).length ? [] : [tr('Bitte mindestens eine Ration anlegen. Mit „Zurück“ kannst du die Einrichtung auch später fortsetzen.')], changes: [], estimates: [] };
   if (v.step === 'nutrients') {
     const estimated = new Set(Object.values(master.feed).filter((f) => currentSuggestion(f)).map((f) => f.id));
     const after = setupNutrients(nutrientRows(v), estimated);
@@ -323,7 +324,7 @@ export async function nextSetupStep() {
     if (events.length) { await store.addEvents(events); await reloadEvents(); }
   } catch (err) {
     saving = false;
-    return update(() => { v.problems = [`Speichern fehlgeschlagen: ${err instanceof Error ? err.message : err}`]; });
+    return update(() => { v.problems = [tr('Speichern fehlgeschlagen: {value}', { value: err instanceof Error ? err.message : err })]; });
   }
   saving = false;
   for (const list of ['animals', 'feeds']) {

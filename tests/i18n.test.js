@@ -3,6 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { LANGUAGES, UNCHECKED, isTextOf, setTexts, tr, trMessage } from '../src/app/i18n.js';
+import { searchSettings } from '../src/app/settings-search.js';
 import { dynamicCalls, usedTexts } from '../tools/lang.js';
 
 const read = (/** @type {string} */ p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -31,6 +32,19 @@ test('trMessage: Meldungen mit Werten über nummerierte Platzhalter, unbekannte 
   assert.equal(trMessage('a bis b (ohne Punkt)'), 'b until a');
   assert.equal(trMessage('Bitte einen Namen eingeben.'), 'Please enter a name.');
   assert.equal(trMessage('Unbekannt'), 'Unbekannt');
+});
+
+test('trMessage: eigener Name vor dem Doppelpunkt bleibt, die Meldung dahinter wird übersetzt', () => {
+  setTexts({ 'Bitte einen Wert eintragen.': 'Please enter a value.' }, 'en');
+  assert.equal(trMessage('Heu: Bitte einen Wert eintragen.'), 'Heu: Please enter a value.');
+  assert.equal(trMessage('Heu: unbekannt'), 'Heu: unbekannt');
+});
+
+test('Suche in den Einstellungen findet Wörter der eingestellten Sprache und weiter die deutschen', () => {
+  for (const [lang, word, title] of [['en', 'tolerance', 'Almost there when loading'], ['pl', 'ZAŁADUNKU', 'Prawie u celu przy załadunku'], ['ro', 'incarcare', 'Aproape de țintă la încărcare'], ['en', 'toleranz', 'Almost there when loading']]) {
+    setTexts(JSON.parse(read(`src/app/lang/${lang}.json`)));
+    assert.equal(searchSettings(word).find((e) => e.id === 'load-below')?.title, title);
+  }
 });
 
 test('isTextOf: Erfolgsmeldung auch übersetzt erkannt', () => {

@@ -17,21 +17,21 @@ import { tr } from './i18n.js';
 
 /** Kacheln der Startseite in der Standard-Reihenfolge @type {TileInfo[]} */
 export const HOME_TILES = [
-  { key: 'quick', name: 'Füttern', required: true },
-  { key: 'troughs', name: 'Futter im Trog' },
-  { key: 'news', name: 'Neu in dieser Version' },
-  { key: 'history', name: 'Letzte Fütterungen' },
-  { key: 'intake', name: 'Futteraufnahme' },
-  { key: 'ranges', name: 'Reichweite' },
+  { key: 'quick', get name() { return tr('Füttern'); }, required: true },
+  { key: 'troughs', get name() { return tr('Futter im Trog'); } },
+  { key: 'news', get name() { return tr('Neu in dieser Version'); } },
+  { key: 'history', get name() { return tr('Letzte Fütterungen'); } },
+  { key: 'intake', get name() { return tr('Futteraufnahme'); } },
+  { key: 'ranges', get name() { return tr('Reichweite'); } },
 ];
 
 /** Kacheln im Lager in der Standard-Reihenfolge @param {{id:string, name:string}[]} storages aktive Lagerorte @returns {TileInfo[]} */
 export const stockTiles = (storages) => [
-  { key: 'ranges', name: 'Reichweite je Futtermittel' },
-  { key: 'consumption', name: 'Ohne Futteraufnahme' },
-  { key: 'silos', name: 'Silos: Restlänge und Vorschub' },
+  { key: 'ranges', name: tr('Reichweite je Futtermittel') },
+  { key: 'consumption', name: tr('Ohne Futteraufnahme') },
+  { key: 'silos', name: tr('Silos: Restlänge und Vorschub') },
   ...storages.map((s) => ({ key: `storage:${s.id}`, name: s.name })),
-  { key: 'empty', name: 'Leere Lagerorte' },
+  { key: 'empty', name: tr('Leere Lagerorte') },
 ];
 
 /**
@@ -120,21 +120,21 @@ export function renderArrange(tiles, layout, view, groups = []) {
     const t = /** @type {TileInfo} */ (tiles.find((x) => x.key === k));
     const off = hidden.has(k);
     return `<div class="tile-row${k === view.selected ? ' on' : ''}${off ? ' off' : ''}">
-      <button class="tile-name" data-action="tile-select" data-tile="${esc(k)}" aria-pressed="${k === view.selected}">${esc(t.name)}${off ? '<small>ausgeblendet</small>' : ''}</button>
-      ${t.required ? '<span class="muted small">immer sichtbar</span>' : `<button class="secondary" data-action="tile-toggle" data-tile="${esc(k)}">${off ? 'Einblenden' : 'Ausblenden'}</button>`}</div>`;
+      <button class="tile-name" data-action="tile-select" data-tile="${esc(k)}" aria-pressed="${k === view.selected}">${esc(t.name)}${off ? `<small>${tr('ausgeblendet')}</small>` : ''}</button>
+      ${t.required ? `<span class="muted small">${tr('immer sichtbar')}</span>` : `<button class="secondary" data-action="tile-toggle" data-tile="${esc(k)}">${off ? tr('Einblenden') : tr('Ausblenden')}</button>`}</div>`;
   }).join('');
   const move = (/** @type {string} */ to, /** @type {string} */ label, /** @type {boolean} */ ok) => `<button class="secondary big" data-action="tile-move" data-value="${to}"${ok ? '' : ' disabled'}>${label}</button>`;
   const changed = (layout.order ?? []).length > 0 || hidden.size > 0 || !!layout.intakeGroupId;
   const intake = view.area === 'feed' && groups.length > 1 && !hidden.has('intake')
-    ? `<label class="input"><span class="label">Futteraufnahme zeigt</span><select data-intake-group>
-        <option value="">Zuletzt gefütterte Gruppe</option>${groups.map((g) => `<option value="${esc(g.id)}"${g.id === layout.intakeGroupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>`
+    ? `<label class="input"><span class="label">${tr('Futteraufnahme zeigt')}</span><select data-intake-group>
+        <option value="">${tr('Zuletzt gefütterte Gruppe')}</option>${groups.map((g) => `<option value="${esc(g.id)}"${g.id === layout.intakeGroupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>`
     : '';
   return `<section class="card">
-      <h2>${view.area === 'feed' ? 'Startseite' : 'Lager'}</h2>
-      <p class="muted small">Kachel antippen und unten verschieben. Gilt nur auf diesem Gerät. Warnungen und Hinweise stehen immer oben.</p>
+      <h2>${view.area === 'feed' ? tr('Startseite') : tr('Lager')}</h2>
+      <p class="muted small">${tr('Kachel antippen und unten verschieben. Gilt nur auf diesem Gerät. Warnungen und Hinweise stehen immer oben.')}</p>
       <div class="tile-list">${rows}</div>
       ${intake}
-      ${changed ? '<button class="link" data-action="tiles-reset">Standard wiederherstellen</button>' : ''}
+      ${changed ? `<button class="link" data-action="tiles-reset">${tr('Standard wiederherstellen')}</button>` : ''}
     </section>
-    <div class="action-bar tile-bar">${move('top', '⤒ Ganz oben', at > 0)}${move('up', '↑ Hoch', at > 0)}${move('down', '↓ Runter', at >= 0 && at < order.length - 1)}</div>`;
+    <div class="action-bar tile-bar">${move('top', tr('⤒ Ganz oben'), at > 0)}${move('up', '↑ Hoch', at > 0)}${move('down', '↓ Runter', at >= 0 && at < order.length - 1)}</div>`;
 }

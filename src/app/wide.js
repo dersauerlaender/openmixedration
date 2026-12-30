@@ -14,10 +14,10 @@ export const onWideChange = (fn) => query.addEventListener('change', fn);
 
 /** Seitenleiste: Auswerten und Planen zuerst, der Stall danach */
 const GROUPS = /** @type {{title:string, items:{key:WideKey, icon:string, label:string}[]}[]} */ ([
-  { title: 'Auswerten', items: [{ key: 'report', icon: '📊', label: 'Auswertung' }, { key: 'analysis', icon: '📈', label: 'Diagramme' }] },
-  { title: 'Planen', items: [{ key: 'rations', icon: '📝', label: 'Rationen' }, { key: 'stock', icon: '🏚', label: 'Lager und Reichweite' }] },
-  { title: 'Stall', items: [{ key: 'feed', icon: '🐄', label: 'Füttern' }, { key: 'list', icon: '📋', label: 'Fütterungen' }, { key: 'journal', icon: '🗒', label: 'Protokoll' }] },
-  { title: 'Betrieb', items: [{ key: 'master', icon: '🗂', label: 'Stammdaten' }] },
+  { get title() { return tr('Auswerten'); }, items: [{ key: 'report', icon: '📊', get label() { return tr('Auswertung'); } }, { key: 'analysis', icon: '📈', get label() { return tr('Diagramme'); } }] },
+  { get title() { return tr('Planen'); }, items: [{ key: 'rations', icon: '📝', get label() { return tr('Rationen'); } }, { key: 'stock', icon: '🏚', get label() { return tr('Lager und Reichweite'); } }] },
+  { get title() { return tr('Stall'); }, items: [{ key: 'feed', icon: '🐄', get label() { return tr('Füttern'); } }, { key: 'list', icon: '📋', get label() { return tr('Fütterungen'); } }, { key: 'journal', icon: '🗒', get label() { return tr('Protokoll'); } }] },
+  { get title() { return tr('Betrieb'); }, items: [{ key: 'master', icon: '🗂', get label() { return tr('Stammdaten'); } }] },
 ]);
 
 /** Bezeichnung eines Bereichs @param {WideKey|''} key */
@@ -32,6 +32,7 @@ export function wideKey(s) {
 
 /** @param {WideKey|''} active @param {{hints?: boolean}} [o] hints: bei „Füttern“ steht ein Hinweis, der auf der Startseite auffällt */
 export function renderWideNav(active, o = {}) {
-  return `<p class="nav-brand">OpenMixedRation</p>${GROUPS.map((g) => `<div class="nav-group"><span class="nav-title">${g.title}</span>${g.items.map((x) => `<button data-action="wide-nav" data-value="${x.key}" class="${x.key === active ? 'active' : ''}" ${x.key === active ? 'aria-current="page"' : ''}>
-      <span class="ni" aria-hidden="true">${x.icon}</span><span>${x.label}</span>${x.key === 'feed' && o.hints ? '<span class="nav-dot" title="Hinweise auf der Seite Füttern"><span class="sr-only">Hinweise vorhanden</span></span>' : ''}</button>`).join('')}</div>`).join('')}`;
-}
+  return `<p class="nav-brand">${tr('OpenMixedRation')}</p>${GROUPS.map((g) => `<div class="nav-group"><span class="nav-title">${g.title}</span>${g.items.map((x) => `<button data-action="wide-nav" data-value="${x.key}" class="${x.key === active ? 'active' : ''}" ${x.key === active ? 'aria-current="page"' : ''}>
+      <span class="ni" aria-hidden="true">${x.icon}</span><span>${x.label}</span>${x.key === 'feed' && o.hints ? `<span class="nav-dot" title="${tr('Hinweise auf der Seite Füttern')}"><span class="sr-only">${tr('Hinweise vorhanden')}</span></span>` : ''}</button>`).join('')}</div>`).join('')}`;
+}import { tr } from './i18n.js';
+

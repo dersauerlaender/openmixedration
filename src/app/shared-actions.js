@@ -1,6 +1,7 @@
 // Geteilte Dateien (Teilen-Menü am Handy) und PDF-Berichte: Art am Inhalt erkennen, passende Aktion vorschlagen, Berichte einem Futtermittel zuordnen.
 // Alles bleibt auf diesem Gerät; gespeichert wird erst, was der Nutzer danach bestätigt.
 
+import { tr } from './i18n.js';
 import { activeEntities, backupSummary, feedsForSample, matchComponent, PASTURE_FEED, pdfKind, textKind } from '../core/index.js';
 import { openRobotText } from './milk-actions.js';
 import { feedOf, feedTableReady, loadFeedTable } from './nutrient-actions.js';
@@ -20,9 +21,9 @@ const decode = (bytes) => { try { return new TextDecoder('utf-8', { fatal: true 
 /** Laborbericht oder Lieferschein aus einem PDF; Fehler nennt den Grund @param {ArrayBuffer} buffer @returns {Promise<Report>} */
 async function readReport(buffer) {
   const items = await readPdfItems(buffer);
-  if (!items.length) throw new Error('In dem PDF steckt kein Text, vermutlich ist es gescannt oder ein Foto. Die Werte bitte abtippen oder den Text mit Google Lens kopieren.');
+  if (!items.length) throw new Error(tr('In dem PDF steckt kein Text, vermutlich ist es gescannt oder ein Foto. Die Werte bitte abtippen oder den Text mit Google Lens kopieren.'));
   const report = pdfKind(pdfRows(items), pdfText(items));
-  if (!report) throw new Error('Im PDF wurden weder Laborwerte (Spalte „pro kg TS“) noch Angaben eines Lieferscheins gefunden.');
+  if (!report) throw new Error(tr('Im PDF wurden weder Laborwerte (Spalte „pro kg TS“) noch Angaben eines Lieferscheins gefunden.'));
   return report;
 }
 
@@ -42,9 +43,9 @@ async function inspect(file) {
       if (item.kind === 'backup') {
         const b = backupSummary(item.text);
         const from = b.deviceId ? state.master.device[b.deviceId]?.name : undefined;
-        item.detail = [from ? `von ${from}` : '', b.createdAt ? `vom ${new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' })}` : '', `${b.events} Einträge`].filter(Boolean).join(', ');
+        item.detail = [from ? tr('von {value}', { value: from }) : '', b.createdAt ? tr('vom {date}', { date: new Date(b.createdAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' }) }) : '', tr('{value} Einträge', { value: b.events })].filter(Boolean).join(', ');
       }
-      if (!item.kind) item.problem = 'Der Inhalt wurde nicht erkannt.';
+      if (!item.kind) item.problem = tr('Der Inhalt wurde nicht erkannt.');
     }
   } catch (err) { item.problem = err instanceof Error ? err.message : String(err); }
   return item;
@@ -59,11 +60,11 @@ export async function processShareInbox() {
   const inbox = await caches.open(INBOX);
   const keys = await inbox.keys();
   if (!keys.length) return;
-  if (state.active) return update(() => { state.message = 'Geteilte Datei liegt bereit. Sie wird nach der Fütterung beim nächsten Öffnen der App angezeigt.'; });
+  if (state.active) return update(() => { state.message = tr('Geteilte Datei liegt bereit. Sie wird nach der Fütterung beim nächsten Öffnen der App angezeigt.'); });
   const files = [];
   for (const req of keys) {
     const res = await inbox.match(req);
-    if (res) files.push(new File([await res.blob()], decodeURIComponent(res.headers.get('X-Filename') ?? 'Geteilte Datei')));
+    if (res) files.push(new File([await res.blob()], decodeURIComponent(res.headers.get('X-Filename') ?? tr('Geteilte Datei'))));
     await inbox.delete(req);
   }
   const items = [];
@@ -88,7 +89,7 @@ export async function useShared(index, kind) {
     if (kind === 'robot') return openRobotText(item.name, item.text ?? decode(await item.file.arrayBuffer()), single);
     if (!item.report) {
       const report = item.text === undefined ? undefined : pdfKind([], item.text);
-      if (!report) { item.done = false; return update(() => { state.message = item.problem ?? 'In der Datei wurden keine Nährstoffe gefunden.'; window.scrollTo(0, 0); }); }
+      if (!report) { item.done = false; return update(() => { state.message = item.problem ?? tr('In der Datei wurden keine Nährstoffe gefunden.'); window.scrollTo(0, 0); }); }
       item.report = report;
     }
     openReport(item.report, item.name, single);
@@ -102,7 +103,7 @@ export async function loadReportFile(file) {
     if (state.view?.kind === 'nutrient-own') return fillDraft(report);
     openReport(report, file.name, false);
   } catch (err) {
-    update(() => { state.message = `PDF nicht eingelesen: ${err instanceof Error ? err.message : err}`; window.scrollTo(0, 0); });
+    update(() => { state.message = tr('PDF nicht eingelesen: {value}', { value: err instanceof Error ? err.message : err }); window.scrollTo(0, 0); });
   }
 }
 
@@ -123,7 +124,7 @@ async function draftOf(report, feed) {
   const base = { date: date && date <= todayLocal() ? date : todayLocal(), text: '', note: '' };
   if (report.kind === 'lab') {
     const { values, dmPercent, sample, number } = report.lab;
-    return { ...base, source: 'lab', dmPercent, values: { ...values }, components: [], note: [sample, number && `Bericht ${number}`].filter(Boolean).join(', ') };
+    return { ...base, source: 'lab', dmPercent, values: { ...values }, components: [], note: [sample, number && tr('Bericht {value}', { value: number })].filter(Boolean).join(', ') };
   }
   const entries = (await feedTableReady())?.entries ?? [];
   return { ...base, source: 'label', dmPercent: Math.round(feed.dmFraction * 1000) / 10, values: { ...report.label.values }, additives: { ...report.label.additives }, maxPercent: report.label.maxPercent, maxFmKg: report.label.maxFmKg, components: report.label.components.map((c) => ({ ...c, entry: matchComponent(c.name, entries) })) };
@@ -132,7 +133,7 @@ async function draftOf(report, feed) {
 /** @param {Report} report */
 function readMessage(report) {
   const n = Object.keys(report.kind === 'lab' ? report.lab.values : { ...report.label.values, ...report.label.additives }).length;
-  return `Ausgelesen: ${n} Werte${report.kind === 'label' && report.label.components.length ? ` und ${report.label.components.length} Bestandteile` : ''}. Bitte prüfen und speichern.${report.kind === 'lab' && report.lab.oldMe ? ' Die Energie (ME) steht dort nur nach dem alten System und wurde nicht übernommen.' : ''}`;
+  return `${tr('Ausgelesen: {count} Werte', { count: n })}${report.kind === 'label' && report.label.components.length ? ` ${tr('und {count} Bestandteile', { count: report.label.components.length })}` : ''}. ${tr('Bitte prüfen und speichern.')}${report.kind === 'lab' && report.lab.oldMe ? ` ${tr('Die Energie (ME) steht dort nur nach dem alten System und wurde nicht übernommen.')}` : ''}`;
 }
 
 /** @param {Report} report */

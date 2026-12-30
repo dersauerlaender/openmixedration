@@ -3,14 +3,14 @@
 
 import { esc } from './home.js';
 import { APP_VERSION } from './version.js';
-import { tr } from './i18n.js';
+import { tr, trMessage } from './i18n.js';
 
 /** Bereiche der Navigationsleiste */
 export const TABS = /** @type {const} */ ([
-  { key: 'feed', icon: '🐄', label: 'Füttern', title: 'OpenMixedRation' },
-  { key: 'stock', icon: '🏚', label: 'Lager', title: 'Lager' },
-  { key: 'history', icon: '📋', label: 'Verlauf', title: 'Verlauf' },
-  { key: 'master', icon: '🗂', label: 'Stammdaten', title: 'Stammdaten' },
+  { key: 'feed', icon: '🐄', get label() { return tr('Füttern'); }, get title() { return tr('OpenMixedRation'); } },
+  { key: 'stock', icon: '🏚', get label() { return tr('Lager'); }, get title() { return tr('Lager'); } },
+  { key: 'history', icon: '📋', get label() { return tr('Verlauf'); }, get title() { return tr('Verlauf'); } },
+  { key: 'master', icon: '🗂', get label() { return tr('Stammdaten'); }, get title() { return tr('Stammdaten'); } },
 ]);
 
 /** @typedef {typeof TABS[number]['key']} TabKey */
@@ -64,11 +64,11 @@ export function initInstall(onChange) {
 
 /** @returns {{state:'standalone'|'elsewhere'|'prompt'|'ios'|'manual', text:string}} */
 export function installState() {
-  if (isStandalone()) return { state: 'standalone', text: 'Du nutzt die installierte App.' };
-  if (installedElsewhere) return { state: 'elsewhere', text: 'Die App ist auf diesem Gerät installiert. Öffne sie über das Symbol, hier im Browser sind die Daten getrennt.' };
-  if (installPrompt) return { state: 'prompt', text: 'Läuft gerade im Browser.' };
-  if (isIOS) return { state: 'ios', text: 'Auf dem iPhone: unten in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.' };
-  return { state: 'manual', text: 'Läuft gerade im Browser. Falls der Knopf nichts tut: in Chrome über ⋮ → „App installieren“.' };
+  if (isStandalone()) return { state: 'standalone', text: tr('Du nutzt die installierte App.') };
+  if (installedElsewhere) return { state: 'elsewhere', text: tr('Die App ist auf diesem Gerät installiert. Öffne sie über das Symbol, hier im Browser sind die Daten getrennt.') };
+  if (installPrompt) return { state: 'prompt', text: tr('Läuft gerade im Browser.') };
+  if (isIOS) return { state: 'ios', text: tr('Auf dem iPhone: unten in Safari auf Teilen tippen, dann „Zum Home-Bildschirm“.') };
+  return { state: 'manual', text: tr('Läuft gerade im Browser. Falls der Knopf nichts tut: in Chrome über ⋮ → „App installieren“.') };
 }
 
 /** Installationsdialog des Browsers öffnen. Gibt eine Meldung zurück. */
@@ -78,7 +78,7 @@ export async function promptInstall() {
   installPrompt = null;
   p.prompt();
   const { outcome } = await p.userChoice;
-  return outcome === 'accepted' ? 'Installiert. Öffne OpenMixedRation ab jetzt über das neue Symbol.' : 'Installation abgebrochen.';
+  return outcome === 'accepted' ? tr('Installiert. Öffne OpenMixedRation ab jetzt über das neue Symbol.') : tr('Installation abgebrochen.');
 }
 
 // ---------- Updates ----------
@@ -93,9 +93,9 @@ export function compareVersions(a, b) {
 
 /** Fragt version.json beim Server ab. @returns {Promise<{version:string, assets:string[], newer:boolean}>} */
 export async function checkForUpdate() {
-  if (!navigator.onLine) throw new Error('Kein Internet, Updatesuche nicht möglich.');
+  if (!navigator.onLine) throw new Error(tr('Kein Internet, Updatesuche nicht möglich.'));
   const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Server antwortet ${res.status}`);
+  if (!res.ok) throw new Error(tr('Server antwortet {value}', { value: res.status }));
   const info = await res.json();
   return { ...info, newer: compareVersions(info.version, APP_VERSION) > 0 };
 }
@@ -111,11 +111,11 @@ export async function applyUpdate(assets) {
   const overlay = updateOverlay();
   const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('./') : undefined;
   if (!reg || new URL(reg.scope).pathname !== new URL('./', location.href).pathname) return fullUpdate(assets, overlay);
-  overlay.progress(0, 0, 'Suche geänderte Dateien …');
+  overlay.progress(0, 0, tr('Suche geänderte Dateien …'));
   const onMessage = (/** @type {MessageEvent} */ ev) => {
     const d = ev.data;
     if (d?.type !== 'omr-update-progress' || d.error || !d.total) return;
-    overlay.progress(d.done, d.total, `${d.done} von ${d.total} Dateien · ${d.fetched} neu geladen`);
+    overlay.progress(d.done, d.total, `${tr('{value} von {value2} Dateien', { value: d.done, value2: d.total })} · ${tr('{value} neu geladen', { value: d.fetched })}`);
   };
   navigator.serviceWorker.addEventListener('message', onMessage);
   try {
@@ -140,13 +140,13 @@ export async function applyUpdate(assets) {
 async function installNewWorker(reg) {
   await reg.update();
   const worker = reg.installing ?? reg.waiting;
-  if (!worker) throw new Error('Die neue Version ist noch nicht verfügbar. Bitte in ein paar Minuten noch einmal versuchen.');
+  if (!worker) throw new Error(tr('Die neue Version ist noch nicht verfügbar. Bitte in ein paar Minuten noch einmal versuchen.'));
   if (worker.state === 'installed') return worker;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Das Update dauert zu lange. Bitte später noch einmal versuchen.')), 180000);
+    const timer = setTimeout(() => reject(new Error(tr('Das Update dauert zu lange. Bitte später noch einmal versuchen.'))), 180000);
     worker.addEventListener('statechange', () => {
       if (worker.state === 'installed') { clearTimeout(timer); resolve(worker); }
-      if (worker.state === 'redundant') { clearTimeout(timer); reject(new Error('Der Server liefert noch nicht alle neuen Dateien. Bitte in ein paar Minuten noch einmal versuchen.')); }
+      if (worker.state === 'redundant') { clearTimeout(timer); reject(new Error(tr('Der Server liefert noch nicht alle neuen Dateien. Bitte in ein paar Minuten noch einmal versuchen.'))); }
     });
   });
 }
@@ -180,8 +180,8 @@ function updateOverlay() {
   box.id = 'update-overlay';
   box.setAttribute('role', 'status');
   box.setAttribute('aria-live', 'polite');
-  box.innerHTML = `<div class="update-box"><strong>Update wird geladen …</strong>${start.scene ?? ''}${jokes.length ? '<p class="start-line" aria-hidden="true"></p>' : ''}
-    <span class="update-count muted small"></span><p class="muted small">Bitte die App nicht schließen. Deine Daten bleiben erhalten.</p></div>`;
+  box.innerHTML = `<div class="update-box"><strong>${tr('Update wird geladen …')}</strong>${start.scene ?? ''}${jokes.length ? '<p class="start-line" aria-hidden="true"></p>' : ''}
+    <span class="update-count muted small"></span><p class="muted small">${tr('Bitte die App nicht schließen. Deine Daten bleiben erhalten.')}</p></div>`;
   document.body.append(box);
   const shownAt = performance.now();
   const count = /** @type {HTMLElement} */ (box.querySelector('.update-count'));
@@ -200,22 +200,22 @@ function updateOverlay() {
   return {
     progress(/** @type {number} */ done, /** @type {number} */ total, /** @type {string|undefined} */ text = undefined) {
       go(total ? (done / total) * 0.8 : 0, 1500);
-      count.textContent = text ?? `${done} von ${total} Dateien`;
+      count.textContent = text ?? tr('{value} von {value2} Dateien', { value: done, value2: total });
     },
     async finish() {
       const left = Math.max(400, UPDATE_SHOWN_MS - (performance.now() - shownAt));
-      count.textContent = 'Neue Version ist geladen, gleich startet die App neu';
+      count.textContent = tr('Neue Version ist geladen, gleich startet die App neu');
       go(1, left);
       await new Promise((resolve) => setTimeout(resolve, left));
-      count.textContent = 'Wird neu gestartet …';
+      count.textContent = tr('Wird neu gestartet …');
     },
   };
 }
 
 /** Hinweisleiste für eine neue Version @param {{version:string}} update @param {boolean} blocked */
 export function renderUpdateBar(update, blocked) {
-  return `<div class="update-bar"><span>Neue Version ${esc(update.version)} verfügbar (du hast ${APP_VERSION})</span>
-    ${blocked ? '<span class="muted small">nach der Fütterung</span>' : '<button data-action="apply-update">Aktualisieren</button>'}</div>`;
+  return `<div class="update-bar"><span>${tr('Neue Version {date} verfügbar (du hast {value})', { date: esc(update.version), value: APP_VERSION })}</span>
+    ${blocked ? `<span class="muted small">${tr('nach der Fütterung')}</span>` : `<button data-action="apply-update">${tr('Aktualisieren')}</button>`}</div>`;
 }
 
 /**
@@ -223,18 +223,18 @@ export function renderUpdateBar(update, blocked) {
  * @param {{confirm:string}} draft @param {{eventCount:number, backup:{days:number|null}, problems:string[], folder:boolean}} info
  */
 export function renderWipe(draft, info) {
-  const age = info.backup.days === null ? 'Es gibt noch keine Sicherung.' : info.backup.days === 0 ? 'Die letzte Sicherung ist von heute.' : `Die letzte Sicherung ist ${info.backup.days} ${info.backup.days === 1 ? 'Tag' : 'Tage'} alt.`;
+  const age = info.backup.days === null ? tr('Es gibt noch keine Sicherung.') : info.backup.days === 0 ? tr('Die letzte Sicherung ist von heute.') : info.backup.days === 1 ? tr('Die letzte Sicherung ist 1 Tag alt.') : tr('Die letzte Sicherung ist {days} Tage alt.', { days: info.backup.days });
   return `<section class="card">
-    <h2>Alle Daten löschen</h2>
-    <p>Löscht auf diesem Gerät alle ${info.eventCount} Einträge: Fütterungen, Lager, Stammdaten, Einstellungen und eine laufende Beladung. Das lässt sich nicht rückgängig machen.</p>
-    <p class="warn-text">${esc(age)} Daten auf anderen Geräten und Sicherungsdateien bleiben erhalten.${info.folder ? ' Der Ordnerabgleich wird getrennt; die Dateien im Ordner bleiben liegen.' : ''}</p>
-    <button class="secondary big" data-action="backup-save">Vorher Sicherung speichern</button>
-    ${info.problems.length ? `<div class="message">${info.problems.map(esc).join('<br>')}</div>` : ''}
+    <h2>${tr('Alle Daten löschen')}</h2>
+    <p>${tr('Löscht auf diesem Gerät alle {count} Einträge: Fütterungen, Lager, Stammdaten, Einstellungen und eine laufende Beladung. Das lässt sich nicht rückgängig machen.', { count: info.eventCount })}</p>
+    <p class="warn-text">${esc(age)} ${tr('Daten auf anderen Geräten und Sicherungsdateien bleiben erhalten.')}${info.folder ? ` ${tr('Der Ordnerabgleich wird getrennt; die Dateien im Ordner bleiben liegen.')}` : ''}</p>
+    <button class="secondary big" data-action="backup-save">${tr('Vorher Sicherung speichern')}</button>
+    ${info.problems.length ? `<div class="message">${info.problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
     <div class="form">
-      <label class="input"><span class="label">Zur Bestätigung LÖSCHEN eintippen</span>
+      <label class="input"><span class="label">${tr('Zur Bestätigung {word} eintippen', { word: tr('LÖSCHEN') })}</span>
         <input data-bind="confirm" type="text" autocomplete="off" autocapitalize="characters" value="${esc(draft.confirm ?? '')}"></label>
-      <button class="primary big danger" data-action="wipe-confirm">Endgültig löschen</button>
+      <button class="primary big danger" data-action="wipe-confirm">${tr('Endgültig löschen')}</button>
     </div>
-    <p class="muted small">Demo-Daten sind getrennt und bleiben, ebenso die Darstellung (hell/dunkel).</p>
+    <p class="muted small">${tr('Demo-Daten sind getrennt und bleiben, ebenso die Darstellung (hell/dunkel).')}</p>
   </section>`;
 }

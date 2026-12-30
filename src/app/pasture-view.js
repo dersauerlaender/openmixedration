@@ -4,7 +4,7 @@ import { MAIN_CATEGORIES, pastureFactorSum, itemFeedType } from '../core/index.j
 import { actionBar, pageActions } from './form.js';
 import { formatPercent } from './format.js';
 import { esc } from './home.js';
-import { tr } from './i18n.js';
+import { tr, trMessage } from './i18n.js';
 
 export const QUALITY_LABELS = { low: 'wenig', medium: 'mittel', high: 'viel' };
 const FEED_TYPE_LABELS = /** @type {Record<string, string>} */ (Object.fromEntries(MAIN_CATEGORIES.map((m) => [m.feedType, m.name])));
@@ -84,7 +84,7 @@ export function renderPastureForm(draft, info) {
   return `<section class="card">
       <h2>Weide</h2>
       <p class="muted">Ration: ${esc(info.rationName)}</p>
-      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map(esc).join('<br>')}</div>` : ''}
+      ${info.problems.length ? `<div class="message"><strong>Bitte prüfen:</strong><br>${info.problems.map((x) => esc(trMessage(x))).join('<br>')}</div>` : ''}
       <div class="form">${pastureRows(draft.pasture, info.master)}</div>
       <div id="pasture-result">${renderPastureNote(info.applied)}</div>
       ${actionBar({ ok: 'Speichern', okAction: 'pasture-save', cancel: 'Abbrechen' })}
