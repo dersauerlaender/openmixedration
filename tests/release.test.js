@@ -2,8 +2,11 @@
 // Sonst lädt die Updatesuche eine falsche Version oder der Offline-Cache ist unvollständig.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { packServer } from '../tools/pack-server.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const info = JSON.parse(read('version.json'));
@@ -60,20 +63,35 @@ test('Versionshinweise: Eintrag für die aktuelle Version, neueste zuerst', asyn
 test('Server zum Herunterladen: wird bei der Auslieferung gepackt, in der App verlinkt und nicht zwischengespeichert', async () => {
   const zip = 'server/openmixedration-server.zip';
   assert.ok(read('.github/workflows/pages.yml').includes(`../_site/${zip}`));
-  assert.ok(read('src/app/relay-view.js').includes(`href="${zip}"`));
+  assert.ok(read('src/app/relay-view.js').includes(`SERVER_ZIP = '${zip}'`));
   assert.ok(!shell.includes(zip));
   assert.match(sw, /startsWith\(`\$\{scope\}server\/`\)\) return;/);
-  for (const f of ['relay.php', 'setup-local.php', 'start-windows.bat', 'tray.ps1', 'README.md']) assert.ok(existsSync(new URL(`../server/${f}`, import.meta.url)), f);
-  for (const f of ['start-windows.bat', 'tray.ps1']) assert.ok(!/[^\r]\n/.test(read(`server/${f}`)), `${f} braucht Windows-Zeilenenden`);
-  assert.deepEqual([...readFileSync(new URL('../server/tray.ps1', import.meta.url)).subarray(0, 3)], [0xef, 0xbb, 0xbf], 'tray.ps1 braucht UTF-8 mit BOM');
-  // PowerShell beendet Texte auch an typografischen Anführungszeichen
-  assert.ok(!read('server/tray.ps1').split('\n').some((l) => !l.trim().startsWith('#') && /[„“”]/.test(l)), 'tray.ps1: nur gerade Anführungszeichen');
+  for (const f of ['relay.php', 'setup-local.php', 'start-windows.bat', 'tray.ps1', 'setup.ps1', 'README.md']) assert.ok(existsSync(new URL(`../server/${f}`, import.meta.url)), f);
+  for (const f of ['start-windows.bat', 'tray.ps1', 'setup.ps1']) assert.ok(!/[^\r]\n/.test(read(`server/${f}`)), `${f} braucht Windows-Zeilenenden`);
+  for (const f of ['tray.ps1', 'setup.ps1']) {
+    assert.deepEqual([...readFileSync(new URL(`../server/${f}`, import.meta.url)).subarray(0, 3)], [0xef, 0xbb, 0xbf], `${f} braucht UTF-8 mit BOM`);
+    // PowerShell beendet Texte auch an typografischen Anführungszeichen
+    assert.ok(!read(`server/${f}`).split('\n').some((l) => !l.trim().startsWith('#') && /[„“”]/.test(l)), `${f}: nur gerade Anführungszeichen`);
+  }
+});
+
+test('Server-Paket: vollständig, ohne Zugangsdaten, Kennung hängt nur vom Inhalt ab', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omr-pack-'));
+  try {
+    const a = packServer(join(dir, 'a'), { build: 1 });
+    const b = packServer(join(dir, 'b'), { build: 2 });
+    assert.equal(a.id, b.id);
+    assert.equal(a.version, info.version);
+    for (const f of ['relay.php', 'setup.ps1', 'tray.ps1', 'start-windows.bat', 'qr.js', 'LICENSE']) assert.ok(a.files.includes(f), f);
+    assert.ok(!a.files.some((f) => f === 'config.php' || f === 'version.json'));
+    assert.deepEqual(readdirSync(join(dir, 'a/openmixedration-server')).sort(), [...a.files, 'version.json'].sort());
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('Lizenz: Text liegt der Seite und dem Server bei, fremder Code behält seinen Hinweis', () => {
   const pages = read('.github/workflows/pages.yml');
   assert.match(pages, /cp LICENSE _site\/LICENSE\.txt/);
-  assert.match(pages, /cp src\/core\/qr\.js LICENSE pack\/openmixedration-server\//);
+  assert.match(pages, /node tools\/pack-server\.js pack pack/);
   assert.match(read('src/core/qr.js'), /Copyright \(c\) Project Nayuki\. \(MIT License\)[\s\S]*Permission is hereby granted/);
   assert.match(read('src/app/fonts/OFL.txt'), /SIL OPEN FONT LICENSE Version 1\.1/);
 });

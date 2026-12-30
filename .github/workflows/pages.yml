@@ -45,10 +45,10 @@ jobs:
           cp LICENSE _site/LICENSE.txt
           touch _site/.nojekyll
           # Vermittlungsserver zum Herunterladen in der App
-          mkdir -p _site/server pack
-          cp -r server pack/openmixedration-server
-          cp src/core/qr.js LICENSE pack/openmixedration-server/
+          mkdir -p _site/server
+          node tools/pack-server.js pack pack
           (cd pack && zip -qr ../_site/server/openmixedration-server.zip openmixedration-server)
+          node tools/pack-server.js info pack _site/server/openmixedration-server.zip _site/server/version.json
       # Schnellerer Start: alle Skripte in einer Datei. Danach der Klicktest mit genau dem, was ausgeliefert wird
       - name: Skripte bündeln
         run: node tools/build.js _site

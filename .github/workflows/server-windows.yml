@@ -1,10 +1,10 @@
 name: Server unter Windows
 
-# Startet server/start-windows.bat wie auf einem PC ohne PHP: installieren, einrichten, antworten
+# Wie auf einem PC ohne PHP: Download öffnen, installieren, antworten. Danach Umzug vom alten Server, Update und Rücknahme eines kaputten Updates
 on:
   push:
     branches: [main]
-    paths: ['server/**', 'src/core/qr.js', '.github/workflows/server-windows.yml']
+    paths: ['server/**', 'src/core/qr.js', 'tools/pack-server.js', '.github/workflows/server-windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -13,34 +13,58 @@ permissions:
 jobs:
   start:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
       - shell: pwsh
         env:
           OMR_WINGET_ARGS: --disable-interactivity
+          OMR_UPDATE_URL: http://127.0.0.1:8899/
         run: |
           # vorinstalliertes PHP des Testrechners ausblenden
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'php.exe')) }) -join ';'
-          Copy-Item server "$env:RUNNER_TEMP/Mein Server" -Recurse
-          Copy-Item src/core/qr.js "$env:RUNNER_TEMP/Mein Server"
-          Set-Location "$env:RUNNER_TEMP/Mein Server"
+          $repo = (Get-Location).Path
+          $work = "$env:RUNNER_TEMP/Test Server"
+          $home2 = "$env:LOCALAPPDATA/OpenMixedRation Server"
+          $startup = "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Startup/OpenMixedRation Server.lnk"
+          New-Item -ItemType Directory $work, "$work/web" | Out-Null
+
           $wait = { param($n) for ($i = 0; $i -lt $n; $i++) { try { return Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 3 } catch { Start-Sleep 2 } } }
-          $down = { for ($i = 0; $i -lt 20; $i++) { try { Invoke-RestMethod http://127.0.0.1:8787/ -TimeoutSec 2 | Out-Null; Start-Sleep 1 } catch { return } }; throw 'Server läuft noch' }
+          $alive = { param($n, $text) if ((& $wait $n).service -ne 'openmixedration-relay') { Get-ChildItem $home2 -Recurse -Name; Get-CimInstance Win32_Process | Where-Object Name -in 'php.exe', 'powershell.exe', 'cmd.exe' | ForEach-Object CommandLine; throw $text } }
+          $until = { param($seconds, $test, $text) for ($i = 0; $i -lt $seconds; $i++) { if (& $test) { return }; Start-Sleep 1 }; throw $text }
           $tray = { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*tray.ps1*' }) }
-          $relay = { @(Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like '*relay.php*' }) }
-          cmd /c start-windows.bat
-          $answer = & $wait 200
-          if ($answer.service -ne 'openmixedration-relay') { throw 'Server antwortet nicht' }
+          $setup = { @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*setup.ps1*' }) }
+          $relay = { @(Get-CimInstance Win32_Process -Filter "Name='php.exe'" | Where-Object { $_.CommandLine -like '*8787*' }) }
+          $build = { (Get-Content "$home2/version.json" -Raw | ConvertFrom-Json).build }
+          $stop = { & $tray | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; & $relay | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; Start-Sleep 1 }
+          # Fassung packen und auf der Test-Webseite veröffentlichen
+          $publish = { param($n)
+            $env:OMR_BUILD = $n
+            node "$repo/tools/pack-server.js" pack "$work/v$n" | Out-Host
+            Remove-Item "$work/web/*"
+            Compress-Archive "$work/v$n/openmixedration-server" "$work/web/openmixedration-server.zip"
+            node "$repo/tools/pack-server.js" info "$work/v$n" "$work/web/openmixedration-server.zip" "$work/web/version.json"
+            if ($LASTEXITCODE) { throw 'Packen fehlgeschlagen' }
+          }
+
+          Write-Host '== Installieren ohne PHP'
+          & $publish 1000
+          cmd /c "`"$work/v1000/openmixedration-server/start-windows.bat`""
+          & $alive 200 'Server antwortet nicht'
           if ((& $tray).Count -ne 1) { throw 'Symbol läuft nicht' }
+          if ((& $relay)[0].CommandLine -notlike '*Local\OpenMixedRation Server*') { throw 'Server läuft nicht aus dem Installationsordner' }
           $php = (& $relay)[0].ExecutablePath
-          $invite = & $php -r 'echo (require "config.php")["inviteCode"];'
+          $invite = & $php -r 'echo (require $argv[1])["inviteCode"];' "$home2/config.php"
           $access = @{ farmId = 'a' * 32; deviceId = 'x'; deviceKey = 'c' * 64 }
           $call = { param($b) Invoke-RestMethod http://127.0.0.1:8787/ -Method Post -Body (($access + $b) | ConvertTo-Json -Depth 4) }
+          $data = { param($text) $got = & $call @{ action = 'fetch'; after = 0 }; if ($got.packets[0].data -ne 'QUJD') { throw $text } }
           & $call @{ action = 'create'; invite = $invite; joinKey = 'b' * 64 } | Out-Host
           $sent = & $call @{ action = 'send'; packet = @{ id = 'p1'; v = 1; data = 'QUJD' } }
-          $got = & $call @{ action = 'fetch'; after = 0 }
-          if ($sent.seq -ne 1 -or $got.packets[0].data -ne 'QUJD') { throw 'Pakete kommen nicht an' }
+          if ($sent.seq -ne 1) { throw 'Paket nicht angenommen' }
+          & $data 'Pakete kommen nicht an'
           $page = (Invoke-WebRequest http://localhost:8787/start).Content
           $ip = [regex]::Match($page, 'http://(\d+\.\d+\.\d+\.\d+):8787').Groups[1].Value
           if (-not $ip) { throw 'Adresse fehlt' }
@@ -48,32 +72,70 @@ jobs:
           $lan = Invoke-WebRequest "http://${ip}:8787/start" -SkipHttpErrorCheck
           if ($lan.StatusCode -ne 404 -or $lan.Content.Contains($invite)) { throw 'Startseite im Netz sichtbar' }
 
-          # Noch einmal öffnen startet keinen zweiten Server
-          cmd /c start-windows.bat auto; Start-Sleep 8
+          Write-Host '== Noch einmal öffnen startet keinen zweiten Server, Abstürze'
+          cmd /c "`"$work/v1000/openmixedration-server/start-windows.bat`" auto"; Start-Sleep 8
           if ((& $tray).Count -ne 1 -or (& $relay).Count -ne 1) { throw 'Doppelt gestartet' }
-          # Server abgestürzt: das Symbol startet ihn neu
           $old = (& $relay)[0].ProcessId
           Stop-Process -Id $old -Force; Start-Sleep 6
-          if (-not (& $wait 15) -or (& $relay)[0].ProcessId -eq $old) { throw 'Kein Neustart nach Absturz' }
-          # Symbol abgestürzt: Der übrige Server wird beim nächsten Start ersetzt
+          & $alive 15 'Kein Neustart nach Absturz'
+          if ((& $relay)[0].ProcessId -eq $old) { throw 'Kein Neustart nach Absturz' }
           $old = (& $relay)[0].ProcessId
           Stop-Process -Id (& $tray)[0].ProcessId -Force
-          cmd /c start-windows.bat auto; Start-Sleep 8
-          if (-not (& $wait 15) -or (& $relay).Count -ne 1 -or (& $relay)[0].ProcessId -eq $old) { throw 'Übriger Server nicht ersetzt' }
-          Stop-Process -Id (& $tray)[0].ProcessId -Force
-          Stop-Process -Id (& $relay)[0].ProcessId -Force
-          & $down
+          cmd /c "`"$home2/start-windows.bat`" auto"; Start-Sleep 8
+          & $alive 15 'Übriger Server nicht ersetzt'
+          if ((& $relay).Count -ne 1 -or (& $relay)[0].ProcessId -eq $old) { throw 'Übriger Server nicht ersetzt' }
 
-          # Automatischer Start: einschalten, wie nach der Anmeldung starten, wieder ausschalten
-          $link = "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/Startup/OpenMixedRation Server.lnk"
-          $auto = { param($on) powershell -NoProfile -ExecutionPolicy Bypass -Command ". .\tray.ps1 -Load; Set-Autostart `$$on; Test-Autostart" }
-          if ((& $auto $true) -ne 'True' -or -not (Test-Path $link)) { throw 'Autostart nicht eingerichtet' }
-          Start-Process $link
-          $answer = & $wait 60
-          if ($answer.service -ne 'openmixedration-relay') { throw 'Server startet nicht über den Autostart' }
-          $again = & $call @{ action = 'fetch'; after = 0 }
-          if ($again.packets[0].data -ne 'QUJD') { throw 'Daten nach dem Neustart weg' }
-          if ((& $auto $false) -ne 'False' -or (Test-Path $link)) { throw 'Autostart nicht ausgeschaltet' }
-          & $tray | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-          Get-Process php -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host '== Umzug vom alten Server im schwarzen Fenster, mit Autostart'
+          & $stop
+          $before = "$work/Alter Server"
+          New-Item -ItemType Directory $before | Out-Null
+          Copy-Item "$repo/server/relay.php", "$repo/server/start-page.php", "$repo/server/setup-local.php", "$repo/src/core/qr.js", "$home2/config.php" $before
+          Copy-Item "$home2/data" $before -Recurse
+          Set-Content "$before/autostart-windows.bat" 'rem alt'
+          Set-Content "$before/meine-notiz.txt" 'bleibt'
+          Set-Content "$before/start-windows.bat" "@echo off`r`ncd /d `"%~dp0`"`r`n`"$php`" -n -d extension_dir=`"$(Split-Path $php)\ext`" -d extension=pdo_sqlite -S 0.0.0.0:8787 relay.php`r`npause"
+          Remove-Item $home2 -Recurse -Force
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($startup); $s.TargetPath = "$before\start-windows.bat".Replace('/', '\'); $s.Arguments = 'auto'; $s.Save()
+          Start-Process $startup
+          & $alive 20 'Alter Server startet nicht'
+          & $data 'Alter Server hat keine Daten'
+          cmd /c "`"$work/v1000/openmixedration-server/start-windows.bat`" auto"
+          & $until 60 { -not (Test-Path "$before/config.php") } 'Alter Server nicht aufgeräumt'
+          & $until 60 { -not (& $setup).Count } 'Installation wird nicht fertig'
+          & $alive 20 'Server läuft nach dem Umzug nicht'
+          & $data 'Daten nach dem Umzug weg'
+          if ((& $relay).Count -ne 1 -or (& $tray).Count -ne 1) { throw 'Nach dem Umzug laufen mehrere' }
+          $rest = (Get-ChildItem $before -Recurse -Name) -join ','
+          if ($rest -ne 'meine-notiz.txt') { throw "Im alten Ordner bleibt: $rest" }
+          if ((New-Object -ComObject WScript.Shell).CreateShortcut($startup).TargetPath -notlike '*Local\OpenMixedRation Server\start-windows.bat') { throw 'Autostart zeigt auf den alten Ordner' }
+
+          Write-Host '== Update'
+          & $stop
+          $web = Start-Process $php -ArgumentList '-n', '-S', '127.0.0.1:8899', '-t', "`"$work/web`"" -PassThru -WindowStyle Hidden
+          Add-Content "$repo/server/README.md" 'neu'
+          & $publish 2000
+          Start-Process $startup
+          & $until 90 { (& $build) -eq 2000 } 'Update nicht installiert'
+          & $until 60 { -not (& $setup).Count } 'Update wird nicht fertig'
+          & $alive 20 'Server läuft nach dem Update nicht'
+          & $data 'Daten nach dem Update weg'
+          if (-not (Test-Path "$home2/previous/tray.ps1") -or (Test-Path "$home2/skip-update.txt")) { throw 'Vorige Fassung fehlt oder Update verworfen' }
+
+          Write-Host '== Kaputtes Update wird zurückgenommen'
+          & $stop
+          Set-Content "$repo/server/relay.php" '<?php http_response_code(500); echo "kaputt";'
+          & $publish 3000
+          Start-Process $startup
+          & $until 90 { (& $build) -eq 3000 } 'Kaputtes Update nicht erprobt'
+          & $until 150 { (& $build) -eq 2000 -and (Test-Path "$home2/skip-update.txt") } 'Nicht zurückgenommen'
+          & $alive 30 'Server läuft nach der Rücknahme nicht'
+          & $data 'Daten nach der Rücknahme weg'
+          Start-Sleep 20
+          if ((& $build) -ne 2000 -or (& $setup).Count) { throw 'Kaputtes Update wird erneut versucht' }
+
+          Write-Host '== Autostart ausschalten'
+          $auto = powershell -NoProfile -ExecutionPolicy Bypass -Command ". '$home2\tray.ps1' -Load; Set-Autostart `$false; Test-Autostart"
+          if ($auto -ne 'False' -or (Test-Path $startup)) { throw 'Autostart nicht ausgeschaltet' }
+          & $stop
+          Stop-Process -Id $web.Id -Force
           exit 0

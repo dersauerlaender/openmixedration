@@ -3,6 +3,10 @@
 
 /** @type {{version:string, date:string, items:string[]}[]} */
 export const CHANGELOG = [
+  { version: '0.203.0', date: '2026-12-30', items: [
+    'Der Server auf dem Windows-PC aktualisiert sich jetzt selbst, einmal am Tag oder über „Jetzt nach Updates suchen“ im Menü des Symbols. Startet eine neue Fassung nicht, kommt die vorige zurück. Abschalten geht im selben Menü.',
+    'Einmalig für bestehende Server: neu herunterladen (Einstellungen → Automatischer Abgleich → „Server auf dem Windows-PC aktualisieren“), entpacken und „start-windows.bat“ öffnen. Der neue Server beendet den alten, auch mit schwarzem Fenster, und übernimmt alles. Die Geräte bleiben verbunden, von Hand löschen oder kopieren musst du nichts.',
+  ] },
   { version: '0.202.1', date: '2026-12-30', items: [
     'Server auf dem Windows-PC: Fehlt PHP, genügt für die Installation jetzt ein Klick auf „Ja“. Vorher musste man in einem schwarzen Fenster noch eine Zustimmung eintippen.',
   ] },

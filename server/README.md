@@ -8,23 +8,25 @@ Betriebs- und Gerätekennungen, Zeitpunkte und Paketgrößen, für den Webhoster
 ## Testserver auf dem Windows-PC
 
 1. Am PC in der App unter Einstellungen → Automatischer Abgleich „Server herunterladen“ und die ZIP-Datei entpacken.
-2. `start-windows.bat` doppelklicken. Fehlt PHP, bietet der Server die Installation an. Danach läuft er als Symbol neben der Uhr, eventuell hinter dem
+2. `start-windows.bat` doppelklicken. Der Server installiert sich in `%LOCALAPPDATA%\OpenMixedRation Server`, der entpackte Ordner kann danach weg. Fehlt PHP, bietet der Server die Installation an. Danach läuft er als Symbol neben der Uhr, eventuell hinter dem
    Pfeil ^: grün = läuft, grau = startet, rot = läuft nicht.
 3. Im Browser öffnet sich `http://localhost:8787/start`: „Diesen PC einrichten“ oder den QR-Code mit dem ersten Handy scannen. Die Seite ist
    nur an diesem PC sichtbar. Im WLAN antwortet der Server mit `openmixedration-relay`.
 
-Ändert sich die IP-Adresse des PCs, sucht die App ihn im selben Adressbereich. Am zuverlässigsten bleibt eine feste IP-Adresse im Router. Für eine neuere Fassung die Dateien
-überschreiben; `config.php` und `data/` bleiben.
+Ändert sich die IP-Adresse des PCs, sucht die App ihn im selben Adressbereich. Am zuverlässigsten bleibt eine feste IP-Adresse im Router.
 
-Ein Klick auf das Symbol öffnet das Menü: Startseite, Adresse kopieren, neu starten, beenden. „Mit Windows starten“ legt eine Verknüpfung in den
-Autostart-Ordner dieses Benutzers, der Server startet nach dessen Anmeldung. Den Ordner danach nicht mehr verschieben. Fällt der Server aus, startet ihn
-das Symbol neu.
+Ein Klick auf das Symbol öffnet das Menü: Startseite, Adresse kopieren, neu starten, Updates, beenden. „Mit Windows starten“ legt eine Verknüpfung in den
+Autostart-Ordner dieses Benutzers, der Server startet nach dessen Anmeldung. Von Hand startet er über „OpenMixedRation Server“ im Startmenü. Fällt der
+Server aus, startet ihn das Symbol neu.
 
-Von einer Fassung mit schwarzem Fenster umsteigen: Fenster schließen, Dateien überschreiben, `start-windows.bat` öffnen. Ein eingerichteter Autostart gilt
-weiter, `autostart-windows.bat` kann weg.
+**Updates:** Der Server sucht täglich auf der Webseite der App nach einer neuen Fassung und installiert sie von selbst, im Menü abschaltbar. Startet sie nicht,
+kommt die vorige zurück (`setup.ps1`). Wer eine Fassung ohne Updates hat (vor 0.203.0, auch mit schwarzem Fenster), lädt einmal neu herunter, entpackt und öffnet
+`start-windows.bat`: Der alte Server wird beendet, Zugang, Daten und Autostart ziehen um.
+
+**Entfernen:** Server beenden, den Ordner `%LOCALAPPDATA%\OpenMixedRation Server` und die Verknüpfungen in Startmenü und Autostart löschen.
 
 Läuft nur, solange der PC wach ist, und nur im eigenen WLAN. Keine Portfreigabe im Router einrichten: Die Verbindung
-ist hier nicht per https gesichert. Daten liegen in `data/`.
+ist hier nicht per https gesichert. Zugang (`config.php`) und Daten (`data/`) liegen im Installationsordner.
 
 Linux oder Raspberry Pi: `php setup-local.php`, dann `php -S 0.0.0.0:8787 relay.php`. Für den QR-Code gehört `src/core/qr.js` neben `relay.php`
 (im Download schon dabei).

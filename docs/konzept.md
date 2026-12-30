@@ -1343,7 +1343,12 @@ Automatischer Abgleich; `src/core/relay.js`, `src/core/relaycode.js`, `src/app/r
 - **Daten auf dem Server löschen:** eigener Knopf mit Rückfrage, beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.
 - Den Server für einen Windows-PC lädt man in der App herunter (ZIP, bei jeder Veröffentlichung aus `server/` gepackt).
   Er läuft dort als Symbol neben der Uhr ohne offenes Fenster (`tray.ps1`, Windows-Bordmittel, Stand 30.12.2026): grün = läuft, grau = startet, rot = läuft nicht.
-  Menü: Startseite, Adresse kopieren, neu starten, mit Windows starten, beenden. Fällt der Server aus, startet ihn das Symbol neu.
+  Menü: Startseite, Adresse kopieren, neu starten, mit Windows starten, Updates, beenden. Fällt der Server aus, startet ihn das Symbol neu.
+- **Server aktualisieren** (Vorgabe des Nutzers, 30.12.2026: niemand soll von Hand löschen oder kopieren): Der heruntergeladene Server installiert sich in einen
+  festen Ordner (`%LOCALAPPDATA%\OpenMixedRation Server`). Einen älteren Server beendet er und übernimmt Zugang, Daten und Autostart. Danach fragt er kurz nach
+  dem Start und täglich bei der Adresse, von der auch die App kommt, nach einer neuen Fassung und installiert sie von selbst; im Menü abschaltbar. Übertragen
+  werden dabei keine Betriebsdaten. Vorher werden Prüfsumme und Dateien geprüft. Antwortet der Server danach nicht, kommt die vorige Fassung zurück und
+  die fehlerhafte wird nicht noch einmal versucht.
 - **Wann:** beim Start, beim Zurückkehren, 3 Sekunden nach jeder Änderung, sonst jede Minute, solange die App sichtbar ist. Steht der Cursor
   in einem Feld, wird erst danach neu gezeichnet. Eine laufende Beladung rechnet mit ihrem Stand vom Start weiter.
 - **Hinweise auf der Startseite** nur bei fehlender Erlaubnis für das lokale Netz, neuem Betriebscode, unbekanntem Betrieb, neuerem Format, Uhr ab 2 Minuten falsch

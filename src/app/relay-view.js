@@ -22,6 +22,9 @@ function noticeText(info) {
   }[info.notice ?? ''] ?? '';
 }
 
+/** Bei jeder Veröffentlichung aus `server/` gepackt (tools/pack-server.js) */
+const SERVER_ZIP = 'server/openmixedration-server.zip';
+
 /** Hinweis auf der Startseite @param {RelayInfo} info */
 export function renderRelayNotice(info) {
   if (!info.connected || !info.notice) return '';
@@ -48,12 +51,12 @@ export function renderRelayCard(info) {
         <summary>${tr('Noch kein Server? So wird ein Windows-PC dazu')}</summary>
         <ol>
           <li>${tr('Diese App am PC öffnen, z. B. am Stall-PC, und hier herunterladen.')}</li>
-          <li>${tr('Rechtsklick auf die ZIP-Datei → „Alle extrahieren“, dann im neuen Ordner „start-windows.bat“ öffnen. Warnt Windows vor einer unbekannten App: „Weitere Informationen“ → „Trotzdem ausführen“.')}</li>
+          <li>${tr('Rechtsklick auf die ZIP-Datei → „Alle extrahieren“, dann im neuen Ordner „start-windows.bat“ öffnen. Der Server installiert sich, danach kann der Ordner weg. Warnt Windows vor einer unbekannten App: „Weitere Informationen“ → „Trotzdem ausführen“.')}</li>
           <li>${tr('Fehlt PHP, bietet der Server die Installation an. Fragt die Firewall, nur „Private Netzwerke“ erlauben.')}</li>
           <li>${tr('Im Browser öffnet sich die Startseite. Dort „Diesen PC einrichten“ wählen. Danach zeigt die App am PC den QR-Code für die Handys.')}</li>
           <li>${tr('Der Server läuft als Symbol neben der Uhr, eventuell hinter dem Pfeil: grün heißt läuft, rot heißt läuft nicht. Ein Klick darauf öffnet das Menü. Dort „Mit Windows starten“ wählen, dann startet er nach jeder Windows-Anmeldung von selbst. Der PC muss an sein.')}</li>
         </ol>
-        <a class="button secondary big" href="server/openmixedration-server.zip" download>${tr('Server herunterladen')}</a>
+        <a class="button secondary big" href="${SERVER_ZIP}" download>${tr('Server herunterladen')}</a>
       </details>
     </section>`;
   }
@@ -82,6 +85,12 @@ export function renderRelayCard(info) {
       <p><strong>${tr('Daten auf dem Server löschen:')}</strong> ${tr('beendet den Abgleich auf allen Geräten. Die Daten auf den Geräten bleiben.')}</p>
       <button class="secondary big danger" data-action="relay-delete">${tr('Auf dem Server löschen')}</button>
     </details>
+    ${info.secure ? '' : `<details class="small">
+      <summary>${tr('Server auf dem Windows-PC aktualisieren')}</summary>
+      <p>${tr('Der Server aktualisiert sich selbst. Im Menü des Symbols neben der Uhr steht „Jetzt nach Updates suchen“.')}</p>
+      <p>${tr('Fehlt dieser Menüpunkt oder läuft noch ein schwarzes Fenster, ist der Server älter. Dann einmal am Server-PC herunterladen, die ZIP-Datei entpacken und darin „start-windows.bat“ öffnen. Der neue Server beendet den alten und übernimmt alles, die Geräte bleiben verbunden.')}</p>
+      <a class="button secondary big" href="${SERVER_ZIP}" download>${tr('Server herunterladen')}</a>
+    </details>`}
     <p class="muted small help-text">${tr('Läuft beim Start, kurz nach jeder Änderung und jede Minute, solange die App offen ist. Die Sicherung als Datei bleibt nötig: Auch ein Storno wird abgeglichen.')}${info.secure ? '' : ` ${tr('Hat der PC eine neue Adresse bekommen, sucht die App ihn im WLAN, höchstens einmal pro Stunde. Die Verbindung im eigenen Netz läuft ohne https, der Inhalt der Einträge ist trotzdem verschlüsselt.')}`}</p>
   </section>`;
 }
@@ -103,7 +112,7 @@ export function renderRelaySetup(v, info) {
         <p class="muted small">${tr('Steht am anderen Gerät unter Einstellungen → Abgleich und Sicherung → Betriebscode.')}</p>`
         : `<label class="input"><span class="label">${tr('Einladungscode')}</span>
         <input data-bind="invite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(d.invite ?? '')}"></label>
-        <p class="muted small">${tr('Steht im Fenster des Servers. Er wird nur dieses eine Mal gebraucht.')}</p>`}
+        <p class="muted small">${tr('Steht auf der Startseite des Servers. Er wird nur dieses eine Mal gebraucht.')}</p>`}
       ${join && info.eventCount ? `<p class="warn-text small">${tr('Auf diesem Gerät sind schon {count}. Sie werden zusammengeführt.', { count: entries(info.eventCount) })}</p><button class="secondary big" data-action="backup-save">${tr('Vorher Sicherung speichern')}</button>` : ''}
     </div>
     <p class="muted small">${tr('Fragt der Browser nach dem Zugriff auf Geräte im lokalen Netz, bitte erlauben. Im eigenen Netz geht das mit Chrome und Edge.')}</p>

@@ -1,23 +1,36 @@
-﻿# Symbol neben der Uhr: startet und überwacht den Server (relay.php) ohne offenes Fenster. Geöffnet von start-windows.bat.
+﻿# Symbol neben der Uhr: startet und überwacht den Server (relay.php) ohne offenes Fenster und aktualisiert ihn.
+# Läuft aus dem festen Ordner $InstallDir, dorthin bringt ihn setup.ps1. Geöffnet von start-windows.bat und setup.ps1.
 # Copyright (C) 2026 Christian Osebold (dersauerlaender), AGPL-3.0-or-later. Nur Windows-Bordmittel (Windows PowerShell 5.1).
-# -Auto: Start mit Windows, ohne Startseite und Begrüßung. -Load: nur Funktionen laden (Test).
-# Datei als UTF-8 mit BOM speichern, sonst liest Windows PowerShell die Umlaute falsch.
+# -Auto: Start mit Windows, ohne Startseite und Begrüßung. -Load: nur Funktionen laden (setup.ps1, Test).
+# Datei als UTF-8 mit BOM speichern, sonst liest Windows PowerShell die Umlaute falsch. In Texten nur gerade Anführungszeichen: Typografische beenden den Text.
 param([switch]$Auto, [switch]$Load)
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Net.Http
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Net.Http, System.IO.Compression.FileSystem
 
 $Dir = $PSScriptRoot
 $Port = 8787
 $Relay = Join-Path $Dir 'relay.php'
 $Title = 'OpenMixedRation Server'
+$InstallDir = Join-Path $env:LOCALAPPDATA 'OpenMixedRation Server'
 $LinkFile = Join-Path ([Environment]::GetFolderPath('Startup')) 'OpenMixedRation Server.lnk'
+$MenuFile = Join-Path ([Environment]::GetFolderPath('Programs')) 'OpenMixedRation Server.lnk'
+# Fassung, die sich nicht starten ließ, und Schalter "keine automatischen Updates"
+$SkipFile = Join-Path $InstallDir 'skip-update.txt'
+$NoUpdatesFile = Join-Path $InstallDir 'no-updates.txt'
+# Dieselbe Quelle wie die App. OMR_UPDATE_URL setzt nur der automatische Test
+$UpdateUrl = if ($env:OMR_UPDATE_URL) { $env:OMR_UPDATE_URL } else { 'https://dersauerlaender.github.io/openmixedration/server/' }
 $MaxFails = 5
 
 function Show-Message([string]$text, [string]$icon = 'Warning', [string]$buttons = 'OK') {
   # Unsichtbares Fenster im Vordergrund als Besitzer, sonst öffnet sich die Meldung hinter anderen Fenstern
   $owner = New-Object Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
   try { [Windows.Forms.MessageBox]::Show($owner, $text, $Title, $buttons, $icon) } finally { $owner.Dispose() }
+}
+
+function Read-Version([string]$folder) {
+  $file = Join-Path $folder 'version.json'
+  if (Test-Path -LiteralPath $file) { try { Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json } catch { } }
 }
 
 # --- PHP ---------------------------------------------------------------------------------------------------------------
@@ -82,19 +95,22 @@ function Stop-Leftover {
 
 # --- Start mit Windows -------------------------------------------------------------------------------------------------
 
+function Set-Link([string]$file, [string]$arguments) {
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($file)
+  $s.TargetPath = Join-Path $InstallDir 'start-windows.bat'
+  $s.Arguments = $arguments
+  $s.WorkingDirectory = $InstallDir
+  $s.WindowStyle = 7
+  $s.Save()
+}
+
 function Test-Autostart {
   if (-not (Test-Path -LiteralPath $LinkFile)) { return $false }
-  (New-Object -ComObject WScript.Shell).CreateShortcut($LinkFile).TargetPath -eq (Join-Path $Dir 'start-windows.bat')
+  (New-Object -ComObject WScript.Shell).CreateShortcut($LinkFile).TargetPath -eq (Join-Path $InstallDir 'start-windows.bat')
 }
 
 function Set-Autostart([bool]$on) {
-  if (-not $on) { Remove-Item -LiteralPath $LinkFile -ErrorAction SilentlyContinue; return }
-  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($LinkFile)
-  $s.TargetPath = Join-Path $Dir 'start-windows.bat'
-  $s.Arguments = 'auto'
-  $s.WorkingDirectory = $Dir
-  $s.WindowStyle = 7
-  $s.Save()
+  if ($on) { Set-Link $LinkFile 'auto' } else { Remove-Item -LiteralPath $LinkFile -ErrorAction SilentlyContinue }
 }
 
 # --- Symbol ------------------------------------------------------------------------------------------------------------
@@ -129,7 +145,7 @@ function Set-State([string]$state, [string]$text, [string]$problem = '') {
   $Tray.Icon = $Icons[$state]
   $tip = "${Title}: $text"
   $Tray.Text = $tip.Substring(0, [Math]::Min(63, $tip.Length))
-  $StatusItem.Text = "Server $text"
+  $StatusItem.Text = "Server $text" + $(if ($Version) { " (Version $($Version.version))" })
   $PageItem.Enabled = $state -eq 'running'
   $CopyItem.Enabled = $state -eq 'running' -and [bool]$script:LanIp
   $CopyItem.Text = if ($script:LanIp) { "Adresse kopieren (${script:LanIp}:$Port)" } else { 'Adresse kopieren (kein Netzwerk)' }
@@ -202,6 +218,75 @@ function Watch-Server {
   $script:Check = $Http.GetStringAsync("http://127.0.0.1:$Port/")
 }
 
+# --- Updates -----------------------------------------------------------------------------------------------------------
+
+# Schritt für Schritt je Sekunde, damit das Menü nie hängt: Fassung abfragen, ZIP laden, prüfen, an setup.ps1 übergeben
+function Watch-Update {
+  if (-not $script:UpdateTask) {
+    if ($script:State -ne 'running' -or -not $Version) { return }
+    if (-not $script:AskedUpdate -and ([DateTime]::Now -lt $script:NextUpdate -or (Test-Path -LiteralPath $NoUpdatesFile))) { return }
+    $script:NextUpdate = [DateTime]::Now.AddHours(24)
+    $script:NewVersion = $null
+    $script:UpdateTask = $Web.GetStringAsync("${UpdateUrl}version.json?t=$([DateTime]::UtcNow.Ticks)")
+    return
+  }
+  if (-not $script:UpdateTask.IsCompleted) { return }
+  $task = $script:UpdateTask
+  $script:UpdateTask = $null
+  $asked = $script:AskedUpdate
+  try {
+    if ($task.Status -ne 'RanToCompletion') { throw 'Keine Verbindung zum Internet, oder die Seite antwortet nicht.' }
+    if (-not $script:NewVersion) {
+      $new = $task.Result | ConvertFrom-Json
+      $skip = (-not $asked) -and (Test-Path -LiteralPath $SkipFile) -and "$(Get-Content -LiteralPath $SkipFile -TotalCount 1)" -eq $new.id
+      if ($skip -or $new.id -eq $Version.id -or [long]$new.build -le [long]$Version.build) {
+        $script:AskedUpdate = $false
+        if ($asked) { Show-Message 'Der Server ist auf dem neuesten Stand.' 'Information' | Out-Null }
+        return
+      }
+      $script:NewVersion = $new
+      $script:UpdateTask = $Web.GetByteArrayAsync("$UpdateUrl$($new.file)?t=$($new.build)")
+      return
+    }
+    $script:AskedUpdate = $false
+    $folder = Expand-Update $task.Result $script:NewVersion
+    Start-Process powershell.exe -WindowStyle Hidden -WorkingDirectory $InstallDir -ArgumentList "-NoProfile -ExecutionPolicy Bypass -STA -File `"$(Join-Path $folder 'setup.ps1')`" -Auto -Update"
+    [Windows.Forms.Application]::Exit()
+  } catch {
+    $script:AskedUpdate = $false
+    $script:NextUpdate = [DateTime]::Now.AddHours(6)
+    if ($asked) { Show-Message "Das Update hat nicht geklappt. Der Server läuft weiter wie bisher.`n`n$($_.Exception.Message)" | Out-Null }
+  }
+}
+
+# Entpackt und prüft das Update, bevor am laufenden Server etwas geändert wird
+function Expand-Update([byte[]]$zip, $new) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  if ([BitConverter]::ToString($sha.ComputeHash($zip)).Replace('-', '') -ne $new.sha256) { throw 'Die heruntergeladene Datei ist unvollständig.' }
+  $target = Join-Path $InstallDir 'update'
+  if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+  New-Item -ItemType Directory $target | Out-Null
+  $file = Join-Path $target 'server.zip'
+  [IO.File]::WriteAllBytes($file, $zip)
+  [IO.Compression.ZipFile]::ExtractToDirectory($file, $target)
+  $folder = Join-Path $target 'openmixedration-server'
+  if ((Read-Version $folder).id -ne $new.id) { throw 'Die heruntergeladene Datei passt nicht zur angekündigten Fassung.' }
+  foreach ($f in Get-ChildItem -LiteralPath $folder -File) {
+    $bad = $false
+    if ($f.Extension -eq '.ps1') {
+      $tokens = $errors = $null
+      [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+      $bad = $errors.Count -gt 0
+    } elseif ($f.Extension -eq '.php') {
+      $p = New-PhpProcess "-l `"$($f.FullName)`""
+      $p.WaitForExit()
+      $bad = $p.ExitCode -ne 0
+    }
+    if ($bad) { throw "Die neue Datei $($f.Name) ist fehlerhaft." }
+  }
+  $folder
+}
+
 function Add-Item([string]$text, [scriptblock]$onClick) {
   $item = New-Object Windows.Forms.ToolStripMenuItem $text
   if ($onClick) { $item.add_Click($onClick) } else { $item.Enabled = $false }
@@ -232,6 +317,10 @@ try {
 
   $Http = New-Object Net.Http.HttpClient (New-Object Net.Http.HttpClientHandler -Property @{ UseProxy = $false })
   $Http.Timeout = [TimeSpan]::FromSeconds(5)
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $Web = New-Object Net.Http.HttpClient
+  $Web.Timeout = [TimeSpan]::FromMinutes(2)
+  $Version = Read-Version $Dir
   $Icons = @{}
   foreach ($s in 'running', 'starting', 'error') { $Icons[$s] = New-TrayIcon $s }
 
@@ -246,8 +335,13 @@ try {
     try { Set-Autostart (-not (Test-Autostart)) } catch { Show-Message 'Das hat nicht geklappt.' | Out-Null }
   }
   $Menu.Items.Add('-') | Out-Null
+  $null = Add-Item 'Jetzt nach Updates suchen' { $script:AskedUpdate = $true }
+  $UpdateItem = Add-Item 'Updates automatisch installieren' {
+    if (Test-Path -LiteralPath $NoUpdatesFile) { Remove-Item -LiteralPath $NoUpdatesFile } else { Set-Content -LiteralPath $NoUpdatesFile -Value 'Keine automatischen Updates. Umschalten im Menü des Symbols.' -Encoding UTF8 }
+  }
+  $Menu.Items.Add('-') | Out-Null
   $null = Add-Item 'Server beenden' { [Windows.Forms.Application]::Exit() }
-  $Menu.add_Opening({ $AutoItem.Checked = Test-Autostart })
+  $Menu.add_Opening({ $AutoItem.Checked = Test-Autostart; $UpdateItem.Checked = -not (Test-Path -LiteralPath $NoUpdatesFile) })
 
   $Tray = New-Object Windows.Forms.NotifyIcon
   $Tray.ContextMenuStrip = $Menu
@@ -257,12 +351,16 @@ try {
 
   $script:Fails = 0
   $script:Greet = -not $Auto
+  $script:UpdateTask = $null
+  $script:AskedUpdate = $false
+  # Kurz nach dem Start, danach täglich
+  $script:NextUpdate = [DateTime]::Now.AddSeconds($(if ($env:OMR_UPDATE_URL) { 5 } else { 120 }))
   $Tray.Icon = $Icons['starting']
   $Tray.Visible = $true
   Start-Server
 
   $Timer = New-Object Windows.Forms.Timer -Property @{ Interval = 1000 }
-  $Timer.add_Tick({ Watch-Server })
+  $Timer.add_Tick({ Watch-Server; Watch-Update })
   $Timer.Start()
   [Windows.Forms.Application]::Run()
 } catch {
